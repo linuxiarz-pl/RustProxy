@@ -1,0 +1,11 @@
+/target/
+/data/
+/.env
+*.sqlite*
+*.db*
+*.log
+__pycache__/
+*.zip
+problems.txt
+todo/
+scripts/routeros-oci-build/.env

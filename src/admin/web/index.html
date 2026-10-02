@@ -1,0 +1,2426 @@
+<!DOCTYPE html>
+
+<html class="app-loading" data-theme="dark" lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <title>RustProxy / Control room</title>
+    <link href="/favicon.svg" rel="icon" />
+    <link href="/assets/style.css" rel="stylesheet" />
+    <script defer="" src="/assets/app.js"></script>
+    <script defer="" src="/assets/management.js"></script>
+    <script defer="" src="/assets/integrations.js"></script>
+    <script defer="" src="/assets/vhosts.js"></script>
+    <script defer="" src="/assets/docker.js"></script>
+    <script defer="" src="/assets/streams.js"></script>
+    <script defer="" src="/assets/redirects.js"></script>
+    <script defer="" src="/assets/host404.js"></script>
+    <script defer="" src="/assets/cache-panel.js"></script>
+    <script defer="" src="/assets/transform-panel.js"></script>
+    <script defer="" src="/assets/acme.js"></script>
+    <script defer="" src="/assets/settings.js"></script>
+</head>
+
+<body>
+    <div class="shell">
+        <aside class="sidebar">
+            <a class="brand" href="/" aria-label="RustProxy"><span
+                    class="brand-mark">r<span>/</span>p</span><span>RustProxy</span></a>
+            <div class="edition">INDEPENDENT BY DESIGN</div>
+            <nav aria-label="Main navigation">
+                <button class="nav active" data-panel="overview"><span>01</span><b
+                        data-i18n="overview">Overview</b></button>
+                <button class="nav" data-panel="vhosts"><span>02</span><b data-i18n="vhosts">Vhosts</b></button>
+                <button class="nav" data-panel="docker-vhosts"><span>03</span><b data-i18n="docker-vhosts">Docker
+                        vhosts</b></button>
+                <button class="nav" data-panel="redirects"><span>04</span><b
+                        data-i18n="redirects">Redirects</b></button>
+                <button class="nav" data-panel="notfound"><span>05</span><b data-i18n="notfound">404 hosts</b></button>
+                <button class="nav" data-panel="streams"><span>06</span><b data-i18n="streams">Streams</b></button>
+                <button class="nav" data-panel="acl-profiles"><span>07</span><b data-i18n="aclProfiles">ACL
+                        profiles</b></button>
+                <button class="nav" data-panel="tls"><span>08</span><b data-i18n="tls">TLS</b></button>
+                <button class="nav" data-panel="cache"><span>09</span><b data-i18n="cache">Cache</b></button>
+                <button class="nav" data-panel="transform"><span>10</span><b
+                        data-i18n="transform">Transform</b></button>
+                <button class="nav" data-panel="settings"><span>11</span><b data-i18n="settings">Settings</b></button>
+            </nav>
+            <div class="sidebar-bottom"><span class="small-label" data-i18n="runtime">RUNTIME</span>
+                <p>Rust / Tokio / Hyper<br />Axum / Tower / SQLite</p>
+                <div class="local-tag"><i></i><span data-i18n="controlPlane">CONTROL PLANE</span></div>
+            </div>
+        </aside>
+        <main>
+            <header class="topbar"><span class="breadcrumb">CONTROL ROOM <span>/</span> <b
+                        id="page-label">Overview</b></span>
+                <div class="top-actions"><a class="quiet" href="/docs" data-i18n="apiDocs" id="api-docs" hidden="">API
+                        docs</a><button class="quiet" data-i18n="liveLogs" hidden="" id="logs-open" type="button">Live
+                        access logs</button><select aria-label="Language" class="language-select"
+                        data-i18n-aria="language" id="language"></select><button class="quiet" data-i18n="logout"
+                        hidden="" id="logout">Lock</button></div>
+            </header>
+            <section class="login-section" hidden="" id="login">
+                <div class="eyebrow" data-i18n="firstSlice">THE FIRST WORKING SLICE</div>
+                <h1 data-i18n="loginTitle">Your traffic.<br />Your control.</h1>
+                <form class="login-card" id="login-form">
+                    <div class="card-heading">
+                        <h2 id="auth-title">Sign in</h2><span class="pill" id="auth-badge">LOCAL</span>
+                    </div>
+                    <div hidden="" id="setup-fields">
+                        <p class="fine" data-i18n="setupHelp">Create the first administrator using a one-time local
+                            capability.</p><code class="command">rust-proxy --data-dir DATA_DIR admin setup-token</code>
+                        <label data-i18n="setupToken" for="setup-token">One-time setup token</label><input
+                            autocomplete="off" id="setup-token" maxlength="64" minlength="64" spellcheck="false"
+                            type="password" />
+                    </div>
+                    <label data-i18n="username" for="username">Username</label><input autocapitalize="none"
+                        autocomplete="username" id="username" maxlength="64" minlength="3"
+                        pattern="[A-Za-z0-9_.-]{3,64}" required="" spellcheck="false" />
+                    <label data-i18n="password" for="password">Password</label><input autocomplete="current-password"
+                        id="password" maxlength="128" required="" type="password" />
+                    <div hidden="" id="confirm-field"><label data-i18n="confirmPassword" for="password-confirm">Confirm
+                            password</label><input autocomplete="new-password" id="password-confirm" maxlength="128"
+                            type="password" /></div>
+                    <button class="primary" id="login-submit" type="submit">Sign in</button>
+                    <p class="fine" data-i18n="sessionNote">Passwords use Argon2id; the session cookie is HttpOnly.
+                        Use HTTPS before binding administration beyond loopback.</p>
+                </form>
+                <p class="fine" id="auth-message" role="alert" aria-live="polite"></p>
+                <div class="login-footer">HTTP/2 + TLS + WS <span>/</span> STREAMING <span>/</span> HOT RELOAD</div>
+            </section>
+            <div hidden="" id="workspace">
+                <section class="page-intro">
+                    <div>
+                        <div class="eyebrow"><i class="signal" id="signal"></i><span id="connection-label">CONNECTED TO
+                                LOCAL CORE</span></div>
+                        <h1 id="page-title">Traffic, in focus.</h1>
+                        <p class="lead" id="page-description"></p>
+                    </div>
+                </section>
+                <section class="panel" id="panel-overview">
+                    <div class="stats-grid">
+                        <article class="stat"><span data-i18n="requests">Requests</span><strong
+                                id="metric-requests">0</strong><small id="request-rate">0 req/s</small></article>
+                        <article class="stat"><span data-i18n="activeExchanges">Active exchanges</span><strong
+                                id="metric-active">0</strong><small data-i18n="bodyLifetime">Full body lifetime</small>
+                        </article>
+                        <article class="stat"><span data-i18n="bandwidth">Payload transferred</span><strong
+                                id="metric-bytes">0 B</strong><small class="payload-split"
+                                id="metric-bytes-split"><span>↓ <b id="metric-bytes-down">0 B</b></span><span>↑ <b
+                                        id="metric-bytes-up">0 B</b></span></small>
+                        </article>
+                        <article class="stat"><span data-i18n="errors">Errors</span><strong
+                                id="metric-errors">0</strong><small data-i18n="errorDescription">5xx / body /
+                                cancelled</small></article>
+                        <article class="stat"><span data-i18n="cacheHitRatio">Cache hit ratio</span><strong
+                                id="metric-cache-ratio">-</strong><small id="cache-summary">-</small></article>
+                        <article class="stat"><span data-i18n="processMemory">Process memory</span><strong
+                                id="metric-rss">-</strong><small id="process-summary">-</small></article>
+                        <article class="stat stat-with-action"><span data-i18n="wsActive">WebSocket
+                                tunnels</span><button class="quiet stat-corner-action" data-i18n="tunnelsOpen"
+                                id="tunnels-open" type="button">Active tunnels</button><strong
+                                id="metric-ws">0</strong><small
+                                aria-label="Active WebSocket tunnels by frontend protocol"><span data-i18n="wsH1">H1
+                                    Upgrade</span> <span id="metric-ws-h1">0</span> · <span data-i18n="wsH2Rfc8441">H2
+                                    RFC 8441</span> <span id="metric-ws-h2">0</span> · <span data-i18n="wsH3Rfc9220">H3
+                                    RFC 9220</span> <span id="metric-ws-h3">0</span><br><span
+                                    data-i18n="wsEstablished">Established</span>: <span
+                                    id="metric-ws-total">0</span></small></article>
+                        <article class="stat"><span data-i18n="h2Requests">HTTP/2 requests</span><strong
+                                id="metric-h2">0</strong><small><span data-i18n="h2ActiveConnections">Active H2
+                                    connections</span>: <span id="metric-h2-active">0</span></small></article>
+                        <article class="stat"><span data-i18n="h3Requests">HTTP/3 requests</span><strong
+                                id="metric-h3">0</strong></article>
+                        <article class="stat"><span data-i18n="tlsFailures">TLS handshake errors</span><strong
+                                id="metric-tls-errors">0</strong></article>
+                        <article class="stat stat-chart"><span data-i18n="httpProtocolMix">HTTP protocol
+                                mix</span><strong id="metric-http-proto-total">0.0/s</strong><svg
+                                aria-label="HTTP protocol activity" data-i18n-aria="httpProtocolMix"
+                                id="http-protocol-chart" role="img" viewBox="0 0 300 60">
+                                <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+                                <polyline class="diagnostic-line proto-h1-line" id="http-protocol-h1"
+                                    points="0,55 300,55"></polyline>
+                                <polyline class="diagnostic-line proto-h2-line" id="http-protocol-h2"
+                                    points="0,55 300,55"></polyline>
+                                <polyline class="diagnostic-line proto-h3-line" id="http-protocol-h3"
+                                    points="0,55 300,55"></polyline>
+                            </svg><small class="stat-chart-legend"><span class="legend-h1"><i></i>H1 <b
+                                        id="metric-http-proto-h1">0.0/s</b></span><span class="legend-h2"><i></i>H2 <b
+                                        id="metric-http-proto-h2">0.0/s</b></span><span class="legend-h3"><i></i>H3 <b
+                                        id="metric-http-proto-h3">0.0/s</b></span></small></article>
+                        <article class="stat stat-chart"><span data-i18n="wsProtocolMix">WebSocket protocol
+                                mix</span><strong id="metric-ws-proto-total">0</strong><svg
+                                aria-label="WebSocket protocol activity" data-i18n-aria="wsProtocolMix"
+                                id="ws-protocol-chart" role="img" viewBox="0 0 300 60">
+                                <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+                                <polyline class="diagnostic-line proto-h1-line" id="ws-protocol-h1"
+                                    points="0,55 300,55"></polyline>
+                                <polyline class="diagnostic-line proto-h2-line" id="ws-protocol-h2"
+                                    points="0,55 300,55"></polyline>
+                                <polyline class="diagnostic-line proto-h3-line" id="ws-protocol-h3"
+                                    points="0,55 300,55"></polyline>
+                            </svg><small class="stat-chart-legend"><span class="legend-h1"><i></i>H1 <b
+                                        id="metric-ws-proto-h1">0</b></span><span class="legend-h2"><i></i>H2 <b
+                                        id="metric-ws-proto-h2">0</b></span><span class="legend-h3"><i></i>H3 <b
+                                        id="metric-ws-proto-h3">0</b></span></small></article>
+                    </div>
+                    <div class="overview-grid">
+                        <article class="card activity-card">
+                            <div class="card-heading">
+                                <div><span class="small-label" data-i18n="liveTraffic">LIVE TRAFFIC</span>
+                                    <h2 data-i18n="requestsPerSecond">Requests per second</h2>
+                                </div><span class="pill live" data-i18n="live">LIVE</span>
+                            </div><svg aria-label="Recent request rate" id="traffic-chart" role="img"
+                                viewbox="0 0 600 130">
+                                <path class="chart-grid" d="M0 25H600 M0 65H600 M0 105H600"></path>
+                                <polyline class="traffic-line traffic-line-total" id="sparkline" points="0,120 600,120">
+                                </polyline>
+                                <polyline class="traffic-line traffic-line-h1" id="sparkline-h1" points="0,120 600,120">
+                                </polyline>
+                                <polyline class="traffic-line traffic-line-h2" id="sparkline-h2" points="0,120 600,120">
+                                </polyline>
+                                <polyline class="traffic-line traffic-line-h3" id="sparkline-h3" points="0,120 600,120">
+                                </polyline>
+                                <polyline class="traffic-line traffic-line-transform" id="sparkline-transform"
+                                    points="0,120 600,120">
+                                </polyline>
+                            </svg>
+                            <div class="traffic-protocol-legend"
+                                aria-label="Request rate by HTTP protocol and transformed response rate">
+                                <span class="legend-total"><i></i>Total <b id="rate-total">0.0/s</b></span>
+                                <span class="legend-h1"><i></i>HTTP/1.1 <b id="rate-h1">0.0/s</b></span>
+                                <span class="legend-h2"><i></i>HTTP/2 <b id="rate-h2">0.0/s</b></span>
+                                <span class="legend-h3"><i></i>HTTP/3 <b id="rate-h3">0.0/s</b></span>
+                                <span class="legend-transform"><i></i><span
+                                        data-i18n="liveTransformed">Transformed</span> <b
+                                        id="rate-transform">0.0/s</b></span>
+                            </div>
+                            <div class="chart-footer"><span data-i18n="lastMinute">Recent samples / resets on
+                                    reload</span><span id="chart-peak">peak 0 req/s</span></div>
+                        </article>
+                        <article class="card system-card">
+                            <div class="card-heading">
+                                <div><span class="small-label" data-i18n="systemLoad">SYSTEM LOAD</span>
+                                    <h2><span id="system-cpu">-</span> <small>CPU</small></h2>
+                                </div><span class="meta" id="system-source">-</span>
+                            </div><svg aria-label="System CPU history" data-i18n-aria="systemChart" id="system-chart"
+                                role="img" viewbox="0 0 300 100">
+                                <path class="chart-grid" d="M0 25H300 M0 50H300 M0 75H300"></path>
+                                <polyline id="system-sparkline" points="0,95 300,95"></polyline>
+                            </svg>
+                            <div class="memory-line"><span data-i18n="systemMemory">System RAM</span><b
+                                    id="system-memory">-</b></div><progress aria-label="System RAM"
+                                data-i18n-aria="systemMemory" id="memory-meter" max="100" value="0"></progress>
+                            <div class="memory-line"><span data-i18n="systemSwap">System swap</span><b
+                                    id="system-swap">-</b></div>
+                            <div class="chart-footer"><span data-i18n="loadAverage">Load 1 / 5 / 15 min</span><span
+                                    id="system-load">-</span></div>
+                            <div class="chart-footer"><span data-i18n="systemUptime">System uptime</span><span
+                                    id="system-uptime">-</span></div>
+                        </article>
+                        <article class="card connection-card">
+                            <div class="card-heading">
+                                <div><span class="small-label" data-i18n="connectionActivity">CONNECTION ACTIVITY</span>
+                                    <h2><span id="connection-current">0</span> <small data-i18n="connections">Open
+                                            connections</small></h2>
+                                </div><span class="pill live" data-i18n="live">LIVE</span>
+                            </div>
+                            <svg aria-label="Connection activity history" data-i18n-aria="connectionActivity"
+                                id="connection-chart" role="img" viewbox="0 0 300 100">
+                                <path class="chart-grid" d="M0 25H300 M0 50H300 M0 75H300"></path>
+                                <polyline class="connection-open-line" id="connection-open-sparkline"
+                                    points="0,95 300,95"></polyline>
+                                <polyline class="connection-exchange-line" id="connection-exchange-sparkline"
+                                    points="0,95 300,95"></polyline>
+                            </svg>
+                            <div class="connection-legend"><span class="connection-open-key"><i></i><span
+                                        data-i18n="connections">Open connections</span> <b
+                                        id="connection-open-value">0</b></span><span
+                                    class="connection-exchange-key"><i></i><span data-i18n="activeExchanges">Active
+                                        exchanges</span> <b id="connection-exchange-value">0</b></span></div>
+                            <div class="chart-footer"><span><span data-i18n="backends">Backends</span>: <b
+                                        id="connection-backends">0</b></span></div>
+                        </article>
+                    </div>
+                    <div class="diagnostics-grid">
+                        <article class="card">
+                            <div class="mini-heading">
+                                <h3 data-i18n="cacheOverview">RAM cache</h3><span class="pill" id="cache-state">-</span>
+                            </div>
+                            <dl class="mini-metrics">
+                                <div>
+                                    <dt>HIT / MISS / BYPASS</dt>
+                                    <dd id="cache-counters">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="cacheObjects">Objects / hot memory</dt>
+                                    <dd id="cache-objects">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="cacheMemoryBreakdown">Hot / transient cache RAM</dt>
+                                    <dd id="cache-memory-breakdown">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="cacheTransientBreakdown">Fill / cold queue / cold I/O</dt>
+                                    <dd id="cache-transient-breakdown">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="cacheEvictions">Evicted / expired</dt>
+                                    <dd id="cache-evictions">-</dd>
+                                </div>
+                            </dl>
+                            <div class="mini-live-chart-stack">
+                                <div class="mini-live-chart">
+                                    <div class="mini-live-chart-head"><span data-i18n="cacheOutcomeHistory">HIT / MISS /
+                                            BYPASS activity</span><b id="cache-outcome-chart-value">-</b></div>
+                                    <svg aria-label="HIT MISS BYPASS activity" data-i18n-aria="cacheOutcomeHistory"
+                                        role="img" viewbox="0 0 300 60">
+                                        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+                                        <polyline class="diagnostic-line cache-hit-line" id="cache-hit-sparkline"
+                                            points="0,55 300,55"></polyline>
+                                        <polyline class="diagnostic-line cache-miss-line" id="cache-miss-sparkline"
+                                            points="0,55 300,55"></polyline>
+                                        <polyline class="diagnostic-line cache-bypass-line" id="cache-bypass-sparkline"
+                                            points="0,55 300,55"></polyline>
+                                    </svg>
+                                    <div class="mini-chart-legend" aria-hidden="true"><span
+                                            class="cache-hit-key">HIT</span><span
+                                            class="cache-miss-key">MISS</span><span
+                                            class="cache-bypass-key">BYPASS</span></div>
+                                </div>
+                                <div class="mini-live-chart">
+                                    <div class="mini-live-chart-head"><span data-i18n="cacheResidentHistory">Resident
+                                            RAM history</span><b id="cache-chart-value">-</b></div>
+                                    <svg aria-label="RAM cache resident bytes history"
+                                        data-i18n-aria="cacheResidentHistory" role="img" viewbox="0 0 300 60">
+                                        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+                                        <polyline class="diagnostic-line" id="cache-memory-sparkline"
+                                            points="0,55 300,55"></polyline>
+                                    </svg>
+                                </div>
+                            </div>
+                        </article>
+                        <article class="card">
+                            <div class="mini-heading">
+                                <h3 data-i18n="processDiagnostics">Process</h3><span class="meta"
+                                    id="system-sample-age">-</span>
+                            </div>
+                            <dl class="mini-metrics">
+                                <div>
+                                    <dt data-i18n="platform">Platform</dt>
+                                    <dd id="process-platform">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="processCpu">CPU (100% = 1 core)</dt>
+                                    <dd id="process-cpu">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="fileDescriptors">File descriptors / limit</dt>
+                                    <dd id="process-fds">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="processThreads">OS threads</dt>
+                                    <dd id="process-threads">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="processVirtualMemory">Virtual memory / limit</dt>
+                                    <dd id="process-virtual-memory">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="processStartTime">Process start</dt>
+                                    <dd id="process-start-time">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="uptime">Uptime</dt>
+                                    <dd id="process-uptime">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="processRssTotal">RSS total</dt>
+                                    <dd id="process-rss-total">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="processRssAnon">Anonymous RSS</dt>
+                                    <dd id="process-rss-anon">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="processRssFile">File-backed / shared RSS</dt>
+                                    <dd id="process-rss-file">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="processDataSwap">Data address space / swap</dt>
+                                    <dd id="process-data-swap">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="containerMemory">cgroup RAM / limit</dt>
+                                    <dd id="cgroup-memory">-</dd>
+                                </div>
+                            </dl>
+                            <p class="fine" data-i18n="memoryAccountingHint">OS RSS categories and RustProxy cache
+                                accounting are overlapping views; do not add them together.</p>
+                            <div class="mini-live-chart-stack">
+                                <div class="mini-live-chart">
+                                    <div class="mini-live-chart-head"><span data-i18n="processCpuHistory">Process CPU
+                                            history</span><b id="process-cpu-chart-value">-</b></div>
+                                    <svg aria-label="Process CPU history" data-i18n-aria="processCpuHistory" role="img"
+                                        viewbox="0 0 300 60">
+                                        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+                                        <polyline class="diagnostic-line" id="process-cpu-sparkline"
+                                            points="0,55 300,55"></polyline>
+                                    </svg>
+                                </div>
+                                <div class="mini-live-chart">
+                                    <div class="mini-live-chart-head"><span data-i18n="processRssHistory">Process RSS
+                                            history</span><b id="process-rss-chart-value">-</b></div>
+                                    <svg aria-label="Process RSS history" data-i18n-aria="processRssHistory" role="img"
+                                        viewbox="0 0 300 60">
+                                        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+                                        <polyline class="diagnostic-line process-rss-line" id="process-rss-sparkline"
+                                            points="0,55 300,55"></polyline>
+                                    </svg>
+                                </div>
+                            </div>
+                        </article>
+                        <article class="card">
+                            <div class="mini-heading">
+                                <h3 data-i18n="networkDiagnostics">Network and responses</h3><span class="meta"
+                                    data-i18n="hostScope">OS scope</span>
+                            </div>
+                            <dl class="mini-metrics">
+                                <div>
+                                    <dt data-i18n="networkRate">RX / TX per second</dt>
+                                    <dd id="system-network">-</dd>
+                                </div>
+                                <div>
+                                    <dt data-i18n="meanLatency">Mean exchange duration</dt>
+                                    <dd id="mean-latency">-</dd>
+                                </div>
+                                <div>
+                                    <dt>gzip / br / zstd / deflate</dt>
+                                    <dd id="compression-counters">-</dd>
+                                </div>
+                            </dl>
+                            <div class="mini-live-chart-stack">
+                                <div class="mini-live-chart">
+                                    <div class="mini-live-chart-head"><span data-i18n="networkHistory">RX / TX
+                                            history</span><b id="network-chart-value">-</b></div>
+                                    <svg aria-label="Network throughput history" data-i18n-aria="networkHistory"
+                                        role="img" viewbox="0 0 300 60">
+                                        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+                                        <polyline class="diagnostic-line network-rx-line" id="network-rx-sparkline"
+                                            points="0,55 300,55"></polyline>
+                                        <polyline class="diagnostic-line network-tx-line" id="network-tx-sparkline"
+                                            points="0,55 300,55"></polyline>
+                                    </svg>
+                                </div>
+                                <div class="mini-live-chart">
+                                    <div class="mini-live-chart-head"><span data-i18n="networkInterfacesHistory">Traffic
+                                            by interface</span><b id="network-interface-chart-value">-</b></div>
+                                    <div class="network-interface-charts" id="network-interface-charts"></div>
+                                </div>
+                                <details class="mini-live-chart mini-live-chart-collapsible">
+                                    <summary class="mini-live-chart-head"><span
+                                            data-i18n="responseLatencyHistory">Response time history</span><b
+                                            id="latency-chart-value">-</b></summary>
+                                    <svg aria-label="Mean response latency history"
+                                        data-i18n-aria="responseLatencyHistory" role="img" viewbox="0 0 300 60">
+                                        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+                                        <polyline class="diagnostic-line" id="latency-sparkline" points="0,55 300,55">
+                                        </polyline>
+                                    </svg>
+                                </details>
+                            </div>
+                        </article>
+                    </div>
+                    <article class="card pool-card">
+                        <div class="card-heading">
+                            <h2 data-i18n="vhHealthTitle">Backends</h2><button class="quiet" data-i18n="vhManage"
+                                id="pool-open" type="button">Manage vhosts</button>
+                        </div>
+                        <p class="fine" data-i18n="vhHealthHint">Live state: leases cover the entire exchange; traffic
+                            is an EWMA of payload bytes.</p>
+                        <div class="table-scroll">
+                            <table class="pool-table">
+                                <thead>
+                                    <tr>
+                                        <th data-i18n="vhVhost">Vhost</th>
+                                        <th data-i18n="backend">Backend</th>
+                                        <th data-i18n="status">Status</th>
+                                        <th data-i18n="vhActive">Active</th>
+                                        <th data-i18n="vhRequests">Requests</th>
+                                        <th data-i18n="vhErrors">Errors</th>
+                                        <th data-i18n="vhLatency">Latency</th>
+                                        <th data-i18n="vhTraffic">Traffic/s</th>
+                                        <th data-i18n="vhLastFailure">Last failure</th>
+                                        <th data-i18n="vhLastRecovery">Last recovery</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pool-rows"></tbody>
+                            </table>
+                        </div>
+                        <p class="fine" data-i18n="vhHealthEmpty" id="pool-empty">No backend diagnostics yet.</p>
+                    </article>
+                </section>
+                <section class="panel" hidden="" id="panel-vhosts">
+                    <p class="notice fine" data-i18n="vhIntro">Each vhost owns its bound IPs, paths and backends.
+                        Unlisted addresses cannot reach it. Listener changes require restart.</p>
+                    <div class="vhost-layout">
+                        <article class="card">
+                            <div class="card-heading">
+                                <h2 data-i18n="vhList">Virtual hosts</h2>
+                                <div class="vhost-list-tools">
+                                    <label class="sr-only" data-i18n="vhSearch" for="vhost-search">Search vhosts</label>
+                                    <input autocomplete="off" data-i18n-aria="vhSearch"
+                                        data-i18n-placeholder="vhSearchPlaceholder" id="vhost-search" type="search" />
+                                    <button class="outline" data-i18n="vhNew" id="vhost-new" type="button">New
+                                        vhost</button>
+                                </div>
+                            </div>
+                            <div class="entity-list" id="vhost-list"></div>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="panel" hidden="" id="panel-docker-vhosts">
+                    <p class="notice fine" data-i18n="dockerVhostsIntro">Published TCP ports discovered by configured
+                        Docker agents. Map names and aliases, select the Docker host IP, and inspect/tune live backend
+                        health for every published service.</p>
+                    <article class="card docker-toolbar">
+                        <div><span class="small-label" data-i18n="dockerDiscovery">DOCKER DISCOVERY</span>
+                            <h2 data-i18n="dockerVhosts">Docker vhosts</h2>
+                        </div>
+                        <div class="toolbar-actions"><label class="sr-only" data-i18n="dockerSearch"
+                                for="docker-search">Search Docker vhosts</label><input autocomplete="off"
+                                data-i18n-aria="dockerSearch" data-i18n-placeholder="dockerSearchPlaceholder"
+                                id="docker-search" type="search" /><label class="check compact-check docker-live-switch"
+                                title="Refresh this view from RustProxy memory every 5 seconds"><input
+                                    id="docker-live-refresh" type="checkbox" /><span data-i18n="dockerLiveView">Live
+                                    view</span></label><button class="outline" data-i18n="dockerRefresh"
+                                id="docker-refresh" type="button">Refresh agents</button><button class="quiet"
+                                data-i18n="dockerAgentsSettings" id="docker-settings-open" type="button">Docker agents
+                                settings</button><button class="quiet" data-i18n="dockerShowHidden"
+                                id="docker-show-hidden" type="button">Show hidden</button></div>
+                    </article>
+                    <div class="docker-agent-observations" id="docker-discovery-list"></div>
+                </section>
+
+                <section class="panel" hidden="" id="panel-redirects">
+                    <p class="notice fine" data-i18n="redirectsPageIntro">Redirect hosts answer locally without opening
+                        an upstream connection. Rules can match scheme and path, then redirect to a URL, another host or
+                        a path.</p>
+                    <div class="vhost-layout redirect-layout">
+                        <article class="card">
+                            <div class="card-heading">
+                                <div><span class="small-label" data-i18n="redirectLayer">HTTP REDIRECTION</span>
+                                    <h2 data-i18n="redirectList">Redirect hosts</h2>
+                                </div>
+                                <div class="vhost-list-tools">
+                                    <label class="sr-only" data-i18n="redirectSearch" for="redirect-search">Search
+                                        redirects</label>
+                                    <input autocomplete="off" data-i18n-aria="redirectSearch"
+                                        data-i18n-placeholder="redirectSearchPlaceholder" id="redirect-search"
+                                        type="search" />
+                                    <button class="outline" data-i18n="redirectNew" id="redirect-new" type="button">New
+                                        redirect</button>
+                                </div>
+                            </div>
+                            <div class="entity-list" id="redirect-list"></div>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="panel" hidden="" id="panel-notfound">
+                    <p class="notice fine" data-i18n="notfoundPageIntro">404 hosts reserve selected domains and answer
+                        locally without contacting a backend.</p>
+                    <div class="vhost-layout redirect-layout">
+                        <article class="card">
+                            <div class="card-heading">
+                                <div><span class="small-label" data-i18n="notfoundLayer">LOCAL RESPONSE</span>
+                                    <h2 data-i18n="notfoundList">404 hosts</h2>
+                                </div>
+                                <div class="vhost-list-tools">
+                                    <label class="sr-only" data-i18n="notfoundSearch" for="notfound-search">Search 404
+                                        hosts</label>
+                                    <input autocomplete="off" data-i18n-aria="notfoundSearch"
+                                        data-i18n-placeholder="notfoundSearchPlaceholder" id="notfound-search"
+                                        type="search" />
+                                    <button class="outline" data-i18n="notfoundNew" id="notfound-new" type="button">New
+                                        404 host</button>
+                                </div>
+                            </div>
+                            <div class="entity-list" id="notfound-list"></div>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="panel" hidden="" id="panel-streams">
+                    <p class="notice fine" data-i18n="streamsPageIntro">TCP/UDP streams are independent Layer-4 proxies.
+                        Each stream owns a dedicated listener and upstream and bypasses the HTTP vhost, ACL and cache
+                        stack.</p>
+                    <div class="vhost-layout stream-layout">
+                        <article class="card">
+                            <div class="card-heading">
+                                <div><span class="small-label" data-i18n="streamLayer4">LAYER 4 / TCP + UDP</span>
+                                    <h2 data-i18n="streamList">Streams</h2>
+                                </div>
+                                <div class="vhost-list-tools">
+                                    <label class="sr-only" data-i18n="streamSearch" for="stream-search">Search
+                                        streams</label>
+                                    <input autocomplete="off" data-i18n-aria="streamSearch"
+                                        data-i18n-placeholder="streamSearchPlaceholder" id="stream-search"
+                                        type="search" />
+                                    <button class="outline" data-i18n="streamNew" id="stream-new" type="button">New
+                                        stream</button>
+                                </div>
+                            </div>
+                            <div class="stream-page-actions"><button class="quiet" data-i18n="streamAddListener"
+                                    id="stream-listener-add" type="button">Add TCP/UDP listener</button><span
+                                    class="fine" data-i18n="streamDedicatedListenerHelp">A stream listener is created
+                                    together with the stream and is separate from HTTP/HTTPS listeners.</span></div>
+                            <p class="pending-note" hidden="" id="stream-restart-banner"></p>
+                            <p class="fine" id="stream-active-summary"></p>
+                            <div class="entity-list" id="stream-list"></div>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="panel" hidden="" id="panel-acl-profiles">
+                    <p class="notice fine" data-i18n="aclProfilesIntro">Reusable access profiles can be attached to
+                        multiple vhosts. Per-vhost ACL and country rules remain active and are enforced together with
+                        the profile.</p>
+                    <div class="acl-profile-layout">
+                        <article class="card">
+                            <div class="card-heading">
+                                <div><span class="small-label" data-i18n="aclProfilesReusable">REUSABLE POLICY</span>
+                                    <h2 data-i18n="aclProfiles">ACL profiles</h2>
+                                </div><button class="outline" data-i18n="aclProfileNew" id="acl-profile-new"
+                                    type="button">New profile</button>
+                            </div>
+                            <div class="entity-list" id="acl-profile-list"></div>
+                        </article>
+                        <form class="card edit-form" id="acl-profile-form">
+                            <div class="card-heading">
+                                <div><span class="small-label" id="acl-profile-editing"></span>
+                                    <h2 data-i18n="aclProfileEditor">Profile configuration</h2>
+                                </div>
+                            </div>
+                            <div class="field-grid">
+                                <label><span data-i18n="aclProfileId">Profile ID</span><input id="acl-profile-id"
+                                        maxlength="64" pattern="[A-Za-z0-9_-]{1,64}" required /></label>
+                                <label><span data-i18n="aclProfileName">Display name</span><input id="acl-profile-name"
+                                        maxlength="96" required /></label>
+                                <label class="check"><input id="acl-profile-ip-enabled" type="checkbox" /><span
+                                        data-i18n="aclProfileIpEnabled">Enable IP ACL</span></label>
+                                <label><span data-i18n="aclDefault">Default action</span><select
+                                        id="acl-profile-default">
+                                        <option data-i18n="deny" value="deny">Deny</option>
+                                        <option data-i18n="allow" value="allow">Allow</option>
+                                    </select></label>
+                                <label><span data-i18n="vhCountryMode">Country access</span><select
+                                        id="acl-profile-country-mode">
+                                        <option data-i18n="vhOff" value="off">Off</option>
+                                        <option data-i18n="vhCountryBlock" value="block">Block listed countries</option>
+                                        <option data-i18n="vhCountryAllow" value="allow">Allow only listed countries
+                                        </option>
+                                    </select></label>
+                            </div>
+                            <div class="acl-profile-rules-editor">
+                                <div class="acl-profile-rules-heading"><span data-i18n="aclProfileRuleBuilder">IP
+                                        rules</span><button class="quiet" data-i18n="aclAdd" id="acl-profile-rule-add"
+                                        type="button">Add IP rule</button></div>
+                                <div class="acl-profile-rule-rows" id="acl-profile-rule-rows"></div>
+                                <details class="acl-profile-bulk">
+                                    <summary data-i18n="aclProfileBulkRules">Paste / import rules</summary>
+                                    <label><span data-i18n="aclProfileRules">IP rules — one “allow|deny CIDR” per
+                                            line</span><textarea id="acl-profile-rules" rows="6" spellcheck="false"
+                                            placeholder="allow 10.0.0.0/8&#10;deny 10.21.0.0/16"></textarea></label>
+                                    <p class="fine" data-i18n="aclProfileBulkHelp">Whitespace and invisible Unicode
+                                        separators are normalized during import.</p>
+                                    <button class="quiet" data-i18n="aclProfileImportRules"
+                                        id="acl-profile-import-rules" type="button">Import rules</button>
+                                </details>
+                            </div>
+                            <label><span data-i18n="vhCountryList">Countries</span><textarea id="acl-profile-countries"
+                                    rows="4" maxlength="1024" spellcheck="false"
+                                    placeholder="PL&#10;DE"></textarea></label>
+                            <p class="fine" data-i18n="aclProfileCombineHelp">Profile and vhost rules are restrictive: a
+                                request must pass both policies.</p>
+                            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate,
+                                    save and apply</button><button class="quiet" data-i18n="clear"
+                                    id="acl-profile-reset" type="button">Clear</button></div>
+                        </form>
+                    </div>
+                </section>
+
+                <section class="panel" hidden="" id="panel-tls">
+                    <div class="section-heading certificate-workspace-heading">
+                        <div>
+                            <h2 data-i18n="certificateLibrary"></h2>
+                            <p class="fine" data-i18n="certificateWorkspaceHelp"></p>
+                        </div>
+                        <button class="primary" data-i18n="addCertificate" id="certificate-new" type="button"></button>
+                    </div>
+                    <nav aria-label="Certificates" class="settings-tabs certificate-tabs" id="certificate-tabs"
+                        role="tablist">
+                        <button aria-controls="certificate-page-installed" aria-selected="true"
+                            data-certificate-tab="installed" data-i18n="certificateTabInstalled"
+                            id="certificate-tab-installed" role="tab" tabindex="0" type="button"></button>
+                        <button aria-controls="certificate-page-renewal" aria-selected="false"
+                            data-certificate-tab="renewal" data-i18n="certificateTabRenewal"
+                            id="certificate-tab-renewal" role="tab" tabindex="-1" type="button"></button>
+                        <button aria-controls="certificate-page-generate" aria-selected="false"
+                            data-certificate-tab="generate" data-i18n="certificateTabGenerate"
+                            id="certificate-tab-generate" role="tab" tabindex="-1" type="button"></button>
+                    </nav>
+                    <div class="certificate-pages">
+                        <div aria-labelledby="certificate-tab-installed" class="certificate-page"
+                            data-certificate-page="installed" id="certificate-page-installed" role="tabpanel">
+                            <div class="section-heading certificate-subheading">
+                                <div>
+                                    <h3 data-i18n="certificateInstalledTitle"></h3>
+                                    <p class="fine" data-i18n="certificateInstalledHelp"></p>
+                                </div>
+                                <button class="outline" data-i18n="reloadCertificates" id="reload-certificates"
+                                    type="button"></button>
+                            </div>
+                            <p class="fine certificate-safety" data-i18n="certificateSafety"></p>
+                            <article class="card certificate-inventory-card">
+                                <div id="certificate-list"></div>
+                                <div class="certificate-library-footer">
+                                    <p class="fine" data-i18n="certificateHelp"></p>
+                                    <code class="command" data-i18n="certificateHint"></code>
+                                </div>
+                            </article>
+                        </div>
+                        <div aria-labelledby="certificate-tab-renewal" class="certificate-page"
+                            data-certificate-page="renewal" id="certificate-page-renewal" role="tabpanel" hidden="">
+                            <div class="certificate-section-intro">
+                                <h3 data-i18n="renewalTitle"></h3>
+                                <p class="fine" data-i18n="renewalHelp"></p>
+                            </div>
+                            <article class="card certificate-operation-card" id="acme-renewal-status-card">
+                                <div class="certificate-operation-heading">
+                                    <div>
+                                        <span class="small-label" data-i18n="certificateOperationStatus"></span>
+                                        <strong id="acme-renewal-job" role="status"></strong>
+                                    </div>
+                                    <span class="pill" id="acme-renewal-state"></span>
+                                </div>
+                                <p class="certificate-log-path fine" hidden="" id="acme-renewal-log"></p>
+                            </article>
+                            <article class="card certificate-renewal-card">
+                                <div id="renewal-list"></div>
+                            </article>
+                        </div>
+                        <div aria-labelledby="certificate-tab-generate" class="certificate-page"
+                            data-certificate-page="generate" id="certificate-page-generate" role="tabpanel" hidden="">
+                            <div class="certificate-section-intro">
+                                <h3 data-i18n="certificateGenerateTitle"></h3>
+                                <p class="fine" data-i18n="certificateGenerateHelp"></p>
+                            </div>
+                            <article class="card certificate-operation-card" id="acme-issue-status-card">
+                                <div class="certificate-operation-heading">
+                                    <div>
+                                        <span class="small-label" data-i18n="certificateOperationStatus"></span>
+                                        <strong data-i18n="acmeIdle" id="acme-job" role="status"></strong>
+                                    </div>
+                                    <span class="pill" id="acme-issue-state"></span>
+                                </div>
+                                <p class="certificate-log-path fine" hidden="" id="acme-log-path"></p>
+                                <button class="outline" data-i18n="acmeImport" hidden="" id="acme-import"
+                                    type="button"></button>
+                            </article>
+                            <article class="card certificate-generator-card">
+                                <label class="provider-picker"><span data-i18n="certificateProvider"></span><select
+                                        id="certificate-provider">
+                                        <option data-i18n="providerHttp01" value="http01"></option>
+                                        <option data-i18n="providerCloudflare" value="cloudflare"></option>
+                                        <option data-i18n="providerOvh" value="ovh"></option>
+                                        <option data-i18n="providerRfc2136" value="rfc2136"></option>
+                                        <option data-i18n="providerImport" value="import"></option>
+                                        <option data-i18n="providerExisting" value="existing"></option>
+                                    </select></label>
+                                <p class="fine provider-hint" id="certificate-provider-hint"></p>
+                                <div id="certificate-provider-body">
+                                    <article class="card acme-card certificate-editor-card"
+                                        id="certificate-acme-editor">
+                                        <form id="acme-form">
+                                            <div class="vh-grid">
+                                                <label><span data-i18n="certificateId">Certificate ID</span><input
+                                                        autocomplete="off" id="acme-name" maxlength="64"
+                                                        pattern="[A-Za-z0-9_-]{1,64}" required="" /></label>
+                                                <label><span data-i18n="acmeEmail">ACME contact email</span><input
+                                                        autocomplete="off" id="acme-email" maxlength="254" required=""
+                                                        type="email" /></label>
+                                                <label class="vh-wide"><span data-i18n="acmeDomains">DNS
+                                                        names</span><input autocomplete="off" id="acme-domains"
+                                                        placeholder="example.org, *.example.org" required="" /></label>
+                                                <label><span data-i18n="acmeEnvironment">CA environment</span><select
+                                                        id="acme-environment">
+                                                        <option data-i18n="acmeStaging" value="staging">Staging</option>
+                                                        <option data-i18n="acmeProduction" selected value="production">
+                                                            Production</option>
+                                                    </select></label>
+                                                <label data-acme-provider="rfc2136"><span
+                                                        data-i18n="acmeDnsServer"></span><input autocomplete="off"
+                                                        id="acme-dns" maxlength="64" placeholder="10.0.0.53"
+                                                        required="" /></label>
+                                                <label data-acme-provider="rfc2136"><span
+                                                        data-i18n="acmeDnsPort"></span><input id="acme-port" max="65535"
+                                                        min="1" required="" type="number" value="53" /></label>
+                                                <label data-acme-provider="rfc2136"><span
+                                                        data-i18n="acmeKeyName"></span><input autocomplete="off"
+                                                        id="acme-key-name" maxlength="253"
+                                                        placeholder="rustproxy.example.org." required="" /></label>
+                                                <label data-acme-provider="rfc2136"><span
+                                                        data-i18n="acmeSecret"></span><input autocomplete="new-password"
+                                                        id="acme-secret" maxlength="1024" required="" spellcheck="false"
+                                                        type="password" /></label>
+                                                <label data-acme-provider="rfc2136"><span
+                                                        data-i18n="acmeAlgorithm"></span><select id="acme-algorithm">
+                                                        <option>HMAC-SHA256</option>
+                                                        <option>HMAC-SHA384</option>
+                                                        <option>HMAC-SHA512</option>
+                                                    </select></label>
+                                                <label data-acme-provider="dns"><span
+                                                        data-i18n="acmePropagation"></span><input id="acme-propagation"
+                                                        max="900" min="10" required="" type="number"
+                                                        value="60" /></label>
+                                                <label class="check" data-acme-provider="rfc2136"><input
+                                                        id="acme-sign-query" type="checkbox" /><span
+                                                        data-i18n="acmeSignQuery"></span></label>
+                                                <label class="check vh-wide"><input id="acme-tos" required=""
+                                                        type="checkbox" /><span data-i18n="acmeTos"></span></label>
+                                                <label class="check vh-wide"><input id="acme-confirm-production"
+                                                        type="checkbox" /><span
+                                                        data-i18n="acmeConfirmProduction"></span></label>
+                                                <label class="vh-wide" data-acme-provider="cloudflare"><span
+                                                        data-i18n="acmeCfToken"></span><input
+                                                        autocomplete="new-password" id="acme-cf-token" maxlength="4096"
+                                                        required="" type="password" /></label>
+                                                <label data-acme-provider="ovh"><span
+                                                        data-i18n="acmeOvhEndpoint"></span><select
+                                                        id="acme-ovh-endpoint">
+                                                        <option value="ovh-eu">ovh-eu</option>
+                                                        <option value="ovh-ca">ovh-ca</option>
+                                                    </select></label>
+                                                <label data-acme-provider="ovh"><span
+                                                        data-i18n="acmeOvhApplicationKey"></span><input
+                                                        autocomplete="new-password" id="acme-ovh-application-key"
+                                                        maxlength="4096" required="" type="password" /></label>
+                                                <label data-acme-provider="ovh"><span
+                                                        data-i18n="acmeOvhApplicationSecret"></span><input
+                                                        autocomplete="new-password" id="acme-ovh-application-secret"
+                                                        maxlength="4096" required="" type="password" /></label>
+                                                <label data-acme-provider="ovh"><span
+                                                        data-i18n="acmeOvhConsumerKey"></span><input
+                                                        autocomplete="new-password" id="acme-ovh-consumer-key"
+                                                        maxlength="4096" required="" type="password" /></label>
+                                            </div>
+                                            <div class="form-actions"><button class="primary" data-i18n="acmeIssue"
+                                                    id="acme-submit" type="submit"></button>
+                                                <button class="quiet" data-i18n="cacheRefresh" id="acme-refresh"
+                                                    type="button"></button>
+                                            </div>
+                                        </form>
+                                        <p class="fine" data-i18n="acmeRenewalHint"></p>
+                                    </article>
+                                    <form class="card edit-form certificate-editor-card" id="certificate-upload-form">
+                                        <h3 data-i18n="certImport"></h3>
+                                        <p class="fine" data-i18n="certLibraryHint"></p>
+                                        <label data-i18n="certificateId" for="cert-import-name"></label><input
+                                            id="cert-import-name" maxlength="64" pattern="[A-Za-z0-9_-]{1,64}"
+                                            required="" />
+                                        <label data-i18n="certCheckDomains" for="cert-import-domains"></label><input
+                                            id="cert-import-domains" placeholder="app.example.com" required="" />
+                                        <label data-i18n="vhCertificateFile" for="cert-import-pem"></label><input
+                                            accept=".pem,.crt,.cer" id="cert-import-pem" required="" type="file" />
+                                        <label data-i18n="vhPrivateKeyFile" for="cert-import-key"></label><input
+                                            accept=".key,.pem" id="cert-import-key" required="" type="file" />
+                                        <label class="check"><input id="cert-import-default" type="checkbox" /><span
+                                                data-i18n="defaultCertificate"></span></label>
+                                        <button class="primary" data-i18n="certImportSave" type="submit"></button>
+                                        <p class="fine" data-i18n="certAcmeLater"></p>
+                                    </form>
+                                    <details class="card certificate-editor-card" id="certificate-advanced" open="">
+                                        <summary data-i18n="certAdvanced"></summary>
+                                        <form class="edit-form" id="certificate-form">
+                                            <h3 data-i18n="addCertificate"></h3>
+                                            <label data-i18n="certificateId" for="certificate-id"></label><input
+                                                id="certificate-id" maxlength="64" pattern="[A-Za-z0-9_.-]+"
+                                                placeholder="app" required="" />
+                                            <label data-i18n="certLegacyNames" for="certificate-hosts"></label><input
+                                                id="certificate-hosts" placeholder="app.localhost" />
+                                            <label data-i18n="certificateFile" for="certificate-file"></label><input
+                                                id="certificate-file" maxlength="96" pattern="[A-Za-z0-9_.-]+"
+                                                placeholder="app.pem" required="" />
+                                            <label data-i18n="privateKeyFile" for="certificate-key"></label><input
+                                                id="certificate-key" maxlength="96" pattern="[A-Za-z0-9_.-]+"
+                                                placeholder="app.key" required="" />
+                                            <label class="check"><input id="certificate-default" type="checkbox" /><span
+                                                    data-i18n="defaultCertificate"></span></label>
+                                            <div class="form-actions"><button class="primary"
+                                                    data-i18n="saveCertificate" type="submit"></button>
+                                                <button class="quiet" data-i18n="clear" id="reset-certificate"
+                                                    type="button"></button>
+                                            </div>
+                                        </form>
+                                    </details>
+                                </div>
+                            </article>
+                        </div>
+                    </div>
+                </section>
+                <section class="panel" hidden="" id="panel-cache">
+                    <div class="cache-toolbar card"><label><span data-i18n="logVhost">Vhost</span><select
+                                id="cache-scope">
+                                <option data-i18n="logAllVhosts" value="*">All vhosts</option>
+                            </select></label><button class="quiet" data-i18n="cacheRefresh" id="cache-refresh"
+                            type="button">Refresh</button><button class="quiet" data-i18n="settings"
+                            id="cache-panel-settings" type="button">Settings</button><button class="quiet"
+                            data-i18n="cacheColdCleanup" id="cache-panel-cleanup" type="button">Clean cold
+                            cache</button><button class="outline" data-i18n="cachePurgeScope" id="cache-panel-purge"
+                            type="button">Purge selected scope</button><button class="outline"
+                            data-i18n="cacheInvalidationOpen" id="cache-invalidation-open" type="button">Purge /
+                            Ban</button><button class="outline" data-i18n="cacheBanListOpen" id="cache-bans-open"
+                            type="button">Active BANs</button>
+                        <div class="cache-toolbar-status"><span class="fine" id="cache-panel-state"
+                                role="status"></span><label class="check cache-live-toggle"><input checked=""
+                                    id="cache-live" type="checkbox" /><span data-i18n="cacheLive">Live (3
+                                    s)</span></label></div>
+                        <p class="operation-message cache-toolbar-message" id="cache-toolbar-operation-status"
+                            role="status" aria-live="polite"></p>
+                    </div>
+                    <details class="card function-live-chart" id="cache-live-chart">
+                        <summary class="function-live-chart-summary">
+                            <span class="function-live-chart-heading"><strong data-i18n="cacheLiveChartTitle">Live cache
+                                    activity</strong><small data-i18n="cacheLiveChartHelp">HIT / MISS / BYPASS per
+                                    second for the selected scope</small></span>
+                            <b id="cache-live-chart-value">-</b>
+                        </summary>
+                        <div class="function-live-chart-body">
+                            <svg aria-label="Live cache activity" data-i18n-aria="cacheLiveChartTitle"
+                                id="cache-live-activity-chart" role="img" viewBox="0 0 900 180"
+                                preserveAspectRatio="none">
+                                <path class="chart-grid" d="M0 45H900 M0 90H900 M0 135H900"></path>
+                                <polyline class="function-live-line cache-hit-line" id="cache-live-hit-line"
+                                    points="0,170 900,170"></polyline>
+                                <polyline class="function-live-line cache-miss-line" id="cache-live-miss-line"
+                                    points="0,170 900,170"></polyline>
+                                <polyline class="function-live-line cache-bypass-line" id="cache-live-bypass-line"
+                                    points="0,170 900,170"></polyline>
+                            </svg>
+                            <div class="function-live-chart-footer">
+                                <label class="function-live-chart-samples"><span
+                                        data-i18n="liveChartSamples">Samples</span><select id="cache-live-samples">
+                                        <option value="60">60 · ~3 min</option>
+                                        <option value="120">120 · ~6 min</option>
+                                        <option value="300">300 · ~15 min</option>
+                                        <option value="600">600 · ~30 min</option>
+                                    </select></label>
+                                <div class="function-live-chart-legend">
+                                    <span class="cache-hit-key"><i></i>HIT <b id="cache-live-hit-rate">0.0/s</b></span>
+                                    <span class="cache-miss-key"><i></i>MISS <b
+                                            id="cache-live-miss-rate">0.0/s</b></span>
+                                    <span class="cache-bypass-key"><i></i>BYPASS <b
+                                            id="cache-live-bypass-rate">0.0/s</b></span>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+                    <div class="stats-grid cache-stats">
+                        <article class="stat"><span data-i18n="cacheHotObjects">Hot objects</span><strong
+                                id="cp-entries">-</strong><small id="cp-capacity">-</small></article>
+                        <article class="stat"><span data-i18n="cacheHotMemory" id="cache-memory-label">Hot
+                                memory</span><strong id="cp-bytes">-</strong><small
+                                id="cp-memory-detail">-</small><progress aria-labelledby="cache-memory-label"
+                                id="cp-memory" max="100" value="0"></progress>
+                        </article>
+                        <article class="stat"><span data-i18n="cacheTransientMemory">Transient cache RAM</span><strong
+                                id="cp-transient">-</strong><small id="cp-transient-detail">-</small></article>
+                        <article class="stat"><span data-i18n="cacheColdObjects">Cold objects</span><strong
+                                id="cp-cold-entries">-</strong><small id="cp-cold-capacity">-</small></article>
+                        <article class="stat"><span data-i18n="cacheColdDisk">Cold disk</span><strong
+                                id="cp-cold-bytes">-</strong><progress id="cp-cold-disk" max="100" value="0"></progress>
+                        </article>
+                        <article class="stat"><span data-i18n="cacheHitRatio">Hit ratio</span><strong
+                                id="cp-ratio">-</strong><small id="cp-requests">-</small></article>
+                        <article class="stat"><span>BYPASS</span><strong id="cp-bypass">-</strong><small
+                                id="cp-fills">-</small></article>
+                        <article class="stat"><span data-i18n="cacheSaved">Body bytes served from RAM</span><strong
+                                id="cp-saved">-</strong><small data-i18n="cacheCounterScope">Domain counters since
+                                config revision</small></article>
+                        <article class="stat"><span data-i18n="cacheTierMoves">Tier moves</span><strong
+                                id="cp-tier-moves">-</strong><small id="cp-tier-errors">-</small></article>
+                        <article class="stat"><span data-i18n="cacheEvictions">Evicted / expired</span><strong
+                                id="cp-expired">-</strong><small id="cp-rejected">-</small></article>
+                    </div>
+                    <article class="card">
+                        <div class="card-heading">
+                            <h2 data-i18n="cacheDomains">Domains and effectiveness</h2>
+                            <label class="cache-domain-filter"><span data-i18n="cacheDomainFilter">Show</span><select
+                                    id="cache-domain-filter">
+                                    <option data-i18n="cacheDomainFilterAll" value="all">All domains</option>
+                                    <option data-i18n="cacheDomainFilterEnabled" value="enabled">Cache enabled</option>
+                                    <option data-i18n="cacheDomainFilterDisabled" value="disabled">Cache disabled
+                                    </option>
+                                </select></label>
+                        </div>
+                        <p class="fine" data-i18n="cacheScopeHint">Limits, fills and evictions are shared. Domain
+                            counters reset on configuration publication; purging objects does not reset counters.</p>
+                        <div class="table-scroll" id="cache-domain-scroll">
+                            <table class="cache-table">
+                                <thead>
+                                    <tr>
+                                        <th data-i18n="vhVhost">Vhost</th>
+                                        <th data-i18n="cacheDomain">Domain</th>
+                                        <th data-i18n="cacheHotObjects">Hot</th>
+                                        <th data-i18n="cacheColdObjects">Cold</th>
+                                        <th data-i18n="cacheHotMemory">Hot memory</th>
+                                        <th data-i18n="cacheColdDisk">Cold disk</th>
+                                        <th>HIT / MISS / BYPASS</th>
+                                        <th data-i18n="cacheHitRatio">Hit ratio</th>
+                                        <th data-i18n="cacheReasons">Decision counters</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cache-domain-rows"></tbody>
+                            </table>
+                        </div>
+                        <p class="empty" data-i18n="cacheNoDomains" id="cache-domains-empty">No cache decisions yet.
+                            Send traffic to a configured host.</p>
+                    </article>
+                    <article class="card">
+                        <div class="card-heading">
+                            <h2 data-i18n="cacheObjectList">Stored objects</h2>
+                            <div class="entity-actions"><button class="quiet" data-i18n="cachePrevious" id="cache-prev"
+                                    type="button">Previous</button><span class="fine" id="cache-page"></span><button
+                                    class="quiet" data-i18n="cacheNext" id="cache-next" type="button">Next</button>
+                            </div>
+                        </div>
+                        <p class="fine" data-i18n="cacheObjectHint">Most recently used first. Targets, cache keys and
+                            Cache-Tag values are visible to authenticated administrators; bodies and request headers are
+                            not exposed.</p>
+                        <p class="fine" id="cache-object-summary"></p>
+                        <div class="table-scroll" id="cache-object-scroll">
+                            <table class="cache-table">
+                                <thead>
+                                    <tr>
+                                        <th data-i18n="vhVhost">Vhost</th>
+                                        <th data-i18n="cacheDomain">Domain</th>
+                                        <th data-i18n="cacheTarget">Target</th>
+                                        <th data-i18n="cacheKeyTags">Cache key / tags</th>
+                                        <th data-i18n="cacheTier">Tier</th>
+                                        <th data-i18n="cacheBodySize">Body</th>
+                                        <th data-i18n="cacheStorage">Memory / disk</th>
+                                        <th data-i18n="cacheOverhead">Overhead</th>
+                                        <th>HIT</th>
+                                        <th data-i18n="cacheAge">Age</th>
+                                        <th data-i18n="cacheTtlRemaining">Remaining TTL</th>
+                                        <th data-i18n="actions">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cache-object-rows"></tbody>
+                            </table>
+                        </div>
+                        <p class="empty" data-i18n="cacheNoObjects" id="cache-objects-empty">No fresh objects in this
+                            scope. Inspect the decision counters above.</p>
+                    </article>
+                </section>
+                <section class="panel" hidden="" id="panel-transform">
+                    <div class="cache-toolbar card"><label><span data-i18n="logVhost">Vhost</span><select
+                                id="transform-scope">
+                                <option data-i18n="logAllVhosts" value="*">All vhosts</option>
+                            </select></label><button class="quiet" data-i18n="cacheRefresh" id="transform-refresh"
+                            type="button">Refresh</button><button class="quiet" data-i18n="settings"
+                            id="transform-panel-settings" type="button">Settings</button>
+                        <div class="cache-toolbar-status"><span class="fine" id="transform-panel-state"
+                                role="status"></span><label class="check cache-live-toggle"><input checked=""
+                                    id="transform-live" type="checkbox" /><span data-i18n="cacheLive">Live (3
+                                    s)</span></label></div>
+                    </div>
+                    <details class="card function-live-chart" id="transform-live-chart">
+                        <summary class="function-live-chart-summary">
+                            <span class="function-live-chart-heading"><strong data-i18n="transformLiveChartTitle">Live
+                                    transformation activity</strong><small data-i18n="transformLiveChartHelp">Applied /
+                                    cache HIT / skipped / errors per second for the selected scope</small></span>
+                            <b id="transform-live-chart-value">-</b>
+                        </summary>
+                        <div class="function-live-chart-body">
+                            <svg aria-label="Live transformation activity" data-i18n-aria="transformLiveChartTitle"
+                                id="transform-live-activity-chart" role="img" viewBox="0 0 900 180"
+                                preserveAspectRatio="none">
+                                <path class="chart-grid" d="M0 45H900 M0 90H900 M0 135H900"></path>
+                                <polyline class="function-live-line transform-applied-line"
+                                    id="transform-live-applied-line" points="0,170 900,170"></polyline>
+                                <polyline class="function-live-line transform-cache-line" id="transform-live-cache-line"
+                                    points="0,170 900,170"></polyline>
+                                <polyline class="function-live-line transform-skipped-line"
+                                    id="transform-live-skipped-line" points="0,170 900,170"></polyline>
+                                <polyline class="function-live-line transform-error-line" id="transform-live-error-line"
+                                    points="0,170 900,170"></polyline>
+                            </svg>
+                            <div class="function-live-chart-footer">
+                                <label class="function-live-chart-samples"><span
+                                        data-i18n="liveChartSamples">Samples</span><select id="transform-live-samples">
+                                        <option value="60">60 · ~3 min</option>
+                                        <option value="120">120 · ~6 min</option>
+                                        <option value="300">300 · ~15 min</option>
+                                        <option value="600">600 · ~30 min</option>
+                                    </select></label>
+                                <div class="function-live-chart-legend">
+                                    <span class="transform-applied-key"><i></i><span
+                                            data-i18n="transformChartApplied">Applied</span> <b
+                                            id="transform-live-applied-rate">0.0/s</b></span>
+                                    <span class="transform-cache-key"><i></i><span
+                                            data-i18n="transformChartCacheHits">Cache HIT</span> <b
+                                            id="transform-live-cache-rate">0.0/s</b></span>
+                                    <span class="transform-skipped-key"><i></i><span
+                                            data-i18n="transformChartSkipped">Skipped</span> <b
+                                            id="transform-live-skipped-rate">0.0/s</b></span>
+                                    <span class="transform-error-key"><i></i><span data-i18n="errors">Errors</span> <b
+                                            id="transform-live-error-rate">0.0/s</b></span>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+                    <div class="stats-grid cache-stats transform-stats">
+                        <article class="stat"><span data-i18n="transformApplied">Transformed responses</span><strong
+                                id="tp-applied">-</strong><small id="tp-examined">-</small></article>
+                        <article class="stat"><span data-i18n="transformCacheHits">Transformed cache HITs</span><strong
+                                id="tp-cache-hits">-</strong><small data-i18n="transformCacheHitsHelp">Served without
+                                running the transformer again</small></article>
+                        <article class="stat"><span data-i18n="transformSaved">Bytes saved before
+                                compression</span><strong id="tp-saved">-</strong><small id="tp-byte-flow">-</small>
+                        </article>
+                        <article class="stat"><span data-i18n="transformReduction">Average reduction</span><strong
+                                id="tp-reduction">-</strong><small data-i18n="transformReductionHelp">For responses that
+                                changed representation</small></article>
+                        <article class="stat"><span data-i18n="transformSkipped">Skipped / fail-open</span><strong
+                                id="tp-skipped">-</strong><small id="tp-skip-top">-</small></article>
+                        <article class="stat"><span data-i18n="transformErrors">Body/transport errors</span><strong
+                                id="tp-errors">-</strong><small id="tp-duration">-</small></article>
+                    </div>
+                    <div class="diagnostics-grid transform-diagnostics">
+                        <article class="card">
+                            <div class="card-heading">
+                                <h2 data-i18n="transformByType">Transformations by type</h2>
+                            </div>
+                            <div class="table-scroll">
+                                <table class="cache-table">
+                                    <thead>
+                                        <tr>
+                                            <th data-i18n="transformType">Type</th>
+                                            <th data-i18n="transformApplied">Applied</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="transform-type-rows"></tbody>
+                                </table>
+                            </div>
+                        </article>
+                        <article class="card">
+                            <div class="card-heading">
+                                <h2 data-i18n="transformSkipReasons">Skip / fail-open reasons</h2>
+                            </div>
+                            <div class="cache-reasons transform-reason-list" id="transform-reason-list"></div>
+                            <p class="empty" data-i18n="transformNoSkips" id="transform-reasons-empty">No skipped
+                                transformations in this scope.</p>
+                        </article>
+                    </div>
+                    <article class="card">
+                        <div class="card-heading">
+                            <h2 data-i18n="transformVhosts">Vhost effectiveness</h2>
+                        </div>
+                        <p class="fine" data-i18n="transformScopeHint">Counters are in-memory runtime diagnostics. A
+                            transformed cache HIT does not execute the transformer again.</p>
+                        <div class="table-scroll">
+                            <table class="cache-table">
+                                <thead>
+                                    <tr>
+                                        <th data-i18n="vhVhost">Vhost</th>
+                                        <th data-i18n="transformApplied">Applied</th>
+                                        <th data-i18n="transformCacheHits">Cache HITs</th>
+                                        <th data-i18n="transformSkipped">Skipped</th>
+                                        <th data-i18n="errors">Errors</th>
+                                        <th data-i18n="transformSaved">Saved</th>
+                                        <th data-i18n="transformReduction">Reduction</th>
+                                        <th data-i18n="transformAvgTime">Avg time</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="transform-vhost-rows"></tbody>
+                            </table>
+                        </div>
+                        <p class="empty" data-i18n="transformNoData" id="transform-vhosts-empty">No transform activity
+                            yet.</p>
+                    </article>
+                </section>
+                <section class="panel" hidden="" id="panel-settings">
+                    <div class="settings-shortcuts">
+                        <div><b data-i18n="security">Security</b>
+                            <p class="fine" data-i18n="settingsSecurityHint">Accounts and ACLs are global; SSL and
+                                response policies also have per-vhost controls.</p>
+                        </div><button class="outline" data-i18n="security" id="settings-security-open"
+                            type="button">Security</button><button class="quiet" data-i18n="vhosts"
+                            id="settings-vhost-open" type="button">Vhosts</button><label
+                            class="ui-preference-control"><span data-i18n="theme">Theme</span><select id="ui-theme">
+                                <option data-i18n="themeDark" value="dark">Dark</option>
+                                <option data-i18n="themeLight" value="light">Light</option>
+                            </select></label><label class="ui-preference-control"><span data-i18n="density">Interface
+                                density</span><select id="ui-density">
+                                <option data-i18n="densityCompact" value="compact">Compact</option>
+                                <option data-i18n="densityDense" value="dense">Dense</option>
+                                <option data-i18n="densityComfortable" value="comfortable">Comfortable</option>
+                            </select></label>
+                    </div>
+                    <nav aria-label="Settings" class="settings-tabs" id="settings-tabs" role="tablist"><button
+                            aria-controls="settings-page-listeners" aria-selected="false" data-i18n="listeners"
+                            data-settings-tab="listeners" id="settings-tab-listeners" role="tab" tabindex="-1"
+                            type="button"></button><button aria-controls="settings-page-connections"
+                            aria-selected="false" data-i18n="httpConnections" data-settings-tab="connections"
+                            id="settings-tab-connections" role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-docker-agents" aria-selected="false" data-i18n="dockerAgents"
+                            data-settings-tab="docker-agents" id="settings-tab-docker-agents" role="tab" tabindex="-1"
+                            type="button"></button><button aria-controls="settings-page-response" aria-selected="false"
+                            data-i18n="responseSettings" data-settings-tab="response" id="settings-tab-response"
+                            role="tab" tabindex="-1" type="button"></button><button aria-controls="settings-page-cache"
+                            aria-selected="false" data-i18n="cacheSettings" data-settings-tab="cache"
+                            id="settings-tab-cache" role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-transform" aria-selected="false" data-i18n="transformSettings"
+                            data-settings-tab="transform" id="settings-tab-transform" role="tab" tabindex="-1"
+                            type="button"></button><button aria-controls="settings-page-headers" aria-selected="false"
+                            data-i18n="customHeaders" data-settings-tab="headers" id="settings-tab-headers" role="tab"
+                            tabindex="-1" type="button"></button><button aria-controls="settings-page-forwarding"
+                            aria-selected="false" data-i18n="forwardingSettings" data-settings-tab="forwarding"
+                            id="settings-tab-forwarding" role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-pages" aria-selected="false" data-i18n="globalPages"
+                            data-settings-tab="pages" id="settings-tab-pages" role="tab" tabindex="-1"
+                            type="button"></button><button aria-controls="settings-page-logging" aria-selected="false"
+                            data-i18n="logging" data-settings-tab="logging" id="settings-tab-logging" role="tab"
+                            tabindex="-1" type="button"></button><button aria-controls="settings-page-prometheus"
+                            aria-selected="false" data-i18n="prometheusTitle" data-settings-tab="prometheus"
+                            id="settings-tab-prometheus" role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-administration" aria-selected="false"
+                            data-i18n="administration" data-settings-tab="administration"
+                            id="settings-tab-administration" role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-certificate-api" aria-selected="false"
+                            data-i18n="certificateApiTitle" data-settings-tab="certificate-api"
+                            id="settings-tab-certificate-api" role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-tls-policy" aria-selected="false" data-i18n="tlsPolicy"
+                            data-settings-tab="tls-policy" id="settings-tab-tls-policy" role="tab" tabindex="-1"
+                            type="button"></button><button aria-controls="settings-page-manual-config"
+                            aria-selected="false" data-i18n="manualConfig" data-settings-tab="manual-config"
+                            id="settings-tab-manual-config" role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-security" aria-selected="false" data-i18n="security"
+                            data-settings-tab="security" id="settings-tab-security" role="tab" tabindex="-1"
+                            type="button"></button></nav>
+                    <div class="settings-pages" id="settings-pages">
+                        <div aria-labelledby="settings-tab-listeners" class="settings-page"
+                            data-settings-page="listeners" hidden="" id="settings-page-listeners" role="tabpanel">
+                            <form class="card edit-form" id="listeners-form">
+                                <div class="card-heading">
+                                    <h2 data-i18n="listeners">Public listeners</h2><span class="pill"
+                                        data-i18n="restartLabel">RESTART</span>
+                                </div>
+                                <p class="fine" data-i18n="listenersHelp">Saved in SQLite. Changes take effect on the
+                                    next process start; the administration listener is configured separately.</p>
+                                <div class="named-listeners" id="named-listener-rows"></div><button class="quiet"
+                                    data-i18n="listenerAdd" id="add-named-listener" type="button">Add listener</button>
+                                <p class="fine" data-i18n="listenerScopeHint"></p>
+                                <p class="fine" data-i18n="lowPortsHelp">Privileged ports may need CAP_NET_BIND_SERVICE.
+                                    Do not run the whole application as root.</p>
+                                <p class="pending-note" hidden="" id="listener-pending"></p>
+                                <p class="fine" id="listener-active"></p>
+                                <div class="form-actions"><button class="primary" data-i18n="saveListeners"
+                                        type="submit">Save listeners</button></div>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-connections" class="settings-page"
+                            data-settings-page="connections" hidden="" id="settings-page-connections" role="tabpanel">
+                            <div class="card http-connections-card">
+                                <div class="card-heading">
+                                    <h2 data-i18n="httpConnections">HTTP connections</h2>
+                                </div>
+                                <p class="fine" data-i18n="httpConnectionsHelp">Connection lifecycle and transport
+                                    limits for HTTP/2 and HTTP/3.</p>
+                                <nav aria-label="HTTP connection settings" class="settings-tabs sub-tabs"
+                                    id="http-settings-tabs" role="tablist">
+                                    <button aria-selected="true" data-http-settings-tab="http2" data-i18n="http2Tab"
+                                        type="button">HTTP/2</button>
+                                    <button aria-selected="false" data-http-settings-tab="http3" data-i18n="http3Tab"
+                                        tabindex="-1" type="button">HTTP/3</button>
+                                </nav>
+                                <div data-http-settings-page="http2">
+                                    <form class="edit-form embedded-settings-form" id="http2-form">
+                                        <div class="card-heading">
+                                            <h3 data-i18n="http2Settings">HTTP/2 connections</h3><span class="pill"
+                                                data-i18n="restartLabel">RESTART</span>
+                                        </div>
+                                        <p class="fine" data-i18n="http2SettingsHelp">HTTP/2 enablement is controlled
+                                            per listener. Tune idle, maximum lifetime and graceful GOAWAY drain limits
+                                            here.</p>
+                                        <p class="pending-note" hidden="" id="http2-listeners-dirty"
+                                            data-i18n="http2ListenersDirty">Save pending listener changes before editing
+                                            HTTP/2 settings.</p>
+                                        <div class="named-listeners http2-listener-settings" id="http2-listener-rows">
+                                        </div>
+                                        <p class="fine" hidden="" id="http2-no-listeners"
+                                            data-i18n="http2NoEnabledListeners">No listener has HTTP/2 enabled. Enable
+                                            HTTP/2 or h2c in Settings &gt; Listeners first.</p>
+                                        <div class="form-actions"><button class="primary" data-i18n="http2Save"
+                                                id="http2-save" type="submit">Save HTTP/2 settings</button></div>
+                                    </form>
+                                </div>
+                                <div data-http-settings-page="http3" hidden>
+                                    <form class="edit-form embedded-settings-form" id="http3-form">
+                                        <div class="card-heading">
+                                            <h3 data-i18n="http3Settings">HTTP/3 / QUIC</h3><span class="pill"
+                                                data-i18n="restartLabel">RESTART</span>
+                                        </div>
+                                        <p class="fine" data-i18n="http3SettingsHelp">HTTP/3 enablement is controlled in
+                                            Listeners. Tune advertisement, connection and stream limits here.</p>
+                                        <p class="pending-note" hidden="" id="http3-listeners-dirty"
+                                            data-i18n="http3ListenersDirty">Save pending listener changes before editing
+                                            HTTP/3 settings.</p>
+                                        <div class="named-listeners http3-listener-settings" id="http3-listener-rows">
+                                        </div>
+                                        <p class="fine" hidden="" id="http3-no-listeners"
+                                            data-i18n="http3NoTlsListeners">No TLS listeners are configured. Add and
+                                            save a TLS listener first.</p>
+                                        <div class="form-actions"><button class="primary" data-i18n="http3Save"
+                                                id="http3-save" type="submit">Save HTTP/3 settings</button></div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        <div aria-labelledby="settings-tab-docker-agents" class="settings-page"
+                            data-settings-page="docker-agents" hidden="" id="settings-page-docker-agents"
+                            role="tabpanel">
+                            <form class="card edit-form" id="docker-agents-form">
+                                <div class="card-heading">
+                                    <div><span class="small-label" data-i18n="dockerDesiredState">DESIRED STATE /
+                                            SQLITE</span>
+                                        <h2 data-i18n="dockerAgents">Docker agents</h2>
+                                    </div><span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
+                                </div>
+                                <p class="fine" data-i18n="dockerAgentsHelp">Configure one agent per Docker host. HTTPS
+                                    with a persistent self-signed certificate is the default; pin its SHA-256
+                                    fingerprint in RustProxy. Each agent has its own base domain and optional default
+                                    backend IP.</p>
+                                <div class="docker-agent-settings-list" id="docker-agent-settings-list"></div>
+                                <button class="quiet" data-i18n="dockerAgentAdd" id="docker-agent-add" type="button">Add
+                                    Docker agent</button>
+                                <div class="form-actions"><button class="primary" data-i18n="dockerAgentsSave"
+                                        type="submit">Save and connect agents</button></div>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-response" class="settings-page" data-settings-page="response"
+                            hidden="" id="settings-page-response" role="tabpanel">
+                            <form class="card edit-form" id="response-form">
+                                <div class="card-heading">
+                                    <h2 data-i18n="responseSettings">Client response</h2><span class="pill live"
+                                        data-i18n="hotApply">LIVE APPLY</span>
+                                </div>
+                                <label data-i18n="serverHeader" for="server-mode">Server header</label><select
+                                    id="server-mode">
+                                    <option data-i18n="serverPreserve" value="preserve">Preserve origin value</option>
+                                    <option data-i18n="serverHide" value="hide">Hide completely</option>
+                                    <option data-i18n="serverCustom" value="custom">Replace / add custom value</option>
+                                </select>
+                                <label data-i18n="serverValue" for="server-value">Custom Server value</label><input
+                                    id="server-value" maxlength="256" placeholder="RustProxy/v0.24.5"
+                                    spellcheck="false" />
+                                <h3 class="subheading" data-i18n="diagnosticHeaders">Diagnostic headers</h3>
+                                <div class="switch-grid">
+                                    <label class="check"><input id="expose-request-id"
+                                            type="checkbox" /><span>X-Request-ID</span></label>
+                                </div>
+                                <h3 class="subheading" data-i18n="compression">Streaming compression</h3>
+                                <div class="switch-grid"><label class="check"><input id="compress-gzip"
+                                            type="checkbox" /><span>gzip</span></label><label class="check"><input
+                                            id="compress-br" type="checkbox" /><span>Brotli (br)</span></label><label
+                                        class="check"><input id="compress-zstd" type="checkbox" /><span>Zstandard
+                                            (zstd)</span></label><label class="check"><input id="compress-deflate"
+                                            type="checkbox" /><span>deflate</span></label></div>
+                                <label data-i18n="compressionMin" for="compress-min">Minimum response size
+                                    (bytes)</label><input id="compress-min" max="1048576" min="32" required=""
+                                    type="number" />
+                                <p class="fine" data-i18n="compressionHelp">Negotiates Accept-Encoding. Skips private
+                                    responses, cookies, ranges, SSE and no-transform; existing compressed bodies are
+                                    passed through.</p>
+                                <div class="form-actions"><button class="primary" data-i18n="saveResponse"
+                                        type="submit">Apply response settings</button></div>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-cache" class="settings-page" data-settings-page="cache"
+                            hidden="" id="settings-page-cache" role="tabpanel">
+                            <form class="card edit-form" id="cache-form">
+                                <div class="card-heading">
+                                    <h2 data-i18n="cacheSettings">Cache</h2><span class="pill live"
+                                        data-i18n="hotApply">LIVE APPLY</span>
+                                </div>
+                                <nav aria-label="Cache settings" class="settings-tabs sub-tabs" id="cache-settings-tabs"
+                                    role="tablist">
+                                    <button aria-selected="true" data-cache-settings-tab="general"
+                                        data-i18n="cacheTabGeneral" type="button">General</button>
+                                    <button aria-selected="false" data-cache-settings-tab="resilience"
+                                        data-i18n="cacheTabResilience" type="button">Resilience</button>
+                                    <button aria-selected="false" data-cache-settings-tab="cold"
+                                        data-i18n="cacheTabCold" type="button">Cold cache</button>
+                                    <button aria-selected="false" data-cache-settings-tab="diagnostics"
+                                        data-i18n="cacheTabDiagnostics" type="button">Static & diagnostics</button>
+                                </nav>
+                                <div data-cache-settings-page="general">
+                                    <label class="check"><input id="cache-enabled" type="checkbox" /><span
+                                            data-i18n="enableCache">Enable shared cache</span></label>
+                                    <p class="fine" data-i18n="cacheSafety">Only complete public-safe GET responses.
+                                        Authorization, cookies and private/no-store responses still bypass the cache.
+                                        One byte range can be served from a complete cached object;
+                                        multipart/unsupported ranges pass through.</p>
+                                    <div class="card soft-card cache-memory-sizing">
+                                        <div class="card-heading">
+                                            <h3 data-i18n="cacheMemorySizingTitle">Memory sizing</h3><span class="pill"
+                                                id="cache-memory-detected">-</span>
+                                        </div>
+                                        <p class="fine" data-i18n="cacheMemorySizingHelp">Presets use the effective
+                                            memory available to RustProxy (host RAM capped by cgroup when present). They
+                                            tune HOT, transient RAM, object size, entry count and the demotion queue;
+                                            the COLD disk budget is left unchanged.</p>
+                                        <div class="form-actions">
+                                            <button class="outline" data-cache-memory-preset="conservative"
+                                                data-i18n="cachePresetConservative" type="button">Conservative</button>
+                                            <button class="primary" data-cache-memory-preset="recommended"
+                                                data-i18n="cachePresetRecommended" type="button">Recommended</button>
+                                            <button class="outline" data-cache-memory-preset="performance"
+                                                data-i18n="cachePresetPerformance" type="button">Performance</button>
+                                        </div>
+                                        <p class="fine" id="cache-memory-preset-summary">-</p>
+                                    </div>
+                                    <p class="fine" id="cache-memory-warning" hidden></p>
+                                    <div class="field-grid">
+                                        <div><label data-i18n="cacheMemory" for="cache-memory">HOT allocated budget
+                                                (MiB)</label><input id="cache-memory" min="0.0625" required=""
+                                                step="0.0625" type="number" /></div>
+                                        <div><label data-i18n="cacheTransientLimit"
+                                                for="cache-transient-memory">Transient RAM budget (MiB)</label><input
+                                                id="cache-transient-memory" min="0.0625" required="" step="0.0625"
+                                                type="number" /></div>
+                                        <div><label data-i18n="cacheObject" for="cache-object">Maximum object
+                                                (KiB)</label><input id="cache-object" min="1" required=""
+                                                type="number" /></div>
+                                        <div><label data-i18n="cacheEntries" for="cache-entries">Maximum
+                                                entries</label><input id="cache-entries" max="16384" min="1" required=""
+                                                type="number" /></div>
+                                        <div><label data-i18n="cacheEvictionLimit" for="cache-eviction-limit">LRU
+                                                removals per admission</label><input id="cache-eviction-limit"
+                                                max="4096" min="1" required="" type="number" /></div>
+                                        <div><label data-i18n="cacheMaxTtl" for="cache-ttl">Maximum TTL
+                                                (seconds)</label><input id="cache-ttl" max="604800" min="1" required=""
+                                                type="number" /></div>
+                                    </div>
+                                    <label data-i18n="cacheDefaultTtl" for="cache-default-ttl">Fallback TTL for public
+                                        responses (0 = off)</label><input id="cache-default-ttl" max="604800" min="0"
+                                        required="" type="number" />
+                                    <label class="check"><input id="cache-query" type="checkbox" /><span
+                                            data-i18n="bypassQuery">Bypass URLs with a query string</span></label>
+                                    <label data-i18n="cachePrefixes" for="cache-prefixes">Bypass path prefixes, one per
+                                        line</label><textarea id="cache-prefixes" placeholder="/api/private" rows="3"
+                                        spellcheck="false"></textarea>
+                                </div>
+                                <div data-cache-settings-page="resilience" hidden>
+                                    <h3 class="subheading" data-i18n="cacheCollapseTitle">Request collapsing</h3>
+                                    <label class="check"><input id="cache-collapse-enabled" type="checkbox" /><span
+                                            data-i18n="cacheCollapseEnable">Collapse concurrent fills for one cache
+                                            key</span></label>
+                                    <div class="field-grid">
+                                        <div><label data-i18n="cacheCollapseTimeout"
+                                                for="cache-collapse-timeout">Follower wait timeout (ms)</label><input
+                                                id="cache-collapse-timeout" max="60000" min="10" required=""
+                                                type="number" /></div>
+                                        <div><label data-i18n="cacheCollapseFallback"
+                                                for="cache-collapse-fallback">Timeout fallback</label><select
+                                                id="cache-collapse-fallback">
+                                                <option data-i18n="cacheCollapseFallbackOrigin" value="origin">Origin
+                                                </option>
+                                                <option data-i18n="cacheCollapseFallbackStale"
+                                                    value="stale_if_available">Stale if available</option>
+                                            </select></div>
+                                    </div>
+                                    <h3 class="subheading" data-i18n="cacheStaleErrorTitle">Stale-if-error policy</h3>
+                                    <div class="switch-grid">
+                                        <label class="check"><input id="cache-sie-timeout" type="checkbox" /><span
+                                                data-i18n="cacheSieTimeout">Timeout</span></label>
+                                        <label class="check"><input id="cache-sie-connection" type="checkbox" /><span
+                                                data-i18n="cacheSieConnection">Connection failure</span></label>
+                                        <label class="check"><input id="cache-sie-dns" type="checkbox" /><span
+                                                data-i18n="cacheSieDns">DNS failure</span></label>
+                                        <label class="check"><input id="cache-sie-tls" type="checkbox" /><span
+                                                data-i18n="cacheSieTls">TLS failure</span></label>
+                                    </div>
+                                    <label data-i18n="cacheSieStatuses" for="cache-sie-statuses">HTTP 5xx statuses
+                                        eligible for stale fallback</label><input id="cache-sie-statuses"
+                                        maxlength="127" placeholder="500, 502, 503, 504" required="" />
+                                    <h3 class="subheading" data-i18n="cacheProactiveTitle">Proactive refresh</h3>
+                                    <label class="check"><input id="cache-proactive-enabled" type="checkbox" /><span
+                                            data-i18n="cacheProactiveEnable">Refresh sampled cached objects before
+                                            expiry</span></label>
+                                    <div class="field-grid">
+                                        <div><label data-i18n="cacheProactiveBefore"
+                                                for="cache-proactive-before">Refresh before expiry
+                                                (seconds)</label><input id="cache-proactive-before" max="604800" min="1"
+                                                required="" type="number" /></div>
+                                        <div><label data-i18n="cacheProactivePercent"
+                                                for="cache-proactive-percent">Sampled objects (%)</label><input
+                                                id="cache-proactive-percent" max="100" min="0" required=""
+                                                type="number" /></div>
+                                        <div><label data-i18n="cacheProactiveInflight"
+                                                for="cache-proactive-inflight">Maximum concurrent
+                                                refreshes</label><input id="cache-proactive-inflight" max="64" min="1"
+                                                required="" type="number" /></div>
+                                    </div>
+                                    <p class="fine" data-i18n="cacheProactiveHelp">Uses validator revalidation,
+                                        deterministic sampling and a global concurrency cap to avoid refresh storms.</p>
+                                </div>
+                                <div data-cache-settings-page="cold" hidden>
+                                    <label class="check"><input id="cache-cold-enabled" type="checkbox" /><span
+                                            data-i18n="cacheColdEnable">Enable persistent disk tier</span></label>
+                                    <p class="fine" data-i18n="cacheColdHelp">Idle and LRU hot objects are demoted to
+                                        disk. A cold hit is read asynchronously and promoted back to RAM. Metadata is
+                                        readable JSON; bodies are stored as raw .body files.</p>
+                                    <label class="check"><input id="cache-cold-on-idle" type="checkbox" /><span
+                                            data-i18n="cacheColdOnIdle">Move old/idle objects to cold
+                                            storage</span></label>
+                                    <label class="check"><input id="cache-cold-on-age" type="checkbox" /><span
+                                            data-i18n="cacheColdOnAge">Move objects after their maximum hot-tier
+                                            age</span></label>
+                                    <label class="check"><input id="cache-cold-on-lru" type="checkbox" /><span
+                                            data-i18n="cacheColdOnLru">Move hot LRU evictions to cold
+                                            storage</span></label>
+                                    <label class="check"><input id="cache-cold-on-shutdown" type="checkbox" /><span
+                                            data-i18n="cacheColdOnShutdown">Flush hot cache to cold storage during
+                                            graceful shutdown</span></label>
+                                    <div class="field-grid">
+                                        <div><label data-i18n="cacheColdPath" for="cache-cold-path">Cold path (inside
+                                                data directory)</label><input id="cache-cold-path" maxlength="256"
+                                                placeholder="cache/cold" required="" /></div>
+                                        <div><label data-i18n="cacheColdBytes" for="cache-cold-bytes">Cold disk budget
+                                                (MiB)</label><input id="cache-cold-bytes" max="1048576" min="0.0625"
+                                                required="" step="0.0625" type="number" /></div>
+                                        <div><label data-i18n="cacheColdEntries" for="cache-cold-entries">Cold object
+                                                limit</label><input id="cache-cold-entries" max="1000000" min="1"
+                                                required="" type="number" /></div>
+                                        <div><label data-i18n="cacheColdAfter" for="cache-cold-after">Demote after idle
+                                                seconds</label><input id="cache-cold-after" max="604800" min="5"
+                                                required="" type="number" /></div>
+                                        <div><label data-i18n="cacheColdMaxHot" for="cache-cold-max-hot">Maximum
+                                                hot-tier age (seconds)</label><input id="cache-cold-max-hot"
+                                                max="2592000" min="5" required="" type="number" /></div>
+                                        <div><label data-i18n="cacheColdGcInterval" for="cache-cold-gc-interval">GC
+                                                interval (seconds)</label><input id="cache-cold-gc-interval" max="86400"
+                                                min="5" required="" type="number" /></div>
+                                        <div><label data-i18n="cacheColdGcMaxDelete"
+                                                for="cache-cold-gc-max-delete">Maximum deletes per GC pass</label><input
+                                                id="cache-cold-gc-max-delete" max="10000" min="1" required=""
+                                                type="number" /></div>
+                                        <div><label data-i18n="cacheColdQueueLimit" for="cache-cold-queue-bytes">COLD
+                                                queue RAM budget (MiB)</label><input id="cache-cold-queue-bytes"
+                                                min="0.0625" required="" step="0.0625" type="number" /></div>
+                                    </div>
+                                    <p class="fine" data-i18n="cacheColdPolicyHelp">Idle age measures time since the
+                                        last access. Maximum hot-tier age measures total RAM residency even for
+                                        frequently used objects. LRU demotion still applies when the RAM budget needs
+                                        space.</p>
+                                </div>
+                                <div data-cache-settings-page="diagnostics" hidden>
+                                    <h3 class="subheading" data-i18n="cacheStaticTitle">Static asset cache boost</h3>
+                                    <label class="check"><input id="cache-static-cookie" type="checkbox" /><span
+                                            data-i18n="cacheStaticCookie">Ignore request cookies for static
+                                            files</span></label>
+                                    <label data-i18n="cacheStaticExtensions" for="cache-static-extensions">Global static
+                                        extensions</label><textarea id="cache-static-extensions" rows="5"
+                                        spellcheck="false"></textarea>
+                                    <p class="fine" data-i18n="cacheStaticHelp">Cookie bypass is limited to these file
+                                        extensions. Response privacy rules still apply.</p>
+                                    <div class="switch-grid"><label class="check"><input id="cache-status-header"
+                                                type="checkbox" /><span>X-Cache: HIT / MISS /
+                                                BYPASS</span></label><label class="check"><input id="cache-hits-header"
+                                                type="checkbox" /><span>X-Cache-Hits</span></label><label
+                                            class="check"><input id="cache-rfc-header"
+                                                type="checkbox" /><span>Cache-Status (RFC 9211)</span></label><label
+                                            class="check"><input id="cache-resident-age-header"
+                                                type="checkbox" /><span>X-Cache-Resident-Age</span></label></div>
+                                    <p class="fine" data-i18n="cacheAgeHelp">Age is always sent on cache hits. Counters
+                                        remain available even when diagnostic headers are hidden. Every configuration
+                                        apply invalidates the cache.</p>
+                                </div>
+                                <div class="form-actions"><button class="primary" data-i18n="saveCache"
+                                        type="submit">Apply cache policy</button><button class="outline"
+                                        data-i18n="purgeCache" id="purge-cache" type="button">Purge all cache</button>
+                                </div>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-transform" class="settings-page"
+                            data-settings-page="transform" hidden="" id="settings-page-transform" role="tabpanel">
+                            <form class="card edit-form" id="transform-form">
+                                <div class="card-heading">
+                                    <h2 data-i18n="transformSettings">Static response transformation</h2><span
+                                        class="pill live" data-i18n="hotApply">LIVE APPLY</span>
+                                </div>
+                                <label class="check"><input id="transform-enabled" type="checkbox" /><span
+                                        data-i18n="transformEnable">Enable transformation engine globally</span></label>
+                                <p class="fine" data-i18n="transformHelp">Transformation happens after upstream decoding
+                                    and before cache storage and client compression. Each vhost must opt in separately.
+                                </p>
+                                <div class="switch-grid">
+                                    <label class="check"><input id="transform-javascript" type="checkbox" /><span
+                                            data-i18n="transformJavascript">JavaScript minification</span></label>
+                                    <label class="check"><input id="transform-css" type="checkbox" /><span
+                                            data-i18n="transformCss">CSS minification</span></label>
+                                    <label class="check"><input id="transform-html" type="checkbox" /><span
+                                            data-i18n="transformHtml">HTML minification</span></label>
+                                    <label class="check"><input id="transform-svg" type="checkbox" /><span
+                                            data-i18n="transformSvg">SVG optimization</span></label>
+                                    <label class="check"><input id="transform-json" type="checkbox" /><span
+                                            data-i18n="transformJson">JSON compaction</span></label>
+                                </div>
+                                <label data-i18n="transformExtensions" for="transform-extensions">Allowed file
+                                    extensions, one per line</label>
+                                <textarea id="transform-extensions" rows="6" spellcheck="false"></textarea>
+                                <label data-i18n="transformMaxBody" for="transform-max-body">Maximum transformable
+                                    response (KiB)</label>
+                                <input id="transform-max-body" min="1" max="65536" required="" type="number" />
+                                <p class="fine" data-i18n="transformSafety">Cache-Control: no-transform is always
+                                    respected. Transformed representations receive a new ETag and are cached before
+                                    gzip, Brotli or zstd encoding.</p>
+                                <div class="form-actions"><button class="primary" data-i18n="saveTransform"
+                                        type="submit">Apply transformation policy</button></div>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-headers" class="settings-page" data-settings-page="headers"
+                            hidden="" id="settings-page-headers" role="tabpanel">
+                            <form class="card edit-form" id="headers-form">
+                                <div class="card-heading">
+                                    <h2 data-i18n="customHeaders">Global custom headers</h2><span class="pill live"
+                                        data-i18n="hotApply">LIVE APPLY</span>
+                                </div>
+                                <p class="fine" data-i18n="globalHeadersHelp">Request rules go to the backend; response
+                                    rules go to the client. Route rules run after global rules. Server policy takes
+                                    final precedence.</p>
+                                <h3 class="subheading" data-i18n="responseHeaders">Response to client</h3>
+                                <div class="header-rules" id="response-header-rules"></div><button class="quiet"
+                                    data-i18n="addHeader" id="add-response-header" type="button">Add header
+                                    rule</button>
+                                <h3 class="subheading" data-i18n="requestHeaders">Request to backend</h3>
+                                <div class="header-rules" id="request-header-rules"></div><button class="quiet"
+                                    data-i18n="addHeader" id="add-request-header" type="button">Add header rule</button>
+                                <p class="fine" data-i18n="headersHelp">Operations: set, append, remove. Transport, body
+                                    encoding and client-identity headers are protected.</p>
+                                <div class="form-actions"><button class="primary" data-i18n="saveHeaders"
+                                        type="submit">Apply header rules</button></div>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-forwarding" class="settings-page"
+                            data-settings-page="forwarding" hidden="" id="settings-page-forwarding" role="tabpanel">
+                            <form class="card edit-form" id="forwarding-form">
+                                <h2 data-i18n="forwardingSettings">Client identity / forwarding</h2>
+                                <p class="fine" data-i18n="forwardingHelp"></p><label data-i18n="trustedProxies"
+                                    for="trusted-proxies"></label><textarea id="trusted-proxies"
+                                    placeholder="10.0.0.5/32" rows="3" spellcheck="false"></textarea><label
+                                    class="check"><input id="trusted-proto" type="checkbox" /><span
+                                        data-i18n="trustForwardedProto"></span></label>
+                                <p class="fine" data-i18n="forwardingCanonical"></p><button class="primary"
+                                    data-i18n="apply" type="submit"></button>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-pages" class="settings-page" data-settings-page="pages"
+                            hidden="" id="settings-page-pages" role="tabpanel">
+                            <form class="card edit-form" id="pages-form">
+                                <div class="card-heading">
+                                    <h2 data-i18n="globalPages">Default responses</h2>
+                                </div>
+                                <p class="fine" data-i18n="pagesHelp">Choose a page for direct-IP access, unknown hosts
+                                    and errors. Custom errors keep their status unless explicitly overridden.</p>
+                                <div id="global-pages-fields"></div>
+                                <div class="form-actions"><button class="primary" data-i18n="apply"
+                                        type="submit">Validate, save and apply</button></div>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-logging" class="settings-page" data-settings-page="logging"
+                            hidden="" id="settings-page-logging" role="tabpanel">
+                            <form class="card edit-form" id="logging-form">
+                                <div class="card-heading">
+                                    <div><span class="small-label" data-i18n="loggingMode">JSON / ASYNC / BOUNDED</span>
+                                        <h2 data-i18n="loggingTitle">Structured access logging</h2>
+                                    </div><span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
+                                </div>
+                                <p class="fine" data-i18n="loggingHelp">Live log viewing stays in memory. External sinks
+                                    run on
+                                    a bounded background queue and never block proxy request I/O.</p>
+                                <div class="logging-grid">
+                                    <article class="card">
+                                        <h3 class="subheading" data-i18n="loggingFile">JSON file</h3>
+                                        <label class="check"><input id="log-file-enabled" type="checkbox" /><span
+                                                data-i18n="enabled">Enabled</span></label>
+                                        <label class="check"><input id="log-file-per-vhost" type="checkbox" /><span
+                                                data-i18n="loggingPerVhost">Separate file per vhost</span></label>
+                                        <label><span data-i18n="loggingPath">File path</span><input id="log-file-path"
+                                                maxlength="1024"
+                                                placeholder="/var/log/rustproxy/access.jsonl" /></label>
+                                        <label><span data-i18n="loggingDirectory">Per-vhost directory</span><input
+                                                id="log-file-directory" maxlength="1024"
+                                                placeholder="/var/log/rustproxy/vhosts" /></label>
+                                        <p class="fine" data-i18n="loggingPerVhostHelp">When enabled, each vhost writes
+                                            to its
+                                            own JSONL file. Unmatched traffic uses _unmatched.jsonl.</p>
+                                    </article>
+                                    <article class="card">
+                                        <h3 class="subheading">Logstash</h3>
+                                        <label class="check"><input id="log-logstash-enabled" type="checkbox" /><span
+                                                data-i18n="enabled">Enabled</span></label>
+                                        <label><span data-i18n="loggingAddress">TCP address</span><input
+                                                id="log-logstash-address" maxlength="128"
+                                                placeholder="127.0.0.1:5044" /></label>
+                                    </article>
+                                    <article class="card">
+                                        <h3 class="subheading">Loki</h3>
+                                        <label class="check"><input id="log-loki-enabled" type="checkbox" /><span
+                                                data-i18n="enabled">Enabled</span></label>
+                                        <label><span data-i18n="loggingPushUrl">Push URL</span><input id="log-loki-url"
+                                                maxlength="2048"
+                                                placeholder="http://127.0.0.1:3100/loki/api/v1/push" /></label>
+                                        <label><span data-i18n="loggingTokenEnv">Bearer token environment
+                                                variable</span><input id="log-loki-token" maxlength="128"
+                                                placeholder="LOKI_TOKEN" /></label>
+                                        <label><span data-i18n="loggingLabels">Labels (JSON object)</span><textarea
+                                                id="log-loki-labels" rows="4" spellcheck="false"></textarea></label>
+                                    </article>
+                                </div>
+                                <h3 class="subheading" data-i18n="loggingFormat">Configurable JSON format</h3>
+                                <p class="fine" data-i18n="loggingFormatHelp">Map output names to source fields. Leave
+                                    mapping
+                                    empty for the complete standard entry.</p>
+                                <div class="logging-format-actions"><label><span data-i18n="loggingPreset">Format
+                                            preset</span><select id="log-format-preset">
+                                            <option data-i18n="loggingPresetCustom" value="custom">Custom</option>
+                                            <option data-i18n="loggingPresetStandard" value="standard">RustProxy
+                                                standard
+                                            </option>
+                                            <option data-i18n="loggingPresetNginx" value="nginx">Nginx-style JSON
+                                            </option>
+                                            <option data-i18n="loggingPresetEcs" value="ecs">ECS-style</option>
+                                            <option data-i18n="loggingPresetMinimal" value="minimal">Minimal</option>
+                                        </select></label>
+                                    <div class="logging-builder-action"><span class="small-label"
+                                            data-i18n="loggingBuilder">Visual field builder</span><button
+                                            class="outline" data-i18n="loggingBuilderOpen" id="log-format-open"
+                                            type="button">Configure
+                                            fields</button></div>
+                                </div>
+                                <details>
+                                    <summary data-i18n="loggingAdvancedJson">Advanced JSON mapping</summary>
+                                    <div class="field-grid"><label><span data-i18n="loggingFields">Field mapping (JSON
+                                                object)</span><textarea id="log-format-fields" rows="7"
+                                                spellcheck="false"></textarea></label>
+                                        <label><span data-i18n="loggingStatic">Static fields (JSON
+                                                object)</span><textarea id="log-format-static" rows="7"
+                                                spellcheck="false"></textarea></label>
+                                    </div>
+                                </details>
+                                <p class="fine" id="logging-status" role="status"></p>
+                                <div class="form-actions"><button class="primary" data-i18n="apply"
+                                        type="submit">Validate, save
+                                        and apply</button></div>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-prometheus" class="settings-page"
+                            data-settings-page="prometheus" hidden="" id="settings-page-prometheus" role="tabpanel">
+                            <form class="card edit-form" id="prometheus-form">
+                                <div class="card-heading">
+                                    <h2 data-i18n="prometheusTitle"></h2><span class="pill"
+                                        data-i18n="restartLabel"></span>
+                                </div>
+                                <p class="fine" data-i18n="prometheusHelp"></p><label class="check"><input
+                                        id="prom-enabled" type="checkbox" /><span
+                                        data-i18n="prometheusEnable"></span></label>
+                                <div class="field-grid"><label><span data-i18n="prometheusListen"></span><input
+                                            id="prom-listen" maxlength="64" placeholder="127.0.0.1:9191"
+                                            required="" /></label><label><span data-i18n="prometheusPath"></span><input
+                                            id="prom-path" maxlength="128" required="" value="/metrics" /></label></div>
+                                <label><span data-i18n="prometheusCidrs"></span><textarea id="prom-cidrs" required=""
+                                        rows="3" spellcheck="false"></textarea></label>
+                                <label><span data-i18n="prometheusTokenEnv"></span><input autocomplete="off"
+                                        id="prom-token-env" maxlength="128"
+                                        placeholder="RUST_PROXY_METRICS_TOKEN" /></label>
+                                <p class="fine" data-i18n="prometheusTokenHelp"></p>
+                                <label class="check"><input id="prom-trusted-no-token" type="checkbox" /><span
+                                        data-i18n="prometheusTrustedNoToken"></span></label>
+                                <p class="fine" data-i18n="prometheusTrustedNoTokenHelp"></p>
+                                <h3 class="subheading" data-i18n="prometheusCollectors"></h3>
+                                <div class="switch-grid">
+                                    <label class="check"><input checked="" id="prom-system" type="checkbox" /><span
+                                            data-i18n="systemDiagnostics"></span></label>
+                                    <label class="check"><input checked="" id="prom-vhosts" type="checkbox" /><span
+                                            data-i18n="vhosts"></span></label>
+                                    <label class="check"><input checked="" id="prom-backends" type="checkbox" /><span
+                                            data-i18n="vhBackendPool"></span></label>
+                                    <label class="check"><input checked="" id="prom-docker-vhosts"
+                                            type="checkbox" /><span data-i18n="docker-vhosts"></span></label>
+                                    <label class="check"><input checked="" id="prom-domains" type="checkbox" /><span
+                                            data-i18n="cacheDomains"></span></label>
+                                    <label class="check"><input checked="" id="prom-streams" type="checkbox" /><span
+                                            data-i18n="streams"></span></label>
+                                    <label class="check"><input checked="" id="prom-logging" type="checkbox" /><span
+                                            data-i18n="logging"></span></label>
+                                </div>
+                                <p class="fine" id="prom-status" role="status"></p>
+                                <pre class="metrics-example" id="prom-scrape-example"></pre>
+                                <div class="form-actions"><button class="primary" data-i18n="apply"
+                                        type="submit"></button><button class="quiet" data-i18n="prometheusPreview"
+                                        id="prom-preview" type="button"></button></div>
+                                <pre class="metrics-preview" hidden="" id="prom-preview-output"></pre>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-administration" class="settings-page"
+                            data-settings-page="administration" hidden="" id="settings-page-administration"
+                            role="tabpanel">
+                            <form class="card edit-form" id="administration-form">
+                                <div class="card-heading">
+                                    <h2 data-i18n="administration">Administration panel</h2><span class="pill"
+                                        data-i18n="restartLabel">RESTART</span>
+                                </div>
+                                <p class="fine" data-i18n="administrationHelp">HTTPS allows the administration listener
+                                    to bind beyond loopback. Listener and certificate changes take effect after restart.
+                                </p>
+                                <label><span data-i18n="administrationListen">Listen address</span><input
+                                        id="admin-listen" maxlength="64" placeholder="127.0.0.1:9090"
+                                        required="" /></label>
+                                <p class="fine" id="admin-listen-lock-note" hidden
+                                    data-i18n="administrationStartupLocked">This address is fixed by the process
+                                    startup/systemd configuration and cannot be changed here.</p>
+                                <label class="check"><input id="admin-tls" type="checkbox" /><span
+                                        data-i18n="administrationHttps">Enable HTTPS for administration</span></label>
+                                <label><span data-i18n="administrationCertificate">Certificate</span><select
+                                        id="admin-certificate"></select></label>
+                                <label><span data-i18n="administrationHosts">Allowed DNS hostnames</span><textarea
+                                        id="admin-hosts" rows="4" spellcheck="false"
+                                        placeholder="admin.example.com"></textarea></label>
+                                <label><span data-i18n="administrationSessionDays">Administrator session lifetime
+                                        (days)</span><input id="admin-session-days" min="7" max="30" step="1"
+                                        type="number" required="" /></label>
+                                <p class="fine" data-i18n="administrationSessionDaysHelp">Browser sessions use an
+                                    absolute 7–30 day lifetime.</p>
+                                <p class="fine" id="admin-status" role="status"></p>
+                                <div class="form-actions"><button class="primary" data-i18n="apply"
+                                        type="submit">Validate, save and apply</button></div>
+                            </form>
+                            <article class="card edit-form runtime-information-card">
+                                <div class="card-heading">
+                                    <h2 data-i18n="runtimeInformation">Runtime information</h2><span
+                                        class="pill">API</span>
+                                </div>
+                                <p class="fine" data-i18n="runtimeInformationHelp">Reported by the running RustProxy
+                                    process and available only from the authenticated administrator status API.</p>
+                                <div class="runtime-information-grid">
+                                    <div><span class="small-label" data-i18n="runtimePlatform">Platform</span><code
+                                            id="runtime-platform">-</code></div>
+                                    <div><span class="small-label" data-i18n="statisticsSource">Statistics
+                                            source</span><code id="runtime-statistics-source">-</code></div>
+                                    <div><span class="small-label" data-i18n="dataDirectory">Data directory</span><code
+                                            id="runtime-data-directory">-</code></div>
+                                    <div><span class="small-label" data-i18n="databaseLocation">Database</span><code
+                                            id="runtime-database-path">-</code></div>
+                                </div>
+                            </article>
+                        </div>
+                        <div aria-labelledby="settings-tab-certificate-api" class="settings-page"
+                            data-settings-page="certificate-api" hidden="" id="settings-page-certificate-api"
+                            role="tabpanel">
+                            <form class="card edit-form" id="certificate-api-form">
+                                <div class="card-heading">
+                                    <h2 data-i18n="certificateApiTitle">Certificate API</h2><span
+                                        class="pill live">SCOPED TOKENS</span>
+                                </div>
+                                <p class="fine" data-i18n="certificateApiHelp">Separate Key ID + Bearer Token
+                                    credentials can only deploy or reload externally managed certificates. They cannot
+                                    read configuration or use other administration APIs.</p>
+                                <p class="fine" id="certificate-api-status" role="status"></p>
+                                <label><span data-i18n="certificateApiKeyId">Key ID</span><input
+                                        id="certificate-api-key-id" maxlength="64" placeholder="certbot-main" /></label>
+                                <label><span data-i18n="certificateApiComment">Comment</span><input
+                                        id="certificate-api-comment" maxlength="256"
+                                        placeholder="Certbot on edge-01" /></label>
+                                <label><span data-i18n="certificateApiToken">Bearer token (optional custom
+                                        value)</span><input autocomplete="off" id="certificate-api-token"
+                                        maxlength="128" minlength="32"
+                                        placeholder="Leave empty to generate a strong token" type="password" /></label>
+                                <p class="fine" data-i18n="certificateApiTokenHelp">Each cleartext token is shown only
+                                    after generation/rotation. RustProxy stores only its hash.</p>
+                                <div class="form-actions"><button class="primary" data-i18n="certificateApiRotate"
+                                        type="submit">Generate / rotate token</button><button class="outline danger"
+                                        data-i18n="certificateApiRevokeAll" id="certificate-api-revoke-all"
+                                        type="button">Revoke all tokens</button></div>
+                                <div hidden id="certificate-api-secret-wrap">
+                                    <label data-i18n="certificateApiOneTimeToken">Copy this token now</label>
+                                    <pre class="metrics-example" id="certificate-api-secret"></pre>
+                                </div>
+                                <div class="certificate-api-credentials" id="certificate-api-credentials"></div>
+                                <p class="fine" data-i18n="certificateApiCurlHelp">External automation sends the Key ID
+                                    header and Bearer token to the certificate deploy/reload endpoints over HTTPS (or
+                                    loopback HTTP).</p>
+                                <pre class="metrics-example" id="certificate-api-curl"></pre>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-tls-policy" class="settings-page"
+                            data-settings-page="tls-policy" hidden="" id="settings-page-tls-policy" role="tabpanel">
+                            <form class="card edit-form" id="tls-policy-form">
+                                <div class="card-heading">
+                                    <h2 data-i18n="tlsPolicy">Global TLS policy</h2><span class="pill live"
+                                        data-i18n="hotApply">LIVE APPLY</span>
+                                </div>
+                                <p class="fine" data-i18n="tlsPolicyHelp">Global defaults for TLS frontends. Per-vhost
+                                    overrides can narrow versions/ciphers. HTTP/3 requires TLS 1.3.</p>
+                                <div class="switch-grid"><label class="check"><input id="tls-policy-12"
+                                            type="checkbox" /><span>TLS 1.2</span></label><label class="check"><input
+                                            id="tls-policy-13" type="checkbox" /><span>TLS 1.3</span></label></div>
+                                <label><span data-i18n="tlsCiphers">Cipher suites (one per line; empty = rustls
+                                        defaults)</span><textarea id="tls-policy-ciphers" rows="8"
+                                        spellcheck="false"></textarea></label>
+                                <p class="fine tls-policy-effective" id="tls-policy-effective"></p>
+                                <p class="fine" id="tls-policy-available"></p>
+                                <div class="form-actions"><button class="primary" data-i18n="apply"
+                                        type="submit">Validate, save and apply</button></div>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-manual-config" class="settings-page"
+                            data-settings-page="manual-config" hidden="" id="settings-page-manual-config"
+                            role="tabpanel">
+                            <article class="card edit-form">
+                                <div class="card-heading">
+                                    <div><span class="small-label">DESIRED STATE / SQLITE</span>
+                                        <h2 data-i18n="manualConfig">Manual config</h2>
+                                    </div><button class="outline" data-i18n="export" id="export-config">Export
+                                        JSON</button>
+                                </div>
+                                <p class="fine" data-i18n="configHelp">A valid save creates one new revision. Invalid or
+                                    stale changes leave the running configuration untouched.</p>
+                                <label class="sr-only" for="config-editor">JSON</label><textarea id="config-editor"
+                                    rows="24" spellcheck="false"></textarea>
+                                <div class="form-actions"><button class="primary" data-i18n="apply"
+                                        id="save-json">Validate, save and apply</button><span class="fine"
+                                        data-i18n="noRestart">Listener changes require restart; other settings apply
+                                        live.</span></div>
+                                <p class="fine" data-i18n="roadmapHelp">Release details and planned features are
+                                    documented in ROADMAP.md.</p>
+                            </article>
+                        </div>
+                        <section aria-labelledby="settings-tab-security" class="settings-page"
+                            data-settings-page="security" hidden="" id="settings-page-security" role="tabpanel">
+                            <div class="security-page-heading">
+                                <div><span class="small-label" data-i18n="security">Security</span>
+                                    <h2 data-i18n="securityTitle">Access stays deliberate.</h2>
+                                    <p class="fine" data-i18n="securityDescription">Sessions, credentials and host
+                                        access policies in one place.</p>
+                                </div>
+                                <button class="outline" data-i18n="securityAuditOpen" id="security-audit-open"
+                                    type="button">Administration audit</button>
+                            </div>
+                            <div class="security-stack">
+                                <article class="card security-account-card">
+                                    <div class="card-heading">
+                                        <div><span class="small-label" data-i18n="currentSession">CURRENT SESSION</span>
+                                            <h2 class="session-user" id="session-user"></h2>
+                                        </div>
+                                        <button class="outline" data-i18n="revokeAll" id="revoke-sessions"
+                                            type="button">Sign out all sessions</button>
+                                    </div>
+                                    <p class="fine" id="session-expiry"></p>
+                                    <p class="fine security-note" data-i18n="recoveryHelp">Lost access? Run rust-proxy
+                                        admin reset-password locally. Existing sessions will be revoked.</p>
+                                    <details class="security-editor" id="security-password-editor">
+                                        <summary><span data-i18n="changePassword">Change password</span><small
+                                                class="fine" data-i18n="securityPasswordHint">Requires the current
+                                                password and signs out all sessions.</small></summary>
+                                        <form class="edit-form security-inline-form" id="password-form">
+                                            <label data-i18n="currentPassword" for="current-password">Current
+                                                password</label><input autocomplete="current-password"
+                                                id="current-password" maxlength="128" required="" type="password" />
+                                            <label data-i18n="newPassword" for="new-password">New password (12-128 UTF-8
+                                                bytes)</label><input autocomplete="new-password" id="new-password"
+                                                maxlength="128" minlength="12" required="" type="password" />
+                                            <label data-i18n="confirmPassword" for="new-password-confirm">Confirm
+                                                password</label><input autocomplete="new-password"
+                                                id="new-password-confirm" maxlength="128" minlength="12" required=""
+                                                type="password" />
+                                            <div class="form-actions"><button class="primary" data-i18n="savePassword"
+                                                    type="submit">Change and sign out</button></div>
+                                        </form>
+                                    </details>
+                                </article>
+                                <article class="card security-policy-card">
+                                    <div class="card-heading">
+                                        <div><span class="small-label" data-i18n="securityAccessControl">ACCESS
+                                                CONTROL</span>
+                                            <h2 data-i18n="hostPolicies">Host access policies</h2>
+                                            <p class="fine" data-i18n="securityPoliciesHint">Keep the policy list
+                                                visible; open the editor only when adding or changing a rule set.</p>
+                                        </div>
+                                        <span class="pill" id="security-policy-count">0</span>
+                                    </div>
+                                    <div id="host-policy-list"></div>
+                                    <details class="security-editor" id="security-policy-editor">
+                                        <summary><span data-i18n="editHostPolicy">Add / replace host policy</span><small
+                                                class="fine" data-i18n="securityPolicyEditorHint">Hostname scope,
+                                                default action and CIDR rules.</small></summary>
+                                        <form class="edit-form security-inline-form" id="host-policy-form">
+                                            <label data-i18n="hostnames" for="policy-hosts">Hostnames and aliases,
+                                                comma-separated</label><input id="policy-hosts"
+                                                placeholder="app.localhost" required="" />
+                                            <label data-i18n="aclDefault" for="policy-default">Default
+                                                decision</label><select id="policy-default">
+                                                <option data-i18n="deny" value="deny">Deny</option>
+                                                <option data-i18n="allow" value="allow">Allow</option>
+                                            </select>
+                                            <label data-i18n="aclRules" for="policy-rules">Rules: allow/deny followed by
+                                                CIDR, one per line</label><textarea id="policy-rules"
+                                                placeholder="allow 127.0.0.1/32" rows="4" spellcheck="false"></textarea>
+                                            <p class="fine" data-i18n="aclHelp">Deny wins. Route allow never overrides
+                                                host deny. The socket client IP is used.</p>
+                                            <div class="form-actions"><button class="primary" data-i18n="savePolicy"
+                                                    type="submit">Apply host policy</button></div>
+                                        </form>
+                                    </details>
+                                </article>
+                            </div>
+                        </section>
+                    </div>
+                </section>
+                <footer class="page-footer"><span>RustProxy <b>0.24.5</b></span><span id="footer-status">API - /
+                        dropped: 0</span></footer>
+            </div>
+        </main>
+    </div>
+    <dialog aria-labelledby="cache-invalidation-title" class="vhost-dialog cache-operation-dialog"
+        id="cache-invalidation-dialog">
+        <article class="card">
+            <div class="card-heading cache-dialog-heading">
+                <div><span class="small-label">CACHE</span>
+                    <h2 data-i18n="cacheInvalidationTitle" id="cache-invalidation-title">Cache purge / ban</h2>
+                </div><button class="quiet" data-i18n="close" id="cache-invalidation-close" type="button">Close</button>
+            </div>
+            <form class="edit-form" id="cache-invalidation-form">
+                <div class="field-grid">
+                    <div><label data-i18n="cacheInvalidationOperation"
+                            for="cache-invalidation-operation">Operation</label><select
+                            id="cache-invalidation-operation">
+                            <option value="purge">PURGE</option>
+                            <option value="ban">BAN</option>
+                        </select></div>
+                    <div><label data-i18n="cacheInvalidationSelector"
+                            for="cache-invalidation-selector">Selector</label><select id="cache-invalidation-selector">
+                            <option value="exact">Exact URL</option>
+                            <option value="prefix">URL prefix</option>
+                            <option value="tag">Cache-Tag</option>
+                            <option value="regex">Regex</option>
+                            <option value="cache_key">Cache key</option>
+                        </select></div>
+                    <div><label data-i18n="cacheInvalidationValue" for="cache-invalidation-value">Value</label><input
+                            id="cache-invalidation-value" maxlength="8192" placeholder="/assets/app.js" required="" />
+                    </div>
+                    <div><label data-i18n="cacheInvalidationHost" for="cache-invalidation-host">Host
+                            (optional)</label><input id="cache-invalidation-host" maxlength="253"
+                            placeholder="example.com" /></div>
+                    <div><label data-i18n="cacheBanTtl" for="cache-ban-ttl">BAN TTL (seconds)</label><input
+                            id="cache-ban-ttl" min="1" max="604800" type="number" value="3600" disabled="" /></div>
+                </div>
+                <p class="fine" data-i18n="cacheInvalidationHelp">The selected vhost limits the operation. Exact and
+                    prefix values include the query string. Regex and root-prefix / operations require an additional
+                    confirmation.</p>
+                <p class="operation-message" id="cache-invalidation-status" role="alert" aria-live="polite"></p>
+                <div class="form-actions"><button class="primary" data-i18n="cacheRunInvalidation" type="submit">Run
+                        operation</button></div>
+            </form>
+        </article>
+    </dialog>
+    <dialog aria-labelledby="cache-bans-title" class="vhost-dialog cache-operation-dialog" id="cache-bans-dialog">
+        <article class="card">
+            <div class="card-heading cache-dialog-heading">
+                <div><span class="small-label">CACHE</span>
+                    <h2 data-i18n="cacheActiveBans" id="cache-bans-title">Active BAN rules</h2>
+                </div><button class="quiet" data-i18n="close" id="cache-bans-close" type="button">Close</button>
+            </div>
+            <p class="operation-message" id="cache-bans-status" role="alert" aria-live="polite"></p>
+            <div class="table-scroll">
+                <table class="cache-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th data-i18n="cacheInvalidationSelector">Selector</th>
+                            <th data-i18n="cacheInvalidationValue">Value</th>
+                            <th data-i18n="cacheInvalidationHost">Host</th>
+                            <th data-i18n="vhVhost">Vhost</th>
+                            <th data-i18n="cacheBanExpires">Expires</th>
+                            <th data-i18n="actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cache-ban-rows"></tbody>
+                </table>
+            </div>
+            <p class="empty" data-i18n="cacheNoBans" id="cache-bans-empty">No active BAN rules.</p>
+        </article>
+    </dialog>
+    <dialog aria-labelledby="cache-cleanup-title" class="vhost-dialog" id="cache-cleanup-dialog">
+        <form class="card edit-form" id="cache-cleanup-form">
+            <div class="card-heading">
+                <div><span class="small-label" data-i18n="cacheColdTitle">Persistent cold cache</span>
+                    <h2 id="cache-cleanup-title" data-i18n="cacheColdCleanup">Clean cold cache</h2>
+                </div>
+                <button class="quiet" data-i18n="close" id="cache-cleanup-close" type="button">Close</button>
+            </div>
+            <p class="fine" data-i18n="cacheColdCleanupHelp">Runs asynchronously and uses the same eviction mechanism as
+                automatic cold-cache GC.</p>
+            <div class="field-grid">
+                <div><label data-i18n="cacheColdUnusedSeconds" for="cache-cleanup-unused">Unused for at least (seconds,
+                        optional)</label><input id="cache-cleanup-unused" min="1" max="31536000" type="number" /></div>
+                <div><label data-i18n="cacheColdOldestCount" for="cache-cleanup-oldest">Remove up to oldest
+                        objects</label><input id="cache-cleanup-oldest" min="1" max="10000" type="number" value="100" />
+                </div>
+            </div>
+            <label class="check"><input id="cache-cleanup-hits-zero" type="checkbox" /><span
+                    data-i18n="cacheColdHitsZero">Only objects with hits = 0</span></label>
+            <p class="fine" id="cache-cleanup-status" role="status"></p>
+            <div class="form-actions"><button class="primary" data-i18n="cacheColdCleanupStart" type="submit">Start
+                    cleanup</button><button class="quiet" data-i18n="cancelAction" id="cache-cleanup-cancel"
+                    type="button">Cancel</button></div>
+        </form>
+    </dialog>
+    <dialog aria-labelledby="tunnels-dialog-title" class="audit-dialog" id="tunnels-dialog">
+        <div class="window-heading">
+            <div><span class="small-label">WEBSOCKET / CONNECT</span>
+                <h2 data-i18n="tunnelsTitle" id="tunnels-dialog-title">Active WebSocket / tunnels</h2>
+            </div>
+            <div class="window-tools"><button class="quiet" data-i18n="tunnelsReload" id="tunnels-reload"
+                    type="button">Reload</button><button class="outline" data-i18n="close" id="tunnels-close"
+                    type="button">Close</button></div>
+        </div>
+        <article class="card audit-dialog-card">
+            <div class="field-grid tunnel-controls">
+                <div><label data-i18n="tunnelKillReason" for="tunnel-kill-reason">Close reason</label><input
+                        id="tunnel-kill-reason" maxlength="256" data-i18n-placeholder="tunnelKillReasonPlaceholder"
+                        placeholder="Administrative close" /></div>
+            </div>
+            <p class="operation-message" id="tunnels-status" role="alert" aria-live="polite"></p>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th data-i18n="tunnelId">ID</th>
+                            <th data-i18n="tunnelClient">Client</th>
+                            <th data-i18n="tunnelHost">Host</th>
+                            <th data-i18n="tunnelUpstream">Upstream</th>
+                            <th data-i18n="tunnelProtocol">Protocol</th>
+                            <th data-i18n="tunnelDuration">Duration</th>
+                            <th data-i18n="tunnelRx">RX</th>
+                            <th data-i18n="tunnelTx">TX</th>
+                            <th data-i18n="actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tunnels-rows"></tbody>
+                </table>
+            </div>
+            <p class="empty" data-i18n="tunnelsEmpty" id="tunnels-empty">No active tunnels.</p>
+        </article>
+    </dialog>
+    <dialog aria-labelledby="audit-dialog-title" class="audit-dialog" id="audit-dialog">
+        <div class="window-heading">
+            <div><span class="small-label" data-i18n="auditRetention">SQLITE / LAST 100 / RETAINED 10,000</span>
+                <h2 data-i18n="audit" id="audit-dialog-title">Administration audit</h2>
+            </div>
+            <div class="window-tools"><button class="quiet" data-i18n="reloadAudit" id="reload-audit"
+                    type="button">Reload</button><button class="outline" data-i18n="close" id="audit-dialog-close"
+                    type="button">Close</button></div>
+        </div>
+        <article class="card audit-dialog-card">
+            <p class="fine" data-i18n="securityAuditHint">Recent administration changes are loaded only when this window
+                is opened.</p>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th data-i18n="time">Time</th>
+                            <th data-i18n="actor">Actor</th>
+                            <th data-i18n="action">Action</th>
+                            <th data-i18n="detail">Detail</th>
+                        </tr>
+                    </thead>
+                    <tbody id="audit-rows"></tbody>
+                </table>
+            </div>
+            <p class="empty" data-i18n="noAudit" id="empty-audit">No audit entries.</p>
+        </article>
+    </dialog>
+    <dialog aria-labelledby="log-window-title" class="logs-dialog" id="logs-dialog">
+        <div class="window-heading">
+            <h2 data-i18n="liveLogs" id="log-window-title">Live access logs</h2><span class="fine"
+                id="log-count"></span>
+            <div class="window-tools"><button class="quiet" data-i18n="logPause" id="logs-pause"
+                    type="button">Pause</button><button class="quiet" data-i18n="logPin" id="logs-pin"
+                    type="button">Dock</button><button class="outline" data-i18n="close" id="logs-close"
+                    type="button">Close</button></div>
+        </div>
+        <article class="card logs-card">
+            <div class="card-heading">
+                <div><span class="small-label" data-i18n="activity">ACTIVITY</span>
+                    <h2 data-i18n="accessLog">Access log</h2>
+                </div>
+                <div class="log-tools"><select aria-label="Vhost" data-i18n-aria="logVhost" id="log-vhost">
+                        <option data-i18n="logAllVhosts" value="">All vhosts</option>
+                    </select><select aria-label="Method" id="log-method">
+                        <option data-i18n="logAllMethods" value="">All methods</option>
+                        <option>GET</option>
+                        <option>POST</option>
+                        <option>HEAD</option>
+                        <option>PUT</option>
+                        <option>PATCH</option>
+                        <option>DELETE</option>
+                        <option>OPTIONS</option>
+                    </select><select aria-label="HTTP status" id="log-status">
+                        <option data-i18n="allResults" value="">All results</option>
+                        <option value="2">2xx</option>
+                        <option value="3">3xx</option>
+                        <option value="4">4xx</option>
+                        <option value="5">5xx</option>
+                    </select><input aria-label="Filter host or path" data-i18n-aria="filterLogs"
+                        data-i18n-placeholder="filterLogs" id="log-filter" placeholder="Filter host or path"
+                        type="search" /><select aria-label="Filter result" data-i18n-aria="filterResult"
+                        id="log-outcome">
+                        <option data-i18n="allResults" value="all">All results</option>
+                        <option value="HIT">HIT</option>
+                        <option value="MISS">MISS</option>
+                        <option value="BYPASS">BYPASS</option>
+                        <option data-i18n="errors" value="errors">Errors</option>
+                    </select>
+                    <details class="log-column-picker">
+                        <summary data-i18n="logColumns">Columns</summary>
+                        <div class="log-column-options" id="log-column-options"></div>
+                    </details><button class="quiet" data-i18n="logExpandBuffer" id="logs-load-history"
+                        type="button">Increase
+                        buffer</button><button class="quiet" data-i18n="export" id="export-logs" type="button">Export
+                        JSON</button>
+                </div>
+            </div>
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th data-i18n="time" data-log-column="time">Time</th>
+                            <th data-i18n="request" data-log-column="request">Request</th>
+                            <th data-log-column="host">Host</th>
+                            <th data-i18n="sourceIp" data-log-column="source_ip">Source IP</th>
+                            <th data-i18n="vhVhost" data-log-column="vhost">Vhost</th>
+                            <th data-i18n="backend" data-log-column="backend">Backend</th>
+                            <th data-i18n="status" data-log-column="status">Status</th>
+                            <th data-i18n="duration" data-log-column="duration">Duration</th>
+                            <th data-log-column="cache">Cache</th>
+                            <th data-i18n="outcome" data-log-column="outcome">Outcome</th>
+                            <th data-i18n="logTransport" data-log-column="transport">Transport</th>
+                            <th data-i18n="logWebSocket" data-log-column="websocket">WebSocket</th>
+                            <th data-i18n="logUpstreamError" data-log-column="upstream_error">Upstream error</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs"></tbody>
+                </table>
+            </div>
+            <p class="empty" data-i18n="noTraffic" id="empty-logs">No traffic yet. Open the proxy to make your first
+                request.</p>
+        </article>
+        <p class="fine log-footnote" data-i18n="logBufferHint">Live view starts with the latest 256 completed exchanges.
+            Increase buffer to keep accumulating live entries up to 4096 until the log window is closed.</p>
+    </dialog>
+    <dialog aria-labelledby="vhost-editor-title" class="vhost-dialog" id="vhost-dialog">
+        <form class="card vh-form" id="vhost-form" novalidate="">
+            <div class="card-heading">
+                <h2 data-i18n="vhEditor" id="vhost-editor-title">Vhost configuration</h2><span class="pill"
+                    id="vhost-editing">NEW</span><button class="quiet" data-i18n="close" id="vhost-close"
+                    type="button">Close</button>
+            </div>
+            <div class="vh-live-summary" id="vhost-health-live"></div>
+            <nav aria-label="Vhost configuration" class="vh-tabs" id="vhost-tabs"></nav>
+            <div id="vhost-fields"></div>
+            <div class="form-actions"><button class="primary" data-i18n="apply" id="vhost-save" type="submit">Validate,
+                    save and apply</button><button class="quiet" data-i18n="vhReset" id="vhost-reset"
+                    type="button">Discard changes</button></div>
+            <p class="fine" data-i18n="vhSafetyHint">Private IP binding is not authentication. Keep firewall/ACL rules.
+                HSTS preload is opt-in; affinity cookies are not login sessions.</p>
+        </form>
+    </dialog>
+    <dialog aria-labelledby="location-help-title" class="vhost-dialog location-help-dialog" id="location-help-dialog">
+        <div class="window-heading">
+            <h2 id="location-help-title"></h2>
+            <button class="outline" data-i18n="close" id="location-help-close" type="button">Close</button>
+        </div>
+        <article class="card location-help-content" id="location-help-body"></article>
+    </dialog>
+
+    <dialog aria-labelledby="redirect-editor-title" class="vhost-dialog" id="redirect-dialog">
+        <form class="card vh-form" id="redirect-form" novalidate="">
+            <div class="card-heading">
+                <h2 data-i18n="redirectEditor" id="redirect-editor-title">Redirect configuration</h2><span class="pill"
+                    id="redirect-editing">NEW</span><button class="quiet" data-i18n="close" id="redirect-close"
+                    type="button">Close</button>
+            </div>
+            <div class="vh-grid">
+                <label><span data-i18n="redirectId">Redirect ID</span><input id="redirect-id" maxlength="64"
+                        pattern="[A-Za-z0-9_-]{1,64}" required="" /></label>
+                <label><span data-i18n="redirectName">Display name</span><input id="redirect-name"
+                        maxlength="96" /></label>
+                <label class="check"><input id="redirect-enabled" type="checkbox" /><span
+                        data-i18n="enabled">Enabled</span></label>
+                <div class="vh-wide" id="redirect-hosts-editor"></div>
+                <label><span data-i18n="vhCertificate">Certificate</span><select
+                        id="redirect-certificate"></select></label>
+            </div>
+            <section class="vh-group">
+                <div class="card-heading">
+                    <div><span class="small-label" data-i18n="redirectFrontend">FRONTEND</span>
+                        <h3 data-i18n="redirectListeners">Listeners</h3>
+                    </div>
+                </div>
+                <div class="redirect-listeners" id="redirect-listeners"></div>
+                <div class="protocol-toggle-row"><label class="check"><input id="redirect-http2" type="checkbox" /><span
+                            data-i18n="vhHttp2Enabled">Enable HTTP/2 for this host</span></label><label
+                        class="check"><input id="redirect-http3" type="checkbox" /><span
+                            data-i18n="vhHttp3Enabled">Enable HTTP/3 for this host</span></label></div>
+            </section>
+            <section class="vh-group">
+                <div class="card-heading">
+                    <div><span class="small-label" data-i18n="redirectBehavior">BEHAVIOR</span>
+                        <h3 data-i18n="redirectRules">Rules</h3>
+                    </div><button class="quiet" data-i18n="redirectAddRule" id="redirect-rule-add" type="button">Add
+                        rule</button>
+                </div>
+                <p class="fine" data-i18n="redirectRulesHelp">Longest matching path wins. 307/308 preserve the request
+                    method; 301/302/303 may change it in clients.</p>
+                <div class="redirect-rules" id="redirect-rules"></div>
+            </section>
+            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate, save and
+                    apply</button><button class="quiet" data-i18n="vhReset" id="redirect-reset" type="button">Discard
+                    changes</button></div>
+            <p class="fine" data-i18n="redirectSafetyHint">Redirect hosts do not contact a backend. Global host ACLs
+                still apply. Avoid self-referential rules that can create browser redirect loops.</p>
+        </form>
+    </dialog>
+
+    <dialog aria-labelledby="notfound-editor-title" class="vhost-dialog" id="notfound-dialog">
+        <form class="card vh-form" id="notfound-form" novalidate="">
+            <div class="card-heading">
+                <h2 data-i18n="notfoundEditor" id="notfound-editor-title">404 host configuration</h2><span class="pill"
+                    id="notfound-editing">NEW</span><button class="quiet" data-i18n="close" id="notfound-close"
+                    type="button">Close</button>
+            </div>
+            <div class="vh-grid">
+                <label><span data-i18n="notfoundId">Host ID</span><input id="notfound-id" maxlength="64"
+                        pattern="[A-Za-z0-9_-]{1,64}" required="" /></label>
+                <label><span data-i18n="notfoundName">Display name</span><input id="notfound-name"
+                        maxlength="96" /></label>
+                <label class="check"><input id="notfound-enabled" type="checkbox" /><span
+                        data-i18n="enabled">Enabled</span></label>
+                <div class="vh-wide" id="notfound-hosts-editor"></div>
+                <label><span data-i18n="vhCertificate">Certificate</span><select
+                        id="notfound-certificate"></select></label>
+            </div>
+            <section class="vh-group">
+                <div class="card-heading">
+                    <div><span class="small-label" data-i18n="notfoundFrontend">FRONTEND</span>
+                        <h3 data-i18n="redirectListeners">Listeners</h3>
+                    </div>
+                </div>
+                <div id="notfound-listeners"></div>
+                <div class="protocol-toggle-row"><label class="check"><input id="notfound-http2" type="checkbox" /><span
+                            data-i18n="vhHttp2Enabled">Enable HTTP/2 for this host</span></label><label
+                        class="check"><input id="notfound-http3" type="checkbox" /><span
+                            data-i18n="vhHttp3Enabled">Enable HTTP/3 for this host</span></label></div>
+            </section>
+            <section class="vh-group">
+                <div class="card-heading">
+                    <div><span class="small-label" data-i18n="notfoundBehavior">RESPONSE</span>
+                        <h3 data-i18n="notfoundResponse">Local response</h3>
+                    </div>
+                </div>
+                <div class="vh-grid">
+                    <label><span data-i18n="notfoundMode">Response type</span><select id="notfound-mode">
+                            <option data-i18n="notfoundModeWelcome" value="welcome">RustProxy placeholder</option>
+                            <option data-i18n="notfoundModeBuiltin" value="builtin">Application-style status page
+                            </option>
+                            <option data-i18n="notfoundModeEmpty" value="empty">Status only / empty</option>
+                            <option data-i18n="notfoundModeHtml" value="html">Custom HTML</option>
+                        </select></label>
+                    <label><span data-i18n="notfoundStatus">HTTP status</span><select id="notfound-status"
+                            required></select></label>
+                    <label class="vh-wide" id="notfound-html-field"><span data-i18n="notfoundHtml">Custom
+                            HTML</span><textarea id="notfound-html" maxlength="32768" rows="12"
+                            spellcheck="false"></textarea></label>
+                </div>
+                <p class="fine" data-i18n="notfoundResponseHelp">The host never opens an upstream connection. The
+                    built-in placeholder is no-store and intentionally omits optional RustProxy diagnostic/server
+                    headers.</p>
+            </section>
+            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate, save and
+                    apply</button><button class="quiet" data-i18n="vhReset" id="notfound-reset" type="button">Discard
+                    changes</button></div>
+        </form>
+    </dialog>
+
+    <dialog aria-labelledby="stream-editor-title" class="vhost-dialog" id="stream-dialog">
+        <form class="card vh-form" id="stream-form" novalidate="">
+            <div class="card-heading">
+                <h2 data-i18n="streamEditor" id="stream-editor-title">Stream configuration</h2><span class="pill"
+                    id="stream-editing">NEW</span><button class="quiet" data-i18n="close" id="stream-close"
+                    type="button">Close</button>
+            </div>
+            <div class="vh-live-summary" id="stream-live-summary"></div>
+            <nav aria-label="Stream configuration" class="vh-tabs" id="stream-tabs"></nav>
+            <div id="stream-fields"></div>
+            <div class="form-actions"><button class="primary" data-i18n="apply" id="stream-save" type="submit">Validate,
+                    save and apply</button><button class="quiet" data-i18n="vhReset" id="stream-reset"
+                    type="button">Discard changes</button></div>
+            <p class="fine" data-i18n="streamRestartHelp">Changing a stream listener requires a RustProxy restart.</p>
+        </form>
+    </dialog>
+    <div aria-live="polite" class="toast" hidden="" id="toast" popover="manual" role="status"></div>
+    <dialog aria-labelledby="logging-format-title" class="vhost-dialog logging-format-dialog"
+        id="logging-format-dialog">
+        <div class="card vh-form">
+            <div class="card-heading">
+                <h2 data-i18n="loggingBuilder" id="logging-format-title">Visual field builder</h2><span class="pill"
+                    data-i18n="loggingFormat">CONFIGURABLE JSON</span><button class="quiet" data-i18n="close"
+                    id="logging-format-close" type="button">Close</button>
+            </div>
+            <p class="vh-live-summary" data-i18n="loggingBuilderHelp">Select source fields and optionally rename their
+                JSON keys. Changes are written to the advanced JSON mapping when applied.</p>
+            <div class="logging-builder-layout">
+                <section>
+                    <h3 class="subheading" data-i18n="loggingFields">Fields</h3>
+                    <div class="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th data-i18n="enabled">Enabled</th>
+                                    <th data-i18n="loggingSourceField">Source field</th>
+                                    <th data-i18n="loggingOutputField">Output JSON key</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logging-field-rows"></tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="logging-preview">
+                    <h3 data-i18n="loggingPreview">Preview</h3>
+                    <pre class="metrics-example" id="logging-format-preview"></pre>
+                </section>
+            </div>
+            <div class="form-actions"><button class="primary" data-i18n="apply" id="logging-format-apply"
+                    type="button">Apply</button><button class="quiet" data-i18n="close" id="logging-format-cancel"
+                    type="button">Close</button></div>
+        </div>
+    </dialog>
+</body>
+
+</html>

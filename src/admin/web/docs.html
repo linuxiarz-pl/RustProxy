@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RustProxy / API</title>
+    <link rel="icon" href="/favicon.svg">
+    <link rel="stylesheet" href="/docs/swagger-ui.css">
+    <link rel="stylesheet" href="/docs/style.css">
+    <script defer src="/docs/swagger-ui-bundle.js"></script>
+    <script defer src="/docs/init.js"></script>
+</head>
+
+<body>
+    <header class="docs-bar"><a class="docs-name" href="/">RustProxy</a>
+        <h1 data-i18n="docsTitle">API documentation</h1>
+        <a href="/" data-i18n="docsPanel">Back to panel</a><button type="button" id="docs-logout"
+            data-i18n="docsLogout">Sign out</button>
+    </header>
+    <main>
+        <section class="docs-session">
+            <p id="docs-session" role="status"></p>
+            <p data-i18n="docsSession">Uses your administrator session. Writes require CSRF protection.</p>
+            <label><input type="checkbox" id="docs-writes"><span data-i18n="docsWrites">Enable write
+                    operations</span></label>
+            <p data-i18n="docsReadOnly">Read-only execution by default. SSE streams and login/setup are not executed
+                here.</p>
+        </section>
+        <p id="docs-error" role="alert"></p>
+        <div id="swagger-ui"></div>
+        <p><a href="/docs/licenses.txt" data-i18n="docsLicenses">Swagger UI licenses</a></p>
+    </main>
+</body>
+
+</html>

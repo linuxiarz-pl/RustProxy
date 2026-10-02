@@ -1,0 +1,7 @@
+# RustProxy Debian package defaults.
+# systemctl restart rustproxy after changing listener environment values.
+RUST_LOG=rust_proxy=info,warn
+RUST_PROXY_DATA_DIR=/var/lib/rustproxy
+RUST_PROXY_ADMIN_LISTEN=127.0.0.1:9090
+RUST_PROXY_PROXY_LISTEN=0.0.0.0:80
+RUST_PROXY_TLS_LISTEN=0.0.0.0:443

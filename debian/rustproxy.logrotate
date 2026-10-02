@@ -1,0 +1,15 @@
+/var/log/rustproxy/*.jsonl /var/log/rustproxy/*.log /var/log/rustproxy/vhosts/*.jsonl {
+    daily
+    rotate 3
+    maxage 3
+    missingok
+    notifempty
+    compress
+    compresscmd /usr/bin/gzip
+    compressext .gz
+    compressoptions -9
+    dateext
+    dateformat -%Y%m%d
+    copytruncate
+    su rustproxy rustproxy
+}

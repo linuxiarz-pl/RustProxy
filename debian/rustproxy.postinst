@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+if ! getent group rustproxy >/dev/null 2>&1; then
+    addgroup --system rustproxy >/dev/null
+fi
+if ! getent passwd rustproxy >/dev/null 2>&1; then
+    adduser --system --ingroup rustproxy --home /var/lib/rustproxy --no-create-home \
+        --disabled-password --shell /usr/sbin/nologin rustproxy >/dev/null
+fi
+install -d -o rustproxy -g rustproxy -m 0750 /var/lib/rustproxy /var/log/rustproxy
+
+#DEBHELPER#
+exit 0

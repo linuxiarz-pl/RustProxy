@@ -1,0 +1,343 @@
+struct ByteGaugeGuard<'a> {
+    counter: &'a AtomicU64,
+    bytes: u64,
+}
+impl<'a> ByteGaugeGuard<'a> {
+    fn new(counter: &'a AtomicU64, bytes: u64) -> Self {
+        counter.fetch_add(bytes, Ordering::Relaxed);
+        Self { counter, bytes }
+    }
+}
+impl Drop for ByteGaugeGuard<'_> {
+    fn drop(&mut self) {
+        self.counter.fetch_sub(self.bytes, Ordering::Relaxed);
+    }
+}
+
+struct FillGauge {
+    cache: Arc<Cache>,
+    bytes: u64,
+    leases: Vec<TransientLease>,
+}
+impl FillGauge {
+    fn new(cache: Arc<Cache>, bytes: usize, settings: &Settings) -> Option<Self> {
+        let lease = cache.reserve_fill_allocation(bytes, settings)?;
+        Some(Self {
+            cache,
+            bytes: bytes as u64,
+            leases: vec![lease],
+        })
+    }
+
+    fn grow(&mut self, bytes: usize, settings: &Settings) -> bool {
+        if bytes == 0 {
+            return true;
+        }
+        let Some(lease) = self.cache.reserve_fill_allocation(bytes, settings) else {
+            return false;
+        };
+        self.bytes = self.bytes.saturating_add(bytes as u64);
+        self.leases.push(lease);
+        true
+    }
+
+    fn release(&mut self) {
+        if self.bytes != 0 {
+            self.cache
+                .fill_bytes_active
+                .fetch_sub(self.bytes, Ordering::Relaxed);
+            self.bytes = 0;
+        }
+        self.leases.clear();
+    }
+}
+impl Drop for FillGauge {
+    fn drop(&mut self) {
+        self.release();
+    }
+}
+
+struct Candidate {
+    cache: Arc<Cache>,
+    ticket: Ticket,
+    plan: Plan,
+    headers: HeaderMap,
+    data: Vec<u8>,
+    fill_gauge: FillGauge,
+    settings: Settings,
+    skip_compression: bool,
+    origin_etag: Option<HeaderValue>,
+    origin_last_modified: Option<HeaderValue>,
+    transformed: bool,
+    _permit: OwnedSemaphorePermit,
+    _fill_leader: Option<FillLeaderGuard>,
+}
+impl Candidate {
+    fn finish(mut self) {
+        if self
+            .plan
+            .expected_length
+            .is_some_and(|length| self.data.len() != length)
+        {
+            let reason = if self.transformed {
+                "transform_length_mismatch"
+            } else {
+                "fill_incomplete"
+            };
+            self.cache
+                .record_reason(&self.ticket.scope, &self.ticket.domain, reason);
+            self.cache
+                .counters
+                .rejected_fills
+                .fetch_add(1, Ordering::Relaxed);
+            return;
+        }
+        if !self.headers.contains_key("date") {
+            if let Ok(value) = httpdate::fmt_http_date(SystemTime::now()).parse() {
+                self.headers.insert("date", value);
+            }
+        }
+        // Each downstream exchange receives a new ID, never a cached origin ID.
+        for name in [
+            "x-request-id",
+            "x-cache",
+            "x-cache-hits",
+            "x-cache-status",
+            "x-cache-reason",
+            "cache-status",
+        ] {
+            self.headers.remove(name);
+        }
+        let vary = std::mem::take(&mut self.plan.vary);
+        // Keep the actual backing capacity as the HOT charge. Vec::reserve_exact
+        // avoids geometric multi-MiB overshoot while Bytes::from(Vec) transfers
+        // the allocation without copying.
+        let body_allocation = self.data.capacity().max(self.data.len());
+        let body = Bytes::from(std::mem::take(&mut self.data));
+        let scope = self.ticket.scope.clone();
+        let scheme = self.ticket.scheme.clone();
+        let authority = self.ticket.authority.clone();
+        let domain = self.ticket.domain.clone();
+        let path = self.ticket.path.clone();
+        let target = self.ticket.target.clone();
+        let tags = cache_tags(&self.headers);
+        let cost = hot_entry_cost(
+            body_allocation,
+            &self.headers,
+            &vary,
+            &scope,
+            &scheme,
+            &authority,
+            &domain,
+            &path,
+            &target,
+            &tags,
+            self.origin_etag.as_ref(),
+            self.origin_last_modified.as_ref(),
+        );
+        let created_at = self.ticket.created_at;
+        let base_key = self.ticket.key;
+        self.cache.insert(
+            self.ticket,
+            Entry {
+                base_key,
+                vary,
+                scope,
+                scheme,
+                authority,
+                domain,
+                path,
+                target,
+                tags,
+                created_at,
+                body,
+                body_allocated: body_allocation,
+                headers: self.headers,
+                received: self.plan.received,
+                last_access: Instant::now(),
+                resident_since: Instant::now(),
+                resident_age_base: Duration::ZERO,
+                initial_age: self.plan.initial_age,
+                ttl: self.plan.ttl,
+                stale_while_revalidate: self.plan.stale_while_revalidate,
+                stale_if_error: self.plan.stale_if_error,
+                must_revalidate: self.plan.must_revalidate,
+                proxy_revalidate: self.plan.proxy_revalidate,
+                origin_etag: self.origin_etag,
+                origin_last_modified: self.origin_last_modified,
+                cost,
+                sequence: 0,
+                hits: 0,
+                transformed: self.transformed,
+                skip_compression: self.skip_compression,
+                requires_revalidation: self.plan.requires_revalidation,
+            },
+            &self.settings,
+        );
+    }
+}
+
+struct FillBody {
+    inner: Body,
+    candidate: Option<Candidate>,
+    done: bool,
+}
+impl HttpBody for FillBody {
+    type Data = Bytes;
+    type Error = axum::Error;
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, Self::Error>>> {
+        let this = self.get_mut();
+        match Pin::new(&mut this.inner).poll_frame(cx) {
+            Poll::Ready(Some(Ok(frame))) => {
+                if let Some(candidate) = &mut this.candidate {
+                    if let Some(data) = frame.data_ref() {
+                        let needed = candidate.data.len().saturating_add(data.len());
+                        if needed <= candidate.settings.max_object_bytes {
+                            let before = candidate.data.capacity();
+                            let required_growth = needed.saturating_sub(before);
+                            if required_growth > 0
+                                && !candidate
+                                    .fill_gauge
+                                    .grow(required_growth, &candidate.settings)
+                            {
+                                candidate.cache.record_reason(
+                                    &candidate.ticket.scope,
+                                    &candidate.ticket.domain,
+                                    "hot_memory_pressure",
+                                );
+                                candidate
+                                    .cache
+                                    .counters
+                                    .rejected_fills
+                                    .fetch_add(1, Ordering::Relaxed);
+                                this.candidate = None;
+                            } else if required_growth > 0
+                                && candidate
+                                    .data
+                                    .try_reserve_exact(needed.saturating_sub(candidate.data.len()))
+                                    .is_err()
+                            {
+                                candidate.cache.record_reason(
+                                    &candidate.ticket.scope,
+                                    &candidate.ticket.domain,
+                                    "fill_allocation_failed",
+                                );
+                                candidate
+                                    .cache
+                                    .counters
+                                    .rejected_fills
+                                    .fetch_add(1, Ordering::Relaxed);
+                                this.candidate = None;
+                            } else {
+                                let after = candidate.data.capacity();
+                                let unbudgeted = after.saturating_sub(before.saturating_add(required_growth));
+                                if unbudgeted > 0
+                                    && !candidate.fill_gauge.grow(unbudgeted, &candidate.settings)
+                                {
+                                    candidate.cache.record_reason(
+                                        &candidate.ticket.scope,
+                                        &candidate.ticket.domain,
+                                        "fill_allocator_overshoot",
+                                    );
+                                    candidate
+                                        .cache
+                                        .counters
+                                        .rejected_fills
+                                        .fetch_add(1, Ordering::Relaxed);
+                                    this.candidate = None;
+                                } else {
+                                    candidate.data.extend_from_slice(data);
+                                }
+                            }
+                        } else {
+                            candidate.cache.record_reason(
+                                &candidate.ticket.scope,
+                                &candidate.ticket.domain,
+                                "object_too_large",
+                            );
+                            candidate
+                                .cache
+                                .counters
+                                .rejected_fills
+                                .fetch_add(1, Ordering::Relaxed);
+                            this.candidate = None;
+                        }
+                    } else {
+                        candidate.cache.record_reason(
+                            &candidate.ticket.scope,
+                            &candidate.ticket.domain,
+                            "fill_incomplete",
+                        );
+                        candidate
+                            .cache
+                            .counters
+                            .rejected_fills
+                            .fetch_add(1, Ordering::Relaxed);
+                        this.candidate = None;
+                    } // Do not cache responses with trailers.
+                }
+                if this.inner.is_end_stream() {
+                    this.done = true;
+                    if let Some(candidate) = this.candidate.take() {
+                        candidate.finish();
+                    }
+                }
+                Poll::Ready(Some(Ok(frame)))
+            }
+            Poll::Ready(None) => {
+                this.done = true;
+                if let Some(candidate) = this.candidate.take() {
+                    candidate.finish();
+                }
+                Poll::Ready(None)
+            }
+            Poll::Ready(Some(Err(error))) => {
+                if let Some(candidate) = &this.candidate {
+                    candidate.cache.record_reason(
+                        &candidate.ticket.scope,
+                        &candidate.ticket.domain,
+                        "fill_incomplete",
+                    );
+                    candidate
+                        .cache
+                        .counters
+                        .rejected_fills
+                        .fetch_add(1, Ordering::Relaxed);
+                }
+                this.candidate = None;
+                this.done = true;
+                Poll::Ready(Some(Err(error)))
+            }
+            Poll::Pending => Poll::Pending,
+        }
+    }
+    fn is_end_stream(&self) -> bool {
+        self.done
+    }
+    fn size_hint(&self) -> SizeHint {
+        self.inner.size_hint()
+    }
+}
+impl Drop for FillBody {
+    fn drop(&mut self) {
+        if self.done {
+            return;
+        }
+        if let Some(candidate) = self.candidate.take() {
+            candidate.cache.record_reason(
+                &candidate.ticket.scope,
+                &candidate.ticket.domain,
+                "fill_incomplete",
+            );
+            candidate
+                .cache
+                .counters
+                .rejected_fills
+                .fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+
