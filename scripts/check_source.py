@@ -517,6 +517,8 @@ for feature_marker in [
     "ErrorLogLayer", "ERROR",
 ]:
     assert feature_marker in logging_source, feature_marker
+assert 'regex::Regex::new(r#"(?i)((?:authorization|' in logging_source, "KV redaction regex must use a hash-delimited raw string"
+assert '[^\\s,;\"\']+" )' not in logging_source, "do not reintroduce the unterminated raw-string form in KV redaction"
 assert "pub error_log: crate::logging::ErrorLogSettings" in config_source
 assert "credential_ini_b64" in acme_source and "credential_ini_b64" in acme_worker_source
 assert "finally:" in acme_worker_source and "credential_file.unlink" in acme_worker_source
