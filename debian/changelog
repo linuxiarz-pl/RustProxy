@@ -1,3 +1,11 @@
+rustproxy (0.24.9) stable; urgency=medium
+
+  * Add encrypted Secret Store and migrate ACME provider credentials.
+  * Add password-encrypted full backup/restore with staged validation.
+  * Add optional bounded asynchronous ERROR file logging with secret redaction.
+
+ -- RustProxy Release <release@localhost>  Sat, 03 Oct 2026 16:41:00 +0200
+
 rustproxy (0.24.8) stable; urgency=medium
 
   * Expand Cache RAM overview occupancy histories for HOT, transient and COLD storage.

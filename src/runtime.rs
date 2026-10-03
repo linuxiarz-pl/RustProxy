@@ -439,6 +439,7 @@ impl App {
             this.cache.configure(envelope.config.cache.clone());
             this.rate_limiter.reset();
             this.logs.configure(envelope.config.logging.clone());
+            crate::logging::configure_error_log(envelope.config.error_log.clone());
             this.config.store(Arc::new(prepared));
             tracing::info!(revision, "configuration applied");
             Ok(envelope)

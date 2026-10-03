@@ -1391,7 +1391,7 @@
                                     <option data-i18n="serverCustom" value="custom">Replace / add custom value</option>
                                 </select>
                                 <label data-i18n="serverValue" for="server-value">Custom Server value</label><input
-                                    id="server-value" maxlength="256" placeholder="RustProxy/v0.24.8"
+                                    id="server-value" maxlength="256" placeholder="RustProxy/v0.24.9"
                                     spellcheck="false" />
                                 <h3 class="subheading" data-i18n="diagnosticHeaders">Diagnostic headers</h3>
                                 <div class="switch-grid">
@@ -1798,6 +1798,20 @@
                                         <label><span data-i18n="loggingLabels">Labels (JSON object)</span><textarea
                                                 id="log-loki-labels" rows="4" spellcheck="false"></textarea></label>
                                     </article>
+                                    <article class="card">
+                                        <h3 class="subheading" data-i18n="errorLogTitle">Error file</h3>
+                                        <label class="check"><input id="error-log-enabled" type="checkbox" /><span
+                                                data-i18n="enabled">Enabled</span></label>
+                                        <label><span data-i18n="errorLogPath">Error log path</span><input
+                                                id="error-log-path" maxlength="1024"
+                                                placeholder="/var/log/rustproxy/error.log" /></label>
+                                        <label><span data-i18n="errorLogFormat">Format</span><select
+                                                id="error-log-format">
+                                                <option value="JSON">JSON</option>
+                                                <option value="RAW">RAW</option>
+                                            </select></label>
+                                        <p class="fine" data-i18n="errorLogHelp">Only ERROR events are written. Rotation is handled by system logrotate.</p>
+                                    </article>
                                 </div>
                                 <h3 class="subheading" data-i18n="loggingFormat">Configurable JSON format</h3>
                                 <p class="fine" data-i18n="loggingFormatHelp">Map output names to source fields. Leave
@@ -2098,7 +2112,7 @@
                         </section>
                     </div>
                 </section>
-                <footer class="page-footer"><span>RustProxy <b>0.24.8</b></span><span id="footer-status">API - /
+                <footer class="page-footer"><span>RustProxy <b>0.24.9</b></span><span id="footer-status">API - /
                         dropped: 0</span></footer>
             </div>
         </main>

@@ -26,6 +26,8 @@ pub struct Config {
     #[serde(default)]
     pub logging: crate::logging::Settings,
     #[serde(default)]
+    pub error_log: crate::logging::ErrorLogSettings,
+    #[serde(default)]
     pub prometheus: crate::prometheus::Settings,
     #[serde(default)]
     pub listeners: crate::settings::Listeners,
@@ -813,6 +815,7 @@ pub fn compile_with_active(
 ) -> Result<Snapshot> {
     config.administration.validate(&config.tls)?;
     config.logging.validate()?;
+    config.error_log.validate()?;
     let desired_admin = config.administration.resolved_listen(policy.admin_addr);
     // A persisted non-loopback address is only accepted with administration TLS.
     // When `listen` is omitted, the startup/CLI address remains authoritative and

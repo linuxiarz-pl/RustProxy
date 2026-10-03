@@ -1,5 +1,15 @@
 # RustProxy roadmap
 
+## 0.24.9
+
+Current direction: 0.24.8 -> 0.24.9
+
+- [x] Add the encrypted Secret Store and migrate ACME Cloudflare/OVH/RFC2136 credentials away from persistent plaintext files.
+- [x] Add password-encrypted full backup/restore with manifest validation, integrity checks, staging and rollback-safe activation.
+- [x] Add the optional bounded asynchronous ERROR file sink with JSON/RAW formats, shared secret redaction and external logrotate integration.
+- [x] Extend offline source/release contracts and update release identity to 0.24.9.
+- [ ] Run compiler-enabled `./dev.sh fmt`, `./dev.sh check`, `./dev.sh test` and end-to-end backup/restore/error-log acceptance on the release host.
+
 ## 0.24.8
 
 Current direction: 0.24.7 -> 0.24.8

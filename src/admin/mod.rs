@@ -1324,8 +1324,11 @@ fn status_payload(state: &App) -> Value {
     payload["transform_metrics"] = json!(state.transform_metrics.total());
     payload["logs_dropped"] = json!(state.logs.dropped.load(Ordering::Relaxed));
     payload["software_update"] = json!(state.software_update.snapshot());
-    payload["logging"] =
-        json!({"settings": &snapshot.envelope.config.logging, "sinks": state.logs.stats()});
+    payload["logging"] = json!({
+        "settings": &snapshot.envelope.config.logging,
+        "sinks": state.logs.stats(),
+        "error_file": crate::logging::error_log_stats(),
+    });
     payload["tls"] = json!({
         "policy": &snapshot.envelope.config.tls.policy,
         "cipher_suites": crate::tls::cipher_suite_names(),

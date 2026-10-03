@@ -4,6 +4,7 @@ pub mod admin;
 #[path = "auth/mod.rs"]
 pub mod auth;
 pub mod basic_auth;
+pub mod backup;
 pub mod config;
 pub mod db;
 pub mod demo;
@@ -33,6 +34,7 @@ pub mod forwarding;
 pub mod geoip;
 pub mod http3;
 pub mod security;
+pub mod secret_store;
 pub mod tinyauth;
 pub mod vhost;
 
