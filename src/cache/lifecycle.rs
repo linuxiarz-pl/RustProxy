@@ -137,10 +137,12 @@ impl Cache {
                 .compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Relaxed)
                 .is_ok()
             {
-                return Some(TransientLease(Arc::new(TransientLeaseInner {
-                    counter: self.transient_bytes_active.clone(),
-                    bytes,
-                })));
+                return Some(TransientLease {
+                    _inner: Arc::new(TransientLeaseInner {
+                        counter: self.transient_bytes_active.clone(),
+                        bytes,
+                    }),
+                });
             }
         }
     }

@@ -638,10 +638,12 @@ impl Cache {
                 let memory_lease = self.try_reserve_transient(bytes, &settings).unwrap_or_else(|| {
                     let bytes = bytes as u64;
                     self.transient_bytes_active.fetch_add(bytes, Ordering::Relaxed);
-                    TransientLease(Arc::new(TransientLeaseInner {
-                        counter: self.transient_bytes_active.clone(),
-                        bytes,
-                    }))
+                    TransientLease {
+                        _inner: Arc::new(TransientLeaseInner {
+                            counter: self.transient_bytes_active.clone(),
+                            bytes,
+                        }),
+                    }
                 });
                 ColdDraft {
                     key,

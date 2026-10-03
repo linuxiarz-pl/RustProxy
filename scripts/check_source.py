@@ -299,6 +299,14 @@ for marker in [
     assert marker in transform_source, marker
 assert 'collect bounded static response for transformation: {error}' in transform_source
 assert '.context("collect bounded static response for transformation")' not in transform_source
+lookup_source = (root / 'src/cache/lookup.rs').read_text()
+model_source = (root / 'src/cache/model.rs').read_text()
+css_minifier_source = (root / 'src/transform/css.rs').read_text()
+assert 'let Some(_read_lease) = self.try_reserve_transient' in lookup_source
+assert 'struct TransientLease {\n    _inner: Arc<TransientLeaseInner>,' in model_source
+assert 'struct TransientLease(Arc<TransientLeaseInner>);' not in model_source
+assert 'last_char = out.chars().last();' not in css_minifier_source
+assert css_minifier_source.count("last_char = Some(' ');") == 1
 for name in ['js.rs', 'css.rs', 'html.rs', 'svg.rs', 'json.rs']:
     assert (root / 'src/transform' / name).is_file(), name
 for name in ['js.rs', 'css.rs']:

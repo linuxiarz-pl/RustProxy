@@ -161,7 +161,7 @@ impl Cache {
                 .fetch_add(1, Ordering::Relaxed);
             return None;
         }
-        let Some(read_lease) = self.try_reserve_transient(entry.body_bytes, settings) else {
+        let Some(_read_lease) = self.try_reserve_transient(entry.body_bytes, settings) else {
             return None;
         };
         let _cold_read = ByteGaugeGuard::new(&self.cold_read_bytes_active, entry.body_bytes as u64);

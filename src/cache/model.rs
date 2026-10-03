@@ -1088,7 +1088,9 @@ impl ColdStore {
     }
 }
 #[derive(Clone)]
-struct TransientLease(Arc<TransientLeaseInner>);
+struct TransientLease {
+    _inner: Arc<TransientLeaseInner>,
+}
 
 struct TransientLeaseInner {
     counter: Arc<AtomicU64>,

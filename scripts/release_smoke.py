@@ -776,6 +776,14 @@ def source_contract_smoke() -> None:
         assert marker in transform, marker
     assert 'collect bounded static response for transformation: {error}' in transform
     assert '.context("collect bounded static response for transformation")' not in transform
+    lookup = (ROOT / 'src/cache/lookup.rs').read_text(encoding='utf-8')
+    model = (ROOT / 'src/cache/model.rs').read_text(encoding='utf-8')
+    css_minifier = (ROOT / 'src/transform/css.rs').read_text(encoding='utf-8')
+    assert 'let Some(_read_lease) = self.try_reserve_transient' in lookup
+    assert 'struct TransientLease {\n    _inner: Arc<TransientLeaseInner>,' in model
+    assert 'struct TransientLease(Arc<TransientLeaseInner>);' not in model
+    assert 'last_char = out.chars().last();' not in css_minifier
+    assert css_minifier.count("last_char = Some(' ');") == 1
     assert "pub mod transform;" in (ROOT / "src/lib.rs").read_text(encoding="utf-8")
     for name in ["js.rs", "css.rs"]:
         minifier = (ROOT / "src/transform" / name).read_text(encoding="utf-8")
