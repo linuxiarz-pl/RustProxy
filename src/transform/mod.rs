@@ -854,7 +854,11 @@ pub async fn apply(
     let raw = Limited::new(body, settings.max_body_bytes)
         .collect()
         .await
-        .context("collect bounded static response for transformation")?
+        .map_err(|error| {
+            anyhow::anyhow!(
+                "collect bounded static response for transformation: {error}"
+            )
+        })?
         .to_bytes();
     if raw.len() > settings.max_body_bytes {
         let mut response = Response::from_parts(parts, Body::from(raw));

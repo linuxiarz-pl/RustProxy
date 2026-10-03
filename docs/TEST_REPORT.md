@@ -16,6 +16,7 @@ RustProxy 0.24.7 makes transformation memory/concurrency limits configurable and
 - Cache runtime telemetry exposes COLD byte/object limits so the overview can show disk occupancy against configured capacity without mixing disk and RAM.
 - `GET /api/transform` exposes current process-wide reserved transform bytes and active slots alongside the existing counters.
 - 0.24.6 aggregate/decode bounds, allocation reductions and bounded cache/background workers remain in place.
+- The bounded transform-body collection path maps its boxed body error explicitly into `anyhow::Error`; source/release regressions reject the incompatible `.context(...)` form that was reported by an external compiler run.
 
 ## Verification status in this workspace
 

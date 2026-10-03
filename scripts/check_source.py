@@ -297,6 +297,8 @@ for marker in [
     'rustproxy-',
 ]:
     assert marker in transform_source, marker
+assert 'collect bounded static response for transformation: {error}' in transform_source
+assert '.context("collect bounded static response for transformation")' not in transform_source
 for name in ['js.rs', 'css.rs', 'html.rs', 'svg.rs', 'json.rs']:
     assert (root / 'src/transform' / name).is_file(), name
 for name in ['js.rs', 'css.rs']:

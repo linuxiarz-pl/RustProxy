@@ -774,6 +774,8 @@ def source_contract_smoke() -> None:
         "CanonicalIdentity",
     ]:
         assert marker in transform, marker
+    assert 'collect bounded static response for transformation: {error}' in transform
+    assert '.context("collect bounded static response for transformation")' not in transform
     assert "pub mod transform;" in (ROOT / "src/lib.rs").read_text(encoding="utf-8")
     for name in ["js.rs", "css.rs"]:
         minifier = (ROOT / "src/transform" / name).read_text(encoding="utf-8")
