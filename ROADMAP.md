@@ -1,5 +1,15 @@
 # RustProxy roadmap
 
+## 0.24.10
+
+Current direction: 0.24.9 -> 0.24.10
+
+- [x] Make Error File a first-class revisioned configuration section and persist enabled/path/format across database reopen.
+- [x] Remove the redundant Error File help sentence while retaining JSON/RAW controls and live apply.
+- [x] Keep response-time history permanently expanded and add an accessible information popover matching Process.
+- [x] Extend UI/API/source regressions and update release identity to 0.24.10.
+- [ ] Run compiler-enabled `./dev.sh fmt`, `./dev.sh check`, `./dev.sh test` and browser acceptance on the release host.
+
 ## 0.24.9
 
 Current direction: 0.24.8 -> 0.24.9

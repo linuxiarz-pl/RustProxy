@@ -1,6 +1,17 @@
 # Changelog
 
+## 0.24.10
+
+- Keep Error File inside the existing revisioned `logging` configuration section while retaining its own Settings form; both access-log and error-file forms save atomically through `/api/config/logging`, so enabled/path/format persist without introducing a special endpoint.
+- Preserve backward compatibility for historical `/api/config/logging` clients that send only the access-logging object.
+- Keep the Error File panel free of the redundant ERROR/logrotate help sentence.
+- Remove collapsing from Response time history and add an accessible information control explaining the cumulative mean metric.
+- Update package/source/UI/OpenAPI/release identity to 0.24.10.
+
 ## 0.24.9
+
+- Added composite Settings > Logging support for `error_log.enabled`, path and format while retaining legacy `/api/config/logging` payload compatibility.
+- Removed the Error Log help sentence from the panel while keeping the existing controls and behavior unchanged.
 
 - Fix Rust type inference for zeroizing ACME/Base64 and AEAD buffers so the new Secret Store and encrypted backup code compile with the pinned dependency set.
 - Fix the secret-redaction KV regex literal so 0.24.9 compiles correctly; the redaction behavior itself is unchanged.

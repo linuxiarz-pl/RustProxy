@@ -1758,6 +1758,14 @@ progress {
     text-align: right
 }
 
+.mini-live-chart-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+    min-width: 0
+}
+
 .mini-live-chart svg {
     display: block;
     width: 100%;
@@ -3771,6 +3779,10 @@ body[data-density="dense"] .stat strong {
 .settings-page>.edit-form {
     width: 100%;
     max-width: none
+}
+
+.settings-page>.edit-form + .edit-form {
+    margin-top: var(--ui-gap)
 }
 
 .settings-page>.card {
@@ -6359,31 +6371,6 @@ body[data-density="compact"] .page-footer {
     }
 }
 
-.mini-live-chart-collapsible>summary {
-    cursor: pointer;
-    list-style: none;
-    user-select: none
-}
-
-.mini-live-chart-collapsible>summary::-webkit-details-marker {
-    display: none
-}
-
-.mini-live-chart-collapsible>summary::before {
-    content: "▸";
-    flex: 0 0 auto;
-    color: var(--muted);
-    margin-right: 1px
-}
-
-.mini-live-chart-collapsible[open]>summary::before {
-    content: "▾"
-}
-
-.mini-live-chart-collapsible>summary>span {
-    flex: 1 1 auto
-}
-
 .network-interface-charts {
     gap: 8px;
     padding-right: 0
@@ -6550,10 +6537,6 @@ body[data-density="compact"] .page-footer {
         white-space: normal;
         text-align: left
     }
-}
-
-.mini-live-chart-collapsible:not([open])>summary {
-    margin-bottom: 0
 }
 
 .docker-route-grid {
