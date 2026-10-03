@@ -309,6 +309,12 @@ existing audit log.
 The `transform` configuration section is replaceable through the normal revision-CAS
 `PUT /api/config/transform` endpoint. Vhost objects carry a `transform` override and
 Docker assignments carry `transform_enabled`; both default to disabled per vhost.
+Global transform settings also expose resource controls: `memory_budget_bytes` (1 MiB..2 GiB,
+default 128 MiB), `max_body_bytes` (1 KiB..32 MiB, default 2 MiB), and `max_inflight`
+(1..1024, default 32). `preset` is optional UI intent metadata with values
+`conservative`, `recommended`, `performance`, or `uber`; numeric limits remain authoritative.
+Resource pressure is fail-open: work that cannot reserve the configured memory/concurrency
+capacity is left unchanged rather than queued behind full-body transformation work.
 
 `GET /api/transform` returns in-memory transformation observability for the administration
 Transform workspace: totals and per-vhost counters for examined/applied/skipped/error

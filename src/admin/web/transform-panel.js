@@ -134,6 +134,13 @@
         $("tp-skipped").textContent = number(counters.skipped);
         $("tp-errors").textContent = number(counters.errors);
         $("tp-duration").textContent = `${t("transformAvgTime")}: ${averageMs(counters)}`;
+        const resources = data?.resources || {};
+        const reserved = Number(resources.memory_reserved_bytes), budget = Number(resources.memory_budget_bytes);
+        const inflight = Number(resources.inflight), maxInflight = Number(resources.max_inflight);
+        $("tp-memory").textContent = Number.isFinite(reserved) ? fmtBytes(reserved) : "-";
+        $("tp-memory-detail").textContent = Number.isFinite(budget) ? `${t("transformBudgetShort")}: ${fmtBytes(budget)}${budget > 0 && Number.isFinite(reserved) ? ` · ${fmt(reserved / budget * 100, 1)}%` : ""}` : "-";
+        $("tp-inflight").textContent = Number.isFinite(inflight) ? number(inflight) : "-";
+        $("tp-inflight-detail").textContent = Number.isFinite(maxInflight) ? `${t("cacheLimitShort")}: ${number(maxInflight)}` : "-";
         renderTypes(counters); renderReasons(counters); renderVhosts(data);
         $("transform-panel-state").textContent = `${t("cacheUpdated")}: ${new Date().toLocaleTimeString(locale())}`;
     }

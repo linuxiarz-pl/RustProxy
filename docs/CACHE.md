@@ -240,8 +240,10 @@ existing deduplication guard.
 ## Diagnostics and API
 
 `GET /api/cache` reports settings, HIT/MISS/BYPASS, hot/cold counts and bytes,
-promotions/demotions, errors, fill pressure, object views and per-domain reason counters.
-Hit ratio is `hits / (hits + misses)` and intentionally excludes BYPASS traffic.
+configured COLD byte/object limits, promotions/demotions, errors, fill pressure, object
+views and per-domain reason counters. The overview dashboard shows COLD disk occupancy
+separately from RAM accounting. Hit ratio is `hits / (hits + misses)` and intentionally
+excludes BYPASS traffic.
 
 `POST /api/cache/purge` requires the existing administrator session, same-origin marker
 and CSRF token. `?vhost=<id>` purges only that vhost scope; omitting it purges all cache

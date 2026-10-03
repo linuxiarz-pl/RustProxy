@@ -310,6 +310,9 @@ impl Cache {
         // representation so an SWR refresh for one variant cannot suppress another.
         let key = cached.storage_key;
         let mut active = self.revalidating.lock().unwrap_or_else(|e| e.into_inner());
+        if active.len() >= BACKGROUND_REVALIDATION_LIMIT && !active.contains(&key) {
+            return None;
+        }
         if !active.insert(key) {
             return None;
         }

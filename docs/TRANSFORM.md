@@ -16,10 +16,14 @@ statistics globally or per vhost:
 - average transform time;
 - applied transforms by JavaScript/CSS/HTML/SVG/JSON;
 - bounded skip/fail-open reason counters;
+- current process-wide temporary-memory reservation versus the configured budget;
+- current active transform slots versus the configured concurrency limit;
 - a per-vhost effectiveness table.
 
 Counters reset on process restart. They are diagnostic telemetry, not persisted cache
-metadata. The Cache workspace separately marks stored transformed objects.
+metadata. Resource usage is process-wide even when a vhost counter scope is selected. The
+reservation is the transform limiter's conservative buffer estimate, not a second RSS
+measurement. The Cache workspace separately marks stored transformed objects.
 
 ## Cache diagnostics
 

@@ -12,7 +12,9 @@ pub fn optimize(body: &[u8]) -> Result<Vec<u8>> {
     while cursor < bytes.len() {
         if bytes[cursor..].starts_with(b"<![CDATA[") {
             let Some(end) = find_bytes(bytes, cursor + 9, b"]]>") else {
-                return Ok(body.to_vec());
+                out.clear();
+                out.push_str(input);
+                return Ok(out.into_bytes());
             };
             let end = end + 3;
             out.push_str(&input[cursor..end]);
@@ -21,7 +23,9 @@ pub fn optimize(body: &[u8]) -> Result<Vec<u8>> {
         }
         if bytes[cursor..].starts_with(b"<!--") {
             let Some(end) = find_bytes(bytes, cursor + 4, b"-->") else {
-                return Ok(body.to_vec());
+                out.clear();
+                out.push_str(input);
+                return Ok(out.into_bytes());
             };
             cursor = end + 3;
             continue;

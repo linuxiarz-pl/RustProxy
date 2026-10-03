@@ -720,22 +720,37 @@ impl Cache {
         }
     }
 
-    fn enqueue_cold_delete(&self, paths: Vec<PathBuf>) {
+    fn enqueue_cold_delete(&self, mut paths: Vec<PathBuf>) {
         if paths.is_empty() {
             return;
         }
         if let Some(tx) = &self.cold_tx {
-            if tx.try_send(ColdCommand::Delete(paths.clone())).is_ok() {
-                return;
+            match tx.try_send(ColdCommand::Delete(paths)) {
+                Ok(()) => return,
+                Err(error) => {
+                    paths = match error.into_inner() {
+                        ColdCommand::Delete(paths) => paths,
+                        _ => unreachable!("enqueue_cold_delete only sends delete commands"),
+                    };
+                }
             }
         }
-        // Queue saturation must not block request processing. The index is already
-        // updated; a best-effort detached delete keeps physical cleanup asynchronous.
-        tokio::spawn(async move {
+        // Do not create an unbounded number of detached delete tasks when the
+        // writer queue is saturated. A tiny fallback pool absorbs short bursts;
+        // sustained saturation falls back to synchronous removal so stale files
+        // cannot be resurrected on restart at the cost of bounded backpressure.
+        if let Ok(permit) = self.cold_delete_fallbacks.clone().try_acquire_owned() {
+            tokio::spawn(async move {
+                let _permit = permit;
+                for path in paths {
+                    let _ = tokio::fs::remove_file(path).await;
+                }
+            });
+        } else {
             for path in paths {
-                let _ = tokio::fs::remove_file(path).await;
+                let _ = std::fs::remove_file(path);
             }
-        });
+        }
     }
 
     async fn remove_cold_candidates(
@@ -748,8 +763,13 @@ impl Cache {
         const SNAPSHOT_BATCH: usize = 256;
         const DELETE_BATCH: usize = 32;
 
+        let requested_limit = request
+            .and_then(|value| value.oldest)
+            .unwrap_or(max_delete)
+            .min(max_delete);
+        let manual = request.is_some();
         let now = SystemTime::now();
-        let mut candidates = Vec::new();
+        let mut candidates = BinaryHeap::with_capacity(requested_limit.saturating_add(1));
         let mut after_sequence = 0u64;
 
         // Copy candidate metadata in bounded chunks. Request-path lookups only
@@ -788,27 +808,32 @@ impl Cache {
                         })
                 });
                 if matches {
-                    candidates.push((sequence, key, hits, last_access, stored_at));
+                    let priority = if manual {
+                        CleanupPriority::Manual(stored_at, last_access, hits)
+                    } else {
+                        CleanupPriority::Automatic(hits, last_access, stored_at)
+                    };
+                    let candidate = CleanupCandidate {
+                        priority,
+                        sequence,
+                        key,
+                    };
+                    if candidates.len() < requested_limit {
+                        candidates.push(candidate);
+                    } else if candidates
+                        .peek()
+                        .is_some_and(|worst| candidate.cmp(worst).is_lt())
+                    {
+                        candidates.pop();
+                        candidates.push(candidate);
+                    }
                 }
             }
             tokio::task::yield_now().await;
         }
 
-        if request.is_some() {
-            candidates.sort_by_key(|(_, _, hits, last_access, stored_at)| {
-                (*stored_at, *last_access, *hits)
-            });
-        } else {
-            // Automatic GC prefers rarely used, least recently used, oldest data.
-            candidates.sort_by_key(|(_, _, hits, last_access, stored_at)| {
-                (*hits, *last_access, *stored_at)
-            });
-        }
-
-        let requested_limit = request
-            .and_then(|value| value.oldest)
-            .unwrap_or(max_delete)
-            .min(max_delete);
+        let mut candidates = candidates.into_vec();
+        candidates.sort_unstable();
         let mut result = ColdCleanupResult::default();
         let mut delete = Vec::new();
 
@@ -818,7 +843,7 @@ impl Cache {
             }
             {
                 let mut cold = self.cold.lock().unwrap_or_else(|e| e.into_inner());
-                for (sequence, key, _, _, _) in chunk {
+                for candidate in chunk {
                     if result.removed_entries >= requested_limit {
                         break;
                     }
@@ -835,18 +860,21 @@ impl Cache {
                     }
                     if !cold
                         .entries
-                        .get(key)
-                        .is_some_and(|entry| entry.sequence == *sequence && entry.pinned_reads == 0)
+                        .get(&candidate.key)
+                        .is_some_and(|entry| entry.sequence == candidate.sequence && entry.pinned_reads == 0)
                     {
                         continue;
                     }
-                    if let Some(entry) = cold.remove(key) {
+                    if let Some(entry) = cold.remove(&candidate.key) {
                         result.removed_entries += 1;
                         result.freed_bytes = result.freed_bytes.saturating_add(entry.disk_bytes);
                         delete.extend([entry.meta_path, entry.body_path]);
                     }
                 }
             }
+            // Keep pending deletion metadata bounded to one selection batch; a
+            // 10k-entry manual cleanup must not build one large Vec<PathBuf>.
+            self.enqueue_cold_delete(std::mem::take(&mut delete));
             tokio::task::yield_now().await;
         }
 
@@ -855,11 +883,13 @@ impl Cache {
                 .cold_evictions
                 .fetch_add(result.removed_entries as u64, Ordering::Relaxed);
         }
-        self.enqueue_cold_delete(delete);
         result
     }
 
     async fn cold_gc_pass(&self) -> ColdCleanupResult {
+        let Ok(_cleanup_slot) = self.cleanup_slots.clone().try_acquire_owned() else {
+            return ColdCleanupResult::default();
+        };
         let settings = self
             .tier_settings
             .lock()
@@ -903,6 +933,11 @@ impl Cache {
             .unwrap_or_else(|e| e.into_inner())
             .clone();
         ensure!(settings.cold_enabled, "cold cache is disabled");
+        let cleanup_slot = self
+            .cleanup_slots
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| anyhow::anyhow!("cold cache cleanup is already running"))?;
         let id = self.cleanup_sequence.fetch_add(1, Ordering::Relaxed).saturating_add(1);
         let job = ColdCleanupJob {
             id,
@@ -924,6 +959,7 @@ impl Cache {
         }
         let cache = self.clone();
         tokio::spawn(async move {
+            let _cleanup_slot = cleanup_slot;
             {
                 let mut jobs = cache.cleanup_jobs.lock().unwrap_or_else(|e| e.into_inner());
                 if let Some(job) = jobs.get_mut(&id) {

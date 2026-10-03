@@ -33,7 +33,7 @@ committed document at startup; this is not one cross-memory/SQLite transaction.
 | `auth`, `admin` | Administrator lifecycle, local API, browser sessions, CSRF, SSE and static UI |
 | `db` | SQLite schema, migrations, desired-state persistence and revision checks |
 | `metrics`, `logging` | Aggregate instrumentation, bounded access ring and trace output |
-| `transform` | Bounded decode/transform stage for eligible static identity representations before cache/compression |
+| `transform` | Bounded decode/transform stage for eligible static identity representations before cache/compression, with live process-wide memory and concurrency ceilings |
 | `docker` | Desired Docker-agent settings, in-memory observations and ephemeral vhost reconciliation |
 | `runtime` | Shared process state, snapshot updates, admission limits and tunnel tracking |
 | `demo` | A separate opt-in demonstration backend with its own listener |

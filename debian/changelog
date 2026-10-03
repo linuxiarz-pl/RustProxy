@@ -1,3 +1,17 @@
+rustproxy (0.24.7) stable; urgency=medium
+
+  * Add configurable transform memory and concurrency budgets with persisted resource presets.
+  * Keep transform resource tuning fail-open and representation-aware cache compatibility safe.
+
+ -- RustProxy Release <release@localhost>  Sat, 03 Oct 2026 08:49:00 +0200
+
+rustproxy (0.24.6) stable; urgency=medium
+
+  * Persist selected cache presets and add the Recommended COLD policy preset.
+  * Bound transform and cache background memory/task retention.
+
+ -- RustProxy Release <release@localhost>  Sat, 03 Oct 2026 08:49:00 +0200
+
 rustproxy (0.24.5) stable; urgency=medium
 
   * Fix empty HTTP/3 request-body forwarding to HTTP/1.1 upstreams, including DELETE.

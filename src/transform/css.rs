@@ -6,12 +6,15 @@ pub fn minify(body: &[u8]) -> Result<Vec<u8>> {
     let mut chars = input.chars().peekable();
     let mut quote: Option<char> = None;
     let mut pending_space = false;
+    let mut last_char: Option<char> = None;
     while let Some(ch) = chars.next() {
         if let Some(q) = quote {
             out.push(ch);
+            last_char = Some(ch);
             if ch == '\\' {
                 if let Some(next) = chars.next() {
                     out.push(next);
+                    last_char = Some(next);
                 }
             } else if ch == q {
                 quote = None;
@@ -19,12 +22,14 @@ pub fn minify(body: &[u8]) -> Result<Vec<u8>> {
             continue;
         }
         if matches!(ch, '\'' | '"') {
-            if pending_space && needs_space(out.chars().last(), Some(ch)) {
+            if pending_space && needs_space(last_char, Some(ch)) {
                 out.push(' ');
+                last_char = Some(' ');
             }
             pending_space = false;
             quote = Some(ch);
             out.push(ch);
+            last_char = Some(ch);
             continue;
         }
         if ch == '/' && chars.peek() == Some(&'*') {
@@ -43,14 +48,17 @@ pub fn minify(body: &[u8]) -> Result<Vec<u8>> {
             pending_space = true;
             continue;
         }
-        if pending_space && needs_space(out.chars().last(), Some(ch)) {
+        if pending_space && needs_space(last_char, Some(ch)) {
             out.push(' ');
+            last_char = Some(' ');
         }
         pending_space = false;
-        if matches!(ch, '{' | '}' | ':' | ';' | ',' | '>') && out.ends_with(' ') {
+        if matches!(ch, '{' | '}' | ':' | ';' | ',' | '>') && last_char == Some(' ') {
             out.pop();
+            last_char = out.chars().last();
         }
         out.push(ch);
+        last_char = Some(ch);
     }
     let trimmed_len = out.trim_end().len();
     out.truncate(trimmed_len);

@@ -1,5 +1,29 @@
 # RustProxy roadmap
 
+## 0.24.7
+
+Current direction: 0.24.6 -> 0.24.7
+
+- [x] Make the transform temporary-memory budget configurable and persisted with the normal SQLite-backed transform settings.
+- [x] Add a process-wide maximum concurrent transformation limit with fail-open pressure behavior.
+- [x] Add persisted RAM saver / Recommended / Performance / Uber performance resource presets while keeping transform types/extensions independent.
+- [x] Add UI budget safety warnings and manual-edit -> Custom preset behavior.
+- [x] Rotate cache compatibility identity for global transform representation/eligibility changes but not resource-only capacity metadata.
+- [x] Extend OpenAPI, SQLite persistence, memory-contract and release/source regressions and update release identity to 0.24.7.
+- [ ] Run compiler-enabled `./dev.sh fmt`, `./dev.sh check`, `./dev.sh test` and sustained RSS/heap acceptance for every resource preset on the release host.
+
+## 0.24.6
+
+Current direction: 0.24.5 -> 0.24.6
+
+- [x] Persist selected HOT/COLD cache preset intent in the SQLite-backed configuration and restore it in Settings.
+- [x] Add a Recommended COLD policy preset without overriding disk capacity/path choices.
+- [x] Bound transform aggregation/decompression/concurrency memory and remove avoidable JSON/HTML/CSS allocation churn.
+- [x] Bound stale revalidation, proactive refresh scheduling, COLD cleanup selection/concurrency and delete fallback tasks.
+- [x] Audit the remaining long-lived/background workers for queue/task cardinality and cancellation ownership.
+- [x] Add Rust-independent memory contract regression checks and update release identity to 0.24.6.
+- [ ] Run compiler-enabled `./dev.sh fmt`, `./dev.sh check`, `./dev.sh test` and sustained RSS/heap acceptance on the release host.
+
 ## 0.24.5
 
 Current direction: 0.24.4 -> 0.24.5

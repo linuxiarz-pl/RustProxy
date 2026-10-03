@@ -6,7 +6,7 @@ use http_body::{Body as HttpBody, Frame, SizeHint};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, HashMap, HashSet},
+    collections::{BTreeMap, BinaryHeap, HashMap, HashSet},
     path::{Component, Path, PathBuf},
     pin::Pin,
     sync::{
@@ -21,11 +21,27 @@ use tokio_util::sync::CancellationToken;
 
 const MAX_HEADER_BYTES: usize = 32 * 1024;
 const FILL_SLOTS: usize = 8;
+const COLD_DELETE_FALLBACKS: usize = 2;
+const COLD_CLEANUP_SLOTS: usize = 1;
+const BACKGROUND_REVALIDATION_LIMIT: usize = 8;
 // Cold writes can contain complete response bodies. Keep the queue deliberately
 // small so demotion cannot become a second, hidden RAM cache while disk is slow.
 const COLD_QUEUE: usize = 16;
 const COLD_FORMAT_VERSION: u8 = 3;
 type Key = [u8; 32];
+
+#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+enum CleanupPriority {
+    Automatic(u64, SystemTime, SystemTime),
+    Manual(SystemTime, SystemTime, u64),
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
+struct CleanupCandidate {
+    priority: CleanupPriority,
+    sequence: u64,
+    key: Key,
+}
 
 /// `Bytes` releases its allocation when the last reference is dropped, but
 /// glibc can keep large freed arenas mapped. After bulk cache demotions/purges,
@@ -59,10 +75,28 @@ impl Default for CollapseTimeoutFallback {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum MemoryPreset {
+    Conservative,
+    Recommended,
+    Performance,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ColdPreset {
+    Recommended,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub enabled: bool,
+    /// UI sizing profile last explicitly selected by the administrator. The
+    /// actual numeric limits remain authoritative; this only preserves intent
+    /// across reloads so the dashboard can show which preset was applied.
+    pub memory_preset: Option<MemoryPreset>,
     /// Hard RAM budget for published HOT entries, charged by backing allocation
     /// plus directly owned metadata rather than only logical body length.
     pub max_bytes: usize,
@@ -80,6 +114,9 @@ pub struct Settings {
     pub hot_eviction_max_objects: usize,
     /// Persistent cold tier. Disabled by default to avoid implicit disk writes.
     pub cold_enabled: bool,
+    /// Last explicitly selected COLD policy profile, persisted with the cache
+    /// configuration for the same reason as `memory_preset`.
+    pub cold_preset: Option<ColdPreset>,
     /// Relative to the RustProxy data directory.
     pub cold_path: String,
     pub cold_max_bytes: u64,
@@ -135,6 +172,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             enabled: true,
+            memory_preset: None,
             max_bytes: 256 * 1024 * 1024,
             max_object_bytes: 16 * 1024 * 1024,
             max_entries: 4096,
@@ -142,6 +180,7 @@ impl Default for Settings {
             cold_queue_max_bytes: 32 * 1024 * 1024,
             hot_eviction_max_objects: 64,
             cold_enabled: false,
+            cold_preset: None,
             cold_path: "cache/cold".into(),
             cold_max_bytes: 4 * 1024 * 1024 * 1024,
             cold_max_entries: 50_000,
@@ -572,6 +611,8 @@ pub struct View {
     pub cold_queue_limit_bytes: usize,
     pub cold_entries: usize,
     pub cold_bytes: u64,
+    pub cold_limit_bytes: u64,
+    pub cold_limit_entries: usize,
     pub cold_hits: u64,
     pub cold_promotions: u64,
     pub hot_demotions: u64,
@@ -1067,6 +1108,8 @@ pub struct Cache {
     tier_settings: Mutex<Settings>,
     data_root: Option<PathBuf>,
     cold_tx: Option<mpsc::Sender<ColdCommand>>,
+    cold_delete_fallbacks: Arc<Semaphore>,
+    cleanup_slots: Arc<Semaphore>,
     fills: Arc<Semaphore>,
     fill_bytes_active: AtomicU64,
     transient_bytes_active: Arc<AtomicU64>,
