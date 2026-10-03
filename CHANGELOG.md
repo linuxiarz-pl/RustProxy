@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.8
+
+- Expand the overview Cache RAM diagnostics with HOT usage against limit, transient RAM history for total/fill/COLD queue/COLD I/O, and COLD storage occupancy against its disk budget.
+- Hide the long RSS/cache accounting explanation behind an accessible information control in the Process heading.
+- Keep COLD disk occupancy explicitly separate from transient process RAM accounting.
+- Update release identity to 0.24.8.
+
 ## 0.24.7
 
 - Make the transform temporary-memory ceiling configurable from Settings and preserve a 128 MiB default for existing configurations.

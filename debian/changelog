@@ -1,3 +1,10 @@
+rustproxy (0.24.8) stable; urgency=medium
+
+  * Expand Cache RAM overview occupancy histories for HOT, transient and COLD storage.
+  * Move RSS/cache accounting guidance behind an information control.
+
+ -- RustProxy Release <release@localhost>  Sat, 03 Oct 2026 10:30:00 +0200
+
 rustproxy (0.24.7) stable; urgency=medium
 
   * Add configurable transform memory and concurrency budgets with persisted resource presets.

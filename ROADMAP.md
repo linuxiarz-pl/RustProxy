@@ -1,5 +1,15 @@
 # RustProxy roadmap
 
+## 0.24.8
+
+Current direction: 0.24.7 -> 0.24.8
+
+- [x] Expand Cache RAM overview history with HOT usage/limit and transient total/fill/COLD queue/COLD I/O series.
+- [x] Add COLD storage occupancy history without mixing disk bytes into process RAM.
+- [x] Move the RSS/cache accounting caveat behind an accessible information control.
+- [x] Extend offline UI/release contracts and update release identity to 0.24.8.
+- [ ] Run compiler-enabled `./dev.sh check` / `./dev.sh test` and browser/live-cache acceptance on the release host.
+
 ## 0.24.7
 
 Current direction: 0.24.6 -> 0.24.7

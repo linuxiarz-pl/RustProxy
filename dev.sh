@@ -18,7 +18,7 @@ if [[ $# -gt 0 ]]; then shift; fi
 case "$mode" in
     help|-h|--help)
         cat <<'HELP'
-RustProxy 0.24.7
+RustProxy 0.24.8
   ./dev.sh                    Build and start proxy + local panel
   ./dev.sh run [serve flags]   Same, with extra server options
   ./dev.sh admin setup-token   Generate/print a one-time setup capability before first login
@@ -123,7 +123,7 @@ case "$mode" in
     check) exec cargo check --locked --all-targets "$@" ;;
     release) exec cargo build --locked --release "$@" ;;
 esac
-printf 'Building RustProxy 0.24.7...\n' >&2
+printf 'Building RustProxy 0.24.8...\n' >&2
 cargo build --locked
 BIN="$CARGO_TARGET_DIR/debug/rust-proxy"
 case "$mode" in
