@@ -916,7 +916,7 @@ impl Manager {
             .await
             .map_err(|_| ApiError(StatusCode::CONFLICT, "acme.secret_missing".into()))?;
             request["credential_ini_b64"] = Value::String(
-                base64::engine::general_purpose::STANDARD.encode(credential.as_ref())
+                base64::engine::general_purpose::STANDARD.encode(credential.as_slice())
             );
         }
         let raw = Zeroizing::new(request.to_string());
