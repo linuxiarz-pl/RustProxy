@@ -9,7 +9,7 @@ use argon2::{
     Algorithm, Argon2, Params, Version,
 };
 pub use files::{
-    load_or_create_setup_token, load_setup_token, lock_directory, prepare_database,
+    load_or_create_setup_token, load_setup_token, lock_directory, prepare_database, try_lock_directory,
     prepare_directory,
 };
 use http::{header::COOKIE, HeaderMap, StatusCode};

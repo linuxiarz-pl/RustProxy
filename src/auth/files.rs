@@ -43,14 +43,19 @@ pub fn prepare_directory(path: &Path) -> Result<()> {
     }
     Ok(())
 }
-pub fn lock_directory(path: &Path) -> Result<File> {
+pub fn try_lock_directory(path: &Path) -> Result<Option<File>> {
     let file = private_options()
         .create(true)
         .truncate(false)
         .open(path.join("process.lock"))?;
-    file.try_lock_exclusive()
-        .context("another RustProxy process already owns this data directory")?;
-    Ok(file)
+    match file.try_lock_exclusive() {
+        Ok(()) => Ok(Some(file)),
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
+        Err(error) => Err(error).context("could not lock RustProxy data directory"),
+    }
+}
+pub fn lock_directory(path: &Path) -> Result<File> {
+    try_lock_directory(path)?.context("another RustProxy process already owns this data directory")
 }
 pub fn load_setup_token(dir: &Path) -> Result<String> {
     let path = dir.join("setup-token");

@@ -28,4 +28,68 @@ mod tests {
         assert!(validate_backup_version(env!("CARGO_PKG_VERSION")).is_ok());
         assert!(validate_backup_version("999.0.0").is_err());
     }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn live_backup_round_trips_internal_certbot_symlink() {
+        use std::os::unix::fs::symlink;
+
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        crate::auth::prepare_directory(&data).unwrap();
+        let database = data.join("config.sqlite3");
+        crate::auth::prepare_database(&database).unwrap();
+        let store = crate::db::Store::open(&database, &crate::config::Config::default())
+            .await
+            .unwrap();
+        crate::secret_store::initialize(&data).unwrap();
+        store.close().await;
+
+        let config = data.join("certs/acme/production-linuxiarz/config");
+        let archive_dir = config.join("archive/rustproxy");
+        let live_dir = config.join("live/rustproxy");
+        fs::create_dir_all(&archive_dir).unwrap();
+        fs::create_dir_all(&live_dir).unwrap();
+        fs::write(archive_dir.join("fullchain1.pem"), b"certificate-v1").unwrap();
+        symlink(
+            Path::new("../../archive/rustproxy/fullchain1.pem"),
+            live_dir.join("fullchain.pem"),
+        )
+        .unwrap();
+
+        let running_lock = crate::auth::lock_directory(&data).unwrap();
+        let archive = dir.path().join("live-backup.rpb");
+        create(&data, &archive, "correct horse battery staple")
+            .await
+            .unwrap();
+        drop(running_lock);
+
+        let restored = dir.path().join("restored");
+        restore(&archive, &restored, "correct horse battery staple")
+            .await
+            .unwrap();
+        let restored_link = restored.join("certs/acme/production-linuxiarz/config/live/rustproxy/fullchain.pem");
+        assert_eq!(
+            fs::read_link(&restored_link).unwrap(),
+            PathBuf::from("../../archive/rustproxy/fullchain1.pem")
+        );
+        assert_eq!(fs::read(restored_link).unwrap(), b"certificate-v1");
+    }
+
+    #[test]
+    fn symlink_targets_must_remain_inside_data_directory() {
+        assert!(validate_symlink_target(
+            Path::new("certs/acme/profile/config/live/rustproxy/fullchain.pem"),
+            Path::new("../../archive/rustproxy/fullchain1.pem")
+        )
+        .is_ok());
+        assert!(validate_symlink_target(
+            Path::new("certs/link.pem"),
+            Path::new("../../../etc/passwd")
+        )
+        .is_err());
+        assert!(validate_symlink_target(Path::new("certs/link.pem"), Path::new("/etc/passwd"))
+            .is_err());
+    }
+
 }

@@ -3,6 +3,7 @@
 //! logs, sockets and temporary runtime state.
 
 include!("backup/archive.rs");
+include!("backup/snapshot.rs");
 include!("backup/validation.rs");
 
 #[cfg(test)]

@@ -18,7 +18,7 @@ Do not copy only `config.sqlite3` as a Secret Store backup: the local key materi
 
 ## Create a full backup
 
-Stop RustProxy first so the data directory lock is available. The output file must be outside the RustProxy data directory and must not already exist.
+`backup create` may run while RustProxy is serving traffic. If the service is stopped, the CLI takes the data-directory lock; if the service is running, it creates a consistent SQLite snapshot and stages durable filesystem state without taking ownership of that lock. The output file must be outside the RustProxy data directory and must not already exist.
 
 ```bash
 rust-proxy --data-dir /var/lib/rustproxy backup create \
@@ -36,15 +36,16 @@ The encrypted backup contains the durable application state needed for recovery,
 - backup-wrapped Secret Store key material,
 - certificates and private keys,
 - ACME state and durable provider data,
-- other durable RustProxy data accepted by the backup manifest.
+- other durable RustProxy data accepted by the backup manifest,
+- validated internal relative symlinks, including Certbot `live/` links into the same profile's `archive/` tree.
 
-It excludes rebuildable/runtime data such as cache, logs, temporary files, sockets, PID/lock files and SQLite WAL/SHM sidecars.
+It excludes rebuildable/runtime data such as cache, logs, temporary files, sockets, PID/lock files and SQLite WAL/SHM sidecars. Symlinks are accepted only when their target is relative and resolves inside the staged RustProxy data tree; absolute, escaping or dangling links fail backup/restore. Restore recreates accepted links as links rather than dereferencing them.
 
 The outer container derives a backup key with Argon2id and encrypts authenticated chunks with AES-256-GCM. The backup password is independent from the local Secret Store key.
 
 ## Restore
 
-Restore is CLI-only and requires an interactive TTY for the password:
+Restore is CLI-only, requires RustProxy to be stopped, and requires an interactive TTY for the password:
 
 ```bash
 rust-proxy --data-dir /var/lib/rustproxy backup restore \

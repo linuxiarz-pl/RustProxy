@@ -1,45 +1,3 @@
-fn excluded_file(name: &str) -> bool {
-    name == "process.lock"
-        || name == "config.sqlite3"
-        || name == "config.sqlite3-wal"
-        || name == "config.sqlite3-shm"
-        || name == "master.key"
-        || name == ".lock"
-        || name.ends_with(".sock")
-        || name.ends_with(".pid")
-        || name.ends_with(".log")
-        || name.ends_with(".jsonl")
-}
-
-fn collect_data_files(root: &Path, current: &Path, entries: &mut Vec<ArchiveEntry>) -> Result<()> {
-    for item in fs::read_dir(current)? {
-        let item = item?;
-        let path = item.path();
-        let meta = fs::symlink_metadata(&path)?;
-        ensure!(!meta.file_type().is_symlink(), "backup refuses symlinks in the data directory: {}", path.display());
-        let name = item.file_name();
-        let name_text = name.to_string_lossy();
-        if meta.is_dir() {
-            if excluded_directory(&name_text) || (path == root.join("secrets")) {
-                continue;
-            }
-            collect_data_files(root, &path, entries)?;
-        } else if meta.is_file() {
-            if excluded_file(&name_text) {
-                continue;
-            }
-            let relative = path.strip_prefix(root)?;
-            let archive_path = format!("data/{}", relative.to_string_lossy().replace('\\', "/"));
-            let (size, sha256) = hash_file(&path)?;
-            entries.push(ArchiveEntry {
-                manifest: ManifestEntry { path: archive_path, size, sha256 },
-                source: EntrySource::File(path),
-            });
-        }
-    }
-    Ok(())
-}
-
 fn write_inner_archive(path: &Path, manifest: &Manifest, entries: &[ArchiveEntry]) -> Result<()> {
     let mut file = private_file_options().create_new(true).open(path)?;
     file.write_all(ARCHIVE_MAGIC)?;
@@ -56,16 +14,16 @@ fn write_inner_archive(path: &Path, manifest: &Manifest, entries: &[ArchiveEntry
         file.write_all(&entry.manifest.size.to_be_bytes())?;
         match &entry.source {
             EntrySource::File(source) => {
-                let mut input = File::open(source)?;
+                let mut input = backup_input(source)?;
                 let mut remaining = entry.manifest.size;
                 while remaining > 0 {
                     let take = usize::try_from(remaining.min(buffer.len() as u64))?;
                     let read = input.read(&mut buffer[..take])?;
-                    ensure!(read > 0, "backup input changed while being read");
+                    ensure!(read > 0, "backup snapshot changed while being archived");
                     file.write_all(&buffer[..read])?;
                     remaining -= read as u64;
                 }
-                ensure!(input.read(&mut buffer[..1])? == 0, "backup input changed while being read");
+                ensure!(input.read(&mut buffer[..1])? == 0, "backup snapshot changed while being archived");
             }
             EntrySource::Bytes(bytes) => file.write_all(bytes)?,
         }
@@ -100,6 +58,43 @@ fn safe_relative(path: &str) -> Result<PathBuf> {
     Ok(value.to_path_buf())
 }
 
+fn validate_manifest_entries(manifest: &Manifest) -> Result<()> {
+    let mut kinds = std::collections::HashMap::new();
+    for entry in &manifest.entries {
+        ensure!(kinds.insert(entry.path.clone(), entry.kind).is_none(), "duplicate backup entry");
+        if entry.path == "keys/secret-store-key.enc" {
+            ensure!(entry.kind == EntryKind::File, "invalid Secret Store key entry type");
+            continue;
+        }
+        let relative = entry.path.strip_prefix("data/").context("unsupported backup entry")?;
+        safe_relative(relative)?;
+        if manifest.archive_version == 1 {
+            ensure!(entry.kind == EntryKind::File, "legacy backup contains unsupported entry type");
+        }
+        match entry.kind {
+            EntryKind::Directory => ensure!(entry.size == 0 && entry.sha256 == hash_bytes(&[]), "invalid directory backup entry"),
+            EntryKind::Symlink => ensure!(entry.size > 0 && entry.size <= 4096, "invalid symlink backup entry"),
+            EntryKind::File => {}
+        }
+    }
+    for (path, kind) in &kinds {
+        let Some(relative) = path.strip_prefix("data/") else { continue };
+        let relative = Path::new(relative);
+        let mut parent = relative.parent();
+        while let Some(value) = parent.filter(|value| !value.as_os_str().is_empty()) {
+            let ancestor = format!("data/{}", value.to_string_lossy().replace('\\', "/"));
+            if let Some(ancestor_kind) = kinds.get(&ancestor) {
+                ensure!(*ancestor_kind == EntryKind::Directory, "backup entry has a non-directory ancestor");
+            }
+            parent = value.parent();
+        }
+        if *kind == EntryKind::Symlink {
+            ensure!(manifest.archive_version >= 2, "legacy backup cannot contain symlinks");
+        }
+    }
+    Ok(())
+}
+
 fn extract_inner_archive(path: &Path, stage: &Path) -> Result<(Manifest, Vec<u8>)> {
     let mut file = File::open(path)?;
     let mut magic = [0u8; 8];
@@ -110,11 +105,13 @@ fn extract_inner_archive(path: &Path, stage: &Path) -> Result<(Manifest, Vec<u8>
     let mut manifest_bytes = vec![0u8; manifest_len];
     file.read_exact(&mut manifest_bytes)?;
     let manifest: Manifest = serde_json::from_slice(&manifest_bytes).context("invalid backup manifest")?;
-    ensure!(manifest.archive_version == ARCHIVE_VERSION, "unsupported backup archive version");
+    ensure!((1..=ARCHIVE_VERSION).contains(&manifest.archive_version), "unsupported backup archive version");
     validate_backup_version(&manifest.rustproxy_version)?;
     ensure!(manifest.schema_version <= crate::db::SCHEMA_VERSION, "backup database schema is newer than this RustProxy binary");
     ensure!(manifest.entries.len() <= 100_000, "backup contains too many files");
+    validate_manifest_entries(&manifest)?;
     let mut wrapped_key = None;
+    let mut pending_symlinks = Vec::new();
     let mut buffer = vec![0u8; 1024 * 1024];
     for expected in &manifest.entries {
         let path_len = read_u16(&mut file)? as usize;
@@ -133,29 +130,47 @@ fn extract_inner_archive(path: &Path, stage: &Path) -> Result<(Manifest, Vec<u8>
             hasher.update(&bytes);
             wrapped_key = Some(bytes);
         } else {
-            let relative = archive_path
-                .strip_prefix("data/")
-                .ok_or_else(|| anyhow::anyhow!("unsupported backup entry"))?;
-            let relative = safe_relative(relative)?;
-            let target = stage.join(relative);
-            if let Some(parent) = target.parent() {
-                private_dir(parent)?;
+            let relative_text = archive_path.strip_prefix("data/").context("unsupported backup entry")?;
+            let relative = safe_relative(relative_text)?;
+            let target = stage.join(&relative);
+            match expected.kind {
+                EntryKind::Directory => private_dir(&target)?,
+                EntryKind::Symlink => {
+                    let mut bytes = vec![0u8; size as usize];
+                    file.read_exact(&mut bytes)?;
+                    hasher.update(&bytes);
+                    pending_symlinks.push((relative, bytes));
+                }
+                EntryKind::File => {
+                    if let Some(parent) = target.parent() {
+                        private_dir(parent)?;
+                    }
+                    let mut output = private_file_options().create_new(true).open(&target)?;
+                    let mut remaining = size;
+                    while remaining > 0 {
+                        let take = usize::try_from(remaining.min(buffer.len() as u64))?;
+                        file.read_exact(&mut buffer[..take])?;
+                        output.write_all(&buffer[..take])?;
+                        hasher.update(&buffer[..take]);
+                        remaining -= take as u64;
+                    }
+                    output.sync_all()?;
+                }
             }
-            let mut output = private_file_options().create_new(true).open(&target)?;
-            let mut remaining = size;
-            while remaining > 0 {
-                let take = usize::try_from(remaining.min(buffer.len() as u64))?;
-                file.read_exact(&mut buffer[..take])?;
-                output.write_all(&buffer[..take])?;
-                hasher.update(&buffer[..take]);
-                remaining -= take as u64;
-            }
-            output.sync_all()?;
         }
         ensure!(format!("{:x}", hasher.finalize()) == expected.sha256, "backup entry checksum mismatch");
     }
     let mut extra = [0u8; 1];
     ensure!(file.read(&mut extra)? == 0, "trailing data in backup payload");
+    for (relative, bytes) in pending_symlinks {
+        let target = symlink_target_path(&bytes)?;
+        validate_symlink_target(&relative, &target)?;
+        let link = stage.join(relative);
+        if let Some(parent) = link.parent() {
+            private_dir(parent)?;
+        }
+        create_symlink(&target, &link)?;
+    }
     let key = wrapped_key.context("backup is missing Secret Store key material")?;
     ensure!(stage.join("config.sqlite3").is_file(), "backup is missing database");
     Ok((manifest, key))
@@ -163,47 +178,65 @@ fn extract_inner_archive(path: &Path, stage: &Path) -> Result<(Manifest, Vec<u8>
 
 pub async fn create(data_dir: &Path, output: &Path, password: &str) -> Result<BackupSummary> {
     crate::auth::prepare_directory(data_dir)?;
-    let _lock = crate::auth::lock_directory(data_dir)
-        .context("stop RustProxy before creating a full backup")?;
+    let offline_lock = crate::auth::try_lock_directory(data_dir)?;
     let database = data_dir.join("config.sqlite3");
     ensure!(database.is_file(), "database does not exist at {}", database.display());
     crate::auth::prepare_database(&database)?;
     let store = crate::db::Store::open(&database, &crate::config::Config::default()).await?;
     crate::secret_store::initialize(data_dir)?;
     let cert_dir = data_dir.join("certs");
-    if cert_dir.is_dir() {
+    if offline_lock.is_some() && cert_dir.is_dir() {
         crate::secret_store::migrate_acme_credentials(&store, data_dir, &cert_dir).await?;
     }
     let parent = parent_or_dot(output);
     let data_root = fs::canonicalize(data_dir).context("cannot resolve data directory")?;
     let output_parent = fs::canonicalize(parent).context("cannot resolve backup output directory")?;
-    ensure!(
-        !output_parent.starts_with(&data_root),
-        "backup output must be outside the RustProxy data directory"
-    );
+    ensure!(!output_parent.starts_with(&data_root), "backup output must be outside the RustProxy data directory");
     let temp = create_temp_root(parent, "rustproxy-backup")?;
     let snapshot = temp.0.join("config.sqlite3");
-    store.backup_to(&snapshot).await?;
-    let envelope = store.load().await?;
+    let snapshot_root = temp.0.join("data-snapshot");
+    let mut captured = None;
+    let mut last_error = None;
+    for _ in 0..3 {
+        let _ = fs::remove_file(&snapshot);
+        let _ = fs::remove_dir_all(&snapshot_root);
+        private_dir(&snapshot_root)?;
+        let envelope = store.backup_to(&snapshot).await?;
+        let mut entries = Vec::new();
+        let mut symlinks = Vec::new();
+        let result = collect_data_files(data_dir, data_dir, &snapshot_root, &mut entries, &mut symlinks)
+            .and_then(|_| validate_snapshot_symlinks(&snapshot_root, &symlinks))
+            .and_then(|_| validate_snapshot_config(&envelope, &snapshot_root));
+        match result {
+            Ok(()) => {
+                captured = Some((envelope, entries));
+                break;
+            }
+            Err(error) => last_error = Some(error),
+        }
+    }
+    let (envelope, mut entries) = captured.ok_or_else(|| {
+        last_error.unwrap_or_else(|| anyhow::anyhow!("could not capture a stable live data snapshot"))
+    })?;
     let crypto = new_crypto(password)?;
     let master = crate::secret_store::read_master_key_for_backup(data_dir)?;
     let key_blob = seal_master_key(master.as_ref(), crypto.key.as_ref())?;
-
     let (db_size, db_hash) = hash_file(&snapshot)?;
-    let mut entries = vec![ArchiveEntry {
+    entries.push(ArchiveEntry {
         manifest: ManifestEntry {
             path: "data/config.sqlite3".into(),
             size: db_size,
             sha256: db_hash,
+            kind: EntryKind::File,
         },
         source: EntrySource::File(snapshot),
-    }];
-    collect_data_files(data_dir, data_dir, &mut entries)?;
+    });
     entries.push(ArchiveEntry {
         manifest: ManifestEntry {
             path: "keys/secret-store-key.enc".into(),
             size: key_blob.len() as u64,
             sha256: hash_bytes(&key_blob),
+            kind: EntryKind::File,
         },
         source: EntrySource::Bytes(key_blob),
     });
@@ -222,6 +255,7 @@ pub async fn create(data_dir: &Path, output: &Path, password: &str) -> Result<Ba
     write_inner_archive(&plaintext, &manifest, &entries)?;
     encrypt_archive(&plaintext, output, &crypto)?;
     store.close().await;
+    drop(offline_lock);
     Ok(BackupSummary {
         path: output.to_path_buf(),
         files: manifest.entries.len(),
@@ -248,8 +282,7 @@ pub async fn restore(archive: &Path, data_dir: &Path, password: &str) -> Result<
     let (manifest, wrapped_key) = extract_inner_archive(&plaintext, &stage)?;
     let master = open_master_key(&wrapped_key, backup_key.as_ref())?;
     crate::secret_store::write_restored_master_key(&stage, master.as_ref())?;
-    harden_tree(&stage)?;
-
+    harden_tree(&stage, &stage)?;
     crate::auth::prepare_directory(&stage)?;
     let stage_db = stage.join("config.sqlite3");
     crate::auth::prepare_database(&stage_db)?;

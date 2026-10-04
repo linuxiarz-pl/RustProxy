@@ -41,7 +41,7 @@ use tracing_subscriber::prelude::*;
 #[command(
     name = "rust-proxy",
     version,
-    about = "RustProxy - independent Rust reverse proxy and static Web Server 0.25.1"
+    about = "RustProxy - independent Rust reverse proxy and static Web Server 0.25.2"
 )]
 struct Cli {
     #[arg(
@@ -135,7 +135,7 @@ enum ConfigCommand {
 }
 #[derive(Subcommand)]
 enum BackupCommand {
-    /// Create an encrypted full backup. Stop the RustProxy service first.
+    /// Create an encrypted full backup. Safe while RustProxy is serving.
     Create {
         /// Destination .rpb file. Existing files are never overwritten.
         #[arg(long)]

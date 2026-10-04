@@ -104,7 +104,7 @@ impl Store {
         tx.commit().await?;
         Ok(Self { pool })
     }
-    pub async fn backup_to(&self, path: &Path) -> Result<()> {
+    pub async fn backup_to(&self, path: &Path) -> Result<Envelope> {
         ensure!(!path.exists(), "backup database destination already exists");
         let path_text = path
             .to_str()
@@ -130,9 +130,23 @@ impl Store {
         let result: String = sqlx::query_scalar("PRAGMA quick_check")
             .fetch_one(&check_pool)
             .await?;
-        check_pool.close().await;
         ensure!(result == "ok", "SQLite snapshot integrity check failed");
-        Ok(())
+        let row = sqlx::query("SELECT revision, document FROM configuration WHERE id = 1")
+            .fetch_one(&check_pool)
+            .await?;
+        let revision: i64 = row.try_get("revision")?;
+        let document: String = row.try_get("document")?;
+        ensure!(
+            document.len() <= crate::config::MAX_CONFIG_BYTES,
+            "stored configuration exceeds size limit"
+        );
+        let envelope = Envelope {
+            revision: revision.try_into()?,
+            config: serde_json::from_str(&document)
+                .context("invalid stored configuration in SQLite snapshot")?,
+        };
+        check_pool.close().await;
+        Ok(envelope)
     }
 
     pub async fn load(&self) -> Result<Envelope> {

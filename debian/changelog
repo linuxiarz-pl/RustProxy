@@ -1,3 +1,11 @@
+rustproxy (0.25.2) stable; urgency=medium
+
+  * Allow consistent encrypted backup creation while the service is running.
+  * Preserve safe internal Certbot symlinks across backup and restore.
+  * Recover resumed admin tabs from transient invalid-origin state without relaxing origin checks.
+
+ -- RustProxy Release <release@localhost>  Sun, 04 Oct 2026 16:26:00 +0200
+
 rustproxy (0.25.1) stable; urgency=medium
 
   * Reorganize Traffic into compact Overview, Clients, Requests and Delivery tabs with donut and bar charts.
