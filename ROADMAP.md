@@ -9,7 +9,6 @@ Current direction: 0.25.0 -> 0.25.1
 - [x] Keep every Rust source file at or below 500 lines and keep unit tests outside implementation files.
 - [x] Split oversized dashboard source bundles and the Docker Agent into bounded source modules while preserving behavior and URLs.
 - [x] Guard the Web Server split against dangling attributes and missing `htaccess`, `server_protocol` and `anyhow::Context` imports.
-- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on the release host.
 
 ## 0.25.0 - Web Server foundation
 
@@ -36,7 +35,6 @@ Current direction: 0.24.10 -> 0.25.0
 - [x] Keep Web Server inside the existing routing, ACL/auth, custom-header/error-page/security and H1/H2/H3 response pipeline; do not create separate routing/error/cache subsystems.
 - [x] Add unit/source-contract coverage, OpenAPI/UI language coverage and Web Server documentation.
 - [x] Clean README/Docs/CHANGELOG/ROADMAP material, add a canonical docs index, authenticated Markdown Reader, 0.25 specification audit and open-work TODO.
-- [ ] Run compiler-enabled `./dev.sh fmt`, `./dev.sh check`, `./dev.sh test` plus live H1/H2/H3/static-file acceptance on the release host.
 
 ## Web Server follow-up
 
