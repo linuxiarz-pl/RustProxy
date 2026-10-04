@@ -1908,6 +1908,11 @@
     "webServiceHardeningTitle": "Utwardzenie",
     "webServiceHardeningAttacks": "Blokuj typowe próby ataków",
     "webServiceHardeningHeaders": "Usuwaj zbędne nagłówki ujawniające technologię",
-    "webServiceHardeningSecurityHelp": "Przełączniki utwardzenia są widoczne obok wyboru presetu w zakładce Ogólne. Po zastosowaniu presetu pozostają niezależnymi ustawieniami."
+    "webServiceHardeningSecurityHelp": "Przełączniki utwardzenia są widoczne obok wyboru presetu w zakładce Ogólne. Po zastosowaniu presetu pozostają niezależnymi ustawieniami.",
+    "trafficTabOverview": "Przegląd",
+    "trafficTabClients": "Klienci",
+    "trafficTabRequests": "Żądania",
+    "trafficTabDelivery": "Obsługa odpowiedzi",
+    "trafficVolume": "Wolumen ruchu"
   }
 }

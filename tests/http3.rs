@@ -14,7 +14,7 @@ fn rfc9220_extended_connect_is_recognized() {
         .unwrap();
     request
         .extensions_mut()
-        .insert("websocket".parse::<h3::ext::Protocol>().unwrap());
+        .insert("websocket".parse::<h3::ext::Protocol>().unwrap_or_else(|_| panic!("static websocket H3 protocol token must parse")));
 
     assert_eq!(h3_protocol(&request), Some("websocket"));
     let handshake = validate_h3(&request).expect("valid RFC 9220 bootstrap");

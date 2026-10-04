@@ -233,8 +233,7 @@ impl HttpBody for FillBody {
                                 this.candidate = None;
                             } else {
                                 let after = candidate.data.capacity();
-                                let unbudgeted =
-                                    after.saturating_sub(before.saturating_add(required_growth));
+                                let unbudgeted = after.saturating_sub(before.saturating_add(required_growth));
                                 if unbudgeted > 0
                                     && !candidate.fill_gauge.grow(unbudgeted, &candidate.settings)
                                 {
@@ -341,3 +340,4 @@ impl Drop for FillBody {
         }
     }
 }
+

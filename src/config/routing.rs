@@ -1,0 +1,374 @@
+#[allow(clippy::too_many_arguments)]
+fn compile_routing(
+    config: &mut Config,
+    desired_policy: &ValidationPolicy,
+    guarded_bindings: &[SocketAddr],
+    acl_profiles: &HashMap<String, (Option<CompiledAcl>, crate::rate_limit::CountryAccess)>,
+    web_services: &HashMap<String, Arc<crate::web_server::CompiledService>>,
+    previous: Option<&Snapshot>,
+    effective_tls: &crate::tls::Settings,
+    tls: &Option<Arc<rustls::ServerConfig>>,
+) -> Result<RoutingBuild> {
+let mut routes: HashMap<String, Vec<CompiledRoute>> = HashMap::new();
+let mut fallbacks: HashMap<String, Vec<CompiledRoute>> = HashMap::new();
+let mut frontends: HashMap<String, Vec<Arc<CompiledFrontend>>> = HashMap::new();
+let (redirects, not_found_hosts, mut claimed_hosts) = compile_local_hosts(config)?;
+let mut pools = Vec::new();
+let mut vhost_metrics = std::collections::BTreeMap::new();
+for host in &mut config.vhosts {
+    let host_bindings = host.frontend.resolved(&config.listeners)?;
+    let tls_ports: HashSet<u16> = host_bindings
+        .iter()
+        .filter(|binding| binding.tls)
+        .map(|binding| binding.address.port())
+        .collect();
+    if host.websocket_rfc8441 {
+        ensure!(
+            host_bindings.iter().any(|binding| {
+                (binding.tls && binding.http2) || (!binding.tls && binding.h2c)
+            }),
+            "vhost {} RFC 8441 requires at least one selected HTTP/2-capable listener",
+            host.id
+        );
+    }
+    if host.websocket_rfc9220 {
+        ensure!(
+            host_bindings
+                .iter()
+                .any(|binding| binding.tls && binding.http3.is_some()),
+            "vhost {} RFC 9220 requires at least one selected HTTP/3 listener",
+            host.id
+        );
+    }
+    let https_redirect_port = if host.force_ssl {
+        ensure!(
+            host_bindings.iter().any(|binding| !binding.tls),
+            "vhost {} Force SSL requires at least one selected plain HTTP listener",
+            host.id
+        );
+        ensure!(
+            !tls_ports.is_empty(),
+            "vhost {} Force SSL requires at least one selected TLS listener",
+            host.id
+        );
+        if tls_ports.contains(&443) {
+            Some(443)
+        } else {
+            ensure!(
+                tls_ports.len() == 1,
+                "vhost {} Force SSL cannot choose an HTTPS target: select one TLS port or include port 443",
+                host.id
+            );
+            tls_ports.iter().copied().next()
+        }
+    } else {
+        None
+    };
+    let cookie = host
+        .load_balancing
+        .sticky
+        .cookie_name
+        .as_deref()
+        .unwrap_or("");
+    ensure!(
+        !(cookie.starts_with("__Host-") || cookie.starts_with("__Secure-"))
+            || host_bindings.iter().all(|l| l.tls),
+        "prefixed affinity cookies require TLS on every resolved frontend"
+    );
+    // Disabled vhosts also reserve their name, preventing fallback exposure.
+    for name in &host.frontend.hosts {
+        let claimed = claimed_hosts.entry(name.clone()).or_default();
+        for a in claimed.iter() {
+            for b in &host_bindings {
+                ensure!(
+                    !crate::vhost::socket_overlap(a.address, b.address),
+                    "overlapping frontend bindings for hostname {}",
+                    name
+                );
+            }
+        }
+        claimed.extend(host_bindings.iter().copied());
+    }
+    let mut compiled_members = Vec::new();
+    for definition in &host.backends {
+        let mut backend = compile_backend_with_timeout(
+            &definition.backend(),
+            &desired_policy,
+            &guarded_bindings,
+            &host.load_balancing.keepalive,
+            host.proxy_timeouts
+                .connect_timeout()
+                .unwrap_or(std::time::Duration::from_secs(10)),
+        )
+        .with_context(|| format!("vhost {} backend {}", host.id, definition.id))?;
+        backend.id = format!("{}/{}", host.id, definition.id);
+        compiled_members.push(Arc::new(backend));
+    }
+    let pool = if compiled_members.is_empty() {
+        None
+    } else {
+        let mut pool = crate::balance::Pool::new(
+            host.id.clone(),
+            host.load_balancing.clone(),
+            &host.backends,
+            compiled_members,
+        )?;
+        if let Some(old) = previous.and_then(|s| s.pools.iter().find(|p| p.id == host.id)) {
+            pool.reuse_observations(old);
+        }
+        Some(Arc::new(pool))
+    };
+    let metrics = previous
+        .and_then(|s| s.vhost_metrics.get(&host.id))
+        .cloned()
+        .unwrap_or_else(|| Arc::new(crate::metrics::VhostMetrics::default()));
+    vhost_metrics.insert(host.id.clone(), metrics.clone());
+    let tls_policy = if let Some(policy) = &host.tls_policy {
+        policy.validate_narrower_than(&effective_tls.policy)?;
+        policy.clone()
+    } else {
+        effective_tls.policy.clone()
+    };
+    if host.http3_enabled
+        && host_bindings.iter().any(|binding| binding.http3.is_some())
+        && tls_policy != effective_tls.policy
+    {
+        anyhow::bail!(
+            "vhost {} uses HTTP/3, so its TLS policy must match the global TLS policy; disable HTTP/3 to use a per-vhost TLS override",
+            host.id
+        );
+    }
+    let frontend_tls = tls
+        .as_ref()
+        .map(|base| crate::tls::variant(base, &tls_policy, true))
+        .transpose()?;
+    let frontend_tls_http1 = tls
+        .as_ref()
+        .map(|base| crate::tls::variant(base, &tls_policy, false))
+        .transpose()?;
+    let (profile_acl, profile_country_access) = match host.acl_profile_id.as_deref() {
+        Some(id) => acl_profiles.get(id).cloned().ok_or_else(|| {
+            anyhow::anyhow!("vhost {} references unknown ACL profile {}", host.id, id)
+        })?,
+        None => (None, crate::rate_limit::CountryAccess::default()),
+    };
+    let frontend = Arc::new(CompiledFrontend {
+        metrics,
+        websockets: host.websockets,
+        websocket_legacy_support: host.websocket_legacy_support,
+        websocket_rfc8441: host.websocket_rfc8441,
+        websocket_rfc9220: host.websocket_rfc9220,
+        force_ssl: host.force_ssl,
+        forward_client_ip: host.forward_client_ip,
+        https_redirect_port,
+        http2_enabled: host.http2_enabled,
+        http3_enabled: host.http3_enabled,
+        tls_policy,
+        tls: frontend_tls,
+        tls_http1: frontend_tls_http1,
+        cloudflare_client_ip: host.cloudflare_client_ip,
+        timing_headers: host.timing_headers,
+        backend_header: host.backend_header,
+        backend_timing_header: host.backend_timing_header,
+        rate_limit: host.rate_limit.clone(),
+        basic_auth: host.basic_auth.compile()?,
+        server_header: host
+            .server_header
+            .clone()
+            .unwrap_or_else(|| config.server_header.clone()),
+        diagnostic_headers: host
+            .diagnostic_headers
+            .clone()
+            .unwrap_or_else(|| config.diagnostic_headers.clone()),
+        tinyauth: host.tinyauth.compile(&desired_policy, &guarded_bindings)?,
+        id: host.id.clone(),
+        bindings: host_bindings,
+        acl_profile_id: host.acl_profile_id.clone(),
+        profile_acl,
+        profile_country_access,
+        acl: host.acl.as_ref().map(Acl::compile).transpose()?,
+        headers: host.headers.compile()?,
+        security: host.security_headers.compile()?,
+        cache: host.cache.resolve(&config.cache)?,
+        transform: host.transform.resolve(&config.transform)?,
+        pages: host.pages.clone(),
+        proxy_timeouts: host.proxy_timeouts.clone(),
+    });
+    if host.enabled {
+        let (fallback_source, fallback_pool, fallback_backend) = match &host.source {
+            crate::vhost::Source::ReverseProxy => {
+                let pool = pool.as_ref().ok_or_else(|| {
+                    anyhow::anyhow!("vhost {} Reverse Proxy source has no backend pool", host.id)
+                })?;
+                (
+                    CompiledSource::ReverseProxy,
+                    Some(pool.clone()),
+                    Some(pool.members[0].backend.clone()),
+                )
+            }
+            crate::vhost::Source::WebServer { web_service_id } => (
+                CompiledSource::WebServer(web_services[web_service_id].clone()),
+                None,
+                None,
+            ),
+        };
+        let fallback = CompiledRoute {
+            backend_id: None,
+            bindings: frontend.bindings.clone(),
+            frontend: Some(frontend.clone()),
+            pool: fallback_pool,
+            cache: None,
+            id: format!("{}/main", host.id),
+            path_prefix: "/".into(),
+            match_type: crate::vhost::PathMatch::Prefix,
+            path_regex: None,
+            rewrite: crate::vhost::PathRewrite::default(),
+            response: None,
+            source: fallback_source,
+            backend: fallback_backend,
+            acl: None,
+            headers: crate::headers::CompiledHeaders::default(),
+        };
+        for name in &host.frontend.hosts {
+            fallbacks
+                .entry(name.clone())
+                .or_default()
+                .push(fallback.clone());
+        }
+    }
+    let mut path_ids = HashSet::new();
+    let mut path_bindings = HashSet::new();
+    for route in &mut host.routes {
+        ensure!(
+            valid_id(&route.id) && path_ids.insert(route.id.clone()),
+            "invalid/duplicate vhost path id"
+        );
+        let path_regex = match route.match_type {
+            crate::vhost::PathMatch::Regex | crate::vhost::PathMatch::RegexInsensitive => {
+                ensure!(
+                    !route.path_prefix.is_empty()
+                        && route.path_prefix.len() <= 1024
+                        && !route.path_prefix.chars().any(char::is_control),
+                    "invalid vhost location regex"
+                );
+                let mut builder = regex::RegexBuilder::new(&route.path_prefix);
+                builder
+                    .case_insensitive(
+                        route.match_type == crate::vhost::PathMatch::RegexInsensitive,
+                    )
+                    .size_limit(2 * 1024 * 1024)
+                    .dfa_size_limit(2 * 1024 * 1024);
+                Some(builder.build().context("invalid vhost location regex")?)
+            }
+            crate::vhost::PathMatch::Exact => {
+                ensure!(
+                    !route.path_prefix.contains('?')
+                        && !route.path_prefix.contains('#')
+                        && !route.path_prefix.bytes().any(|b| b <= 32 || b == 127),
+                    "invalid exact location path"
+                );
+                route.path_prefix = crate::acl::routing_path(&route.path_prefix)
+                    .context("invalid exact location path")?;
+                None
+            }
+            crate::vhost::PathMatch::Prefix | crate::vhost::PathMatch::PrefixPriority => {
+                normalize_prefix(&mut route.path_prefix)?;
+                None
+            }
+        };
+        ensure!(
+            path_bindings.insert((route.match_type, route.path_prefix.clone())),
+            "duplicate vhost location matcher"
+        );
+        validate_route_rewrite(route, path_regex.as_ref())?;
+        validate_location_response(route.response.as_ref())?;
+        let acl = route.acl.as_ref().map(Acl::compile).transpose()?;
+        let headers = route.headers.compile()?;
+        if route.source.is_reverse_proxy() {
+            if let Some(id) = &route.backend_id {
+                ensure!(
+                    host.backends.iter().any(|b| &b.id == id),
+                    "vhost path references unknown backend {}",
+                    id
+                );
+            }
+        }
+        if host.enabled && route.enabled {
+            let (source, route_pool, backend) = if route.response.is_some() {
+                // Local return is handled before source dispatch and needs no origin.
+                (CompiledSource::ReverseProxy, None, None)
+            } else {
+                match &route.source {
+                    crate::vhost::Source::ReverseProxy => {
+                        let pool = pool.as_ref().ok_or_else(|| {
+                            anyhow::anyhow!(
+                                "vhost {} location {} Reverse Proxy source has no backend pool",
+                                host.id,
+                                route.id
+                            )
+                        })?;
+                        let backend = if let Some(id) = route.backend_id.as_deref() {
+                            pool.members
+                                .iter()
+                                .find(|member| member.definition.id == id)
+                                .map(|member| member.backend.clone())
+                                .ok_or_else(|| anyhow::anyhow!("unknown backend {id}"))?
+                        } else {
+                            pool.members[0].backend.clone()
+                        };
+                        (CompiledSource::ReverseProxy, Some(pool.clone()), Some(backend))
+                    }
+                    crate::vhost::Source::WebServer { web_service_id } => (
+                        CompiledSource::WebServer(web_services[web_service_id].clone()),
+                        None,
+                        None,
+                    ),
+                }
+            };
+            let compiled = CompiledRoute {
+                backend_id: route.backend_id.clone(),
+                bindings: frontend.bindings.clone(),
+                frontend: Some(frontend.clone()),
+                pool: route_pool,
+                cache: route.cache,
+                id: format!("{}/{}", host.id, route.id),
+                path_prefix: route.path_prefix.clone(),
+                match_type: route.match_type,
+                path_regex,
+                rewrite: route.rewrite.clone(),
+                response: route.response.clone(),
+                source,
+                backend,
+                acl,
+                headers,
+            };
+            for name in &host.frontend.hosts {
+                routes
+                    .entry(name.clone())
+                    .or_default()
+                    .push(compiled.clone());
+            }
+        }
+    }
+    if host.enabled {
+        for name in &host.frontend.hosts {
+            frontends
+                .entry(name.clone())
+                .or_default()
+                .push(frontend.clone());
+        }
+        if let Some(pool) = pool {
+            pools.push(pool);
+        }
+    }
+}
+    Ok(RoutingBuild {
+        routes,
+        fallbacks,
+        frontends,
+        redirects,
+        not_found_hosts,
+        pools,
+        vhost_metrics,
+    })
+}

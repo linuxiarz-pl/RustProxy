@@ -1,8 +1,7 @@
-rustproxy (0.25.0) stable; urgency=medium
+rustproxy (0.25.1) stable; urgency=medium
 
-  * Add reusable Web Services and vhost/location Web Server source selection.
-  * Add secure streaming static files, validators, ranges, indexes and optional directory listings.
-  * Reuse the existing vhost access, response-policy and transport pipeline for local files.
+  * Reorganize Traffic into compact Overview, Clients, Requests and Delivery tabs with donut and bar charts.
+  * Harden source/release modularity checks while preserving existing runtime configuration compatibility.
 
  -- RustProxy Release <release@localhost>  Sat, 03 Oct 2026 22:43:00 +0200
 

@@ -1,0 +1,64 @@
+impl FastCgiEndpoint {
+    pub(super) fn parse(value: &str) -> Result<Self> {
+        if let Some(path) = value.strip_prefix("unix:") {
+            ensure!(!path.trim().is_empty(), "PHP-FPM unix socket path is empty");
+            #[cfg(unix)]
+            {
+                return Ok(Self::Unix(PathBuf::from(path)));
+            }
+            #[cfg(not(unix))]
+            anyhow::bail!("PHP-FPM unix sockets require a Unix platform");
+        }
+        if let Some(address) = value.strip_prefix("tcp:") {
+            let address = address
+                .parse::<std::net::SocketAddr>()
+                .context("PHP-FPM TCP endpoint must be an IP socket address")?;
+            ensure!(
+                address.ip().is_loopback(),
+                "PHP-FPM TCP endpoint must use a loopback address"
+            );
+            return Ok(Self::Tcp(address));
+        }
+        anyhow::bail!("PHP-FPM endpoint must start with unix: or tcp:")
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct CompiledPhp {
+    pub(super) extensions: HashSet<String>,
+    pub(super) endpoint: FastCgiEndpoint,
+    pub(super) connect_timeout: Duration,
+    pub(super) request_timeout: Duration,
+    pub(super) permits: Arc<Semaphore>,
+    pub(super) pass_authorization: bool,
+    pub(super) max_request_body_bytes: u64,
+    pub(super) max_response_header_bytes: usize,
+    pub(super) stderr_log_bytes: usize,
+    pub(super) custom_params: BTreeMap<String, String>,
+    pub(super) php_values: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CompiledService {
+    pub id: String,
+    pub name: String,
+    pub(super) root: PathBuf,
+    pub(super) index: Vec<String>,
+    pub(super) directory_listing: bool,
+    pub(super) mime_types: BTreeMap<String, HeaderValue>,
+    pub(super) default_mime_type: HeaderValue,
+    pub(super) cache_control: Option<HeaderValue>,
+    pub(super) cache_rules: Vec<CompiledCacheRule>,
+    pub(super) response_headers: Vec<(HeaderName, HeaderValue)>,
+    pub(super) try_files: Vec<String>,
+    pub(super) rewrites: Vec<CompiledRewriteRule>,
+    pub(super) precompressed: Precompressed,
+    pub(super) download_extensions: HashSet<String>,
+    pub(super) symlink_policy: SymlinkPolicy,
+    pub(super) script_extensions: HashSet<String>,
+    pub(super) php: Option<CompiledPhp>,
+    pub(super) htaccess: Option<htaccess::Compiled>,
+    pub(super) hardening: Hardening,
+    #[cfg(unix)]
+    pub(super) root_handle: Arc<File>,
+}

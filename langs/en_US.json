@@ -1908,6 +1908,11 @@
     "webServiceHardeningTitle": "Hardening",
     "webServiceHardeningAttacks": "Block common attack probes",
     "webServiceHardeningHeaders": "Strip unnecessary fingerprint headers",
-    "webServiceHardeningSecurityHelp": "Hardening switches are shown beside the preset selector on General. They remain independent settings after a preset is applied."
+    "webServiceHardeningSecurityHelp": "Hardening switches are shown beside the preset selector on General. They remain independent settings after a preset is applied.",
+    "trafficTabOverview": "Overview",
+    "trafficTabClients": "Clients",
+    "trafficTabRequests": "Requests",
+    "trafficTabDelivery": "Delivery",
+    "trafficVolume": "Traffic volume"
   }
 }

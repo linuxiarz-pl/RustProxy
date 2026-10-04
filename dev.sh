@@ -18,7 +18,7 @@ if [[ $# -gt 0 ]]; then shift; fi
 case "$mode" in
     help|-h|--help)
         cat <<'HELP'
-RustProxy 0.25.0
+RustProxy 0.25.1
   ./dev.sh                    Build and start proxy + local panel
   ./dev.sh run [serve flags]   Same, with extra server options
   ./dev.sh admin setup-token   Generate/print a one-time setup capability before first login
@@ -88,6 +88,8 @@ if [[ "$mode" == "mock" ]]; then exec python3 scripts/mock_server.py "$@"; fi
 python3 scripts/preflight.py --repair-known
 if [[ "$mode" == "repair" ]]; then printf 'Source preflight: OK\n'; exit 0; fi
 if [[ "$mode" == "test" ]]; then
+    python3 scripts/rust_module_contracts.py
+    python3 scripts/source_module_contracts.py
     python3 scripts/check_source.py
     python3 scripts/release_smoke.py
     python3 scripts/memory_contracts.py
@@ -133,7 +135,11 @@ case "$mode" in
     check) exec cargo check --locked --all-targets "$@" ;;
     release) exec cargo build --locked --release "$@" ;;
 esac
-printf 'Building RustProxy 0.25.0...\n' >&2
+if [[ "$mode" == "test" ]]; then
+    printf 'Checking all Rust targets before tests...\n' >&2
+    cargo check --locked --all-targets
+fi
+printf 'Building RustProxy 0.25.1...\n' >&2
 cargo build --locked
 BIN="$CARGO_TARGET_DIR/debug/rust-proxy"
 case "$mode" in

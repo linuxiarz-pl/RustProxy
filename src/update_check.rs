@@ -69,10 +69,11 @@ impl Config {
                 "repository_url" => repository_url = Some(parse_string(value, key)?),
                 "version_url" => version_url = Some(parse_string(value, key)?),
                 "interval_seconds" => {
-                    interval_seconds =
-                        Some(value.parse::<u64>().with_context(|| {
-                            "UPDATE_CHECK.toml interval_seconds must be an integer"
-                        })?)
+                    interval_seconds = Some(
+                        value
+                            .parse::<u64>()
+                            .with_context(|| "UPDATE_CHECK.toml interval_seconds must be an integer")?,
+                    )
                 }
                 _ => bail!("UPDATE_CHECK.toml contains unsupported key {key}"),
             }
@@ -99,14 +100,14 @@ impl Config {
         if let Some(value) = interval_seconds {
             self.interval_seconds = value;
         }
-        Self::validated(self.repository_url, self.version_url, self.interval_seconds)
+        Self::validated(
+            self.repository_url,
+            self.version_url,
+            self.interval_seconds,
+        )
     }
 
-    fn validated(
-        repository_url: String,
-        version_url: String,
-        interval_seconds: u64,
-    ) -> Result<Self> {
+    fn validated(repository_url: String, version_url: String, interval_seconds: u64) -> Result<Self> {
         let repository_url = validate_http_url("update repository URL", &repository_url)?;
         let version_url = validate_http_url("update version URL", &version_url)?;
         ensure!(
@@ -175,10 +176,7 @@ impl Default for SharedStatus {
 
 impl SharedStatus {
     pub fn configure(&self, config: &Config) {
-        let mut view = self
-            .view
-            .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut view = self.view.write().unwrap_or_else(|poisoned| poisoned.into_inner());
         view.repository_url = Some(config.repository_url.clone());
     }
 
@@ -190,10 +188,7 @@ impl SharedStatus {
     }
 
     fn record_success(&self, latest_version: String) {
-        let mut view = self
-            .view
-            .write()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut view = self.view.write().unwrap_or_else(|poisoned| poisoned.into_inner());
         view.update_available = is_newer_version(&latest_version, &view.current_version);
         view.latest_version = Some(latest_version);
     }
@@ -231,11 +226,12 @@ async fn check_once(config: &Config) -> Result<String> {
 
 async fn fetch(url: &str) -> Result<String> {
     let roots = load_root_store();
-    let tls =
-        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_safe_default_protocol_versions()?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
+    let tls = ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()?
+    .with_root_certificates(roots)
+    .with_no_client_auth();
     let mut http = HttpConnector::new();
     http.enforce_http(false);
     http.set_connect_timeout(Some(REQUEST_TIMEOUT));
@@ -291,10 +287,13 @@ async fn fetch(url: &str) -> Result<String> {
             .collect()
             .await
             .map_err(|error| {
-                anyhow::anyhow!("update version document is too large or incomplete: {error}")
+                anyhow::anyhow!(
+                    "update version document is too large or incomplete: {error}"
+                )
             })?
             .to_bytes();
-        return String::from_utf8(body.to_vec()).context("update version document is not UTF-8");
+        return String::from_utf8(body.to_vec())
+            .context("update version document is not UTF-8");
     }
 
     unreachable!("redirect loop always returns or fails at the configured limit")
@@ -396,10 +395,7 @@ fn parse_version(value: &str) -> Result<([u64; 3], Option<&str>)> {
     let major = parts.next().context("missing major version")?.parse()?;
     let minor = parts.next().context("missing minor version")?.parse()?;
     let patch = parts.next().context("missing patch version")?.parse()?;
-    ensure!(
-        parts.next().is_none(),
-        "version must contain major.minor.patch"
-    );
+    ensure!(parts.next().is_none(), "version must contain major.minor.patch");
     if let Some(pre) = pre {
         ensure!(!pre.is_empty(), "pre-release version must not be empty");
     }
@@ -424,64 +420,4 @@ fn is_newer_version(candidate: &str, current: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn embedded_defaults_are_valid() {
-        let config = Config::embedded().unwrap();
-        assert_eq!(
-            config.repository_url,
-            "https://git.linuxiarz.pl/gru/RustProxy"
-        );
-        assert_eq!(
-            config.version_url,
-            "https://git.linuxiarz.pl/gru/RustProxy/raw/branch/master/Cargo.toml"
-        );
-        assert_eq!(config.interval_seconds, 3600);
-    }
-
-    #[test]
-    fn reads_package_version_only() {
-        let document = r#"[workspace.package]
-version = "99.0.0"
-
-[package]
-name = "rust-proxy"
-version = "0.19.4"
-
-[dependencies]
-foo = { version = "100.0.0" }
-"#;
-        assert_eq!(package_version(document).unwrap(), "0.19.4");
-    }
-
-    #[test]
-    fn update_redirects_accept_relative_https_and_reject_unsafe_targets() {
-        let base =
-            Url::parse("https://updates.example.invalid/releases/current/Cargo.toml").unwrap();
-        assert_eq!(
-            redirect_target(&base, "../next/Cargo.toml")
-                .unwrap()
-                .as_str(),
-            "https://updates.example.invalid/releases/next/Cargo.toml"
-        );
-        assert!(redirect_target(&base, "ftp://updates.example.invalid/Cargo.toml").is_err());
-        assert!(redirect_target(&base, "http://updates.example.invalid/Cargo.toml").is_err());
-        assert!(redirect_target(
-            &base,
-            "https://user:secret@updates.example.invalid/Cargo.toml"
-        )
-        .is_err());
-    }
-
-    #[test]
-    fn compares_release_versions() {
-        assert!(is_newer_version("0.19.5", "0.19.4"));
-        assert!(is_newer_version("0.20.0", "0.19.9"));
-        assert!(!is_newer_version("0.19.4", "0.19.4"));
-        assert!(!is_newer_version("0.19.3", "0.19.4"));
-        assert!(is_newer_version("0.19.4", "0.19.4-rc.1"));
-        assert!(!is_newer_version("0.19.4-rc.1", "0.19.4"));
-    }
-}
+include!("update_check/tests.rs");

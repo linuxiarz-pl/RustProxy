@@ -1,5 +1,16 @@
 # RustProxy roadmap
 
+## 0.25.1 - Traffic UX and source modularization
+
+Current direction: 0.25.0 -> 0.25.1
+
+- [x] Split Traffic into Overview, Clients, Requests and Delivery sub-tabs.
+- [x] Chart every bounded Traffic dimension with donut or horizontal bar visualizations suited to the data shape.
+- [x] Keep every Rust source file at or below 500 lines and keep unit tests outside implementation files.
+- [x] Split oversized dashboard source bundles and the Docker Agent into bounded source modules while preserving behavior and URLs.
+- [x] Guard the Web Server split against dangling attributes and missing `htaccess`, `server_protocol` and `anyhow::Context` imports.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on the release host.
+
 ## 0.25.0 - Web Server foundation
 
 Current direction: 0.24.10 -> 0.25.0

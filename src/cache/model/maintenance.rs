@@ -1,0 +1,426 @@
+impl ColdStore {
+    fn index_variant(&mut self, base_key: Key, key: Key) {
+        let keys = self.variants.entry(base_key).or_default();
+        if !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    fn next_sequence(&mut self) -> u64 {
+        if self.sequence == u64::MAX {
+            // Practically unreachable. Prefer dropping the in-memory index over
+            // risking ambiguous LRU ordering after wrap.
+            self.lru.clear();
+            self.entries.clear();
+            self.variants.clear();
+            self.bytes = 0;
+            self.sequence = 0;
+        }
+        self.sequence += 1;
+        self.sequence
+    }
+    fn remove(&mut self, key: &Key) -> Option<ColdEntry> {
+        let entry = self.entries.remove(key)?;
+        self.lru.remove(&entry.sequence);
+        self.bytes = self.bytes.saturating_sub(entry.disk_bytes);
+        let empty = if let Some(keys) = self.variants.get_mut(&entry.base_key) {
+            keys.retain(|candidate| candidate != key);
+            keys.is_empty()
+        } else {
+            false
+        };
+        if empty {
+            self.variants.remove(&entry.base_key);
+        }
+        Some(entry)
+    }
+}
+#[derive(Clone)]
+struct TransientLease {
+    _inner: Arc<TransientLeaseInner>,
+}
+
+struct TransientLeaseInner {
+    counter: Arc<AtomicU64>,
+    bytes: u64,
+}
+
+impl Drop for TransientLeaseInner {
+    fn drop(&mut self) {
+        self.counter.fetch_sub(self.bytes, Ordering::Relaxed);
+    }
+}
+
+pub struct Cache {
+    store: Arc<Mutex<Store>>,
+    revision: AtomicU64,
+    cold: Arc<Mutex<ColdStore>>,
+    tier_settings: Mutex<Settings>,
+    data_root: Option<PathBuf>,
+    cold_tx: Option<mpsc::Sender<ColdCommand>>,
+    cold_delete_fallbacks: Arc<Semaphore>,
+    cleanup_slots: Arc<Semaphore>,
+    fills: Arc<Semaphore>,
+    fill_bytes_active: AtomicU64,
+    transient_bytes_active: Arc<AtomicU64>,
+    cold_queue_items: AtomicU64,
+    cold_queue_bytes: AtomicU64,
+    cold_write_bytes_active: AtomicU64,
+    cold_read_bytes_active: AtomicU64,
+    revalidating: Mutex<HashSet<Key>>,
+    fill_flights: Mutex<HashMap<Key, Arc<FillFlight>>>,
+    fill_flight_sequence: AtomicU64,
+    collapse_waiters: AtomicU64,
+    bans: Mutex<Vec<BanRule>>,
+    ban_sequence: AtomicU64,
+    proactive_scheduled_keys: Mutex<HashSet<Key>>,
+    proactive_inflight: AtomicU64,
+    cleanup_jobs: Mutex<HashMap<u64, ColdCleanupJob>>,
+    cleanup_sequence: AtomicU64,
+    counters: Counters,
+}
+#[derive(Clone)]
+pub struct Ticket {
+    scheme: String,
+    authority: String,
+    domain: String,
+    path: String,
+    target: String,
+    key: Key,
+    request_headers: HeaderMap,
+    generation: u64,
+    revision: u64,
+    scope: String,
+    scope_generation: u64,
+    key_generation: u64,
+    created_at: SystemTime,
+}
+pub struct BackgroundRevalidationGuard {
+    cache: std::sync::Weak<Cache>,
+    key: Key,
+}
+impl Drop for BackgroundRevalidationGuard {
+    fn drop(&mut self) {
+        if let Some(cache) = self.cache.upgrade() {
+            cache
+                .revalidating
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&self.key);
+        }
+    }
+}
+struct ColdReadGuard<'a> {
+    cache: &'a Cache,
+    key: Key,
+    generation: u64,
+}
+impl Drop for ColdReadGuard<'_> {
+    fn drop(&mut self) {
+        let mut cold = self.cache.cold.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(entry) = cold.entries.get_mut(&self.key) {
+            if entry.generation == self.generation {
+                entry.pinned_reads = entry.pinned_reads.saturating_sub(1);
+            }
+        }
+    }
+}
+pub struct Hit {
+    pub response: Response,
+    body: Bytes,
+    pub hits: u64,
+    pub transformed: bool,
+    pub remaining_ttl: u64,
+    pub resident_age_seconds: u64,
+    pub stale: bool,
+    pub background_revalidate: bool,
+}
+#[derive(Clone)]
+pub struct Revalidation {
+    headers: HeaderMap,
+    body: Bytes,
+    body_allocated: usize,
+    // COLD revalidation bodies remain charged to transient RAM until every
+    // cloned revalidation handle is dropped or promoted. HOT revalidations use none.
+    _transient_leases: Vec<TransientLease>,
+    hits: u64,
+    transformed: bool,
+    storage_key: Key,
+    resident_age_at_lookup: Duration,
+    skip_compression: bool,
+    reusable_without_validation: bool,
+    age: u64,
+    ttl: u64,
+    stale_if_error: u64,
+    must_revalidate: bool,
+    proxy_revalidate: bool,
+    origin_etag: Option<HeaderValue>,
+    origin_last_modified: Option<HeaderValue>,
+}
+impl Revalidation {
+    pub fn transformed(&self) -> bool {
+        self.transformed
+    }
+    pub fn reusable_without_validation(&self) -> bool {
+        self.reusable_without_validation
+    }
+    pub fn headers(&self) -> &HeaderMap {
+        &self.headers
+    }
+    pub fn apply_validators(&self, headers: &mut HeaderMap) -> bool {
+        // Client validators refer to the representation RustProxy served. If that
+        // representation was transformed, translate a matching validator back to
+        // the origin validator rather than leaking the generated proxy ETag upstream.
+        if headers.contains_key("if-none-match") {
+            let Some(public_etag) = self.headers.get("etag").and_then(|v| v.to_str().ok()) else {
+                return false;
+            };
+            if !single_if_none_match_matches(headers, public_etag) {
+                return false;
+            }
+            if let Some(origin) = self.origin_etag.clone() {
+                headers.insert("if-none-match", origin);
+                headers.remove("if-modified-since");
+                return true;
+            }
+            if let Some(modified) = self.origin_last_modified.clone() {
+                headers.remove("if-none-match");
+                headers.insert("if-modified-since", modified);
+                return true;
+            }
+            return false;
+        }
+        if headers.contains_key("if-modified-since") {
+            let Some(cached) = self
+                .headers
+                .get("last-modified")
+                .and_then(|v| v.to_str().ok())
+            else {
+                return false;
+            };
+            let Some(client) = headers
+                .get("if-modified-since")
+                .and_then(|v| v.to_str().ok())
+            else {
+                return false;
+            };
+            let same = httpdate::parse_http_date(cached)
+                .ok()
+                .zip(httpdate::parse_http_date(client).ok())
+                .is_some_and(|(cached, client)| cached == client);
+            if !same {
+                return false;
+            }
+            let Some(origin) = self.origin_last_modified.clone() else {
+                return false;
+            };
+            headers.insert("if-modified-since", origin);
+            return true;
+        }
+        if let Some(etag) = self.origin_etag.clone() {
+            headers.insert("if-none-match", etag);
+            headers.remove("if-modified-since");
+            true
+        } else if let Some(modified) = self.origin_last_modified.clone() {
+            headers.insert("if-modified-since", modified);
+            headers.remove("if-none-match");
+            true
+        } else {
+            false
+        }
+    }
+    pub fn reusable_for_request(&self, request_headers: &HeaderMap) -> bool {
+        self.reusable_without_validation
+            && request_freshness_allows(self.age, self.ttl, request_headers)
+    }
+
+    pub fn request_freshness_revalidation_reason(
+        &self,
+        request_headers: &HeaderMap,
+    ) -> Option<&'static str> {
+        let control = directives(request_headers)?;
+        if let Some(Some(value)) = control.get("max-age") {
+            if value
+                .parse::<u64>()
+                .ok()
+                .is_some_and(|limit| self.age > limit)
+            {
+                return Some("request_max_age");
+            }
+        }
+        if let Some(Some(value)) = control.get("min-fresh") {
+            if value.parse::<u64>().ok().is_some_and(|required| {
+                self.ttl.saturating_sub(self.age) < required
+            }) {
+                return Some("request_min_fresh");
+            }
+        }
+        None
+    }
+
+    pub fn can_stale_if_error(&self) -> bool {
+        self.age >= self.ttl
+            && self.stale_if_error > 0
+            && self.age.saturating_sub(self.ttl) <= self.stale_if_error
+            && !stale_forbidden(self.must_revalidate, self.proxy_revalidate)
+            && !self.reusable_without_validation
+    }
+    pub fn merge_validation_headers(&self, validation: &HeaderMap) -> HeaderMap {
+        let mut merged = merge_revalidated_headers(&self.headers, validation);
+        let public_etag = self.headers.get("etag").cloned();
+        let representation_etag_differs = public_etag.as_ref().is_some_and(|public| {
+            self.origin_etag
+                .as_ref()
+                .is_none_or(|origin| public != origin)
+        });
+        if representation_etag_differs {
+            if let Some(public) = public_etag {
+                merged.insert("etag", public);
+            }
+        }
+        merged
+    }
+    pub fn age(&self) -> u64 {
+        self.age
+    }
+    pub fn remaining_ttl(&self) -> u64 {
+        self.ttl.saturating_sub(self.age)
+    }
+    pub fn response(&self, headers: HeaderMap) -> Response {
+        let mut response = Response::new(Body::from(self.body.clone()));
+        *response.headers_mut() = headers;
+        if self.transformed {
+            response
+                .extensions_mut()
+                .insert(crate::transform::CachedTransformed);
+        }
+        if self.skip_compression {
+            response.extensions_mut().insert(crate::compression::Skip);
+        }
+        response
+    }
+}
+fn vary_names(headers: &HeaderMap) -> Option<Vec<String>> {
+    let mut names = Vec::new();
+    for value in headers.get_all("vary") {
+        for raw in value.to_str().ok()?.split(',') {
+            let raw = raw.trim();
+            if raw.is_empty() || raw == "*" {
+                return None;
+            }
+            let name = raw.parse::<http::HeaderName>().ok()?;
+            names.push(name.as_str().to_owned());
+        }
+    }
+    names.sort();
+    names.dedup();
+    (names.len() <= 64).then_some(names)
+}
+
+fn variant_key(base_key: &Key, vary: &[String], headers: &HeaderMap) -> Key {
+    if vary.is_empty() {
+        return *base_key;
+    }
+    let mut digest = Sha256::new();
+    digest.update(b"RustProxy-Vary-v1");
+    digest.update(base_key);
+    for name in vary {
+        digest.update((name.len() as u64).to_be_bytes());
+        digest.update(name.as_bytes());
+        let values = headers.get_all(name.as_str());
+        digest.update((values.iter().count() as u64).to_be_bytes());
+        for value in values.iter() {
+            digest.update((value.as_bytes().len() as u64).to_be_bytes());
+            digest.update(value.as_bytes());
+        }
+    }
+    digest.finalize().into()
+}
+
+fn hot_resident_age(entry: &Entry) -> Duration {
+    entry
+        .resident_age_base
+        .saturating_add(entry.resident_since.elapsed())
+}
+
+fn matching_hot_key(store: &Store, ticket: &Ticket) -> Option<Key> {
+    store
+        .variants
+        .get(&ticket.key)?
+        .iter()
+        .filter_map(|key| {
+            let entry = store.entries.get(key)?;
+            (variant_key(&ticket.key, &entry.vary, &ticket.request_headers) == *key)
+                .then_some((*key, entry.sequence))
+        })
+        .max_by_key(|(_, sequence)| *sequence)
+        .map(|(key, _)| key)
+}
+
+fn matching_cold_key(store: &ColdStore, ticket: &Ticket) -> Option<Key> {
+    store
+        .variants
+        .get(&ticket.key)?
+        .iter()
+        .filter_map(|key| {
+            let entry = store.entries.get(key)?;
+            (variant_key(&ticket.key, &entry.vary, &ticket.request_headers) == *key)
+                .then_some((*key, entry.sequence))
+        })
+        .max_by_key(|(_, sequence)| *sequence)
+        .map(|(key, _)| key)
+}
+
+fn incompatible_hot_variants(store: &Store, base_key: &Key, vary: &[String]) -> Vec<Key> {
+    store
+        .variants
+        .get(base_key)
+        .into_iter()
+        .flatten()
+        .filter_map(|key| {
+            store
+                .entries
+                .get(key)
+                .filter(|entry| entry.vary.as_slice() != vary)
+                .map(|_| *key)
+        })
+        .collect()
+}
+
+fn incompatible_cold_variants(store: &ColdStore, base_key: &Key, vary: &[String]) -> Vec<Key> {
+    store
+        .variants
+        .get(base_key)
+        .into_iter()
+        .flatten()
+        .filter_map(|key| {
+            store
+                .entries
+                .get(key)
+                .filter(|entry| entry.vary.as_slice() != vary)
+                .map(|_| *key)
+        })
+        .collect()
+}
+
+fn body_sha256(body: &[u8]) -> String {
+    let digest = Sha256::digest(body);
+    let mut out = String::with_capacity(64);
+    for byte in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
+}
+
+fn cold_body_matches(entry: &ColdEntry, body: &[u8]) -> bool {
+    body.len() == entry.body_bytes && body_sha256(body).as_str() == entry.body_sha256.as_str()
+}
+
+fn key_hex(key: &Key) -> String {
+    let mut out = String::with_capacity(64);
+    for byte in key {
+        use std::fmt::Write as _;
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
+}

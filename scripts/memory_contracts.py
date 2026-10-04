@@ -8,12 +8,14 @@ silently disappearing before compiler-enabled acceptance runs.
 from __future__ import annotations
 
 from pathlib import Path
+from rust_source import rust_source
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def read(path: str) -> str:
-    return (ROOT / path).read_text(encoding="utf-8")
+    target = ROOT / path
+    return rust_source(ROOT, path) if target.suffix == ".rs" else target.read_text(encoding="utf-8")
 
 
 def require(path: str, *markers: str) -> None:
