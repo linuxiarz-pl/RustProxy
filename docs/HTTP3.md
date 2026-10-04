@@ -1,4 +1,4 @@
-# HTTP/3 transport (0.22.3)
+# HTTP/3 transport
 
 **Uncompiled development source in this environment.** This release adds an actual
 QUIC/HTTP/3 adapter, not only an Alt-Svc header. It does not claim independent full-RFC

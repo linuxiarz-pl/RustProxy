@@ -102,14 +102,22 @@ impl Cache {
             ("bans_removed_total", "counter", view.bans_removed),
             ("ban_matches_total", "counter", view.ban_matches),
             ("active_bans", "gauge", view.active_bans as u64),
-            ("proactive_scheduled_total", "counter", view.proactive_scheduled),
+            (
+                "proactive_scheduled_total",
+                "counter",
+                view.proactive_scheduled,
+            ),
             ("proactive_started_total", "counter", view.proactive_started),
             ("proactive_skipped_total", "counter", view.proactive_skipped),
             ("proactive_inflight", "gauge", view.proactive_inflight),
             ("entries", "gauge", view.entries as u64),
             ("resident_bytes", "gauge", view.resident_bytes as u64),
             ("hot_logical_bytes", "gauge", view.hot_logical_bytes as u64),
-            ("hot_allocated_bytes", "gauge", view.hot_allocated_bytes as u64),
+            (
+                "hot_allocated_bytes",
+                "gauge",
+                view.hot_allocated_bytes as u64,
+            ),
             ("hot_limit_bytes", "gauge", view.hot_limit_bytes as u64),
             (
                 "transient_limit_bytes",
@@ -124,7 +132,11 @@ impl Cache {
             ("cold_entries", "gauge", view.cold_entries as u64),
             ("cold_bytes", "gauge", view.cold_bytes),
             ("cold_limit_bytes", "gauge", view.cold_limit_bytes),
-            ("cold_limit_entries", "gauge", view.cold_limit_entries as u64),
+            (
+                "cold_limit_entries",
+                "gauge",
+                view.cold_limit_entries as u64,
+            ),
             ("cold_hits_total", "counter", view.cold_hits),
             ("cold_promotions_total", "counter", view.cold_promotions),
             ("hot_demotions_total", "counter", view.hot_demotions),
@@ -201,7 +213,9 @@ impl Cache {
             let _ = tx.try_send(ColdCommand::PurgeDirectory(root));
         }
         self.counters.purges.fetch_add(1, Ordering::Relaxed);
-        self.counters.purge_entries.fetch_add(count as u64, Ordering::Relaxed);
+        self.counters
+            .purge_entries
+            .fetch_add(count as u64, Ordering::Relaxed);
         count
     }
     /// Purge one vhost without evicting other hosts. Generation bumps also stop
@@ -242,7 +256,9 @@ impl Cache {
             let _ = tx.try_send(ColdCommand::Delete(delete));
         }
         self.counters.purges.fetch_add(1, Ordering::Relaxed);
-        self.counters.purge_entries.fetch_add(count as u64, Ordering::Relaxed);
+        self.counters
+            .purge_entries
+            .fetch_add(count as u64, Ordering::Relaxed);
         count
     }
     pub fn scope_view(&self, scope: &str) -> ScopeView {

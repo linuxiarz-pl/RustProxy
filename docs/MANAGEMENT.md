@@ -1,4 +1,9 @@
-# Vhost management (updated for 0.4.0)
+# Vhost management - historical 0.4-era implementation record
+
+> Historical context. This document is retained for implementation traceability and must not
+> be used as the current vhost/operator guide. Use [VHOSTS.md](VHOSTS.md),
+> [CUSTOM_LOCATIONS.md](CUSTOM_LOCATIONS.md), [VHOST_ACCESS.md](VHOST_ACCESS.md) and
+> [WEB_SERVER.md](WEB_SERVER.md) for current behavior.
 
 This guide describes implemented source behavior. Read TEST_REPORT.md before
 acceptance: the packaging environment did not compile or run the Rust backend.

@@ -32,7 +32,7 @@ import (
 	"time"
 )
 
-const version = "0.24.10"
+const version = "0.25.0"
 
 type config struct {
 	Listen      string

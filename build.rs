@@ -32,6 +32,7 @@ fn swagger_assets(
     }
     Err("Python 3.10+ is required for build assets; install python3 or set RUST_PROXY_PYTHON to its executable".into())
 }
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = PathBuf::from(
         env::var_os("CARGO_MANIFEST_DIR").ok_or("Cargo did not supply CARGO_MANIFEST_DIR")?,

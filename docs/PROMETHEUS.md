@@ -1,4 +1,4 @@
-# Dedicated Prometheus endpoint (0.22.3)
+# Dedicated Prometheus endpoint
 
 RustProxy exposes Prometheus text exposition 0.0.4 on a dedicated read-only
 listener. It is independent from administrator browser sessions and does not

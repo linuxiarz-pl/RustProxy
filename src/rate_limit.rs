@@ -69,6 +69,9 @@ impl CountryAccess {
         );
         Ok(())
     }
+    pub fn needs_geoip(&self) -> bool {
+        self.mode != CountryMode::Off
+    }
     pub fn allows(&self, country: Option<&str>) -> bool {
         match self.mode {
             CountryMode::Off => true,

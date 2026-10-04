@@ -22,7 +22,8 @@ impl Diagnostics {
         tokio::spawn(async move {
             let mut previous: Option<(View, Counters)> = None;
             loop {
-                let sample = tokio::task::spawn_blocking(move || system_stats::sample(previous)).await;
+                let sample =
+                    tokio::task::spawn_blocking(move || system_stats::sample(previous)).await;
                 if let Ok((view, counters)) = sample {
                     *sampler.latest.write().unwrap_or_else(|e| e.into_inner()) = view.clone();
                     previous = Some((view, counters));
@@ -145,5 +146,19 @@ impl Diagnostics {
             v.cgroup_memory_max_bytes.map(|v| v as f64),
         );
         text
+    }
+}
+
+/// Return free glibc allocator arenas/pages to the OS. This does not evict live
+/// RustProxy objects; it only asks the allocator to release already-free pages.
+/// On non-glibc platforms this is a no-op.
+pub fn trim_allocator() -> bool {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    unsafe {
+        return libc::malloc_trim(0) != 0;
+    }
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    {
+        false
     }
 }

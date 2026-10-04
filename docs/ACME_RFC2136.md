@@ -1,4 +1,6 @@
-# Basic Let's Encrypt / RFC2136 integration (0.5.0)
+# Basic Let's Encrypt / RFC2136 integration - historical 0.5.0 record
+
+> Historical implementation record. For current certificate-provider behavior, use [ACME_PROVIDERS.md](ACME_PROVIDERS.md) and [RENEWAL.md](RENEWAL.md).
 
 For the multi-provider UI, HTTP-01, Cloudflare and OVH, see ACME_PROVIDERS.md.
 Managed automatic renewal added in 0.7 is documented in RENEWAL.md.

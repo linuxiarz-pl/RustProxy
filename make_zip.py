@@ -38,6 +38,11 @@ def files() -> list[Path]:
             rel = file.relative_to(ROOT)
             if any(part in EXCLUDED for part in rel.parts) or file.suffix in ('.pyc', '.pyo', '.zip'):
                 continue
+            # Never ship local environment files from recursively managed trees.
+            # Explicit templates such as .env.example remain safe because they are
+            # named in MANAGED and do not have the exact basename `.env`.
+            if rel.name == '.env':
+                continue
             if rel.as_posix() == 'docker-agent/docker-agent':
                 continue
             if file.is_symlink():
@@ -83,7 +88,7 @@ def add_file(archive: zipfile.ZipFile, rel: Path, data: bytes, timestamp: tuple[
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('output', nargs='?', type=Path, default=ROOT.parent / 'RustProxy-0.24.10.zip')
+    parser.add_argument('output', nargs='?', type=Path, default=ROOT.parent / 'RustProxy-0.25.0.zip')
     output = parser.parse_args().output.resolve()
     paths = files()
     checksum = ROOT / 'SHA256SUMS'

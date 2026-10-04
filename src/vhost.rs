@@ -142,6 +142,33 @@ impl Default for LocationResponse {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Source {
+    ReverseProxy,
+    WebServer { web_service_id: String },
+}
+impl Default for Source {
+    fn default() -> Self {
+        Self::ReverseProxy
+    }
+}
+impl Source {
+    pub fn is_reverse_proxy(&self) -> bool {
+        matches!(self, Self::ReverseProxy)
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        if let Self::WebServer { web_service_id } = self {
+            ensure!(
+                crate::config::valid_id(web_service_id),
+                "invalid Web Service reference"
+            );
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Vhost {
@@ -208,6 +235,10 @@ pub struct Vhost {
     pub transform: crate::transform::Overrides,
     #[serde(default)]
     pub pages: crate::pages::VhostPages,
+    /// Main source for the vhost fallback. Missing in older configs means Reverse Proxy.
+    #[serde(default)]
+    pub source: Source,
+    #[serde(default)]
     pub backends: Vec<PoolMember>,
     #[serde(default)]
     pub load_balancing: crate::balance::Settings,
@@ -356,6 +387,9 @@ impl PoolMember {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PathRoute {
+    /// Source selected for this location. A local return ignores this field.
+    #[serde(default)]
+    pub source: Source,
     /// None balances over the whole pool. Some pins this path to one healthy
     /// member; never fail over a path to an unrelated application.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -384,6 +418,7 @@ pub struct PathRoute {
 impl Default for PathRoute {
     fn default() -> Self {
         Self {
+            source: Source::default(),
             backend_id: None,
             id: "root".into(),
             path_prefix: root(),
@@ -407,6 +442,7 @@ impl PathRoute {
             && self.path_prefix == "/"
             && self.match_type == PathMatch::Prefix
             && self.enabled
+            && self.source == Source::ReverseProxy
             && self.backend_id.is_none()
             && self.cache.is_none()
             && self.acl.is_none()
@@ -439,7 +475,10 @@ impl Vhost {
             !self.websocket_rfc9220 || self.http3_enabled,
             "RFC 9220 requires HTTP/3 to be enabled for the vhost"
         );
-        ensure!(!self.frontend.hosts.is_empty(), "vhost requires at least one hostname");
+        ensure!(
+            !self.frontend.hosts.is_empty(),
+            "vhost requires at least one hostname"
+        );
         let mut hosts = std::collections::HashSet::new();
         for host in &mut self.frontend.hosts {
             *host = crate::config::normalize_host_pattern(host)?;
@@ -456,9 +495,18 @@ impl Vhost {
             self.frontend.listener_ids.len() <= 16,
             "vhost allows at most 16 named listeners"
         );
+        self.source.validate()?;
+        let needs_proxy = self.source.is_reverse_proxy()
+            || self.routes.iter().any(|route| {
+                route.enabled && route.response.is_none() && route.source.is_reverse_proxy()
+            });
         ensure!(
-            !self.backends.is_empty() && self.backends.len() <= 32,
-            "vhost requires 1..32 backend members"
+            self.backends.len() <= 32,
+            "vhost allows at most 32 backend members"
+        );
+        ensure!(
+            !needs_proxy || !self.backends.is_empty(),
+            "vhost requires at least one backend member for Reverse Proxy sources"
         );
         let mut members = std::collections::HashSet::new();
         for member in &self.backends {
@@ -483,6 +531,13 @@ impl Vhost {
         // Normalize the untouched pre-0.16 synthetic root route out of the custom
         // location list so adding/removing Custom locations cannot delete fallback.
         self.routes.retain(|route| !route.is_legacy_main_fallback());
+        for route in &self.routes {
+            route.source.validate()?;
+            ensure!(
+                route.source.is_reverse_proxy() || route.backend_id.is_none(),
+                "Web Server location cannot pin a reverse-proxy backend"
+            );
+        }
         ensure!(
             self.routes.len() <= 64,
             "at most 64 custom locations per vhost"
@@ -506,7 +561,8 @@ impl Vhost {
             "choose either Tinyauth or Basic authentication"
         );
         self.pages.validate()?;
-        self.transform.resolve(&crate::transform::Settings::default())?;
+        self.transform
+            .resolve(&crate::transform::Settings::default())?;
         self.security_headers.compile()?;
         self.headers.compile()?;
         if let Some(acl) = &self.acl {
@@ -757,7 +813,10 @@ mod default_listener_tests {
             }
         ]))
         .unwrap();
-        assert!(config.listeners.endpoints[0].binding.http2_settings.is_none());
+        assert!(config.listeners.endpoints[0]
+            .binding
+            .http2_settings
+            .is_none());
         let policy = ValidationPolicy {
             proxy_addr: "127.0.0.1:18080".parse().unwrap(),
             admin_addr: "127.0.0.1:19090".parse().unwrap(),
@@ -766,9 +825,15 @@ mod default_listener_tests {
             data_dir: None,
         };
         let plan = listener_plan(&config, &policy).unwrap();
-        let tls = plan.iter().find(|item| item.address.port() == 8443).unwrap();
+        let tls = plan
+            .iter()
+            .find(|item| item.address.port() == 8443)
+            .unwrap();
         assert_eq!(tls.http2_settings, Some(config.http2));
-        let h2c = plan.iter().find(|item| item.address.port() == 8081).unwrap();
+        let h2c = plan
+            .iter()
+            .find(|item| item.address.port() == 8081)
+            .unwrap();
         assert_eq!(
             h2c.http2_settings,
             Some(crate::settings::Http2Connections {
@@ -784,15 +849,13 @@ mod default_listener_tests {
         let plain: Listener =
             serde_json::from_value(json!({"address":"127.0.0.1:8080","tls":false})).unwrap();
         assert!(!plain.h2c);
-        let h2c: Listener = serde_json::from_value(
-            json!({"address":"127.0.0.1:8080","tls":false,"h2c":true}),
-        )
-        .unwrap();
+        let h2c: Listener =
+            serde_json::from_value(json!({"address":"127.0.0.1:8080","tls":false,"h2c":true}))
+                .unwrap();
         assert!(validate_listener(h2c).is_ok());
-        let invalid: Listener = serde_json::from_value(
-            json!({"address":"127.0.0.1:8443","tls":true,"h2c":true}),
-        )
-        .unwrap();
+        let invalid: Listener =
+            serde_json::from_value(json!({"address":"127.0.0.1:8443","tls":true,"h2c":true}))
+                .unwrap();
         assert!(validate_listener(invalid).is_err());
     }
     #[test]

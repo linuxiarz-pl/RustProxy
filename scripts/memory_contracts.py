@@ -62,6 +62,9 @@ require(
     "BACKGROUND_REVALIDATION_LIMIT: usize = 8",
     "pub cold_limit_bytes: u64",
     "pub cold_limit_entries: usize",
+    "pub hot_auto_trim_enabled: bool",
+    "pub hot_auto_trim_after_seconds: u64",
+    "pub hot_auto_trim_target_percent: u8",
 )
 require(
     "src/admin/mod.rs",
@@ -91,6 +94,8 @@ require(
     "mpsc::channel(COLD_QUEUE)",
     "cold_delete_fallbacks: Arc::new(Semaphore::new(COLD_DELETE_FALLBACKS))",
     "cleanup_slots: Arc::new(Semaphore::new(COLD_CLEANUP_SLOTS))",
+    "cache.trim_hot_idle();",
+    "fn trim_hot_idle(&self)",
 )
 
 # Other long-lived/background facilities: queue/task/worker cardinality is bounded
@@ -101,11 +106,27 @@ require(
     "LIVE_STREAM_CAPACITY: usize = 4096",
     "mpsc::channel(SINK_QUEUE)",
     "self.sink.try_send(entry)",
+    "pub capture_user_agent: bool",
+    "pub capture_country: bool",
+)
+require(
+    "src/traffic.rs",
+    "QUEUE_CAPACITY: usize = 2048",
+    "TOP_CAPACITY: usize = 32",
+    "MAX_VHOSTS: usize = 64",
+    "self.tx.try_send(sample)",
+    "client_ips: TopTable",
 )
 require(
     "src/diagnostics.rs",
     "tokio::task::spawn_blocking(move || system_stats::sample(previous)).await",
     "stop.cancelled()",
+    "pub fn trim_allocator() -> bool",
+)
+require(
+    "src/runtime.rs",
+    "Duration::from_secs(60)",
+    "spawn_blocking(crate::diagnostics::trim_allocator)",
 )
 require(
     "src/upstream.rs",

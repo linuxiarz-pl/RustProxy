@@ -62,12 +62,18 @@ mod tests {
     #[test]
     fn admin_cookie_can_be_restored_only_from_captured_fragment() {
         let mut h = HeaderMap::new();
-        h.insert("cookie", "a=1; rustproxy_session=secret; b=2".parse().unwrap());
+        h.insert(
+            "cookie",
+            "a=1; rustproxy_session=secret; b=2".parse().unwrap(),
+        );
         let admin = strip_admin_cookie(&mut h);
         assert_eq!(h.get("cookie").unwrap(), "a=1; b=2");
         assert_eq!(admin, vec!["rustproxy_session=secret"]);
         restore_admin_cookie(&mut h, &admin);
-        assert_eq!(h.get("cookie").unwrap(), "a=1; b=2; rustproxy_session=secret");
+        assert_eq!(
+            h.get("cookie").unwrap(),
+            "a=1; b=2; rustproxy_session=secret"
+        );
     }
 }
 
@@ -85,7 +91,9 @@ pub fn strip_admin_cookie(headers: &mut HeaderMap) -> Vec<String> {
         .flat_map(|h| h.split(';'))
     {
         let part = part.trim();
-        let Some((name, _)) = part.split_once('=') else { continue; };
+        let Some((name, _)) = part.split_once('=') else {
+            continue;
+        };
         if name == crate::auth::COOKIE_NAME {
             admin.push(part.to_owned());
         } else {

@@ -1,4 +1,17 @@
-# 0.7.3 -> 0.8.0 deployment changes
+# Deployment and configuration migration history
+
+## 0.24.10 -> 0.25.0
+
+There is no SQLite schema migration for the first Web Server stage. `web_services` is an
+additive collection inside the existing revisioned configuration document, and missing
+vhost/location `source` fields continue to deserialize as Reverse Proxy. Existing 0.24.10
+configurations therefore remain valid without manual conversion.
+
+A Web Service must be created separately before a vhost/location can reference it. Document
+root, index files and directory-listing settings belong to that reusable Web Service and are
+not migrated into individual vhosts.
+
+## Historical deployment changes
 
 ## 0.15.1 -> 0.16.0
 

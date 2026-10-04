@@ -2,7 +2,7 @@
 > validated hot deployment. Initial issuance/import remains explicit. Read
 > [RENEWAL.md](RENEWAL.md) for defaults, retained profiles and opt-out.
 
-# Certificate providers (0.6.0)
+# Certificate providers
 
 Source implementation; real provider/DNS/CA issuance and Rust runtime have not been
 verified in the packaging environment. Offline tests substitute Certbot, so they

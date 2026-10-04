@@ -13,12 +13,7 @@ impl Cache {
                 .copied()
                 .unwrap_or(0)
                 != ticket.scope_generation
-            || store
-                .key_generations
-                .get(&ticket.key)
-                .copied()
-                .unwrap_or(0)
-                != ticket.key_generation
+            || store.key_generations.get(&ticket.key).copied().unwrap_or(0) != ticket.key_generation
         {
             return None;
         }
@@ -490,7 +485,10 @@ impl Cache {
             skip_compression: parts.extensions.get::<crate::compression::Skip>().is_some(),
             origin_etag,
             origin_last_modified,
-            transformed: parts.extensions.get::<crate::transform::Applied>().is_some(),
+            transformed: parts
+                .extensions
+                .get::<crate::transform::Applied>()
+                .is_some(),
             _permit: permit,
             _fill_leader: fill_leader,
         };
@@ -522,7 +520,10 @@ impl Cache {
         }
         if entry.cost > settings.max_bytes
             || (!entry.requires_revalidation
-                && entry.initial_age.saturating_add(entry.received.elapsed()).as_secs()
+                && entry
+                    .initial_age
+                    .saturating_add(entry.received.elapsed())
+                    .as_secs()
                     >= retention_deadline(
                         entry.ttl,
                         entry.stale_while_revalidate,
@@ -541,12 +542,7 @@ impl Cache {
                 .copied()
                 .unwrap_or(0)
                 != ticket.scope_generation
-            || store
-                .key_generations
-                .get(&ticket.key)
-                .copied()
-                .unwrap_or(0)
-                != ticket.key_generation
+            || store.key_generations.get(&ticket.key).copied().unwrap_or(0) != ticket.key_generation
         {
             return false;
         }
@@ -584,10 +580,21 @@ impl Cache {
                     .get(&old.scope)
                     .copied()
                     .unwrap_or(0);
-                let key_generation = store.key_generations.get(&old.base_key).copied().unwrap_or(0);
+                let key_generation = store
+                    .key_generations
+                    .get(&old.base_key)
+                    .copied()
+                    .unwrap_or(0);
                 if !(settings.cold_enabled
                     && settings.cold_on_lru
-                    && self.enqueue_demotion(key, old, revision, generation, scope_generation, key_generation))
+                    && self.enqueue_demotion(
+                        key,
+                        old,
+                        revision,
+                        generation,
+                        scope_generation,
+                        key_generation,
+                    ))
                 {
                     self.counters.evictions.fetch_add(1, Ordering::Relaxed);
                 }

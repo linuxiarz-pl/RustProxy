@@ -442,11 +442,29 @@ mod tests {
         };
         configured.validate().unwrap();
         assert_eq!(configured.idle_timeout(), Duration::from_secs(45));
-        assert_eq!(configured.max_connection_lifetime(), Some(Duration::from_secs(3_600)));
+        assert_eq!(
+            configured.max_connection_lifetime(),
+            Some(Duration::from_secs(3_600))
+        );
         assert_eq!(configured.drain_timeout(), Duration::from_secs(20));
-        assert!(Http2Connections { idle_timeout_seconds: 0, ..defaults }.validate().is_err());
-        assert!(Http2Connections { max_connection_lifetime_seconds: 2_592_001, ..defaults }.validate().is_err());
-        assert!(Http2Connections { drain_timeout_seconds: 0, ..defaults }.validate().is_err());
+        assert!(Http2Connections {
+            idle_timeout_seconds: 0,
+            ..defaults
+        }
+        .validate()
+        .is_err());
+        assert!(Http2Connections {
+            max_connection_lifetime_seconds: 2_592_001,
+            ..defaults
+        }
+        .validate()
+        .is_err());
+        assert!(Http2Connections {
+            drain_timeout_seconds: 0,
+            ..defaults
+        }
+        .validate()
+        .is_err());
     }
     #[test]
     fn server_policy_and_injection() {

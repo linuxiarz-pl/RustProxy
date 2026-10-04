@@ -112,6 +112,12 @@ pub struct Settings {
     /// Maximum number of LRU objects removed during one admission attempt.
     /// Reaching the limit makes the new object pass through uncached.
     pub hot_eviction_max_objects: usize,
+    /// Automatically release idle HOT objects once the tier is above the target waterline.
+    pub hot_auto_trim_enabled: bool,
+    /// Minimum idle age before automatic HOT trimming can evict an object.
+    pub hot_auto_trim_after_seconds: u64,
+    /// Target HOT usage percentage reached by each automatic trim pass.
+    pub hot_auto_trim_target_percent: u8,
     /// Persistent cold tier. Disabled by default to avoid implicit disk writes.
     pub cold_enabled: bool,
     /// Last explicitly selected COLD policy profile, persisted with the cache
@@ -179,6 +185,9 @@ impl Default for Settings {
             transient_max_bytes: 64 * 1024 * 1024,
             cold_queue_max_bytes: 32 * 1024 * 1024,
             hot_eviction_max_objects: 64,
+            hot_auto_trim_enabled: true,
+            hot_auto_trim_after_seconds: 300,
+            hot_auto_trim_target_percent: 80,
             cold_enabled: false,
             cold_preset: None,
             cold_path: "cache/cold".into(),
@@ -262,6 +271,14 @@ impl Settings {
             "cache.hot_eviction_max_objects must be 1..4096"
         );
         ensure!(
+            (5..=86_400).contains(&self.hot_auto_trim_after_seconds),
+            "cache.hot_auto_trim_after_seconds must be 5..86400"
+        );
+        ensure!(
+            (10..=95).contains(&self.hot_auto_trim_target_percent),
+            "cache.hot_auto_trim_target_percent must be 10..95"
+        );
+        ensure!(
             (65_536..=1024_u64 * 1024 * 1024 * 1024).contains(&self.cold_max_bytes),
             "cache.cold_max_bytes must be 64 KiB..1 TiB"
         );
@@ -337,7 +354,10 @@ impl Settings {
                 (500..=599).contains(status),
                 "cache.stale_if_error_statuses must contain HTTP 5xx status codes"
             );
-            ensure!(statuses.insert(*status), "duplicate stale-if-error HTTP status");
+            ensure!(
+                statuses.insert(*status),
+                "duplicate stale-if-error HTTP status"
+            );
         }
         ensure!(
             (1..=604_800).contains(&self.proactive_refresh_before_expiry_seconds),
@@ -560,7 +580,6 @@ pub struct ScopeView {
     pub cold_bytes: u64,
 }
 
-
 #[derive(Default)]
 struct Counters {
     hits: AtomicU64,
@@ -712,7 +731,11 @@ pub struct ColdCleanupRequest {
 }
 impl Default for ColdCleanupRequest {
     fn default() -> Self {
-        Self { unused_for_seconds: None, oldest: Some(100), hits_zero: false }
+        Self {
+            unused_for_seconds: None,
+            oldest: Some(100),
+            hits_zero: false,
+        }
     }
 }
 impl ColdCleanupRequest {
@@ -722,7 +745,10 @@ impl ColdCleanupRequest {
             "at least one cold-cache cleanup criterion is required"
         );
         if let Some(value) = self.unused_for_seconds {
-            ensure!((1..=31_536_000).contains(&value), "unused_for_seconds must be 1..31536000");
+            ensure!(
+                (1..=31_536_000).contains(&value),
+                "unused_for_seconds must be 1..31536000"
+            );
         }
         if let Some(value) = self.oldest {
             ensure!((1..=10_000).contains(&value), "oldest must be 1..10000");
@@ -1301,9 +1327,11 @@ impl Revalidation {
             }
         }
         if let Some(Some(value)) = control.get("min-fresh") {
-            if value.parse::<u64>().ok().is_some_and(|required| {
-                self.ttl.saturating_sub(self.age) < required
-            }) {
+            if value
+                .parse::<u64>()
+                .ok()
+                .is_some_and(|required| self.ttl.saturating_sub(self.age) < required)
+            {
                 return Some("request_min_fresh");
             }
         }
@@ -1497,14 +1525,16 @@ fn default_cache_scheme() -> String {
 fn cache_tags(headers: &HeaderMap) -> Vec<String> {
     let mut tags = Vec::new();
     for value in headers.get_all("cache-tag") {
-        let Ok(value) = value.to_str() else { continue; };
+        let Ok(value) = value.to_str() else {
+            continue;
+        };
         for raw in value.split(|c: char| c == ',' || c.is_ascii_whitespace()) {
             let tag = raw.trim();
             if tag.is_empty()
                 || tag.len() > 128
-                || !tag
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':' | b'/'))
+                || !tag.bytes().all(|b| {
+                    b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':' | b'/')
+                })
             {
                 continue;
             }
@@ -1660,10 +1690,7 @@ fn cache_state(
     requires_revalidation: bool,
     request_headers: &HeaderMap,
 ) -> CacheState {
-    if age < ttl
-        && !requires_revalidation
-        && request_freshness_allows(age, ttl, request_headers)
-    {
+    if age < ttl && !requires_revalidation && request_freshness_allows(age, ttl, request_headers) {
         return CacheState::Fresh;
     }
     match stale_mode(
@@ -1710,4 +1737,3 @@ fn pairs_to_headers(values: &[(String, String)]) -> Option<HeaderMap> {
     }
     Some(headers)
 }
-

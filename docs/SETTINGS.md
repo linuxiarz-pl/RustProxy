@@ -80,9 +80,7 @@ Use a firewall and normal network policy even with HTTPS.
 
 ## Structured access logging
 
-The **Settings -> Logging** tab controls optional external sinks while the existing bounded
-live ring remains available to the panel. Sink I/O is performed by a bounded background
-queue; request processing only performs a non-blocking enqueue. Supported destinations:
+The **Settings -> Logging** page is split into **Outputs**, **JSON format** and **Error log** subsections, using the same in-card sub-tab layout and keyboard interaction as Cache. Outputs controls optional external access-log sinks while the existing bounded live ring remains available to the panel. Sink I/O is performed by a bounded background queue; request processing only performs a non-blocking enqueue. Supported destinations:
 
 - JSONL file append, either one combined file such as `/var/log/rustproxy/access.jsonl` or
   one file per resolved vhost under a configurable directory (default `/var/log/rustproxy/vhosts`).
@@ -96,8 +94,7 @@ queue; request processing only performs a non-blocking enqueue. Supported destin
 `logging.format.fields` maps output field names to standard event fields; an empty map
 emits the complete standard event. The panel provides Standard, Nginx-style, ECS-style
 and Minimal presets plus a visual field selector/renamer with JSON preview. Advanced raw
-mapping remains available for aliases not representable by the simple builder.
-`static_fields` adds constant string fields. Loki labels are separately configurable.
+mapping remains available for aliases not representable by the simple builder. Supported mapped sources include `vhost`, `route`, `cache_effective_enabled`, `transform_effective_enabled`, `backend`, request/response metadata and cache outcome fields. `static_fields` adds constant string fields. Loki labels are separately configurable.
 `/api/status.logging.sinks` reports queue capacity, dropped events, successfully delivered
 events and sink errors.
 

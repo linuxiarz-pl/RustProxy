@@ -33,7 +33,10 @@ impl Cache {
         for item in read_dir.flatten() {
             let path = item.path();
             if path.is_file() {
-                let extension = path.extension().and_then(|v| v.to_str()).unwrap_or_default();
+                let extension = path
+                    .extension()
+                    .and_then(|v| v.to_str())
+                    .unwrap_or_default();
                 if matches!(extension, "json" | "body" | "tmp") {
                     let _ = std::fs::remove_file(path);
                 }
@@ -142,12 +145,24 @@ impl Cache {
                     revision,
                     scope: file.scope,
                     scheme: file.scheme,
-                    authority: if file.authority.is_empty() { file.domain.clone() } else { file.authority },
+                    authority: if file.authority.is_empty() {
+                        file.domain.clone()
+                    } else {
+                        file.authority
+                    },
                     domain: file.domain,
                     path: file.path.clone(),
-                    target: if file.target.is_empty() { file.path } else { file.target },
+                    target: if file.target.is_empty() {
+                        file.path
+                    } else {
+                        file.target
+                    },
                     tags: file.tags,
-                    created_at: if file.created_at_ms == 0 { stored_at } else { system_time_ms(file.created_at_ms) },
+                    created_at: if file.created_at_ms == 0 {
+                        stored_at
+                    } else {
+                        system_time_ms(file.created_at_ms)
+                    },
                     headers,
                     body_path,
                     meta_path: path,
@@ -310,7 +325,9 @@ impl Cache {
         let key = key_hex(&draft.key);
         let body_name = format!("{key}.body");
         let (body_path, meta_path, body_tmp, meta_tmp) = cold_paths(&draft.root, &draft.key);
-        let Some(shard) = body_path.parent() else { return; };
+        let Some(shard) = body_path.parent() else {
+            return;
+        };
         if tokio::fs::create_dir_all(shard).await.is_err() {
             self.counters.cold_errors.fetch_add(1, Ordering::Relaxed);
             return;
@@ -334,7 +351,13 @@ impl Cache {
             path: draft.entry.path.clone(),
             target: draft.entry.target.clone(),
             tags: draft.entry.tags.clone(),
-            created_at_ms: draft.entry.created_at.duration_since(UNIX_EPOCH).unwrap_or_default().as_millis().min(u64::MAX as u128) as u64,
+            created_at_ms: draft
+                .entry
+                .created_at
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis()
+                .min(u64::MAX as u128) as u64,
             headers,
             body_file: body_name,
             body_bytes: draft.entry.body.len(),
@@ -347,8 +370,18 @@ impl Cache {
             stale_if_error: draft.entry.stale_if_error,
             must_revalidate: draft.entry.must_revalidate,
             proxy_revalidate: draft.entry.proxy_revalidate,
-            origin_etag: draft.entry.origin_etag.as_ref().and_then(|v| v.to_str().ok()).map(str::to_owned),
-            origin_last_modified: draft.entry.origin_last_modified.as_ref().and_then(|v| v.to_str().ok()).map(str::to_owned),
+            origin_etag: draft
+                .entry
+                .origin_etag
+                .as_ref()
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned),
+            origin_last_modified: draft
+                .entry
+                .origin_last_modified
+                .as_ref()
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned),
             last_access_ms: now_ms(),
             hits: draft.entry.hits,
             transformed: draft.entry.transformed,
@@ -592,8 +625,19 @@ impl Cache {
                 .get(&entry.scope)
                 .copied()
                 .unwrap_or(0);
-            let key_generation = store.key_generations.get(&entry.base_key).copied().unwrap_or(0);
-            if !self.enqueue_demotion(key, entry, revision, generation, scope_generation, key_generation) {
+            let key_generation = store
+                .key_generations
+                .get(&entry.base_key)
+                .copied()
+                .unwrap_or(0);
+            if !self.enqueue_demotion(
+                key,
+                entry,
+                revision,
+                generation,
+                scope_generation,
+                key_generation,
+            ) {
                 self.counters.evictions.fetch_add(1, Ordering::Relaxed);
             }
         }
@@ -633,18 +677,25 @@ impl Cache {
                     .get(&entry.scope)
                     .copied()
                     .unwrap_or(0);
-                let key_generation = store.key_generations.get(&entry.base_key).copied().unwrap_or(0);
+                let key_generation = store
+                    .key_generations
+                    .get(&entry.base_key)
+                    .copied()
+                    .unwrap_or(0);
                 let bytes = entry.cost;
-                let memory_lease = self.try_reserve_transient(bytes, &settings).unwrap_or_else(|| {
-                    let bytes = bytes as u64;
-                    self.transient_bytes_active.fetch_add(bytes, Ordering::Relaxed);
-                    TransientLease {
-                        _inner: Arc::new(TransientLeaseInner {
-                            counter: self.transient_bytes_active.clone(),
-                            bytes,
-                        }),
-                    }
-                });
+                let memory_lease =
+                    self.try_reserve_transient(bytes, &settings)
+                        .unwrap_or_else(|| {
+                            let bytes = bytes as u64;
+                            self.transient_bytes_active
+                                .fetch_add(bytes, Ordering::Relaxed);
+                            TransientLease {
+                                _inner: Arc::new(TransientLeaseInner {
+                                    counter: self.transient_bytes_active.clone(),
+                                    bytes,
+                                }),
+                            }
+                        });
                 ColdDraft {
                     key,
                     revision,
@@ -780,7 +831,10 @@ impl Cache {
             let batch: Vec<_> = {
                 let cold = self.cold.lock().unwrap_or_else(|e| e.into_inner());
                 cold.lru
-                    .range((std::ops::Bound::Excluded(after_sequence), std::ops::Bound::Unbounded))
+                    .range((
+                        std::ops::Bound::Excluded(after_sequence),
+                        std::ops::Bound::Unbounded,
+                    ))
                     .take(SNAPSHOT_BATCH)
                     .filter_map(|(sequence, key)| {
                         cold.entries.get(key).map(|entry| {
@@ -860,11 +914,9 @@ impl Cache {
                             break;
                         }
                     }
-                    if !cold
-                        .entries
-                        .get(&candidate.key)
-                        .is_some_and(|entry| entry.sequence == candidate.sequence && entry.pinned_reads == 0)
-                    {
+                    if !cold.entries.get(&candidate.key).is_some_and(|entry| {
+                        entry.sequence == candidate.sequence && entry.pinned_reads == 0
+                    }) {
                         continue;
                     }
                     if let Some(entry) = cold.remove(&candidate.key) {
@@ -940,7 +992,10 @@ impl Cache {
             .clone()
             .try_acquire_owned()
             .map_err(|_| anyhow::anyhow!("cold cache cleanup is already running"))?;
-        let id = self.cleanup_sequence.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+        let id = self
+            .cleanup_sequence
+            .fetch_add(1, Ordering::Relaxed)
+            .saturating_add(1);
         let job = ColdCleanupJob {
             id,
             status: "queued",
@@ -974,12 +1029,7 @@ impl Cache {
                 .unwrap_or_else(|e| e.into_inner())
                 .clone();
             let result = cache
-                .remove_cold_candidates(
-                    Some(&request),
-                    None,
-                    None,
-                    settings.cold_gc_max_delete,
-                )
+                .remove_cold_candidates(Some(&request), None, None, settings.cold_gc_max_delete)
                 .await;
             let mut jobs = cache.cleanup_jobs.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(job) = jobs.get_mut(&id) {

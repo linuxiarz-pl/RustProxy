@@ -1,3 +1,11 @@
+rustproxy (0.25.0) stable; urgency=medium
+
+  * Add reusable Web Services and vhost/location Web Server source selection.
+  * Add secure streaming static files, validators, ranges, indexes and optional directory listings.
+  * Reuse the existing vhost access, response-policy and transport pipeline for local files.
+
+ -- RustProxy Release <release@localhost>  Sat, 03 Oct 2026 22:43:00 +0200
+
 rustproxy (0.24.10) stable; urgency=medium
 
   * Add encrypted Secret Store and password-encrypted full backup/restore.
