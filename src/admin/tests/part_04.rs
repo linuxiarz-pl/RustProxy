@@ -252,6 +252,7 @@
         for path in [
             "/api/status",
             "/api/config",
+            "/api/config/history",
             "/api/backends",
             "/api/docker",
             "/api/traffic",

@@ -235,6 +235,7 @@ fn source_value_name(name: &str) -> bool {
             | "transform_effective_enabled"
             | "backend"
             | "id"
+            | "request_id"
             | "time_ms"
             | "method"
             | "host"

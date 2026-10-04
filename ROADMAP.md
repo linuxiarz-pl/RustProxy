@@ -1,5 +1,17 @@
 # RustProxy roadmap
 
+## 0.25.3 - Request policy, correlation and configuration history
+
+Current direction: 0.25.2 -> 0.25.3
+
+- [x] Add per-vhost HTTP method allow/block policy.
+- [x] Add per-location HTTP method policy, reusable ACL profile, inline IP ACL and country allow/block policy.
+- [x] Enforce host and location policies before upstream selection/connection.
+- [x] Generate one SHA-256 request ID per exchange and forward it unchanged to the backend as `X-Request-ID`.
+- [x] Persist bounded manual-configuration revision history in SQLite schema 8.
+- [x] Add a calendar/day revision-history modal with change preview in the existing dashboard style.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on a Rust release host.
+
 ## 0.25.2 - Live backup and resumed-session hardening
 
 Current direction: 0.25.1 -> 0.25.2

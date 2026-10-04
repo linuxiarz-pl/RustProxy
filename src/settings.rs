@@ -364,10 +364,10 @@ pub struct DiagnosticHeaders {
     pub request_id: bool,
 }
 impl DiagnosticHeaders {
-    pub fn apply(&self, headers: &mut HeaderMap, id: u64) {
+    pub fn apply(&self, headers: &mut HeaderMap, request_id: &str) {
         headers.remove("x-request-id");
         if self.request_id {
-            if let Ok(value) = id.to_string().parse() {
+            if let Ok(value) = request_id.parse() {
                 headers.insert("x-request-id", value);
             }
         }

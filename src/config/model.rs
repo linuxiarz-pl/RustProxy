@@ -191,7 +191,12 @@ pub struct CompiledRoute {
     pub response: Option<crate::vhost::LocationResponse>,
     pub source: CompiledSource,
     pub backend: Option<Arc<CompiledBackend>>,
+    pub acl_profile_id: Option<String>,
+    pub profile_acl: Option<CompiledAcl>,
+    pub profile_country_access: crate::rate_limit::CountryAccess,
     pub acl: Option<CompiledAcl>,
+    pub country_access: crate::rate_limit::CountryAccess,
+    pub method_policy: crate::vhost::MethodPolicy,
     pub headers: CompiledHeaders,
 }
 #[derive(Debug)]
@@ -214,6 +219,7 @@ pub struct CompiledFrontend {
     pub backend_header: bool,
     pub backend_timing_header: bool,
     pub rate_limit: crate::rate_limit::Settings,
+    pub method_policy: crate::vhost::MethodPolicy,
     pub basic_auth: Option<crate::basic_auth::Compiled>,
     pub metrics: Arc<crate::metrics::VhostMetrics>,
     pub server_header: crate::settings::ServerHeader,

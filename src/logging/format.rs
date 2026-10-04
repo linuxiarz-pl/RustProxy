@@ -247,6 +247,7 @@ pub struct LogEntry {
     pub transform_effective_enabled: Option<bool>,
     pub backend: Option<String>,
     pub id: u64,
+    pub request_id: String,
     pub time_ms: u64,
     pub method: String,
     pub host: String,
@@ -398,6 +399,7 @@ fn value_for(entry: &LogEntry, name: &str) -> Value {
             .map(Value::String)
             .unwrap_or(Value::Null),
         "id" => json!(entry.id),
+        "request_id" => json!(&entry.request_id),
         "time_ms" => json!(entry.time_ms),
         "method" => json!(&entry.method),
         "host" => json!(&entry.host),

@@ -1472,7 +1472,7 @@
                                     <option data-i18n="serverCustom" value="custom">Replace / add custom value</option>
                                 </select>
                                 <label data-i18n="serverValue" for="server-value">Custom Server value</label><input
-                                    id="server-value" maxlength="256" placeholder="RustProxy/v0.25.2"
+                                    id="server-value" maxlength="256" placeholder="RustProxy/v0.25.3"
                                     spellcheck="false" />
                                 <h3 class="subheading" data-i18n="diagnosticHeaders">Diagnostic headers</h3>
                                 <div class="switch-grid">
@@ -2123,8 +2123,7 @@
                                 <div class="card-heading">
                                     <div><span class="small-label">DESIRED STATE / SQLITE</span>
                                         <h2 data-i18n="manualConfig">Manual config</h2>
-                                    </div><button class="outline" data-i18n="export" id="export-config">Export
-                                        JSON</button>
+                                    </div><div class="manual-config-tools"><button class="quiet" data-i18n="configHistory" id="config-history-open" type="button">Revision history</button><button class="outline" data-i18n="export" id="export-config" type="button">Export JSON</button></div>
                                 </div>
                                 <p class="fine" data-i18n="configHelp">A valid save creates one new revision. Invalid or
                                     stale changes leave the running configuration untouched.</p>
@@ -2219,7 +2218,7 @@
                         </section>
                     </div>
                 </section>
-                <footer class="page-footer"><span>RustProxy <b>0.25.2</b></span><span id="footer-status">API - /
+                <footer class="page-footer"><span>RustProxy <b>0.25.3</b></span><span id="footer-status">API - /
                         dropped: 0</span></footer>
             </div>
         </main>
@@ -2354,6 +2353,29 @@
             </div>
             <p class="empty" data-i18n="tunnelsEmpty" id="tunnels-empty">No active tunnels.</p>
         </article>
+    </dialog>
+    <dialog aria-labelledby="config-history-title" class="config-history-dialog" id="config-history-dialog">
+        <div class="window-heading">
+            <div><span class="small-label" data-i18n="configHistoryRetention">SQLITE / LAST 512 REVISIONS</span>
+                <h2 data-i18n="configHistory" id="config-history-title">Revision history</h2>
+            </div>
+            <div class="window-tools"><button class="quiet" data-i18n="reload" id="config-history-reload" type="button">Reload</button><button class="outline" data-i18n="close" id="config-history-close" type="button">Close</button></div>
+        </div>
+        <div class="config-history-layout">
+            <section class="card config-history-browser">
+                <p class="fine" data-i18n="configHistoryHelp">Select a marked day to inspect the saved configuration revisions and their changes.</p>
+                <p class="fine" id="config-history-summary" role="status"></p>
+                <div class="config-history-months" id="config-history-calendar"></div>
+            </section>
+            <aside class="card config-history-detail">
+                <div class="config-history-detail-head">
+                    <div><span class="small-label" data-i18n="configHistoryChanges">CHANGES</span><h3 id="config-history-detail-title">-</h3></div>
+                    <span class="fine" id="config-history-detail-meta"></span>
+                </div>
+                <div class="config-history-revisions" id="config-history-revisions"></div>
+                <div class="config-history-diff" id="config-history-diff"><p class="empty" data-i18n="configHistorySelectDay">Select a day.</p></div>
+            </aside>
+        </div>
     </dialog>
     <dialog aria-labelledby="audit-dialog-title" class="audit-dialog" id="audit-dialog">
         <div class="window-heading">

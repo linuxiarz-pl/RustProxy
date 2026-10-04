@@ -15,6 +15,7 @@ mod tests {
             transform_effective_enabled: Mutex::new(None),
             backend: Mutex::new(None),
             id: 1,
+            request_id: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
             method: "POST".into(),
             host: "localhost".into(),
             path: "/echo".into(),

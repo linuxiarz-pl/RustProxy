@@ -9,6 +9,7 @@ mod tests {
             transform_effective_enabled: Some(false),
             backend: Some("origin".into()),
             id: 7,
+            request_id: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
             time_ms: 1_700_000_000_000,
             method: "GET".into(),
             host: "app.example".into(),

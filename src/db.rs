@@ -1,6 +1,8 @@
 //! SQLite stores desired configuration, administrator state and bounded audit history.
 //! No database call is made from the public HTTP forwarding path.
 use crate::config::{Config, Envelope};
+mod history;
+pub use history::{ConfigurationHistoryDetail, ConfigurationRevision};
 use anyhow::{ensure, Context, Result};
 use serde::Serialize;
 use sqlx::{
@@ -9,7 +11,7 @@ use sqlx::{
 };
 use std::{path::Path, time::Duration};
 
-pub const SCHEMA_VERSION: i64 = 7;
+pub const SCHEMA_VERSION: i64 = 8;
 pub const CERTIFICATE_API_CREDENTIAL_CAPACITY: i64 = 32;
 pub const AUDIT_CAPACITY: i64 = 10_000;
 
@@ -94,11 +96,20 @@ impl Store {
         sqlx::raw_sql(include_str!("../migrations/0007_secret_store.sql"))
             .execute(&mut *tx)
             .await?;
+        sqlx::raw_sql(include_str!("../migrations/0008_config_history.sql"))
+            .execute(&mut *tx)
+            .await?;
         sqlx::query("INSERT OR IGNORE INTO configuration(id, revision, document) VALUES(1, 0, ?)")
             .bind(serde_json::to_string(initial)?)
             .execute(&mut *tx)
             .await?;
-        sqlx::query("PRAGMA user_version = 7")
+        sqlx::query(
+            "INSERT OR IGNORE INTO configuration_history(revision, time, actor, document) SELECT revision, ?, 'migration', document FROM configuration WHERE id = 1",
+        )
+        .bind(crate::auth::now())
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query("PRAGMA user_version = 8")
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
@@ -172,22 +183,40 @@ impl Store {
     pub async fn replace_as(&self, expected: u64, config: &Config, actor: &str) -> Result<bool> {
         let expected: i64 = expected.try_into().context("revision overflow")?;
         ensure!(expected < i64::MAX, "revision overflow");
+        let document = serde_json::to_string(config)?;
         let mut tx = self.pool.begin().await?;
         let result = sqlx::query("UPDATE configuration SET revision = revision + 1, document = ? WHERE id = 1 AND revision = ?")
-            .bind(serde_json::to_string(config)?).bind(expected).execute(&mut *tx).await?;
+            .bind(&document).bind(expected).execute(&mut *tx).await?;
         if result.rows_affected() == 0 {
             return Ok(false);
         }
+        let revision = expected + 1;
+        sqlx::query(
+            "INSERT INTO configuration_history(revision, time, actor, document) VALUES(?, ?, ?, ?)",
+        )
+        .bind(revision)
+        .bind(crate::auth::now())
+        .bind(actor)
+        .bind(&document)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "DELETE FROM configuration_history WHERE revision NOT IN (SELECT revision FROM configuration_history ORDER BY revision DESC LIMIT ?)",
+        )
+        .bind(history::CONFIG_HISTORY_CAPACITY)
+        .execute(&mut *tx)
+        .await?;
         audit_tx(
             &mut tx,
             actor,
             "config.apply",
-            &format!("revision={}", expected + 1),
+            &format!("revision={revision}"),
         )
         .await?;
         tx.commit().await?;
         Ok(true)
     }
+
     pub async fn audit(&self, actor: &str, action: &str, detail: &str) -> Result<()> {
         let mut tx = self.pool.begin().await?;
         audit_tx(&mut tx, actor, action, detail).await?;

@@ -1,3 +1,11 @@
+rustproxy (0.25.3) stable; urgency=medium
+
+  * Add vhost/location HTTP method policy and location-level ACL/country controls.
+  * Forward hashed request IDs to origins for end-to-end correlation.
+  * Retain bounded manual-configuration history with a calendar-style dashboard viewer.
+
+ -- RustProxy Release <release@localhost>  Sun, 04 Oct 2026 22:18:00 +0200
+
 rustproxy (0.25.2) stable; urgency=medium
 
   * Allow consistent encrypted backup creation while the service is running.

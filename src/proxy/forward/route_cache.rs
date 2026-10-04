@@ -2,6 +2,10 @@
 // Both scopes run before DNS, TCP, TLS or reuse of an existing upstream connection.
 if !snapshot.host_allowed(&host, context.client_ip)
     || !route
+        .profile_acl
+        .as_ref()
+        .is_none_or(|acl| acl.allows(context.client_ip))
+    || !route
         .acl
         .as_ref()
         .is_none_or(|acl| acl.allows(context.client_ip))
