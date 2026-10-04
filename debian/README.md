@@ -1,6 +1,6 @@
 # Debian packaging
 
-This directory builds the `rustproxy` binary package for RustProxy 0.25.3.
+This directory builds the `rustproxy` binary package for RustProxy 0.25.4.
 The package installs:
 
 - `/usr/bin/rust-proxy`

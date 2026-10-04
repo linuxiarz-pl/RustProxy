@@ -1,5 +1,15 @@
 # RustProxy roadmap
 
+## 0.25.4 - Configuration history restore
+
+Current direction: 0.25.3 -> 0.25.4
+
+- [x] Restore an older retained configuration through the normal validation and hot-publish path.
+- [x] Save restore as a new revision without deleting or rewinding existing history.
+- [x] Require current-revision CAS plus administrator session/CSRF and audit restore source/new revision.
+- [x] Add restore action and confirmation to the existing revision-history modal.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on a Rust release host.
+
 ## 0.25.3 - Request policy, correlation and configuration history
 
 Current direction: 0.25.2 -> 0.25.3

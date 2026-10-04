@@ -312,6 +312,7 @@
         for (path, method) in [
             ("/api/config", "PUT"),
             ("/api/config/cache", "PUT"),
+            ("/api/config/history/restore", "POST"),
             ("/api/acme/issue", "POST"),
             ("/api/acme/renew", "POST"),
             ("/api/docker/refresh", "POST"),

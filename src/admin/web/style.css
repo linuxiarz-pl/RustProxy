@@ -7734,6 +7734,18 @@ button.config-history-day.is-selected {
     margin: 3px 0 0;
 }
 
+.config-history-detail-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    align-items: flex-end;
+    text-align: right;
+}
+
+.config-history-detail-actions button {
+    white-space: nowrap;
+}
+
 .config-history-revisions {
     display: flex;
     flex-wrap: wrap;
@@ -7788,4 +7800,6 @@ button.config-history-day.is-selected {
     .config-history-layout { grid-template-columns: 1fr; overflow: auto; }
     .config-history-browser, .config-history-detail { overflow: visible; }
     .config-history-change-values { grid-template-columns: 1fr; }
+    .config-history-detail-head { flex-direction: column; }
+    .config-history-detail-actions { align-items: flex-start; text-align: left; }
 }

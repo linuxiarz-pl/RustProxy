@@ -181,6 +181,33 @@ impl Store {
     }
     /// Compare-and-swap and audit are one transaction. Publication is handled by App.
     pub async fn replace_as(&self, expected: u64, config: &Config, actor: &str) -> Result<bool> {
+        self.replace_as_action(expected, config, actor, "config.apply", None)
+            .await
+    }
+    pub(crate) async fn replace_as_restore(
+        &self,
+        expected: u64,
+        config: &Config,
+        actor: &str,
+        source_revision: u64,
+    ) -> Result<bool> {
+        self.replace_as_action(
+            expected,
+            config,
+            actor,
+            "config.restore",
+            Some(source_revision),
+        )
+        .await
+    }
+    async fn replace_as_action(
+        &self,
+        expected: u64,
+        config: &Config,
+        actor: &str,
+        audit_action: &str,
+        source_revision: Option<u64>,
+    ) -> Result<bool> {
         let expected: i64 = expected.try_into().context("revision overflow")?;
         ensure!(expected < i64::MAX, "revision overflow");
         let document = serde_json::to_string(config)?;
@@ -206,13 +233,11 @@ impl Store {
         .bind(history::CONFIG_HISTORY_CAPACITY)
         .execute(&mut *tx)
         .await?;
-        audit_tx(
-            &mut tx,
-            actor,
-            "config.apply",
-            &format!("revision={revision}"),
-        )
-        .await?;
+        let audit_detail = source_revision.map_or_else(
+            || format!("revision={revision}"),
+            |source| format!("source_revision={source} revision={revision}"),
+        );
+        audit_tx(&mut tx, actor, audit_action, &audit_detail).await?;
         tx.commit().await?;
         Ok(true)
     }

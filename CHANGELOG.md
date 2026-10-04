@@ -4,6 +4,12 @@
 > test-only changes and packaging implementation notes were moved to
 > [`docs/CHANGELOG_TECHNICAL_ARCHIVE.md`](docs/CHANGELOG_TECHNICAL_ARCHIVE.md).
 
+## 0.25.4
+
+- Add restore from retained configuration history. An older retained document is validated and saved as a new revision instead of rewinding or overwriting history.
+- Protect restore with the current-revision compare-and-swap, administrator session and CSRF controls, and record the source/new revision in administration audit.
+- Keep SQLite schema 8 and the 512-revision retention limit; no database migration is required from 0.25.3.
+
 ## 0.25.3
 
 - Add vhost and Custom-location HTTP method allow/block policies, with location-level reusable ACL profiles, inline IP ACLs and country access rules enforced before origin work.

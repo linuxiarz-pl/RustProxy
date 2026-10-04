@@ -339,6 +339,10 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/api/cache/cold/cleanup/{id}", get(cache_cold_cleanup_job))
         .route("/api/config", get(configuration).merge(put(update)))
         .route("/api/config/history", get(config_history))
+        .route(
+            "/api/config/history/restore",
+            post(restore_config_history).layer(DefaultBodyLimit::max(4096)),
+        )
         .route("/api/config/{section}", put(update_section))
         .route("/api/logs", get(logs))
         .route("/api/live-logs", get(live_logs_stream))

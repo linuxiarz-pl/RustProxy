@@ -1,4 +1,4 @@
-rustproxy (0.25.3) stable; urgency=medium
+rustproxy (0.25.4) stable; urgency=medium
 
   * Add vhost/location HTTP method policy and location-level ACL/country controls.
   * Forward hashed request IDs to origins for end-to-end correlation.

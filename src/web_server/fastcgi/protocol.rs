@@ -156,7 +156,7 @@ pub(super) fn fastcgi_params(
     }
     params.insert("HTTPS".into(), if context.tls { "on" } else { "off" }.into());
     params.insert("GATEWAY_INTERFACE".into(), "CGI/1.1".into());
-    params.insert("SERVER_SOFTWARE".into(), "RustProxy/0.25.3".into());
+    params.insert("SERVER_SOFTWARE".into(), "RustProxy/0.25.4".into());
     params.insert("REDIRECT_STATUS".into(), "200".into());
     if let Some(value) = headers.get(CONTENT_TYPE).and_then(|value| value.to_str().ok()) {
         params.insert("CONTENT_TYPE".into(), value.into());
