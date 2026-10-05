@@ -4,7 +4,7 @@ mod tests {
     use http::{Request, Response, Version};
     use http_body_util::{BodyExt, Full};
     use hyper::service::service_fn;
-    use hyper_util::rt::TokioIo;
+    use hyper_util::rt::{TokioExecutor, TokioIo};
     use std::convert::Infallible;
 
     #[test]

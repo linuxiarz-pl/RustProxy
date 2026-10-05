@@ -70,7 +70,10 @@
           "enabled": true,
           "idle_timeout_seconds": 30,
           "max_idle_per_host": 4,
-          "tcp_keepalive_seconds": 30
+          "tcp_keepalive_seconds": 30,
+          "pool_recycle_requests": 25000,
+          "pool_recycle_seconds": 3600,
+          "http1_max_buffer_bytes": 131072
         },
         "sticky": {
           "mode": "off",

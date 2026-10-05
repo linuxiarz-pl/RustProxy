@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.25.5",
+    "version": "0.25.6",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust."
   },
   "servers": [
@@ -3153,6 +3153,27 @@
                 "minimum": 1,
                 "maximum": 3600,
                 "default": 30
+              },
+              "pool_recycle_requests": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000000,
+                "default": 25000,
+                "description": "Maximum requests handled by one backend Hyper client generation before its connection pool is recycled. 0 disables request-count recycling; nonzero values below 1000 are rejected by configuration validation."
+              },
+              "pool_recycle_seconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 604800,
+                "default": 3600,
+                "description": "Maximum age in seconds of one backend Hyper client generation. 0 disables age-based recycling; nonzero values below 60 are rejected by configuration validation."
+              },
+              "http1_max_buffer_bytes": {
+                "type": "integer",
+                "minimum": 8192,
+                "maximum": 1048576,
+                "default": 131072,
+                "description": "Maximum adaptive read-buffer size per upstream HTTP/1 connection."
               }
             }
           },

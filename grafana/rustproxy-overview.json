@@ -4193,9 +4193,9 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "RustProxy 0.25.5 - Operations",
+  "title": "RustProxy 0.25.6 - Operations",
   "uid": "rustproxy-0170",
   "version": 4,
   "weekStart": "",
-  "description": "RustProxy 0.25.5 operations dashboard including bounded Traffic analytics, country and User-Agent-family visibility, and built-in Web Server traffic."
+  "description": "RustProxy 0.25.6 operations dashboard including bounded Traffic analytics, country and User-Agent-family visibility, and built-in Web Server traffic."
 }

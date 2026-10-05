@@ -311,6 +311,10 @@
         "vhErrors": "Errors",
         "vhLatency": "Latency (EWMA)",
         "vhTraffic": "Traffic/s",
+        "vhClientGeneration": "Client gen.",
+        "vhGenerationRequests": "Gen. requests",
+        "vhGenerationAge": "Gen. age",
+        "vhClientRotations": "Rotations",
         "vhIntro": "Each vhost owns its bound IPs, paths and backends. Unlisted addresses cannot reach it. Listener changes require restart.",
         "vhList": "Virtual hosts",
         "vhSearch": "Search vhosts",
@@ -1954,6 +1958,10 @@
         "aboutLicense": "License",
         "aboutLicenseValue": "Open Source",
         "aboutOpenSourceText": "RustProxy is an open-source project. Its source code is publicly available for inspection, development and community contribution.",
-        "aboutRepository": "Source repository"
+        "aboutRepository": "Source repository",
+        "vhPoolRecycleRequests": "Recycle upstream pool after requests (0 = off)",
+        "vhPoolRecycleSeconds": "Maximum upstream pool age (seconds, 0 = off)",
+        "vhHttp1MaxBuffer": "HTTP/1 upstream max read buffer (bytes)",
+        "vhPoolRecycleHelp": "Recycling replaces only the Hyper client generation for each backend; active exchanges continue normally. Defaults bound long-lived pool/TLS buffer retention without reloading the vhost or cache. Request recycling accepts 0 or 1000..10000000; age accepts 0 or 60..604800."
     }
 }

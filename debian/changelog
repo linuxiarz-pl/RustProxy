@@ -1,3 +1,11 @@
+rustproxy (0.25.6) stable; urgency=medium
+
+  * Show upstream client generation, generation requests/age and rotations in the live Backends diagnostics table.
+  * Reuse the existing event/status snapshot path; no extra polling loop or schema migration is added.
+  * Retain the bounded backend-client generation and HTTP/1 buffer defaults from 0.25.5.
+
+ -- RustProxy Maintainers <noreply@example.invalid>  Mon, 05 Oct 2026 10:39:00 +0200
+
 rustproxy (0.25.5) stable; urgency=medium
 
   * Align Revision History modal styling with the shared square-corner dashboard dialogs.

@@ -311,6 +311,10 @@
         "vhErrors": "Błędy",
         "vhLatency": "Opóźnienie (EWMA)",
         "vhTraffic": "Transfer/s",
+        "vhClientGeneration": "Gen. klienta",
+        "vhGenerationRequests": "Żądania gen.",
+        "vhGenerationAge": "Wiek gen.",
+        "vhClientRotations": "Rotacje",
         "vhIntro": "Każdy vhost ma własne adresy IP, ścieżki i backendy. Inne adresy go nie obsługują. Zmiana nasłuchu wymaga restartu.",
         "vhList": "Hosty wirtualne",
         "vhSearch": "Szukaj vhostów",
@@ -1954,6 +1958,10 @@
         "aboutLicense": "Licencja",
         "aboutLicenseValue": "Open Source",
         "aboutOpenSourceText": "RustProxy jest projektem open source. Kod źródłowy jest publicznie dostępny do wglądu, rozwoju i współtworzenia.",
-        "aboutRepository": "Repozytorium źródłowe"
+        "aboutRepository": "Repozytorium źródłowe",
+        "vhPoolRecycleRequests": "Odśwież pulę upstream po liczbie żądań (0 = wył.)",
+        "vhPoolRecycleSeconds": "Maks. wiek puli upstream (sekundy, 0 = wył.)",
+        "vhHttp1MaxBuffer": "Maks. bufor odczytu HTTP/1 upstream (bajty)",
+        "vhPoolRecycleHelp": "Odświeżanie podmienia tylko generację klienta Hyper danego backendu; aktywne wymiany kończą się normalnie. Domyślne limity ograniczają retencję pamięci puli/TLS bez przeładowania vhosta ani cache. Limit żądań: 0 lub 1000..10000000; limit czasu: 0 lub 60..604800."
     }
 }

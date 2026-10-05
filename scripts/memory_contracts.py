@@ -137,6 +137,15 @@ require(
     "tokio::time::timeout(DNS_TIMEOUT, lookup)",
 )
 require(
+    "src/upstream/client.rs",
+    "pool_recycle_requests",
+    "pool_recycle_seconds",
+    "http1_max_buf_size(keepalive.http1_max_buffer_bytes)",
+    "ArcSwap<RawProxyClient>",
+    "self.current.store(Arc::new(client))",
+    '"recycled upstream client pool"',
+)
+require(
     "src/balance.rs",
     "if checks.len() >= 16 { break; }",
     "checks.abort_all()",
