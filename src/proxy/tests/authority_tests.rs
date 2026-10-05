@@ -57,9 +57,8 @@ mod authority_tests {
     #[tokio::test]
     async fn h3_delete_unknown_nonempty_body_is_replayed_not_buffered_away() {
         use bytes::Bytes;
-        let stream = futures_util::stream::iter([Ok::<_, std::io::Error>(
-            Bytes::from_static(b"payload"),
-        )]);
+        let stream =
+            futures_util::stream::iter([Ok::<_, std::io::Error>(Bytes::from_static(b"payload"))]);
         let mut request = Request::builder()
             .method(Method::DELETE)
             .version(Version::HTTP_3)
@@ -171,7 +170,10 @@ mod authority_tests {
         for name in ["etag", "x-cache", "x-cache-reason", "cache-status"] {
             assert!(!response.headers().contains_key(name), "{name}");
         }
-        assert!(response.extensions().get::<LocalGeneratedResponse>().is_some());
+        assert!(response
+            .extensions()
+            .get::<LocalGeneratedResponse>()
+            .is_some());
     }
     #[test]
     fn http2_uses_authority_and_rejects_conflicting_host() {
@@ -188,11 +190,9 @@ mod authority_tests {
     }
     #[test]
     fn legacy_websocket_origin_matches_upstream_scheme_and_host() {
-        let origin = legacy_websocket_origin(
-            "https://ilo.internal:443",
-            &"10.0.0.5:443".parse().unwrap(),
-        )
-        .unwrap();
+        let origin =
+            legacy_websocket_origin("https://ilo.internal:443", &"10.0.0.5:443".parse().unwrap())
+                .unwrap();
         assert_eq!(origin, "https://10.0.0.5:443");
         assert!(legacy_websocket_origin("not-an-origin", &"10.0.0.5".parse().unwrap()).is_none());
     }
@@ -261,18 +261,39 @@ mod authority_tests {
     #[test]
     fn backend_diagnostics_are_opt_in_and_strip_spoofed_values() {
         let mut response = Response::new(Body::empty());
-        response.headers_mut().insert("x-rust-proxy-backend", HeaderValue::from_static("spoofed"));
-        response.headers_mut().insert("x-rust-proxy-backend-time", HeaderValue::from_static("legacy-spoof"));
-        response.headers_mut().insert("x-rustproxy-backend-time", HeaderValue::from_static("999ms"));
+        response
+            .headers_mut()
+            .insert("x-rust-proxy-backend", HeaderValue::from_static("spoofed"));
+        response.headers_mut().insert(
+            "x-rust-proxy-backend-time",
+            HeaderValue::from_static("legacy-spoof"),
+        );
+        response.headers_mut().insert(
+            "x-rustproxy-backend-time",
+            HeaderValue::from_static("999ms"),
+        );
         apply_backend_diagnostic_values(&mut response, false, false);
         assert!(response.headers().get("x-rust-proxy-backend").is_none());
-        assert!(response.headers().get("x-rust-proxy-backend-time").is_none());
+        assert!(response
+            .headers()
+            .get("x-rust-proxy-backend-time")
+            .is_none());
         assert!(response.headers().get("x-rustproxy-backend-time").is_none());
 
-        response.extensions_mut().insert(OriginBackend("origin-a".into()));
-        response.extensions_mut().insert(OriginTiming(Duration::from_millis(12)));
+        response
+            .extensions_mut()
+            .insert(OriginBackend("origin-a".into()));
+        response
+            .extensions_mut()
+            .insert(OriginTiming(Duration::from_millis(12)));
         apply_backend_diagnostic_values(&mut response, true, true);
-        assert_eq!(response.headers().get("x-rust-proxy-backend").unwrap(), "origin-a");
-        assert_eq!(response.headers().get("x-rustproxy-backend-time").unwrap(), "12.00ms");
+        assert_eq!(
+            response.headers().get("x-rust-proxy-backend").unwrap(),
+            "origin-a"
+        );
+        assert_eq!(
+            response.headers().get("x-rustproxy-backend-time").unwrap(),
+            "12.00ms"
+        );
     }
 }

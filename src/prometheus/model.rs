@@ -29,6 +29,7 @@ pub struct Settings {
     pub allow_trusted_network_without_token: bool,
     pub include_system: bool,
     pub include_vhosts: bool,
+    pub include_traffic: bool,
     pub include_backends: bool,
     pub include_docker_vhosts: bool,
     pub include_cache_domains: bool,
@@ -46,6 +47,7 @@ impl Default for Settings {
             allow_trusted_network_without_token: false,
             include_system: true,
             include_vhosts: true,
+            include_traffic: true,
             include_backends: true,
             include_docker_vhosts: true,
             include_cache_domains: true,
@@ -252,7 +254,8 @@ impl Families {
     }
 }
 
-type DockerTargets<'a> = BTreeMap<String, (&'a crate::docker::Agent, &'a crate::docker::Assignment)>;
+type DockerTargets<'a> =
+    BTreeMap<String, (&'a crate::docker::Agent, &'a crate::docker::Assignment)>;
 
 fn docker_targets(config: &crate::config::Config) -> DockerTargets<'_> {
     let mut targets = BTreeMap::new();

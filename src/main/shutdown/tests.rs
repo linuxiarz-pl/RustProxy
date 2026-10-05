@@ -55,7 +55,10 @@ mod cli_regressions {
     #[test]
     fn sse_parser_accepts_lf_and_crlf_frames() {
         let mut lf = b"event: log\ndata: {\"id\":1}\n\nrest".to_vec();
-        assert_eq!(take_sse_event(&mut lf).unwrap(), b"event: log\ndata: {\"id\":1}".to_vec());
+        assert_eq!(
+            take_sse_event(&mut lf).unwrap(),
+            b"event: log\ndata: {\"id\":1}".to_vec()
+        );
         assert_eq!(lf, b"rest".to_vec());
         let mut crlf = b"event: gap\r\ndata: {\"dropped\":2}\r\n\r\n".to_vec();
         let event = take_sse_event(&mut crlf).unwrap();

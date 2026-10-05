@@ -2,13 +2,19 @@ fn write_inner_archive(path: &Path, manifest: &Manifest, entries: &[ArchiveEntry
     let mut file = private_file_options().create_new(true).open(path)?;
     file.write_all(ARCHIVE_MAGIC)?;
     let manifest_bytes = serde_json::to_vec(manifest)?;
-    ensure!(manifest_bytes.len() <= MAX_MANIFEST_BYTES, "backup manifest is too large");
+    ensure!(
+        manifest_bytes.len() <= MAX_MANIFEST_BYTES,
+        "backup manifest is too large"
+    );
     file.write_all(&(manifest_bytes.len() as u32).to_be_bytes())?;
     file.write_all(&manifest_bytes)?;
     let mut buffer = [0u8; 1024 * 1024];
     for entry in entries {
         let path_bytes = entry.manifest.path.as_bytes();
-        ensure!(!path_bytes.is_empty() && path_bytes.len() <= u16::MAX as usize, "backup path is too long");
+        ensure!(
+            !path_bytes.is_empty() && path_bytes.len() <= u16::MAX as usize,
+            "backup path is too long"
+        );
         file.write_all(&(path_bytes.len() as u16).to_be_bytes())?;
         file.write_all(path_bytes)?;
         file.write_all(&entry.manifest.size.to_be_bytes())?;
@@ -23,7 +29,10 @@ fn write_inner_archive(path: &Path, manifest: &Manifest, entries: &[ArchiveEntry
                     file.write_all(&buffer[..read])?;
                     remaining -= read as u64;
                 }
-                ensure!(input.read(&mut buffer[..1])? == 0, "backup snapshot changed while being archived");
+                ensure!(
+                    input.read(&mut buffer[..1])? == 0,
+                    "backup snapshot changed while being archived"
+                );
             }
             EntrySource::Bytes(bytes) => file.write_all(bytes)?,
         }
@@ -49,11 +58,17 @@ fn read_u64<R: Read>(reader: &mut R) -> Result<u64> {
 }
 
 fn safe_relative(path: &str) -> Result<PathBuf> {
-    ensure!(!path.is_empty() && path.len() <= 4096 && !path.contains('\\') && !path.contains(':'), "unsafe backup path");
+    ensure!(
+        !path.is_empty() && path.len() <= 4096 && !path.contains('\\') && !path.contains(':'),
+        "unsafe backup path"
+    );
     let value = Path::new(path);
     ensure!(!value.is_absolute(), "unsafe absolute backup path");
     for component in value.components() {
-        ensure!(matches!(component, Component::Normal(_)), "unsafe backup path component");
+        ensure!(
+            matches!(component, Component::Normal(_)),
+            "unsafe backup path component"
+        );
     }
     Ok(value.to_path_buf())
 }
@@ -61,35 +76,61 @@ fn safe_relative(path: &str) -> Result<PathBuf> {
 fn validate_manifest_entries(manifest: &Manifest) -> Result<()> {
     let mut kinds = std::collections::HashMap::new();
     for entry in &manifest.entries {
-        ensure!(kinds.insert(entry.path.clone(), entry.kind).is_none(), "duplicate backup entry");
+        ensure!(
+            kinds.insert(entry.path.clone(), entry.kind).is_none(),
+            "duplicate backup entry"
+        );
         if entry.path == "keys/secret-store-key.enc" {
-            ensure!(entry.kind == EntryKind::File, "invalid Secret Store key entry type");
+            ensure!(
+                entry.kind == EntryKind::File,
+                "invalid Secret Store key entry type"
+            );
             continue;
         }
-        let relative = entry.path.strip_prefix("data/").context("unsupported backup entry")?;
+        let relative = entry
+            .path
+            .strip_prefix("data/")
+            .context("unsupported backup entry")?;
         safe_relative(relative)?;
         if manifest.archive_version == 1 {
-            ensure!(entry.kind == EntryKind::File, "legacy backup contains unsupported entry type");
+            ensure!(
+                entry.kind == EntryKind::File,
+                "legacy backup contains unsupported entry type"
+            );
         }
         match entry.kind {
-            EntryKind::Directory => ensure!(entry.size == 0 && entry.sha256 == hash_bytes(&[]), "invalid directory backup entry"),
-            EntryKind::Symlink => ensure!(entry.size > 0 && entry.size <= 4096, "invalid symlink backup entry"),
+            EntryKind::Directory => ensure!(
+                entry.size == 0 && entry.sha256 == hash_bytes(&[]),
+                "invalid directory backup entry"
+            ),
+            EntryKind::Symlink => ensure!(
+                entry.size > 0 && entry.size <= 4096,
+                "invalid symlink backup entry"
+            ),
             EntryKind::File => {}
         }
     }
     for (path, kind) in &kinds {
-        let Some(relative) = path.strip_prefix("data/") else { continue };
+        let Some(relative) = path.strip_prefix("data/") else {
+            continue;
+        };
         let relative = Path::new(relative);
         let mut parent = relative.parent();
         while let Some(value) = parent.filter(|value| !value.as_os_str().is_empty()) {
             let ancestor = format!("data/{}", value.to_string_lossy().replace('\\', "/"));
             if let Some(ancestor_kind) = kinds.get(&ancestor) {
-                ensure!(*ancestor_kind == EntryKind::Directory, "backup entry has a non-directory ancestor");
+                ensure!(
+                    *ancestor_kind == EntryKind::Directory,
+                    "backup entry has a non-directory ancestor"
+                );
             }
             parent = value.parent();
         }
         if *kind == EntryKind::Symlink {
-            ensure!(manifest.archive_version >= 2, "legacy backup cannot contain symlinks");
+            ensure!(
+                manifest.archive_version >= 2,
+                "legacy backup cannot contain symlinks"
+            );
         }
     }
     Ok(())
@@ -99,27 +140,49 @@ fn extract_inner_archive(path: &Path, stage: &Path) -> Result<(Manifest, Vec<u8>
     let mut file = File::open(path)?;
     let mut magic = [0u8; 8];
     file.read_exact(&mut magic)?;
-    ensure!(&magic == ARCHIVE_MAGIC, "invalid decrypted RustProxy backup payload");
+    ensure!(
+        &magic == ARCHIVE_MAGIC,
+        "invalid decrypted RustProxy backup payload"
+    );
     let manifest_len = read_u32(&mut file)? as usize;
-    ensure!(manifest_len > 0 && manifest_len <= MAX_MANIFEST_BYTES, "invalid backup manifest length");
+    ensure!(
+        manifest_len > 0 && manifest_len <= MAX_MANIFEST_BYTES,
+        "invalid backup manifest length"
+    );
     let mut manifest_bytes = vec![0u8; manifest_len];
     file.read_exact(&mut manifest_bytes)?;
-    let manifest: Manifest = serde_json::from_slice(&manifest_bytes).context("invalid backup manifest")?;
-    ensure!((1..=ARCHIVE_VERSION).contains(&manifest.archive_version), "unsupported backup archive version");
+    let manifest: Manifest =
+        serde_json::from_slice(&manifest_bytes).context("invalid backup manifest")?;
+    ensure!(
+        (1..=ARCHIVE_VERSION).contains(&manifest.archive_version),
+        "unsupported backup archive version"
+    );
     validate_backup_version(&manifest.rustproxy_version)?;
-    ensure!(manifest.schema_version <= crate::db::SCHEMA_VERSION, "backup database schema is newer than this RustProxy binary");
-    ensure!(manifest.entries.len() <= 100_000, "backup contains too many files");
+    ensure!(
+        manifest.schema_version <= crate::db::SCHEMA_VERSION,
+        "backup database schema is newer than this RustProxy binary"
+    );
+    ensure!(
+        manifest.entries.len() <= 100_000,
+        "backup contains too many files"
+    );
     validate_manifest_entries(&manifest)?;
     let mut wrapped_key = None;
     let mut pending_symlinks = Vec::new();
     let mut buffer = vec![0u8; 1024 * 1024];
     for expected in &manifest.entries {
         let path_len = read_u16(&mut file)? as usize;
-        ensure!(path_len > 0 && path_len <= 4096, "invalid backup path length");
+        ensure!(
+            path_len > 0 && path_len <= 4096,
+            "invalid backup path length"
+        );
         let mut path_bytes = vec![0u8; path_len];
         file.read_exact(&mut path_bytes)?;
         let archive_path = String::from_utf8(path_bytes).context("backup path is not UTF-8")?;
-        ensure!(archive_path == expected.path, "backup manifest entry order/path mismatch");
+        ensure!(
+            archive_path == expected.path,
+            "backup manifest entry order/path mismatch"
+        );
         let size = read_u64(&mut file)?;
         ensure!(size == expected.size, "backup manifest size mismatch");
         let mut hasher = Sha256::new();
@@ -130,7 +193,9 @@ fn extract_inner_archive(path: &Path, stage: &Path) -> Result<(Manifest, Vec<u8>
             hasher.update(&bytes);
             wrapped_key = Some(bytes);
         } else {
-            let relative_text = archive_path.strip_prefix("data/").context("unsupported backup entry")?;
+            let relative_text = archive_path
+                .strip_prefix("data/")
+                .context("unsupported backup entry")?;
             let relative = safe_relative(relative_text)?;
             let target = stage.join(&relative);
             match expected.kind {
@@ -158,10 +223,16 @@ fn extract_inner_archive(path: &Path, stage: &Path) -> Result<(Manifest, Vec<u8>
                 }
             }
         }
-        ensure!(format!("{:x}", hasher.finalize()) == expected.sha256, "backup entry checksum mismatch");
+        ensure!(
+            format!("{:x}", hasher.finalize()) == expected.sha256,
+            "backup entry checksum mismatch"
+        );
     }
     let mut extra = [0u8; 1];
-    ensure!(file.read(&mut extra)? == 0, "trailing data in backup payload");
+    ensure!(
+        file.read(&mut extra)? == 0,
+        "trailing data in backup payload"
+    );
     for (relative, bytes) in pending_symlinks {
         let target = symlink_target_path(&bytes)?;
         validate_symlink_target(&relative, &target)?;
@@ -172,7 +243,10 @@ fn extract_inner_archive(path: &Path, stage: &Path) -> Result<(Manifest, Vec<u8>
         create_symlink(&target, &link)?;
     }
     let key = wrapped_key.context("backup is missing Secret Store key material")?;
-    ensure!(stage.join("config.sqlite3").is_file(), "backup is missing database");
+    ensure!(
+        stage.join("config.sqlite3").is_file(),
+        "backup is missing database"
+    );
     Ok((manifest, key))
 }
 
@@ -180,7 +254,11 @@ pub async fn create(data_dir: &Path, output: &Path, password: &str) -> Result<Ba
     crate::auth::prepare_directory(data_dir)?;
     let offline_lock = crate::auth::try_lock_directory(data_dir)?;
     let database = data_dir.join("config.sqlite3");
-    ensure!(database.is_file(), "database does not exist at {}", database.display());
+    ensure!(
+        database.is_file(),
+        "database does not exist at {}",
+        database.display()
+    );
     crate::auth::prepare_database(&database)?;
     let store = crate::db::Store::open(&database, &crate::config::Config::default()).await?;
     crate::secret_store::initialize(data_dir)?;
@@ -190,8 +268,12 @@ pub async fn create(data_dir: &Path, output: &Path, password: &str) -> Result<Ba
     }
     let parent = parent_or_dot(output);
     let data_root = fs::canonicalize(data_dir).context("cannot resolve data directory")?;
-    let output_parent = fs::canonicalize(parent).context("cannot resolve backup output directory")?;
-    ensure!(!output_parent.starts_with(&data_root), "backup output must be outside the RustProxy data directory");
+    let output_parent =
+        fs::canonicalize(parent).context("cannot resolve backup output directory")?;
+    ensure!(
+        !output_parent.starts_with(&data_root),
+        "backup output must be outside the RustProxy data directory"
+    );
     let temp = create_temp_root(parent, "rustproxy-backup")?;
     let snapshot = temp.0.join("config.sqlite3");
     let snapshot_root = temp.0.join("data-snapshot");
@@ -204,9 +286,15 @@ pub async fn create(data_dir: &Path, output: &Path, password: &str) -> Result<Ba
         let envelope = store.backup_to(&snapshot).await?;
         let mut entries = Vec::new();
         let mut symlinks = Vec::new();
-        let result = collect_data_files(data_dir, data_dir, &snapshot_root, &mut entries, &mut symlinks)
-            .and_then(|_| validate_snapshot_symlinks(&snapshot_root, &symlinks))
-            .and_then(|_| validate_snapshot_config(&envelope, &snapshot_root));
+        let result = collect_data_files(
+            data_dir,
+            data_dir,
+            &snapshot_root,
+            &mut entries,
+            &mut symlinks,
+        )
+        .and_then(|_| validate_snapshot_symlinks(&snapshot_root, &symlinks))
+        .and_then(|_| validate_snapshot_config(&envelope, &snapshot_root));
         match result {
             Ok(()) => {
                 captured = Some((envelope, entries));
@@ -216,7 +304,8 @@ pub async fn create(data_dir: &Path, output: &Path, password: &str) -> Result<Ba
         }
     }
     let (envelope, mut entries) = captured.ok_or_else(|| {
-        last_error.unwrap_or_else(|| anyhow::anyhow!("could not capture a stable live data snapshot"))
+        last_error
+            .unwrap_or_else(|| anyhow::anyhow!("could not capture a stable live data snapshot"))
     })?;
     let crypto = new_crypto(password)?;
     let master = crate::secret_store::read_master_key_for_backup(data_dir)?;
@@ -265,7 +354,10 @@ pub async fn create(data_dir: &Path, output: &Path, password: &str) -> Result<Ba
 
 pub async fn restore(archive: &Path, data_dir: &Path, password: &str) -> Result<BackupSummary> {
     let archive_meta = fs::symlink_metadata(archive).context("backup archive does not exist")?;
-    ensure!(archive_meta.is_file() && !archive_meta.file_type().is_symlink(), "backup archive must be a regular file");
+    ensure!(
+        archive_meta.is_file() && !archive_meta.file_type().is_symlink(),
+        "backup archive must be a regular file"
+    );
     let parent = parent_or_dot(data_dir);
     ensure!(parent.is_dir(), "restore parent directory does not exist");
     let old_lock = if data_dir.exists() {
@@ -287,7 +379,10 @@ pub async fn restore(archive: &Path, data_dir: &Path, password: &str) -> Result<
     let stage_db = stage.join("config.sqlite3");
     crate::auth::prepare_database(&stage_db)?;
     let store = crate::db::Store::open(&stage_db, &crate::config::Config::default()).await?;
-    let envelope = store.load().await.context("restored configuration is unreadable")?;
+    let envelope = store
+        .load()
+        .await
+        .context("restored configuration is unreadable")?;
     crate::secret_store::validate_all(&store, &stage)
         .await
         .context("restored Secret Store cannot be decrypted")?;
@@ -310,7 +405,8 @@ pub async fn restore(archive: &Path, data_dir: &Path, password: &str) -> Result<
     }
     drop(old_lock);
     if previous.exists() {
-        fs::remove_dir_all(&previous).context("restore succeeded but old data directory could not be removed")?;
+        fs::remove_dir_all(&previous)
+            .context("restore succeeded but old data directory could not be removed")?;
     }
     drop(stage_lock);
     Ok(BackupSummary {

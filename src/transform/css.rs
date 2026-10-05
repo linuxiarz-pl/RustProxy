@@ -64,8 +64,12 @@ pub fn minify(body: &[u8]) -> Result<Vec<u8>> {
 }
 
 fn needs_space(previous: Option<char>, next: Option<char>) -> bool {
-    let Some(previous) = previous else { return false; };
-    let Some(next) = next else { return false; };
+    let Some(previous) = previous else {
+        return false;
+    };
+    let Some(next) = next else {
+        return false;
+    };
     !matches!(previous, '{' | '}' | ':' | ';' | ',' | '>')
         && !matches!(next, '{' | '}' | ':' | ';' | ',' | '>')
 }

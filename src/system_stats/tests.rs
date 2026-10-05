@@ -74,8 +74,14 @@ mod tests {
         calculate_rates(&mut current, &previous);
         assert_eq!(current.network_rx_bytes_per_second, Some(100.0));
         assert_eq!(current.network_tx_bytes_per_second, Some(200.0));
-        assert_eq!(current.network_interfaces[0].rx_bytes_per_second, Some(100.0));
-        assert_eq!(current.network_interfaces[0].tx_bytes_per_second, Some(200.0));
+        assert_eq!(
+            current.network_interfaces[0].rx_bytes_per_second,
+            Some(100.0)
+        );
+        assert_eq!(
+            current.network_interfaces[0].tx_bytes_per_second,
+            Some(200.0)
+        );
     }
 
     #[test]

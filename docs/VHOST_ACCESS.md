@@ -13,7 +13,10 @@ use built-in HTML pages unless a configured custom error page replaces them.
 Cloudflare mode trusts `CF-Connecting-IP` only when the **direct peer** is inside the
 compiled Cloudflare edge CIDRs. An arbitrary client sending that header directly does
 not become trusted. The verified address becomes the effective client IP for ACLs,
-rate limiting, country lookup and forwarded metadata.
+rate limiting and forwarded metadata. On the same verified Cloudflare hop, a single
+two-letter `CF-IPCountry` value is accepted as the country source for country policy,
+logging and Traffic analytics. Missing, duplicate, invalid and Cloudflare `XX` values
+fall back to the local GeoIP lookup of that verified effective client IP.
 
 Vhost listener editing is now selection-only. Listener addresses/IPs and transport
 settings live under Settings > Listeners; a vhost selects one or more named endpoints.

@@ -4,6 +4,7 @@ mod tests {
     fn secure_defaults_and_paths() {
         let mut settings = Settings::default();
         assert!(!settings.enabled);
+        assert!(settings.include_traffic);
         settings.validate().unwrap();
         settings.enabled = true;
         settings.listen = "0.0.0.0:9191".parse().unwrap();
@@ -27,6 +28,21 @@ mod tests {
             assert!(settings.validate().is_err());
         }
     }
+    #[test]
+    fn traffic_labels_are_bounded() {
+        assert!(safe_country("PL"));
+        assert!(!safe_country("pl"));
+        assert!(!safe_country("POL"));
+        assert!(safe_traffic_state(
+            "web_server",
+            &["web_server", "reverse_proxy"]
+        ));
+        assert!(!safe_traffic_state(
+            "attacker-value",
+            &["web_server", "reverse_proxy"]
+        ));
+    }
+
     #[test]
     fn escaping_and_grouping() {
         assert_eq!(escaped("a\"b\\c\nd"), "a\\\"b\\\\c\\nd");

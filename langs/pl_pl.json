@@ -7,6 +7,7 @@
     },
     "translations": {
         "overview": "Przegląd",
+        "mainMenu": "Menu",
         "routing": "Starsze trasy",
         "configuration": "Konfiguracja",
         "manualConfig": "Konfiguracja ręczna",
@@ -813,7 +814,7 @@
         "locationPoolEligible": "Uwzględnij w domyślnej puli backendów",
         "locationId": "Identyfikator lokalizacji",
         "vhIpAccess": "Dostęp do vhosta według IP",
-        "apiDocs": "Docs",
+        "apiDocs": "Dokumentacja",
         "auth.invalid_request": "Nieprawidłowe żądanie. Sprawdź podane pola.",
         "locationProxyHeaders": "Nagłówki żądania proxy (do backendu)",
         "locationResponseHeaders": "Nagłówki odpowiedzi (do klienta)",
@@ -1946,6 +1947,13 @@
         "configHistoryFailed": "Nie udało się wczytać historii rewizji.",
         "configHistoryRestoreAction": "Przywróć rewizję",
         "configHistoryRestoreConfirm": "Przywrócić rewizję {revision}? Zostanie zwalidowana i zapisana jako nowa rewizja po bieżącej rewizji {current}. Dotychczasowa historia zostanie zachowana.",
-        "configHistoryRestored": "Rewizja {revision} została przywrócona jako nowa rewizja {new_revision}."
+        "configHistoryRestored": "Rewizja {revision} została przywrócona jako nowa rewizja {new_revision}.",
+        "about": "O projekcie",
+        "aboutTitle": "O RustProxy",
+        "aboutAuthor": "Autor",
+        "aboutLicense": "Licencja",
+        "aboutLicenseValue": "Open Source",
+        "aboutOpenSourceText": "RustProxy jest projektem open source. Kod źródłowy jest publicznie dostępny do wglądu, rozwoju i współtworzenia.",
+        "aboutRepository": "Repozytorium źródłowe"
     }
 }

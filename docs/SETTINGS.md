@@ -339,6 +339,6 @@ place while switching; switching alone never writes configuration. Security is
 not a separate sidebar item. Use arrow keys/Home/End in the tab bar.
 
 The Prometheus card controls enabled, bind IP/port, URL path, client CIDRs,
-bearer-token environment variable name and optional collectors. Only the variable
-name is exported; supply the actual secret to the service separately. See
+bearer-token environment variable name and optional collectors, including the bounded
+Traffic analytics collector. Only the variable name is exported; supply the actual secret to the service separately. See
 PROMETHEUS.md for immediate revocation, restart rules and scrape configuration.

@@ -26,8 +26,7 @@ impl Snapshot {
                 && frontend.websocket_rfc8441
                 && frontend.http2_enabled
                 && frontend.bindings.iter().any(|binding| {
-                    binding.matches(local, tls)
-                        && if tls { binding.http2 } else { binding.h2c }
+                    binding.matches(local, tls) && if tls { binding.http2 } else { binding.h2c }
                 })
         })
     }

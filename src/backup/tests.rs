@@ -68,7 +68,8 @@ mod tests {
         restore(&archive, &restored, "correct horse battery staple")
             .await
             .unwrap();
-        let restored_link = restored.join("certs/acme/production-linuxiarz/config/live/rustproxy/fullchain.pem");
+        let restored_link =
+            restored.join("certs/acme/production-linuxiarz/config/live/rustproxy/fullchain.pem");
         assert_eq!(
             fs::read_link(&restored_link).unwrap(),
             PathBuf::from("../../archive/rustproxy/fullchain1.pem")
@@ -88,8 +89,8 @@ mod tests {
             Path::new("../../../etc/passwd")
         )
         .is_err());
-        assert!(validate_symlink_target(Path::new("certs/link.pem"), Path::new("/etc/passwd"))
-            .is_err());
+        assert!(
+            validate_symlink_target(Path::new("certs/link.pem"), Path::new("/etc/passwd")).is_err()
+        );
     }
-
 }

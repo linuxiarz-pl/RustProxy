@@ -57,7 +57,10 @@ impl Cache {
             let batch: Vec<_> = {
                 let cold = self.cold.lock().unwrap_or_else(|e| e.into_inner());
                 cold.lru
-                    .range((std::ops::Bound::Excluded(after_sequence), std::ops::Bound::Unbounded))
+                    .range((
+                        std::ops::Bound::Excluded(after_sequence),
+                        std::ops::Bound::Unbounded,
+                    ))
                     .take(SNAPSHOT_BATCH)
                     .filter_map(|(sequence, key)| {
                         cold.entries.get(key).map(|entry| {
@@ -137,11 +140,9 @@ impl Cache {
                             break;
                         }
                     }
-                    if !cold
-                        .entries
-                        .get(&candidate.key)
-                        .is_some_and(|entry| entry.sequence == candidate.sequence && entry.pinned_reads == 0)
-                    {
+                    if !cold.entries.get(&candidate.key).is_some_and(|entry| {
+                        entry.sequence == candidate.sequence && entry.pinned_reads == 0
+                    }) {
                         continue;
                     }
                     if let Some(entry) = cold.remove(&candidate.key) {
@@ -217,7 +218,10 @@ impl Cache {
             .clone()
             .try_acquire_owned()
             .map_err(|_| anyhow::anyhow!("cold cache cleanup is already running"))?;
-        let id = self.cleanup_sequence.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+        let id = self
+            .cleanup_sequence
+            .fetch_add(1, Ordering::Relaxed)
+            .saturating_add(1);
         let job = ColdCleanupJob {
             id,
             status: "queued",
@@ -251,12 +255,7 @@ impl Cache {
                 .unwrap_or_else(|e| e.into_inner())
                 .clone();
             let result = cache
-                .remove_cold_candidates(
-                    Some(&request),
-                    None,
-                    None,
-                    settings.cold_gc_max_delete,
-                )
+                .remove_cold_candidates(Some(&request), None, None, settings.cold_gc_max_delete)
                 .await;
             let mut jobs = cache.cleanup_jobs.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(job) = jobs.get_mut(&id) {

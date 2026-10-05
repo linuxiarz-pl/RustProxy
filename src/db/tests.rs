@@ -105,12 +105,7 @@ mod tests {
         let token = "b".repeat(64);
         let hash = crate::auth::secret_hash(&token);
         let saved = store
-            .upsert_certificate_api_credential(
-                "certbot-main",
-                &hash,
-                "production certbot",
-                "owner",
-            )
+            .upsert_certificate_api_credential("certbot-main", &hash, "production certbot", "owner")
             .await
             .unwrap();
         assert_eq!(saved.key_id, "certbot-main");
@@ -171,8 +166,18 @@ mod tests {
         let remaining = store.certificate_api_credentials().await.unwrap();
         assert_eq!(remaining.len(), 1);
         assert_eq!(remaining[0].key_id, "deploy-hook");
-        assert_eq!(store.revoke_all_certificate_api_credentials("owner").await.unwrap(), 1);
-        assert!(store.certificate_api_credentials().await.unwrap().is_empty());
+        assert_eq!(
+            store
+                .revoke_all_certificate_api_credentials("owner")
+                .await
+                .unwrap(),
+            1
+        );
+        assert!(store
+            .certificate_api_credentials()
+            .await
+            .unwrap()
+            .is_empty());
         store.close().await;
     }
 

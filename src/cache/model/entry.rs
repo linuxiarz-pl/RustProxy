@@ -109,7 +109,10 @@ impl Settings {
                 (500..=599).contains(status),
                 "cache.stale_if_error_statuses must contain HTTP 5xx status codes"
             );
-            ensure!(statuses.insert(*status), "duplicate stale-if-error HTTP status");
+            ensure!(
+                statuses.insert(*status),
+                "duplicate stale-if-error HTTP status"
+            );
         }
         ensure!(
             (1..=604_800).contains(&self.proactive_refresh_before_expiry_seconds),
@@ -331,7 +334,6 @@ pub struct ScopeView {
     pub cold_entries: usize,
     pub cold_bytes: u64,
 }
-
 
 #[derive(Default)]
 struct Counters {

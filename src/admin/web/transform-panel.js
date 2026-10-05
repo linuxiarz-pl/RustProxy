@@ -38,12 +38,12 @@
         liveChartLimit = LIVE_CHART_LIMITS.has(parsed) ? parsed : 60;
         for (const key of Object.keys(liveChartSamples)) liveChartSamples[key] = liveChartSamples[key].slice(-liveChartLimit);
         if ($("transform-live-samples")) $("transform-live-samples").value = String(liveChartLimit);
-        if (persist) { try { localStorage.setItem(LIVE_CHART_STORAGE_KEY, String(liveChartLimit)); } catch {} }
+        if (persist) { try { localStorage.setItem(LIVE_CHART_STORAGE_KEY, String(liveChartLimit)); } catch { } }
         redrawLiveChart();
     }
     function initializeLiveChartLimit() {
         let saved = 60;
-        try { saved = Number(localStorage.getItem(LIVE_CHART_STORAGE_KEY) || 60); } catch {}
+        try { saved = Number(localStorage.getItem(LIVE_CHART_STORAGE_KEY) || 60); } catch { }
         setLiveChartLimit(saved, false);
     }
     function renderLiveChart(counters) {

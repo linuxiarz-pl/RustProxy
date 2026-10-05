@@ -111,12 +111,10 @@ impl Default for Settings {
             html: false,
             svg: false,
             json: false,
-            extensions: vec![
-                "js", "mjs", "cjs", "css", "html", "htm", "svg", "json",
-            ]
-            .into_iter()
-            .map(str::to_owned)
-            .collect(),
+            extensions: vec!["js", "mjs", "cjs", "css", "html", "htm", "svg", "json"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
             max_body_bytes: DEFAULT_MAX_BODY_BYTES,
             memory_budget_bytes: DEFAULT_MEMORY_BUDGET_BYTES,
             max_inflight: DEFAULT_MAX_INFLIGHT,
@@ -137,7 +135,10 @@ impl Settings {
             (1..=1024).contains(&self.max_inflight),
             "transform.max_inflight must be 1..1024"
         );
-        ensure!(self.extensions.len() <= 64, "at most 64 transform extensions");
+        ensure!(
+            self.extensions.len() <= 64,
+            "at most 64 transform extensions"
+        );
         let mut seen = std::collections::HashSet::new();
         for extension in &self.extensions {
             ensure!(
@@ -293,7 +294,10 @@ impl Counters {
                 .original_bytes
                 .saturating_sub(applied.transformed_bytes) as u64,
         );
-        *self.by_kind.entry(applied.kind.as_str().into()).or_default() += 1;
+        *self
+            .by_kind
+            .entry(applied.kind.as_str().into())
+            .or_default() += 1;
     }
 
     fn record_skipped(&mut self, skipped: Skipped, elapsed: Duration) {

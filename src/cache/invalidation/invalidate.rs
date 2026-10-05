@@ -56,24 +56,31 @@ impl Cache {
         let started = Instant::now();
         let matcher = normalized_matcher(&request)?;
         if requires_wide_confirmation(&matcher) {
-            ensure!(request.confirm_wide, "wide invalidation requires confirm_wide=true");
+            ensure!(
+                request.confirm_wide,
+                "wide invalidation requires confirm_wide=true"
+            );
         }
         match request.operation {
             InvalidationOperation::Ban => {
                 let ttl = request.ttl_seconds.unwrap_or(DEFAULT_BAN_TTL_SECONDS);
-                ensure!((1..=MAX_BAN_TTL_SECONDS).contains(&ttl), "BAN ttl_seconds must be 1..604800");
+                ensure!(
+                    (1..=MAX_BAN_TTL_SECONDS).contains(&ttl),
+                    "BAN ttl_seconds must be 1..604800"
+                );
                 let now = SystemTime::now();
                 let mut bans = self.bans.lock().unwrap_or_else(|e| e.into_inner());
                 bans.retain(|rule| !rule.expired(now));
                 ensure!(bans.len() < MAX_BAN_RULES, "active BAN rule limit reached");
-                let id = self.ban_sequence.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
+                let id = self
+                    .ban_sequence
+                    .fetch_add(1, Ordering::Relaxed)
+                    .wrapping_add(1);
                 bans.push(BanRule {
                     id,
                     matcher: matcher.clone(),
                     created_at: now,
-                    expires_at: now
-                        .checked_add(Duration::from_secs(ttl))
-                        .unwrap_or(now),
+                    expires_at: now.checked_add(Duration::from_secs(ttl)).unwrap_or(now),
                 });
                 self.counters.bans_created.fetch_add(1, Ordering::Relaxed);
                 Ok(InvalidationResult {

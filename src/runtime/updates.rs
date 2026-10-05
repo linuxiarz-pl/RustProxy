@@ -29,7 +29,8 @@ impl App {
         actor: String,
         source_revision: u64,
     ) -> Result<config::Envelope, ApiError> {
-        self.update_as_action(update, actor, Some(source_revision)).await
+        self.update_as_action(update, actor, Some(source_revision))
+            .await
     }
     async fn update_as_action(
         self: &Arc<Self>,
@@ -155,5 +156,4 @@ impl App {
             )
         })?
     }
-
 }

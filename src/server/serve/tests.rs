@@ -55,13 +55,18 @@ mod h2c_tests {
     ) -> io::Result<(u8, u8, u32, Vec<u8>)> {
         let mut header = [0u8; 9];
         stream.read_exact(&mut header).await?;
-        let length = ((header[0] as usize) << 16) | ((header[1] as usize) << 8) | header[2] as usize;
+        let length =
+            ((header[0] as usize) << 16) | ((header[1] as usize) << 8) | header[2] as usize;
         if length > 64 * 1024 {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "unexpectedly large HTTP/2 test frame"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "unexpectedly large HTTP/2 test frame",
+            ));
         }
         let mut payload = vec![0u8; length];
         stream.read_exact(&mut payload).await?;
-        let stream_id = u32::from_be_bytes([header[5], header[6], header[7], header[8]]) & 0x7fff_ffff;
+        let stream_id =
+            u32::from_be_bytes([header[5], header[6], header[7], header[8]]) & 0x7fff_ffff;
         Ok((header[3], header[4], stream_id, payload))
     }
 
@@ -72,7 +77,11 @@ mod h2c_tests {
     async fn start_direct_h2(
         router: Router,
         settings: Http2Connections,
-    ) -> (tokio::net::TcpStream, CancellationToken, tokio::task::JoinHandle<()>) {
+    ) -> (
+        tokio::net::TcpStream,
+        CancellationToken,
+        tokio::task::JoinHandle<()>,
+    ) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let stop = CancellationToken::new();
@@ -100,7 +109,10 @@ mod h2c_tests {
             .await;
         });
         let mut client = tokio::net::TcpStream::connect(address).await.unwrap();
-        client.write_all(HTTP2_PRIOR_KNOWLEDGE_PREFACE).await.unwrap();
+        client
+            .write_all(HTTP2_PRIOR_KNOWLEDGE_PREFACE)
+            .await
+            .unwrap();
         client
             .write_all(&[0, 0, 0, 0x4, 0, 0, 0, 0, 0])
             .await
@@ -144,7 +156,10 @@ mod h2c_tests {
         assert!(response.starts_with("HTTP/1.1 101"), "{response}");
         assert!(response.to_ascii_lowercase().contains("upgrade: h2c"));
 
-        client.write_all(HTTP2_PRIOR_KNOWLEDGE_PREFACE).await.unwrap();
+        client
+            .write_all(HTTP2_PRIOR_KNOWLEDGE_PREFACE)
+            .await
+            .unwrap();
         // Client connection preface must begin with a non-ACK SETTINGS frame.
         client
             .write_all(&[0, 0, 0, 0x4, 0, 0, 0, 0, 0])
@@ -154,12 +169,10 @@ mod h2c_tests {
         let mut saw_stream_one_headers = false;
         let mut body = Vec::new();
         for _ in 0..16 {
-            let (kind, flags, stream_id, payload) = tokio::time::timeout(
-                Duration::from_secs(2),
-                read_h2_frame(&mut client),
-            )
-            .await
-            .expect("HTTP/2 response frame timeout");
+            let (kind, flags, stream_id, payload) =
+                tokio::time::timeout(Duration::from_secs(2), read_h2_frame(&mut client))
+                    .await
+                    .expect("HTTP/2 response frame timeout");
             if kind == 0x1 && stream_id == 1 {
                 saw_stream_one_headers = true;
             }
@@ -251,7 +264,10 @@ mod h2c_tests {
             .header("http2-settings", "")
             .body(())
             .unwrap();
-        client.write_all(&h2_headers_frame(&upgrade).unwrap()).await.unwrap();
+        client
+            .write_all(&h2_headers_frame(&upgrade).unwrap())
+            .await
+            .unwrap();
 
         let saw_goaway_and_close = tokio::time::timeout(Duration::from_secs(4), async {
             let mut saw_goaway = false;
@@ -259,7 +275,12 @@ mod h2c_tests {
                 match try_read_h2_frame(&mut client).await {
                     Ok((0x7, _, 0, _)) => saw_goaway = true,
                     Ok(_) => {}
-                    Err(error) if matches!(error.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset) => {
+                    Err(error)
+                        if matches!(
+                            error.kind(),
+                            io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset
+                        ) =>
+                    {
                         return saw_goaway;
                     }
                     Err(_) => return saw_goaway,
@@ -268,7 +289,10 @@ mod h2c_tests {
         })
         .await
         .expect("lifetime/drain shutdown exceeded its bound");
-        assert!(saw_goaway_and_close, "lifetime shutdown must send GOAWAY before drain timeout closes TCP");
+        assert!(
+            saw_goaway_and_close,
+            "lifetime shutdown must send GOAWAY before drain timeout closes TCP"
+        );
         server.await.unwrap();
         drop(blocker);
     }
@@ -303,7 +327,10 @@ mod h2c_tests {
             .header("http2-settings", "")
             .body(())
             .unwrap();
-        client.write_all(&h2_headers_frame(&request).unwrap()).await.unwrap();
+        client
+            .write_all(&h2_headers_frame(&request).unwrap())
+            .await
+            .unwrap();
         let release = blocker.clone();
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(1_250)).await;
@@ -318,7 +345,9 @@ mod h2c_tests {
                     Ok((0x7, _, 0, _)) => saw_goaway = true,
                     Ok((kind, flags, 1, _)) if (kind == 0x0 || kind == 0x1) && flags & 0x1 != 0 => {
                         saw_end_stream = true;
-                        if saw_goaway { return (true, true); }
+                        if saw_goaway {
+                            return (true, true);
+                        }
                     }
                     Ok(_) => {}
                     Err(_) => return (saw_goaway, saw_end_stream),
@@ -328,7 +357,10 @@ mod h2c_tests {
         .await
         .expect("active stream did not drain within the configured bound");
         assert!(saw_goaway, "lifetime shutdown must send GOAWAY");
-        assert!(saw_end_stream, "an accepted stream must be allowed to finish during drain");
+        assert!(
+            saw_end_stream,
+            "an accepted stream must be allowed to finish during drain"
+        );
         server.await.unwrap();
     }
 

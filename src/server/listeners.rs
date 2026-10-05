@@ -3,6 +3,7 @@ use anyhow::{Context, Result};
 use axum::{body::Body, Router};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use bytes::{Buf, Bytes, BytesMut};
+use http_body::Body as HttpBody;
 use hyper::{
     body::Incoming,
     server::conn::{http1, http2},
@@ -10,7 +11,6 @@ use hyper::{
     Request, Response,
 };
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
-use http_body::Body as HttpBody;
 use std::{
     convert::Infallible,
     io,
@@ -32,7 +32,6 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
 
-
 const HTTP2_PRIOR_KNOWLEDGE_PREFACE: &[u8; 24] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
 const H2_FRAME_HEADER_LEN: usize = 9;
 
@@ -45,7 +44,10 @@ fn header_has_token(headers: &http::HeaderMap, name: &str, token: &str) -> bool 
         .any(|value| value.trim().eq_ignore_ascii_case(token))
 }
 
-fn single_header<'a>(headers: &'a http::HeaderMap, name: &str) -> std::result::Result<&'a str, &'static str> {
+fn single_header<'a>(
+    headers: &'a http::HeaderMap,
+    name: &str,
+) -> std::result::Result<&'a str, &'static str> {
     let mut values = headers.get_all(name).iter();
     let value = values.next().ok_or("missing required h2c header")?;
     if values.next().is_some() {
@@ -97,9 +99,15 @@ fn h2_headers_frame<B>(request: &Request<B>) -> std::result::Result<Bytes, &'sta
     if request.version() != http::Version::HTTP_11 {
         return Err("h2c upgrade requires HTTP/1.1");
     }
-    if !header_has_token(request.headers(), http::header::CONNECTION.as_str(), "upgrade")
-        || !header_has_token(request.headers(), http::header::CONNECTION.as_str(), "http2-settings")
-    {
+    if !header_has_token(
+        request.headers(),
+        http::header::CONNECTION.as_str(),
+        "upgrade",
+    ) || !header_has_token(
+        request.headers(),
+        http::header::CONNECTION.as_str(),
+        "http2-settings",
+    ) {
         return Err("Connection must nominate Upgrade and HTTP2-Settings");
     }
     if !single_header(request.headers(), http::header::UPGRADE.as_str())?
@@ -114,10 +122,19 @@ fn h2_headers_frame<B>(request: &Request<B>) -> std::result::Result<Bytes, &'sta
     if settings.len() > 36 || settings.len() % 6 != 0 {
         return Err("invalid HTTP2-Settings payload");
     }
-    if request.headers().contains_key(http::header::TRANSFER_ENCODING) {
+    if request
+        .headers()
+        .contains_key(http::header::TRANSFER_ENCODING)
+    {
         return Err("h2c upgrade request body is not supported");
     }
-    if request.headers().get_all(http::header::CONTENT_LENGTH).iter().count() > 1 {
+    if request
+        .headers()
+        .get_all(http::header::CONTENT_LENGTH)
+        .iter()
+        .count()
+        > 1
+    {
         return Err("duplicate Content-Length on h2c upgrade");
     }
     if request
@@ -132,7 +149,12 @@ fn h2_headers_frame<B>(request: &Request<B>) -> std::result::Result<Bytes, &'sta
         .uri()
         .authority()
         .map(|value| value.as_str())
-        .or_else(|| request.headers().get(http::header::HOST).and_then(|value| value.to_str().ok()))
+        .or_else(|| {
+            request
+                .headers()
+                .get(http::header::HOST)
+                .and_then(|value| value.to_str().ok())
+        })
         .ok_or("h2c upgrade requires Host/:authority")?;
     let path = request
         .uri()
@@ -167,7 +189,9 @@ fn h2_headers_frame<B>(request: &Request<B>) -> std::result::Result<Bytes, &'sta
         if name == "te" && !value.as_bytes().eq_ignore_ascii_case(b"trailers") {
             continue;
         }
-        let value = value.to_str().map_err(|_| "non-text header in h2c bootstrap")?;
+        let value = value
+            .to_str()
+            .map_err(|_| "non-text header in h2c bootstrap")?;
         hpack_literal(&mut block, name, value);
     }
     if block.len() > 32_768 {
@@ -215,15 +239,21 @@ impl<I> H2cUpgradeIo<I> {
     }
 
     fn try_finish_bootstrap(&mut self) -> io::Result<()> {
-        if self.bootstrap_done || self.bootstrap.len() < HTTP2_PRIOR_KNOWLEDGE_PREFACE.len() + H2_FRAME_HEADER_LEN {
+        if self.bootstrap_done
+            || self.bootstrap.len() < HTTP2_PRIOR_KNOWLEDGE_PREFACE.len() + H2_FRAME_HEADER_LEN
+        {
             return Ok(());
         }
         if &self.bootstrap[..HTTP2_PRIOR_KNOWLEDGE_PREFACE.len()] != HTTP2_PRIOR_KNOWLEDGE_PREFACE {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid HTTP/2 client preface after h2c upgrade"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid HTTP/2 client preface after h2c upgrade",
+            ));
         }
         let offset = HTTP2_PRIOR_KNOWLEDGE_PREFACE.len();
         let header = &self.bootstrap[offset..offset + H2_FRAME_HEADER_LEN];
-        let length = ((header[0] as usize) << 16) | ((header[1] as usize) << 8) | header[2] as usize;
+        let length =
+            ((header[0] as usize) << 16) | ((header[1] as usize) << 8) | header[2] as usize;
         if length > 16_384
             || header[3] != 0x4
             || header[4] != 0
@@ -232,7 +262,10 @@ impl<I> H2cUpgradeIo<I> {
             || header[7] != 0
             || header[8] != 0
         {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "h2c client preface must begin with a non-ACK SETTINGS frame"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "h2c client preface must begin with a non-ACK SETTINGS frame",
+            ));
         }
         let end = offset + H2_FRAME_HEADER_LEN + length;
         if self.bootstrap.len() < end {
@@ -296,7 +329,11 @@ impl<I: AsyncRead + Unpin> AsyncRead for H2cUpgradeIo<I> {
 }
 
 impl<I: AsyncWrite + Unpin> AsyncWrite for H2cUpgradeIo<I> {
-    fn poll_write(mut self: Pin<&mut Self>, cx: &mut TaskContext<'_>, buf: &[u8]) -> Poll<io::Result<usize>> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut TaskContext<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
         Pin::new(&mut self.inner).poll_write(cx, buf)
     }
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut TaskContext<'_>) -> Poll<io::Result<()>> {

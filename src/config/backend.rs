@@ -140,7 +140,6 @@ pub fn compile_reusing(
     compile_with_active(config, revision, policy, defaults, previous, &[])
 }
 
-
 type LocalHostBuild = (
     HashMap<String, Vec<Arc<crate::redirect::CompiledHost>>>,
     HashMap<String, Vec<Arc<crate::not_found::CompiledHost>>>,
@@ -148,64 +147,64 @@ type LocalHostBuild = (
 );
 
 fn compile_local_hosts(config: &Config) -> Result<LocalHostBuild> {
-let mut redirects: HashMap<String, Vec<Arc<crate::redirect::CompiledHost>>> = HashMap::new();
-let mut not_found_hosts: HashMap<String, Vec<Arc<crate::not_found::CompiledHost>>> =
-    HashMap::new();
-let mut claimed_hosts: HashMap<String, Vec<crate::vhost::Listener>> = HashMap::new();
-for redirect in &config.redirects {
-    let bindings = redirect.frontend.resolved(&config.listeners)?;
-    // Disabled redirect hosts reserve their names as vhosts do, preventing
-    // an overlapping fallback from unexpectedly taking traffic.
-    for name in &redirect.frontend.hosts {
-        let claimed = claimed_hosts.entry(name.clone()).or_default();
-        for a in claimed.iter() {
-            for b in &bindings {
-                ensure!(
-                    !crate::vhost::socket_overlap(a.address, b.address),
-                    "overlapping frontend bindings for hostname {}",
-                    name
-                );
-            }
-        }
-        claimed.extend(bindings.iter().copied());
-    }
-    if redirect.enabled {
-        let compiled = Arc::new(crate::redirect::compile(redirect, &config.listeners)?);
+    let mut redirects: HashMap<String, Vec<Arc<crate::redirect::CompiledHost>>> = HashMap::new();
+    let mut not_found_hosts: HashMap<String, Vec<Arc<crate::not_found::CompiledHost>>> =
+        HashMap::new();
+    let mut claimed_hosts: HashMap<String, Vec<crate::vhost::Listener>> = HashMap::new();
+    for redirect in &config.redirects {
+        let bindings = redirect.frontend.resolved(&config.listeners)?;
+        // Disabled redirect hosts reserve their names as vhosts do, preventing
+        // an overlapping fallback from unexpectedly taking traffic.
         for name in &redirect.frontend.hosts {
-            redirects
-                .entry(name.clone())
-                .or_default()
-                .push(compiled.clone());
+            let claimed = claimed_hosts.entry(name.clone()).or_default();
+            for a in claimed.iter() {
+                for b in &bindings {
+                    ensure!(
+                        !crate::vhost::socket_overlap(a.address, b.address),
+                        "overlapping frontend bindings for hostname {}",
+                        name
+                    );
+                }
+            }
+            claimed.extend(bindings.iter().copied());
         }
-    }
-}
-for host in &config.not_found_hosts {
-    let bindings = host.frontend.resolved(&config.listeners)?;
-    // Disabled local-response hosts reserve names too, avoiding accidental
-    // exposure through a broader wildcard vhost.
-    for name in &host.frontend.hosts {
-        let claimed = claimed_hosts.entry(name.clone()).or_default();
-        for a in claimed.iter() {
-            for b in &bindings {
-                ensure!(
-                    !crate::vhost::socket_overlap(a.address, b.address),
-                    "overlapping frontend bindings for hostname {}",
-                    name
-                );
+        if redirect.enabled {
+            let compiled = Arc::new(crate::redirect::compile(redirect, &config.listeners)?);
+            for name in &redirect.frontend.hosts {
+                redirects
+                    .entry(name.clone())
+                    .or_default()
+                    .push(compiled.clone());
             }
         }
-        claimed.extend(bindings.iter().copied());
     }
-    if host.enabled {
-        let compiled = Arc::new(crate::not_found::compile(host, &config.listeners)?);
+    for host in &config.not_found_hosts {
+        let bindings = host.frontend.resolved(&config.listeners)?;
+        // Disabled local-response hosts reserve names too, avoiding accidental
+        // exposure through a broader wildcard vhost.
         for name in &host.frontend.hosts {
-            not_found_hosts
-                .entry(name.clone())
-                .or_default()
-                .push(compiled.clone());
+            let claimed = claimed_hosts.entry(name.clone()).or_default();
+            for a in claimed.iter() {
+                for b in &bindings {
+                    ensure!(
+                        !crate::vhost::socket_overlap(a.address, b.address),
+                        "overlapping frontend bindings for hostname {}",
+                        name
+                    );
+                }
+            }
+            claimed.extend(bindings.iter().copied());
+        }
+        if host.enabled {
+            let compiled = Arc::new(crate::not_found::compile(host, &config.listeners)?);
+            for name in &host.frontend.hosts {
+                not_found_hosts
+                    .entry(name.clone())
+                    .or_default()
+                    .push(compiled.clone());
+            }
         }
     }
-}
     Ok((redirects, not_found_hosts, claimed_hosts))
 }
 

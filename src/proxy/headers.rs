@@ -54,7 +54,9 @@ pub fn strip_admin_cookie(headers: &mut HeaderMap) -> Vec<String> {
         .flat_map(|h| h.split(';'))
     {
         let part = part.trim();
-        let Some((name, _)) = part.split_once('=') else { continue; };
+        let Some((name, _)) = part.split_once('=') else {
+            continue;
+        };
         if name == crate::auth::COOKIE_NAME {
             admin.push(part.to_owned());
         } else {

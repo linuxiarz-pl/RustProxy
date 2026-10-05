@@ -191,8 +191,9 @@ fn is_loopback_interface(name: &str) -> bool {
     if name == "lo" {
         return true;
     }
-    name.strip_prefix("lo")
-        .is_some_and(|suffix| !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit()))
+    name.strip_prefix("lo").is_some_and(|suffix| {
+        !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
+    })
 }
 
 fn normalize_network_interfaces<I>(interfaces: I) -> Vec<NetworkInterfaceView>
@@ -290,9 +291,12 @@ fn merge_network_interfaces(
     // Both libraries expose cumulative byte counters. Merge by interface name
     // and keep the larger counter so a partial/zero reading from one backend
     // cannot hide a usable reading from the other.
-    normalize_network_interfaces(primary.into_iter().chain(secondary).map(|item| {
-        (item.name, item.rx_bytes, item.tx_bytes)
-    }))
+    normalize_network_interfaces(
+        primary
+            .into_iter()
+            .chain(secondary)
+            .map(|item| (item.name, item.rx_bytes, item.tx_bytes)),
+    )
 }
 
 fn collect_network(view: &mut View) {
@@ -301,10 +305,8 @@ fn collect_network(view: &mut View) {
     // sysinfo has no native network backend. Combining both inventories also
     // avoids dropping an interface when either backend is only partially
     // available. No shell commands or per-platform network parser are used.
-    let interfaces = merge_network_interfaces(
-        collect_network_sysinfo(),
-        collect_network_systemstat(),
-    );
+    let interfaces =
+        merge_network_interfaces(collect_network_sysinfo(), collect_network_systemstat());
     if interfaces.is_empty() {
         return;
     }
@@ -340,7 +342,9 @@ fn collect_process(view: &mut View, counters: &mut Counters) {
     view.process_virtual_memory_bytes = metrics.virtual_memory_bytes;
     view.process_virtual_memory_max_bytes = metrics.virtual_memory_max_bytes;
     view.process_start_time_seconds = metrics.start_time_seconds;
-    view.open_fds = metrics.open_fds.and_then(|value| usize::try_from(value).ok());
+    view.open_fds = metrics
+        .open_fds
+        .and_then(|value| usize::try_from(value).ok());
     view.max_fds = metrics.max_fds;
     view.process_threads = metrics.threads;
 }
@@ -393,12 +397,17 @@ pub(crate) fn sample(previous: Option<(View, Counters)>) -> (View, Counters) {
 
     view.sampled_at_ms = now_ms();
     if let Some((previous_view, previous_counters)) = previous {
-        let seconds = view.sampled_at_ms.saturating_sub(previous_view.sampled_at_ms) as f64 / 1000.0;
+        let seconds = view
+            .sampled_at_ms
+            .saturating_sub(previous_view.sampled_at_ms) as f64
+            / 1000.0;
         if seconds > 0.0 {
             view.process_cpu_percent = counters
                 .process_cpu_seconds
                 .zip(previous_counters.process_cpu_seconds)
-                .and_then(|(current, old)| (current >= old).then_some((current - old) * 100.0 / seconds));
+                .and_then(|(current, old)| {
+                    (current >= old).then_some((current - old) * 100.0 / seconds)
+                });
         }
         calculate_rates(&mut view, &previous_view);
     }

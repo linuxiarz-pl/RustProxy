@@ -1,3 +1,11 @@
+rustproxy (0.25.5) stable; urgency=medium
+
+  * Align Revision History modal styling with the shared square-corner dashboard dialogs.
+  * Use trusted Cloudflare CF-IPCountry for country analytics when Cloudflare client-IP mode is active, with GeoIP fallback.
+  * Expand Prometheus and Grafana with bounded Traffic analytics, Web Server traffic/source visibility and safe User-Agent family metrics.
+
+ -- RustProxy Maintainers <noreply@example.invalid>  Mon, 05 Oct 2026 08:23:00 +0200
+
 rustproxy (0.25.4) stable; urgency=medium
 
   * Add vhost/location HTTP method policy and location-level ACL/country controls.

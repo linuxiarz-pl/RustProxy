@@ -93,8 +93,14 @@ async fn http2_connection<I>(
     };
     match tokio::time::timeout(drain, &mut conn).await {
         Ok(Ok(())) => tracing::debug!(?cause, "HTTP/2 graceful shutdown drained"),
-        Ok(Err(error)) => tracing::debug!(?cause, %error, "HTTP/2 graceful shutdown ended with protocol error"),
-        Err(_) => tracing::debug!(?cause, drain_seconds = drain.as_secs_f64(), "HTTP/2 drain timeout reached; closing transport"),
+        Ok(Err(error)) => {
+            tracing::debug!(?cause, %error, "HTTP/2 graceful shutdown ended with protocol error")
+        }
+        Err(_) => tracing::debug!(
+            ?cause,
+            drain_seconds = drain.as_secs_f64(),
+            "HTTP/2 drain timeout reached; closing transport"
+        ),
     }
 }
 

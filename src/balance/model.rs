@@ -241,10 +241,16 @@ impl Settings {
             let _: HeaderValue = host.parse()?;
         }
         if let Some(fall) = self.passive_health.fall {
-            ensure!((1..=20).contains(&fall), "passive health fall must be 1..20");
+            ensure!(
+                (1..=20).contains(&fall),
+                "passive health fall must be 1..20"
+            );
         }
         if let Some(rise) = self.passive_health.rise {
-            ensure!((1..=20).contains(&rise), "passive health rise must be 1..20");
+            ensure!(
+                (1..=20).contains(&rise),
+                "passive health rise must be 1..20"
+            );
         }
         ensure!(
             (1..=3600).contains(&k.idle_timeout_seconds)
@@ -252,7 +258,10 @@ impl Settings {
                 && (1..=64).contains(&k.max_idle_per_host),
             "invalid keepalive limits"
         );
-        ensure!(self.retry.max_retries <= 3, "retry max_retries must be 0..3");
+        ensure!(
+            self.retry.max_retries <= 3,
+            "retry max_retries must be 0..3"
+        );
         ensure!(
             self.retry.retry_statuses.len() <= 8
                 && self

@@ -155,6 +155,9 @@ mod tests {
         }
         assert_eq!(logs.recent_limit(LIVE_WINDOW).len(), LIVE_WINDOW);
         assert_eq!(logs.recent().len(), LIVE_WINDOW + 80);
-        assert_eq!(logs.recent_limit(HISTORY_CAPACITY + 1).len(), LIVE_WINDOW + 80);
+        assert_eq!(
+            logs.recent_limit(HISTORY_CAPACITY + 1).len(),
+            LIVE_WINDOW + 80
+        );
     }
 }

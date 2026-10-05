@@ -107,9 +107,13 @@ async fn run(
     let initialize = directory.clone();
     tokio::task::spawn_blocking(move || rust_proxy::tls::initialize_default(&initialize)).await??;
     rust_proxy::secret_store::initialize(&data_dir)?;
-    let migrated = rust_proxy::secret_store::migrate_acme_credentials(&store, &data_dir, &directory).await?;
+    let migrated =
+        rust_proxy::secret_store::migrate_acme_credentials(&store, &data_dir, &directory).await?;
     if migrated > 0 {
-        tracing::info!(migrated, "legacy ACME credentials migrated to encrypted Secret Store");
+        tracing::info!(
+            migrated,
+            "legacy ACME credentials migrated to encrypted Secret Store"
+        );
     }
     let cert_dir = Some(directory.clone());
     let policy = ValidationPolicy {

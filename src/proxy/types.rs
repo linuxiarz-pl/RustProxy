@@ -27,9 +27,13 @@ struct LocalGeneratedResponse;
 #[derive(Clone)]
 struct StaticSourceResponse;
 #[derive(Clone, Copy)]
-struct RedirectResponse { http3_enabled: bool }
+struct RedirectResponse {
+    http3_enabled: bool,
+}
 #[derive(Clone, Copy)]
-struct LocalHostResponse { http3_enabled: bool }
+struct LocalHostResponse {
+    http3_enabled: bool,
+}
 #[derive(Clone, Copy)]
 struct OriginTiming(Duration);
 #[derive(Clone)]
@@ -82,7 +86,9 @@ fn format_error_chain(error: &(dyn std::error::Error + 'static)) -> String {
     parts.join(" -> ")
 }
 
-fn classify_stale_error(error: &(dyn std::error::Error + 'static)) -> crate::cache::StaleErrorClass {
+fn classify_stale_error(
+    error: &(dyn std::error::Error + 'static),
+) -> crate::cache::StaleErrorClass {
     let mut current = Some(error);
     let mut text = String::new();
     for _ in 0..12 {
@@ -117,7 +123,10 @@ fn classify_stale_error(error: &(dyn std::error::Error + 'static)) -> crate::cac
     }
 }
 
-fn upstream_error_class(error: &(dyn std::error::Error + 'static), connect_failure: bool) -> &'static str {
+fn upstream_error_class(
+    error: &(dyn std::error::Error + 'static),
+    connect_failure: bool,
+) -> &'static str {
     match classify_stale_error(error) {
         crate::cache::StaleErrorClass::Dns => "dns",
         crate::cache::StaleErrorClass::Tls => "tls",
@@ -219,7 +228,6 @@ where
     detail
 }
 
-
 #[derive(Clone)]
 struct CacheRefreshContext {
     state: Arc<App>,
@@ -273,21 +281,17 @@ async fn refresh_cache_once(
     *refresh.version_mut() = Version::HTTP_11;
     *refresh.headers_mut() = refresh_headers;
     let started = Instant::now();
-    let Ok(Ok(origin)) = tokio::time::timeout(
-        context.timeout,
-        context.backend.client.request(refresh),
-    )
-    .await
+    let Ok(Ok(origin)) =
+        tokio::time::timeout(context.timeout, context.backend.client.request(refresh)).await
     else {
         return false;
     };
     let origin_validation_headers = origin.headers().clone();
-    let Some(route) = context.snapshot.select_on(
-        &context.host,
-        &context.path,
-        context.local,
-        context.tls,
-    ) else {
+    let Some(route) =
+        context
+            .snapshot
+            .select_on(&context.host, &context.path, context.local, context.tls)
+    else {
         return false;
     };
     if origin.status() == StatusCode::NOT_MODIFIED {

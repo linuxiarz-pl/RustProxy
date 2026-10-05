@@ -17,14 +17,16 @@ fn default_cache_scheme() -> String {
 fn cache_tags(headers: &HeaderMap) -> Vec<String> {
     let mut tags = Vec::new();
     for value in headers.get_all("cache-tag") {
-        let Ok(value) = value.to_str() else { continue; };
+        let Ok(value) = value.to_str() else {
+            continue;
+        };
         for raw in value.split(|c: char| c == ',' || c.is_ascii_whitespace()) {
             let tag = raw.trim();
             if tag.is_empty()
                 || tag.len() > 128
-                || !tag
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':' | b'/'))
+                || !tag.bytes().all(|b| {
+                    b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b':' | b'/')
+                })
             {
                 continue;
             }
@@ -180,10 +182,7 @@ fn cache_state(
     requires_revalidation: bool,
     request_headers: &HeaderMap,
 ) -> CacheState {
-    if age < ttl
-        && !requires_revalidation
-        && request_freshness_allows(age, ttl, request_headers)
-    {
+    if age < ttl && !requires_revalidation && request_freshness_allows(age, ttl, request_headers) {
         return CacheState::Fresh;
     }
     match stale_mode(

@@ -7,6 +7,7 @@
     },
     "translations": {
         "overview": "Overview",
+        "mainMenu": "Menu",
         "routing": "Legacy routes",
         "configuration": "Configuration",
         "manualConfig": "Manual config",
@@ -813,7 +814,7 @@
         "locationPoolEligible": "Include in the default load-balancing pool",
         "locationId": "Location ID",
         "vhIpAccess": "Vhost IP access list",
-        "apiDocs": "Docs",
+        "apiDocs": "Documentation",
         "auth.invalid_request": "Invalid request. Check the supplied fields.",
         "locationProxyHeaders": "Proxy request headers (to backend)",
         "locationResponseHeaders": "Response headers (to client)",
@@ -1946,6 +1947,13 @@
         "configHistoryFailed": "Could not load revision history.",
         "configHistoryRestoreAction": "Restore revision",
         "configHistoryRestoreConfirm": "Restore revision {revision}? It will be validated and saved as a new revision after current revision {current}. The existing history will be preserved.",
-        "configHistoryRestored": "Revision {revision} restored as new revision {new_revision}."
+        "configHistoryRestored": "Revision {revision} restored as new revision {new_revision}.",
+        "about": "About",
+        "aboutTitle": "About RustProxy",
+        "aboutAuthor": "Author",
+        "aboutLicense": "License",
+        "aboutLicenseValue": "Open Source",
+        "aboutOpenSourceText": "RustProxy is an open-source project. Its source code is publicly available for inspection, development and community contribution.",
+        "aboutRepository": "Source repository"
     }
 }

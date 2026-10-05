@@ -25,6 +25,17 @@ if !snapshot.host_allowed(&host, context.client_ip)
         "RustProxy: denied by access policy\n",
     );
 }
+if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
+    *exchange.route.lock().unwrap_or_else(|e| e.into_inner()) = Some(route.id.clone());
+    *exchange.source.lock().unwrap_or_else(|e| e.into_inner()) = if route.response.is_some() {
+        "local_response"
+    } else {
+        match &route.source {
+            crate::config::CompiledSource::WebServer(_) => "web_server",
+            crate::config::CompiledSource::ReverseProxy => "reverse_proxy",
+        }
+    };
+}
 // Local location responses intentionally still pass host/profile/location ACLs
 // and the outer response-header/security pipeline, but never select/open an upstream.
 if let Some(spec) = &route.response {

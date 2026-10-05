@@ -42,10 +42,8 @@ fn schedule_proactive_refresh(
                 delay = 5;
                 continue;
             };
-            let Some(revalidation_guard) = context
-                .state
-                .cache
-                .begin_background_revalidation(&cached)
+            let Some(revalidation_guard) =
+                context.state.cache.begin_background_revalidation(&cached)
             else {
                 drop(inflight_guard);
                 delay = 1;
@@ -120,10 +118,7 @@ fn error(status: StatusCode, message: &'static str) -> Response {
     response
 }
 
-fn method_policy_denial(
-    policy: &crate::vhost::MethodPolicy,
-    method: &Method,
-) -> Option<Response> {
+fn method_policy_denial(policy: &crate::vhost::MethodPolicy, method: &Method) -> Option<Response> {
     if policy.allows(method) {
         return None;
     }
@@ -142,7 +137,11 @@ fn local_location_response(spec: &crate::vhost::LocationResponse, method: &Metho
     let body_allowed = !matches!(status.as_u16(), 100..=199 | 204 | 304) && *method != Method::HEAD;
     let mut response = Response::builder()
         .status(status)
-        .body(if body_allowed { Body::from(spec.body.clone()) } else { Body::empty() })
+        .body(if body_allowed {
+            Body::from(spec.body.clone())
+        } else {
+            Body::empty()
+        })
         .unwrap_or_else(|_| (StatusCode::INTERNAL_SERVER_ERROR, Body::empty()).into_response());
     if let Ok(value) = HeaderValue::from_str(&spec.content_type) {
         response.headers_mut().insert("content-type", value);
@@ -191,8 +190,7 @@ fn admin_session_passthrough(
     tls: bool,
     backend: &crate::config::CompiledBackend,
 ) -> bool {
-    tls
-        && backend.accept_local_listener_risk
+    tls && backend.accept_local_listener_risk
         && backend.targets_admin_listener
         && snapshot
             .envelope

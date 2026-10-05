@@ -502,7 +502,7 @@ or changed/restart-pending settings return 404; denied peers 403; invalid tokens
 401; non-GET 405; exhausted scrape capacity 429. No administrative actions are
 available there. Admin `/api/metrics` and `/metrics` remain session-protected
 previews on the admin listener, even when the dedicated endpoint is disabled.
-See PROMETHEUS.md for the full settings and metric contract. Docker discovery is an independent collector group (`include_docker_vhosts`) and exports only dedicated `rust_proxy_docker_vhost_*` / `rust_proxy_docker_backend_*` families; ordinary vhost/backend families exclude dynamic Docker routes.
+See PROMETHEUS.md for the full settings and metric contract. Traffic analytics is an independent collector group (`include_traffic`) that exports bounded country, fixed User-Agent/method/source, status/cache and configured-route aggregates without raw IP/path/full-UA labels. Docker discovery is an independent collector group (`include_docker_vhosts`) and exports only dedicated `rust_proxy_docker_vhost_*` / `rust_proxy_docker_backend_*` families; ordinary vhost/backend families exclude dynamic Docker routes.
 
 ## 0.7 renewal and host access
 

@@ -33,7 +33,10 @@ impl Cache {
         for item in read_dir.flatten() {
             let path = item.path();
             if path.is_file() {
-                let extension = path.extension().and_then(|v| v.to_str()).unwrap_or_default();
+                let extension = path
+                    .extension()
+                    .and_then(|v| v.to_str())
+                    .unwrap_or_default();
                 if matches!(extension, "json" | "body" | "tmp") {
                     let _ = std::fs::remove_file(path);
                 }
@@ -142,12 +145,24 @@ impl Cache {
                     revision,
                     scope: file.scope,
                     scheme: file.scheme,
-                    authority: if file.authority.is_empty() { file.domain.clone() } else { file.authority },
+                    authority: if file.authority.is_empty() {
+                        file.domain.clone()
+                    } else {
+                        file.authority
+                    },
                     domain: file.domain,
                     path: file.path.clone(),
-                    target: if file.target.is_empty() { file.path } else { file.target },
+                    target: if file.target.is_empty() {
+                        file.path
+                    } else {
+                        file.target
+                    },
                     tags: file.tags,
-                    created_at: if file.created_at_ms == 0 { stored_at } else { system_time_ms(file.created_at_ms) },
+                    created_at: if file.created_at_ms == 0 {
+                        stored_at
+                    } else {
+                        system_time_ms(file.created_at_ms)
+                    },
                     headers,
                     body_path,
                     meta_path: path,

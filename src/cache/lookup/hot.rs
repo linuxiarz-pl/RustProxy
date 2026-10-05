@@ -13,12 +13,7 @@ impl Cache {
                 .copied()
                 .unwrap_or(0)
                 != ticket.scope_generation
-            || store
-                .key_generations
-                .get(&ticket.key)
-                .copied()
-                .unwrap_or(0)
-                != ticket.key_generation
+            || store.key_generations.get(&ticket.key).copied().unwrap_or(0) != ticket.key_generation
         {
             return None;
         }

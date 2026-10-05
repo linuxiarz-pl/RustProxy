@@ -113,7 +113,11 @@ async fn tls_command(dir: PathBuf, addr: SocketAddr, action: TlsCommand) -> Resu
     if matches!(&action, TlsCommand::Reload) {
         auth::prepare_directory(&dir)?;
         let path = dir.join("config.sqlite3");
-        ensure!(path.is_file(), "database does not exist at {}; start rust-proxy serve first", path.display());
+        ensure!(
+            path.is_file(),
+            "database does not exist at {}; start rust-proxy serve first",
+            path.display()
+        );
         auth::prepare_database(&path)?;
         let store = Store::open(&path, &Config::default()).await?;
         let admin = LocalAdminClient::connect(&dir, addr).await?;
@@ -150,7 +154,11 @@ async fn tls_command(dir: PathBuf, addr: SocketAddr, action: TlsCommand) -> Resu
 
         auth::prepare_directory(&dir)?;
         let database = dir.join("config.sqlite3");
-        ensure!(database.is_file(), "database does not exist at {}; start rust-proxy serve first", database.display());
+        ensure!(
+            database.is_file(),
+            "database does not exist at {}; start rust-proxy serve first",
+            database.display()
+        );
         auth::prepare_database(&database)?;
         let store = Store::open(&database, &Config::default()).await?;
         let admin = LocalAdminClient::connect(&dir, addr).await?;

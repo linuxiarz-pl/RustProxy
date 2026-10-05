@@ -196,7 +196,10 @@ impl Cache {
             skip_compression: parts.extensions.get::<crate::compression::Skip>().is_some(),
             origin_etag,
             origin_last_modified,
-            transformed: parts.extensions.get::<crate::transform::Applied>().is_some(),
+            transformed: parts
+                .extensions
+                .get::<crate::transform::Applied>()
+                .is_some(),
             _permit: permit,
             _fill_leader: fill_leader,
         };

@@ -101,7 +101,9 @@ impl Cache {
         let key = key_hex(&draft.key);
         let body_name = format!("{key}.body");
         let (body_path, meta_path, body_tmp, meta_tmp) = cold_paths(&draft.root, &draft.key);
-        let Some(shard) = body_path.parent() else { return; };
+        let Some(shard) = body_path.parent() else {
+            return;
+        };
         if tokio::fs::create_dir_all(shard).await.is_err() {
             self.counters.cold_errors.fetch_add(1, Ordering::Relaxed);
             return;
@@ -125,7 +127,13 @@ impl Cache {
             path: draft.entry.path.clone(),
             target: draft.entry.target.clone(),
             tags: draft.entry.tags.clone(),
-            created_at_ms: draft.entry.created_at.duration_since(UNIX_EPOCH).unwrap_or_default().as_millis().min(u64::MAX as u128) as u64,
+            created_at_ms: draft
+                .entry
+                .created_at
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis()
+                .min(u64::MAX as u128) as u64,
             headers,
             body_file: body_name,
             body_bytes: draft.entry.body.len(),
@@ -138,8 +146,18 @@ impl Cache {
             stale_if_error: draft.entry.stale_if_error,
             must_revalidate: draft.entry.must_revalidate,
             proxy_revalidate: draft.entry.proxy_revalidate,
-            origin_etag: draft.entry.origin_etag.as_ref().and_then(|v| v.to_str().ok()).map(str::to_owned),
-            origin_last_modified: draft.entry.origin_last_modified.as_ref().and_then(|v| v.to_str().ok()).map(str::to_owned),
+            origin_etag: draft
+                .entry
+                .origin_etag
+                .as_ref()
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned),
+            origin_last_modified: draft
+                .entry
+                .origin_last_modified
+                .as_ref()
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned),
             last_access_ms: now_ms(),
             hits: draft.entry.hits,
             transformed: draft.entry.transformed,

@@ -1,5 +1,17 @@
 # RustProxy roadmap
 
+## 0.25.5 - Traffic country consistency and Revision History styling
+
+Current direction: 0.25.4 -> 0.25.5
+
+- [x] Use trusted `CF-IPCountry` when verified Cloudflare client-IP mode is active, with local GeoIP fallback for missing/invalid country headers.
+- [x] Keep country analytics, retained country logging and country policy evaluation on the same verified country source.
+- [x] Align the Revision History dialog with the shared square-corner modal styling and remove duplicated history-only dialog CSS.
+- [x] Add Cloudflare-country trust regression coverage and release/source-contract checks.
+- [x] Extend Prometheus with a live Traffic analytics collector, fixed-cardinality User-Agent/method/source families, country/top-route views and built-in Web Server inventory/source metrics.
+- [x] Extend the bundled Grafana dashboard with a Traffic vhost filter, Web Server request rate, countries, User-Agent families, serving sources, methods, status classes, cache outcomes, capture-state gauges and configured routes.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on a Rust release host.
+
 ## 0.25.4 - Configuration history restore
 
 Current direction: 0.25.3 -> 0.25.4

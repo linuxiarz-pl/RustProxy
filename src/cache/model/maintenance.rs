@@ -248,9 +248,11 @@ impl Revalidation {
             }
         }
         if let Some(Some(value)) = control.get("min-fresh") {
-            if value.parse::<u64>().ok().is_some_and(|required| {
-                self.ttl.saturating_sub(self.age) < required
-            }) {
+            if value
+                .parse::<u64>()
+                .ok()
+                .is_some_and(|required| self.ttl.saturating_sub(self.age) < required)
+            {
                 return Some("request_min_fresh");
             }
         }

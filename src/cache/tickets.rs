@@ -86,12 +86,7 @@ impl Cache {
                 .copied()
                 .unwrap_or(0)
                 != ticket.scope_generation
-            || store
-                .key_generations
-                .get(&ticket.key)
-                .copied()
-                .unwrap_or(0)
-                != ticket.key_generation
+            || store.key_generations.get(&ticket.key).copied().unwrap_or(0) != ticket.key_generation
         {
             return None;
         }
@@ -258,10 +253,7 @@ impl Cache {
         }
         let hits = cached.hits.saturating_add(1);
         let mut headers = cached.headers.clone();
-        headers.insert(
-            "age",
-            HeaderValue::from_str(&cached.age.to_string()).ok()?,
-        );
+        headers.insert("age", HeaderValue::from_str(&cached.age.to_string()).ok()?);
         headers.append(
             "warning",
             HeaderValue::from_static("110 RustProxy \"Response is stale\""),
@@ -331,12 +323,7 @@ impl Cache {
                 .copied()
                 .unwrap_or(0)
                 == ticket.scope_generation
-            && store
-                .key_generations
-                .get(&ticket.key)
-                .copied()
-                .unwrap_or(0)
-                == ticket.key_generation
+            && store.key_generations.get(&ticket.key).copied().unwrap_or(0) == ticket.key_generation
     }
     fn discard_storage_key(&self, key: &Key) {
         self.store

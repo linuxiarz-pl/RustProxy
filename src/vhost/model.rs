@@ -243,7 +243,7 @@ pub struct Vhost {
     /// Per-vhost QUIC opt-out. Shared UDP listeners may remain active for other vhosts.
     #[serde(default = "yes")]
     pub http3_enabled: bool,
-    /// Trust CF-Connecting-IP only when the immediate peer is a Cloudflare edge address.
+    /// Trust Cloudflare client IP/country headers only when the immediate peer is a Cloudflare edge address.
     #[serde(default)]
     pub cloudflare_client_ip: bool,
     /// Emit proxy-owned Server-Timing diagnostics for this vhost.

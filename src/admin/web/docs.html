@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,10 +11,12 @@
     <script defer src="/docs/swagger-ui-bundle.js"></script>
     <script defer src="/docs/init.js"></script>
 </head>
+
 <body>
     <header class="docs-bar"><a class="docs-name" href="/">RustProxy</a>
         <h1 data-i18n="docsTitle">Documentation</h1>
-        <a href="/" data-i18n="docsPanel">Back to panel</a><button type="button" id="docs-logout" data-i18n="docsLogout">Sign out</button>
+        <a href="/" data-i18n="docsPanel">Back to panel</a><button type="button" id="docs-logout"
+            data-i18n="docsLogout">Sign out</button>
     </header>
     <main>
         <section class="docs-session">
@@ -22,14 +25,16 @@
         </section>
         <p id="docs-error" role="alert"></p>
         <nav class="docs-tabs" aria-label="Documentation sections">
-            <button type="button" id="docs-tab-reader" class="active" data-docs-tab="reader" data-i18n="docsReader">Reader</button>
+            <button type="button" id="docs-tab-reader" class="active" data-docs-tab="reader"
+                data-i18n="docsReader">Reader</button>
             <button type="button" id="docs-tab-api" data-docs-tab="api" data-i18n="docsApi">API</button>
         </nav>
         <section id="docs-reader-pane" class="docs-pane">
             <div class="reader-layout">
                 <aside class="reader-sidebar">
                     <label for="docs-reader-search" data-i18n="docsReaderSearch">Search documentation</label>
-                    <input id="docs-reader-search" type="search" autocomplete="off" data-i18n-placeholder="docsReaderSearchPlaceholder" placeholder="Search title or path">
+                    <input id="docs-reader-search" type="search" autocomplete="off"
+                        data-i18n-placeholder="docsReaderSearchPlaceholder" placeholder="Search title or path">
                     <div id="docs-reader-list" class="reader-list"></div>
                 </aside>
                 <article id="docs-reader-content" class="markdown-reader" aria-live="polite"></article>
@@ -37,12 +42,15 @@
         </section>
         <section id="docs-api-pane" class="docs-pane" hidden>
             <section class="docs-api-controls">
-                <label><input type="checkbox" id="docs-writes"><span data-i18n="docsWrites">Enable write operations</span></label>
-                <p data-i18n="docsReadOnly">Read-only execution by default. SSE streams and login/setup are not executed here.</p>
+                <label><input type="checkbox" id="docs-writes"><span data-i18n="docsWrites">Enable write
+                        operations</span></label>
+                <p data-i18n="docsReadOnly">Read-only execution by default. SSE streams and login/setup are not executed
+                    here.</p>
             </section>
             <div id="swagger-ui"></div>
             <p><a href="/docs/licenses.txt" data-i18n="docsLicenses">Swagger UI licenses</a></p>
         </section>
     </main>
 </body>
+
 </html>

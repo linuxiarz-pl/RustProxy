@@ -53,16 +53,14 @@ impl Pool {
             };
             let same_origin = serde_json::to_vec(&member.definition.backend()).ok()
                 == serde_json::to_vec(&old.definition.backend()).ok();
-            let same_health = serde_json::to_vec(&(
-                &self.settings.health_check,
-                &self.settings.passive_health,
-            ))
-            .ok()
-                == serde_json::to_vec(&(
-                    &previous.settings.health_check,
-                    &previous.settings.passive_health,
-                ))
-                .ok();
+            let same_health =
+                serde_json::to_vec(&(&self.settings.health_check, &self.settings.passive_health))
+                    .ok()
+                    == serde_json::to_vec(&(
+                        &previous.settings.health_check,
+                        &previous.settings.passive_health,
+                    ))
+                    .ok();
             if same_origin && same_health && (old.definition.enabled || !member.definition.enabled)
             {
                 // This pool has not been published or cloned into routes yet.

@@ -68,10 +68,7 @@ impl Store {
         self.create_session_with_lifetime(generation, "browser", previous, session_seconds, 60)
             .await
     }
-    pub async fn create_live_log_session(
-        &self,
-        generation: i64,
-    ) -> Result<Option<SessionToken>> {
+    pub async fn create_live_log_session(&self, generation: i64) -> Result<Option<SessionToken>> {
         self.create_session_with_lifetime(generation, "cli", None, SESSION_SECONDS, 8 * 60 * 60)
             .await
     }
@@ -87,7 +84,11 @@ impl Store {
         let secret = random_secret();
         let hash = secret_hash(&secret);
         let csrf = random_secret();
-        let lifetime = if kind == "cli" { cli_lifetime } else { browser_lifetime };
+        let lifetime = if kind == "cli" {
+            cli_lifetime
+        } else {
+            browser_lifetime
+        };
         let mut tx = self.pool.begin().await?;
         let valid = sqlx::query(
             "UPDATE administrator SET generation = generation WHERE id = 1 AND generation = ?",

@@ -56,7 +56,11 @@ pub struct ColdCleanupRequest {
 }
 impl Default for ColdCleanupRequest {
     fn default() -> Self {
-        Self { unused_for_seconds: None, oldest: Some(100), hits_zero: false }
+        Self {
+            unused_for_seconds: None,
+            oldest: Some(100),
+            hits_zero: false,
+        }
     }
 }
 impl ColdCleanupRequest {
@@ -66,7 +70,10 @@ impl ColdCleanupRequest {
             "at least one cold-cache cleanup criterion is required"
         );
         if let Some(value) = self.unused_for_seconds {
-            ensure!((1..=31_536_000).contains(&value), "unused_for_seconds must be 1..31536000");
+            ensure!(
+                (1..=31_536_000).contains(&value),
+                "unused_for_seconds must be 1..31536000"
+            );
         }
         if let Some(value) = self.oldest {
             ensure!((1..=10_000).contains(&value), "oldest must be 1..10000");

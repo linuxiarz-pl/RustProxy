@@ -92,5 +92,3 @@ impl VhostMetrics {
 }
 #[cfg(test)]
 include!("vhost/tests.rs");
-
-

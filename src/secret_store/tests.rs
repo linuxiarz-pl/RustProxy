@@ -39,7 +39,10 @@ mod tests {
         .unwrap();
         assert_eq!(value.as_slice(), secret);
         drop(value);
-        assert_eq!(read_key(&master_key_path(dir.path())).unwrap().len(), KEY_BYTES);
+        assert_eq!(
+            read_key(&master_key_path(dir.path())).unwrap().len(),
+            KEY_BYTES
+        );
     }
 
     #[tokio::test]
@@ -51,11 +54,27 @@ mod tests {
         let store = crate::db::Store::open(&database, &crate::config::Config::default())
             .await
             .unwrap();
-        put(&store, dir.path(), "acme/site/cloudflare/credential", "cloudflare", b"secret-value", serde_json::json!({})).await.unwrap();
+        put(
+            &store,
+            dir.path(),
+            "acme/site/cloudflare/credential",
+            "cloudflare",
+            b"secret-value",
+            serde_json::json!({}),
+        )
+        .await
+        .unwrap();
         sqlx::query("UPDATE secret_store SET ciphertext = zeroblob(length(ciphertext))")
             .execute(&store.pool)
             .await
             .unwrap();
-        assert!(get(&store, dir.path(), "acme/site/cloudflare/credential", Some("cloudflare")).await.is_err());
+        assert!(get(
+            &store,
+            dir.path(),
+            "acme/site/cloudflare/credential",
+            Some("cloudflare")
+        )
+        .await
+        .is_err());
     }
 }

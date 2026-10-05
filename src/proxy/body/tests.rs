@@ -11,6 +11,7 @@ mod tests {
             vhost_metrics: None,
             vhost: None,
             route: Mutex::new(None),
+            source: Mutex::new("unresolved"),
             cache_effective_enabled: Mutex::new(None),
             transform_effective_enabled: Mutex::new(None),
             backend: Mutex::new(None),

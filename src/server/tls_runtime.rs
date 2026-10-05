@@ -302,11 +302,15 @@ async fn connection<I>(
                     match on_upgrade.await {
                         Ok(upgraded) => {
                             if let Some(state) = &upgrade_state_for_task {
-                                state.metrics.http2_connections.fetch_add(1, Ordering::Relaxed);
+                                state
+                                    .metrics
+                                    .http2_connections
+                                    .fetch_add(1, Ordering::Relaxed);
                             }
-                            let extended_connect = upgrade_state_for_task.as_ref().is_some_and(|state| {
-                                state.config.load().websocket_rfc8441_on(local, false)
-                            });
+                            let extended_connect =
+                                upgrade_state_for_task.as_ref().is_some_and(|state| {
+                                    state.config.load().websocket_rfc8441_on(local, false)
+                                });
                             let io = H2cUpgradeIo::new(TokioIo::new(upgraded), injected_headers);
                             http2_connection(
                                 io,

@@ -2,6 +2,7 @@
 //! Configured labels only: never export request URLs, queries, users or secrets.
 include!("prometheus/model.rs");
 include!("prometheus/core.rs");
+include!("prometheus/traffic.rs");
 include!("prometheus/vhosts_backends.rs");
 include!("prometheus/docker_misc.rs");
 

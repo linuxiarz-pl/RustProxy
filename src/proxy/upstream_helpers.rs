@@ -105,13 +105,17 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         .extensions()
         .get::<PeerAddr>()
         .map(|peer| peer.0.ip().to_string());
-    let user_agent = state.logs.capture_user_agent().then(|| {
-        request
-            .headers()
-            .get(USER_AGENT)
-            .and_then(|value| value.to_str().ok())
-            .map(|value| value.chars().take(512).collect::<String>())
-    }).flatten();
+    let user_agent = state
+        .logs
+        .capture_user_agent()
+        .then(|| {
+            request
+                .headers()
+                .get(USER_AGENT)
+                .and_then(|value| value.to_str().ok())
+                .map(|value| value.chars().take(512).collect::<String>())
+        })
+        .flatten();
     let (http_version, transport) = match request.version() {
         Version::HTTP_10 => ("1.0", "h1"),
         Version::HTTP_11 => ("1.1", "h1"),
@@ -128,6 +132,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         vhost_metrics: frontend_context.as_ref().map(|f| f.metrics.clone()),
         vhost: frontend_context.as_ref().map(|f| f.id.clone()),
         route: Mutex::new(None),
+        source: Mutex::new("unresolved"),
         cache_effective_enabled: Mutex::new(None),
         transform_effective_enabled: Mutex::new(None),
         backend: Mutex::new(None),
@@ -180,7 +185,10 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         ))
     });
     let mut response = next.run(request).await;
-    let minimal_welcome = response.extensions().get::<crate::pages::MinimalWelcome>().is_some();
+    let minimal_welcome = response
+        .extensions()
+        .get::<crate::pages::MinimalWelcome>()
+        .is_some();
     let code = response.status().as_u16();
     let custom_error = frontend_context
         .as_ref()
@@ -201,17 +209,32 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         // minimal. It is never cacheable and carries no optional RustProxy
         // diagnostics/server/security/compression/cache-diagnostic headers.
         for name in [
-            "server", "server-timing", "alt-svc", "x-rustproxy-request-id",
-            "x-rustproxy-revision", "x-rust-proxy-backend",
-            "x-rust-proxy-backend-time", "x-rustproxy-backend-time", "x-cache", "x-cache-hits",
-            "x-cache-status", "x-cache-resident-age", "content-encoding", "vary",
-            "strict-transport-security", "content-security-policy",
-            "permissions-policy", "referrer-policy", "x-frame-options",
+            "server",
+            "server-timing",
+            "alt-svc",
+            "x-rustproxy-request-id",
+            "x-rustproxy-revision",
+            "x-rust-proxy-backend",
+            "x-rust-proxy-backend-time",
+            "x-rustproxy-backend-time",
+            "x-cache",
+            "x-cache-hits",
+            "x-cache-status",
+            "x-cache-resident-age",
+            "content-encoding",
+            "vary",
+            "strict-transport-security",
+            "content-security-policy",
+            "permissions-policy",
+            "referrer-policy",
+            "x-frame-options",
             "x-content-type-options",
         ] {
             response.headers_mut().remove(name);
         }
-        response.headers_mut().insert("cache-control", HeaderValue::from_static("no-store"));
+        response
+            .headers_mut()
+            .insert("cache-control", HeaderValue::from_static("no-store"));
     } else {
         if response
             .extensions()
@@ -241,10 +264,18 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
             &request_id,
             &state.active_listeners,
         );
-        if response.extensions().get::<RedirectResponse>().is_some_and(|redirect| !redirect.http3_enabled) {
+        if response
+            .extensions()
+            .get::<RedirectResponse>()
+            .is_some_and(|redirect| !redirect.http3_enabled)
+        {
             response.headers_mut().remove("alt-svc");
         }
-        if response.extensions().get::<LocalHostResponse>().is_some_and(|item| !item.http3_enabled) {
+        if response
+            .extensions()
+            .get::<LocalHostResponse>()
+            .is_some_and(|item| !item.http3_enabled)
+        {
             response.headers_mut().remove("alt-svc");
         }
         response = crate::compression::encode(
@@ -267,9 +298,18 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
             .is_none()
             && response.extensions().get::<RedirectResponse>().is_none()
             && response.extensions().get::<LocalHostResponse>().is_none()
-            && response.extensions().get::<crate::pages::PageServed>().is_none()
-            && response.extensions().get::<LocalGeneratedResponse>().is_none()
-            && response.extensions().get::<StaticSourceResponse>().is_none()
+            && response
+                .extensions()
+                .get::<crate::pages::PageServed>()
+                .is_none()
+            && response
+                .extensions()
+                .get::<LocalGeneratedResponse>()
+                .is_none()
+            && response
+                .extensions()
+                .get::<StaticSourceResponse>()
+                .is_none()
             && response
                 .extensions()
                 .get::<crate::tinyauth::AuthenticationFailure>()
@@ -300,8 +340,14 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
             cache.annotate_transformed(response.headers_mut(), transformed);
         }
     }
-    if response.extensions().get::<crate::pages::PageServed>().is_some()
-        || response.extensions().get::<LocalGeneratedResponse>().is_some()
+    if response
+        .extensions()
+        .get::<crate::pages::PageServed>()
+        .is_some()
+        || response
+            .extensions()
+            .get::<LocalGeneratedResponse>()
+            .is_some()
     {
         // Static/placeholder/default pages are generated locally and must never
         // look cacheable or carry RustProxy cache diagnostics/validators.
@@ -358,7 +404,10 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
 }
 /// Build a same-host HTTPS redirect while preserving the request path and query.
 fn force_ssl_location(host: &str, uri: &Uri, port: u16) -> Option<HeaderValue> {
-    let path = uri.path_and_query().map(|value| value.as_str()).unwrap_or("/");
+    let path = uri
+        .path_and_query()
+        .map(|value| value.as_str())
+        .unwrap_or("/");
     let location = if port == 443 {
         format!("https://{host}{path}")
     } else {
@@ -377,7 +426,9 @@ fn force_ssl_redirect(
     }
     let location = force_ssl_location(host, uri, frontend.https_redirect_port?)?;
     let mut response = StatusCode::PERMANENT_REDIRECT.into_response();
-    response.headers_mut().insert(http::header::LOCATION, location);
+    response
+        .headers_mut()
+        .insert(http::header::LOCATION, location);
     // Do not pin a redirect in a browser after an operator later disables Force SSL.
     response
         .headers_mut()

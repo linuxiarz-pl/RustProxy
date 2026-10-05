@@ -53,7 +53,8 @@ impl Store {
         )
         .bind(revision_i64)
         .fetch_optional(&self.pool)
-        .await? else {
+        .await?
+        else {
             return Ok(None);
         };
         let document: String = row.try_get("document")?;
@@ -75,9 +76,10 @@ impl Store {
             );
             (
                 Some(previous.try_get::<i64, _>("revision")?.try_into()?),
-                Some(serde_json::from_str(&previous_document).context(
-                    "invalid previous configuration history document",
-                )?),
+                Some(
+                    serde_json::from_str(&previous_document)
+                        .context("invalid previous configuration history document")?,
+                ),
             )
         } else {
             (None, None)
@@ -92,5 +94,4 @@ impl Store {
             previous_config,
         }))
     }
-
 }

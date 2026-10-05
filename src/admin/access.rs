@@ -1,8 +1,8 @@
 fn valid_certificate_api_token(value: &str) -> bool {
     (32..=128).contains(&value.len())
-        && value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~')
-        })
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~'))
 }
 
 fn valid_certificate_api_key_id(value: &str) -> bool {

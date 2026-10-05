@@ -176,6 +176,7 @@ main {
     background: #101923;
     color: #fff
 }
+
 .docs-tabs {
     display: flex;
     gap: 8px;
@@ -312,7 +313,7 @@ main {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
 }
 
-.markdown-reader :not(pre) > code {
+.markdown-reader :not(pre)>code {
     padding: 2px 4px;
     background: #edf1f4
 }

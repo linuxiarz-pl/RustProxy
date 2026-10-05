@@ -25,6 +25,7 @@ pub struct Exchange {
     pub vhost_metrics: Option<Arc<crate::metrics::VhostMetrics>>,
     pub vhost: Option<String>,
     pub route: Mutex<Option<String>>,
+    pub source: Mutex<&'static str>,
     pub cache_effective_enabled: Mutex<Option<bool>>,
     pub transform_effective_enabled: Mutex<Option<bool>>,
     pub backend: Mutex<Option<Arc<crate::balance::Lease>>>,
@@ -60,13 +61,22 @@ pub struct Exchange {
 impl Exchange {
     pub fn websocket_phase(&self, phase: &'static str) {
         if self.websocket_bootstrap.is_some() {
-            *self.websocket_phase.lock().unwrap_or_else(|e| e.into_inner()) = Some(phase);
+            *self
+                .websocket_phase
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = Some(phase);
         }
     }
     pub fn websocket_error(&self, phase: &'static str, error: &'static str) {
         if self.websocket_bootstrap.is_some() {
-            *self.websocket_phase.lock().unwrap_or_else(|e| e.into_inner()) = Some(phase);
-            *self.websocket_error.lock().unwrap_or_else(|e| e.into_inner()) = Some(error);
+            *self
+                .websocket_phase
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = Some(phase);
+            *self
+                .websocket_error
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = Some(error);
         }
     }
     pub fn h3_reset(&self, code: &'static str) {
@@ -130,12 +140,30 @@ impl Drop for Exchange {
             .unwrap_or_else(|e| e.into_inner())
             .as_ref()
             .map(|l| l.member.backend.id.clone());
-        let websocket_phase = *self.websocket_phase.lock().unwrap_or_else(|e| e.into_inner());
+        let websocket_phase = *self
+            .websocket_phase
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let route = self.route.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        let cache_effective_enabled = *self.cache_effective_enabled.lock().unwrap_or_else(|e| e.into_inner());
-        let transform_effective_enabled = *self.transform_effective_enabled.lock().unwrap_or_else(|e| e.into_inner());
-        let client_ip = self.client_ip.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        let country = self.country.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let source = *self.source.lock().unwrap_or_else(|e| e.into_inner());
+        let cache_effective_enabled = *self
+            .cache_effective_enabled
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let transform_effective_enabled = *self
+            .transform_effective_enabled
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let client_ip = self
+            .client_ip
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let country = self
+            .country
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let request_bytes = self.request_bytes.load(Ordering::Relaxed);
         let response_bytes = self.response_bytes.load(Ordering::Relaxed);
         let duration_ms = duration.as_millis() as u64;
@@ -168,6 +196,7 @@ impl Drop for Exchange {
                 request_bytes,
                 response_bytes,
                 cache,
+                source,
                 user_agent: self.user_agent.clone(),
                 country: country.clone(),
             });
@@ -189,13 +218,20 @@ impl Drop for Exchange {
             transport: self.transport,
             websocket_bootstrap: self.websocket_bootstrap,
             websocket_phase,
-            websocket_error: *self.websocket_error.lock().unwrap_or_else(|e| e.into_inner()),
+            websocket_error: *self
+                .websocket_error
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()),
             h3_reset_code: *self.h3_reset_code.lock().unwrap_or_else(|e| e.into_inner()),
             upstream_status: match self.upstream_status.load(Ordering::Relaxed) {
                 0 => None,
                 value => Some(value),
             },
-            upstream_error: self.upstream_error.lock().unwrap_or_else(|e| e.into_inner()).clone(),
+            upstream_error: self
+                .upstream_error
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone(),
             client_ip,
             user_agent: self.user_agent.clone(),
             country,

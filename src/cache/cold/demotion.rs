@@ -115,8 +115,19 @@ impl Cache {
                 .get(&entry.scope)
                 .copied()
                 .unwrap_or(0);
-            let key_generation = store.key_generations.get(&entry.base_key).copied().unwrap_or(0);
-            if !self.enqueue_demotion(key, entry, revision, generation, scope_generation, key_generation) {
+            let key_generation = store
+                .key_generations
+                .get(&entry.base_key)
+                .copied()
+                .unwrap_or(0);
+            if !self.enqueue_demotion(
+                key,
+                entry,
+                revision,
+                generation,
+                scope_generation,
+                key_generation,
+            ) {
                 self.counters.evictions.fetch_add(1, Ordering::Relaxed);
             }
         }
@@ -156,18 +167,25 @@ impl Cache {
                     .get(&entry.scope)
                     .copied()
                     .unwrap_or(0);
-                let key_generation = store.key_generations.get(&entry.base_key).copied().unwrap_or(0);
+                let key_generation = store
+                    .key_generations
+                    .get(&entry.base_key)
+                    .copied()
+                    .unwrap_or(0);
                 let bytes = entry.cost;
-                let memory_lease = self.try_reserve_transient(bytes, &settings).unwrap_or_else(|| {
-                    let bytes = bytes as u64;
-                    self.transient_bytes_active.fetch_add(bytes, Ordering::Relaxed);
-                    TransientLease {
-                        _inner: Arc::new(TransientLeaseInner {
-                            counter: self.transient_bytes_active.clone(),
-                            bytes,
-                        }),
-                    }
-                });
+                let memory_lease =
+                    self.try_reserve_transient(bytes, &settings)
+                        .unwrap_or_else(|| {
+                            let bytes = bytes as u64;
+                            self.transient_bytes_active
+                                .fetch_add(bytes, Ordering::Relaxed);
+                            TransientLease {
+                                _inner: Arc::new(TransientLeaseInner {
+                                    counter: self.transient_bytes_active.clone(),
+                                    bytes,
+                                }),
+                            }
+                        });
                 ColdDraft {
                     key,
                     revision,

@@ -14,7 +14,10 @@ pub(crate) fn augment(view: &mut View) {
     if let Ok(stat) = fs::read_to_string("/proc/stat") {
         view.logical_cpus = Some(
             stat.lines()
-                .filter(|line| line.starts_with("cpu") && line.as_bytes().get(3).is_some_and(u8::is_ascii_digit))
+                .filter(|line| {
+                    line.starts_with("cpu")
+                        && line.as_bytes().get(3).is_some_and(u8::is_ascii_digit)
+                })
                 .count(),
         )
         .filter(|count| *count > 0);
@@ -33,7 +36,8 @@ pub(crate) fn augment(view: &mut View) {
         view.process_rss_bytes = key_value(&status, "VmRSS").map(|n| n.saturating_mul(1024));
         view.process_rss_anon_bytes = key_value(&status, "RssAnon").map(|n| n.saturating_mul(1024));
         view.process_rss_file_bytes = key_value(&status, "RssFile").map(|n| n.saturating_mul(1024));
-        view.process_rss_shmem_bytes = key_value(&status, "RssShmem").map(|n| n.saturating_mul(1024));
+        view.process_rss_shmem_bytes =
+            key_value(&status, "RssShmem").map(|n| n.saturating_mul(1024));
         view.process_data_bytes = key_value(&status, "VmData").map(|n| n.saturating_mul(1024));
         view.process_swap_bytes = key_value(&status, "VmSwap").map(|n| n.saturating_mul(1024));
         view.process_threads = key_value(&status, "Threads");
