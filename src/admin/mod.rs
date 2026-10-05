@@ -7,6 +7,7 @@ include!("preferences.rs");
 include!("status.rs");
 include!("logging_api.rs");
 include!("file_logs.rs");
+include!("file_log_search.rs");
 include!("operations.rs");
 include!("certificates.rs");
 include!("tail.rs");

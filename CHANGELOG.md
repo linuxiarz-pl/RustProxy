@@ -4,6 +4,17 @@
 > test-only changes and packaging implementation notes were moved to
 > [`docs/CHANGELOG_TECHNICAL_ARCHIVE.md`](docs/CHANGELOG_TECHNICAL_ARCHIVE.md).
 
+## 0.26.2
+
+- Combine Stored Logs and Live Logs under one top-bar **Logs** menu.
+- Replace the Stored Logs filter matrix with an optional source selector plus a single field-query search supporting `field:value`, explicit `AND`, `!` negation, quoted values, wildcards and numeric comparisons.
+- Build selectable Stored Logs columns dynamically from JSON fields instead of fixed `matched_by`/SNI protocol columns; saved account preferences can retain discovered fields.
+- Parse RAW error-log lines into timestamp, level, target, message and detectable `key=value` fields, while preserving the original raw line.
+- Show parsed field/value details for a selected record with raw JSON available on demand, and move the column picker to the upper-right table toolbar.
+- Remove the configured-file inventory while retaining an optional source selector; bounded searches scan configured sources together by default or one selected source on demand.
+- Replace backend sort-direction text with `↑`/`↓` symbols.
+- Keep SQLite schema 8 and the existing saved proxy configuration format; no data migration is required from 0.26.1.
+
 ## 0.26.1
 
 - Route low-level protocol errors to per-vhost persistent logs when a vhost can be safely resolved from HTTP authority/Host or TLS SNI; unknown, malformed and non-attributable traffic remains in `_unmatched.jsonl`.

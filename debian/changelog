@@ -1,4 +1,4 @@
-rustproxy (0.26.1) stable; urgency=medium
+rustproxy (0.26.2) stable; urgency=medium
 
   * Attribute persistent protocol errors to configured vhosts using route, Host/authority or SNI.
   * Improve the Logs explorer with selectable columns, sticky headers and inline record details.

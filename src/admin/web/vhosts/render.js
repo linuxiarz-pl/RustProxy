@@ -41,7 +41,7 @@
   }
   function syncPoolSortDirection() {
     const control = $("pool-sort-direction"); if (!control) return;
-    control.textContent = poolTablePrefs.descending ? "Z-A" : "A-Z";
+    control.textContent = poolTablePrefs.descending ? "↓" : "↑";
     control.setAttribute("aria-label", t(poolTablePrefs.descending ? "backendSortDescending" : "backendSortAscending"));
   }
   function applyPoolTableView() {

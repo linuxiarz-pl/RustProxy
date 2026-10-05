@@ -1,5 +1,17 @@
 # RustProxy roadmap
 
+## 0.26.2 - Unified logs search and dynamic fields
+
+Current direction: 0.26.1 -> 0.26.2
+
+- [x] Merge Stored Logs and Live Logs into one top-bar Logs menu.
+- [x] Replace fixed Stored Logs filters with one bounded field-query syntax supporting AND, negation, quotes, wildcards and numeric comparisons.
+- [x] Discover selectable Stored Logs columns from parsed record fields and keep arbitrary safe field choices in account preferences.
+- [x] Parse the built-in RAW error-log line format into basic structured fields while retaining the raw record.
+- [x] Remove the configured-file inventory/source selector from the Logs workspace and keep bounded all-source scanning by default.
+- [x] Move Stored Logs column configuration to the table toolbar and use arrow symbols for backend sort direction.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on a Rust release host.
+
 ## 0.26.1 - Vhost-aware protocol diagnostics and Logs Explorer UX
 
 Current direction: 0.26.0 -> 0.26.1

@@ -8240,7 +8240,7 @@ button.config-history-day.is-selected {
     cursor: pointer;
 }
 
-.file-logs-table tbody tr.selected > td {
+.file-logs-table tbody tr.selected>td {
     background: var(--panel2);
     box-shadow: inset 3px 0 0 var(--accent);
 }
@@ -8286,7 +8286,7 @@ button.config-history-day.is-selected {
     gap: 16px;
 }
 
-.file-log-inventory-details > summary {
+.file-log-inventory-details>summary {
     cursor: pointer;
     color: var(--muted);
     font-size: 0.86rem;
@@ -8315,5 +8315,189 @@ button.config-history-day.is-selected {
     .file-logs-launcher {
         align-items: stretch;
         flex-direction: column;
+    }
+}
+
+.top-log-menu {
+    position: relative;
+}
+
+.top-log-menu>summary,
+.file-log-search-help>summary {
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+
+.top-log-menu>summary::-webkit-details-marker,
+.file-log-search-help>summary::-webkit-details-marker {
+    display: none;
+}
+
+.top-log-menu[open]>summary,
+.file-log-search-help[open]>summary {
+    color: var(--text);
+    border-color: var(--border-hover);
+}
+
+.top-log-menu-items {
+    position: absolute;
+    z-index: 120;
+    top: calc(100% + 6px);
+    inset-inline-end: 0;
+    display: grid;
+    gap: 4px;
+    min-width: 170px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    box-shadow: 0 12px 28px var(--shadow-strong);
+}
+
+.top-log-menu-items .quiet {
+    width: 100%;
+    text-align: start;
+    white-space: nowrap;
+}
+
+.file-logs-heading-actions,
+.file-logs-table-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.file-log-search-help {
+    position: relative;
+}
+
+.file-log-search-help-popover {
+    position: absolute;
+    z-index: 90;
+    top: calc(100% + 6px);
+    inset-inline-end: 0;
+    display: grid;
+    gap: 7px;
+    width: min(420px, calc(100vw - 36px));
+    padding: 12px;
+    border: 1px solid var(--line);
+    background: var(--panel2);
+    box-shadow: 0 12px 28px var(--shadow-strong);
+}
+
+.file-log-search-help-popover p {
+    margin: 0;
+}
+
+.file-log-search-help-popover code {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.file-logs-filter {
+    display: grid;
+    grid-template-columns: minmax(180px, 260px) minmax(260px, 1fr) minmax(110px, 150px);
+    gap: 10px;
+    align-items: end;
+}
+
+.file-logs-filter .file-log-search {
+    grid-column: auto;
+}
+
+.file-logs-filter input,
+.file-logs-filter select {
+    width: 100%;
+}
+
+.file-logs-table-toolbar {
+    justify-content: space-between;
+    min-height: 32px;
+}
+
+.file-logs-table-toolbar .fine {
+    margin: 0;
+}
+
+.file-log-column-picker {
+    margin-inline-start: auto;
+}
+
+.file-log-column-picker .log-column-options {
+    width: min(360px, calc(100vw - 24px));
+    max-height: 420px;
+    overflow: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.file-log-column-picker .log-column-option span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.file-log-field-grid {
+    display: grid;
+    gap: 1px;
+    margin-top: 8px;
+    border: 1px solid var(--line);
+}
+
+.file-log-field {
+    display: grid;
+    grid-template-columns: minmax(140px, .5fr) minmax(0, 1.5fr);
+    gap: 12px;
+    padding: 6px 8px;
+    background: var(--panel);
+}
+
+.file-log-field code {
+    overflow-wrap: anywhere;
+    color: var(--muted);
+}
+
+.file-log-field span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.file-log-raw-json {
+    margin-top: 10px;
+}
+
+.file-log-raw-json>summary {
+    cursor: pointer;
+    color: var(--muted);
+}
+
+.backend-sort-direction {
+    min-width: 36px;
+    font-size: 16px;
+    line-height: 1;
+}
+
+@media (max-width: 700px) {
+
+    .file-logs-heading-actions,
+    .file-logs-table-toolbar {
+        align-items: stretch;
+        flex-wrap: wrap;
+    }
+
+    .file-logs-filter {
+        grid-template-columns: 1fr;
+    }
+
+    .file-log-limit {
+        max-width: 160px;
+    }
+
+    .file-log-field {
+        grid-template-columns: 1fr;
+        gap: 3px;
+    }
+
+    .file-log-column-picker .log-column-options {
+        grid-template-columns: 1fr;
     }
 }

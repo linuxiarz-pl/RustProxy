@@ -171,7 +171,7 @@
     render();
   }
   syncColumnPicker(); syncHeaders();
-  $("logs-open").addEventListener("click", () => open()); $("logs-close").addEventListener("click", () => dialog.close());
+  $("logs-open").addEventListener("click", () => { $("logs-menu").open = false; open(); }); $("logs-close").addEventListener("click", () => dialog.close());
   $("logs-load-history").addEventListener("click", async () => {
     const button = $("logs-load-history"); button.disabled = true;
     try {
