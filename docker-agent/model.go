@@ -1,6 +1,6 @@
 package main
 
-const version = "0.25.7"
+const version = "0.26.0"
 
 type config struct {
 	Listen      string

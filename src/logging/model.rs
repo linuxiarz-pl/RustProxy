@@ -22,7 +22,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::{
-    fs::{File, OpenOptions},
+    fs::File,
     io::AsyncWriteExt,
     net::TcpStream,
     sync::{broadcast, mpsc, watch},
@@ -229,7 +229,12 @@ fn validate_json_key(key: &str) -> Result<()> {
 fn source_value_name(name: &str) -> bool {
     matches!(
         name,
-        "vhost"
+        "event"
+            | "protocol_error"
+            | "error_detail"
+            | "local_addr"
+            | "tls_sni"
+            | "vhost"
             | "route"
             | "cache_effective_enabled"
             | "transform_effective_enabled"

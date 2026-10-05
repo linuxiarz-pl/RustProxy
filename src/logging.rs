@@ -3,6 +3,7 @@
 //! the background worker and is bounded by a fixed queue.
 
 include!("logging/model.rs");
+include!("logging/error_runtime.rs");
 include!("logging/format.rs");
 include!("logging/runtime.rs");
 

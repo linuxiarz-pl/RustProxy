@@ -202,6 +202,11 @@ impl Drop for Exchange {
             });
         }
         self.logs.push(LogEntry {
+            event: "request",
+            protocol_error: None,
+            error_detail: None,
+            local_addr: None,
+            tls_sni: None,
             cache_reason: *self.cache_reason.lock().unwrap_or_else(|e| e.into_inner()),
             vhost: self.vhost.clone(),
             route,

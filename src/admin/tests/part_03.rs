@@ -78,6 +78,9 @@
         for (path, expected) in [
             ("/api/logs?vhost=demo&limit=8", 200),
             ("/api/logs?cache=BAD", 400),
+            ("/api/file-logs", 200),
+            ("/api/file-logs/query?source=all&limit=8", 200),
+            ("/api/file-logs/query?limit=0", 400),
             ("/api/traffic", 200),
             ("/api/cache", 200),
             ("/api/transform", 200),

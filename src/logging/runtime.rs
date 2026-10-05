@@ -15,6 +15,23 @@ fn format_entry(entry: &LogEntry, format: &JsonFormat) -> Value {
     for (key, value) in &format.static_fields {
         object.insert(key.clone(), Value::String(value.clone()));
     }
+    if entry.event == "protocol_error" {
+        for name in [
+            "event",
+            "protocol_error",
+            "error_detail",
+            "time_ms",
+            "client_ip",
+            "local_addr",
+            "tls_sni",
+            "transport",
+            "http_version",
+            "status",
+            "outcome",
+        ] {
+            object.insert(name.into(), value_for(entry, name));
+        }
+    }
     Value::Object(object)
 }
 
@@ -69,6 +86,30 @@ struct LogstashState {
     address: String,
     stream: TcpStream,
 }
+
+async fn open_access_file(path: PathBuf) -> Result<File> {
+    let file = tokio::task::spawn_blocking(move || -> Result<std::fs::File> {
+        let mut options = std::fs::OpenOptions::new();
+        options.create(true).append(true).write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+        }
+        let file = options.open(&path)?;
+        let metadata = file.metadata()?;
+        ensure!(metadata.is_file(), "access log path is not a regular file");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        }
+        Ok(file)
+    })
+    .await
+    .map_err(|_| anyhow::anyhow!("access log open worker failed"))??;
+    Ok(File::from_std(file))
+}
 async fn sink_loop(
     mut rx: mpsc::Receiver<LogEntry>,
     settings: Arc<ArcSwap<Settings>>,
@@ -113,12 +154,7 @@ async fn sink_loop(
                                 vhost_files.remove(&path);
                             }
                         }
-                        match OpenOptions::new()
-                            .create(true)
-                            .append(true)
-                            .open(&path)
-                            .await
-                        {
+                        match open_access_file(path.clone()).await {
                             Ok(opened) => {
                                 vhost_files.insert(path.clone(), opened);
                             }
@@ -142,12 +178,7 @@ async fn sink_loop(
                 vhost_directory = None;
                 let path = PathBuf::from(&config.file.path);
                 if file.as_ref().is_none_or(|state| state.path != path) {
-                    file = match OpenOptions::new()
-                        .create(true)
-                        .append(true)
-                        .open(&path)
-                        .await
-                    {
+                    file = match open_access_file(path.clone()).await {
                         Ok(opened) => Some(FileState {
                             path: path.clone(),
                             file: opened,

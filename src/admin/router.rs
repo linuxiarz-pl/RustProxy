@@ -83,6 +83,7 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/cache", get(public::index))
         .route("/transform", get(public::index))
         .route("/logging", get(public::index))
+        .route("/logs", get(public::index))
         .route("/settings", get(public::index))
         .route(
             "/assets/login.js",
@@ -180,6 +181,15 @@ pub fn router(state: Arc<App>) -> Router {
                 (
                     [("content-type", "text/javascript; charset=utf-8")],
                     include_str!("web/transform-panel.js"),
+                )
+            }),
+        )
+        .route(
+            "/assets/file-logs.js",
+            get(|| async {
+                (
+                    [("content-type", "text/javascript; charset=utf-8")],
+                    include_str!("web/file-logs.js"),
                 )
             }),
         )
@@ -348,6 +358,8 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/api/config/{section}", put(update_section))
         .route("/api/logs", get(logs))
         .route("/api/live-logs", get(live_logs_stream))
+        .route("/api/file-logs", get(file_logs))
+        .route("/api/file-logs/query", get(file_logs_query))
         .route("/api/preferences", get(preferences).put(update_preferences))
         .route("/api/audit", get(audit))
         .route("/api/events", get(events))

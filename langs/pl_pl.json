@@ -1973,6 +1973,35 @@
     "vhQuickEnable": "WÅÄcz",
     "vhQuickDisable": "WyÅÄcz",
     "vhEnableHint": "OkreÅla, czy ten vhost przyjmuje ruch.",
-    "backendColumnsRequired": "Co najmniej jedna kolumna tabeli backendów musi pozostać widoczna."
+    "backendColumnsRequired": "Co najmniej jedna kolumna tabeli backendów musi pozostać widoczna.",
+    "logs": "Logs",
+    "filelogs": "Logs",
+    "filelogsTitle": "Przeglądarka zapisanych logów",
+    "filelogsDescription": "Przeszukuj skonfigurowane logi RustProxy na dysku niezależnie od bufora Live Logs.",
+    "fileLogsTitle": "Przeglądarka zapisanych logów",
+    "fileLogsMode": "LOKALNIE / TYLKO ODCZYT / LIMITY",
+    "fileLogsHelp": "Czyta wyłącznie skonfigurowane pliki logów RustProxy. Działa niezależnie od Live Logs i nie przyjmuje dowolnej ścieżki systemu plików.",
+    "fileLogsSettingsHelp": "Przeglądaj skonfigurowane pliki access/error z filtrami po stronie serwera. Logowanie do plików może być wyłączone, a Live Logs nadal korzysta z bufora pamięci.",
+    "openLogs": "Otwórz Logs",
+    "fileLogsSource": "Źródło",
+    "fileLogsAllSources": "Wszystkie skonfigurowane pliki",
+    "fileLogsNoSources": "Brak dostępnych skonfigurowanych plików logów.",
+    "fileLogsEvent": "Zdarzenie",
+    "fileLogsPageSize": "Rozmiar strony",
+    "fileLogsRecord": "Żądanie / przyczyna",
+    "fileLogsEmpty": "Brak rekordów pasujących do filtrów.",
+    "fileLogsDetails": "Szczegóły rekordu",
+    "fileLogsSelectRecord": "Wybierz rekord, aby zobaczyć jego JSON.",
+    "fileLogsSearchPlaceholder": "IP, ścieżka, błąd, request id...",
+    "fileLogsTruncated": "osiągnięto limit skanowania",
+    "fileLogsSummary": "{from}–{to} z {total} wyników · przeskanowano {bytes} / {lines} linii",
+    "search": "Szukaj",
+    "all": "Wszystkie",
+    "clientIp": "IP klienta",
+    "vhost": "Vhost",
+    "previous": "Poprzednia",
+    "next": "Następna",
+    "refresh": "Odśwież",
+    "applyFilters": "Zastosuj filtry"
   }
 }

@@ -87,6 +87,31 @@ pub struct LocalAddr(pub SocketAddr);
 pub struct Transport {
     pub tls: bool,
 }
+
+fn log_protocol_error(
+    state: Option<&Arc<App>>,
+    kind: &'static str,
+    detail: impl std::fmt::Display,
+    peer: SocketAddr,
+    local: SocketAddr,
+    transport: &'static str,
+    http_version: &'static str,
+    status: u16,
+    tls_sni: Option<String>,
+) {
+    if let Some(state) = state {
+        state.logs.push_protocol_error(
+            kind,
+            detail,
+            peer,
+            local,
+            transport,
+            http_version,
+            status,
+            tls_sni,
+        );
+    }
+}
 #[derive(Clone)]
 pub struct ServerShutdown(pub CancellationToken);
 #[derive(Clone)]

@@ -95,6 +95,11 @@ pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
         )),
     ),
     (
+        "docs/FILE_LOGS.md",
+        "guides",
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/FILE_LOGS.md")),
+    ),
+    (
         "docs/HTTP3.md",
         "technical",
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/HTTP3.md")),

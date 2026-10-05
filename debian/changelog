@@ -1,3 +1,11 @@
+rustproxy (0.26.0) stable; urgency=medium
+
+  * Persist malformed HTTP, TLS/QUIC and HTTP/2/HTTP/3 protocol failures through bounded logging sinks.
+  * Add the authenticated read-only Logs explorer for configured access/error files.
+  * Keep Live Logs independent from file-backed protocol diagnostics and retain schema 8.
+
+ -- RustProxy Maintainers <noreply@example.invalid>  Mon, 05 Oct 2026 15:38:00 +0200
+
 rustproxy (0.25.7) stable; urgency=medium
 
   * Add fast vhost enable/disable controls and improve the vhost Enabled editor control.

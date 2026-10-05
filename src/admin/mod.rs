@@ -5,6 +5,7 @@ include!("access.rs");
 include!("session.rs");
 include!("status.rs");
 include!("logging_api.rs");
+include!("file_logs.rs");
 include!("operations.rs");
 include!("certificates.rs");
 include!("tail.rs");
