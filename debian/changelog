@@ -1,3 +1,11 @@
+rustproxy (0.25.7) stable; urgency=medium
+
+  * Add fast vhost enable/disable controls and improve the vhost Enabled editor control.
+  * Add backend-table search, sorting and selectable columns plus themed scrollbars.
+  * Export missing backend retry/client-lifecycle Prometheus metrics and extend Grafana.
+
+ -- RustProxy Maintainers <noreply@example.invalid>  Mon, 05 Oct 2026 11:42:00 +0200
+
 rustproxy (0.25.6) stable; urgency=medium
 
   * Show upstream client generation, generation requests/age and rotations in the live Backends diagnostics table.

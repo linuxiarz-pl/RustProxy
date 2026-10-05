@@ -20,6 +20,12 @@
             LIVE_LOG_COLUMNS.len()
         );
         assert_eq!(initial["theme"], "dark");
+        assert_eq!(
+            initial["backend_table_columns"].as_array().unwrap().len(),
+            BACKEND_TABLE_COLUMNS.len()
+        );
+        assert_eq!(initial["backend_table_sort"], "vhost");
+        assert_eq!(initial["backend_table_descending"], false);
 
         assert!(store
             .save_admin_preferences("owner", r#"{"live_log_columns":["time","status"]}"#)
@@ -39,10 +45,19 @@
         let legacy = json_body(response).await;
         assert_eq!(legacy["live_log_columns"], json!(["time", "status"]));
         assert_eq!(legacy["theme"], "dark");
+        assert_eq!(
+            legacy["backend_table_columns"].as_array().unwrap().len(),
+            BACKEND_TABLE_COLUMNS.len()
+        );
+        assert_eq!(legacy["backend_table_sort"], "vhost");
+        assert_eq!(legacy["backend_table_descending"], false);
 
         let selected = json!({
             "live_log_columns":["time","request","status","upstream_error"],
-            "theme":"light"
+            "theme":"light",
+            "backend_table_columns":["vhost","backend","status","requests","latency"],
+            "backend_table_sort":"requests",
+            "backend_table_descending":true
         });
         let response = router
             .clone()
@@ -101,6 +116,7 @@
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
         let response = router
+            .clone()
             .oneshot(
                 request("/api/preferences")
                     .method("PUT")
@@ -111,6 +127,24 @@
                     .header("content-type", "application/json")
                     .body(Body::from(
                         r#"{"live_log_columns":["time"],"theme":"sepia"}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        let response = router
+            .oneshot(
+                request("/api/preferences")
+                    .method("PUT")
+                    .header("cookie", &cookie)
+                    .header("origin", "http://127.0.0.1:9090")
+                    .header("x-rustproxy-request", "1")
+                    .header("x-csrf-token", &csrf)
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        r#"{"live_log_columns":["time"],"backend_table_columns":["unknown"]}"#,
                     ))
                     .unwrap(),
             )

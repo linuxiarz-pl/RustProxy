@@ -102,6 +102,8 @@ fn render_backends(
                         ("io_errors_total", "passive_io_errors_total", "counter"),
                         ("slow_responses_total", "slow_responses_total", "counter"),
                         ("slow_responses_total", "passive_slow_total", "counter"),
+                        ("retry_attempts_total", "retry_attempts_total", "counter"),
+                        ("retry_successes_total", "retry_successes_total", "counter"),
                         (
                             "capacity_rejections_total",
                             "capacity_rejections_total",
@@ -117,6 +119,17 @@ fn render_backends(
                         ),
                         ("read_timeouts_total", "read_timeouts_total", "counter"),
                         ("send_timeouts_total", "send_timeouts_total", "counter"),
+                        ("upstream_client_generation", "upstream_client_generation", "gauge"),
+                        (
+                            "upstream_client_generation_requests",
+                            "upstream_client_generation_requests",
+                            "gauge",
+                        ),
+                        (
+                            "upstream_client_rotations_total",
+                            "upstream_client_rotations_total",
+                            "counter",
+                        ),
                         (
                             "max_concurrent_requests",
                             "max_concurrent_requests",
@@ -151,6 +164,11 @@ fn render_backends(
                             1000.0,
                         ),
                         ("traffic_bytes_per_second", "traffic_bytes_per_second", 1.0),
+                        (
+                            "upstream_client_generation_age_seconds",
+                            "upstream_client_generation_age_seconds",
+                            1.0,
+                        ),
                     ] {
                         if let Some(n) = member[field].as_f64() {
                             f.add(
@@ -379,6 +397,8 @@ fn render_docker(
                             ("io_errors_total", "passive_io_errors_total", "counter"),
                             ("slow_responses_total", "slow_responses_total", "counter"),
                             ("slow_responses_total", "passive_slow_total", "counter"),
+                            ("retry_attempts_total", "retry_attempts_total", "counter"),
+                            ("retry_successes_total", "retry_successes_total", "counter"),
                             (
                                 "capacity_rejections_total",
                                 "capacity_rejections_total",
@@ -394,6 +414,17 @@ fn render_docker(
                             ),
                             ("read_timeouts_total", "read_timeouts_total", "counter"),
                             ("send_timeouts_total", "send_timeouts_total", "counter"),
+                            ("upstream_client_generation", "upstream_client_generation", "gauge"),
+                            (
+                                "upstream_client_generation_requests",
+                                "upstream_client_generation_requests",
+                                "gauge",
+                            ),
+                            (
+                                "upstream_client_rotations_total",
+                                "upstream_client_rotations_total",
+                                "counter",
+                            ),
                             (
                                 "max_concurrent_requests",
                                 "max_concurrent_requests",
@@ -428,6 +459,11 @@ fn render_docker(
                                 1000.0,
                             ),
                             ("traffic_bytes_per_second", "traffic_bytes_per_second", 1.0),
+                            (
+                                "upstream_client_generation_age_seconds",
+                                "upstream_client_generation_age_seconds",
+                                1.0,
+                            ),
                         ] {
                             if let Some(n) = member[field].as_f64() {
                                 f.add(

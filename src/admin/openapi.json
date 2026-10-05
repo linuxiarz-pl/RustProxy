@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.25.6",
+    "version": "0.25.7",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust."
   },
   "servers": [
@@ -2917,6 +2917,74 @@
             ],
             "default": "dark",
             "description": "Account-scoped administration interface theme. Existing accounts and omitted values default to the current dark theme."
+          },
+          "backend_table_columns": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 14,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "vhost",
+                "backend",
+                "status",
+                "active",
+                "requests",
+                "errors",
+                "latency",
+                "traffic",
+                "generation",
+                "generationRequests",
+                "generationAge",
+                "rotations",
+                "lastFailure",
+                "lastRecovery"
+              ]
+            },
+            "default": [
+              "vhost",
+              "backend",
+              "status",
+              "active",
+              "requests",
+              "errors",
+              "latency",
+              "traffic",
+              "generation",
+              "generationRequests",
+              "generationAge",
+              "rotations",
+              "lastFailure",
+              "lastRecovery"
+            ],
+            "description": "Account-scoped Backends diagnostics columns shown in the dashboard."
+          },
+          "backend_table_sort": {
+            "type": "string",
+            "enum": [
+              "vhost",
+              "backend",
+              "status",
+              "active",
+              "requests",
+              "errors",
+              "latency",
+              "traffic",
+              "generation",
+              "generationRequests",
+              "generationAge",
+              "rotations",
+              "lastFailure",
+              "lastRecovery"
+            ],
+            "default": "vhost",
+            "description": "Account-scoped sort key for the Backends diagnostics table."
+          },
+          "backend_table_descending": {
+            "type": "boolean",
+            "default": false,
+            "description": "Account-scoped sort direction for the Backends diagnostics table."
           }
         },
         "required": [
@@ -5093,7 +5161,7 @@
             }
           }
         },
-        "description": "Sets an HttpOnly SameSite=Strict session cookie. Browser sessions use the configured 7\u201330 day absolute lifetime. Use the panel sign-in page. No bearer token or URL token is accepted.",
+        "description": "Sets an HttpOnly SameSite=Strict session cookie. Browser sessions use the configured 7–30 day absolute lifetime. Use the panel sign-in page. No bearer token or URL token is accepted.",
         "security": [],
         "parameters": [
           {

@@ -29,7 +29,6 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for RedactingStderr {
         }
     }
 }
-
 fn redact_regex(pattern: &'static str) -> &'static regex::Regex {
     static AUTH: OnceLock<regex::Regex> = OnceLock::new();
     static QUERY: OnceLock<regex::Regex> = OnceLock::new();

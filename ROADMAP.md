@@ -1,5 +1,17 @@
 # RustProxy roadmap
 
+## 0.25.7 - Vhost operations and backend observability
+
+Current direction: 0.25.6 -> 0.25.7
+
+- [x] Add a fast vhost enable/disable action to the vhost cards using the existing revisioned save path.
+- [x] Add backend-table search, sorting and account-scoped persisted column visibility preferences to the main dashboard.
+- [x] Style scrollbars for dark and light dashboard themes.
+- [x] Export retry and upstream-client lifecycle metrics for ordinary and Docker backends.
+- [x] Add Grafana panels for backend client generation, age, retry activity and rotations.
+- [x] Make the vhost editor Enabled control visually distinct from ordinary settings.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on a Rust release host.
+
 ## 0.25.6 - Backend memory diagnostics visibility
 
 Current direction: 0.25.5 -> 0.25.6

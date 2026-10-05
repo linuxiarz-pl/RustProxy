@@ -523,9 +523,75 @@
                         </article>
                     </div>
                     <article class="card pool-card" id="backend-diagnostics-card">
-                        <div class="card-heading">
-                            <h2 data-i18n="vhHealthTitle">Backends</h2><button class="quiet" data-i18n="vhManage"
-                                id="pool-open" type="button">Manage vhosts</button>
+                        <div class="card-heading backend-card-heading">
+                            <h2 data-i18n="vhHealthTitle">Backends</h2>
+                            <div class="backend-table-tools">
+                                <label class="sr-only" data-i18n="backendSearch" for="pool-search">Search
+                                    backends</label>
+                                <input autocomplete="off" data-i18n-aria="backendSearch"
+                                    data-i18n-placeholder="backendSearchPlaceholder" id="pool-search" type="search" />
+                                <label class="backend-sort-control"><span data-i18n="backendSortBy">Sort
+                                        by</span><select data-i18n-aria="backendSortBy" id="pool-sort">
+                                        <option data-i18n="vhVhost" value="vhost">Vhost</option>
+                                        <option data-i18n="backend" value="backend">Backend</option>
+                                        <option data-i18n="status" value="status">Status</option>
+                                        <option data-i18n="vhActive" value="active">Active</option>
+                                        <option data-i18n="vhRequests" value="requests">Requests</option>
+                                        <option data-i18n="vhErrors" value="errors">Errors</option>
+                                        <option data-i18n="vhLatency" value="latency">Latency</option>
+                                        <option data-i18n="vhTraffic" value="traffic">Traffic/s</option>
+                                        <option data-i18n="vhClientGeneration" value="generation">Client gen.</option>
+                                        <option data-i18n="vhGenerationRequests" value="generationRequests">Gen.
+                                            requests</option>
+                                        <option data-i18n="vhGenerationAge" value="generationAge">Gen. age</option>
+                                        <option data-i18n="vhClientRotations" value="rotations">Rotations</option>
+                                        <option data-i18n="vhLastFailure" value="lastFailure">Last failure</option>
+                                        <option data-i18n="vhLastRecovery" value="lastRecovery">Last recovery</option>
+                                    </select></label>
+                                <button class="quiet backend-sort-direction" data-i18n-aria="backendSortAscending"
+                                    id="pool-sort-direction" type="button">A-Z</button>
+                                <details class="backend-column-picker">
+                                    <summary class="quiet" data-i18n="backendColumns">Columns</summary>
+                                    <div class="backend-column-options">
+                                        <label class="check"><input checked data-pool-column-toggle="vhost"
+                                                type="checkbox" /><span data-i18n="vhVhost">Vhost</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="backend"
+                                                type="checkbox" /><span data-i18n="backend">Backend</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="status"
+                                                type="checkbox" /><span data-i18n="status">Status</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="active"
+                                                type="checkbox" /><span data-i18n="vhActive">Active</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="requests"
+                                                type="checkbox" /><span data-i18n="vhRequests">Requests</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="errors"
+                                                type="checkbox" /><span data-i18n="vhErrors">Errors</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="latency"
+                                                type="checkbox" /><span data-i18n="vhLatency">Latency</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="traffic"
+                                                type="checkbox" /><span data-i18n="vhTraffic">Traffic/s</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="generation"
+                                                type="checkbox" /><span data-i18n="vhClientGeneration">Client
+                                                gen.</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="generationRequests"
+                                                type="checkbox" /><span data-i18n="vhGenerationRequests">Gen.
+                                                requests</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="generationAge"
+                                                type="checkbox" /><span data-i18n="vhGenerationAge">Gen.
+                                                age</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="rotations"
+                                                type="checkbox" /><span
+                                                data-i18n="vhClientRotations">Rotations</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="lastFailure"
+                                                type="checkbox" /><span data-i18n="vhLastFailure">Last
+                                                failure</span></label>
+                                        <label class="check"><input checked data-pool-column-toggle="lastRecovery"
+                                                type="checkbox" /><span data-i18n="vhLastRecovery">Last
+                                                recovery</span></label>
+                                    </div>
+                                </details>
+                                <button class="quiet" data-i18n="vhManage" id="pool-open" type="button">Manage
+                                    vhosts</button>
+                            </div>
                         </div>
                         <p class="fine" data-i18n="vhHealthHint">Live state: leases cover the entire exchange; traffic
                             is an EWMA of payload bytes.</p>
@@ -533,20 +599,23 @@
                             <table class="pool-table">
                                 <thead>
                                     <tr>
-                                        <th data-i18n="vhVhost">Vhost</th>
-                                        <th data-i18n="backend">Backend</th>
-                                        <th data-i18n="status">Status</th>
-                                        <th data-i18n="vhActive">Active</th>
-                                        <th data-i18n="vhRequests">Requests</th>
-                                        <th data-i18n="vhErrors">Errors</th>
-                                        <th data-i18n="vhLatency">Latency</th>
-                                        <th data-i18n="vhTraffic">Traffic/s</th>
-                                        <th data-i18n="vhClientGeneration">Client gen.</th>
-                                        <th data-i18n="vhGenerationRequests">Gen. requests</th>
-                                        <th data-i18n="vhGenerationAge">Gen. age</th>
-                                        <th data-i18n="vhClientRotations">Rotations</th>
-                                        <th data-i18n="vhLastFailure">Last failure</th>
-                                        <th data-i18n="vhLastRecovery">Last recovery</th>
+                                        <th data-i18n="vhVhost" data-pool-column="vhost">Vhost</th>
+                                        <th data-i18n="backend" data-pool-column="backend">Backend</th>
+                                        <th data-i18n="status" data-pool-column="status">Status</th>
+                                        <th data-i18n="vhActive" data-pool-column="active">Active</th>
+                                        <th data-i18n="vhRequests" data-pool-column="requests">Requests</th>
+                                        <th data-i18n="vhErrors" data-pool-column="errors">Errors</th>
+                                        <th data-i18n="vhLatency" data-pool-column="latency">Latency</th>
+                                        <th data-i18n="vhTraffic" data-pool-column="traffic">Traffic/s</th>
+                                        <th data-i18n="vhClientGeneration" data-pool-column="generation">Client gen.
+                                        </th>
+                                        <th data-i18n="vhGenerationRequests" data-pool-column="generationRequests">Gen.
+                                            requests</th>
+                                        <th data-i18n="vhGenerationAge" data-pool-column="generationAge">Gen. age</th>
+                                        <th data-i18n="vhClientRotations" data-pool-column="rotations">Rotations</th>
+                                        <th data-i18n="vhLastFailure" data-pool-column="lastFailure">Last failure</th>
+                                        <th data-i18n="vhLastRecovery" data-pool-column="lastRecovery">Last recovery
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody id="pool-rows"></tbody>
@@ -1598,7 +1667,7 @@
                                     <option data-i18n="serverCustom" value="custom">Replace / add custom value</option>
                                 </select>
                                 <label data-i18n="serverValue" for="server-value">Custom Server value</label><input
-                                    id="server-value" maxlength="256" placeholder="RustProxy/v0.25.6"
+                                    id="server-value" maxlength="256" placeholder="RustProxy/v0.25.7"
                                     spellcheck="false" />
                                 <h3 class="subheading" data-i18n="diagnosticHeaders">Diagnostic headers</h3>
                                 <div class="switch-grid">
@@ -2386,7 +2455,7 @@
                         </section>
                     </div>
                 </section>
-                <footer class="page-footer"><span>RustProxy <b>0.25.6</b></span><span id="footer-status">API - /
+                <footer class="page-footer"><span>RustProxy <b>0.25.7</b></span><span id="footer-status">API - /
                         dropped: 0</span></footer>
             </div>
         </main>
@@ -3097,7 +3166,7 @@ max_execution_time = 30</code></pre>
         <article class="card about-card">
             <div class="about-product">
                 <span aria-hidden="true" class="brand-mark">r<span>/</span>p</span>
-                <div><span class="small-label">RustProxy</span><strong>0.25.6</strong></div>
+                <div><span class="small-label">RustProxy</span><strong>0.25.7</strong></div>
             </div>
             <dl class="about-meta">
                 <div>

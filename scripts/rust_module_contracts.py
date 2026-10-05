@@ -20,7 +20,7 @@ MAX_LINES = 500
 
 def is_test_source(path: Path) -> bool:
     relative = path.relative_to(SRC)
-    return path.name == "tests.rs" or "tests" in relative.parts
+    return path.name == "tests.rs" or path.stem.endswith("_tests") or "tests" in relative.parts
 
 
 include_re = re.compile(r'include!\(\s*"([^"]+\.rs)"\s*\)')

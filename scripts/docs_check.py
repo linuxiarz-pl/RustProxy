@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rust-independent documentation/Reader consistency checks for the 0.25.6 release."""
+"""Rust-independent documentation/Reader consistency checks for the 0.25.7 release."""
 from pathlib import Path
 import re
 from rust_source import rust_source
@@ -43,25 +43,28 @@ for marker in ["docs-tab-reader", "docs-reader-list", "docs-reader-content", "do
     assert marker in reader_html, marker
 for marker in ["renderMarkdown", "selectDocument", 'get("/docs/content.json")', "docsByPath", "docsCategoryHistorical"]:
     assert marker in reader_js, marker
-documentation_rs = (ROOT / "src/admin/documentation.rs").read_text(encoding="utf-8")
+documentation_rs = rust_source(ROOT, "src/admin/documentation.rs") + (ROOT / "src/admin/documentation/documents.rs").read_text(encoding="utf-8")
 assert "READER_DOCUMENTS" in documentation_rs and "reader_bundle" in documentation_rs
 assert 'include_str!(concat!(env!("CARGO_MANIFEST_DIR")' in documentation_rs
 assert 'docs-content.json' not in documentation_rs and 'documentation_bundle' not in build
 for document in sorted(DOCS.glob("*.md")):
-    marker = f'/{document.relative_to(ROOT).as_posix()}")))'
+    marker = f'/{document.relative_to(ROOT).as_posix()}"'
     assert marker in documentation_rs, f"Reader does not embed {document.relative_to(ROOT)}"
 assert '"/docs/content.json"' in admin
 
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
 roadmap = (ROOT / "ROADMAP.md").read_text(encoding="utf-8")
 changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-assert readme.startswith("# RustProxy 0.25.6")
+assert readme.startswith("# RustProxy 0.25.7")
 assert "docs/WEB_SERVER.md" in readme and "docs/README.md" in readme
 assert readme.count("## What changed in ") == 1, "README duplicates historical release notes; use CHANGELOG/archive"
 assert "## Release history" in readme and "docs/ROADMAP_HISTORY.md" in readme
-assert roadmap.startswith("# RustProxy roadmap") and "## 0.25.6" in roadmap and "## 0.25.5" in roadmap and "## 0.25.4" in roadmap and "## 0.25.3" in roadmap and "## 0.25.2" in roadmap and "## 0.25.1" in roadmap and "## 0.25.0" in roadmap
+assert roadmap.startswith("# RustProxy roadmap") and "## 0.25.7" in roadmap and "## 0.25.5" in roadmap and "## 0.25.4" in roadmap and "## 0.25.3" in roadmap and "## 0.25.2" in roadmap and "## 0.25.1" in roadmap and "## 0.25.0" in roadmap
 assert "## 0.24." not in roadmap and "## Web Server follow-up" in roadmap and "docs/ROADMAP_HISTORY.md" in roadmap
-assert changelog.startswith("# Changelog\n") and "## 0.25.6" in changelog[:1000] and "## 0.25.5" in changelog[:1600] and "## 0.25.4" in changelog[:1800] and "## 0.25.3" in changelog[:3000]
+assert changelog.startswith("# Changelog\n")
+for release in ["0.25.7", "0.25.6", "0.25.5", "0.25.4", "0.25.3"]:
+    assert f"## {release}" in changelog, release
+assert changelog.index("## 0.25.7") < changelog.index("## 0.25.6") < changelog.index("## 0.25.5")
 assert "CHANGELOG_TECHNICAL_ARCHIVE.md" in changelog
 for developer_only in ["Clean the remaining compiler warnings", "Update package/source/UI/OpenAPI/release identity", "source regressions and update release identity"]:
     assert developer_only not in changelog, f"developer-only CHANGELOG detail: {developer_only}"
