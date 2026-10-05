@@ -1,8 +1,19 @@
 # RustProxy roadmap
 
+## 0.26.1 - Vhost-aware protocol diagnostics and Logs Explorer UX
+
+Current direction: 0.26.0 -> 0.26.1
+
+- Attribute persistent protocol errors through one shared vhost resolver using routed vhost, authority/Host and SNI in that order.
+- Keep unresolved traffic in `_unmatched.jsonl` and keep low-level protocol errors out of Live Logs.
+- Add bounded protocol diagnostic identity fields for Stored Logs filtering and inspection.
+- Add selectable Stored Logs columns, sticky headers, highlighted selection and inline details.
+- Hide configured-file inventory by default and repair mapped client-IP/search behavior.
+- Preserve schema 8 and the existing saved proxy configuration format.
+
 ## 0.26.0 - Persistent protocol diagnostics and stored-log explorer
 
-Current direction: 0.25.7 -> 0.26.0
+Completed direction: 0.25.7 -> 0.26.0
 
 - [x] Persist malformed HTTP, TLS/QUIC handshake failures, HTTP/2/HTTP/3 protocol failures, invalid h2c attempts and connection-limit rejects through the existing bounded logging sink.
 - [x] Keep low-level protocol failures out of the Live Logs memory ring so hostile scans cannot displace ordinary live request history.

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.26.0",
+    "version": "0.26.1",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust."
   },
   "servers": [
@@ -2908,6 +2908,38 @@
               ]
             },
             "description": "Account-scoped Live Logs columns shown in the dashboard. JSON log export still contains every field present in each entry."
+          },
+          "file_log_columns": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 11,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "time",
+                "event",
+                "status",
+                "client_ip",
+                "vhost",
+                "transport",
+                "matched_by",
+                "sni",
+                "authority",
+                "record",
+                "source"
+              ]
+            },
+            "default": [
+              "time",
+              "event",
+              "status",
+              "client_ip",
+              "vhost",
+              "record",
+              "source"
+            ],
+            "description": "Account-scoped Stored Logs explorer columns shown in the dashboard."
           },
           "theme": {
             "type": "string",

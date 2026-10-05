@@ -1539,20 +1539,31 @@
                                     <option>500</option>
                                 </select></label>
                             <button class="primary" data-i18n="applyFilters" type="submit">Apply filters</button>
+                            <details class="log-column-picker file-log-column-picker">
+                                <summary data-i18n="logColumns">Columns</summary>
+                                <div class="log-column-options" id="file-log-column-options"></div>
+                            </details>
                         </form>
-                        <p class="fine file-log-inventory" id="file-log-inventory"></p>
+                        <details class="file-log-inventory-details">
+                            <summary data-i18n="fileLogsSourcesRead">Configured files</summary>
+                            <p class="fine file-log-inventory" id="file-log-inventory"></p>
+                        </details>
                         <p class="fine" id="file-log-summary" role="status"></p>
                         <div class="table-scroll file-logs-table">
                             <table>
-                                <thead>
+                                <thead id="file-logs-table-head">
                                     <tr>
-                                        <th data-i18n="time">Time</th>
-                                        <th data-i18n="fileLogsEvent">Event</th>
-                                        <th data-i18n="status">Status</th>
-                                        <th data-i18n="clientIp">Client IP</th>
-                                        <th data-i18n="vhost">Vhost</th>
-                                        <th data-i18n="fileLogsRecord">Request / reason</th>
-                                        <th data-i18n="fileLogsSource">Source</th>
+                                        <th data-file-log-column="time" data-i18n="time">Time</th>
+                                        <th data-file-log-column="event" data-i18n="fileLogsEvent">Event</th>
+                                        <th data-file-log-column="status" data-i18n="status">Status</th>
+                                        <th data-file-log-column="client_ip" data-i18n="clientIp">Client IP</th>
+                                        <th data-file-log-column="vhost" data-i18n="vhost">Vhost</th>
+                                        <th data-file-log-column="transport" data-i18n="logTransport" hidden>Transport</th>
+                                        <th data-file-log-column="matched_by" data-i18n="fileLogsMatchedBy" hidden>Matched by</th>
+                                        <th data-file-log-column="sni" data-i18n="fileLogsSni" hidden>SNI</th>
+                                        <th data-file-log-column="authority" data-i18n="fileLogsAuthority" hidden>Authority</th>
+                                        <th data-file-log-column="record" data-i18n="fileLogsRecord">Request / reason</th>
+                                        <th data-file-log-column="source" data-i18n="fileLogsSource">Source</th>
                                     </tr>
                                 </thead>
                                 <tbody id="file-log-rows"></tbody>
@@ -1563,10 +1574,6 @@
                         <div class="file-logs-pager"><button class="quiet" data-i18n="previous" disabled
                                 id="file-logs-prev" type="button">Previous</button><button class="quiet"
                                 data-i18n="next" disabled id="file-logs-next" type="button">Next</button></div>
-                        <details open class="file-log-detail-card">
-                            <summary data-i18n="fileLogsDetails">Record details</summary>
-                            <pre class="metrics-example" id="file-log-detail"></pre>
-                        </details>
                     </article>
                 </section>
                 <section class="panel" hidden="" id="panel-settings">
@@ -1742,7 +1749,7 @@
                                     <option data-i18n="serverCustom" value="custom">Replace / add custom value</option>
                                 </select>
                                 <label data-i18n="serverValue" for="server-value">Custom Server value</label><input
-                                    id="server-value" maxlength="256" placeholder="RustProxy/v0.26.0"
+                                    id="server-value" maxlength="256" placeholder="RustProxy/v0.26.1"
                                     spellcheck="false" />
                                 <h3 class="subheading" data-i18n="diagnosticHeaders">Diagnostic headers</h3>
                                 <div class="switch-grid">
@@ -2541,7 +2548,7 @@
                         </section>
                     </div>
                 </section>
-                <footer class="page-footer"><span>RustProxy <b>0.26.0</b></span><span id="footer-status">API - /
+                <footer class="page-footer"><span>RustProxy <b>0.26.1</b></span><span id="footer-status">API - /
                         dropped: 0</span></footer>
             </div>
         </main>
@@ -3252,7 +3259,7 @@ max_execution_time = 30</code></pre>
         <article class="card about-card">
             <div class="about-product">
                 <span aria-hidden="true" class="brand-mark">r<span>/</span>p</span>
-                <div><span class="small-label">RustProxy</span><strong>0.26.0</strong></div>
+                <div><span class="small-label">RustProxy</span><strong>0.26.1</strong></div>
             </div>
             <dl class="about-meta">
                 <div>

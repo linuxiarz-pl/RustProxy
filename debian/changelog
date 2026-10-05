@@ -1,3 +1,11 @@
+rustproxy (0.26.1) stable; urgency=medium
+
+  * Attribute persistent protocol errors to configured vhosts using route, Host/authority or SNI.
+  * Improve the Logs explorer with selectable columns, sticky headers and inline record details.
+  * Fix mapped client-IP display and protocol-diagnostic keyword search.
+
+ -- RustProxy Maintainers <noreply@example.invalid>  Mon, 05 Oct 2026 17:17:00 +0200
+
 rustproxy (0.26.0) stable; urgency=medium
 
   * Persist malformed HTTP, TLS/QUIC and HTTP/2/HTTP/3 protocol failures through bounded logging sinks.

@@ -3,6 +3,7 @@
 include!("router.rs");
 include!("access.rs");
 include!("session.rs");
+include!("preferences.rs");
 include!("status.rs");
 include!("logging_api.rs");
 include!("file_logs.rs");

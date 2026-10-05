@@ -5,6 +5,7 @@ async fn http2_connection<I>(
     peer: SocketAddr,
     local: SocketAddr,
     transport: Transport,
+    tls_sni: Option<String>,
     extended_connect: bool,
     frontend_state: Option<Arc<App>>,
     lease: Arc<ConnectionLease>,
@@ -69,7 +70,7 @@ async fn http2_connection<I>(
                 if let Err(error) = result {
                     log_protocol_error(
                         frontend_state.as_ref(), "http2_connection_error", &error, peer, local,
-                        if transport.tls { "tls" } else { "tcp" }, "2", 0, None,
+                        if transport.tls { "tls" } else { "tcp" }, "2", 0, tls_sni.clone(),
                     );
                     tracing::debug!(%error, "HTTP/2 connection closed");
                 }
@@ -108,7 +109,7 @@ async fn http2_connection<I>(
                 if transport.tls { "tls" } else { "tcp" },
                 "2",
                 0,
-                None,
+                tls_sni.clone(),
             );
             tracing::debug!(?cause, %error, "HTTP/2 graceful shutdown ended with protocol error")
         }

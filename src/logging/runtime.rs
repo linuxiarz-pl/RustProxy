@@ -19,11 +19,17 @@ fn format_entry(entry: &LogEntry, format: &JsonFormat) -> Value {
         for name in [
             "event",
             "protocol_error",
+            "reason",
             "error_detail",
+            "error",
             "time_ms",
             "client_ip",
             "local_addr",
             "tls_sni",
+            "sni",
+            "authority",
+            "matched_by",
+            "vhost",
             "transport",
             "http_version",
             "status",
@@ -63,24 +69,10 @@ struct FileState {
 const PER_VHOST_OPEN_FILES: usize = 64;
 
 fn vhost_log_name(vhost: Option<&str>) -> String {
-    let raw = vhost
-        .filter(|value| !value.is_empty())
-        .unwrap_or("_unmatched");
-    let mut safe = String::with_capacity(raw.len().min(96));
-    for ch in raw.chars().take(96) {
-        safe.push(
-            if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.') {
-                ch
-            } else {
-                '_'
-            },
-        );
-    }
-    if safe.is_empty() {
-        "_unmatched".into()
-    } else {
-        safe
-    }
+    vhost
+        .filter(|value| crate::config::valid_id(value))
+        .unwrap_or("_unmatched")
+        .to_owned()
 }
 struct LogstashState {
     address: String,

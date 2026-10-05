@@ -238,6 +238,12 @@ pub struct CompiledFrontend {
     pub pages: crate::pages::VhostPages,
     pub proxy_timeouts: crate::vhost::ProxyTimeouts,
 }
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedLogVhost {
+    pub vhost: String,
+    pub matched_by: &'static str,
+}
+
 pub struct Snapshot {
     pub vhost_metrics: std::collections::BTreeMap<String, Arc<crate::metrics::VhostMetrics>>,
     pub forwarding: crate::forwarding::Compiled,

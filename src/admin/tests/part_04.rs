@@ -21,6 +21,10 @@
         );
         assert_eq!(initial["theme"], "dark");
         assert_eq!(
+            initial["file_log_columns"].as_array().unwrap().len(),
+            default_file_log_columns().len()
+        );
+        assert_eq!(
             initial["backend_table_columns"].as_array().unwrap().len(),
             BACKEND_TABLE_COLUMNS.len()
         );
@@ -45,6 +49,7 @@
         let legacy = json_body(response).await;
         assert_eq!(legacy["live_log_columns"], json!(["time", "status"]));
         assert_eq!(legacy["theme"], "dark");
+        assert_eq!(legacy["file_log_columns"], json!(default_file_log_columns()));
         assert_eq!(
             legacy["backend_table_columns"].as_array().unwrap().len(),
             BACKEND_TABLE_COLUMNS.len()
@@ -55,6 +60,7 @@
         let selected = json!({
             "live_log_columns":["time","request","status","upstream_error"],
             "theme":"light",
+            "file_log_columns":["time","event","client_ip","record"],
             "backend_table_columns":["vhost","backend","status","requests","latency"],
             "backend_table_sort":"requests",
             "backend_table_descending":true
