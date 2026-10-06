@@ -400,6 +400,14 @@ pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
         )),
     ),
     (
+        "docs/V0.26.4_IMPLEMENTATION.md",
+        "technical",
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/docs/V0.26.4_IMPLEMENTATION.md"
+        )),
+    ),
+    (
         "docs/V0.26.3_IMPLEMENTATION.md",
         "technical",
         include_str!(concat!(

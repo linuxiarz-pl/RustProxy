@@ -2072,6 +2072,7 @@
     "buttonStyle": "Button style",
     "buttonStyleNormal": "Normal",
     "buttonStyleCompact": "Compact",
-    "buttonStyleHelp": "Normal uses the refreshed controls; Compact restores the smaller source-style buttons across all actions and dialog tabs."
+    "buttonStyleHelp": "Normal uses the refreshed controls; Compact restores the smaller source-style buttons across all actions and dialog tabs.",
+    "entityEnableHint": "Controls whether this item is active."
   }
 }

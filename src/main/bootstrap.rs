@@ -41,7 +41,7 @@ use zeroize::Zeroizing;
 #[command(
     name = "rust-proxy",
     version,
-    about = "RustProxy - independent Rust reverse proxy and static Web Server 0.26.3"
+    about = "RustProxy - independent Rust reverse proxy and static Web Server 0.26.4"
 )]
 struct Cli {
     #[arg(

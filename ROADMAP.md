@@ -1,5 +1,18 @@
 # RustProxy roadmap
 
+## 0.26.4 - Administration consistency and backend rotation reliability
+
+Current direction: 0.26.3 -> 0.26.4
+
+- [x] Add 404-host forms to the session-only draft workflow.
+- [x] Complete Polish translations for the Button style appearance setting.
+- [x] Align toolbar search/filter input height with the active button style.
+- [x] Reuse the vhost Enabled control styling in 404 hosts, Redirects and Streams.
+- [x] Replace the Overview-card checkbox list with compact visibility/reorder tiles.
+- [x] Run age-based backend client recycling independently of request arrival.
+- [x] Keep SQLite schema 8 and saved proxy configuration compatibility with 0.26.3.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on a Rust release host.
+
 ## 0.26.3 - Administration appearance and draft workflow polish
 
 Current direction: 0.26.2 -> 0.26.3

@@ -8788,43 +8788,75 @@ button.config-history-day.is-selected {
 
 .dashboard-widget-list {
     display: grid;
-    gap: 0;
-    margin-top: 4px;
-    border: 1px solid var(--line)
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 6px;
+    margin-top: 4px
 }
 
 .dashboard-widget-setting {
     display: grid;
-    grid-template-columns: 22px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 7px;
+    gap: 4px;
+    min-width: 0;
     min-height: 34px;
-    padding: 4px 6px;
-    border-bottom: 1px solid var(--line);
+    padding: 3px;
+    border: 1px solid var(--line);
     background: var(--panel)
 }
 
-.dashboard-widget-setting:last-child {
-    border-bottom: 0;
+.dashboard-widget-toggle {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    min-height: 26px;
+    padding: 3px 6px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left
+}
+
+.dashboard-widget-toggle:hover {
+    background: var(--panel2)
+}
+
+.dashboard-widget-toggle.is-hidden {
+    color: var(--muted)
+}
+
+.dashboard-widget-visibility {
+    flex: 0 0 8px;
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--green);
+    border-radius: 50%;
+    background: var(--green)
+}
+
+.dashboard-widget-toggle.is-hidden .dashboard-widget-visibility {
+    border-color: var(--muted);
+    background: transparent
 }
 
 .dashboard-widget-setting-label {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 11px;
+    font-size: 11px
 }
 
 .dashboard-widget-setting-actions {
     display: inline-flex;
-    gap: 3px;
+    gap: 2px
 }
 
 .dashboard-widget-setting-actions button {
-    min-width: 28px;
-    min-height: 26px;
-    padding: 2px 6px;
-    border-radius: 0;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 1px 5px;
+    border-radius: 0
 }
 
 .appearance-actions {
@@ -9320,4 +9352,21 @@ html[data-chart-style] :is(#workspace, dialog) svg polyline {
     stroke-width: var(--chart-line-width);
     stroke-linecap: var(--chart-linecap);
     stroke-linejoin: var(--chart-linejoin);
+}
+
+/* Toolbar filters stay aligned with their tallest action button. */
+.backend-table-tools input,
+.backend-table-tools select,
+.vhost-list-tools input[type="search"],
+.docker-toolbar input[type="search"],
+.log-tools input:not([type="checkbox"]):not([type="radio"]),
+.log-tools select,
+.file-logs-filter input,
+.file-logs-filter select,
+#panel-settings .settings-filter input {
+    box-sizing: border-box;
+    height: var(--button-min-height);
+    min-height: var(--button-min-height);
+    padding-top: 2px;
+    padding-bottom: 2px
 }

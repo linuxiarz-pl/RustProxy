@@ -56,7 +56,8 @@
     field(g, "id", "streamId", value.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_-]{1,64}", readOnly: Boolean(editing) });
     field(g, "name", "streamName", value.name, "text", { maxLength: 96 });
     const protocol = field(g, "protocol", "streamProtocol", value.protocol || "tcp", "select", { values: [["tcp", "streamTcp"], ["udp", "streamUdp"]] });
-    field(g, "enabled", "vhEnabled", value.enabled !== false, "checkbox");
+    const enabledControl = field(g, "enabled", "vhEnabled", value.enabled !== false, "checkbox");
+    window.rustProxyEnableControl(enabledControl);
     note(g, "streamsHelp");
 
     g = group("streamNetwork", "network");

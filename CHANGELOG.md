@@ -4,6 +4,15 @@
 > test-only changes and packaging implementation notes were moved to
 > [`docs/CHANGELOG_TECHNICAL_ARCHIVE.md`](docs/CHANGELOG_TECHNICAL_ARCHIVE.md).
 
+## 0.26.4
+
+- Add 404-host editors to the session draft dock so unfinished 404 forms can be minimized, switched away from and restored like Web Server, Vhost, Redirect and Stream drafts.
+- Complete Polish Button style translations and align compact toolbar search/filter inputs with the selected button height.
+- Standardize modal Enabled controls for 404 hosts, Redirects and Streams on the vhost state-control presentation.
+- Replace the Overview-card checkbox list in Appearance with compact responsive visibility/reorder tiles.
+- Make age-based upstream client recycling run from backend maintenance even without traffic, fixing idle backends that could remain at rotation count 0 for hours.
+- Keep SQLite schema 8 and the saved proxy configuration format unchanged; no migration is required from 0.26.3.
+
 ## 0.26.3
 
 - Make the **Settings -> Appearance** interface scale global across the authenticated administration UI, including dialogs, overlays and other top-level surfaces, and extend the selectable range from 80-125% to 70-125%. Form fields also receive a bounded proportional size adjustment so they track the selected scale more visibly.

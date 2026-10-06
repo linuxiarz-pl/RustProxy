@@ -2070,8 +2070,9 @@
     "draftAgeHours": "{count} godz.",
     "draftAgeDays": "{count} d",
     "buttonStyle": "Styl przycisków",
-    "buttonStyleNormal": "Normal",
-    "buttonStyleCompact": "Compact",
-    "buttonStyleHelp": "Normal używa odświeżonych przycisków; Compact przywraca drobniejsze przyciski ze źródłowego interfejsu we wszystkich akcjach i zakładkach modali."
+    "buttonStyleNormal": "Normalny",
+    "buttonStyleCompact": "Kompaktowy",
+    "buttonStyleHelp": "Normalny używa odświeżonych przycisków; Kompaktowy przywraca mniejsze przyciski ze źródłowego interfejsu we wszystkich akcjach i zakładkach modali.",
+    "entityEnableHint": "Określa, czy ten element jest aktywny."
   }
 }
