@@ -270,7 +270,7 @@
     "cacheDefaultTtl": "Zapasowy TTL odpowiedzi publicznych (0 = wył.)",
     "bypassQuery": "Pomijaj adresy z parametrami query",
     "cachePrefixes": "Pomijane prefiksy ścieżek, po jednym w wierszu",
-    "cacheAgeHelp": "Trafienia zawsze zawierają Age. Liczniki działają również przy ukrytych nagłówkach diagnostycznych. Tylko zmiany wpływające na cache unieważniają niezgodne obiekty; podczas zarządzanej aktualizacji hot cache jest przenoszony do cold storage, jeśli cold tier jest włączony.",
+    "cacheAgeHelp": "Trafienia zawierają Age, chyba że jawna reguła nagłówka odpowiedzi go usunie lub zastąpi. Takie reguły Age działają tylko na odpowiedzi wysyłanej do klienta i nie zmieniają świeżości cache. Liczniki działają również przy ukrytych nagłówkach diagnostycznych. Tylko zmiany wpływające na cache unieważniają niezgodne obiekty; podczas zarządzanej aktualizacji hot cache jest przenoszony do cold storage, jeśli cold tier jest włączony.",
     "saveCache": "Zastosuj ustawienia cache",
     "purgeCache": "Wyczyść cały cache",
     "customHeaders": "Globalne reguły nagłówków",

@@ -270,7 +270,7 @@
     "cacheDefaultTtl": "Fallback TTL for public responses (0 = off)",
     "bypassQuery": "Bypass URLs with a query string",
     "cachePrefixes": "Bypass path prefixes, one per line",
-    "cacheAgeHelp": "Age is always sent on cache hits. Counters remain available even when diagnostic headers are hidden. Only cache-affecting configuration changes invalidate incompatible objects; managed software updates hand hot objects to cold storage when the cold tier is enabled.",
+    "cacheAgeHelp": "Age is sent on cache hits unless an explicit response-header rule removes or replaces it. Such Age rules are wire-only and do not change cache freshness. Counters remain available even when diagnostic headers are hidden. Only cache-affecting configuration changes invalidate incompatible objects; managed software updates hand hot objects to cold storage when the cold tier is enabled.",
     "saveCache": "Apply cache policy",
     "purgeCache": "Purge all cache",
     "customHeaders": "Global custom headers",

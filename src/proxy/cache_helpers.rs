@@ -219,6 +219,20 @@ fn apply_response_rules(
         headers::strip_admin_set_cookie(headers);
     }
 }
+fn apply_response_age_rules(
+    headers: &mut http::HeaderMap,
+    snapshot: &crate::config::Snapshot,
+    frontend: Option<&crate::config::CompiledFrontend>,
+    route: Option<&crate::config::CompiledRoute>,
+) {
+    crate::headers::apply_wire_age(headers, &snapshot.headers.response);
+    if let Some(frontend) = frontend {
+        crate::headers::apply_wire_age(headers, &frontend.headers.response);
+    }
+    if let Some(route) = route {
+        crate::headers::apply_wire_age(headers, &route.headers.response);
+    }
+}
 /// Final policies apply to cache hits, errors, static pages and ALL transports.
 fn finish_headers(
     response: &mut Response,

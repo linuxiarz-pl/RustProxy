@@ -87,6 +87,12 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
             &request_id,
             &state.active_listeners,
         );
+        apply_response_age_rules(
+            response.headers_mut(),
+            &snapshot,
+            frontend_context.as_deref(),
+            route_context.as_ref(),
+        );
         return response;
     };
     state.metrics.active.fetch_add(1, Ordering::Relaxed);
@@ -355,6 +361,14 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
                     .is_some();
             cache.annotate_transformed(response.headers_mut(), transformed);
         }
+    }
+    if !minimal_welcome {
+        apply_response_age_rules(
+            response.headers_mut(),
+            &snapshot,
+            frontend_context.as_deref(),
+            route_context.as_ref(),
+        );
     }
     if response
         .extensions()
