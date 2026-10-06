@@ -21,6 +21,7 @@ pub struct NetworkInterfaceView {
 pub struct View {
     pub source: &'static str,
     pub platform: &'static str,
+    pub environment: Option<&'static str>,
     pub sampled_at_ms: u64,
     pub cpu_percent: Option<f64>,
     pub process_cpu_percent: Option<f64>,

@@ -13,6 +13,7 @@
 - Refresh dynamic ACL editor translations after the language bundle loads or the user changes language, preventing raw keys such as `aclProfileNew` or `aclProfilePreviewBlocksAll` from appearing in the UI.
 - Accept single IPv4/IPv6 host addresses in ACL rules without requiring users to type `/32` or `/128`; CIDR input remains supported.
 - Document `migrate_npm.py` sibling-module requirements and correct the container migration example.
+- Detect Linux runtime type in Process diagnostics and make LXC uptime/load container-aware while leaving VM/host and other environments on the existing statistics path.
 - Keep SQLite schema 8 and saved proxy configuration compatibility with 0.26.5.
 
 ## 0.26.5

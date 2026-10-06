@@ -1215,6 +1215,13 @@ for marker_0241 in [
     assert marker_0241 in system_stats_0241, marker_0241
 for marker_0241 in ["/proc/stat", "/proc/meminfo", "RssAnon", "VmData", "VmSwap", "pub(crate) fn augment"]:
     assert marker_0241 in linux_stats_0241, marker_0241
+for marker_0266_lxc in [
+    "LinuxEnvironment::Lxc", "process_start_ticks", "CLOCK_BOOTTIME", "/proc/1/stat",
+    "/proc/loadavg", "lxc_load_average", "view.environment = Some(environment.label())",
+    "if environment == LinuxEnvironment::Lxc",
+]:
+    assert marker_0266_lxc in linux_stats_0241, marker_0266_lxc
+assert 'const processPlatform = [d.platform, d.environment].filter(Boolean).join(" / ");' in app_js
 for forbidden in ["sysctl", "netstat", "Command::new"]:
     assert forbidden not in system_stats_0241, f"shared statistics adapter must not shell/parse per platform: {forbidden}"
 for marker_0241 in ["installed_data_dir_candidates", '"/var/lib/rustproxy"', '"/var/db/rustproxy"', "resolve_installed_data_dir"]:

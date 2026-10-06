@@ -552,6 +552,13 @@ def source_contract_smoke() -> None:
         assert forbidden not in system_stats, forbidden
     for marker in ["/proc/stat", "/proc/meminfo", "RssAnon", "VmData", "VmSwap", "pub(crate) fn augment"]:
         assert marker in linux_stats, marker
+    for marker in [
+        "LinuxEnvironment::Lxc", "process_start_ticks", "CLOCK_BOOTTIME", "/proc/1/stat",
+        "/proc/loadavg", "lxc_load_average", "view.environment = Some(environment.label())",
+        "if environment == LinuxEnvironment::Lxc",
+    ]:
+        assert marker in linux_stats, marker
+    assert 'const processPlatform = [d.platform, d.environment].filter(Boolean).join(" / ");' in app_js
     for marker in ["installed_data_dir_candidates", "resolve_installed_data_dir", '"/var/lib/rustproxy"', '"/var/db/rustproxy"']:
         assert marker in main, marker
     for marker in ['payload["runtime"]', '"statistics_source"', '"data_directory"', '"database_path"']:
