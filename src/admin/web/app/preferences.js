@@ -135,6 +135,7 @@ function applyAdminPreferences(value, cache = true) {
         dashboard_density: applyAdminDashboardDensity(value.dashboard_density), dashboard_widgets: dashboard.order, dashboard_hidden_widgets: dashboard.hidden,
     };
     adminPreferences = normalized;
+    window.rustProxyVhosts?.applyPreferences(normalized);
     if (languagePacks.size) translate();
     refreshAppearanceUi(); return normalized;
 }

@@ -1,3 +1,12 @@
+rustproxy (0.26.6) stable; urgency=medium
+
+  * Fix composed ACL allow semantics for IP ranges and allow-only countries.
+  * Reset accepted ACME issue forms and keep backend table preferences account-scoped.
+  * Document NPM migration helper module dependencies.
+  * Keep schema 8 and saved configuration compatibility with 0.26.5.
+
+ -- RustProxy Maintainers <noreply@example.invalid>  Tue, 06 Oct 2026 14:03:00 +0200
+
 rustproxy (0.26.5) stable; urgency=medium
 
   * Align compact toolbar selects with scaled input heights.

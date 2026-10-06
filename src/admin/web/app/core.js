@@ -54,6 +54,7 @@ function translate() {
     document.querySelectorAll("[data-i18n]").forEach(e => e.textContent = t(e.dataset.i18n));
     document.querySelectorAll("[data-i18n-placeholder]").forEach(e => e.placeholder = t(e.dataset.i18nPlaceholder));
     document.querySelectorAll("[data-i18n-aria]").forEach(e => e.setAttribute("aria-label", t(e.dataset.i18nAria)));
+    window.rustProxyAclProfiles?.refreshTranslations?.();
     $("language").value = languagePreference === "auto" ? "auto" : language; setPanel(currentPanel, false); syncAuthForm(); renderSession();
     window.rustProxyDrafts?.refresh();
     window.rustProxyPreferences?.refreshAppearanceUi?.();

@@ -1,5 +1,16 @@
 # RustProxy roadmap
 
+## 0.26.6 - Access-policy composition and administration fixes
+
+Current direction: 0.26.5 -> 0.26.6
+
+- [x] Keep backend table visible columns, sort key and sort direction synchronized with account-scoped user preferences.
+- [x] Clear the certificate-issuance form after the ACME issuance job succeeds while preserving non-secret values after failed jobs.
+- [x] Document the sibling Python modules required by `scripts/migrate_npm.py` and fix the container helper example.
+- [x] Treat explicit IP allows and allow-only countries as alternative allow sources inside one ACL policy scope, with explicit denies taking precedence and separate scopes remaining cumulative.
+- [x] Keep SQLite schema 8 and saved proxy configuration compatibility with 0.26.5.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on a Rust release host.
+
 ## 0.26.5 - Scaled controls and listener navigation
 
 Current direction: 0.26.4 -> 0.26.5

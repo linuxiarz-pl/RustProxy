@@ -25,10 +25,13 @@ def bundle(root=ROOT):
     fallback=next(pack for pack in languages if pack['id']=='en_US')['translations']
     html=(root/'src/admin/web/index.html').read_text()
     keys=set(re.findall(r'data-i18n(?:-placeholder|-aria)?="([^"]+)"',html))
-    js='\n'.join(p.read_text() for p in (root/'src/admin/web').glob('*.js'))
+    js='\n'.join(p.read_text() for p in (root/'src/admin/web').glob('**/*.js'))
     keys.update(re.findall(r'\bt\("([^"\n]+)"\)',js))
     keys.update(re.findall(r'"(vh[A-Z][A-Za-z]+)"',js))
     assert keys<=fallback.keys(),f'Missing fallback keys: {keys-fallback.keys()}'
+    for language in languages:
+        translations=language['translations']
+        assert keys<=translations.keys(),f"Missing UI keys in {language['id']}: {keys-translations.keys()}"
     result={'default':'en_US','languages':languages}
     assert len(json.dumps(result,ensure_ascii=False).encode())<=8388608
     return result
