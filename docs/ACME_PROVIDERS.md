@@ -33,6 +33,10 @@ or execute sudo. Check the CLI installation with `bash dev.sh acme --doctor` and
 DNS uses the API/plugin appropriate to the selected provider, not a Cloudflare
 Tunnel integration or a hand-written replacement for ACME.
 
+The shipped OCI image already contains Certbot plus the Cloudflare, OVH and RFC2136
+plugins in one dedicated Python environment. Host/source installations remain under
+the operator's package-management policy and must provide the plugins they use.
+
 ## HTTP-01 requirements and scope
 
 Public TCP port **80** for every requested name must reach an active plaintext

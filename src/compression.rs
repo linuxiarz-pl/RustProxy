@@ -61,6 +61,12 @@ impl Settings {
 #[derive(Clone)]
 pub struct Skip;
 
+/// Internal proof that a request carrying Cookie may still be compressed.
+/// Only shared-cache HITs accepted by cache policy and local static Web Server
+/// responses set this marker; arbitrary authenticated/dynamic responses do not.
+#[derive(Clone, Copy)]
+pub struct AllowCookie;
+
 /// Encoding applied by RustProxy itself. This marker is kept in response
 /// extensions so accounting never has to infer the selected codec from a
 /// header that later response rules may rewrite.
@@ -132,7 +138,8 @@ fn eligible(
         || response.headers().contains_key("upgrade")
         || request.contains_key("range")
         || request.contains_key("authorization")
-        || request.contains_key("cookie")
+        || (request.contains_key("cookie")
+            && response.extensions().get::<AllowCookie>().is_none())
         || no_transform(request)
         || no_transform(response.headers())
     {

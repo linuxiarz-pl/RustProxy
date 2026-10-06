@@ -63,12 +63,13 @@ def human_size(size):
     return f"{size / 1024 / 1024:.2f} MB"
 
 
-def request_test(url, accept_encoding, verify_ssl=True, timeout=15):
+def request_test(url, accept_encoding, verify_ssl=True, timeout=15, revalidate=False):
     headers = {
         "Accept-Encoding": accept_encoding,
         "User-Agent": "compression-tester/1.0",
-        "Cache-Control": "no-cache",
     }
+    if revalidate:
+        headers["Cache-Control"] = "no-cache"
 
     start = time.perf_counter()
 
@@ -126,6 +127,11 @@ def main():
         default=15,
         help="Timeout HTTP w sekundach",
     )
+    parser.add_argument(
+        "--revalidate",
+        action="store_true",
+        help="Wyslij Cache-Control: no-cache (wymusza rewalidacje i moze resetowac Age do 0)",
+    )
 
     args = parser.parse_args()
 
@@ -145,6 +151,7 @@ def main():
                 accept_encoding,
                 verify_ssl=not args.insecure,
                 timeout=args.timeout,
+                revalidate=args.revalidate,
             )
             results[name] = result
         except Exception as exc:
@@ -227,6 +234,10 @@ def main():
         print(f"  Content-Length:    {headers.get('Content-Length', '-')}")
         print(f"  Vary:              {headers.get('Vary', '-')}")
         print(f"  Cache-Control:     {headers.get('Cache-Control', '-')}")
+        print(f"  Age:               {headers.get('Age', '-')}")
+        print(f"  X-Cache:           {headers.get('X-Cache', '-')}")
+        print(f"  X-Cache-Hits:      {headers.get('X-Cache-Hits', '-')}")
+        print(f"  Cache-Status:      {headers.get('Cache-Status', '-')}")
         print(f"  ETag:              {headers.get('ETag', '-')}")
         print(f"  Server:            {headers.get('Server', '-')}")
         print()

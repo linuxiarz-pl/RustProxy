@@ -1,4 +1,4 @@
-# Installing and updating RustProxy 0.26.6
+# Installing and updating RustProxy 0.26.7
 
 The scripts prepare a Linux/systemd installation. This source archive is **not a
 verified production build**: Rust/Cargo, real CA operations, live systemd startup

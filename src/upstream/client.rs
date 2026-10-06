@@ -33,7 +33,7 @@ fn monotonic_millis() -> u64 {
         .min(u64::MAX as u128) as u64
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 struct ClientFactory {
     backend: Backend,
     policy: AddressPolicy,
@@ -102,6 +102,14 @@ impl ProxyClient {
 
     pub fn rotation_stats(&self) -> ClientRotationStats {
         self.inner.stats()
+    }
+
+    /// Whether a newly compiled backend client has exactly the same connection
+    /// policy and lifecycle settings as this one. Compatible clients can be
+    /// retained across unrelated snapshot rebuilds so generation age and
+    /// rotation counters are not restarted from zero.
+    pub(crate) fn reusable_with(&self, other: &Self) -> bool {
+        self.inner.factory == other.inner.factory
     }
 
     /// Recycle an aged connection pool even when no user request arrives.

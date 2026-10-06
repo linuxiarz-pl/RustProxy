@@ -47,7 +47,7 @@ pub enum StickyMode {
     Cookie,
     IpHash,
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Keepalive {
     pub enabled: bool,

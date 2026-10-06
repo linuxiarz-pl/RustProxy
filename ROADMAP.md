@@ -1,5 +1,17 @@
 # RustProxy roadmap
 
+## 0.26.7 - Cache occupancy and backend rotation continuity
+
+Current direction: 0.26.6 -> 0.26.7
+
+- [x] Show HOT/COLD cache occupancy progress against configured entry and byte limits on `/cache`.
+- [x] Preserve compatible upstream client generations across unrelated runtime snapshot rebuilds so rotation age/counters remain continuous.
+- [x] Keep request-count and age-based backend client recycling covered by tests and visible diagnostics.
+- [x] Refresh container documentation and include all supported Certbot DNS plugins in the shipped OCI image.
+- [x] Review current installation/cache/backend lifecycle documentation for stale behavior statements.
+- [x] Keep SQLite schema 8 and saved proxy configuration compatibility with 0.26.6.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on a Rust release host.
+
 ## 0.26.6 - Access-policy composition and administration fixes
 
 Current direction: 0.26.5 -> 0.26.6

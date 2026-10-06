@@ -128,7 +128,7 @@ pub fn compile_with_defaults(
 ) -> Result<Snapshot> {
     compile_reusing(config, revision, policy, defaults, None)
 }
-/// Rebuild clients and route policies, but retain compatible health observations,
+/// Rebuild route policies and retain compatible backend clients, health observations,
 /// full-exchange counters and affinity tokens through unrelated config edits.
 pub fn compile_reusing(
     config: Config,

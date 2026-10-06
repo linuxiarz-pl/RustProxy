@@ -1320,8 +1320,10 @@
                         </div>
                     </details>
                     <div class="stats-grid cache-stats">
-                        <article class="stat"><span data-i18n="cacheHotObjects">Hot objects</span><strong
-                                id="cp-entries">-</strong><small id="cp-capacity">-</small></article>
+                        <article class="stat"><span data-i18n="cacheHotObjects" id="cache-hot-objects-label">Hot objects</span><strong
+                                id="cp-entries">-</strong><small id="cp-capacity">-</small><progress
+                                aria-labelledby="cache-hot-objects-label" id="cp-hot-entries-meter" max="100"
+                                value="0"></progress></article>
                         <article class="stat"><span data-i18n="cacheHotMemory" id="cache-memory-label">Hot
                                 memory</span><strong id="cp-bytes">-</strong><small
                                 id="cp-memory-detail">-</small><progress aria-labelledby="cache-memory-label"
@@ -1329,10 +1331,13 @@
                         </article>
                         <article class="stat"><span data-i18n="cacheTransientMemory">Transient cache RAM</span><strong
                                 id="cp-transient">-</strong><small id="cp-transient-detail">-</small></article>
-                        <article class="stat"><span data-i18n="cacheColdObjects">Cold objects</span><strong
-                                id="cp-cold-entries">-</strong><small id="cp-cold-capacity">-</small></article>
-                        <article class="stat"><span data-i18n="cacheColdDisk">Cold disk</span><strong
-                                id="cp-cold-bytes">-</strong><progress id="cp-cold-disk" max="100" value="0"></progress>
+                        <article class="stat"><span data-i18n="cacheColdObjects" id="cache-cold-objects-label">Cold objects</span><strong
+                                id="cp-cold-entries">-</strong><small id="cp-cold-capacity">-</small><progress
+                                aria-labelledby="cache-cold-objects-label" id="cp-cold-entries-meter" max="100"
+                                value="0"></progress></article>
+                        <article class="stat"><span data-i18n="cacheColdDisk" id="cache-cold-disk-label">Cold disk</span><strong
+                                id="cp-cold-bytes">-</strong><small id="cp-cold-disk-detail">-</small><progress
+                                aria-labelledby="cache-cold-disk-label" id="cp-cold-disk" max="100" value="0"></progress>
                         </article>
                         <article class="stat"><span data-i18n="cacheHitRatio">Hit ratio</span><strong
                                 id="cp-ratio">-</strong><small id="cp-requests">-</small></article>
@@ -1919,7 +1924,7 @@
                                     <option data-i18n="serverCustom" value="custom">Replace / add custom value</option>
                                 </select>
                                 <label data-i18n="serverValue" for="server-value">Custom Server value</label><input
-                                    id="server-value" maxlength="256" placeholder="RustProxy/v0.26.6"
+                                    id="server-value" maxlength="256" placeholder="RustProxy/v0.26.7"
                                     spellcheck="false" />
                                 <h3 class="subheading" data-i18n="diagnosticHeaders">Diagnostic headers</h3>
                                 <div class="switch-grid">
@@ -2718,7 +2723,7 @@
                         </section>
                     </div>
                 </section>
-                <footer class="page-footer"><span>RustProxy <b>0.26.6</b></span><span id="footer-status">API - /
+                <footer class="page-footer"><span>RustProxy <b>0.26.7</b></span><span id="footer-status">API - /
                         dropped: 0</span></footer>
             </div>
         </main>
@@ -3429,7 +3434,7 @@ max_execution_time = 30</code></pre>
         <article class="card about-card">
             <div class="about-product">
                 <span aria-hidden="true" class="brand-mark">r<span>/</span>p</span>
-                <div><span class="small-label">RustProxy</span><strong>0.26.6</strong></div>
+                <div><span class="small-label">RustProxy</span><strong>0.26.7</strong></div>
             </div>
             <dl class="about-meta">
                 <div>

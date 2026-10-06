@@ -52,6 +52,7 @@ fn protected(name: &str) -> bool {
     matches!(
         name,
         "host"
+            | "age"
             | "connection"
             | "content-length"
             | "transfer-encoding"

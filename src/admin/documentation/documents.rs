@@ -1,5 +1,15 @@
 //! Embedded Markdown documents for the authenticated Reader.
 
+macro_rules! reader_doc {
+    ($path:literal, $category:literal) => {
+        (
+            $path,
+            $category,
+            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/", $path)),
+        )
+    };
+}
+
 pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
     (
         "README.md",
@@ -399,48 +409,13 @@ pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
             "/docs/V0.25.1_AUDIT.md"
         )),
     ),
-    (
-        "docs/V0.26.6_IMPLEMENTATION.md",
-        "technical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/V0.26.6_IMPLEMENTATION.md")),
-    ),
-    (
-        "docs/V0.26.5_IMPLEMENTATION.md",
-        "technical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/V0.26.5_IMPLEMENTATION.md")),
-    ),
-    (
-        "docs/V0.26.4_IMPLEMENTATION.md",
-        "technical",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/V0.26.4_IMPLEMENTATION.md"
-        )),
-    ),
-    (
-        "docs/V0.26.3_IMPLEMENTATION.md",
-        "technical",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/V0.26.3_IMPLEMENTATION.md"
-        )),
-    ),
-    (
-        "docs/V0.26.2_IMPLEMENTATION.md",
-        "technical",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/V0.26.2_IMPLEMENTATION.md"
-        )),
-    ),
-    (
-        "docs/V0.26.1_IMPLEMENTATION.md",
-        "technical",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/V0.26.1_IMPLEMENTATION.md"
-        )),
-    ),
+    reader_doc!("docs/V0.26.7_IMPLEMENTATION.md", "technical"),
+    reader_doc!("docs/V0.26.6_IMPLEMENTATION.md", "technical"),
+    reader_doc!("docs/V0.26.5_IMPLEMENTATION.md", "technical"),
+    reader_doc!("docs/V0.26.4_IMPLEMENTATION.md", "technical"),
+    reader_doc!("docs/V0.26.3_IMPLEMENTATION.md", "technical"),
+    reader_doc!("docs/V0.26.2_IMPLEMENTATION.md", "technical"),
+    reader_doc!("docs/V0.26.1_IMPLEMENTATION.md", "technical"),
     (
         "docs/V0.25.5_AUDIT.md",
         "audits",
