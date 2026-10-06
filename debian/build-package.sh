@@ -21,6 +21,6 @@ cargo fetch --locked
 dpkg-buildpackage -us -uc -b
 
 mkdir -p dist
-find .. -maxdepth 1 -type f \( -name 'rustproxy_0.26.4_*.deb' -o -name 'rustproxy_0.26.4_*.changes' -o -name 'rustproxy_0.26.4_*.buildinfo' \) \
+find .. -maxdepth 1 -type f \( -name 'rustproxy_0.26.5_*.deb' -o -name 'rustproxy_0.26.5_*.changes' -o -name 'rustproxy_0.26.5_*.buildinfo' \) \
     -exec cp -f {} dist/ \;
 echo "Packages copied to $ROOT/dist"

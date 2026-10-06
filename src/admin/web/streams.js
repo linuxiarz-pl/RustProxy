@@ -176,7 +176,7 @@
     } catch (error) { toast(error.message, true); }
   });
   $("stream-new").addEventListener("click", () => { window.rustProxyDrafts.prepare(); load(); });
-  $("stream-listener-add").addEventListener("click", () => { window.rustProxyDrafts.prepare(); load(); });
+  $("stream-listener-add").addEventListener("click", () => { setPanel("settings"); window.rustProxySettings?.select("listeners"); });
   $("stream-search").addEventListener("input", render);
   $("stream-close").addEventListener("click", closeEditor);
   $("stream-reset").addEventListener("click", async () => { if (await allowDiscard()) load(editing ? structuredClone((envelope?.config.streams || []).find(item => item.id === editing) || defaults()) : defaults()); });

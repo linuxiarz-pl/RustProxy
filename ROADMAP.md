@@ -1,5 +1,15 @@
 # RustProxy roadmap
 
+## 0.26.5 - Scaled controls and listener navigation
+
+Current direction: 0.26.4 -> 0.26.5
+
+- [x] Keep compact toolbar selects and inputs on the same interface-scaled control height.
+- [x] Reuse the interface-scale field variables for ordinary form controls so inputs/selects resize consistently with the UI scale setting.
+- [x] Route the Streams **Add TCP/UDP listener** shortcut to Settings -> Listeners instead of opening a Stream editor.
+- [x] Keep SQLite schema 8 and saved proxy configuration compatibility with 0.26.4.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on a Rust release host.
+
 ## 0.26.4 - Administration consistency and backend rotation reliability
 
 Current direction: 0.26.3 -> 0.26.4
