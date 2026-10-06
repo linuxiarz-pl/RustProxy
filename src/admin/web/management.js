@@ -39,9 +39,6 @@
   bindSettingsForm("pages-form", next => { next.pages = global.read(); }, "pages");
   $("settings-security-open").addEventListener("click", () => setPanel("security"));
   $("settings-vhost-open").addEventListener("click", () => setPanel("vhosts"));
-  const density = $("ui-density"); let chosen = "compact"; try { chosen = localStorage.getItem("rp-density") || chosen; } catch { }
-  if (!["compact", "dense", "comfortable"].includes(chosen)) chosen = "compact"; density.value = chosen; document.body.dataset.density = chosen;
-  density.addEventListener("change", () => { document.body.dataset.density = density.value; try { localStorage.setItem("rp-density", density.value); } catch { } });
   if (envelope) render();
 })();
 
@@ -49,7 +46,7 @@
   const dialog = $("logs-dialog"); let paused = null, expanded = null, docked = false, pinning = false, preferencesLoaded = false, preferencesLoading = null, preferenceSaveRunning = false, preferenceSaveQueued = false;
   const filters = ["log-vhost", "log-method", "log-status", "log-outcome", "log-filter"];
   const columns = [
-    { id: "time", label: "time", value: e => new Date(e.time_ms).toLocaleTimeString(locale()) },
+    { id: "time", label: "time", value: e => formatTime(e.time_ms) },
     { id: "request", label: "request", value: e => `${e.method} ${e.path}` },
     { id: "host", label: "logHost", value: e => e.host },
     { id: "source_ip", label: "sourceIp", value: e => e.client_ip || "-" },

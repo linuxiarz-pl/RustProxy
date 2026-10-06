@@ -33,6 +33,7 @@ fn admin_app_javascript() -> &'static str {
     static ASSET: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         [
             include_str!("web/app/core.js"),
+            include_str!("web/app/preferences.js"),
             include_str!("web/app/config-history.js"),
             include_str!("web/app/runtime.js"),
             include_str!("web/app/settings.js"),
@@ -145,6 +146,15 @@ pub fn router(state: Arc<App>) -> Router {
                 (
                     [("content-type", "text/javascript; charset=utf-8")],
                     include_str!("web/management.js"),
+                )
+            }),
+        )
+        .route(
+            "/assets/drafts.js",
+            get(|| async {
+                (
+                    [("content-type", "text/javascript; charset=utf-8")],
+                    include_str!("web/drafts.js"),
                 )
             }),
         )

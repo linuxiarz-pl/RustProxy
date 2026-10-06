@@ -1,8 +1,31 @@
 # RustProxy roadmap
 
+## 0.26.3 - Administration appearance and draft workflow polish
+
+Current direction: 0.26.2 -> 0.26.3
+
+- [x] Make interface scaling global across navigation, workspace, dialogs, overlays and the draft dock; extend the range to 70-125% and make form-control sizing respond more visibly across that range.
+- [x] Make Overview telemetry cards denser without changing responsive breakpoints.
+- [x] Expand chart themes to eight full-palette presets affecting colors, surfaces, grid and line treatment.
+- [x] Restyle the draft dock as a square-corner RustProxy panel without rounded/glass styling.
+- [x] Add a collapse-to-bar state and per-draft age indicator to the session-only draft dock.
+- [x] Add Settings search without rebuilding forms, preserving unsaved values while categories are filtered.
+- [x] Add chart-style palette previews beside the eight chart presets.
+- [x] Add independent Normal/Compact/Ultra table-log density and Overview dashboard density preferences.
+- [x] Add per-account Overview card visibility and ordering controls.
+- [x] Add per-section Appearance resets plus a full Appearance reset while keeping unrelated account preferences intact.
+- [x] Add an account-scoped Normal/Compact button-style selector, with Compact matching the smaller source-style control dimensions independently from global scale, including generated vhost actions and modal tabs.
+- [x] Retain sticky Settings category navigation and unsaved-category indicators.
+- [x] Keep SQLite schema 8 and saved proxy configuration compatibility with 0.26.2.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on a Rust release host.
+
 ## 0.26.2 - Unified logs search and dynamic fields
 
-Current direction: 0.26.1 -> 0.26.2
+Completed direction: 0.26.1 -> 0.26.2
+
+- [x] Add independent in-session editor drafts for Web Server, Vhosts, Redirects and Streams, with minimize/restore/discard actions in a bottom-right dock.
+- [x] Consolidate theme/language/display controls under **Settings -> Appearance**, replace density modes with an interface-scale slider and persist appearance choices in administrator preferences.
+- [x] Add 12/24-hour timestamp formatting, chart presentation presets and a denser expanded Stored Logs record view.
 
 - [x] Merge Stored Logs and Live Logs into one top-bar Logs menu.
 - [x] Replace fixed Stored Logs filters with one bounded field-query syntax supporting AND, negation, quotes, wildcards and numeric comparisons.

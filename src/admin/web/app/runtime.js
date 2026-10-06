@@ -62,7 +62,7 @@ function renderCertificates() {
         const details = el("details", undefined, "certificate-details");
         details.append(el("summary", t("certificateDetails")));
         const detailBody = el("div", undefined, "certificate-details-body");
-        const stamp = value => Number(value) ? new Date(Number(value) * 1000).toLocaleString(locale()) : "-";
+        const stamp = value => Number(value) ? formatDateTime(Number(value) * 1000) : "-";
         detailBody.append(
             el("p", `${t("certificateBindings")}: ${bindings.join(", ") || "-"}`, "entity-details"),
             el("p", `${t("certificateFiles")}: ${cert.cert_file} / ${cert.key_file}`, "entity-details"),
@@ -304,7 +304,7 @@ function renderDiagnostics(status, appendSample = true) {
     setOptionalMetric("process-threads", d.process_threads != null, fmt(d.process_threads));
     const virtualMemory = knownPair(d.process_virtual_memory_bytes, d.process_virtual_memory_max_bytes, value => fmtBytes(value), t("unlimited"));
     setOptionalMetric("process-virtual-memory", virtualMemory != null, virtualMemory);
-    setOptionalMetric("process-start-time", d.process_start_time_seconds != null, d.process_start_time_seconds == null ? "" : new Date(Number(d.process_start_time_seconds) * 1000).toLocaleString(locale()));
+    setOptionalMetric("process-start-time", d.process_start_time_seconds != null, d.process_start_time_seconds == null ? "" : formatDateTime(Number(d.process_start_time_seconds) * 1000));
     setOptionalMetric("process-uptime", status.uptime_seconds != null, status.uptime_seconds == null ? "" : uptime(status.uptime_seconds));
     setOptionalMetric("process-rss-total", d.process_rss_bytes != null, fmtBytes(d.process_rss_bytes));
     const memory = status.memory_accounting || {};

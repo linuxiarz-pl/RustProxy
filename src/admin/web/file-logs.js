@@ -37,7 +37,7 @@
     const currentLimit = () => Math.max(1, Math.min(500, Number($("file-log-limit").value) || 100));
 
     function entryTime(entry) {
-        if (entry.time_ms) return new Date(Number(entry.time_ms)).toLocaleString(locale());
+        if (entry.time_ms) return formatDateTime(Number(entry.time_ms));
         if (entry.timestamp) return String(entry.timestamp);
         return "—";
     }

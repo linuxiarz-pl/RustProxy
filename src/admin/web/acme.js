@@ -87,7 +87,7 @@
         renewalLogs = logs || {};
         const list = $("renewal-list"); list.replaceChildren();
         const certificates = envelope?.config.tls?.certificates || [];
-        const stamp = value => value ? new Date(value * 1000).toLocaleString(locale()) : "-";
+        const stamp = value => value ? formatDateTime(value * 1000) : "-";
         for (const cert of certificates.filter(c => c.issuer)) {
             const state = values[cert.id], enabled = cert.issuer.auto_renew !== false;
             const entry = el("div", undefined, "renewal-entry"); entry.dataset.state = state?.status || "idle";

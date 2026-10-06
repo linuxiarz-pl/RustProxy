@@ -155,7 +155,7 @@
         const bans = data.bans || [];
         $("cache-ban-rows").replaceChildren(...bans.map(rule => {
             const tr = el("tr");
-            for (const value of [String(rule.id), rule.selector, rule.value, rule.host || "*", rule.vhost || "*", new Date(rule.expires_at_ms).toLocaleString(locale())]) tr.append(el("td", value));
+            for (const value of [String(rule.id), rule.selector, rule.value, rule.host || "*", rule.vhost || "*", formatDateTime(rule.expires_at_ms)]) tr.append(el("td", value));
             const action = el("td"), button = el("button", t("cacheRemoveBan"), "quiet"); button.type = "button"; button.addEventListener("click", () => void removeBan(rule.id)); action.append(button); tr.append(action); return tr;
         }));
         $("cache-bans-empty").hidden = !!bans.length;
@@ -164,7 +164,7 @@
         $("cache-objects-empty").hidden = !!d.objects?.length;
         $("cache-page").textContent = `${d.matching_objects ? offset + 1 : 0}-${Math.min(offset + (d.objects?.length || 0), d.matching_objects || 0)} / ${number(d.matching_objects)}`;
         $("cache-prev").disabled = offset === 0; $("cache-next").disabled = offset + 50 >= (d.matching_objects || 0);
-        $("cache-panel-state").textContent = `${t("cacheUpdated")}: ${new Date().toLocaleTimeString(locale())}`;
+        $("cache-panel-state").textContent = `${t("cacheUpdated")}: ${formatTime(new Date())}`;
         $("cache-panel-cleanup").disabled = !data.settings?.cold_enabled;
     }
     async function runInvalidation(payload, messageTarget = "cache-invalidation-status") {

@@ -65,6 +65,7 @@ elements.get("web-service-php-header-limit").value = "65536";
 elements.get("web-service-php-stderr-limit").value = "4096";
 
 const document = {
+  body: new Element("body"),
   querySelectorAll(selector) {
     if (selector === "#web-service-tabs button") return elements.get("web-service-tabs").children;
     if (selector === "[data-web-service-page]") return pages;
@@ -96,6 +97,7 @@ const context = {
   appConfirm: async () => true,
 };
 vm.createContext(context);
+vm.runInContext(fs.readFileSync("src/admin/web/drafts.js", "utf8"), context, { filename: "drafts.js" });
 vm.runInContext(fs.readFileSync("src/admin/web/web-server.js", "utf8"), context, { filename: "web-server.js" });
 
 const preset = elements.get("web-service-preset");

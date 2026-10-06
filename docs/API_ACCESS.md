@@ -1,4 +1,4 @@
-# Administration API access - 0.26.2
+# Administration API access - 0.26.3
 
 ## Sign-in boundary
 

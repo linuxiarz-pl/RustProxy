@@ -142,7 +142,7 @@
         $("tp-inflight").textContent = Number.isFinite(inflight) ? number(inflight) : "-";
         $("tp-inflight-detail").textContent = Number.isFinite(maxInflight) ? `${t("cacheLimitShort")}: ${number(maxInflight)}` : "-";
         renderTypes(counters); renderReasons(counters); renderVhosts(data);
-        $("transform-panel-state").textContent = `${t("cacheUpdated")}: ${new Date().toLocaleTimeString(locale())}`;
+        $("transform-panel-state").textContent = `${t("cacheUpdated")}: ${formatTime(new Date())}`;
     }
     async function refresh() {
         if (!authenticated || currentPanel !== "transform" || loading) return;
