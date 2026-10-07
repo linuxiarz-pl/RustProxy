@@ -1,5 +1,17 @@
 # RustProxy roadmap
 
+## 0.27.1 - Portable certificate runtime and list sorting
+
+Current direction: 0.27.0 -> 0.27.1
+
+- [x] Show complete default and standard-service setup-token commands during first-administrator onboarding.
+- [x] Initialize the Certbot Python environment under the RustProxy data directory with app-owned `venv`/`pip` state and a local `virtualenv` bootstrap when stdlib `venv` is unavailable.
+- [x] Fall back to distribution Certbot binaries when usable and report missing Python/pip or setup failures in the Certificates panel.
+- [x] Add account-scoped column + direction sorting for vhosts, Docker vhosts, redirects, 404 hosts and streams; keep Redirects/404 toolbar placement identical to Vhosts.
+- [x] Use the installed production binary in the Certbot hook example and expose official source/package repository links plus Python/pip/Certbot runtime state in application information.
+- [x] Keep SQLite schema 8 and additive/defaulted administrator-preference compatibility.
+- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on a Rust release host.
+
 ## 0.27.0 - Compression policy and persistent Docker publications
 
 Current direction: 0.26.7 -> 0.27.0

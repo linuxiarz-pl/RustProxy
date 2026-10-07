@@ -74,8 +74,8 @@ echo "RustProxy bootstrap mode: $MODE"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y \
-  build-essential gcc git ca-certificates python3 pkg-config wget sudo \
-  python3-certbot-dns-rfc2136 python3-certbot-dns-cloudflare
+  build-essential gcc git ca-certificates python3 python3-venv python3-pip pkg-config wget sudo \
+  certbot python3-certbot-dns-rfc2136 python3-certbot-dns-cloudflare python3-certbot-dns-ovh
 
 created_builder=0
 if [[ -n ${SUDO_USER:-} && ${SUDO_USER} != root ]] && id "${SUDO_USER}" >/dev/null 2>&1; then

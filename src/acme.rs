@@ -3,6 +3,7 @@
 //! travel through argv, logs or API responses.
 
 include!("acme/model.rs");
+include!("acme/runtime_env.rs");
 include!("acme/providers.rs");
 include!("acme/jobs.rs");
 #[cfg(test)]

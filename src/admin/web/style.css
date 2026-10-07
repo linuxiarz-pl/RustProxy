@@ -4966,19 +4966,24 @@ dialog .window-heading {
 }
 
 #panel-vhosts .card-heading,
-#panel-web-server .card-heading {
+#panel-web-server .card-heading,
+#panel-redirects .card-heading,
+#panel-notfound .card-heading {
     flex-wrap: wrap
 }
 
 .vhost-list-tools {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     margin-left: auto
 }
 
 #vhost-search,
-#web-service-search {
+#web-service-search,
+#redirect-search,
+#notfound-search {
     width: min(260px, 32vw);
     min-width: 180px
 }
@@ -5108,7 +5113,9 @@ dialog .window-heading {
         flex-direction: column
     }
 
-    #panel-vhosts .card-heading {
+    #panel-vhosts .card-heading,
+    #panel-redirects .card-heading,
+    #panel-notfound .card-heading {
         align-items: stretch;
         flex-direction: column
     }
@@ -5118,7 +5125,9 @@ dialog .window-heading {
         margin-left: 0
     }
 
-    #vhost-search {
+    #vhost-search,
+    #redirect-search,
+    #notfound-search {
         flex: 1 1 auto;
         width: auto;
         min-width: 0
@@ -7140,7 +7149,8 @@ body[data-density="compact"] .page-footer {
     border-left-color: var(--green)
 }
 
-#panel-tls .certificate-operation-card[data-state="failed"] {
+#panel-tls .certificate-operation-card[data-state="failed"],
+#panel-tls .certificate-operation-card[data-state="unavailable"] {
     border-left-color: var(--red)
 }
 
@@ -7162,7 +7172,9 @@ body[data-density="compact"] .page-footer {
 }
 
 #panel-tls .certificate-operation-card[data-state="failed"] .certificate-operation-heading strong,
-#panel-tls .certificate-operation-card[data-state="failed"] .pill {
+#panel-tls .certificate-operation-card[data-state="failed"] .pill,
+#panel-tls .certificate-operation-card[data-state="unavailable"] .certificate-operation-heading strong,
+#panel-tls .certificate-operation-card[data-state="unavailable"] .pill {
     color: var(--red)
 }
 
@@ -8596,8 +8608,6 @@ button.config-history-day.is-selected {
     }
 }
 
-/* Account-scoped appearance preferences. */
-
 .appearance-settings-card {
     max-width: 980px;
 }
@@ -9612,6 +9622,7 @@ html[data-chart-style] :is(#workspace, dialog) svg polyline {
 }
 
 @media(max-width:900px) {
+
     .acl-profile-layout,
     .acl-policy-modes,
     .acl-policy-custom-controls {
@@ -9624,6 +9635,7 @@ html[data-chart-style] :is(#workspace, dialog) svg polyline {
 }
 
 @media(max-width:640px) {
+
     .acl-policy-step-head,
     .acl-policy-preview-head {
         align-items: stretch;

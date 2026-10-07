@@ -374,6 +374,7 @@ async fn acme_status(State(state): State<Arc<App>>) -> Json<Value> {
         .unwrap_or_default();
     Json(json!({
         "job":state.acme.view(),
+        "runtime":state.acme.runtime_view(),
         "providers":["http01","cloudflare","ovh","rfc2136"],
         "automatic_renewal":true,
         "interval_seconds":43200,

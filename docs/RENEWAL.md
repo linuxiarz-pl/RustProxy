@@ -82,7 +82,7 @@ For a certificate intentionally owned by a separate system Certbot instead of th
 renewal subsystem, use a manual certificate id and a Certbot deploy hook that runs, for example:
 
 ```bash
-/usr/bin/rust-proxy tls deploy --id shared-cert \
+/opt/rustproxy/current/rust-proxy --data-dir /var/lib/rustproxy tls deploy --id shared-cert \
   --cert /etc/letsencrypt/live/example/fullchain.pem \
   --key /etc/letsencrypt/live/example/privkey.pem
 ```

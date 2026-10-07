@@ -406,7 +406,7 @@ For a certificate owned by a local external issuer such as system Certbot, prefe
 CLI deploy hook, which calls that loopback API after bounded local file checks:
 
 ```bash
-rust-proxy tls deploy --id shared-cert \
+/opt/rustproxy/current/rust-proxy --data-dir /var/lib/rustproxy tls deploy --id shared-cert \
   --cert /etc/letsencrypt/live/example/fullchain.pem \
   --key /etc/letsencrypt/live/example/privkey.pem
 ```
@@ -444,7 +444,7 @@ curl --fail --show-error \
 For an on-host Certbot hook, a token is optional: invoke the installed binary directly instead:
 
 ```bash
-rust-proxy tls deploy --id shared-cert \
+/opt/rustproxy/current/rust-proxy --data-dir /var/lib/rustproxy tls deploy --id shared-cert \
   --cert /etc/letsencrypt/live/example/fullchain.pem \
   --key /etc/letsencrypt/live/example/privkey.pem
 ```

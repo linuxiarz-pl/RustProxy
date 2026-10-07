@@ -182,7 +182,8 @@ fn status_payload(state: &App) -> Value {
         "platform": system.platform,
         "statistics_source": system.source,
         "data_directory": state.policy.data_dir.as_ref().map(|path| path.display().to_string()),
-        "database_path": state.policy.data_dir.as_ref().map(|path| path.join("config.sqlite3").display().to_string())
+        "database_path": state.policy.data_dir.as_ref().map(|path| path.join("config.sqlite3").display().to_string()),
+        "certificate_runtime": state.acme.runtime_view()
     });
     payload["system"] = json!(system);
     payload["backend_pools"] = json!(snapshot.pools.iter().map(|p| p.view()).collect::<Vec<_>>());

@@ -136,6 +136,10 @@ function applyAdminPreferences(value, cache = true) {
     };
     adminPreferences = normalized;
     window.rustProxyVhosts?.applyPreferences(normalized);
+    window.rustProxyDocker?.applyPreferences(normalized);
+    window.rustProxyRedirects?.applyPreferences(normalized);
+    window.rustProxyNotFound?.applyPreferences(normalized);
+    window.rustProxyStreams?.applyPreferences(normalized);
     if (languagePacks.size) translate();
     refreshAppearanceUi(); return normalized;
 }
