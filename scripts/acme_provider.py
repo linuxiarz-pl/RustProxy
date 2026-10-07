@@ -170,7 +170,8 @@ def certbot_prefix(executable: str | None = None) -> list[str]:
         return [executable]
     managed_python = os.environ.get("RUSTPROXY_CERTBOT_PYTHON")
     if managed_python:
-        return [managed_python, "-I", "-m", "certbot"]
+        managed_certbot = str(Path(managed_python).with_name("certbot"))
+        return [managed_python, "-I", managed_certbot]
     discovered = shutil.which("certbot")
     if discovered:
         return [discovered]

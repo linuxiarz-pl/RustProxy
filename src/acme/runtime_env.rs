@@ -145,8 +145,9 @@ async fn managed_environment_valid(
     if !command_success(imports, Duration::from_secs(20), shutdown).await {
         return false;
     }
+    let certbot = venv_bin(directory).join("certbot");
     let mut version = Command::new(&python);
-    version.args(["-I", "-m", "certbot", "--version"]);
+    version.arg("-I").arg(certbot).arg("--version");
     command_success(version, Duration::from_secs(20), shutdown).await
 }
 
