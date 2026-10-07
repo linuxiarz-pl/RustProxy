@@ -58,23 +58,28 @@ impl Manager {
             })
             .cloned()
             .collect();
-        let futures = due.into_iter().map(|agent| async move {
-            let checked_at_unix_ms = now_ms();
-            match fetch(&agent).await {
-                Ok(inventory) => Observation {
-                    agent_id: agent.id,
-                    ok: true,
-                    checked_at_unix_ms,
-                    error: None,
-                    inventory: Some(inventory),
-                },
-                Err(error) => Observation {
-                    agent_id: agent.id,
-                    ok: false,
-                    checked_at_unix_ms,
-                    error: Some(format!("{error:#}")),
-                    inventory: None,
-                },
+        let futures = due.into_iter().map(|agent| {
+            let previous_inventory = snapshot
+                .get(&agent.id)
+                .and_then(|observation| observation.inventory.clone());
+            async move {
+                let checked_at_unix_ms = now_ms();
+                match fetch(&agent).await {
+                    Ok(inventory) => Observation {
+                        agent_id: agent.id,
+                        ok: true,
+                        checked_at_unix_ms,
+                        error: None,
+                        inventory: Some(inventory),
+                    },
+                    Err(error) => Observation {
+                        agent_id: agent.id,
+                        ok: false,
+                        checked_at_unix_ms,
+                        error: Some(format!("{error:#}")),
+                        inventory: previous_inventory,
+                    },
+                }
             }
         });
         let refreshed = join_all(futures).await;

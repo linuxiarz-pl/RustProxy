@@ -1,9 +1,11 @@
-# Installing and updating RustProxy 0.26.7
+# Installing and updating RustProxy 0.27.0
 
 The scripts prepare a Linux/systemd installation. This source archive is **not a
 verified production build**: Rust/Cargo, real CA operations, live systemd startup
 and rollback against a real Rust database have not been exercised in the packaging
 environment. Perform the acceptance steps below on an isolated server first.
+
+Ready-to-use Debian packages are published separately at `https://rustproxy.linuxiarz.pl`. The Debian package-build repository and metadata are intentionally maintained outside this source tree.
 
 ## Debian 13+ one-line source install/update
 

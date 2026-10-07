@@ -17,6 +17,10 @@ pub const MAX_CONFIG_BYTES: usize = 262_144;
 pub const MAX_BACKENDS: usize = 128;
 pub const MAX_ROUTES: usize = 256;
 
+fn legacy_server_header_default() -> crate::settings::ServerHeader {
+    crate::settings::ServerHeader::legacy_compat_default()
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
@@ -50,7 +54,7 @@ pub struct Config {
     pub pages: crate::pages::GlobalPages,
     #[serde(default)]
     pub compression: crate::compression::Settings,
-    #[serde(default)]
+    #[serde(default = "legacy_server_header_default")]
     pub server_header: crate::settings::ServerHeader,
     #[serde(default)]
     pub diagnostic_headers: crate::settings::DiagnosticHeaders,
@@ -198,6 +202,7 @@ pub struct CompiledRoute {
     pub country_access: crate::rate_limit::CountryAccess,
     pub method_policy: crate::vhost::MethodPolicy,
     pub headers: CompiledHeaders,
+    pub unavailable: bool,
 }
 #[derive(Debug)]
 pub struct CompiledFrontend {
@@ -233,6 +238,7 @@ pub struct CompiledFrontend {
     pub acl: Option<CompiledAcl>,
     pub headers: CompiledHeaders,
     pub security: crate::security::CompiledSecurity,
+    pub compression: crate::compression::Overrides,
     pub cache: crate::cache::Settings,
     pub transform: crate::transform::Settings,
     pub pages: crate::pages::VhostPages,

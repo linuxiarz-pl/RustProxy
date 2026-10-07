@@ -295,7 +295,7 @@ Web Server dispatch occurs after the existing vhost/location selection and acces
 - vhost/location custom and security headers;
 - custom error pages;
 - access logging and per-vhost Traffic metrics;
-- response processing/compression where applicable;
+- response processing/compression where applicable; each Web Service can inherit, enable or disable dynamic compression independently of its precompressed `.br`/`.gz` sidecar policy and can filter individual codecs; selecting Disabled hides/disables those codec selectors without clearing their saved values, while globally disabled codecs stay unavailable and the minimum size remains global;
 - TLS and existing HTTP/1.1, HTTP/2 and HTTP/3 listeners.
 
 A local Web Server request does not create a reverse-proxy backend connection. WebSocket upgrades remain unsupported for a Web Server source.

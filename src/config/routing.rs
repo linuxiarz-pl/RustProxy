@@ -190,6 +190,7 @@ fn compile_routing(
             acl: host.acl.as_ref().map(Acl::compile).transpose()?,
             headers: host.headers.compile()?,
             security: host.security_headers.compile()?,
+            compression: host.compression.clone(),
             cache: host.cache.resolve(&config.cache)?,
             transform: host.transform.resolve(&config.transform)?,
             pages: host.pages.clone(),
@@ -198,17 +199,17 @@ fn compile_routing(
         if host.enabled {
             let (fallback_source, fallback_pool, fallback_backend) = match &host.source {
                 crate::vhost::Source::ReverseProxy => {
-                    let pool = pool.as_ref().ok_or_else(|| {
-                        anyhow::anyhow!(
-                            "vhost {} Reverse Proxy source has no backend pool",
-                            host.id
+                    if let Some(pool) = pool.as_ref() {
+                        (
+                            CompiledSource::ReverseProxy,
+                            Some(pool.clone()),
+                            Some(pool.members[0].backend.clone()),
                         )
-                    })?;
-                    (
-                        CompiledSource::ReverseProxy,
-                        Some(pool.clone()),
-                        Some(pool.members[0].backend.clone()),
-                    )
+                    } else if host.transient_unavailable {
+                        (CompiledSource::ReverseProxy, None, None)
+                    } else {
+                        anyhow::bail!("vhost {} Reverse Proxy source has no backend pool", host.id);
+                    }
                 }
                 crate::vhost::Source::WebServer { web_service_id } => (
                     CompiledSource::WebServer(web_services[web_service_id].clone()),
@@ -237,6 +238,7 @@ fn compile_routing(
                 country_access: crate::rate_limit::CountryAccess::default(),
                 method_policy: crate::vhost::MethodPolicy::default(),
                 headers: crate::headers::CompiledHeaders::default(),
+                unavailable: host.transient_unavailable,
             };
             for name in &host.frontend.hosts {
                 fallbacks
@@ -371,6 +373,7 @@ fn compile_routing(
                     country_access: route.country_access.clone(),
                     method_policy: route.method_policy.clone(),
                     headers,
+                    unavailable: false,
                 };
                 for name in &host.frontend.hosts {
                     routes

@@ -333,7 +333,7 @@ async fn refresh_cache_once(
         return false;
     };
     let origin_no_transform = crate::transform::no_transform(origin.headers());
-    let skip_compression = crate::compression::private_or_no_transform(origin.headers());
+    let skip_compression = crate::compression::no_transform(origin.headers());
     let origin_validators = crate::transform::OriginValidators {
         etag: origin.headers().get("etag").cloned(),
         last_modified: origin.headers().get("last-modified").cloned(),

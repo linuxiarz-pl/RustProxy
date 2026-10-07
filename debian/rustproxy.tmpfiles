@@ -1,2 +1,0 @@
-d /var/lib/rustproxy 0750 rustproxy rustproxy -
-d /var/log/rustproxy 0750 rustproxy rustproxy -

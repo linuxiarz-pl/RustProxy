@@ -59,52 +59,72 @@ pub fn effective_config(
     mut desired: crate::config::Config,
     observed: &BTreeMap<String, Observation>,
 ) -> Result<crate::config::Config> {
-    for agent in desired
-        .docker_agents
-        .agents
-        .iter()
-        .filter(|agent| agent.enabled)
-    {
-        let Some(inventory) = observed
-            .get(&agent.id)
-            .and_then(|item| item.ok.then_some(item.inventory.as_ref()).flatten())
-        else {
-            continue;
-        };
+    for agent in &desired.docker_agents.agents {
+        // Published assignments outlive transient discovery state. A disabled
+        // agent stops polling, but its still-published hostnames remain claimed
+        // and return 503 until the agent is re-enabled or the assignment is
+        // explicitly unpublished. A failed enabled-agent poll may retain the
+        // last successful inventory.
+        let inventory = agent
+            .enabled
+            .then(|| observed.get(&agent.id).and_then(|item| item.inventory.as_ref()))
+            .flatten();
         for assignment in agent
             .assignments
             .iter()
             .filter(|assignment| assignment.enabled)
         {
-            let Some(service) = inventory
-                .services
-                .iter()
-                .find(|service| service.key == assignment.service_key)
-            else {
-                continue;
-            };
-            let Some((ip, port)) = route_target(agent, assignment, inventory, service) else {
-                continue;
-            };
-            usable_target_ip(ip)?;
             let hosts = assignment_hosts(assignment, &agent.base_domain)?;
-            let url = match ip {
-                IpAddr::V4(ip) => format!("{}://{}:{}", assignment.scheme.as_str(), ip, port),
-                IpAddr::V6(ip) => format!("{}://[{}]:{}", assignment.scheme.as_str(), ip, port),
-            };
+            let target = inventory
+                .and_then(|inventory| {
+                    inventory
+                        .services
+                        .iter()
+                        .find(|service| service.key == assignment.service_key)
+                        .and_then(|service| {
+                            route_target(agent, assignment, inventory, service)
+                        })
+                })
+                .map(|(ip, port)| -> Result<_> {
+                    usable_target_ip(ip)?;
+                    let url = match ip {
+                        IpAddr::V4(ip) => {
+                            format!("{}://{}:{}", assignment.scheme.as_str(), ip, port)
+                        }
+                        IpAddr::V6(ip) => {
+                            format!("{}://[{}]:{}", assignment.scheme.as_str(), ip, port)
+                        }
+                    };
+                    Ok((ip, url))
+                })
+                .transpose()?;
+
+            let backends = target
+                .as_ref()
+                .map(|(ip, url)| {
+                    vec![serde_json::json!({
+                        "id": "docker",
+                        "url": url,
+                        "allow_private": true,
+                        "preserve_host": assignment.preserve_host,
+                        "address_allowlist": [address_cidr(*ip)]
+                    })]
+                })
+                .unwrap_or_default();
             let value = serde_json::json!({
                 "id": generated_id(&agent.id, &assignment.service_key),
                 "frontend": {"hosts": hosts, "listener_ids": agent.listener_ids},
                 "certificate_id": agent.certificate_id.clone(),
                 "force_ssl": assignment.force_ssl.unwrap_or(false),
                 "websockets": assignment.websockets,
-                "backends": [{
-                    "id": "docker",
-                    "url": url,
-                    "allow_private": true,
-                    "preserve_host": assignment.preserve_host,
-                    "address_allowlist": [address_cidr(ip)]
-                }],
+                "backends": backends,
+                "compression": {
+                    "enabled": assignment.compression_enabled,
+                    "gzip": assignment.compression_gzip,
+                    "br": assignment.compression_br,
+                    "zstd": assignment.compression_zstd,
+                    "deflate": assignment.compression_deflate
+                },
                 "cache": {"enabled": assignment.cache_enabled},
                 "transform": {"enabled": assignment.transform_enabled},
                 "acl_profile_id": assignment.acl_profile_id.clone().or_else(|| agent.acl_profile_id.clone()),
@@ -115,8 +135,9 @@ pub fn effective_config(
                     "passive_health": assignment.passive_health.clone()
                 }
             });
-            let host: crate::vhost::Vhost =
+            let mut host: crate::vhost::Vhost =
                 serde_json::from_value(value).context("build Docker vhost")?;
+            host.transient_unavailable = target.is_none();
             desired.vhosts.push(host);
         }
     }

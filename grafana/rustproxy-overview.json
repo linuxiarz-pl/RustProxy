@@ -4529,9 +4529,9 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "RustProxy 0.26.7 - Operations",
+  "title": "RustProxy 0.27.0 - Operations",
   "uid": "rustproxy-0170",
   "version": 5,
   "weekStart": "",
-  "description": "RustProxy 0.26.7 operations dashboard including backend client lifecycle/retry diagnostics, bounded Traffic analytics, country and User-Agent-family visibility, and built-in Web Server traffic."
+  "description": "RustProxy 0.27.0 operations dashboard including backend client lifecycle/retry diagnostics, bounded Traffic analytics, country and User-Agent-family visibility, and built-in Web Server traffic."
 }

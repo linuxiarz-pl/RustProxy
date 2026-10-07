@@ -130,7 +130,7 @@ let origin_reason = (cache_ticket.is_some() && origin_plan.is_none()).then(|| {
     }
 });
 let origin_no_transform = crate::transform::no_transform(response.headers());
-let skip_compression = crate::compression::private_or_no_transform(response.headers());
+let skip_compression = crate::compression::no_transform(response.headers());
 let origin_validators = crate::transform::OriginValidators {
     etag: response.headers().get("etag").cloned(),
     last_modified: response.headers().get("last-modified").cloned(),

@@ -1,5 +1,6 @@
-//! Streaming content negotiation. No compression of private, ranged, upgraded,
-//! event-stream or no-transform responses. No full-body aggregation.
+//! Streaming content negotiation with deterministic server-side preference.
+//! Existing Content-Encoding, ranges, upgrades, event streams and no-transform
+//! responses are never recompressed. No full-body aggregation is introduced.
 use anyhow::{ensure, Result};
 use axum::{body::Body, response::Response};
 use http::{HeaderMap, HeaderValue, Method, Request};
@@ -26,6 +27,7 @@ impl Predicate for MinimumSize {
         size.is_none_or(|size| size >= self.0)
     }
 }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
@@ -38,9 +40,9 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            gzip: false,
-            br: false,
-            zstd: false,
+            gzip: true,
+            br: true,
+            zstd: true,
             deflate: false,
             min_bytes: 1024,
         }
@@ -57,15 +59,59 @@ impl Settings {
     pub fn enabled(&self) -> bool {
         self.gzip || self.br || self.zstd || self.deflate
     }
+    pub fn scoped(&self, enabled: bool) -> Self {
+        if enabled {
+            return self.clone();
+        }
+        let mut disabled = self.clone();
+        disabled.gzip = false;
+        disabled.br = false;
+        disabled.zstd = false;
+        disabled.deflate = false;
+        disabled
+    }
 }
+
+/// Per-vhost/Web-Service compression policy. None inherits the enclosing policy.
+/// Global Response settings remain the hard codec ceiling and own minimum size.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Overrides {
+    pub enabled: Option<bool>,
+    pub gzip: Option<bool>,
+    pub br: Option<bool>,
+    pub zstd: Option<bool>,
+    pub deflate: Option<bool>,
+}
+impl Overrides {
+    pub fn resolve(&self, global: &Settings, inherited: &Settings) -> Settings {
+        if self.enabled == Some(false) {
+            return global.scoped(false);
+        }
+        let mut resolved = if self.enabled == Some(true) {
+            global.clone()
+        } else {
+            inherited.clone()
+        };
+        if let Some(enabled) = self.gzip {
+            resolved.gzip = enabled && global.gzip;
+        }
+        if let Some(enabled) = self.br {
+            resolved.br = enabled && global.br;
+        }
+        if let Some(enabled) = self.zstd {
+            resolved.zstd = enabled && global.zstd;
+        }
+        if let Some(enabled) = self.deflate {
+            resolved.deflate = enabled && global.deflate;
+        }
+        resolved.min_bytes = global.min_bytes;
+        resolved
+    }
+}
+
 #[derive(Clone)]
 pub struct Skip;
-
-/// Internal proof that a request carrying Cookie may still be compressed.
-/// Only shared-cache HITs accepted by cache policy and local static Web Server
-/// responses set this marker; arbitrary authenticated/dynamic responses do not.
-#[derive(Clone, Copy)]
-pub struct AllowCookie;
 
 /// Encoding applied by RustProxy itself. This marker is kept in response
 /// extensions so accounting never has to infer the selected codec from a
@@ -78,6 +124,26 @@ pub enum AppliedEncoding {
     Deflate,
 }
 impl AppliedEncoding {
+    const PREFERENCE: [Self; 4] = [Self::Zstd, Self::Brotli, Self::Gzip, Self::Deflate];
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Gzip => "gzip",
+            Self::Brotli => "br",
+            Self::Zstd => "zstd",
+            Self::Deflate => "deflate",
+        }
+    }
+
+    fn enabled(self, settings: &Settings) -> bool {
+        match self {
+            Self::Gzip => settings.gzip,
+            Self::Brotli => settings.br,
+            Self::Zstd => settings.zstd,
+            Self::Deflate => settings.deflate,
+        }
+    }
+
     fn from_header(value: &str) -> Option<Self> {
         match value.trim().to_ascii_lowercase().as_str() {
             "gzip" => Some(Self::Gzip),
@@ -88,37 +154,25 @@ impl AppliedEncoding {
         }
     }
 }
-pub fn private_or_no_transform(headers: &HeaderMap) -> bool {
-    headers.contains_key("set-cookie")
-        || headers
-            .get_all("cache-control")
-            .iter()
-            .filter_map(|v| v.to_str().ok())
-            .any(|v| {
-                v.split(',').any(|d| {
-                    matches!(
-                        d.trim()
-                            .split('=')
-                            .next()
-                            .unwrap_or("")
-                            .trim()
-                            .to_ascii_lowercase()
-                            .as_str(),
-                        "no-store" | "private" | "no-transform"
-                    )
-                })
-            })
-}
-fn no_transform(headers: &HeaderMap) -> bool {
+
+pub fn no_transform(headers: &HeaderMap) -> bool {
     headers
         .get_all("cache-control")
         .iter()
         .filter_map(|v| v.to_str().ok())
         .any(|v| {
-            v.split(',')
-                .any(|v| v.trim().eq_ignore_ascii_case("no-transform"))
+            v.split(',').any(|directive| {
+                directive
+                    .trim()
+                    .split('=')
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .eq_ignore_ascii_case("no-transform")
+            })
         })
 }
+
 fn eligible(
     response: &Response,
     request: &HeaderMap,
@@ -126,7 +180,6 @@ fn eligible(
     settings: &Settings,
 ) -> bool {
     if response.extensions().get::<Skip>().is_some()
-        || private_or_no_transform(response.headers())
         || !settings.enabled()
         || method == Method::HEAD
         || response.status().is_informational()
@@ -134,37 +187,93 @@ fn eligible(
         || response.status().as_u16() == 304
         || response.headers().contains_key("content-encoding")
         || response.headers().contains_key("content-range")
-        || response.headers().contains_key("set-cookie")
         || response.headers().contains_key("upgrade")
         || request.contains_key("range")
-        || request.contains_key("authorization")
-        || (request.contains_key("cookie")
-            && response.extensions().get::<AllowCookie>().is_none())
         || no_transform(request)
         || no_transform(response.headers())
     {
         return false;
     }
-    let content_type = response
+    !response
         .headers()
         .get("content-type")
         .and_then(|v| v.to_str().ok())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    if content_type.starts_with("text/event-stream") {
-        return false;
-    }
-    content_type.starts_with("text/")
-        || content_type.starts_with("application/json")
-        || content_type.starts_with("application/javascript")
-        || content_type.starts_with("application/xml")
-        || content_type.starts_with("image/svg+xml")
-        || content_type.starts_with("application/wasm")
-        || content_type
-            .split(';')
-            .next()
-            .is_some_and(|v| v.ends_with("+json") || v.ends_with("+xml"))
+        .is_some_and(|v| {
+            v.split(';')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .eq_ignore_ascii_case("text/event-stream")
+        })
 }
+
+fn quality(raw: &str) -> Option<u16> {
+    let value = raw.trim().parse::<f32>().ok()?;
+    if !(0.0..=1.0).contains(&value) {
+        return None;
+    }
+    Some((value * 1000.0).round() as u16)
+}
+
+fn preferred_encoding(headers: &HeaderMap, settings: &Settings) -> Option<AppliedEncoding> {
+    let mut explicit = [None; 4];
+    let mut wildcard = None;
+    for line in headers.get_all("accept-encoding").iter() {
+        let Ok(line) = line.to_str() else { continue };
+        for item in line.split(',') {
+            let mut parts = item.split(';');
+            let coding = parts.next().unwrap_or("").trim().to_ascii_lowercase();
+            if coding.is_empty() {
+                continue;
+            }
+            let mut q = 1000;
+            let mut valid = true;
+            for parameter in parts {
+                let Some((name, value)) = parameter.trim().split_once('=') else {
+                    continue;
+                };
+                if name.trim().eq_ignore_ascii_case("q") {
+                    if let Some(parsed) = quality(value) {
+                        q = parsed;
+                    } else {
+                        valid = false;
+                    }
+                }
+            }
+            if !valid {
+                continue;
+            }
+            if coding == "*" {
+                wildcard = Some(wildcard.map_or(q, |current: u16| current.max(q)));
+                continue;
+            }
+            if let Some(encoding) = AppliedEncoding::from_header(&coding) {
+                let index = match encoding {
+                    AppliedEncoding::Zstd => 0,
+                    AppliedEncoding::Brotli => 1,
+                    AppliedEncoding::Gzip => 2,
+                    AppliedEncoding::Deflate => 3,
+                };
+                explicit[index] = Some(explicit[index].map_or(q, |current: u16| current.max(q)));
+            }
+        }
+    }
+
+    let mut best = None;
+    let mut best_q = 0;
+    for (index, encoding) in AppliedEncoding::PREFERENCE.into_iter().enumerate() {
+        if !encoding.enabled(settings) {
+            continue;
+        }
+        let q = explicit[index].or(wildcard).unwrap_or(0);
+        if q > best_q {
+            best = Some(encoding);
+            best_q = q;
+        }
+    }
+    best.filter(|_| best_q > 0)
+}
+
 pub async fn encode(
     response: Response,
     headers: &HeaderMap,
@@ -174,6 +283,9 @@ pub async fn encode(
     if !eligible(&response, headers, method, settings) {
         return response;
     }
+    let Some(selected) = preferred_encoding(headers, settings) else {
+        return response;
+    };
     let mut response = Some(response);
     let service = service_fn(move |_: Request<Body>| {
         let response = response.take().expect("one-shot compression service");
@@ -188,12 +300,10 @@ pub async fn encode(
         .compress_when(DefaultPredicate::new().and(MinimumSize(settings.min_bytes)));
     let mut request = Request::new(Body::empty());
     *request.method_mut() = method.clone();
-    // Multiple Accept-Encoding lines are meaningful and must all be retained.
-    for value in headers.get_all("accept-encoding") {
-        request
-            .headers_mut()
-            .append("accept-encoding", value.clone());
-    }
+    request.headers_mut().insert(
+        "accept-encoding",
+        HeaderValue::from_static(selected.as_str()),
+    );
     let mut response = match compression.oneshot(request).await {
         Ok(response) => response.map(Body::new),
         Err(never) => match never {},
@@ -229,5 +339,6 @@ pub async fn encode(
     }
     response
 }
+
 #[cfg(test)]
 include!("compression/tests.rs");

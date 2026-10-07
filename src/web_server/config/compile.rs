@@ -388,6 +388,7 @@ impl Service {
             try_files: self.try_files.clone(),
             rewrites,
             precompressed: self.precompressed.clone(),
+            compression: self.compression.clone(),
             download_extensions: self.download_extensions.iter().cloned().collect(),
             symlink_policy: self.symlink_policy,
             script_extensions,

@@ -340,6 +340,8 @@ pub struct Service {
     pub rewrites: Vec<RewriteRule>,
     /// Serve pre-generated `.br`/`.gz` sidecars when accepted by the client.
     pub precompressed: Precompressed,
+    /// Optional downstream dynamic-compression override. Codecs remain global.
+    pub compression: crate::compression::Overrides,
     /// Extensions that should be downloaded as attachments.
     pub download_extensions: Vec<String>,
     /// Symlink handling. The conservative default is `deny`.
@@ -368,6 +370,7 @@ impl Default for Service {
             try_files: Vec::new(),
             rewrites: Vec::new(),
             precompressed: Precompressed::default(),
+            compression: crate::compression::Overrides::default(),
             download_extensions: Vec::new(),
             symlink_policy: SymlinkPolicy::Deny,
             php: Php::default(),

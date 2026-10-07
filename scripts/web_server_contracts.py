@@ -96,7 +96,7 @@ need(web,
      'HeaderValue::from_static("no-store")',
      "builtin_error_response(StatusCode::FORBIDDEN, &method)",
      "empty_index_can_go_directly_to_directory_listing",
-     "RustProxy <b>0.26.7</b>",
+     "RustProxy <b>0.27.0</b>",
      "traversal_and_symlink_escape_are_not_served",
      "try_files_rewrites_cache_rules_headers_and_downloads_work",
      "precompressed_sidecars_keep_mime_validators_and_range_semantics",
@@ -117,9 +117,12 @@ need(proxy,
      "finish_headers(",
      "crate::compression::encode(")
 assert "crate::web_server::serve(service, &request" not in proxy
-assert proxy.index("basic_identity =") < proxy.index("CompiledSource::WebServer(service)")
-assert proxy.index("let identity =") < proxy.index("CompiledSource::WebServer(service)")
-assert proxy.index("CompiledSource::WebServer(service)") < proxy.index("let (backend, backend_lease, affinity_cookie)")
+basic_identity_pos = proxy.index("basic_identity =")
+identity_pos = proxy.index("let identity =")
+web_source_pos = proxy.index("CompiledSource::WebServer(service)", basic_identity_pos)
+assert basic_identity_pos < web_source_pos
+assert identity_pos < web_source_pos
+assert web_source_pos < proxy.index("let (backend, backend_lease, affinity_cookie)")
 custom_error_pos = proxy.index("let custom_error =")
 assert proxy.find("apply_response_rules(", custom_error_pos) > custom_error_pos
 need(acl, "ambiguous encoded path character", '"/%2e%2e/secret"', '"/a%2fb"', '"/a%5cb"', '"/bad%"')
@@ -129,7 +132,7 @@ need(html, 'data-panel="web-server"', 'id="panel-web-server"', 'id="web-service-
      'data-web-service-page="mime"', 'data-web-service-page="cache"', 'data-web-service-page="delivery"',
      'data-web-service-page="php"', 'data-web-service-page="security"', 'data-web-service-page="htaccess"',
      'id="web-service-htaccess-enabled"', 'id="web-service-htaccess-help"', 'id="htaccess-help-dialog"', 'id="web-service-try-files"',
-     'id="web-service-cache-rules"', 'id="web-service-precompressed"', 'id="web-service-php-enabled"',
+     'id="web-service-cache-rules"', 'id="web-service-precompressed"', 'id="web-service-compression"', 'id="web-service-compression-zstd"', 'id="web-service-compression-br"', 'id="web-service-compression-gzip"', 'id="web-service-compression-deflate"', 'id="web-service-php-enabled"',
      'id="web-service-php-pass-authorization"', 'id="web-service-php-body-limit"',
      'id="web-service-php-header-limit"', 'id="web-service-php-stderr-limit"',
      'id="web-service-php-custom-params"', 'id="web-service-php-values"', 'id="php-help-dialog"',
@@ -138,7 +141,7 @@ need(html, 'data-panel="web-server"', 'id="panel-web-server"', 'id="web-service-
      'data-logging-settings-tab="format"', 'data-logging-settings-tab="errors"')
 need(settings_ui, "selectLoggingTab", 'data-logging-settings-page', 'selectLoggingTab("outputs")')
 need(web_ui, 'saveSection("web-services"', "directory_listing", "web_service_id", "mime_types", "default_mime_type",
-     "cache_control", "cache_rules", "response_headers", "try_files", "rewrites", "precompressed",
+     "cache_control", "cache_rules", "response_headers", "try_files", "rewrites", "precompressed", "compression",
      "download_extensions", "symlink_policy", "php", "htaccess", "hardening", "presetConfig", "phpFrontController", "staticCacheRules",
      "pass_authorization", "max_request_body_bytes", "max_response_header_bytes", "stderr_log_bytes", "custom_params", "php_values",
      "syncHtaccess", "htaccess-help-dialog", "php-help-dialog", "parseFastCgiParams", "parsePhpValues", "validatePhpCustomData", "activateTab", "initTabs", "presetChanged",
@@ -157,7 +160,11 @@ assert web_service_schema["properties"]["index"]["maxItems"] == 16
 assert web_service_schema["properties"]["mime_types"]["maxProperties"] == 64
 assert web_service_schema["properties"]["default_mime_type"]["default"] == "application/octet-stream"
 assert web_service_schema["properties"]["cache_control"]["nullable"] is True
-for prop in ["cache_rules", "response_headers", "try_files", "rewrites", "precompressed", "download_extensions", "symlink_policy", "php", "htaccess", "hardening"]:
+assert web_service_schema["properties"]["compression"]["$ref"].endswith("/CompressionOverrides")
+compression_override_schema = openapi["components"]["schemas"]["CompressionOverrides"]
+for prop in ["enabled", "zstd", "br", "gzip", "deflate"]:
+    assert prop in compression_override_schema["properties"], prop
+for prop in ["cache_rules", "response_headers", "try_files", "rewrites", "precompressed", "compression", "download_extensions", "symlink_policy", "php", "htaccess", "hardening"]:
     assert prop in web_service_schema["properties"], prop
 assert web_service_schema["properties"]["symlink_policy"]["default"] == "deny"
 assert web_service_schema["properties"]["php"]["properties"]["enabled"]["default"] is False

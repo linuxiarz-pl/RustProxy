@@ -53,6 +53,7 @@ pub struct CompiledService {
     pub(super) try_files: Vec<String>,
     pub(super) rewrites: Vec<CompiledRewriteRule>,
     pub(super) precompressed: Precompressed,
+    pub compression: crate::compression::Overrides,
     pub(super) download_extensions: HashSet<String>,
     pub(super) symlink_policy: SymlinkPolicy,
     pub(super) script_extensions: HashSet<String>,
