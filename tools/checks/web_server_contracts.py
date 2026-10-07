@@ -5,7 +5,7 @@ import json
 from rust_source import rust_source, rust_tree
 from web_assets import read_app_js, read_vhosts_js
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 def need(text: str, *markers: str) -> None:
     for marker in markers:
@@ -96,7 +96,7 @@ need(web,
      'HeaderValue::from_static("no-store")',
      "builtin_error_response(StatusCode::FORBIDDEN, &method)",
      "empty_index_can_go_directly_to_directory_listing",
-     "RustProxy <b>0.27.2</b>",
+     "RustProxy <b>0.27.3</b>",
      "traversal_and_symlink_escape_are_not_served",
      "try_files_rewrites_cache_rules_headers_and_downloads_work",
      "precompressed_sidecars_keep_mime_validators_and_range_semantics",

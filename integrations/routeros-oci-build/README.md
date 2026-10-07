@@ -27,19 +27,20 @@ Copy this directory as:
 RustProxy/
   Cargo.toml
   Cargo.lock
-  scripts/
+  integrations/
     routeros-oci-build/
       build-routeros-oci.sh
       Dockerfile.routeros
       Dockerfile.routeros.dockerignore
+      .env.routeros.example
       .env
 ```
 
 Create `.env`:
 
 ```bash
-cp scripts/routeros-oci-build/.env.example \
-   scripts/routeros-oci-build/.env
+cp integrations/routeros-oci-build/.env.routeros.example \
+   integrations/routeros-oci-build/.env
 ```
 
 Then edit the Zot address and credentials.
@@ -63,8 +64,8 @@ Credentials are sent to `docker login` using `--password-stdin`.
 ## Check configuration
 
 ```bash
-ENV_FILE=scripts/routeros-oci-build/.env \
-  bash scripts/routeros-oci-build/build-routeros-oci.sh config
+ENV_FILE=integrations/routeros-oci-build/.env \
+  bash integrations/routeros-oci-build/build-routeros-oci.sh config
 ```
 
 The repository root is detected using Git. If that is unavailable, the script walks upward until it finds `Cargo.toml`.
@@ -72,8 +73,8 @@ The repository root is detected using Git. If that is unavailable, the script wa
 ## Build and push multi-arch image
 
 ```bash
-ENV_FILE=scripts/routeros-oci-build/.env \
-  bash scripts/routeros-oci-build/build-routeros-oci.sh push
+ENV_FILE=integrations/routeros-oci-build/.env \
+  bash integrations/routeros-oci-build/build-routeros-oci.sh push
 ```
 
 With RustProxy version `0.25.0` and the defaults this publishes:
@@ -89,15 +90,15 @@ Each tag points to the same amd64 + arm64 OCI manifest.
 ## Local single-architecture build
 
 ```bash
-ENV_FILE=scripts/routeros-oci-build/.env \
-  bash scripts/routeros-oci-build/build-routeros-oci.sh load amd64
+ENV_FILE=integrations/routeros-oci-build/.env \
+  bash integrations/routeros-oci-build/build-routeros-oci.sh load amd64
 ```
 
 or:
 
 ```bash
-ENV_FILE=scripts/routeros-oci-build/.env \
-  bash scripts/routeros-oci-build/build-routeros-oci.sh load arm64
+ENV_FILE=integrations/routeros-oci-build/.env \
+  bash integrations/routeros-oci-build/build-routeros-oci.sh load arm64
 ```
 
 `load arm64` loads an ARM64 image into Docker; it does not attempt to start the container.

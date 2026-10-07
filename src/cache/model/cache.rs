@@ -246,7 +246,6 @@ struct ColdFile {
 
 #[derive(Clone)]
 struct ColdEntry {
-    key: Key,
     base_key: Key,
     vary: Vec<String>,
     revision: u64,
@@ -258,11 +257,10 @@ struct ColdEntry {
     target: String,
     tags: Vec<String>,
     created_at: SystemTime,
-    headers: HeaderMap,
     body_path: PathBuf,
     meta_path: PathBuf,
     body_bytes: usize,
-    body_sha256: String,
+    body_sha256: Key,
     disk_bytes: u64,
     stored_at: SystemTime,
     last_access: SystemTime,
@@ -273,8 +271,7 @@ struct ColdEntry {
     stale_if_error: u64,
     must_revalidate: bool,
     proxy_revalidate: bool,
-    origin_etag: Option<HeaderValue>,
-    origin_last_modified: Option<HeaderValue>,
+    has_validator: bool,
     hits: u64,
     transformed: bool,
     sequence: u64,

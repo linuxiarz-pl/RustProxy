@@ -42,7 +42,7 @@ PROJECT_ROOT="$(resolve_project_root)" || {
 }
 
 # Supports the invocation:
-# ENV_FILE=scripts/routeros-oci-build/.env bash scripts/routeros-oci-build/build-routeros-oci.sh push
+# ENV_FILE=integrations/routeros-oci-build/.env bash integrations/routeros-oci-build/build-routeros-oci.sh push
 ENV_FILE="${ROUTEROS_OCI_ENV_FILE:-${ENV_FILE:-$SCRIPT_DIR/.env}}"
 if [[ "$ENV_FILE" != /* ]]; then
   ENV_FILE="$PROJECT_ROOT/$ENV_FILE"

@@ -256,7 +256,6 @@ fn old_cold_read_guard_does_not_unpin_a_replacement_with_the_same_key() {
     let cache = Cache::new(1);
     let key = [7_u8; 32];
     let template = ColdEntry {
-        key,
         base_key: key,
         vary: Vec::new(),
         revision: 1,
@@ -268,11 +267,10 @@ fn old_cold_read_guard_does_not_unpin_a_replacement_with_the_same_key() {
         target: "https://example.test/asset".to_owned(),
         tags: Vec::new(),
         created_at: SystemTime::now(),
-        headers: HeaderMap::new(),
         body_path: PathBuf::from("old.body"),
         meta_path: PathBuf::from("old.json"),
         body_bytes: 1,
-        body_sha256: "00".repeat(32),
+        body_sha256: [0u8; 32],
         disk_bytes: 2,
         stored_at: SystemTime::now(),
         last_access: SystemTime::now(),
@@ -283,8 +281,7 @@ fn old_cold_read_guard_does_not_unpin_a_replacement_with_the_same_key() {
         stale_if_error: 0,
         must_revalidate: false,
         proxy_revalidate: false,
-        origin_etag: None,
-        origin_last_modified: None,
+        has_validator: false,
         hits: 0,
         transformed: false,
         sequence: 1,

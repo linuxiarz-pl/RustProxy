@@ -209,17 +209,58 @@ struct Limit {
     window_seconds: u64,
     burst: u32,
 }
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct Key {
-    revision: u64,
-    vhost: String,
-    client: IpAddr,
-}
 #[derive(Debug)]
 struct Bucket {
     started: Instant,
     count: u32,
     window_seconds: u64,
+}
+#[derive(Debug, Default)]
+struct LimiterState {
+    revision: Option<u64>,
+    // Store the vhost String once per vhost instead of once per client IP.
+    buckets: HashMap<String, HashMap<IpAddr, Bucket>>,
+    bucket_count: usize,
+    last_sweep: Option<Instant>,
+}
+impl LimiterState {
+    fn clear(&mut self) {
+        self.buckets.clear();
+        self.bucket_count = 0;
+        self.last_sweep = None;
+    }
+    fn sweep_expired(&mut self, now: Instant, force: bool) {
+        if !force
+            && self
+                .last_sweep
+                .is_some_and(|last| now.duration_since(last) < Duration::from_secs(5))
+        {
+            return;
+        }
+        self.last_sweep = Some(now);
+        let mut removed = 0usize;
+        self.buckets.retain(|_, clients| {
+            let before = clients.len();
+            clients.retain(|_, bucket| {
+                now.duration_since(bucket.started) < Duration::from_secs(bucket.window_seconds)
+            });
+            let removed_here = before.saturating_sub(clients.len());
+            removed = removed.saturating_add(removed_here);
+            if removed_here > 0
+                && !clients.is_empty()
+                && clients.capacity() > clients.len().saturating_mul(2).max(64)
+            {
+                clients.shrink_to_fit();
+            }
+            !clients.is_empty()
+        });
+        self.bucket_count = self.bucket_count.saturating_sub(removed);
+        if removed > 0
+            && self.buckets.capacity() > self.buckets.len().saturating_mul(2).max(16)
+        {
+            self.buckets.shrink_to_fit();
+        }
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limited {
@@ -227,14 +268,17 @@ pub struct Limited {
 }
 #[derive(Debug, Default)]
 pub struct Limiter {
-    buckets: Mutex<HashMap<Key, Bucket>>,
+    state: Mutex<LimiterState>,
 }
 impl Limiter {
     pub fn new() -> Self {
         Self::default()
     }
     pub fn reset(&self) {
-        lock(&self.buckets).clear();
+        lock(&self.state).clear();
+    }
+    pub fn maintenance(&self) {
+        lock(&self.state).sweep_expired(Instant::now(), true);
     }
     pub fn check(
         &self,
@@ -247,30 +291,38 @@ impl Limiter {
         let Some(limit) = settings.effective(country) else {
             return Ok(());
         };
-        let key = Key {
-            revision,
-            vhost: vhost.to_owned(),
-            client,
-        };
-        let mut buckets = lock(&self.buckets);
-        if !buckets.contains_key(&key) && buckets.len() >= MAX_BUCKETS {
-            buckets.retain(|key, bucket| {
-                key.revision == revision
-                    && bucket.started.elapsed()
-                        < Duration::from_secs(bucket.window_seconds.saturating_mul(2).max(2))
-            });
-            if buckets.len() >= MAX_BUCKETS {
+        let now = Instant::now();
+        let mut state = lock(&self.state);
+        if state.revision != Some(revision) {
+            state.clear();
+            state.revision = Some(revision);
+        }
+        state.sweep_expired(now, false);
+        let new_client = !state
+            .buckets
+            .get(vhost)
+            .is_some_and(|clients| clients.contains_key(&client));
+        if new_client && state.bucket_count >= MAX_BUCKETS {
+            state.sweep_expired(now, true);
+            if state.bucket_count >= MAX_BUCKETS {
                 return Err(Limited {
                     retry_after_seconds: 1,
                 });
             }
         }
-        let now = Instant::now();
-        let bucket = buckets.entry(key).or_insert(Bucket {
-            started: now,
-            count: 0,
-            window_seconds: limit.window_seconds,
-        });
+        if new_client {
+            state.bucket_count = state.bucket_count.saturating_add(1);
+        }
+        let bucket = state
+            .buckets
+            .entry(vhost.to_owned())
+            .or_default()
+            .entry(client)
+            .or_insert(Bucket {
+                started: now,
+                count: 0,
+                window_seconds: limit.window_seconds,
+            });
         if bucket.window_seconds != limit.window_seconds
             || now.duration_since(bucket.started) >= Duration::from_secs(limit.window_seconds)
         {

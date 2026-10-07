@@ -243,8 +243,7 @@ impl Cache {
                                     entry.ttl,
                                     entry.stale_while_revalidate,
                                     entry.stale_if_error,
-                                    entry.origin_etag.is_some()
-                                        || entry.origin_last_modified.is_some(),
+                                    entry.has_validator,
                                 )
                     });
                     if should_remove {

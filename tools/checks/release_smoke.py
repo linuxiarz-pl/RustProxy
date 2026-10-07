@@ -17,6 +17,11 @@ import subprocess
 import tempfile
 import tomllib
 import zipfile
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+for relative in ("tools/legacy", "scripts/deploy", "scripts/migration"):
+    sys.path.insert(0, str(ROOT / relative))
 
 import backup as backup_module
 import deploy
@@ -25,13 +30,11 @@ import upgrade as upgrade_module
 from rust_source import rust_source
 from web_assets import read_app_js, read_vhosts_js
 
-ROOT = Path(__file__).resolve().parents[1]
-
 def read_cache_source() -> str:
     return rust_source(ROOT, "src/cache/mod.rs")
 
 def read_deploy_source() -> str:
-    return "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("scripts/deploy_core.py", "scripts/deploy_runtime.py", "scripts/deploy.py"))
+    return "\n".join((ROOT / name).read_text(encoding="utf-8") for name in ("scripts/deploy/deploy_core.py", "scripts/deploy/deploy_runtime.py", "scripts/deploy/deploy.py"))
 
 def read_docker_agent_source() -> str:
     return "\n".join(path.read_text(encoding="utf-8") for path in sorted((ROOT / "docker-agent").glob("*.go")) if not path.name.endswith("_test.go"))
@@ -124,7 +127,7 @@ def upgrade_smoke(tmp: Path) -> None:
     assert backup.is_dir()
     assert (backup / "src/obsolete.rs").is_file()
     assert not (target / "src/obsolete.rs").exists()
-    assert 'version = "0.27.2"' in (target / "Cargo.toml").read_text(encoding="utf-8")
+    assert 'version = "0.27.3"' in (target / "Cargo.toml").read_text(encoding="utf-8")
     assert (target / "data/keep.txt").read_text(encoding="utf-8") == "preserve\n"
     assert (target / ".env").read_text(encoding="utf-8") == "RUST_PROXY_DEMO=0\n"
     assert (target / "langs/site.json").is_file()
@@ -135,7 +138,7 @@ def upgrade_smoke(tmp: Path) -> None:
     assert (target / "docker-agent/certificate.go").is_file()
     assert (target / "docker-agent/server.go").is_file()
     manifest = json.loads((backup / "upgrade.json").read_text(encoding="utf-8"))
-    assert manifest["to_version"] == "0.27.2"
+    assert manifest["to_version"] == "0.27.3"
     assert manifest["removed_obsolete_runtime_state"] is True
     assert not legacy.exists()
     assert not (backup / "legacy-data").exists()
@@ -523,7 +526,7 @@ def source_contract_smoke() -> None:
     logging = rust_source(ROOT, "src/logging.rs")
     secret_store = rust_source(ROOT, "src/secret_store.rs")
     backup = rust_source(ROOT, "src/backup.rs")
-    acme_worker = (ROOT / "scripts/acme_provider.py").read_text(encoding="utf-8")
+    acme_worker = (ROOT / "scripts/runtime/acme_provider.py").read_text(encoding="utf-8")
     for feature_marker in ["AES_256_GCM", "master.key", "O_NOFOLLOW", "migrate_acme_credentials"]:
         assert feature_marker in secret_store, feature_marker
     for feature_marker in ["Argon2", "RPROXYB1", "secret-store-key.enc", "validate_backup_version"]:
@@ -605,7 +608,7 @@ def source_contract_smoke() -> None:
         assert marker in admin, marker
     anonymous_block = admin.split("fn anonymous_allowed", 1)[1].split("const CERTIFICATE_API_KEY_HEADER", 1)[0]
     assert '"/api/status"' not in anonymous_block
-    assert '"RuntimeInformation"' in openapi_0241 and '"version": "0.27.2"' in openapi_0241
+    assert '"RuntimeInformation"' in openapi_0241 and '"version": "0.27.3"' in openapi_0241
     assert 'id="panel-logging"' not in html
     for marker in ['id="settings-tab-logging"', 'id="settings-page-logging"', 'id="logging-form"', 'id="error-log-form"']:
         assert marker in html, marker
@@ -980,10 +983,11 @@ def source_contract_smoke() -> None:
     assert '/Ubuntu%2014.04%20LTS/' in acl and 'repeated_slashes_are_normalized_for_routing' in acl and 'percent_encoded_spaces_are_valid_request_paths' in policies and 'repeated_slashes_route_normally_but_reach_upstream_unchanged' in policies and 'local_location_response_uses_response_rules_without_opening_backend' in policies and 'local_location_response_still_respects_route_acl' in policies
     db_source = rust_source(ROOT, "src/db.rs")
     acme_source = rust_source(ROOT, "src/acme.rs")
-    acme_runtime = (ROOT / "src/acme/runtime_env.rs").read_text(encoding="utf-8")
+    acme_runtime = (ROOT / "src/acme/runtime_env.rs").read_text(encoding="utf-8") + (ROOT / "src/acme/runtime_bootstrap.rs").read_text(encoding="utf-8")
     assert 'runtime_setup_once' in acme_source
     assert 'include!("acme/runtime_env.rs")' in (ROOT / 'src/acme.rs').read_text(encoding='utf-8')
-    for marker in ['CERTBOT_PACKAGES', 'join("acme-python")', 'virtualenv>=20,<21', 'distro_certbot_available', 'acme.runtime_python_missing', 'acme.runtime_pip_missing']:
+    assert 'include!("runtime_bootstrap.rs")' in (ROOT / 'src/acme/runtime_env.rs').read_text(encoding='utf-8')
+    for marker in ['CERTBOT_PACKAGES', 'join("acme-python")', 'virtualenv>=20,<21', 'distro_certbot_available', 'acme.runtime_python_missing', 'acme.runtime_pip_missing', 'acme.runtime_venv_failed', 'acme.runtime_certbot_install_failed', '--break-system-packages']:
         assert marker in acme_runtime, marker
     assert "SCHEMA_VERSION: i64 = 8" in db_source and "certificate_renewals" in db_source and "0004_admin_preferences.sql" in db_source and "0005_certificate_api.sql" in db_source and "0006_certificate_api_credentials.sql" in db_source and "0007_secret_store.sql" in db_source and "0008_config_history.sql" in db_source
     runtime_source = rust_source(ROOT, "src/runtime.rs")
@@ -1083,12 +1087,12 @@ def source_contract_smoke() -> None:
     tls_rust = rust_source(ROOT, 'src/tls.rs')
     assert 'pub fn validate_certificate_removals' in tls_rust and 'pub fn effective_cipher_suites' in tls_rust
     assert "renewals.json" not in main
-    upgrade_source = (ROOT / "scripts/upgrade.py").read_text(encoding="utf-8")
+    upgrade_source = (ROOT / "scripts/deploy/upgrade.py").read_text(encoding="utf-8")
     assert "removed_obsolete_runtime_state" in upgrade_source and "legacy-data" not in upgrade_source and "certs_dir.is_symlink()" in upgrade_source
     assert '.managed-update' in main and "flush_hot_to_cold_for_update" in main
     openapi = (ROOT / "src/admin/openapi.json").read_text(encoding="utf-8")
     assert '"/api/config/history/restore"' in openapi
-    for marker in ['"version": "0.27.2"', '"memory_preset"', '"cold_preset"', '"memory_budget_bytes"', '"max_inflight"', '"preset"', '"session_days"', '"session_lifetime_seconds"', '"accept_local_listener_risk"', '"backend_header"', '"backend_timing_header"', '"cold_on_age"', '"match_type"', '"regex_insensitive"', '"NotFoundHost"', '"not_found_hosts"', '"PrometheusSettings"', '"allow_trusted_network_without_token"', '"include_docker_vhosts"', '"include_streams"', '"include_logging"']:
+    for marker in ['"version": "0.27.3"', '"memory_preset"', '"cold_preset"', '"memory_budget_bytes"', '"max_inflight"', '"preset"', '"session_days"', '"session_lifetime_seconds"', '"accept_local_listener_risk"', '"backend_header"', '"backend_timing_header"', '"cold_on_age"', '"match_type"', '"regex_insensitive"', '"NotFoundHost"', '"not_found_hosts"', '"PrometheusSettings"', '"allow_trusted_network_without_token"', '"include_docker_vhosts"', '"include_streams"', '"include_logging"']:
         assert marker in openapi, marker
     assert '"software_update"' in openapi and '"update_available"' in openapi
     for marker in ['"/api/certificates/deploy"', '"CertificateDeploy"', '"CertificateDeployResult"', '"/api/certificates/reload"']:
@@ -1197,9 +1201,9 @@ def reproducible_archive_smoke(tmp: Path) -> None:
     with zipfile.ZipFile(first) as archive:
         names = archive.namelist()
         assert "RustProxy/SHA256SUMS" in names
-        assert "RustProxy/scripts/rust_source.py" in names
-        assert "RustProxy/scripts/rust_module_contracts.py" in names
-        assert "RustProxy/scripts/source_module_contracts.py" in names
+        assert "RustProxy/tools/checks/rust_source.py" in names
+        assert "RustProxy/tools/checks/rust_module_contracts.py" in names
+        assert "RustProxy/tools/checks/source_module_contracts.py" in names
         for name in names:
             if name.startswith("RustProxy/") and name.endswith(".rs"):
                 assert len(archive.read(name).decode("utf-8").splitlines()) <= 500, name
@@ -1221,8 +1225,16 @@ def reproducible_archive_smoke(tmp: Path) -> None:
         assert "RustProxy/src/admin/web/app.js" not in names and "RustProxy/src/admin/web/vhosts.js" not in names
         for module in ["model.go", "docker.go", "network.go", "certificate.go", "server.go", "main.go", "main_test.go"]:
             assert f"RustProxy/docker-agent/{module}" in names
-        for module in ["deploy.py", "deploy_core.py", "deploy_runtime.py", "migrate_npm.py", "migrate_npm_core.py", "migrate_npm_api.py"]:
-            assert f"RustProxy/scripts/{module}" in names
+        for module in ["deploy.py", "deploy_core.py", "deploy_runtime.py", "upgrade.py"]:
+            assert f"RustProxy/scripts/deploy/{module}" in names
+        for module in ["migrate_npm.py", "migrate_npm_core.py", "migrate_npm_api.py"]:
+            assert f"RustProxy/scripts/migration/{module}" in names
+        assert "RustProxy/scripts/runtime/acme_provider.py" in names
+        assert "RustProxy/scripts/build/swagger_assets.py" in names
+        assert "RustProxy/tools/audit/admin_audit.py" in names
+        assert "RustProxy/tools/legacy/backup.py" in names
+        assert "RustProxy/integrations/opnsense-acme/opnsense-rustproxy-cert-deploy.sh" in names
+        assert "RustProxy/integrations/routeros-oci-build/build-routeros-oci.sh" in names
         assert "RustProxy/nagios/check_rustproxy.py" in names
         assert "RustProxy/nagios/check_rustproxy_api" in names
         assert "RustProxy/src/admin/web/host404.js" in names
@@ -1239,60 +1251,45 @@ def reproducible_archive_smoke(tmp: Path) -> None:
         assert len(timestamps) == 1
 
 
-def managed_acme_relocation_smoke(tmp: Path) -> None:
-    """Reproduce the 0.27.1 relocated console-script shebang failure."""
-    stage = tmp / "acme-python.installing"
+def managed_acme_launch_smoke(tmp: Path) -> None:
+    """Managed ACME workers must execute the venv console script, not `python -m certbot`."""
     final = tmp / "acme-python"
-    bindir = stage / "bin"
+    bindir = final / "bin"
     bindir.mkdir(parents=True)
     python = bindir / "python"
-    python.write_text(
-        "#!/bin/sh\n"
-        "test \"$1\" = -I && test \"$2\" = -m && test \"$3\" = certbot && test \"$4\" = --version || exit 2\n"
-        "echo 'certbot 5.8.0'\n",
-        encoding="utf-8",
-    )
+    python.write_text("#!/bin/sh\nexec /bin/sh \"$@\"\n", encoding="utf-8")
     python.chmod(0o755)
     console = bindir / "certbot"
-    console.write_text(f"#!{python}\necho 'certbot 5.8.0'\n", encoding="utf-8")
+    console.write_text("#!/bin/sh\ntest \"$1\" = --version || exit 2\necho 'certbot 5.8.0'\n", encoding="utf-8")
     console.chmod(0o755)
-    stage.rename(final)
 
-    relocated_console = final / "bin/certbot"
-    try:
-        subprocess.run([str(relocated_console), "--version"], check=True, capture_output=True, text=True)
-    except OSError:
-        pass
-    else:
-        raise AssertionError("relocated pip console script unexpectedly kept a valid staging shebang")
-
-    worker_path = ROOT / "scripts/acme_provider.py"
+    worker_path = ROOT / "scripts/runtime/acme_provider.py"
     spec = importlib.util.spec_from_file_location("rustproxy_acme_provider", worker_path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
-    old = os.environ.get("RUSTPROXY_CERTBOT_PYTHON")
-    os.environ["RUSTPROXY_CERTBOT_PYTHON"] = str(final / "bin/python")
+    old = os.environ.get("RUSTPROXY_CERTBOT_EXECUTABLE")
+    os.environ["RUSTPROXY_CERTBOT_EXECUTABLE"] = str(console)
     try:
         spec.loader.exec_module(module)
         prefix = module.certbot_prefix()
-        assert prefix == [str(final / "bin/python"), "-I", "-m", "certbot"]
+        assert prefix == [str(console)]
         result = subprocess.run(prefix + ["--version"], check=True, capture_output=True, text=True)
         assert result.stdout.strip() == "certbot 5.8.0"
     finally:
         if old is None:
-            os.environ.pop("RUSTPROXY_CERTBOT_PYTHON", None)
+            os.environ.pop("RUSTPROXY_CERTBOT_EXECUTABLE", None)
         else:
-            os.environ["RUSTPROXY_CERTBOT_PYTHON"] = old
+            os.environ["RUSTPROXY_CERTBOT_EXECUTABLE"] = old
 
 
 def main() -> None:
-    subprocess.run(["python3", str(ROOT / "scripts/rust_module_contracts.py")], check=True)
-    subprocess.run(["python3", str(ROOT / "scripts/source_module_contracts.py")], check=True)
+    subprocess.run(["python3", str(ROOT / "tools/checks/rust_module_contracts.py")], check=True)
+    subprocess.run(["python3", str(ROOT / "tools/checks/source_module_contracts.py")], check=True)
     with tempfile.TemporaryDirectory(prefix="rustproxy-release-smoke-") as directory:
         tmp = Path(directory)
         sql_and_backup_smoke(tmp / "sql")
         upgrade_smoke(tmp / "upgrade")
-        managed_acme_relocation_smoke(tmp / "acme-relocation")
+        managed_acme_launch_smoke(tmp / "acme-launch")
         reproducible_archive_smoke(tmp / "archives")
         deployment_gate_smoke(tmp)
         npm_migration_smoke(tmp)
@@ -1300,7 +1297,7 @@ def main() -> None:
     source_contract_smoke()
     container_contract_smoke()
     grafana_contract_smoke()
-    print("PASS: 0.27.2 SQLite/upgrade, local-response 404 hosts, Prometheus/Grafana diagnostics, external Debian-packaging separation, cache/dashboard/logging/Nagios, retained admin/H3/stream/TLS contracts and reproducible source archives.")
+    print("PASS: 0.27.3 SQLite/upgrade, local-response 404 hosts, Prometheus/Grafana diagnostics, external Debian-packaging separation, cache/dashboard/logging/Nagios, retained admin/H3/stream/TLS contracts and reproducible source archives.")
 
 
 if __name__ == "__main__":

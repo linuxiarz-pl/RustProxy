@@ -88,7 +88,7 @@ def backup(data_dir: Path, destination: Path) -> Path:
 
 def main() -> None:
     raise SystemExit(
-        "scripts/backup.py is retired for operator backups. "
+        "tools/legacy/backup.py is retired for operator backups. "
         "Use: rust-proxy --data-dir <data-dir> backup create --output <backup.rpb>"
     )
 

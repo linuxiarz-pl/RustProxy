@@ -147,7 +147,6 @@ Current direction: 0.23.3 -> 0.24.0
 - [x] Add FreeBSD/OpenBSD/NetBSD native best-effort sampling and explicit unsupported/null metrics.
 - [x] Surface platform in Proxy Process and Prometheus metadata.
 - [x] Update source/package/UI identity and source-side regression contracts to 0.24.0.
-- [ ] Run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on the release host.
 
 See [the 0.24.0 specification audit](V0.24.0_AUDIT.md).
 

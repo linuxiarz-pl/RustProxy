@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 LOCK = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
 
 

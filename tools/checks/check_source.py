@@ -11,20 +11,20 @@ from preflight import check as preflight
 from rust_source import rust_source
 from web_assets import read_app_js, read_vhosts_js
 
-root = Path(__file__).resolve().parents[1]
+root = Path(__file__).resolve().parents[2]
 
 def read_cache_source() -> str:
     return rust_source(root, "src/cache/mod.rs")
 
 def read_deploy_source() -> str:
-    return "\n".join((root / name).read_text(encoding="utf-8") for name in ("scripts/deploy_core.py", "scripts/deploy_runtime.py", "scripts/deploy.py"))
+    return "\n".join((root / name).read_text(encoding="utf-8") for name in ("scripts/deploy/deploy_core.py", "scripts/deploy/deploy_runtime.py", "scripts/deploy/deploy.py"))
 
 def read_docker_agent_source() -> str:
     return "\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "docker-agent").glob("*.go")) if not path.name.endswith("_test.go"))
 
 preflight(root)
 manifest = tomllib.loads((root / "Cargo.toml").read_text())
-assert manifest["package"]["version"] == "0.27.2"
+assert manifest["package"]["version"] == "0.27.3"
 assert manifest["dependencies"]["quinn"]["version"] == "0.11.12"
 h3dep = manifest["dependencies"]["h3"]
 assert h3dep["package"] == "hpx-h3" and h3dep["version"] == "=2.5.19" and "quinn" in h3dep["features"]
@@ -32,14 +32,14 @@ assert "h3-quinn" not in manifest["dependencies"]
 lock_path = root / "Cargo.lock"
 if lock_path.exists():
     lock = lock_path.read_text()
-    assert 'name = "rust-proxy"\nversion = "0.27.2"' in lock
+    assert 'name = "rust-proxy"\nversion = "0.27.3"' in lock
     assert 'name = "systemstat"' in lock and 'name = "metrics-process"' in lock and 'name = "sysinfo"' in lock, "Cargo.lock must be resolver-generated after adding cross-platform statistics libraries"
 for release_doc, marker in {
-    "README.md": "# RustProxy 0.27.2",
-    "CHANGELOG.md": "## 0.27.2",
-    "ROADMAP.md": "## 0.27.2",
-    "AGENTS.md": "Current source version: 0.27.2.",
-    "docs/TEST_REPORT.md": "# Verification report - RustProxy 0.27.2",
+    "README.md": "# RustProxy 0.27.3",
+    "CHANGELOG.md": "## 0.27.3",
+    "ROADMAP.md": "## 0.27.3",
+    "AGENTS.md": "Current source version: 0.27.3.",
+    "docs/TEST_REPORT.md": "# Verification report - RustProxy 0.27.3",
 }.items():
     assert marker in (root / release_doc).read_text(), f"stale release identity in {release_doc}"
 assert tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"]["channel"] == "stable"
@@ -73,12 +73,12 @@ for marker in [
 ]:
     assert marker in update_check_source, marker
 assert 'pub last_error:' not in update_check_source, "update-check errors must not change dashboard/API state"
-for name in ["README.md", "ROADMAP.md", "AGENTS.md", "CHANGELOG.md", "UPDATE_CHECK.toml", "Dockerfile", ".dockerignore", "docs/TEST_REPORT.md", "docs/V0.24.8_AUDIT.md", "docs/V0.24.7_AUDIT.md", "docs/V0.24.6_AUDIT.md", "docs/V0.24.5_AUDIT.md", "docs/V0.24.1_AUDIT.md", "docs/V0.24.0_AUDIT.md", "docs/V0.23.2_AUDIT.md", "docs/V0.23.1_AUDIT.md", "docs/V0.22.3_AUDIT.md", "docs/LIVE_LOGS.md", "docs/README.md", "docs/API.md", "docs/ARCHITECTURE.md", "docs/WEB_SERVER.md", "docs/PHP_FPM.md", "docs/VHOSTS.md", "docs/STREAMS.md", "docs/REDIRECTS.md", "docs/CONTAINER.md", "docs/NPM_MIGRATION.md", "docs/DOCKER_DISCOVERY.md", "docker-agent/main.go", "docker-agent/main_test.go", "docker-agent/rustproxy-docker-agent.service", "docker-agent/docker-agent.env.example", "docker-agent/install.sh", "src/docker.rs", "src/admin/web/docker.js", "scripts/migrate_npm.py", "docs/CUSTOM_LOCATIONS.md", "nagios/README.md", "nagios/check_rustproxy.py", "nagios/check_rustproxy_api", "nagios/check_rustproxy_backends", "nagios/check_rustproxy_latency", "nagios/check_rustproxy_queues", "src/admin/web/error_401.html", "src/admin/web/error_404.html", "src/admin/web/streams.js", "src/admin/web/redirects.js", "src/admin/web/host404.js", "docs/NOT_FOUND_HOSTS.md", "grafana/rustproxy-overview.json", "grafana/README.md"]:
+for name in ["README.md", "ROADMAP.md", "AGENTS.md", "CHANGELOG.md", "UPDATE_CHECK.toml", "Dockerfile", ".dockerignore", "docs/TEST_REPORT.md", "docs/V0.24.8_AUDIT.md", "docs/V0.24.7_AUDIT.md", "docs/V0.24.6_AUDIT.md", "docs/V0.24.5_AUDIT.md", "docs/V0.24.1_AUDIT.md", "docs/V0.24.0_AUDIT.md", "docs/V0.23.2_AUDIT.md", "docs/V0.23.1_AUDIT.md", "docs/V0.22.3_AUDIT.md", "docs/LIVE_LOGS.md", "docs/README.md", "docs/API.md", "docs/ARCHITECTURE.md", "docs/WEB_SERVER.md", "docs/PHP_FPM.md", "docs/VHOSTS.md", "docs/STREAMS.md", "docs/REDIRECTS.md", "docs/CONTAINER.md", "docs/NPM_MIGRATION.md", "docs/DOCKER_DISCOVERY.md", "docker-agent/main.go", "docker-agent/main_test.go", "docker-agent/rustproxy-docker-agent.service", "docker-agent/docker-agent.env.example", "docker-agent/install.sh", "src/docker.rs", "src/admin/web/docker.js", "scripts/migration/migrate_npm.py", "docs/CUSTOM_LOCATIONS.md", "nagios/README.md", "nagios/check_rustproxy.py", "nagios/check_rustproxy_api", "nagios/check_rustproxy_backends", "nagios/check_rustproxy_latency", "nagios/check_rustproxy_queues", "src/admin/web/error_401.html", "src/admin/web/error_404.html", "src/admin/web/streams.js", "src/admin/web/redirects.js", "src/admin/web/host404.js", "docs/NOT_FOUND_HOSTS.md", "grafana/rustproxy-overview.json", "grafana/README.md"]:
     assert (root / name).is_file(), name
 npm_doc = (root / "docs/NPM_MIGRATION.md").read_text(encoding="utf-8")
-for marker in ["scripts/migrate_npm_core.py", "scripts/migrate_npm_api.py", '-v "$PWD/scripts:/rustproxy-scripts:ro"', "python /rustproxy-scripts/migrate_npm.py"]:
+for marker in ["scripts/migration/migrate_npm_core.py", "scripts/migration/migrate_npm_api.py", '-v "$PWD/scripts/migration:/rustproxy-migration:ro"', "python /rustproxy-migration/migrate_npm.py"]:
     assert marker in npm_doc, marker
-for module in ["scripts/migrate_npm.py", "scripts/migrate_npm_core.py", "scripts/migrate_npm_api.py"]:
+for module in ["scripts/migration/migrate_npm.py", "scripts/migration/migrate_npm_core.py", "scripts/migration/migrate_npm_api.py"]:
     assert (root / module).is_file(), module
 for path in (root / "examples").glob("*.json"):
     data = json.loads(path.read_text())
@@ -100,7 +100,8 @@ ids = re.findall(r'id="([^"]+)"', html)
 assert len(ids) == len(set(ids)), "duplicate HTML IDs"
 for identifier in set(re.findall(r'\$\("([^"]+)"\)', js)):
     assert identifier in ids, f"unknown frontend ID: {identifier}"
-for path in [root / "make_zip.py", *(root / "scripts").glob("*.py")]:
+python_sources = [root / "make_zip.py", *(root / "scripts").rglob("*.py"), *(root / "tools").rglob("*.py")]
+for path in python_sources:
     ast.parse(path.read_text(), str(path))
 subprocess.run(["bash", "-n", str(root / "dev.sh")], check=True)
 subprocess.run(["bash", "-n", str(root / "upgrade.sh")], check=True)
@@ -130,10 +131,10 @@ assert "LogsDirectory=rustproxy" in unit and "/var/log/rustproxy" in unit
 assert "Environment=MALLOC_ARENA_MAX=2" in unit
 assert "Environment=MALLOC_ARENA_MAX=2" in read_deploy_source()
 assert not re.search(r"\b20\d{2}[-/]\d{1,2}[-/]\d{1,2}\b", (root / "CHANGELOG.md").read_text()), "changelog contains a release date"
-subprocess.run(["python3", str(root / "scripts/langs_check.py")], check=True)
-subprocess.run(["python3", str(root / "scripts/web_server_contracts.py")], check=True)
-subprocess.run(["python3", str(root / "scripts/rust_module_contracts.py")], check=True)
-subprocess.run(["python3", str(root / "scripts/source_module_contracts.py")], check=True)
+subprocess.run(["python3", str(root / "tools/checks/langs_check.py")], check=True)
+subprocess.run(["python3", str(root / "tools/checks/web_server_contracts.py")], check=True)
+subprocess.run(["python3", str(root / "tools/checks/rust_module_contracts.py")], check=True)
+subprocess.run(["python3", str(root / "tools/checks/source_module_contracts.py")], check=True)
 dockerfile = (root / "Dockerfile").read_text()
 assert "cargo generate-lockfile" in dockerfile and "cargo build --locked --release" in dockerfile
 assert "USER rustproxy:rustproxy" in dockerfile
@@ -287,7 +288,7 @@ assert 'Opt-in health decisions based on ordinary user traffic. Defaults to disa
 assert '"force_ssl"' in openapi and '"forward_client_ip"' in openapi
 assert '"backend_header"' in openapi and '"backend_timing_header"' in openapi
 assert '"StreamMetrics"' in openapi and '"streams"' in openapi
-for marker in ['"version": "0.27.2"', '"/api/traffic"', '"capture_user_agent"', '"capture_country"', '"hot_auto_trim_enabled"', '"hot_auto_trim_after_seconds"', '"hot_auto_trim_target_percent"', '"/api/config/{section}"', '"ConfigSectionUpdate"', '"cold_on_idle"', '"cold_on_age"', '"cold_max_hot_seconds"', '"cold_on_lru"', '"cold_on_shutdown"', '"cold_gc_interval_seconds"', '"cold_gc_max_delete"', '"collapse_enabled"', '"collapse_wait_timeout_ms"', '"collapse_timeout_fallback"', '"stale_if_error_timeout"', '"stale_if_error_connection"', '"stale_if_error_dns"', '"stale_if_error_tls"', '"stale_if_error_statuses"', '"proactive_refresh_enabled"', '"proactive_refresh_before_expiry_seconds"', '"proactive_refresh_percent"', '"proactive_refresh_max_inflight"', '"TransformSettings"', '"TransformOverrides"', '"/api/cache/cold/cleanup"', '"/api/cache/invalidate"', '"/api/cache/bans"', '"/api/cache/bans/{id}"', '"CacheInvalidationRequest"', '"CacheInvalidationResponse"', '"ColdCleanupJob"', '"match_type"', '"regex_insensitive"', '"rewrite"', '"response"', '"covered_hosts"', '"default": true']:
+for marker in ['"version": "0.27.3"', '"/api/traffic"', '"capture_user_agent"', '"capture_country"', '"hot_auto_trim_enabled"', '"hot_auto_trim_after_seconds"', '"hot_auto_trim_target_percent"', '"/api/config/{section}"', '"ConfigSectionUpdate"', '"cold_on_idle"', '"cold_on_age"', '"cold_max_hot_seconds"', '"cold_on_lru"', '"cold_on_shutdown"', '"cold_gc_interval_seconds"', '"cold_gc_max_delete"', '"collapse_enabled"', '"collapse_wait_timeout_ms"', '"collapse_timeout_fallback"', '"stale_if_error_timeout"', '"stale_if_error_connection"', '"stale_if_error_dns"', '"stale_if_error_tls"', '"stale_if_error_statuses"', '"proactive_refresh_enabled"', '"proactive_refresh_before_expiry_seconds"', '"proactive_refresh_percent"', '"proactive_refresh_max_inflight"', '"TransformSettings"', '"TransformOverrides"', '"/api/cache/cold/cleanup"', '"/api/cache/invalidate"', '"/api/cache/bans"', '"/api/cache/bans/{id}"', '"CacheInvalidationRequest"', '"CacheInvalidationResponse"', '"ColdCleanupJob"', '"match_type"', '"regex_insensitive"', '"rewrite"', '"response"', '"covered_hosts"', '"default": true']:
     assert marker in openapi, marker
 for marker in ['"NotFoundHost"', '"not_found_hosts"', '"PrometheusSettings"', '"allow_trusted_network_without_token"', '"include_docker_vhosts"', '"include_streams"', '"include_logging"']:
     assert marker in openapi, marker
@@ -608,20 +609,21 @@ for marker in ['/api/certificate-api', 'certificate-api-form', 'certificate-api-
     assert marker in settings_js or marker in html, marker
 db_source = rust_source(root, "src/db.rs")
 acme_source = rust_source(root, "src/acme.rs")
-acme_runtime_source = (root / "src/acme/runtime_env.rs").read_text(encoding="utf-8")
+acme_runtime_source = (root / "src/acme/runtime_env.rs").read_text(encoding="utf-8") + (root / "src/acme/runtime_bootstrap.rs").read_text(encoding="utf-8")
 assert 'runtime_setup_once' in acme_source
 assert 'include!("acme/runtime_env.rs")' in (root / "src/acme.rs").read_text(encoding="utf-8")
-for marker in ['CERTBOT_PACKAGES', 'certbot==5.8.0', 'certbot-dns-cloudflare==5.8.0', 'certbot-dns-ovh==5.8.0', 'certbot-dns-rfc2136==5.8.0', 'join("acme-python")', 'virtualenv>=20,<21', 'system_has_pip', 'distro_certbot_available', 'acme.runtime_python_missing', 'acme.runtime_pip_missing']:
+assert 'include!("runtime_bootstrap.rs")' in (root / "src/acme/runtime_env.rs").read_text(encoding="utf-8")
+for marker in ['CERTBOT_PACKAGES', 'certbot==5.8.0', 'certbot-dns-cloudflare==5.8.0', 'certbot-dns-ovh==5.8.0', 'certbot-dns-rfc2136==5.8.0', 'join("acme-python")', 'virtualenv>=20,<21', 'system_has_pip', 'distro_certbot_available', 'acme.runtime_python_missing', 'acme.runtime_pip_missing', 'acme.runtime_venv_failed', 'acme.runtime_certbot_install_failed', '--break-system-packages']:
     assert marker in acme_runtime_source, marker
-for marker in ['"-I", "-m", "certbot", "--version"', 'RUSTPROXY_CERTBOT_PYTHON', 'managed_certbot_python']:
+for marker in ['venv_certbot', 'version.arg("--version")', 'RUSTPROXY_CERTBOT_EXECUTABLE', 'managed_certbot_executable']:
     assert marker in acme_runtime_source, marker
 main_source = rust_source(root, "src/main.rs")
 logging_source = rust_source(root, "src/logging.rs")
 secret_store_source = rust_source(root, "src/secret_store.rs")
 backup_source = rust_source(root, "src/backup.rs")
 config_source = rust_source(root, "src/config.rs")
-acme_worker_source = (root / "scripts/acme_provider.py").read_text()
-for marker in ['def certbot_prefix', 'RUSTPROXY_CERTBOT_PYTHON', '"-I", "-m", "certbot"', '[*command_prefix, "renew"', 'certbot_command(value, work, credential_file, command_prefix)']:
+acme_worker_source = (root / "scripts/runtime/acme_provider.py").read_text()
+for marker in ['def certbot_prefix', 'RUSTPROXY_CERTBOT_EXECUTABLE', 'return [managed_certbot]', '[*command_prefix, "renew"', 'certbot_command(value, work, credential_file, command_prefix)']:
     assert marker in acme_worker_source, marker
 for feature_marker in [
     "AES_256_GCM", "master.key", "O_NOFOLLOW", "migrate_acme_credentials",
@@ -711,7 +713,7 @@ pages_rust = rust_source(root, 'src/pages.rs')
 assert 'validate_local_response' in pages_rust and '(200..=599).contains(&status)' in pages_rust and '204 | 205 | 304' in pages_rust
 assert 'store.load_certificate_renewals().await?' in main_source and 'state.acme.restore_renewals(renewal_observations)' in main_source
 assert 'renewals.json' not in main_source
-upgrade_source = (root / 'scripts/upgrade.py').read_text()
+upgrade_source = (root / 'scripts/deploy/upgrade.py').read_text()
 assert 'legacy = certs_dir / "renewals.json"' in upgrade_source and 'removed_obsolete_runtime_state' in upgrade_source and 'legacy-data' not in upgrade_source and 'certs_dir.is_symlink()' in upgrade_source
 assert '.managed-update' in main_source and 'flush_hot_to_cold_for_update' in main_source
 tls_source = rust_source(root, "src/tls.rs")
@@ -820,8 +822,11 @@ assert any(variable.get('name') == 'traffic_vhost' for variable in grafana['temp
 assert any(panel.get('title') == 'Traffic analytics and Web Server' for panel in grafana['panels'])
 assert any(panel.get('title') == 'Traffic capture state' for panel in grafana['panels'])
 assert any(panel.get('title') == 'Top configured routes' for panel in grafana['panels'])
-# 0.27.2 compression/protocol/dashboard UX regressions.
+# 0.27.3 compression/protocol/dashboard UX regressions.
 compression_source = rust_source(root, "src/compression.rs")
+route_cache_source = rust_source(root, "src/proxy/forward/route_cache.rs")
+backup_source = rust_source(root, "src/backup.rs")
+rate_limit_source = rust_source(root, "src/rate_limit.rs")
 metrics_source = rust_source(root, "src/metrics.rs")
 admin_source = rust_source(root, "src/admin/mod.rs")
 style_source = (root / "src/admin/web/style.css").read_text()
@@ -839,8 +844,18 @@ for marker in [
     "existing_content_encoding_is_never_recompressed",
     "no_transform_range_and_sse_are_not_compressed",
     "age_header_survives_downstream_compression",
+    "CompressionLevel::Fastest",
 ]:
     assert marker in compression_source, marker
+assert "request.method() == Method::GET || request.method() == Method::HEAD" in route_cache_source
+for marker in ['"acme-python"', '"acme_python"']:
+    assert marker in backup_source, marker
+for marker in [
+    "buckets: HashMap<String, HashMap<IpAddr, Bucket>>",
+    "state.sweep_expired(now, false)",
+    "state.sweep_expired(now, true)",
+]:
+    assert marker in rate_limit_source, marker
 for forbidden in ["pub struct AllowCookie", "private_or_no_transform"]:
     assert forbidden not in compression_source, forbidden
 compression_finalize_source = rust_source(root, "src/proxy/upstream_helpers.rs")
@@ -899,7 +914,7 @@ for marker in [
 assert '["host", "connection", "content-length"' in vhost_core_0267, "UI protected header set must stay intact"
 assert '["host", "age", "connection"' not in vhost_core_0267, "0.26.6 Age rules must remain UI-loadable"
 assert 'apply_response_age_rules(' in compression_finalize_source, "Age wire rules must run in final response stage"
-compression_tester_0267 = (root / "scripts/test_compression.py").read_text()
+compression_tester_0267 = (root / "tools/dev/test_compression.py").read_text()
 for marker in ["--revalidate", "if revalidate:", 'headers["Cache-Control"] = "no-cache"', "headers.get('Age', '-')"]:
     assert marker in compression_tester_0267, marker
 assert "cache_hit_and_dashboard_age_advance_from_storage_clock" in read_cache_source()
@@ -1377,7 +1392,7 @@ assert '"error_log" => {' not in admin_0241 and 'request("/api/config/error_log"
 assert '"error_log"' in openapi and 'logging, error_log, forwarding' not in openapi
 assert 'logging_section_persists_error_log_settings_atomically' in admin_0241 and 'error_log_is_not_a_standalone_configuration_section' in admin_0241
 assert 'location.pathname === "/logging"' in settings_js_0241
-assert '"RuntimeInformation"' in openapi and '"version": "0.27.2"' in openapi
+assert '"RuntimeInformation"' in openapi and '"version": "0.27.3"' in openapi
 
 # 0.24.1 compiler and hostname-cardinality regressions.
 tls_0241 = rust_source(root, "src/tls.rs")
@@ -1422,5 +1437,5 @@ for schema_name in ["RedirectHost", "NotFoundHost"]:
     node = openapi_0241["components"]["schemas"][schema_name]["properties"]["frontend"]["properties"]["hosts"]
     assert "maxItems" not in node, schema_name
 
-print("PASS: 0.27.2 manifest/package, shared system-statistics/runtime metadata, Settings logging, retained H2, external-packaging/Grafana/Prometheus/404-host/custom-location/path/cache/dashboard/Nagios UI/source contracts, stopped legacy-renewal removal, session/admin/transport contracts, deterministic package source and embedded SQLite schema-v8 migrations.")
+print("PASS: 0.27.3 manifest/package, shared system-statistics/runtime metadata, Settings logging, retained H2, external-packaging/Grafana/Prometheus/404-host/custom-location/path/cache/dashboard/Nagios UI/source contracts, stopped legacy-renewal removal, session/admin/transport contracts, deterministic package source and embedded SQLite schema-v8 migrations.")
 print("NOT VERIFIED: Rust parsing, types, compilation, linking or runtime behavior. Run ./dev.sh test.")

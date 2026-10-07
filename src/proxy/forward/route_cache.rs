@@ -162,7 +162,10 @@ let policy_reason = if admin_control_plane {
     None
 };
 let cache_enabled = policy_reason.is_none();
-let body_empty = if cache_enabled && handshake.is_none() && request.method() == Method::GET {
+let body_empty = if cache_enabled
+    && handshake.is_none()
+    && (request.method() == Method::GET || request.method() == Method::HEAD)
+{
     match empty_for_cache(&mut request).await {
         Ok(empty) => empty,
         Err(_) => {

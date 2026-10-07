@@ -99,19 +99,19 @@ impl Cache {
                 if path.file_stem().and_then(|v| v.to_str()) != Some(file.key.as_str()) {
                     continue;
                 }
-                let Some(headers) = pairs_to_headers(&file.headers) else {
+                if pairs_to_headers(&file.headers).is_none() {
                     continue;
-                };
+                }
                 if body_path.parent() != Some(shard.as_path()) {
                     continue;
                 }
                 let Ok(body_meta) = std::fs::metadata(&body_path) else {
                     continue;
                 };
-                if body_meta.len() != file.body_bytes as u64
-                    || file.body_sha256.len() != 64
-                    || !file.body_sha256.bytes().all(|b| b.is_ascii_hexdigit())
-                {
+                let Some(body_sha256) = parse_key_hex(&file.body_sha256) else {
+                    continue;
+                };
+                if body_meta.len() != file.body_bytes as u64 {
                     continue;
                 }
                 let origin_etag = file
@@ -138,8 +138,7 @@ impl Cache {
                     let _ = std::fs::remove_file(&body_path);
                     continue;
                 }
-                loaded.push(ColdEntry {
-                    key,
+                loaded.push((key, ColdEntry {
                     base_key,
                     vary,
                     revision,
@@ -163,11 +162,10 @@ impl Cache {
                     } else {
                         system_time_ms(file.created_at_ms)
                     },
-                    headers,
                     body_path,
                     meta_path: path,
                     body_bytes: file.body_bytes,
-                    body_sha256: file.body_sha256,
+                    body_sha256,
                     disk_bytes: body_meta.len().saturating_add(bytes.len() as u64),
                     stored_at,
                     last_access: if file.last_access_ms == 0 {
@@ -182,8 +180,7 @@ impl Cache {
                     stale_if_error: file.stale_if_error,
                     must_revalidate: file.must_revalidate,
                     proxy_revalidate: file.proxy_revalidate,
-                    origin_etag,
-                    origin_last_modified,
+                    has_validator: origin_etag.is_some() || origin_last_modified.is_some(),
                     hits: file.hits,
                     transformed: file.transformed,
                     sequence: 0,
@@ -191,12 +188,12 @@ impl Cache {
                     skip_compression: file.skip_compression,
                     requires_revalidation: file.requires_revalidation,
                     pinned_reads: 0,
-                });
+                }));
             }
         }
-        loaded.sort_by_key(|entry| entry.last_access);
+        loaded.sort_by_key(|(_, entry)| entry.last_access);
         let mut cold = self.cold.lock().unwrap_or_else(|e| e.into_inner());
-        for mut entry in loaded {
+        for (key, mut entry) in loaded {
             for key in incompatible_cold_variants(&cold, &entry.base_key, &entry.vary) {
                 if let Some(old) = cold.remove(&key) {
                     let _ = std::fs::remove_file(old.meta_path);
@@ -218,9 +215,9 @@ impl Cache {
             entry.sequence = cold.next_sequence();
             entry.generation = entry.sequence;
             cold.bytes = cold.bytes.saturating_add(entry.disk_bytes);
-            cold.lru.insert(entry.sequence, entry.key);
-            cold.index_variant(entry.base_key, entry.key);
-            cold.entries.insert(entry.key, entry);
+            cold.lru.insert(entry.sequence, key);
+            cold.index_variant(entry.base_key, key);
+            cold.entries.insert(key, entry);
         }
     }
 }

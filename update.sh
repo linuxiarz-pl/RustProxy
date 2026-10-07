@@ -104,12 +104,12 @@ if [[ "${1:-}" == "--source-tree" ]]; then
     shift
 
     if (($# == 0)); then
-        exec python3 "$ROOT/scripts/upgrade.py"
+        exec python3 "$ROOT/scripts/deploy/upgrade.py"
     fi
 
     source_target="$1"
 
-    python3 "$ROOT/scripts/upgrade.py" "$@"
+    python3 "$ROOT/scripts/deploy/upgrade.py" "$@"
     cleanup_source_backups "$source_target"
 
     exit 0
@@ -137,7 +137,7 @@ for ((i = 0; i < ${#args[@]}; i++)); do
     esac
 done
 
-python3 "$ROOT/scripts/deploy.py" update "$@"
+python3 "$ROOT/scripts/deploy/deploy.py" update "$@"
 if ((plan)); then
     exit 0
 fi

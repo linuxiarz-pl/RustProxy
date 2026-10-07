@@ -168,10 +168,9 @@ def credentials(value: dict) -> bytes:
 def certbot_prefix(executable: str | None = None) -> list[str]:
     if executable:
         return [executable]
-    managed_python = os.environ.get("RUSTPROXY_CERTBOT_PYTHON")
-    if managed_python:
-        managed_certbot = str(Path(managed_python).with_name("certbot"))
-        return [managed_python, "-I", managed_certbot]
+    managed_certbot = os.environ.get("RUSTPROXY_CERTBOT_EXECUTABLE")
+    if managed_certbot:
+        return [managed_certbot]
     discovered = shutil.which("certbot")
     if discovered:
         return [discovered]

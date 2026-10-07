@@ -43,12 +43,18 @@ def _run_user(account, data: Path, args: list[str], timeout: int) -> subprocess.
 def _acme_python(data: Path) -> Path:
     return data / 'acme-python' / 'bin/python'
 
+def _acme_certbot(data: Path) -> Path:
+    return data / 'acme-python' / 'bin/certbot'
+
 def _acme_runtime_valid(data: Path, account) -> bool:
     python = _acme_python(data)
     if not python.is_file():
         return False
+    certbot = _acme_certbot(data)
+    if not certbot.is_file():
+        return False
     checks = ([str(python), '-I', '-c', 'import certbot, certbot_dns_cloudflare, certbot_dns_ovh, certbot_dns_rfc2136'],
-              [str(python), '-I', '-m', 'certbot', '--version'])
+              [str(certbot), '--version'])
     try:
         return all(_run_user(account, data, command, 30).returncode == 0 for command in checks)
     except (OSError, subprocess.SubprocessError):

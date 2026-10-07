@@ -158,7 +158,7 @@ impl Cache {
                         entry.ttl,
                         entry.stale_while_revalidate,
                         entry.stale_if_error,
-                        entry.origin_etag.is_some() || entry.origin_last_modified.is_some(),
+                        entry.has_validator,
                     )
                 {
                     return None;
@@ -178,6 +178,13 @@ impl Cache {
             cache: self,
             key: storage_key,
             generation: entry.generation,
+        };
+        let Some(metadata) = read_cold_metadata(&storage_key, &entry).await else {
+            self.counters.cold_errors.fetch_add(1, Ordering::Relaxed);
+            if let Some(entry) = self.take_cold(&storage_key) {
+                self.delete_cold_entry(entry);
+            }
+            return None;
         };
         let settings = self
             .tier_settings
@@ -219,7 +226,7 @@ impl Cache {
         let age = cold_age(&entry);
         let resident_age_at_lookup = Duration::from_secs(cold_resident_age(&entry));
         Some(Revalidation {
-            headers: entry.headers,
+            headers: metadata.headers,
             body,
             body_allocated,
             _transient_leases: extra_lease
@@ -237,8 +244,8 @@ impl Cache {
             stale_if_error: entry.stale_if_error,
             must_revalidate: entry.must_revalidate,
             proxy_revalidate: entry.proxy_revalidate,
-            origin_etag: entry.origin_etag,
-            origin_last_modified: entry.origin_last_modified,
+            origin_etag: metadata.origin_etag,
+            origin_last_modified: metadata.origin_last_modified,
         })
     }
     pub async fn revalidation_tiered(&self, ticket: &Ticket) -> Option<Revalidation> {

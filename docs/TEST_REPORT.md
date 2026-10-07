@@ -1,45 +1,38 @@
-# Verification report - RustProxy 0.27.2
+# Verification report - RustProxy 0.27.3
 
 ## Scope
 
-RustProxy 0.27.2 is a focused repair for managed ACME/Certbot execution while keeping SQLite schema 8 and the saved configuration format unchanged.
+RustProxy 0.27.3 fixes HTTP/3 `HEAD` cache eligibility, reduces persistent COLD-cache and rate-limit/IP memory retention, excludes rebuildable managed Python environments from backups, and updates the documented installation path. SQLite schema 8, the saved configuration format and COLD format 3 remain unchanged.
 
-0.27.1 created the private environment under `<data-dir>/acme-python.installing`, installed Certbot there, validated it, and then renamed the directory to `<data-dir>/acme-python`. pip console scripts contain an absolute interpreter path, so `bin/certbot` could retain a shebang pointing at the removed staging directory and fail with `OSError` during issuance/renewal.
+The H3 repair is intentionally narrow: cache policy already accepts both `GET` and `HEAD`; the forwarding path now performs the existing bounded empty-body probe for both methods. This prevents an initially unpolled HTTP/3 receive body from being mistaken for request content.
 
-0.27.2 validates and launches managed Certbot through the final venv interpreter with `python -I -m certbot`. Existing 0.27.1 environments can therefore be reused without deleting `/var/lib/rustproxy/acme-python`. The system/distribution Certbot fallback remains unchanged.
+The COLD index no longer stores full response headers or origin validator values for every disk object. These are loaded and validated from the existing metadata JSON only on an actual COLD read. The in-memory SHA-256 is 32 bytes and the map-owned key is not duplicated inside `ColdEntry`. Rate limiting now groups IP buckets below one vhost string, sweeps expired fixed-window buckets during requests and periodic runtime maintenance, and shrinks sparse hash tables before allocator trimming.
 
-The 0.27.1 first-administrator, runtime-status and route/list sorting behavior remains unchanged.
+Compression was reviewed but its wire behavior was not changed: it remains streaming through `tower_http`, uses `CompressionLevel::Fastest`, and does not aggregate a complete response body before encoding. Its primary RAM cost is therefore per concurrently active compressed response/codec state, not long-lived retained objects.
 
-## Regression coverage
-
-Static/source contracts cover the managed runtime path and pinned package set, distro fallback markers and the new module-based Certbot launch path. A dedicated relocation regression reproduces the stale-shebang failure after renaming a venv and verifies that module execution through the final interpreter remains valid. Existing release-smoke, language/OpenAPI, source-module, security, web-server, browser-service and Docker-agent gates remain part of the Rust-independent verification set.
+Application-coupled Python is now separated under `scripts/runtime`, `scripts/build`, `scripts/deploy` and `scripts/migration`; QA/dev/audit/legacy helpers live under `tools/`, while OPNsense/RouterOS helpers live under `integrations/`. Release checks validate the new paths and archive contents.
 
 ## Verification status in this workspace
 
-Rust/Cargo is not installed in this workspace. Rust-independent checks are run here; compiler/type/runtime gates remain explicitly open until this source is checked on a Rust-enabled release host.
+Rust/Cargo is not installed in this workspace. Rust-independent checks are run here; compiler/type/runtime gates and real H2/H3 protocol execution remain open until this source is checked on a Rust-enabled host.
 
-| Check | Status |
-|---|---|
-| managed ACME relocated-venv regression (`release_smoke.py`) | PASS |
-| changed administration JavaScript syntax (`node --check`) | PASS |
-| language/OpenAPI JSON parse | PASS |
-| `python3 scripts/langs_check.py` | PASS |
-| `python3 scripts/memory_contracts.py` | PASS |
-| `python3 scripts/web_server_contracts.py` | PASS |
-| `python3 scripts/security_contracts.py` | PASS |
-| `python3 scripts/security_dependency_contracts.py` | PASS |
-| `python3 scripts/source_module_contracts.py` | PASS |
-| `python3 scripts/rust_module_contracts.py` | PASS |
-| `python3 scripts/docs_check.py` | PASS |
-| `python3 scripts/release_smoke.py` | PASS |
-| `node scripts/web_service_ui_test.mjs` | PASS |
-| `go test ./...` in `docker-agent` | PASS |
-| `python3 scripts/check_source.py` | PASS; explicitly reports Rust parsing/types/runtime as not verified |
-| `./dev.sh test` | Rust-independent gates PASS; wrapper exits 127 at the Rust stage because Cargo is unavailable |
-| `./dev.sh check` | BLOCKED: Rust/Cargo toolchain unavailable |
-| `cargo fmt --check` | BLOCKED: Rust/Cargo toolchain unavailable |
-| `cargo clippy --all-targets --all-features -- -D warnings` | BLOCKED: Rust/Cargo toolchain unavailable |
-| `cargo test --all-targets --all-features` | BLOCKED: Rust/Cargo toolchain unavailable |
-| complete release build | BLOCKED at Rust compilation: Rust/Cargo toolchain unavailable |
+The final status table is refreshed from the release checks performed for this archive. Static/source contracts do not substitute for Rust parsing, type checking, unit tests or real protocol runtime tests.
 
-The 0.27.2 source archive must not be described as compiler-verified or production-ready until the Rust-enabled release-host gates pass. Static/source contracts do not substitute for Rust parsing, type checking, Clippy, unit tests or real protocol runtime tests.
+## Release checks
+
+| Check | Result |
+| --- | --- |
+| Rust/source module contracts | PASS |
+| Bounded-memory/cache/rate-limit/compression contracts | PASS |
+| Documentation and language-pack checks | PASS |
+| Web Server, security and dependency source contracts | PASS |
+| `tools/checks/check_source.py` | PASS (compiler/runtime explicitly not verified) |
+| `tools/checks/release_smoke.py` | PASS |
+| Python syntax (`py_compile`) for changed release scripts | PASS |
+| Browser Web Service UI regression (`node tools/checks/web_service_ui_test.mjs`) | PASS |
+| Docker Agent (`go test ./...`) | PASS |
+| `./dev.sh test` static/pre-compiler stages | PASS |
+| Rust `cargo fmt/check/test`, linking and Rust unit tests | NOT VERIFIED - Cargo/Rust is not installed in this workspace |
+| Live rebuilt HTTP/2 + HTTP/3 `HEAD` cache test | NOT VERIFIED - requires a compiled 0.27.3 binary and QUIC-capable runtime |
+
+`./dev.sh test` exits with status 127 only when it reaches the Rust toolchain gate; all earlier release/static checks complete successfully.

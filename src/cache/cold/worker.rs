@@ -114,6 +114,7 @@ impl Cache {
             .saturating_add(draft.entry.received.elapsed())
             .as_secs();
         let resident_age_at_store = hot_resident_age(&draft.entry).as_secs();
+        let body_sha256 = body_sha256_bytes(&draft.entry.body);
         let file = ColdFile {
             format: COLD_FORMAT_VERSION,
             key: key.clone(),
@@ -137,7 +138,7 @@ impl Cache {
             headers,
             body_file: body_name,
             body_bytes: draft.entry.body.len(),
-            body_sha256: body_sha256(&draft.entry.body),
+            body_sha256: key_hex(&body_sha256),
             stored_at_ms: now_ms(),
             age_at_store_seconds: age_at_store,
             resident_age_at_store_seconds: resident_age_at_store,
@@ -236,8 +237,9 @@ impl Cache {
                 delete.extend([meta_path.clone(), body_path.clone()]);
             } else {
                 let sequence = cold.next_sequence();
+                let has_validator =
+                    draft.entry.origin_etag.is_some() || draft.entry.origin_last_modified.is_some();
                 let entry = ColdEntry {
-                    key: draft.key,
                     base_key: draft.entry.base_key,
                     vary: draft.entry.vary,
                     revision: draft.revision,
@@ -249,11 +251,10 @@ impl Cache {
                     target: draft.entry.target,
                     tags: draft.entry.tags,
                     created_at: draft.entry.created_at,
-                    headers: draft.entry.headers,
                     body_path: body_path.clone(),
                     meta_path: meta_path.clone(),
                     body_bytes: draft.entry.body.len(),
-                    body_sha256: file.body_sha256,
+                    body_sha256,
                     disk_bytes,
                     stored_at: SystemTime::now(),
                     age_at_store_seconds: age_at_store,
@@ -263,8 +264,7 @@ impl Cache {
                     stale_if_error: draft.entry.stale_if_error,
                     must_revalidate: draft.entry.must_revalidate,
                     proxy_revalidate: draft.entry.proxy_revalidate,
-                    origin_etag: draft.entry.origin_etag,
-                    origin_last_modified: draft.entry.origin_last_modified,
+                    has_validator,
                     last_access: SystemTime::now(),
                     hits: draft.entry.hits,
                     transformed: draft.entry.transformed,

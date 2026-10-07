@@ -29,7 +29,7 @@ RUN apt-get update \
   && install -d -o rustproxy -g rustproxy -m 0750 /var/log/rustproxy
 
 COPY --from=build /build/target/release/rust-proxy /usr/local/bin/rust-proxy
-COPY scripts/routeros-oci-build/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+COPY integrations/routeros-oci-build/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN chmod 0755 \
   /usr/local/bin/rust-proxy \

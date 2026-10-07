@@ -16,7 +16,7 @@ fn swagger_assets(
     ] {
         println!("cargo:rerun-if-env-changed={name}");
     }
-    let helper = root.join("scripts/swagger_assets.py");
+    let helper = root.join("scripts/build/swagger_assets.py");
     println!("cargo:rerun-if-changed={}", helper.display());
     let interpreters = match env::var_os("RUST_PROXY_PYTHON") {
         Some(value) if !value.is_empty() => vec![value],

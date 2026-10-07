@@ -404,18 +404,15 @@ fn incompatible_cold_variants(store: &ColdStore, base_key: &Key, vary: &[String]
         .collect()
 }
 
-fn body_sha256(body: &[u8]) -> String {
+fn body_sha256_bytes(body: &[u8]) -> Key {
     let digest = Sha256::digest(body);
-    let mut out = String::with_capacity(64);
-    for byte in digest {
-        use std::fmt::Write as _;
-        let _ = write!(&mut out, "{byte:02x}");
-    }
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&digest);
     out
 }
 
 fn cold_body_matches(entry: &ColdEntry, body: &[u8]) -> bool {
-    body.len() == entry.body_bytes && body_sha256(body).as_str() == entry.body_sha256.as_str()
+    body.len() == entry.body_bytes && body_sha256_bytes(body) == entry.body_sha256
 }
 
 fn key_hex(key: &Key) -> String {

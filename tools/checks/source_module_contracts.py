@@ -9,14 +9,14 @@ import shutil
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MAX_LINES = 500
 
 
 def lines(path: Path) -> int:
     return len(path.read_text(encoding="utf-8").splitlines())
 
-# Browser implementation modules are bounded. Test harnesses under scripts/ are checked separately.
+# Browser implementation modules are bounded. QA harnesses under tools/checks are checked separately.
 for path in sorted((ROOT / "src/admin/web").rglob("*.js")):
     assert lines(path) <= MAX_LINES, f"{path.relative_to(ROOT)} has {lines(path)} lines (max {MAX_LINES})"
 
@@ -27,9 +27,9 @@ for path in sorted((ROOT / "docker-agent").glob("*.go")):
         text = path.read_text(encoding="utf-8")
         assert not re.search(r"(?m)^func\s+Test[A-Z]", text), f"Go test remains in implementation file: {path.relative_to(ROOT)}"
 
-# Operational Python entry points are split as product modules; large QA harnesses are intentionally exempt.
-for pattern in ("deploy*.py", "migrate_npm*.py"):
-    for path in sorted((ROOT / "scripts").glob(pattern)):
+# Application-coupled Python entry points are split from external QA/dev tooling.
+for directory in ("scripts/runtime", "scripts/build", "scripts/deploy", "scripts/migration"):
+    for path in sorted((ROOT / directory).glob("*.py")):
         assert lines(path) <= MAX_LINES, f"{path.relative_to(ROOT)} has {lines(path)} lines (max {MAX_LINES})"
 
 for old in (ROOT / "src/admin/web/app.js", ROOT / "src/admin/web/vhosts.js"):
@@ -39,8 +39,8 @@ for required in (
     "src/admin/web/vhosts/core.js", "src/admin/web/vhosts/editor.js", "src/admin/web/vhosts/render.js",
     "docker-agent/model.go", "docker-agent/docker.go", "docker-agent/network.go",
     "docker-agent/certificate.go", "docker-agent/server.go",
-    "scripts/deploy_core.py", "scripts/deploy_runtime.py",
-    "scripts/migrate_npm_core.py", "scripts/migrate_npm_api.py",
+    "scripts/deploy/deploy_core.py", "scripts/deploy/deploy_runtime.py",
+    "scripts/migration/migrate_npm_core.py", "scripts/migration/migrate_npm_api.py",
 ):
     assert (ROOT / required).is_file(), f"missing split source module: {required}"
 
@@ -62,4 +62,4 @@ if node:
         # The public vhosts asset wraps three individually valid source modules in one private IIFE.
         # Every source part is parsed above; this additional check keeps the assembled browser asset valid.
 
-print(f"PASS: browser, Docker Agent and operational Python implementation modules are <= {MAX_LINES} lines, tests are isolated, and browser source boundaries parse cleanly.")
+print(f"PASS: browser, Docker Agent and application-coupled Python modules are <= {MAX_LINES} lines, tooling is separated, tests are isolated, and browser source boundaries parse cleanly.")

@@ -34,7 +34,7 @@ triggers a Cargo rebuild. Duplicate locales, invalid metadata, non-string values
 and oversized packs cause a build error. Limits: 128 packs, 256 KiB per pack,
 4096 keys per pack, 8 MiB total bundle.
 
-Run `python3 scripts/langs_check.py` before a build. The checker also validates
+Run `python3 tools/checks/langs_check.py` before a build. The checker also validates
 that every static UI translation key has an English fallback. Extra JSON packs survive the managed updater when the new release does not contain
 the same filename. Keep a separate backup too; shipped filenames are replaced and
 the previous bytes are retained in the source backup.

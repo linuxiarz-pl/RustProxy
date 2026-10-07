@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from rust_source import rust_source
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def read(path: str) -> str:
@@ -98,6 +98,50 @@ require(
     "cleanup_slots: Arc::new(Semaphore::new(COLD_CLEANUP_SLOTS))",
     "cache.trim_hot_idle();",
     "fn trim_hot_idle(&self)",
+)
+
+# COLD bodies stay disk-backed and the long-lived index must not retain full
+# response header/validator allocations for every object.
+cache_model = read("src/cache/model/cache.rs")
+cold_entry = cache_model.split("struct ColdEntry {", 1)[1].split("#[derive(Default)]", 1)[0]
+assert "headers: HeaderMap" not in cold_entry, "COLD index retains full response headers"
+assert "origin_etag: Option<HeaderValue>" not in cold_entry, "COLD index retains ETag HeaderValue"
+assert "origin_last_modified: Option<HeaderValue>" not in cold_entry, "COLD index retains Last-Modified HeaderValue"
+assert "body_sha256: Key" in cold_entry, "COLD digest must use the compact 32-byte representation"
+assert "has_validator: bool" in cold_entry, "COLD index must retain validator presence without full values"
+require(
+    "src/cache/model/cold_metadata.rs",
+    "tokio::fs::read(&entry.meta_path).await",
+    "pairs_to_headers(&file.headers)",
+    "body_sha256 != entry.body_sha256",
+)
+
+# Rate-limit client state stores a vhost allocation once and reclaims expired
+# fixed-window buckets without waiting for the global cardinality ceiling.
+require(
+    "src/rate_limit.rs",
+    "buckets: HashMap<String, HashMap<IpAddr, Bucket>>",
+    "fn sweep_expired(&mut self, now: Instant, force: bool)",
+    "now.duration_since(bucket.started) < Duration::from_secs(bucket.window_seconds)",
+    "state.sweep_expired(now, false)",
+    "state.sweep_expired(now, true)",
+    "clients.shrink_to_fit()",
+    "self.buckets.shrink_to_fit()",
+    "pub fn maintenance(&self)",
+    "MAX_BUCKETS: usize = 65_536",
+)
+require(
+    "src/runtime/constructors.rs",
+    "app.rate_limiter.maintenance()",
+    "spawn_blocking(crate::diagnostics::trim_allocator)",
+)
+
+# Compression remains response-streaming; no complete-body collection is added.
+require(
+    "src/compression.rs",
+    "No full-body aggregation is introduced.",
+    "CompressionLevel::Fastest",
+    "Compression::new(service)",
 )
 
 # Other long-lived/background facilities: queue/task/worker cardinality is bounded

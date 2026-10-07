@@ -462,6 +462,13 @@ fn hash_bytes(bytes: &[u8]) -> String {
 fn excluded_directory(name: &str) -> bool {
     matches!(
         name,
-        "cache" | "logs" | "tmp" | "temp" | "work" | "acme-http01"
+        "cache"
+            | "logs"
+            | "tmp"
+            | "temp"
+            | "work"
+            | "acme-http01"
+            | "acme-python"
+            | "acme_python"
     )
 }

@@ -29,6 +29,13 @@ mod tests {
         assert!(validate_backup_version("999.0.0").is_err());
     }
 
+    #[test]
+    fn backup_excludes_rebuildable_managed_python_runtime() {
+        assert!(excluded_directory("acme-python"));
+        assert!(excluded_directory("acme_python"));
+        assert!(!excluded_directory("certs"));
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn live_backup_round_trips_internal_certbot_symlink() {
