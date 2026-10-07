@@ -1,5 +1,6 @@
 mod tests {
     use super::*;
+    use axum::body::Body;
     use bytes::Bytes;
     use http::{Request, Response, Version};
     use http_body_util::{BodyExt, Full};
