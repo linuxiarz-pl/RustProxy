@@ -242,12 +242,11 @@ response can disable compression at the vhost or Web Service scope when their th
 requires BREACH-style mitigation.
 
 The global Response panel selects available codecs and the minimum size. Each ordinary
-vhost may inherit, enable or disable dynamic compression and independently inherit/enable/disable
-zstd, Brotli, gzip and deflate. Generated Docker vhosts and Web Server services expose the same
-per-scope codec filters. When a scope is explicitly Disabled, the dashboard hides and disables
-those codec controls without clearing their saved values. Global codec switches remain the hard
-ceiling: a local `true` override cannot enable a codec disabled in the global Response panel.
-`min_bytes` remains global.
+vhost and Web Server service may inherit, enable or disable dynamic compression and independently
+inherit/enable/disable zstd, Brotli, gzip and deflate. Docker vhosts intentionally expose only one
+Compression checkbox: when enabled they use the globally enabled codec set and priority, with no
+per-Docker-vhost codec selectors. Global codec switches remain the hard ceiling: a local `true`
+override cannot enable a codec disabled in the global Response panel. `min_bytes` remains global.
 
 `Vary: Accept-Encoding` is added when compression is negotiated; content length is removed
 for the transformed body. Strong ETags are weakened, and identity-body content digests and

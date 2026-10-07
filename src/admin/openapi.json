@@ -2424,31 +2424,35 @@
             "type": "boolean",
             "nullable": true,
             "default": null,
-            "description": "Per-published-vhost dynamic compression override. null inherits the enclosing/global policy; true/false enables or disables the scope."
+            "description": "Single per-Docker-vhost dynamic compression switch. null inherits the global policy; true/false enables or disables compression for this publication. Codec availability and priority come from global Response settings."
           },
           "compression_zstd": {
             "type": "boolean",
             "nullable": true,
             "default": null,
-            "description": "Optional per-Docker-vhost Zstandard override. null inherits; globally disabled codecs remain unavailable."
+            "description": "Legacy compatibility field accepted when loading older 0.27.0 pre-release configuration. Ignored for Docker vhosts; Zstandard availability is controlled by global Response settings.",
+            "deprecated": true
           },
           "compression_br": {
             "type": "boolean",
             "nullable": true,
             "default": null,
-            "description": "Optional per-Docker-vhost Brotli override. null inherits; globally disabled codecs remain unavailable."
+            "description": "Legacy compatibility field accepted when loading older 0.27.0 pre-release configuration. Ignored for Docker vhosts; Brotli availability is controlled by global Response settings.",
+            "deprecated": true
           },
           "compression_gzip": {
             "type": "boolean",
             "nullable": true,
             "default": null,
-            "description": "Optional per-Docker-vhost gzip override. null inherits; globally disabled codecs remain unavailable."
+            "description": "Legacy compatibility field accepted when loading older 0.27.0 pre-release configuration. Ignored for Docker vhosts; gzip availability is controlled by global Response settings.",
+            "deprecated": true
           },
           "compression_deflate": {
             "type": "boolean",
             "nullable": true,
             "default": null,
-            "description": "Optional per-Docker-vhost deflate override. null inherits; globally disabled codecs remain unavailable."
+            "description": "Legacy compatibility field accepted when loading older 0.27.0 pre-release configuration. Ignored for Docker vhosts; deflate availability is controlled by global Response settings.",
+            "deprecated": true
           }
         },
         "required": [
@@ -5524,7 +5528,7 @@
             }
           }
         },
-        "description": "Sets an HttpOnly SameSite=Strict session cookie. Browser sessions use the configured 7–30 day absolute lifetime. Use the panel sign-in page. No bearer token or URL token is accepted.",
+        "description": "Sets an HttpOnly SameSite=Strict session cookie. Browser sessions use the configured 7\u201330 day absolute lifetime. Use the panel sign-in page. No bearer token or URL token is accepted.",
         "security": [],
         "parameters": [
           {

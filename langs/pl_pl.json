@@ -1486,7 +1486,7 @@
     "dockerForceSslUnavailable": "Wymaga aktywnego listenera zwykłego HTTP oraz jednego jednoznacznego listenera TLS dla tego agenta.",
     "dockerWebsockets": "WebSockety",
     "dockerCompression": "Kompresja",
-    "dockerCompressionHelp": "Dziedzicz, włącz albo wyłącz kompresję dla tego vhosta Docker oraz opcjonalnie ogranicz poszczególne globalnie włączone kodeki.",
+    "dockerCompressionHelp": "Włącz lub wyłącz kompresję dla tego vhosta Docker. Dostępne kodeki i ich priorytet wynikają z globalnych ustawień Response.",
     "dockerCache": "Cache",
     "vhProxyTimeouts": "Timeouty proxy",
     "vhProxyConnectTimeout": "Proxy connect timeout (s)",

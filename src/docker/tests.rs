@@ -233,7 +233,7 @@ mod tests {
         assert!(effective.vhosts[0].backends.is_empty());
         assert!(effective.vhosts[0].transient_unavailable);
         assert_eq!(effective.vhosts[0].compression.enabled, Some(false));
-        assert_eq!(effective.vhosts[0].compression.zstd, Some(false));
+        assert_eq!(effective.vhosts[0].compression.zstd, None);
 
         let policy = crate::config::ValidationPolicy {
             proxy_addr: "127.0.0.1:8080".parse().unwrap(),
@@ -271,6 +271,7 @@ mod tests {
                 service_key: "container:app:8080/tcp".into(),
                 hostname: "app".into(),
                 compression_enabled: Some(true),
+                // Legacy per-codec values must not affect Docker vhosts.
                 compression_gzip: Some(false),
                 compression_br: Some(true),
                 ..Default::default()
@@ -294,8 +295,8 @@ mod tests {
         assert_eq!(effective.vhosts[0].backends.len(), 1);
         assert!(!effective.vhosts[0].transient_unavailable);
         assert_eq!(effective.vhosts[0].compression.enabled, Some(true));
-        assert_eq!(effective.vhosts[0].compression.gzip, Some(false));
-        assert_eq!(effective.vhosts[0].compression.br, Some(true));
+        assert_eq!(effective.vhosts[0].compression.gzip, None);
+        assert_eq!(effective.vhosts[0].compression.br, None);
     }
 
     #[test]

@@ -118,13 +118,9 @@ pub fn effective_config(
                 "force_ssl": assignment.force_ssl.unwrap_or(false),
                 "websockets": assignment.websockets,
                 "backends": backends,
-                "compression": {
-                    "enabled": assignment.compression_enabled,
-                    "gzip": assignment.compression_gzip,
-                    "br": assignment.compression_br,
-                    "zstd": assignment.compression_zstd,
-                    "deflate": assignment.compression_deflate
-                },
+                // Docker publications intentionally use one compression switch. The enabled
+                // codec set is inherited from global Response settings.
+                "compression": {"enabled": assignment.compression_enabled},
                 "cache": {"enabled": assignment.cache_enabled},
                 "transform": {"enabled": assignment.transform_enabled},
                 "acl_profile_id": assignment.acl_profile_id.clone().or_else(|| agent.acl_profile_id.clone()),

@@ -1486,7 +1486,7 @@
     "dockerForceSslUnavailable": "Requires an active plain HTTP listener and one unambiguous TLS listener on this agent.",
     "dockerWebsockets": "WebSockets",
     "dockerCompression": "Compression",
-    "dockerCompressionHelp": "Inherit, enable or disable compression for this Docker vhost and optionally filter individual globally enabled codecs.",
+    "dockerCompressionHelp": "Enable or disable compression for this Docker vhost. The enabled codecs and their priority come from global Response settings.",
     "dockerCache": "Cache",
     "vhProxyTimeouts": "Proxy timeouts",
     "vhProxyConnectTimeout": "Proxy connect timeout (s)",

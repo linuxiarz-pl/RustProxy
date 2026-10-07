@@ -110,7 +110,10 @@ pub struct Assignment {
     /// the per-app redirect switch existed. New UI assignments persist true.
     pub force_ssl: Option<bool>,
     pub websockets: bool,
+    /// Single Docker-vhost dynamic-compression switch. None inherits the global policy.
     pub compression_enabled: Option<bool>,
+    /// Legacy pre-release 0.27.0 fields kept for saved-config compatibility. Docker
+    /// reconciliation ignores per-codec overrides; codecs are selected globally.
     pub compression_gzip: Option<bool>,
     pub compression_br: Option<bool>,
     pub compression_zstd: Option<bool>,
