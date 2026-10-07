@@ -1,5 +1,13 @@
 # RustProxy roadmap
 
+## 0.27.2 - Managed ACME renewal repair
+
+Current direction: 0.27.1 -> 0.27.2
+
+- Make the managed Certbot runtime independent of pip console-script shebang relocation.
+- Reuse existing 0.27.1 `acme-python` environments without operator cleanup.
+- Preserve the system Certbot fallback and schema/config compatibility.
+
 ## 0.27.1 - Portable certificate runtime and list sorting
 
 Current direction: 0.27.0 -> 0.27.1
