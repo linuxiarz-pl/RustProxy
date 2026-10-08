@@ -428,6 +428,7 @@ fn render_vhosts(snapshot: &crate::config::Snapshot, f: &mut Families) {
                     counter.load(Ordering::Relaxed),
                 );
             }
+
         }
     }
 }

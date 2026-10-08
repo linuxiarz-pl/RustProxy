@@ -30,9 +30,9 @@ pub(super) async fn file_response(
     }
 
     let range_header = headers.get(RANGE).and_then(|value| value.to_str().ok());
-    let range = if range_header.is_some() && if_range_allows(headers, etag.as_deref(), modified) {
-        match range_header.and_then(|value| parse_range(value, length)) {
-            Some(range) => Some(range),
+    let ranges = if range_header.is_some() && if_range_allows(headers, etag.as_deref(), modified) {
+        match range_header.and_then(|value| parse_ranges(value, length)) {
+            Some(ranges) => Some(ranges),
             None => {
                 let mut response = Response::new(Body::empty());
                 *response.status_mut() = StatusCode::RANGE_NOT_SATISFIABLE;
@@ -64,25 +64,49 @@ pub(super) async fn file_response(
         None
     };
 
-    let (status, start, body_length) = match range {
-        Some(range) => (
-            StatusCode::PARTIAL_CONTENT,
-            range.start,
-            range.end - range.start + 1,
-        ),
+    let multipart = ranges.as_ref().is_some_and(|ranges| ranges.len() > 1);
+    let single_range = ranges.as_ref().and_then(|ranges| (ranges.len() == 1).then_some(ranges[0]));
+    let (status, start, body_length) = match single_range {
+        Some(range) => (StatusCode::PARTIAL_CONTENT, range.start, range.end - range.start + 1),
+        None if multipart => (StatusCode::PARTIAL_CONTENT, 0, 0),
         None => (StatusCode::OK, 0, length),
     };
     let mut response = Response::new(Body::empty());
     *response.status_mut() = status;
-    response.headers_mut().insert(CONTENT_TYPE, mime.clone());
-    response.headers_mut().insert(
-        CONTENT_LENGTH,
-        HeaderValue::from_str(&body_length.to_string()).unwrap(),
-    );
+    let boundary = multipart.then(|| format!("rustproxy-{:016x}", rand::random::<u64>()));
+    if let Some(boundary) = &boundary {
+        response.headers_mut().insert(
+            CONTENT_TYPE,
+            HeaderValue::from_str(&format!("multipart/byteranges; boundary={boundary}")).unwrap(),
+        );
+        let mime_text = mime.to_str().unwrap_or("application/octet-stream");
+        let mut total = 0u64;
+        for range in ranges.as_ref().expect("multipart range set") {
+            let header = format!(
+                "--{boundary}\r\nContent-Type: {mime_text}\r\nContent-Range: bytes {}-{}/{length}\r\n\r\n",
+                range.start, range.end
+            );
+            total = total
+                .saturating_add(header.len() as u64)
+                .saturating_add(range.end - range.start + 1)
+                .saturating_add(2);
+        }
+        total = total.saturating_add(format!("--{boundary}--\r\n").len() as u64);
+        response.headers_mut().insert(
+            CONTENT_LENGTH,
+            HeaderValue::from_str(&total.to_string()).unwrap(),
+        );
+    } else {
+        response.headers_mut().insert(CONTENT_TYPE, mime.clone());
+        response.headers_mut().insert(
+            CONTENT_LENGTH,
+            HeaderValue::from_str(&body_length.to_string()).unwrap(),
+        );
+    }
     response
         .headers_mut()
         .insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
-    if let Some(range) = range {
+    if let Some(range) = single_range {
         response.headers_mut().insert(
             CONTENT_RANGE,
             HeaderValue::from_str(&format!("bytes {}-{}/{length}", range.start, range.end))
@@ -100,11 +124,39 @@ pub(super) async fn file_response(
             .headers_mut()
             .insert(VARY, HeaderValue::from_static("Accept-Encoding"));
     }
-    if method == Method::HEAD || body_length == 0 {
+    if method == Method::HEAD || (!multipart && body_length == 0) {
         return response;
     }
 
     let mut file = tokio::fs::File::from_std(opened.file);
+    if let Some(boundary) = boundary {
+        let ranges = ranges.expect("multipart ranges");
+        let mime_text = mime.to_str().unwrap_or("application/octet-stream").to_owned();
+        let (mut writer, reader) = tokio::io::duplex(64 * 1024);
+        tokio::spawn(async move {
+            use tokio::io::AsyncWriteExt;
+            for range in ranges {
+                let header = format!(
+                    "--{boundary}\r\nContent-Type: {mime_text}\r\nContent-Range: bytes {}-{}/{length}\r\n\r\n",
+                    range.start, range.end
+                );
+                if writer.write_all(header.as_bytes()).await.is_err()
+                    || file.seek(std::io::SeekFrom::Start(range.start)).await.is_err()
+                {
+                    return;
+                }
+                let mut limited = (&mut file).take(range.end - range.start + 1);
+                if tokio::io::copy(&mut limited, &mut writer).await.is_err()
+                    || writer.write_all(b"\r\n").await.is_err()
+                {
+                    return;
+                }
+            }
+            let _ = writer.write_all(format!("--{boundary}--\r\n").as_bytes()).await;
+        });
+        *response.body_mut() = Body::from_stream(ReaderStream::new(reader));
+        return response;
+    }
     if start != 0 {
         if file.seek(std::io::SeekFrom::Start(start)).await.is_err() {
             return status_response(
@@ -185,7 +237,7 @@ pub(super) fn directory_listing(path: &str, entries: &[DirectoryEntry]) -> Vec<u
             "<a class=\"{class}\" href=\"{href}\"><span class=\"type\">{type_label}</span><span class=\"name\">{label}{slash}</span><span class=\"kind\">{kind}</span></a>"
         ));
     }
-    html.push_str(r#"</div></section><footer class="page-footer"><span>RustProxy <b>0.29.0</b></span><span>Web Server · Directory listing</span></footer></main></body></html>"#);
+    html.push_str(&format!(r#"</div></section><footer class="page-footer"><span>RustProxy <b>{}</b></span><span>Web Server · Directory listing</span></footer></main></body></html>"#, env!("CARGO_PKG_VERSION")));
     html.into_bytes()
 }
 

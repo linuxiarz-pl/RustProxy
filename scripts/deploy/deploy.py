@@ -50,7 +50,8 @@ def main() -> None:
                               'start_service':not args.no_start,
                               'geoip_action':'skip' if args.skip_geoip else ('download-and-verify' if args.mode == 'install' else 'verify-and-refresh-if-stale'),
                               'shell_path_profile':str(SHELL_PATH_PROFILE),
-                              'shell_path_action':'install' if args.mode == 'install' else 'check-only',
+                              'shell_path_action':'install-or-repair',
+                              'logrotate_path':str(LOGROTATE_PATH), 'logrotate_action':'install-or-repair',
                               'reset_saved_config':bool(args.reset_config), 'changes_made':False}, indent=2)); return
         if sys.platform != 'linux' or os.geteuid() != 0 or not shutil.which('systemctl') or not shutil.which('runuser'):
             raise ValueError('Installation requires root on Linux with systemd and runuser. Use --plan for inspection.')

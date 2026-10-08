@@ -8,6 +8,7 @@ mod config;
 mod fastcgi;
 mod filesystem;
 mod htaccess;
+mod metrics;
 mod request;
 mod response;
 mod routing;

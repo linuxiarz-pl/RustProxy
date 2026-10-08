@@ -292,6 +292,7 @@ pub fn compile_with_active(
         "HTTP/3 listeners require TLS 1.3 and a TLS 1.3 cipher suite in the global TLS policy"
     );
     Ok(Snapshot {
+        web_php_services: web_services,
         vhost_metrics,
         forwarding,
         quic_tls,

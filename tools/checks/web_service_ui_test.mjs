@@ -43,8 +43,8 @@ const ids = [
   "web-service-htaccess-strict","web-service-id","web-service-index","web-service-list","web-service-listing",
   "web-service-mime-types","web-service-name","web-service-new","web-service-php-concurrency",
   "web-service-php-connect-timeout","web-service-php-enabled","web-service-php-endpoint","web-service-php-extensions",
-  "web-service-php-request-timeout","web-service-php-pass-authorization","web-service-php-body-limit","web-service-php-header-limit",
-  "web-service-php-stderr-limit","web-service-php-custom-params","web-service-php-values","web-service-php-help",
+  "web-service-php-request-timeout","web-service-php-pass-authorization","web-service-php-path-info","web-service-php-body-limit","web-service-php-header-limit",
+  "web-service-php-stderr-limit","web-service-php-custom-params","web-service-php-values","web-service-php-admin-values","web-service-php-help",
   "web-service-compression","web-service-compression-options","web-service-compression-zstd","web-service-compression-br","web-service-compression-gzip","web-service-compression-deflate","web-service-precompressed","web-service-precompressed-br","web-service-precompressed-gzip",
   "web-service-preset","web-service-preset-apply","web-service-preset-summary","web-service-reset",
   "web-service-response-headers","web-service-rewrites","web-service-root","web-service-search",
@@ -60,6 +60,7 @@ elements.get("web-service-php-connect-timeout").value = "1000";
 elements.get("web-service-php-request-timeout").value = "30000";
 elements.get("web-service-php-concurrency").value = "64";
 elements.get("web-service-php-pass-authorization").checked = true;
+elements.get("web-service-php-path-info").checked = false;
 elements.get("web-service-php-body-limit").value = "0";
 elements.get("web-service-php-header-limit").value = "65536";
 elements.get("web-service-php-stderr-limit").value = "4096";
@@ -145,6 +146,7 @@ elements.get("web-service-id").value = "web1";
 elements.get("web-service-name").value = "web1";
 elements.get("web-service-root").value = "/srv/web1";
 elements.get("web-service-php-pass-authorization").checked = false;
+elements.get("web-service-php-path-info").checked = true;
 elements.get("web-service-php-body-limit").value = "1048576";
 elements.get("web-service-php-header-limit").value = "131072";
 elements.get("web-service-php-stderr-limit").value = "8192";
@@ -163,6 +165,7 @@ if (!saved.php.enabled) throw new Error("Saved WordPress preset lost PHP-FPM ena
 if (!saved.precompressed.enabled) throw new Error("Saved WordPress preset lost precompressed enablement");
 if (saved.compression?.enabled !== true || saved.compression?.gzip !== false) throw new Error("Saved WordPress preset lost compression/codec override");
 if (saved.php.pass_authorization !== false) throw new Error("Saved WordPress preset lost Authorization forwarding choice");
+if (saved.php.path_info !== true) throw new Error("Saved WordPress preset lost PATH_INFO choice");
 if (saved.php.max_request_body_bytes !== 1048576 || saved.php.max_response_header_bytes !== 131072 || saved.php.stderr_log_bytes !== 8192) throw new Error("Saved WordPress preset lost advanced FastCGI limits");
 if (saved.php.custom_params.APP_ENV !== "production") throw new Error("Saved WordPress preset lost custom FastCGI parameters");
 if (saved.php.php_values.memory_limit !== "256M") throw new Error("Saved WordPress preset lost PHP_VALUE settings");

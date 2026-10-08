@@ -3,6 +3,7 @@
 include!("prometheus/model.rs");
 include!("prometheus/core.rs");
 include!("prometheus/traffic.rs");
+include!("prometheus/web_php.rs");
 include!("prometheus/vhosts_backends.rs");
 include!("prometheus/docker_misc.rs");
 

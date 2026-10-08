@@ -91,8 +91,17 @@ fn compile_routing(
             }
             claimed.extend(host_bindings.iter().copied());
         }
+        // Backend definitions are irrelevant to a Web Server main source unless
+        // an enabled Custom Location explicitly uses Reverse Proxy.
+        let needs_proxy_pool = host.source.is_reverse_proxy()
+            || host.routes.iter().any(|route| {
+                route.enabled
+                    && route.response.is_none()
+                    && route.redirect.is_none()
+                    && route.source.is_reverse_proxy()
+            });
         let mut compiled_members = Vec::new();
-        for definition in &host.backends {
+        for definition in host.backends.iter().filter(|_| needs_proxy_pool) {
             let mut backend = compile_backend_with_timeout(
                 &definition.backend(),
                 &desired_policy,
@@ -240,13 +249,16 @@ fn compile_routing(
                 frontend: Some(frontend.clone()),
                 pool: fallback_pool,
                 cache: None,
+                name: "main".into(),
                 id: format!("{}/main", host.id),
+                internal: false,
                 path_prefix: "/".into(),
                 match_type: crate::vhost::PathMatch::Prefix,
                 path_regex: None,
                 rewrite: crate::vhost::PathRewrite::default(),
                 response: None,
                 redirect: None,
+                error_fallback: host.error_fallback.clone(),
                 source: fallback_source,
                 backend: fallback_backend,
                 acl_profile_id: None,
@@ -256,7 +268,7 @@ fn compile_routing(
                 country_access: crate::rate_limit::CountryAccess::default(),
                 method_policy: crate::vhost::MethodPolicy::default(),
                 headers: crate::headers::CompiledHeaders::default(),
-                unavailable: host.transient_unavailable,
+                unavailable: host.transient_unavailable && host.source.is_reverse_proxy(),
             };
             for name in &routing_hosts {
                 fallbacks
@@ -305,10 +317,12 @@ fn compile_routing(
                     None
                 }
             };
-            ensure!(
-                path_bindings.insert((route.match_type, route.path_prefix.clone())),
-                "duplicate vhost location matcher"
-            );
+            if !route.internal {
+                ensure!(
+                    path_bindings.insert((route.match_type, route.path_prefix.clone())),
+                    "duplicate vhost location matcher"
+                );
+            }
             validate_route_rewrite(route, path_regex.as_ref())?;
             validate_location_response(route.response.as_ref())?;
             let compiled_redirect = validate_location_redirect(route.redirect.as_ref())?;
@@ -377,13 +391,16 @@ fn compile_routing(
                     frontend: Some(frontend.clone()),
                     pool: route_pool,
                     cache: route.cache,
+                    name: route.id.clone(),
                     id: format!("{}/{}", host.id, route.id),
+                    internal: route.internal,
                     path_prefix: route.path_prefix.clone(),
                     match_type: route.match_type,
                     path_regex,
                     rewrite: route.rewrite.clone(),
                     response: route.response.clone(),
                     redirect: compiled_redirect,
+                    error_fallback: route.error_fallback.clone(),
                     source,
                     backend,
                     acl_profile_id: route.acl_profile_id.clone(),

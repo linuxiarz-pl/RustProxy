@@ -24,23 +24,27 @@ impl FastCgiEndpoint {
 }
 
 #[derive(Debug, Clone)]
-pub(super) struct CompiledPhp {
+pub(crate) struct CompiledPhp {
     pub(super) extensions: HashSet<String>,
+    pub(super) path_info: bool,
     pub(super) endpoint: FastCgiEndpoint,
     pub(super) connect_timeout: Duration,
     pub(super) request_timeout: Duration,
-    pub(super) permits: Arc<Semaphore>,
+    pub(crate) permits: Arc<Semaphore>,
     pub(super) pass_authorization: bool,
     pub(super) max_request_body_bytes: u64,
     pub(super) max_response_header_bytes: usize,
     pub(super) stderr_log_bytes: usize,
     pub(super) custom_params: BTreeMap<String, String>,
     pub(super) php_values: BTreeMap<String, String>,
+    pub(super) php_admin_values: BTreeMap<String, String>,
+    pub(crate) metrics: Arc<crate::web_server::metrics::PhpMetrics>,
 }
 
 #[derive(Debug, Clone)]
 pub struct CompiledService {
     pub id: String,
+    pub(crate) web_metrics: Arc<crate::web_server::metrics::PhpMetrics>,
     pub name: String,
     pub(super) root: PathBuf,
     pub(super) index: Vec<String>,
@@ -57,7 +61,7 @@ pub struct CompiledService {
     pub(super) download_extensions: HashSet<String>,
     pub(super) symlink_policy: SymlinkPolicy,
     pub(super) script_extensions: HashSet<String>,
-    pub(super) php: Option<CompiledPhp>,
+    pub(crate) php: Option<CompiledPhp>,
     pub(super) htaccess: Option<htaccess::Compiled>,
     pub(super) hardening: Hardening,
     #[cfg(unix)]

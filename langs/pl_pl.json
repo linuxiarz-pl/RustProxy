@@ -1825,7 +1825,7 @@
         "webServicePrecompressedGzip": "Gzip (.gz)",
         "webServiceDownloadExtensions": "Rozszerzenia do pobierania",
         "webServiceDownloadExtensionsHelp": "Pliki z tymi rozszerzeniami otrzymają Content-Disposition: attachment.",
-        "webServiceRangeHelp": "Statyczne i gotowe skompresowane reprezentacje zachowują walidatory, pojedynczy Range, 206/416 i streaming.",
+        "webServiceRangeHelp": "Statyczne i prekompresowane reprezentacje zachowują walidatory, pojedyncze i wieloczęściowe zakresy bajtów, odpowiedzi 206/416 oraz streaming.",
         "webServicePhpEnabled": "Włącz PHP-FPM / FastCGI",
         "webServicePhpEndpoint": "Endpoint PHP-FPM",
         "webServicePhpEndpointHelp": "Unix: unix:/run/php/php-fpm.sock. TCP: tcp:127.0.0.1:9000 albo tcp:[::1]:9000. TCP jest celowo ograniczone do adresów loopback.",
@@ -2227,6 +2227,14 @@
         "vhWwwOtherDomains": "Pozostałe domeny (bez przekierowania):",
         "vhWwwNoHosts": "Dodaj powyżej konkretną domenę. Wildcard nie może być adresem docelowym.",
         "vhWwwSharedCount": "{count} nazw / jeden vhost",
-        "vhWwwEnable": "Włącz przekierowanie 308"
+        "vhWwwEnable": "Włącz przekierowanie 308",
+        "vhErrorFallbackTarget": "Główny cel fallbacku błędów",
+        "vhErrorFallbackStatuses": "Przechwytywane kody statusu",
+        "vhErrorFallbackHelp": "Cel musi być włączoną wewnętrzną Custom Location. Obsługiwane statusy: 403, 404, 500, 502, 503, 504. Request jest przekazywany wewnętrznie, bez redirectu HTTP.",
+        "locationInternal": "Wewnętrzna nazwana lokalizacja",
+        "locationErrorFallbackTarget": "Cel fallbacku błędów",
+        "locationErrorFallbackStatuses": "Przechwytywane kody statusu",
+        "locationErrorFallbackHelp": "Opcjonalny fallback błędów w stylu Nginx. Wskaż ID włączonej lokalizacji wewnętrznej. Obsługiwane statusy: 403, 404, 500, 502, 503, 504.",
+        "webServicePhpPathInfo": "Włącz rozdzielanie PHP PATH_INFO"
     }
 }

@@ -191,6 +191,11 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         ))
     });
     let mut response = next.run(request).await;
+    let final_route_context = response
+        .extensions()
+        .get::<FinalRouteContext>()
+        .map(|context| context.0.clone());
+    let effective_route_context = final_route_context.as_ref().or(route_context.as_ref());
     let minimal_welcome = response
         .extensions()
         .get::<crate::pages::MinimalWelcome>()
@@ -255,7 +260,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
                 response.headers_mut(),
                 &snapshot,
                 frontend_context.as_deref(),
-                route_context.as_ref(),
+                effective_route_context,
                 false,
             );
         }
@@ -289,7 +294,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         if let Some(frontend) = frontend_context.as_ref() {
             compression = frontend.compression.resolve(global_compression, &compression);
         }
-        if let Some(route) = route_context.as_ref() {
+        if let Some(route) = effective_route_context {
             if let crate::config::CompiledSource::WebServer(service) = &route.source {
                 compression = service.compression.resolve(global_compression, &compression);
             }
@@ -355,7 +360,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
             response.headers_mut(),
             &snapshot,
             frontend_context.as_deref(),
-            route_context.as_ref(),
+            effective_route_context,
         );
     }
     if response

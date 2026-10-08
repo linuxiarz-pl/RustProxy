@@ -7,7 +7,6 @@ use crate::{
 use anyhow::{ensure, Result};
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, SocketAddr};
-
 fn yes() -> bool {
     true
 }
@@ -17,12 +16,10 @@ fn root() -> String {
 fn weight() -> u16 {
     1
 }
-
 pub const DEFAULT_PROXY_CONNECT_TIMEOUT_SECONDS: u64 = 10;
 pub const DEFAULT_PROXY_RESPONSE_HEADER_TIMEOUT_SECONDS: u64 = 120;
 pub const DEFAULT_PROXY_READ_TIMEOUT_SECONDS: u64 = 60;
 pub const DEFAULT_PROXY_SEND_TIMEOUT_SECONDS: u64 = 60;
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ProxyTimeouts {
@@ -53,7 +50,6 @@ pub enum MethodPolicyMode {
     Allow,
     Block,
 }
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct MethodPolicy {
@@ -78,7 +74,6 @@ impl MethodPolicy {
         );
         Ok(())
     }
-
     pub fn allows(&self, method: &http::Method) -> bool {
         let listed = self
             .methods
@@ -90,14 +85,12 @@ impl MethodPolicy {
             MethodPolicyMode::Block => !listed,
         }
     }
-
     pub fn allow_header(&self) -> Option<http::HeaderValue> {
         (self.mode == MethodPolicyMode::Allow)
             .then(|| self.methods.join(", ").parse::<http::HeaderValue>().ok())
             .flatten()
     }
 }
-
 impl ProxyTimeouts {
     pub fn validate(&self) -> Result<()> {
         for (name, value, max) in [
@@ -136,7 +129,6 @@ impl ProxyTimeouts {
             .map(std::time::Duration::from_secs)
     }
 }
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum PathMatch {
@@ -148,7 +140,6 @@ pub enum PathMatch {
     Regex,
     RegexInsensitive,
 }
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum RewriteMode {
@@ -301,6 +292,9 @@ pub struct Vhost {
     /// Main source for the vhost fallback. Missing in older configs means Reverse Proxy.
     #[serde(default)]
     pub source: Source,
+    /// Nginx-style internal error_page/proxy_intercept_errors behavior for the main source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_fallback: Option<ErrorFallback>,
     #[serde(default)]
     pub backends: Vec<PoolMember>,
     #[serde(default)]
@@ -461,6 +455,10 @@ pub struct PathRoute {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backend_id: Option<String>,
     pub id: String,
+    /// Internal named location. It is never selected by the public URI matcher and
+    /// can only be reached through an error fallback from this vhost.
+    #[serde(default)]
+    pub internal: bool,
     /// Prefix/exact path or a Rust-regex pattern, depending on `match_type`.
     #[serde(default = "root")]
     pub path_prefix: String,
@@ -492,4 +490,8 @@ pub struct PathRoute {
     /// Local HTTP redirect; mutually exclusive with `response`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub redirect: Option<LocationRedirect>,
+    /// Intercept selected upstream/Web Server error statuses and internally dispatch
+    /// the original request to another internal Custom Location.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_fallback: Option<ErrorFallback>,
 }

@@ -239,6 +239,7 @@ pub fn render(app: &App) -> String {
     render_core(app, &snapshot, &mut out, &mut families);
     render_vhosts(&snapshot, &mut families);
     render_traffic(app, &snapshot, &mut families);
+    render_web_php(&snapshot, &mut families);
     render_backends(&snapshot, &docker_targets, &mut families);
     render_docker(&snapshot, &docker_targets, &mut families);
     render_misc(app, &snapshot, &mut families);

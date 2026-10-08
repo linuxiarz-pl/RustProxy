@@ -197,13 +197,17 @@ pub struct CompiledRoute {
     pub frontend: Option<Arc<CompiledFrontend>>,
     pub pool: Option<Arc<crate::balance::Pool>>,
     pub cache: Option<bool>,
+    /// Vhost-local stable location ID (`main` for the main source).
+    pub name: String,
     pub id: String,
+    pub internal: bool,
     pub path_prefix: String,
     pub match_type: crate::vhost::PathMatch,
     pub path_regex: Option<regex::Regex>,
     pub rewrite: crate::vhost::PathRewrite,
     pub response: Option<crate::vhost::LocationResponse>,
     pub redirect: Option<CompiledLocationRedirect>,
+    pub error_fallback: Option<crate::vhost::ErrorFallback>,
     pub source: CompiledSource,
     pub backend: Option<Arc<CompiledBackend>>,
     pub acl_profile_id: Option<String>,
@@ -265,6 +269,7 @@ pub struct ResolvedLogVhost {
 }
 
 pub struct Snapshot {
+    pub web_php_services: HashMap<String, Arc<crate::web_server::CompiledService>>,
     pub vhost_metrics: std::collections::BTreeMap<String, Arc<crate::metrics::VhostMetrics>>,
     pub forwarding: crate::forwarding::Compiled,
     pub quic_tls: Option<Arc<quinn::crypto::rustls::QuicServerConfig>>,

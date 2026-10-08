@@ -13,12 +13,13 @@ fi
 if ! command -v cargo >/dev/null 2>&1 && [[ -x "$HOME/.cargo/bin/cargo" ]]; then
     export PATH="$HOME/.cargo/bin:$PATH"
 fi
+RUSTPROXY_VERSION="$(python3 scripts/version.py)"
 mode="${1:-run}"
 if [[ $# -gt 0 ]]; then shift; fi
 case "$mode" in
     help|-h|--help)
-        cat <<'HELP'
-RustProxy 0.29.0
+        cat <<HELP
+RustProxy ${RUSTPROXY_VERSION}
   ./dev.sh                    Build and start proxy + local panel
   ./dev.sh run [serve flags]   Same, with extra server options
   ./dev.sh admin setup-token   Generate/print a one-time setup capability before first login
@@ -90,6 +91,7 @@ if [[ "$mode" == "repair" ]]; then printf 'Source preflight: OK\n'; exit 0; fi
 if [[ "$mode" == "test" ]]; then
     python3 tools/checks/rust_module_contracts.py
     python3 tools/checks/source_module_contracts.py
+    python3 tools/checks/version_contracts.py
     python3 tools/checks/check_source.py
     python3 tools/checks/release_smoke.py
     python3 tools/checks/memory_contracts.py
@@ -141,7 +143,7 @@ if [[ "$mode" == "test" ]]; then
     printf 'Checking all Rust targets before tests...\n' >&2
     cargo check --locked --all-targets
 fi
-printf 'Building RustProxy 0.29.0...\n' >&2
+printf "Building RustProxy %s...\n" "$RUSTPROXY_VERSION" >&2
 cargo build --locked
 BIN="$CARGO_TARGET_DIR/debug/rust-proxy"
 case "$mode" in

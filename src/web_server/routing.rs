@@ -126,6 +126,16 @@ pub(super) async fn select_precompressed(
     if !service.precompressed.enabled || components.is_empty() {
         return None;
     }
+    // Multipart byte ranges mix MIME boundaries with representation bytes. Keep
+    // those responses on the identity representation so Content-Encoding never
+    // describes only the individual file fragments.
+    if headers
+        .get("range")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.contains(','))
+    {
+        return None;
+    }
     let candidates = [
         (service.precompressed.brotli, "br", ".br"),
         (service.precompressed.gzip, "gzip", ".gz"),

@@ -123,6 +123,7 @@ pub(super) fn fastcgi_params(
     headers: &HeaderMap,
     original_uri: &Uri,
     script_path: &str,
+    path_info: Option<&str>,
     query: Option<&str>,
     context: &RequestContext,
 ) -> Result<Vec<u8>> {
@@ -141,6 +142,9 @@ pub(super) fn fastcgi_params(
     params.insert("REQUEST_METHOD".into(), method.as_str().into());
     params.insert("SCRIPT_FILENAME".into(), script_filename);
     params.insert("SCRIPT_NAME".into(), script_path.into());
+    if let Some(path_info) = path_info.filter(|value| !value.is_empty()) {
+        params.insert("PATH_INFO".into(), path_info.into());
+    }
     params.insert("QUERY_STRING".into(), query.unwrap_or("").into());
     params.insert("REQUEST_URI".into(), request_uri.into());
     params.insert("DOCUMENT_ROOT".into(), document_root);
@@ -159,7 +163,7 @@ pub(super) fn fastcgi_params(
         if context.tls { "on" } else { "off" }.into(),
     );
     params.insert("GATEWAY_INTERFACE".into(), "CGI/1.1".into());
-    params.insert("SERVER_SOFTWARE".into(), "RustProxy/0.29.0".into());
+    params.insert("SERVER_SOFTWARE".into(), concat!("RustProxy/", env!("CARGO_PKG_VERSION")).into());
     params.insert("REDIRECT_STATUS".into(), "200".into());
     if let Some(value) = headers
         .get(CONTENT_TYPE)
@@ -212,6 +216,10 @@ pub(super) fn fastcgi_params(
             value.push_str(item);
         }
         params.insert("PHP_VALUE".into(), value);
+    }
+    if !php.php_admin_values.is_empty() {
+        let value = php.php_admin_values.iter().map(|(name, item)| format!("{name}={item}")).collect::<Vec<_>>().join("\n");
+        params.insert("PHP_ADMIN_VALUE".into(), value);
     }
     // Request headers cannot synthesize PHP_VALUE/PHP_ADMIN_VALUE because only HTTP_*
     // names are derived above. PHP_VALUE comes exclusively from validated operator config.

@@ -5,6 +5,25 @@ pub(super) async fn php_response(
     headers: HeaderMap,
     original_uri: Uri,
     script_path: String,
+    path_info: Option<String>,
+    query: Option<String>,
+    body: Body,
+    context: RequestContext,
+) -> Response {
+    let start = Instant::now();
+    let response = php_response_inner(    service, php, method, headers, original_uri, script_path, path_info, query, body, context).await;
+    php.metrics.record(response.status(), start.elapsed().as_micros().min(u64::MAX as u128) as u64);
+    response
+}
+
+async fn php_response_inner(
+    service: &CompiledService,
+    php: &CompiledPhp,
+    method: Method,
+    headers: HeaderMap,
+    original_uri: Uri,
+    script_path: String,
+    path_info: Option<String>,
     query: Option<String>,
     body: Body,
     context: RequestContext,
@@ -45,6 +64,7 @@ pub(super) async fn php_response(
         &headers,
         &original_uri,
         &script_path,
+        path_info.as_deref(),
         query.as_deref(),
         &context,
     ) {

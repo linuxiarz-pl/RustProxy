@@ -20,6 +20,7 @@ use http::{
 };
 use http_body::Body as HttpBody;
 use http_body_util::BodyExt;
+use bytes::Bytes;
 #[derive(Clone)]
 struct ResponseRulesApplied;
 #[derive(Clone)]
@@ -38,6 +39,7 @@ struct LocalHostResponse {
 struct OriginTiming(Duration);
 #[derive(Clone)]
 struct OriginBackend(String);
+
 use std::{
     sync::{
         atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering},

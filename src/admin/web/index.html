@@ -2891,7 +2891,7 @@
                         </section>
                     </div>
                 </section>
-                <footer class="page-footer"><span>RustProxy <b>0.29.0</b></span><span id="footer-status">API - /
+                <footer class="page-footer"><span>RustProxy <b>__RUSTPROXY_VERSION__</b></span><span id="footer-status">API - /
                         dropped: 0</span></footer>
             </div>
         </main>
@@ -3335,6 +3335,8 @@
                             id="web-service-php-extensions" maxlength="512" placeholder="php" /></label>
                     <label class="check"><input id="web-service-php-pass-authorization" type="checkbox" /><span
                             data-i18n="webServicePhpPassAuthorization">Forward Authorization header</span></label>
+                    <label class="check"><input id="web-service-php-path-info" type="checkbox" /><span
+                            data-i18n="webServicePhpPathInfo">Enable PHP PATH_INFO splitting</span></label>
                     <label><span data-i18n="webServicePhpConnectTimeout">Connect timeout (ms)</span><input
                             id="web-service-php-connect-timeout" min="50" max="60000" step="1" type="number" /></label>
                     <label><span data-i18n="webServicePhpRequestTimeout">Total FastCGI request timeout (ms)</span><input
@@ -3360,8 +3362,8 @@
                             spellcheck="false"
                             placeholder="memory_limit = 256M&#10;upload_max_filesize = 64M&#10;post_max_size = 64M"></textarea><small
                             class="fine" data-i18n="webServicePhpValuesHelp">One php.ini directive = value per line.
-                            RustProxy sends the validated set as PHP_VALUE; PHP_ADMIN_VALUE is never accepted
-                            here.</small></label>
+                            RustProxy sends the validated set as PHP_VALUE; Use the separate operator-only PHP_ADMIN_VALUE field for administrative overrides.</small></label>
+                    <label class="vh-wide"><span>PHP administrator INI overrides (PHP_ADMIN_VALUE)</span><textarea id="web-service-php-admin-values" maxlength="65536" rows="6" spellcheck="false" placeholder="open_basedir = /var/www/webmail/:/tmp/&#10;display_errors = Off"></textarea><small class="fine">Trusted operator settings only. Restrict PHP-FPM socket/network access; do not use shared PHP-FPM pools as a security boundary.</small></label>
                     <div class="vh-wide form-actions"><button class="outline" data-i18n="webServicePhpDocsButton"
                             id="web-service-php-help" type="button">FastCGI syntax and safety</button></div>
                     <p class="fine vh-wide" data-i18n="webServicePhpHelp">RustProxy speaks FastCGI directly to a
@@ -3635,7 +3637,7 @@ max_execution_time = 30</code></pre>
         <article class="card about-card">
             <div class="about-product">
                 <span aria-hidden="true" class="brand-mark">r<span>/</span>p</span>
-                <div><span class="small-label">RustProxy</span><strong>0.29.0</strong></div>
+                <div><span class="small-label">RustProxy</span><strong>__RUSTPROXY_VERSION__</strong></div>
             </div>
             <dl class="about-meta">
                 <div>
