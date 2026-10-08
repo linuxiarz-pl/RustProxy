@@ -1,3 +1,8 @@
+#[derive(Clone, Debug)]
+struct CertificateApiAccess {
+    grant: crate::db::CertificateApiGrant,
+}
+
 fn valid_certificate_api_token(value: &str) -> bool {
     (32..=128).contains(&value.len())
         && value

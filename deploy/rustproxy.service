@@ -29,6 +29,7 @@ ProtectSystem=strict
 LogsDirectory=rustproxy
 LogsDirectoryMode=0770
 ReadWritePaths=/var/lib/rustproxy /var/log/rustproxy
+ReadOnlyPaths=-/etc/letsencrypt -/etc/ssl
 ProtectHome=true
 ProtectKernelTunables=true
 ProtectKernelModules=true

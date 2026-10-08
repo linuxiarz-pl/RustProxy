@@ -1,9 +1,10 @@
 //! SQLite stores desired configuration, administrator state and bounded audit history.
 //! No database call is made from the public HTTP forwarding path.
 use crate::config::{Config, Envelope};
+mod certificate_api;
 mod history;
-pub use history::{ConfigurationHistoryDetail, ConfigurationRevision};
 use anyhow::{ensure, Context, Result};
+pub use history::{ConfigurationHistoryDetail, ConfigurationRevision};
 use serde::Serialize;
 use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous},
@@ -11,7 +12,7 @@ use sqlx::{
 };
 use std::{path::Path, time::Duration};
 
-pub const SCHEMA_VERSION: i64 = 8;
+pub const SCHEMA_VERSION: i64 = 9;
 pub const CERTIFICATE_API_CREDENTIAL_CAPACITY: i64 = 32;
 pub const AUDIT_CAPACITY: i64 = 10_000;
 
@@ -25,6 +26,22 @@ pub struct CertificateApiCredential {
     pub comment: String,
     pub created_at: i64,
     pub last_used_at: Option<i64>,
+    pub allow_deploy: bool,
+    pub certificate_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CertificateApiGrant {
+    pub allow_deploy: bool,
+    pub certificate_ids: Vec<String>,
+}
+
+impl CertificateApiGrant {
+    pub fn allows_certificate(&self, certificate_id: &str) -> bool {
+        self.certificate_ids
+            .iter()
+            .any(|value| value == "*" || value == certificate_id)
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -90,15 +107,22 @@ impl Store {
         sqlx::raw_sql(include_str!("../migrations/0005_certificate_api.sql"))
             .execute(&mut *tx)
             .await?;
-        sqlx::raw_sql(include_str!("../migrations/0006_certificate_api_credentials.sql"))
-            .execute(&mut *tx)
-            .await?;
+        sqlx::raw_sql(include_str!(
+            "../migrations/0006_certificate_api_credentials.sql"
+        ))
+        .execute(&mut *tx)
+        .await?;
         sqlx::raw_sql(include_str!("../migrations/0007_secret_store.sql"))
             .execute(&mut *tx)
             .await?;
         sqlx::raw_sql(include_str!("../migrations/0008_config_history.sql"))
             .execute(&mut *tx)
             .await?;
+        sqlx::raw_sql(include_str!(
+            "../migrations/0009_certificate_api_grants.sql"
+        ))
+        .execute(&mut *tx)
+        .await?;
         sqlx::query("INSERT OR IGNORE INTO configuration(id, revision, document) VALUES(1, 0, ?)")
             .bind(serde_json::to_string(initial)?)
             .execute(&mut *tx)
@@ -109,7 +133,7 @@ impl Store {
         .bind(crate::auth::now())
         .execute(&mut *tx)
         .await?;
-        sqlx::query("PRAGMA user_version = 8")
+        sqlx::query("PRAGMA user_version = 9")
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
@@ -311,149 +335,6 @@ impl Store {
         }
         tx.commit().await?;
         Ok(())
-    }
-
-    pub async fn certificate_api_credentials(&self) -> Result<Vec<CertificateApiCredential>> {
-        let rows = sqlx::query(
-            "SELECT key_id, comment, created_at, last_used_at FROM certificate_api_credentials ORDER BY key_id",
-        )
-        .fetch_all(&self.pool)
-        .await?;
-        rows.into_iter()
-            .map(|row| {
-                Ok(CertificateApiCredential {
-                    key_id: row.try_get("key_id")?,
-                    comment: row.try_get("comment")?,
-                    created_at: row.try_get("created_at")?,
-                    last_used_at: row.try_get("last_used_at")?,
-                })
-            })
-            .collect()
-    }
-
-    pub async fn upsert_certificate_api_credential(
-        &self,
-        key_id: &str,
-        token_hash: &str,
-        comment: &str,
-        actor: &str,
-    ) -> Result<CertificateApiCredential> {
-        ensure!(
-            (3..=64).contains(&key_id.len()) && crate::config::valid_id(key_id),
-            "invalid certificate API key id"
-        );
-        ensure!(
-            token_hash.len() == 64 && token_hash.bytes().all(|b| b.is_ascii_hexdigit()),
-            "invalid certificate API token hash"
-        );
-        ensure!(
-            comment.len() <= 256 && !comment.chars().any(char::is_control),
-            "invalid certificate API comment"
-        );
-        let now = crate::auth::now();
-        let mut tx = self.pool.begin().await?;
-        let exists: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM certificate_api_credentials WHERE key_id = ?",
-        )
-        .bind(key_id)
-        .fetch_one(&mut *tx)
-        .await?;
-        if exists == 0 {
-            let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM certificate_api_credentials")
-                .fetch_one(&mut *tx)
-                .await?;
-            ensure!(
-                count < CERTIFICATE_API_CREDENTIAL_CAPACITY,
-                "certificate API credential limit reached"
-            );
-        }
-        sqlx::query(
-            "INSERT INTO certificate_api_credentials(key_id, token_hash, comment, created_at, last_used_at) VALUES(?, ?, ?, ?, NULL) \
-             ON CONFLICT(key_id) DO UPDATE SET token_hash=excluded.token_hash, comment=excluded.comment, created_at=excluded.created_at, last_used_at=NULL",
-        )
-        .bind(key_id)
-        .bind(token_hash)
-        .bind(comment)
-        .bind(now)
-        .execute(&mut *tx)
-        .await?;
-        audit_tx(
-            &mut tx,
-            actor,
-            "certificate_api.rotate",
-            &format!("key_id={key_id}"),
-        )
-        .await?;
-        tx.commit().await?;
-        Ok(CertificateApiCredential {
-            key_id: key_id.to_owned(),
-            comment: comment.to_owned(),
-            created_at: now,
-            last_used_at: None,
-        })
-    }
-
-    pub async fn revoke_certificate_api_credential(&self, key_id: &str, actor: &str) -> Result<bool> {
-        ensure!(
-            (3..=64).contains(&key_id.len()) && crate::config::valid_id(key_id),
-            "invalid certificate API key id"
-        );
-        let mut tx = self.pool.begin().await?;
-        let result = sqlx::query("DELETE FROM certificate_api_credentials WHERE key_id = ?")
-            .bind(key_id)
-            .execute(&mut *tx)
-            .await?;
-        if result.rows_affected() > 0 {
-            audit_tx(
-                &mut tx,
-                actor,
-                "certificate_api.revoke",
-                &format!("key_id={key_id}"),
-            )
-            .await?;
-        }
-        tx.commit().await?;
-        Ok(result.rows_affected() > 0)
-    }
-
-    pub async fn revoke_all_certificate_api_credentials(&self, actor: &str) -> Result<u64> {
-        let mut tx = self.pool.begin().await?;
-        let result = sqlx::query("DELETE FROM certificate_api_credentials")
-            .execute(&mut *tx)
-            .await?;
-        if result.rows_affected() > 0 {
-            audit_tx(
-                &mut tx,
-                actor,
-                "certificate_api.revoke_all",
-                &format!("count={}", result.rows_affected()),
-            )
-            .await?;
-        }
-        tx.commit().await?;
-        Ok(result.rows_affected())
-    }
-
-    pub async fn verify_certificate_api_credential(&self, key_id: &str, token_hash: &str) -> Result<bool> {
-        let row = sqlx::query(
-            "SELECT token_hash FROM certificate_api_credentials WHERE key_id = ?",
-        )
-        .bind(key_id)
-        .fetch_optional(&self.pool)
-        .await?;
-        let Some(row) = row else { return Ok(false); };
-        let expected: String = row.try_get("token_hash")?;
-        if !crate::auth::equal_secret(token_hash, &expected) {
-            return Ok(false);
-        }
-        sqlx::query(
-            "UPDATE certificate_api_credentials SET last_used_at = ? WHERE key_id = ?",
-        )
-        .bind(crate::auth::now())
-        .bind(key_id)
-        .execute(&self.pool)
-        .await?;
-        Ok(true)
     }
 
     pub async fn recent_audit(&self) -> Result<Vec<AuditEntry>> {
