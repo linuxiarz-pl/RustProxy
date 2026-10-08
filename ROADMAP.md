@@ -1,5 +1,15 @@
 # RustProxy roadmap
 
+## 0.29.3 - HTTP/2 and HTTP/3 internal fallback stabilization
+
+Current direction: 0.29.2 -> 0.29.3
+
+- [x] Allow empty GET/HEAD bodies with unknown length hints to enter the internal error fallback path.
+- [x] Preserve the final internal fallback response, including the fallback backend's HTML on HTTP 404.
+- [x] Add Rust regression tests for fallback dispatch, request-body safety and error-page precedence.
+- [ ] Run Rust unit tests, build and end-to-end HTTP/2/HTTP/3 fallback acceptance on a compiler-equipped machine.
+- [x] Preserve SQLite schema 9 and Cold Cache format 3 without configuration migrations.
+
 ## 0.29.2 - PHP-FPM operator controls and observability
 
 - [x] Add bounded, operator-only PHP_ADMIN_VALUE INI overrides per Web Service.
