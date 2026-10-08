@@ -2212,7 +2212,7 @@
         "locationRedirectAction": "Redirect to URL",
         "locationRedirectShort": "redirect",
         "locationRedirectStatus": "Redirect status",
-        "locationRedirectTarget": "Target URL template",
+        "locationRedirectTarget": "Target URL",
         "locationRedirectPattern": "Optional rewrite regex for captures",
         "locationRedirectQuery": "Preserve request query string",
         "locationRedirectHelp": "Target must be an absolute http/https URL. Optional rewrite regex supports $1/${name} replacements in the path/query portion, for example ^/(.*)$ → https://storage.example/o/$1.",

@@ -2212,7 +2212,7 @@
         "locationRedirectAction": "Przekieruj na URL",
         "locationRedirectShort": "redirect",
         "locationRedirectStatus": "Kod przekierowania",
-        "locationRedirectTarget": "Szablon docelowego URL",
+        "locationRedirectTarget": "Adres docelowego / URL",
         "locationRedirectPattern": "Opcjonalny regex rewrite dla capture",
         "locationRedirectQuery": "Zachowaj query string żądania",
         "locationRedirectHelp": "Cel musi być pełnym URL http/https. Opcjonalny regex rewrite obsługuje $1/${name} w ścieżce/query, np. ^/(.*)$ → https://storage.example/o/$1.",
