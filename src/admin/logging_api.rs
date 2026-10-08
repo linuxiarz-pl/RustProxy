@@ -70,6 +70,10 @@ async fn update_section(
             config.prometheus =
                 serde_json::from_value(value).map_err(|e| invalid_section(&section, e))?
         }
+        "geoip" => {
+            config.geoip_updates =
+                serde_json::from_value(value).map_err(|e| invalid_section(&section, e))?
+        }
         "administration" => {
             config.administration =
                 serde_json::from_value(value).map_err(|e| invalid_section(&section, e))?
@@ -375,7 +379,7 @@ async fn traffic_status(
             "capture_user_agent": snapshot.envelope.config.logging.capture_user_agent,
             "capture_country": snapshot.envelope.config.logging.capture_country
         },
-        "geoip": state.geoip.view(),
+        "geoip": state.geoip.load().view(),
         "analytics": state.traffic.view(Some(scope)),
         "vhosts": vhosts
     })))

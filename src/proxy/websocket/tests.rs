@@ -201,6 +201,29 @@ mod tests {
     }
 
     #[test]
+    fn strict_upstream_101_body_framing_matrix() {
+        let expected = validate(&request()).unwrap();
+        let base = || {
+            let mut headers = HeaderMap::new();
+            headers.insert("connection", "Upgrade".parse().unwrap());
+            headers.insert("upgrade", "websocket".parse().unwrap());
+            headers.insert("sec-websocket-accept", expected.accept.parse().unwrap());
+            headers
+        };
+
+        assert!(validate_response(&base(), &expected, false).is_ok());
+        let mut content_length_zero = base();
+        content_length_zero.insert("content-length", "0".parse().unwrap());
+        assert!(validate_response(&content_length_zero, &expected, false).is_ok());
+        let mut content_length_body = base();
+        content_length_body.insert("content-length", "1".parse().unwrap());
+        assert!(validate_response(&content_length_body, &expected, false).is_err());
+        let mut transfer_encoding = base();
+        transfer_encoding.insert("transfer-encoding", "chunked".parse().unwrap());
+        assert!(validate_response(&transfer_encoding, &expected, false).is_err());
+    }
+
+    #[test]
     fn normal_tcp_close_is_not_a_websocket_proxy_error() {
         for kind in [
             io::ErrorKind::UnexpectedEof,

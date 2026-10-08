@@ -127,6 +127,25 @@ mod dashboard_tests {
         );
     }
     #[test]
+    fn via_header_is_configurable_and_preserves_upstream_chain() {
+        let settings = Settings::default();
+        let mut headers = HeaderMap::new();
+        headers.append("via", HeaderValue::from_static("1.1 upstream"));
+        settings.annotate(&mut headers, "HIT", 1, 20);
+        let values: Vec<_> = headers
+            .get_all("via")
+            .iter()
+            .map(|value| value.to_str().unwrap())
+            .collect();
+        assert_eq!(values, vec!["1.1 upstream", "RustProxy"]);
+
+        let disabled = Settings { via_header: None, ..Settings::default() };
+        let mut headers = HeaderMap::new();
+        disabled.annotate(&mut headers, "MISS", 0, 0);
+        assert!(!headers.contains_key("via"));
+    }
+
+    #[test]
     fn disabled_cache_strips_diagnostics_without_exposing_bypass_headers() {
         let settings = Settings {
             enabled: false,

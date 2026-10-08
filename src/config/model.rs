@@ -33,6 +33,8 @@ pub struct Config {
     #[serde(default)]
     pub prometheus: crate::prometheus::Settings,
     #[serde(default)]
+    pub geoip_updates: crate::geoip::UpdateSettings,
+    #[serde(default)]
     pub listeners: crate::settings::Listeners,
     /// Legacy/default HTTP/2 lifecycle limits for listeners that do not yet
     /// persist an explicit `binding.http2_settings` object.

@@ -360,6 +360,11 @@ pub async fn restore(archive: &Path, data_dir: &Path, password: &str) -> Result<
     );
     let parent = parent_or_dot(data_dir);
     ensure!(parent.is_dir(), "restore parent directory does not exist");
+    let restore_owner = if data_dir.exists() {
+        Some(tree_owner(data_dir)?)
+    } else {
+        None
+    };
     let old_lock = if data_dir.exists() {
         crate::auth::prepare_directory(data_dir)?;
         Some(crate::auth::lock_directory(data_dir).context("stop RustProxy before restore")?)
@@ -393,6 +398,9 @@ pub async fn restore(archive: &Path, data_dir: &Path, password: &str) -> Result<
         let _ = fs::remove_file(PathBuf::from(name));
     }
     let stage_lock = crate::auth::lock_directory(&stage)?;
+    if let Some(owner) = restore_owner {
+        set_tree_owner(&stage, owner)?;
+    }
     let previous = temp.0.join("previous-data");
     if data_dir.exists() {
         fs::rename(data_dir, &previous).context("could not move current data directory aside")?;

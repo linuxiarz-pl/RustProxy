@@ -202,7 +202,7 @@ async fn empty_index_can_go_directly_to_directory_listing() {
     let body = std::str::from_utf8(&body).unwrap();
     assert!(body.contains("file.txt"));
     assert!(body.contains("DIRECTORY LISTING"));
-    assert!(body.contains("RustProxy <b>0.27.3</b>"));
+    assert!(body.contains("RustProxy <b>0.28.0</b>"));
 }
 
 #[tokio::test]

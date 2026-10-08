@@ -247,13 +247,13 @@ h3 {
 .shell {
     display: grid;
     grid-template-columns: 218px minmax(0, 1fr);
-    min-height: 100vh
+    min-height: calc(100vh / var(--ui-scale, 1))
 }
 
 .sidebar {
     position: sticky;
     top: 0;
-    height: 100vh;
+    height: calc(100vh / var(--ui-scale, 1));
     background: var(--sidebar-bg);
     border-right: 1px solid var(--line);
     padding: 34px 22px;
@@ -9645,5 +9645,71 @@ html[data-chart-style] :is(#workspace, dialog) svg polyline {
     .acl-policy-switch,
     .acl-policy-step-head>button {
         width: 100%
+    }
+}
+.listener-active-summary {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: var(--panel2);
+    display: grid;
+    gap: 8px
+}
+
+.listener-active-title {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .45px
+}
+
+.listener-active-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px
+}
+
+.listener-active-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    background: var(--panel)
+}
+
+.listener-active-protocol {
+    font: 600 10px var(--mono);
+    color: var(--accent)
+}
+
+.listener-active-address {
+    overflow-wrap: anywhere
+}
+
+.listener-active-feature {
+    padding: 2px 5px;
+    border: 1px solid var(--line);
+    font: 600 9px var(--mono);
+    color: var(--muted)
+}
+
+.cache-via-setting {
+    display: grid;
+    grid-template-columns: minmax(180px, .8fr) minmax(220px, 1.2fr);
+    gap: 8px 14px;
+    align-items: end;
+    margin-top: 10px
+}
+
+.location-header-editor .vh-header-rule-head > button {
+    margin-left: auto;
+    flex: 0 0 auto
+}
+
+@media(max-width:650px) {
+    .cache-via-setting {
+        grid-template-columns: 1fr
     }
 }

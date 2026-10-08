@@ -342,6 +342,7 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/api/traffic", get(traffic_status))
         .route("/api/cache", get(cache_status))
         .route("/api/transform", get(transform_status))
+        .route("/api/geoip/update", post(geoip_update))
         .route("/api/cache/purge", post(cache_purge))
         .route(
             "/api/cache/invalidate",

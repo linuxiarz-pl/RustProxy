@@ -409,6 +409,7 @@ pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
             "/docs/V0.25.1_AUDIT.md"
         )),
     ),
+    reader_doc!("docs/V0.28.0_IMPLEMENTATION.md", "technical"),
     reader_doc!("docs/V0.27.3_IMPLEMENTATION.md", "technical"),
     reader_doc!("docs/V0.27.2_IMPLEMENTATION.md", "technical"),
     reader_doc!("docs/V0.27.1_IMPLEMENTATION.md", "historical"),

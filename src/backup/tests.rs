@@ -33,6 +33,7 @@ mod tests {
     fn backup_excludes_rebuildable_managed_python_runtime() {
         assert!(excluded_directory("acme-python"));
         assert!(excluded_directory("acme_python"));
+        assert!(excluded_file(".geoip-update.lock"));
         assert!(!excluded_directory("certs"));
     }
 
@@ -82,6 +83,30 @@ mod tests {
             PathBuf::from("../../archive/rustproxy/fullchain1.pem")
         );
         assert_eq!(fs::read(restored_link).unwrap(), b"certificate-v1");
+    }
+
+
+    #[cfg(unix)]
+    #[test]
+    fn restore_owner_is_applied_recursively() {
+        use std::os::unix::fs::MetadataExt;
+
+        if unsafe { libc::geteuid() } != 0 {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let stage = dir.path().join("stage");
+        fs::create_dir(&stage).unwrap();
+        fs::write(stage.join("config.sqlite3"), b"test").unwrap();
+        let owner = TreeOwner {
+            uid: 12_345,
+            gid: 12_346,
+        };
+        set_tree_owner(&stage, owner).unwrap();
+        let root = fs::symlink_metadata(&stage).unwrap();
+        let file = fs::symlink_metadata(stage.join("config.sqlite3")).unwrap();
+        assert_eq!((root.uid(), root.gid()), (owner.uid, owner.gid));
+        assert_eq!((file.uid(), file.gid()), (owner.uid, owner.gid));
     }
 
     #[test]

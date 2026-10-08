@@ -1,4 +1,11 @@
 impl App {
+    pub fn start_geoip_updates(self: &Arc<Self>) {
+        self.tunnels.spawn(crate::geoip::update_poll_loop(
+            Arc::downgrade(self),
+            self.shutdown.clone(),
+        ));
+    }
+
     pub fn start_update_check(self: &Arc<Self>, config: crate::update_check::Config) {
         self.software_update.configure(&config);
         self.tunnels.spawn(crate::update_check::poll_loop(

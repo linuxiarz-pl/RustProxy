@@ -41,6 +41,7 @@ pub fn compile_with_active(
         }
     }
     config.prometheus.validate()?;
+    config.geoip_updates.validate()?;
     config.cache.validate()?;
     config.transform.validate()?;
     config.pages.validate()?;

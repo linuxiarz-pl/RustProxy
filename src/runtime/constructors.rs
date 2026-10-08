@@ -163,7 +163,7 @@ impl App {
             active_streams,
             stream_metrics,
             cache,
-            geoip,
+            geoip: ArcSwap::from(geoip),
             rate_limiter: Arc::new(crate::rate_limit::Limiter::new()),
             acme: crate::acme::Manager::new(),
             diagnostics,

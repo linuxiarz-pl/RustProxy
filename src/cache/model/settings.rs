@@ -173,6 +173,9 @@ pub struct Settings {
     pub expose_hits: bool,
     pub expose_cache_status: bool,
     pub expose_resident_age: bool,
+    /// Optional response Via field value added by RustProxy cache handling.
+    /// `None` disables the header; the default is `Via: RustProxy`.
+    pub via_header: Option<String>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -240,6 +243,7 @@ impl Default for Settings {
             expose_hits: false,
             expose_cache_status: false,
             expose_resident_age: false,
+            via_header: Some("RustProxy".into()),
         }
     }
 }

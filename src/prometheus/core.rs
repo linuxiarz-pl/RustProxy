@@ -70,7 +70,7 @@ fn render_core(app: &App, snapshot: &crate::config::Snapshot, out: &mut String, 
         config.acl_profiles.len(),
     );
     if settings.include_system {
-        let geo = app.geoip.view();
+        let geo = app.geoip.load().view();
         f.add(
             "rust_proxy_geoip_loaded",
             "gauge",

@@ -396,6 +396,7 @@
             ("/api/acme/issue", "POST"),
             ("/api/acme/renew", "POST"),
             ("/api/docker/refresh", "POST"),
+            ("/api/geoip/update", "POST"),
             ("/api/cache/purge", "POST"),
             ("/api/cache/invalidate", "POST"),
             ("/api/cache/bans", "GET"),

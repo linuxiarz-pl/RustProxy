@@ -96,7 +96,7 @@ snapshot publication finish before a successful response. Disconnecting the call
 after the detached writer starts does not cancel an accepted write.
 The document limit is 256 KiB, with an additional 1024-byte request-envelope allowance.
 For ordinary Settings saves prefer `PUT /api/config/{section}`. Supported sections are
-`listeners`, `response`, `cache`, `logging`, `forwarding`, `headers`, `prometheus`,
+`listeners`, `response`, `cache`, `logging`, `forwarding`, `headers`, `prometheus`, `geoip`,
 `administration`, `tls`, `vhosts`, `web-services`, `redirects`, `not_found_hosts`, `streams`, `acl-profiles` and `host-policies`.
 Each section write still uses revision CAS, full validation and atomic persistence.
 Only a change to the derived cache-compatibility identity purges hot/cold cache;
@@ -105,7 +105,7 @@ unrelated section saves do not.
 ## Configuration fields
 
 The canonical document uses `vhosts`, `web_services`, `redirects`, `listeners`, `administration`, `tls`, `logging`,
-`prometheus`, `cache`, `compression`, `server_header`, `headers`, `host_policies` and other defaulted
+`prometheus`, `geoip_updates`, `cache`, `compression`, `server_header`, `headers`, `host_policies` and other defaulted
 settings. Unknown fields are rejected. `backends`/`routes` at the top level are
 input-only legacy migration fields, omitted from saved canonical documents.
 

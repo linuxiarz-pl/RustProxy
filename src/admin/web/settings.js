@@ -142,6 +142,29 @@ curl --fail --show-error --request POST \
     finally { certificateApiLoading = false; }
   }
   const defaults = { enabled: false, listen: "127.0.0.1:9191", path: "/metrics", allowed_cidrs: ["127.0.0.0/8", "::1/128"], bearer_token_env: null, allow_trusted_network_without_token: false, include_system: true, include_vhosts: true, include_traffic: true, include_backends: true, include_docker_vhosts: true, include_cache_domains: true, include_streams: true, include_logging: true };
+  const geoipDefaults = {
+    enabled: true, format: "csv_pair",
+    ipv4_url: "https://github.com/sapics/ip-location-db/releases/download/latest/user-country-ipv4.csv",
+    ipv6_url: "https://github.com/sapics/ip-location-db/releases/download/latest/user-country-ipv6.csv",
+    mmdb_url: "https://github.com/sapics/ip-location-db/releases/download/latest/user-country.mmdb", ipv4_checksum_url: null, ipv6_checksum_url: null, mmdb_checksum_url: null,
+    max_bytes: 268435456, interval_seconds: 86400
+  };
+  const legacyGeoipRelease = "https://github.com/sapics/ip-location-db/releases/download/latest/";
+  const legacyGeoipChecksum = "https://github.com/sapics/ip-location-db/releases/download/checksum/";
+  function normalizedGeoip(raw = {}) {
+    const geoip = { ...geoipDefaults, ...raw };
+    if (!raw.ipv4_url && raw.release_url && raw.release_url !== legacyGeoipRelease) geoip.ipv4_url = `${raw.release_url.replace(/\/?$/, "/")}user-country-ipv4.csv`;
+    if (!raw.ipv6_url && raw.release_url && raw.release_url !== legacyGeoipRelease) geoip.ipv6_url = `${raw.release_url.replace(/\/?$/, "/")}user-country-ipv6.csv`;
+    if (!raw.ipv4_checksum_url && raw.checksum_url && raw.checksum_url !== legacyGeoipChecksum) geoip.ipv4_checksum_url = `${raw.checksum_url.replace(/\/?$/, "/")}user-country-ipv4.csv.sha256`;
+    if (!raw.ipv6_checksum_url && raw.checksum_url && raw.checksum_url !== legacyGeoipChecksum) geoip.ipv6_checksum_url = `${raw.checksum_url.replace(/\/?$/, "/")}user-country-ipv6.csv.sha256`;
+    return geoip;
+  }
+  function syncGeoipFormat() {
+    const mmdb = $("geoip-format").value === "mmdb";
+    $("geoip-csv-fields").hidden = mmdb; $("geoip-mmdb-fields").hidden = !mmdb;
+    $("geoip-ipv4-url").required = !mmdb; $("geoip-ipv6-url").required = !mmdb;
+    $("geoip-mmdb-url").required = mmdb && $("geoip-enabled").checked;
+  }
   function example() {
     const addr = $("prom-listen").value.trim(), path = $("prom-path").value.trim(), env = $("prom-token-env").value.trim();
     $("prom-scrape-example").textContent = `scrape_configs:\n  - job_name: rustproxy\n    metrics_path: ${JSON.stringify(path)}\n    static_configs:\n      - targets: [${JSON.stringify(addr)}]${env ? "\n    authorization:\n      credentials_file: /etc/prometheus/rustproxy.token" : ""}`;
@@ -155,6 +178,22 @@ curl --fail --show-error --request POST \
     }
     const status = latestStatus?.prometheus;
     $("prom-status").textContent = status?.restart_required ? t("restartPending") : status?.active?.enabled ? `${t("prometheusActive")}: ${status.active.listen}${p.path}` : t("prometheusDisabled"); example();
+
+    const geoip = normalizedGeoip(envelope.config.geoip_updates || {});
+    if (!settingsDirty.has("geoip-form")) {
+      $("geoip-enabled").checked = geoip.enabled !== false; $("geoip-format").value = geoip.format || "csv_pair";
+      $("geoip-ipv4-url").value = geoip.ipv4_url || ""; $("geoip-ipv6-url").value = geoip.ipv6_url || "";
+      $("geoip-mmdb-url").value = geoip.mmdb_url || "";
+      $("geoip-ipv4-checksum-url").value = geoip.ipv4_checksum_url || ""; $("geoip-ipv6-checksum-url").value = geoip.ipv6_checksum_url || "";
+      $("geoip-mmdb-checksum-url").value = geoip.mmdb_checksum_url || "";
+      $("geoip-max-mib").value = Number(geoip.max_bytes || geoipDefaults.max_bytes) / 1048576;
+      $("geoip-interval-hours").value = Number(geoip.interval_seconds || geoipDefaults.interval_seconds) / 3600;
+      syncGeoipFormat();
+    }
+    const geoStatus = latestStatus?.geoip;
+    $("geoip-status").textContent = geoStatus?.loaded
+      ? geoStatus.format === "mmdb" ? `${t("geoipStatusLoaded")}: ${geoStatus.source}` : `${t("geoipStatusLoaded")}: IPv4 ${fmt(geoStatus.ipv4_ranges)} · IPv6 ${fmt(geoStatus.ipv6_ranges)}`
+      : geoip.enabled ? t("geoipStatusMissing") : t("geoipStatusDisabled");
 
     const admin = envelope.config.administration || {}, adminStatus = latestStatus?.administration;
     if (!settingsDirty.has("administration-form")) {
@@ -186,6 +225,30 @@ curl --fail --show-error --request POST \
     $("tls-policy-available").textContent = available.length ? `${t("tlsAvailableCiphers")}: ${available.join(", ")}` : "";
     renderCertificateApi(); loadCertificateApi();
   }
+  $("geoip-format").addEventListener("change", syncGeoipFormat); $("geoip-enabled").addEventListener("change", syncGeoipFormat);
+  bindSettingsForm("geoip-form", next => {
+    next.geoip_updates = {
+      enabled: $("geoip-enabled").checked, format: $("geoip-format").value,
+      ipv4_url: $("geoip-ipv4-url").value.trim(), ipv6_url: $("geoip-ipv6-url").value.trim(), mmdb_url: $("geoip-mmdb-url").value.trim(),
+      ipv4_checksum_url: $("geoip-ipv4-checksum-url").value.trim() || null,
+      ipv6_checksum_url: $("geoip-ipv6-checksum-url").value.trim() || null,
+      mmdb_checksum_url: $("geoip-mmdb-checksum-url").value.trim() || null,
+      max_bytes: Math.round(Number($("geoip-max-mib").value) * 1048576),
+      interval_seconds: Math.round(Number($("geoip-interval-hours").value) * 3600)
+    };
+  }, "geoip", next => next.geoip_updates);
+  $("geoip-update-now").addEventListener("click", async () => {
+    if (settingsDirty.has("geoip-form")) { toast(t("geoipUpdateSaveFirst"), true); return; }
+    const button = $("geoip-update-now"); button.disabled = true;
+    $("geoip-status").textContent = t("geoipUpdateWorking");
+    try {
+      const result = await api("/api/geoip/update", { method: "POST" });
+      if (result.database) latestStatus = { ...(latestStatus || {}), geoip: result.database };
+      render();
+      toast(t(result.outcome === "updated" ? "geoipUpdateUpdated" : result.outcome === "busy" ? "geoipUpdateBusy" : "geoipUpdateCurrent"));
+    } catch (error) { toast(error.message, true); render(); }
+    finally { button.disabled = false; }
+  });
   bindSettingsForm("prometheus-form", next => {
     next.prometheus = {
       enabled: $("prom-enabled").checked, listen: $("prom-listen").value.trim(), path: $("prom-path").value.trim(), allowed_cidrs: $("prom-cidrs").value.split(/[\n,]/).map(v => v.trim()).filter(Boolean), bearer_token_env: $("prom-token-env").value.trim() || null, allow_trusted_network_without_token: $("prom-trusted-no-token").checked,

@@ -204,7 +204,7 @@ pub async fn poll_loop(status: Arc<SharedStatus>, config: Config, shutdown: Canc
     loop {
         match check_once(&config).await {
             Ok(version) => status.record_success(version),
-            Err(error) => tracing::error!(
+            Err(error) => tracing::warn!(
                 error = %format!("{error:#}"),
                 version_url = %config.version_url,
                 "update check failed; retrying on the next interval"
@@ -299,7 +299,7 @@ async fn fetch(url: &str) -> Result<String> {
     unreachable!("redirect loop always returns or fails at the configured limit")
 }
 
-fn load_root_store() -> RootCertStore {
+pub(crate) fn load_root_store() -> RootCertStore {
     let mut roots = RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
 
@@ -332,7 +332,7 @@ fn add_system_ca_bundle(roots: &mut RootCertStore, path: &Path) {
     }
 }
 
-fn redirect_target(base: &Url, location: &str) -> Result<Url> {
+pub(crate) fn redirect_target(base: &Url, location: &str) -> Result<Url> {
     let target = base
         .join(location)
         .context("invalid update version redirect URL")?;

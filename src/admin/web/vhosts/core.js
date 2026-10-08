@@ -97,7 +97,7 @@
       target.value = JSON.stringify(result, null, 2); target.setCustomValidity(""); onChange();
     };
     for (const direction of ["request", "response"]) {
-      const block = el("section", undefined, "vh-wide location-header-direction"); block.dataset.headerDirection = direction;
+      const block = el("section", undefined, "vh-wide location-header-direction location-header-editor"); block.dataset.headerDirection = direction;
       const heading = el("div", undefined, "location-header-direction-head");
       heading.append(text("h3", direction === "response" ? "locationResponseHeaders" : "locationProxyHeaders"), text("p", "headerRuleHelp", "fine"));
       block.append(heading);

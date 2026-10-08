@@ -320,7 +320,18 @@ pub async fn runtime_setup_once(state: Weak<App>) {
     let Some(state) = state.upgrade() else {
         return;
     };
-    let _ = ensure_runtime(&state).await;
+    let setup_ok = ensure_runtime(&state).await.is_ok();
+    let runtime = state.acme.runtime_view();
+    tracing::info!(
+        status = runtime.status,
+        mode = runtime.mode,
+        python = runtime.python,
+        pip = runtime.pip,
+        certbot = runtime.certbot,
+        managed_env = runtime.managed_directory.as_deref().unwrap_or("-"),
+        setup_ok,
+        "ACME runtime check complete"
+    );
 }
 
 struct ProcessGroup(Option<u32>);

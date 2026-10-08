@@ -1,5 +1,6 @@
 fn excluded_file(name: &str) -> bool {
     name == "process.lock"
+        || name == ".geoip-update.lock"
         || name == "config.sqlite3"
         || name == "config.sqlite3-wal"
         || name == "config.sqlite3-shm"

@@ -1,3 +1,34 @@
+async fn geoip_update(
+    State(state): State<Arc<App>>,
+    Extension(session): Extension<Session>,
+) -> Result<Json<crate::geoip::UpdateResult>, ApiError> {
+    let result = crate::geoip::update_now(&state).await.map_err(|error| {
+        tracing::warn!(error = %format!("{error:#}"), "manual GeoIP update failed");
+        ApiError(
+            StatusCode::BAD_GATEWAY,
+            format!("GeoIP update failed: {error:#}"),
+        )
+    })?;
+    state
+        .store
+        .audit(
+            &session.username,
+            "geoip.update",
+            &format!(
+                "outcome={}; files={}",
+                result.outcome,
+                if result.updated_files.is_empty() {
+                    "none".to_string()
+                } else {
+                    result.updated_files.join(",")
+                }
+            ),
+        )
+        .await
+        .map_err(auth::internal)?;
+    Ok(Json(result))
+}
+
 async fn transform_status(State(state): State<Arc<App>>) -> Json<Value> {
     let snapshot = state.config.load_full();
     let global = &snapshot.envelope.config.transform;

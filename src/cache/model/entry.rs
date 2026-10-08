@@ -126,6 +126,15 @@ impl Settings {
             (1..=64).contains(&self.proactive_refresh_max_inflight),
             "cache.proactive_refresh_max_inflight must be 1..64"
         );
+        if let Some(value) = &self.via_header {
+            ensure!(
+                !value.is_empty()
+                    && value.len() <= 256
+                    && value.bytes().all(|byte| byte >= 0x20 && byte != 0x7f)
+                    && value.parse::<HeaderValue>().is_ok(),
+                "cache.via_header must be a valid 1..256 byte HTTP header value"
+            );
+        }
         Ok(())
     }
     pub fn active_for(&self, route: Option<bool>) -> bool {
@@ -172,6 +181,12 @@ impl Settings {
         // Keep counters internally, but never expose cache diagnostics for that response.
         if !self.enabled {
             return;
+        }
+        if let Some(value) = &self.via_header {
+            headers.append(
+                http::header::VIA,
+                value.parse::<HeaderValue>().expect("validated cache Via header"),
+            );
         }
         if self.expose_status {
             headers.insert("x-cache", HeaderValue::from_static(outcome));
