@@ -146,6 +146,11 @@ async fn forward(
     {
         return response;
     }
+    if let Some(response) = frontend.and_then(|frontend| {
+        canonical_host_redirect(frontend, &host, tls, local.0.port(), request.uri())
+    }) {
+        return response;
+    }
     if !tls {
         if let Some(response) =
             frontend.and_then(|frontend| force_ssl_redirect(frontend, &host, request.uri()))
@@ -378,6 +383,9 @@ async fn forward(
         transform_settings,
         scope,
         ignore_static_cookie,
+        force_cache,
+        force_vary_cookie,
+        force_vary_authorization,
         only_cached,
         public_suffix,
         origin_suffix,

@@ -118,7 +118,10 @@ let origin_plan = if cache_ticket.is_some()
         response.headers(),
         cache_settings,
         upstream_started.elapsed(),
-    )
+    ).map(|plan| {
+        let plan = if force_vary_cookie { plan.with_vary("cookie") } else { plan };
+        if force_vary_authorization { plan.with_vary("authorization") } else { plan }
+    })
 } else {
     None
 };

@@ -1,5 +1,18 @@
 # RustProxy roadmap
 
+## 0.29.0 - Redirect, health-host, forced-cache and rotated-log controls
+
+Current direction: 0.28.2 -> 0.29.0
+
+- [x] Add one-checkbox canonical www/non-www redirects per vhost.
+- [x] Add first-class Custom location redirects with capture-based rewrite targets and query preservation.
+- [x] Default HTTP health-check Host to the first exact vhost hostname while keeping the manual field as an override.
+- [x] Add explicit per-vhost forced-cache targets with response privacy protections retained.
+- [x] Read bounded logrotate gzip rotations in Stored Logs.
+- [x] Verify local/static HTML pages can intentionally return statuses such as 503.
+- [x] Preserve valid nested URL query parameters while retaining ambiguous-backslash rejection.
+- [x] Keep SQLite schema 9 and Cold Cache format 3 unchanged.
+
 ## 0.28.2 - External certificate hardening and least-privilege reload API
 
 Current direction: 0.28.1 -> 0.28.2

@@ -16,6 +16,8 @@ fn compile_routing(
     let mut pools = Vec::new();
     let mut vhost_metrics = std::collections::BTreeMap::new();
     for host in &mut config.vhosts {
+        let routing_hosts = host.routing_hosts()?;
+        let www_redirect = host.www_redirect_pair()?;
         let host_bindings = host.frontend.resolved(&config.listeners)?;
         let tls_ports: HashSet<u16> = host_bindings
             .iter()
@@ -76,7 +78,7 @@ fn compile_routing(
             "prefixed affinity cookies require TLS on every resolved frontend"
         );
         // Disabled vhosts also reserve their name, preventing fallback exposure.
-        for name in &host.frontend.hosts {
+        for name in &routing_hosts {
             let claimed = claimed_hosts.entry(name.clone()).or_default();
             for a in claimed.iter() {
                 for b in &host_bindings {
@@ -107,9 +109,22 @@ fn compile_routing(
         let pool = if compiled_members.is_empty() {
             None
         } else {
+            let mut pool_settings = host.load_balancing.clone();
+            // Blank health-check Host means the first exact DNS name of the vhost.
+            // This is important when the backend URL is an IP shared by several vhosts.
+            if pool_settings.health_check.host.is_none()
+                && pool_settings.health_check.mode == crate::balance::HealthMode::Http
+            {
+                pool_settings.health_check.host = host
+                    .frontend
+                    .hosts
+                    .iter()
+                    .find(|name| !name.starts_with("*.") && name.parse::<std::net::IpAddr>().is_err())
+                    .cloned();
+            }
             let mut pool = crate::balance::Pool::new(
                 host.id.clone(),
-                host.load_balancing.clone(),
+                pool_settings,
                 &host.backends,
                 compiled_members,
             )?;
@@ -159,6 +174,7 @@ fn compile_routing(
             websocket_rfc8441: host.websocket_rfc8441,
             websocket_rfc9220: host.websocket_rfc9220,
             force_ssl: host.force_ssl,
+            www_redirect,
             forward_client_ip: host.forward_client_ip,
             https_redirect_port,
             http2_enabled: host.http2_enabled,
@@ -192,6 +208,7 @@ fn compile_routing(
             security: host.security_headers.compile()?,
             compression: host.compression.clone(),
             cache: host.cache.resolve(&config.cache)?,
+            force_cache: host.cache.unsafe_force.clone(),
             transform: host.transform.resolve(&config.transform)?,
             pages: host.pages.clone(),
             proxy_timeouts: host.proxy_timeouts.clone(),
@@ -229,6 +246,7 @@ fn compile_routing(
                 path_regex: None,
                 rewrite: crate::vhost::PathRewrite::default(),
                 response: None,
+                redirect: None,
                 source: fallback_source,
                 backend: fallback_backend,
                 acl_profile_id: None,
@@ -240,7 +258,7 @@ fn compile_routing(
                 headers: crate::headers::CompiledHeaders::default(),
                 unavailable: host.transient_unavailable,
             };
-            for name in &host.frontend.hosts {
+            for name in &routing_hosts {
                 fallbacks
                     .entry(name.clone())
                     .or_default()
@@ -293,6 +311,7 @@ fn compile_routing(
             );
             validate_route_rewrite(route, path_regex.as_ref())?;
             validate_location_response(route.response.as_ref())?;
+            let compiled_redirect = validate_location_redirect(route.redirect.as_ref())?;
             let (route_profile_acl, route_profile_country_access) =
                 match route.acl_profile_id.as_deref() {
                     Some(id) => acl_profiles.get(id).cloned().ok_or_else(|| {
@@ -317,8 +336,8 @@ fn compile_routing(
                 }
             }
             if host.enabled && route.enabled {
-                let (source, route_pool, backend) = if route.response.is_some() {
-                    // Local return is handled before source dispatch and needs no origin.
+                let (source, route_pool, backend) = if route.response.is_some() || route.redirect.is_some() {
+                    // Local return/redirect is handled before source dispatch and needs no origin.
                     (CompiledSource::ReverseProxy, None, None)
                 } else {
                     match &route.source {
@@ -364,6 +383,7 @@ fn compile_routing(
                     path_regex,
                     rewrite: route.rewrite.clone(),
                     response: route.response.clone(),
+                    redirect: compiled_redirect,
                     source,
                     backend,
                     acl_profile_id: route.acl_profile_id.clone(),
@@ -375,7 +395,7 @@ fn compile_routing(
                     headers,
                     unavailable: false,
                 };
-                for name in &host.frontend.hosts {
+                for name in &routing_hosts {
                     routes
                         .entry(name.clone())
                         .or_default()
@@ -384,7 +404,7 @@ fn compile_routing(
             }
         }
         if host.enabled {
-            for name in &host.frontend.hosts {
+            for name in &routing_hosts {
                 frontends
                     .entry(name.clone())
                     .or_default()

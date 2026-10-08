@@ -97,3 +97,40 @@ mod scope_tests {
         .is_err());
     }
 }
+
+#[test]
+fn unsafe_force_cache_is_per_vhost_and_matches_path_or_target_prefix() {
+    let force = UnsafeForce {
+        enabled: true,
+        targets: vec!["/convert?url=".into(), "/assets".into()],
+    };
+    force.validate().unwrap();
+    assert!(force.matches(
+        "/convert",
+        "/convert?url=https%3A%2F%2Fexample.test%2Flist.txt"
+    ));
+    assert!(force.matches("/assets/app.js", "/assets/app.js?v=1"));
+    assert!(!force.matches("/api", "/api?url=x"));
+    assert!(UnsafeForce {
+        enabled: true,
+        targets: vec!["https://example.test/".into()],
+    }
+    .validate()
+    .is_err());
+}
+
+#[test]
+fn forced_request_policy_keeps_protocol_safety_but_ignores_cookie_and_client_no_store() {
+    let mut headers = HeaderMap::new();
+    headers.insert("cookie", HeaderValue::from_static("session=abc"));
+    headers.insert("authorization", HeaderValue::from_static("Bearer token"));
+    headers.insert("cache-control", HeaderValue::from_static("no-store"));
+    assert_eq!(
+        forced_request_policy(&Method::GET, &headers, true),
+        RequestPolicy::Use
+    );
+    assert_eq!(
+        forced_request_policy(&Method::POST, &headers, true),
+        RequestPolicy::Bypass("request_method")
+    );
+}

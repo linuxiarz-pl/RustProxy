@@ -204,6 +204,10 @@
       if (v.rate_limit?.enabled) policy.append(el("small", t("vhRateEnabled"), "pill"));
       if (v.acl_profile_id) policy.append(el("small", `${t("vhAclProfile")}: ${v.acl_profile_id}`, "pill"));
       if (v.force_ssl) policy.append(el("small", t("vhForceSsl"), "pill"));
+      if (v.www_redirect) {
+        const destination = v.www_redirect_target || (v.frontend?.hosts || []).find(host => !host.startsWith("*.")) || "";
+        policy.append(el("small", `WWW 308 \u2192 ${destination}`, "pill"));
+      }
       if (v.forward_client_ip === false) policy.append(el("small", t("vhClientIpHidden"), "pill"));
       if (v.websockets) {
         const transports = ["H1"];

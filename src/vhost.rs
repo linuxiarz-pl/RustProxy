@@ -2,6 +2,7 @@
 //! A Host header is never evidence that traffic arrived on a private interface.
 
 include!("vhost/model.rs");
+include!("vhost/redirect.rs");
 include!("vhost/validation.rs");
 #[cfg(test)]
 include!("vhost/tests.rs");

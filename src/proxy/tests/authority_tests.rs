@@ -297,3 +297,13 @@ mod authority_tests {
         );
     }
 }
+
+#[test]
+fn upstream_uri_preserves_nested_url_query_without_rejecting_valid_separators() {
+    let config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+    let snapshot = crate::config::compile(config, 1, &validation_policy()).unwrap();
+    let backend = snapshot.select("localhost", "/").unwrap().backend.as_ref().unwrap();
+    let suffix = "/convert?url=https%3A//easylist.to/easylist/easylist.txt&ip=0.0.0.0";
+    let uri = upstream_uri(backend, suffix).unwrap();
+    assert_eq!(uri.path_and_query().unwrap().as_str(), suffix);
+}

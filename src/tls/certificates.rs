@@ -283,7 +283,8 @@ pub fn for_all_frontends(
     };
     for vhost in vhosts {
         if let Some(id) = &vhost.certificate_id {
-            assign(&vhost.frontend.hosts, id, "vhost")?;
+            let hosts = vhost.routing_hosts()?;
+            assign(&hosts, id, "vhost")?;
         }
     }
     for redirect in redirects {

@@ -150,3 +150,39 @@ fn stored_log_reader_refuses_symlink_targets() {
     symlink(&real, &link).unwrap();
     assert!(open_file_log(&link).is_err());
 }
+
+#[test]
+fn stored_log_tail_reads_rotated_gzip_and_inventory_discovers_it() {
+    use std::io::Write;
+
+    let dir = tempfile::tempdir().unwrap();
+    let active = dir.path().join("access.jsonl");
+    std::fs::write(&active, b"{\"event\":\"request\",\"time_ms\":3}\n").unwrap();
+    let rotated = dir.path().join("access.jsonl.1.gz");
+    let file = std::fs::File::create(&rotated).unwrap();
+    let mut encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
+    writeln!(encoder, r#"{{"event":"request","time_ms":1}}"#).unwrap();
+    writeln!(encoder, r#"{{"event":"request","time_ms":2}}"#).unwrap();
+    encoder.finish().unwrap();
+
+    let source = source_from_path(
+        "access:gz:access.jsonl.1.gz".into(),
+        "Access log · access.jsonl.1.gz".into(),
+        "access",
+        rotated.clone(),
+        true,
+        "JSONL",
+    );
+    assert!(source.compressed);
+    let (lines, bytes, truncated) = read_tail(&source, FILE_LOG_SCAN_BYTES_TOTAL, 10).unwrap();
+    assert_eq!(bytes, std::fs::metadata(&rotated).unwrap().len());
+    assert!(!truncated);
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0].contains(r#""time_ms":2"#));
+
+    let mut config = Config::default();
+    config.logging.file.per_vhost = false;
+    config.logging.file.path = active.to_string_lossy().into_owned();
+    let sources = configured_file_log_sources(&config);
+    assert!(sources.iter().any(|item| item.path == rotated && item.compressed));
+}

@@ -13,7 +13,7 @@
     return { async prepare() { for (const row of rows.children) await row.prepare(); }, read: () => ({ enabled: str("auth-mode") === "basic", realm: realm.value.trim(), require_tls: secure.checked, forward_credentials: forward.checked, users: [...rows.children].map(row => ({ username: str("basic-username", row), password_hash: row.userHash })) }) };
   }
 
-  function hostTagEditor(parent, hosts = []) {
+  function hostTagEditor(parent, hosts = [], onUpdate = () => {}) {
     const wrapper = el("div", undefined, "vh-field vh-wide host-chip-field"); wrapper.append(text("span", "vhHosts"));
     const hidden = document.createElement("textarea"); hidden.name = "hosts"; hidden.hidden = true;
     const box = el("div", undefined, "host-chip-editor"), input = document.createElement("input"); input.type = "text"; input.maxLength = 253; input.placeholder = "app.example.com / *.example.com"; input.setAttribute("aria-label", t("vhHostAdd"));
@@ -23,7 +23,7 @@
       if (base.length > 253 || !/^[a-z0-9.-]+$/.test(base) || base.startsWith(".") || base.endsWith(".") || base.split(".").some(part => !part || part.length > 63 || part.startsWith("-") || part.endsWith("-"))) throw new Error(t("vhHostInvalid"));
       if (wildcard && !base.includes(".")) throw new Error(t("vhHostInvalid")); return wildcard ? `*.${base}` : base;
     };
-    const sync = () => { hidden.value = values.join("\n"); box.querySelectorAll(".host-chip").forEach(node => node.remove()); for (const value of values) { const chip = el("span", undefined, "host-chip"); chip.append(el("span", value)); const remove = el("button", "×"); remove.type = "button"; remove.setAttribute("aria-label", `${t("remove")} ${value}`); remove.addEventListener("click", () => { values.splice(values.indexOf(value), 1); sync(); changed(); }); chip.append(remove); box.insertBefore(chip, input); } };
+    const sync = () => { hidden.value = values.join("\n"); onUpdate([...values]); box.querySelectorAll(".host-chip").forEach(node => node.remove()); for (const value of values) { const chip = el("span", undefined, "host-chip"); chip.append(el("span", value)); const remove = el("button", "×"); remove.type = "button"; remove.setAttribute("aria-label", `${t("remove")} ${value}`); remove.addEventListener("click", () => { values.splice(values.indexOf(value), 1); sync(); changed(); }); chip.append(remove); box.insertBefore(chip, input); } };
     const add = raw => { const value = normalize(raw); if (!value || values.includes(value)) return; values.push(value); sync(); changed(); };
     const consume = raw => { for (const part of raw.split(/[\s,]+/).filter(Boolean)) add(part); input.value = ""; };
     input.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === ",") { event.preventDefault(); try { consume(input.value); } catch (error) { toast(error.message, true); } } });
@@ -38,7 +38,7 @@
     editing = value.id || null; revision = envelope?.revision ?? null; dirty = false; initialized = true;
     container.replaceChildren(); $("vhost-editing").textContent = t(editing ? "vhEditLabel" : "vhNewLabel");
     let g = group("vhEditor"); field(g, "id", "vhId", value.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_-]{1,64}" }); if (editing) note(g, "vhIdRenameHelp");
-    readHosts = hostTagEditor(g, value.frontend?.hosts || []);
+    let refreshCanonical = () => {};
     const enabledControl = field(g, "enabled", "vhEnabled", value.enabled !== false, "checkbox");
     window.rustProxyEnableControl(enabledControl, "vhEnableHint");
     const mainSource = field(g, "source-type", "sourceType", value.source?.type || "reverse_proxy", "select", { values: [["reverse_proxy", "sourceReverseProxy"], ["web_server", "sourceWebServer"]] });
@@ -52,10 +52,92 @@
     const websocketLegacy = field(g, "websocket-legacy-support", "vhWebsocketLegacySupport", value.websocket_legacy_support === true, "checkbox");
     note(g, "vhWebsocketLegacySupportHelp");
     g = group("vhFrontends");
+    // Keep the list of names beside the WWW routing control. Every name in
+    // frontend.hosts remains an independent alias of this vhost.
+    readHosts = hostTagEditor(g, value.frontend?.hosts || [], hosts => refreshCanonical(hosts));
     const bindingControl = window.rustProxyIntegrations.bindings(g, value.frontend?.listener_ids || [], !editing); readBindings = bindingControl.read;
     note(g, "listenerDefaultPortsHint");
     field(g, "force-ssl", "vhForceSsl", value.force_ssl === true, "checkbox");
     note(g, "vhForceSslHelp");
+    const wwwPanel = el("section", undefined, "vh-wide vh-www-panel");
+    const wwwHeader = el("div", undefined, "vh-www-header");
+    const wwwTitle = text("strong", "vhWwwPanelTitle", "vh-www-title");
+    const wwwHostCount = el("span", "", "vh-www-host-count");
+    const wwwRedirect = field(wwwHeader, "www-redirect", "vhWwwEnable", value.www_redirect === true, "checkbox");
+    wwwRedirect.closest("label").classList.add("vh-www-toggle");
+    wwwHeader.prepend(wwwTitle, wwwHostCount);
+    const wwwInactive = text("p", "vhWwwInactive", "fine vh-www-inactive");
+    const wwwDetails = el("div", undefined, "vh-www-details");
+    wwwDetails.id = "vh-www-details";
+    wwwRedirect.setAttribute("aria-controls", wwwDetails.id);
+    const wwwLabel = text("p", "vhWwwRedirectTarget", "vh-www-option-title");
+    const wwwChoices = el("div", undefined, "vh-www-choices");
+    wwwChoices.setAttribute("role", "radiogroup");
+    wwwChoices.setAttribute("aria-label", t("vhWwwRedirectTarget"));
+    const wwwTarget = document.createElement("input");
+    wwwTarget.type = "hidden"; wwwTarget.name = "www-redirect-target";
+    const wwwNoHosts = text("p", "vhWwwNoHosts", "fine vh-www-no-hosts");
+    const wwwOther = el("div", undefined, "vh-www-other");
+    const wwwHelp = text("p", "vhWwwRedirectHelp", "fine vh-www-help");
+    wwwDetails.append(wwwLabel, wwwChoices, wwwNoHosts, wwwOther, wwwHelp);
+    wwwPanel.append(wwwHeader, wwwInactive, wwwDetails, wwwTarget);
+    g.append(wwwPanel);
+    // Persist only the selected canonical host; choosing the www variant does
+    // not require adding an extra hostname to the vhost manually.
+    let selectedCanonical = value.www_redirect_target || (value.frontend?.hosts || []).find(host => !host.startsWith("*.")) || "";
+    const syncCanonical = () => {
+      const allHosts = lines(read("hosts").value);
+      const exactHosts = allHosts.filter(host => !host.startsWith("*.") && !/^[\d.:]+$/.test(host));
+      const bases = [...new Set(exactHosts.map(host => host.startsWith("www.") ? host.slice(4) : host))]
+        .filter(base => !/^[\d.:]+$/.test(base) && `www.${base}`.length <= 253);
+      const options = bases.flatMap(base => [base, `www.${base}`]);
+      if (!options.includes(selectedCanonical)) selectedCanonical = exactHosts[0] || "";
+      wwwTarget.value = selectedCanonical;
+      wwwHostCount.textContent = t("vhWwwSharedCount").replace("{count}", String(allHosts.length));
+      wwwChoices.replaceChildren();
+      for (const base of bases) {
+        const pair = el("div", undefined, "vh-www-domain-pair");
+        pair.append(el("strong", base, "vh-www-domain-label"));
+        const directions = el("div", undefined, "vh-www-pair-directions");
+        for (const target of [base, `www.${base}`]) {
+          const companion = target === base ? `www.${base}` : base;
+          const choice = el("label", undefined, "vh-www-choice");
+          if (target === selectedCanonical) choice.classList.add("is-selected");
+          const radio = document.createElement("input"); radio.type = "radio"; radio.name = "www-canonical-choice";
+          radio.value = target; radio.checked = target === selectedCanonical;
+          const copy = el("span", undefined, "vh-www-choice-copy");
+          copy.append(el("strong", target), el("span", `${companion} \u2192 ${target}`, "vh-www-route"));
+          choice.append(radio, copy);
+          radio.addEventListener("change", () => {
+            if (!radio.checked) return;
+            selectedCanonical = target;
+            syncCanonical();
+            changed();
+          });
+          directions.append(choice);
+        }
+        pair.append(directions); wwwChoices.append(pair);
+      }
+      const companion = selectedCanonical.startsWith("www.") ? selectedCanonical.slice(4) : `www.${selectedCanonical}`;
+      const aliases = allHosts.filter(host => host !== selectedCanonical && host !== companion);
+      wwwOther.replaceChildren();
+      if (aliases.length) {
+        wwwOther.append(text("span", "vhWwwOtherDomains"));
+        for (const host of aliases) wwwOther.append(el("code", host, "vh-www-alias"));
+      }
+      wwwNoHosts.hidden = bases.length > 0;
+      wwwRedirect.disabled = !bases.length;
+      if (!bases.length) wwwRedirect.checked = false;
+      // Never hide the destination choices: the unchecked state is a preview
+      // that the operator can configure before enabling the rule.
+      wwwDetails.hidden = false;
+      wwwInactive.hidden = wwwRedirect.checked;
+      wwwRedirect.setAttribute("aria-expanded", "true");
+      wwwPanel.classList.toggle("is-enabled", wwwRedirect.checked);
+    };
+    refreshCanonical = syncCanonical;
+    wwwRedirect.addEventListener("change", () => { syncCanonical(); changed(); });
+    syncCanonical();
     field(g, "forward-client-ip", "vhForwardClientIp", value.forward_client_ip !== false, "checkbox");
     note(g, "vhForwardClientIpHelp");
     field(g, "cloudflare-client-ip", "vhCloudflareClientIp", value.cloudflare_client_ip === true, "checkbox");
@@ -267,6 +349,10 @@
     tri(cacheOptions, "vh-cache-status", "cacheStatusHeader", cache.expose_status); tri(cacheOptions, "vh-cache-hits", "cacheHitsHeader", cache.expose_hits); tri(cacheOptions, "vh-cache-rfc", "cacheRfcHeader", cache.expose_cache_status); tri(cacheOptions, "vh-cache-resident-age", "cacheResidentAge", cache.expose_resident_age);
     field(cacheOptions, "vh-cache-prefix-custom", "vhCacheCustomPrefixes", cache.bypass_prefixes != null, "checkbox");
     field(cacheOptions, "vh-cache-prefixes", "cacheBypassPrefixes", (cache.bypass_prefixes || []).join("\n"), "textarea", { rows: 2, maxLength: 32768 }); note(cacheOptions, "vhCacheHint");
+    const forceCache = field(cacheOptions, "vh-cache-force-enabled", "vhCacheForceEnabled", cache.unsafe_force?.enabled === true, "checkbox");
+    const forceTargets = field(cacheOptions, "vh-cache-force-targets", "vhCacheForceTargets", (cache.unsafe_force?.targets || []).join("\n"), "textarea", { rows: 3, maxLength: 65536 });
+    const syncForceCache = () => { forceTargets.disabled = !forceCache.checked; }; forceCache.addEventListener("change", async () => { if (forceCache.checked && !(await appConfirm(t("vhCacheForceConfirm"), { danger: true }))) forceCache.checked = false; syncForceCache(); }); syncForceCache();
+    note(cacheOptions, "vhCacheForceHelp");
     if (editing) cacheOptions.append(button("vhPurgeCache", () => purge(editing)));
     const syncCacheVisibility = () => {
       const enabled = envelope?.config.cache?.enabled === true && cacheToggle.value !== "off";
@@ -303,6 +389,7 @@
     const needsProxy = mainSourceType === "reverse_proxy" || paths.some(route => !route.response && (route.source?.type || "reverse_proxy") === "reverse_proxy");
     if (!bindingSelection.length) throw new Error(t("vhListenerRequired"));
     if (needsProxy && !members.length) throw new Error(t("vhBackendRequired"));
+    if (yes("www-redirect") && !str("www-redirect-target")) throw new Error(t("vhWwwNoHosts"));
     if (mainSourceType === "web_server" && !str("source-web-service")) throw new Error(t("webServiceRequired"));
     if (paths.some(route => !route.response && route.source?.type === "web_server" && !route.source.web_service_id)) throw new Error(t("webServiceRequired"));
     if (yes("force-ssl")) {
@@ -332,7 +419,7 @@
       if (JSON.stringify(selected) !== JSON.stringify(globalPolicy)) throw new Error(t("vhTlsHttp3Conflict"));
     }
     return {
-      id: str("id"), enabled: yes("enabled"), source: mainSourceType === "web_server" ? { type: "web_server", web_service_id: str("source-web-service") } : { type: "reverse_proxy" }, force_ssl: yes("force-ssl"), forward_client_ip: yes("forward-client-ip"), websockets: yes("websockets"), websocket_legacy_support: yes("websockets") && yes("websocket-legacy-support"), websocket_rfc8441: yes("websockets") && ["h2", "h2h3"].includes(str("websocket-mode")), websocket_rfc9220: yes("websockets") && ["h3", "h2h3"].includes(str("websocket-mode")), http2_enabled: yes("http2-enabled"), http3_enabled: yes("http3-enabled"), cloudflare_client_ip: yes("cloudflare-client-ip"), timing_headers: yes("timing-headers"), backend_header: yes("backend-header"), backend_timing_header: yes("backend-timing-header"), basic_auth: basicEditor.read(), certificate_id: nullable("certificate-id"), tls_policy: yes("tls-policy-custom") ? { tls12: yes("tls-policy-12"), tls13: yes("tls-policy-13"), cipher_suites: lines(str("tls-policy-ciphers")) } : null, cache: collectCache(), compression: collectCompression(), transform: collectTransform(), pages: pagesEditor.read(), frontend: { hosts: readHosts(), listener_ids: bindingSelection }, acl_profile_id: nullable("acl-profile-id"),
+      id: str("id"), enabled: yes("enabled"), source: mainSourceType === "web_server" ? { type: "web_server", web_service_id: str("source-web-service") } : { type: "reverse_proxy" }, force_ssl: yes("force-ssl"), www_redirect: yes("www-redirect"), www_redirect_target: str("www-redirect-target") || null, forward_client_ip: yes("forward-client-ip"), websockets: yes("websockets"), websocket_legacy_support: yes("websockets") && yes("websocket-legacy-support"), websocket_rfc8441: yes("websockets") && ["h2", "h2h3"].includes(str("websocket-mode")), websocket_rfc9220: yes("websockets") && ["h3", "h2h3"].includes(str("websocket-mode")), http2_enabled: yes("http2-enabled"), http3_enabled: yes("http3-enabled"), cloudflare_client_ip: yes("cloudflare-client-ip"), timing_headers: yes("timing-headers"), backend_header: yes("backend-header"), backend_timing_header: yes("backend-timing-header"), basic_auth: basicEditor.read(), certificate_id: nullable("certificate-id"), tls_policy: yes("tls-policy-custom") ? { tls12: yes("tls-policy-12"), tls13: yes("tls-policy-13"), cipher_suites: lines(str("tls-policy-ciphers")) } : null, cache: collectCache(), compression: collectCompression(), transform: collectTransform(), pages: pagesEditor.read(), frontend: { hosts: readHosts(), listener_ids: bindingSelection }, acl_profile_id: nullable("acl-profile-id"),
       proxy_timeouts: { connect_timeout_seconds: num("proxy-connect-timeout"), response_header_timeout_seconds: num("proxy-header-timeout"), read_timeout_seconds: num("proxy-read-timeout"), send_timeout_seconds: num("proxy-send-timeout") },
       rate_limit: { enabled: yes("rate-enabled"), requests: num("rate-requests"), window_seconds: num("rate-window"), burst: num("rate-burst"), country_access: { mode: str("country-mode"), countries: lines(str("country-list")).map(value => value.toUpperCase()) }, country_limits: countryRatesReader() },
       method_policy: { mode: str("method-mode"), methods: lines(str("method-list")).map(value => value.toUpperCase()) },

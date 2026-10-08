@@ -5235,6 +5235,164 @@ dialog .window-heading {
     color: var(--red)
 }
 
+/* Vhost names and canonical WWW routing share one visual decision surface. */
+.vh-www-panel {
+    padding: 12px;
+    border: 1px solid var(--line);
+    background: var(--panel2);
+    min-width: 0
+}
+
+.vh-www-panel.is-enabled {
+    border-color: var(--green);
+    box-shadow: inset 3px 0 0 var(--green)
+}
+
+.vh-www-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 18px
+}
+
+.vh-www-title {
+    font-size: 12px;
+    color: var(--text)
+}
+
+.vh-www-host-count {
+    padding: 3px 7px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font: 10px var(--mono)
+}
+
+.vh-www-header .vh-www-toggle {
+    margin: 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    color: var(--text);
+    font-size: 11px
+}
+
+.vh-www-inactive,
+.vh-www-help {
+    margin: 9px 0 0;
+    font-size: 11px
+}
+
+.vh-www-details {
+    margin-top: 12px;
+    border-top: 1px solid var(--line);
+    padding-top: 12px
+}
+
+.vh-www-option-title {
+    font-size: 11px;
+    font-weight: 600;
+    margin: 0 0 8px;
+    color: var(--text)
+}
+
+.vh-www-choices {
+    display: grid;
+    gap: 10px
+}
+
+.vh-www-domain-pair {
+    padding: 9px;
+    border: 1px solid var(--line);
+    background: var(--panel)
+}
+
+.vh-www-domain-label {
+    display: block;
+    font: 11px var(--mono);
+    color: var(--text);
+    margin-bottom: 8px;
+    overflow-wrap: anywhere
+}
+
+.vh-www-pair-directions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px
+}
+
+@media (max-width: 650px) {
+    .vh-www-pair-directions { grid-template-columns: minmax(0, 1fr) }
+}
+
+.vh-www-choice {
+    min-width: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px;
+    border: 1px solid var(--line);
+    background: var(--field-bg);
+    cursor: pointer
+}
+
+.vh-www-choice:hover,
+.vh-www-choice:focus-within {
+    border-color: var(--green)
+}
+
+.vh-www-choice.is-selected {
+    border-color: var(--green);
+    box-shadow: inset 3px 0 0 var(--green)
+}
+
+.vh-www-choice input {
+    margin: 3px 0 0;
+    accent-color: var(--green);
+    flex: 0 0 auto
+}
+
+.vh-www-choice-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0
+}
+
+.vh-www-choice-copy strong {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    color: var(--text)
+}
+
+.vh-www-route {
+    color: var(--muted);
+    font: 11px var(--mono);
+    overflow-wrap: anywhere
+}
+
+.vh-www-no-hosts {
+    margin: 6px 0;
+    font-size: 11px
+}
+
+.vh-www-other {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    font-size: 11px;
+    color: var(--muted)
+}
+
+.vh-www-alias {
+    font: 11px var(--mono);
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    background: var(--panel)
+}
+
 .vhost-chart {
     margin-top: 9px;
     border: 1px solid var(--line);

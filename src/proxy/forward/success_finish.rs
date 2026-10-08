@@ -117,7 +117,7 @@ let reason = effective_reason
         if cache_ticket.is_some() && transformed_plan.is_none() {
             "response_headers_policy"
         } else if cache_ticket.is_some() {
-            "cache_miss"
+            if force_cache { "cache_miss_forced" } else { "cache_miss" }
         } else {
             "configuration_changed"
         }

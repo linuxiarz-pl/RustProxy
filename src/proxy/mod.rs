@@ -1,6 +1,7 @@
 include!("types.rs");
 include!("cache_helpers.rs");
 include!("upstream_helpers.rs");
+include!("redirect_helpers.rs");
 include!("forward_entry.rs");
 
 #[cfg(test)]

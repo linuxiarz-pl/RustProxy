@@ -183,6 +183,14 @@ pub enum CompiledSource {
 }
 
 #[derive(Debug, Clone)]
+pub struct CompiledLocationRedirect {
+    pub status: u16,
+    pub target: String,
+    pub rewrite_regex: Option<regex::Regex>,
+    pub preserve_query: bool,
+}
+
+#[derive(Debug, Clone)]
 pub struct CompiledRoute {
     pub backend_id: Option<String>,
     pub bindings: Vec<crate::vhost::Listener>,
@@ -195,6 +203,7 @@ pub struct CompiledRoute {
     pub path_regex: Option<regex::Regex>,
     pub rewrite: crate::vhost::PathRewrite,
     pub response: Option<crate::vhost::LocationResponse>,
+    pub redirect: Option<CompiledLocationRedirect>,
     pub source: CompiledSource,
     pub backend: Option<Arc<CompiledBackend>>,
     pub acl_profile_id: Option<String>,
@@ -213,6 +222,8 @@ pub struct CompiledFrontend {
     pub websocket_rfc8441: bool,
     pub websocket_rfc9220: bool,
     pub force_ssl: bool,
+    /// Optional quick www/non-www canonical redirect (from, to).
+    pub www_redirect: Option<(String, String)>,
     pub forward_client_ip: bool,
     /// HTTPS target port used by Force SSL redirects. Port 443 wins when multiple TLS ports are selected.
     pub https_redirect_port: Option<u16>,
@@ -242,6 +253,7 @@ pub struct CompiledFrontend {
     pub security: crate::security::CompiledSecurity,
     pub compression: crate::compression::Overrides,
     pub cache: crate::cache::Settings,
+    pub force_cache: crate::cache::UnsafeForce,
     pub transform: crate::transform::Settings,
     pub pages: crate::pages::VhostPages,
     pub proxy_timeouts: crate::vhost::ProxyTimeouts,
