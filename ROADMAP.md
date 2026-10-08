@@ -1,5 +1,17 @@
 # RustProxy roadmap
 
+## 0.28.1 - External certificate paths and certificate-source clarity
+
+Current direction: 0.28.0 -> 0.28.1
+
+- [x] Allow manual certificate entries to reference an absolute external certificate path and absolute external private-key path.
+- [x] Resolve Certbot-style `live/` symlinks on every reload while preserving bounded PEM parsing, regular-file checks and private-key permission checks.
+- [x] Keep targeted certificate reload revision-stable so renewal wrappers can call `POST /api/certificates/{certificate_id}/reload` after renewing external files.
+- [x] Preserve managed `<data-dir>/certs` filenames and reject mixed managed/external pairs.
+- [x] Exclude external certificate material from RustProxy backups while retaining the configured absolute paths.
+- [x] Clarify certificate-source, storage and path expectations in English/Polish UI text and operator documentation.
+- [x] Keep SQLite schema 8 and COLD format 3 unchanged.
+
 ## 0.28.0 - GeoIP control, listener clarity and cache policy refinement
 
 Current direction: 0.27.3 -> 0.28.0

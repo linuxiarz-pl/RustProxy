@@ -1180,6 +1180,12 @@
                                                 placeholder="app" required="" />
                                             <label data-i18n="certLegacyNames" for="certificate-hosts"></label><input
                                                 id="certificate-hosts" placeholder="app.localhost" />
+                                            <label data-i18n="certificateFileSource" for="certificate-file-source"></label><select
+                                                id="certificate-file-source">
+                                                <option data-i18n="certificateSourceManaged" value="managed"></option>
+                                                <option data-i18n="certificateSourceExternal" value="external"></option>
+                                            </select>
+                                            <p class="fine" id="certificate-file-source-help" data-i18n="certificateSourceManagedHelp"></p>
                                             <label data-i18n="certificateFile" for="certificate-file"></label><input
                                                 id="certificate-file" maxlength="96" pattern="[A-Za-z0-9_.-]+"
                                                 placeholder="app.pem" required="" />
@@ -2878,7 +2884,7 @@
                         </section>
                     </div>
                 </section>
-                <footer class="page-footer"><span>RustProxy <b>0.28.0</b></span><span id="footer-status">API - /
+                <footer class="page-footer"><span>RustProxy <b>0.28.1</b></span><span id="footer-status">API - /
                         dropped: 0</span></footer>
             </div>
         </main>
@@ -3622,7 +3628,7 @@ max_execution_time = 30</code></pre>
         <article class="card about-card">
             <div class="about-product">
                 <span aria-hidden="true" class="brand-mark">r<span>/</span>p</span>
-                <div><span class="small-label">RustProxy</span><strong>0.28.0</strong></div>
+                <div><span class="small-label">RustProxy</span><strong>0.28.1</strong></div>
             </div>
             <dl class="about-meta">
                 <div>
