@@ -1,5 +1,16 @@
 # RustProxy roadmap
 
+## 0.29.4 - Shared PHP-FPM profiles and local Web Server processing
+
+Current direction: 0.29.3 -> 0.29.4
+
+- [x] Add reusable PHP-FPM profiles attachable to individual Web Services, keeping their local settings on detach.
+- [x] Apply RustProxy cache and response transformations for Web Server files and PHP-FPM responses.
+- [x] Supply FastCGI `HTTP_HOST` from request authority for HTTP/2 and HTTP/3 WordPress requests.
+- [x] Add source/UI regression coverage for new configuration and response behavior.
+- [ ] Run the Rust compiler/test suite and verify PHP-FPM, cache and transformations end-to-end before production use.
+- [x] Keep SQLite schema 9 and Cold Cache format 3 unchanged.
+
 ## 0.29.3 - HTTP/2 and HTTP/3 internal fallback stabilization
 
 Current direction: 0.29.2 -> 0.29.3

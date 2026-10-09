@@ -16,7 +16,7 @@ mod security;
 mod serve;
 
 pub use config::{
-    CacheRule, CompiledService, Hardening, Php, Precompressed, RewriteRule, Service, SymlinkPolicy,
+    CacheRule, CompiledService, Hardening, Php, PhpFpmProfile, Precompressed, RewriteRule, Service, SymlinkPolicy,
 };
 pub use htaccess::Config as HtaccessConfig;
 pub use request::RequestContext;

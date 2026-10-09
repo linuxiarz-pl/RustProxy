@@ -89,6 +89,10 @@ async fn update_section(
             config.web_services =
                 serde_json::from_value(value).map_err(|e| invalid_section(&section, e))?
         }
+        "php-fpm-profiles" => {
+            config.php_fpm_profiles =
+                serde_json::from_value(value).map_err(|e| invalid_section(&section, e))?
+        }
         "redirects" => {
             config.redirects =
                 serde_json::from_value(value).map_err(|e| invalid_section(&section, e))?

@@ -480,3 +480,4 @@ fn backend_diagnostic_flags_compile_to_frontend() {
     assert!(frontend.backend_header);
     assert!(frontend.backend_timing_header);
 }
+

@@ -13,6 +13,7 @@
     <script defer="" src="/assets/drafts.js"></script>
     <script defer="" src="/assets/integrations.js"></script>
     <script defer="" src="/assets/vhosts.js"></script>
+    <script defer="" src="/assets/web-server-profiles.js"></script>
     <script defer="" src="/assets/web-server.js"></script>
     <script defer="" src="/assets/docker.js"></script>
     <script defer="" src="/assets/streams.js"></script>
@@ -684,6 +685,8 @@
                                     <input autocomplete="off" data-i18n-aria="webServiceSearch"
                                         data-i18n-placeholder="webServiceSearchPlaceholder" id="web-service-search"
                                         type="search" />
+                                    <button class="outline" data-i18n="phpProfileToolbar" id="web-service-php-profiles-open"
+                                        type="button">PHP-FPM profiles</button>
                                     <button class="outline" data-i18n="webServiceNew" id="web-service-new"
                                         type="button">New Web Service</button>
                                 </div>
@@ -3271,8 +3274,7 @@
                             placeholder="X-Content-Type-Options = nosniff"></textarea><small class="fine"
                             data-i18n="webServiceResponseHeadersHelp">Fixed headers for this service. Vhost/location
                             response-header rules are applied later and can override them.</small></label>
-                    <p class="fine vh-wide" data-i18n="webServiceCacheHelp">Local files use filesystem/OS page cache;
-                        this controls browser/proxy caching and does not create a second RustProxy object cache.</p>
+                    <p class="fine vh-wide" data-i18n="webServiceCacheHelp">With vhost cache enabled, eligible Web Server responses also use the RustProxy object cache. Private, cookie-bearing and no-store responses are never stored.</p>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="delivery" hidden>
                     <label><span data-i18n="webServiceCompression">Dynamic compression</span><select
@@ -3323,6 +3325,11 @@
                         keep validators, single-range requests, 206/416 and streaming delivery.</p>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="php" hidden>
+                    <label class="vh-wide"><span data-i18n="phpProfileSelect">PHP-FPM configuration source</span>
+                        <select id="web-service-php-profile"><option value="" data-i18n="phpProfileLocal">Local configuration</option></select>
+                        <small class="fine" data-i18n="phpProfileHelp">Select a shared profile or edit PHP-FPM locally. Profile changes apply to all attached Web Services.</small>
+                    </label>
+                    <div class="vh-wide"><button type="button" class="outline" id="web-service-php-profiles" data-i18n="phpProfileManage">Manage PHP-FPM profiles</button></div>
                     <label class="check"><input id="web-service-php-enabled" type="checkbox" /><span
                             data-i18n="webServicePhpEnabled">Enable PHP-FPM / FastCGI</span></label>
                     <label class="vh-wide"><span data-i18n="webServicePhpEndpoint">PHP-FPM endpoint</span><input
@@ -3393,6 +3400,17 @@
                 <button class="quiet" data-i18n="vhReset" id="web-service-reset" type="button">Discard changes</button>
             </div>
         </form>
+    </dialog>
+    <dialog aria-labelledby="php-profiles-title" class="vhost-dialog location-help-dialog" id="php-fpm-profiles-dialog">
+        <div class="window-heading">
+            <h2 id="php-profiles-title" data-i18n="phpProfileTitle">Shared PHP-FPM profiles</h2>
+            <button type="button" class="outline" id="php-fpm-profiles-close" data-i18n="close">Close</button>
+        </div>
+        <div class="card location-help-content">
+            <p class="fine" data-i18n="phpProfileDescription">Expand a profile to edit it. Changes are saved immediately and shared by every attached Web Service.</p>
+            <div id="php-fpm-profiles-list"></div>
+            <button type="button" class="outline" id="php-fpm-profile-add" data-i18n="phpProfileAdd">Add profile</button>
+        </div>
     </dialog>
     <dialog aria-labelledby="htaccess-help-title" class="vhost-dialog location-help-dialog" id="htaccess-help-dialog">
         <div class="window-heading">

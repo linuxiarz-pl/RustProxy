@@ -201,6 +201,9 @@ pub(super) fn fastcgi_params(
             })
             .or_insert_with(|| value.to_owned());
     }
+    // HTTP/2 and HTTP/3 use :authority and may not carry a literal Host
+    // header. WordPress and other CGI applications require HTTP_HOST.
+    params.entry("HTTP_HOST".into()).or_insert_with(|| context.server_name.clone());
     // Trusted operator-defined parameters cannot override request-derived/core CGI names.
     for (name, value) in &php.custom_params {
         params.insert(name.clone(), value.clone());

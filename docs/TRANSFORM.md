@@ -5,6 +5,16 @@ storage. A transformed identity representation is cached once and downstream com
 is selected later for each client. Per-vhost and Docker-discovery transform opt-in remain
 disabled by default even when the global engine is available.
 
+## Web Server origins (0.29.4)
+
+Static-file and PHP-FPM responses selected through Web Server vhost sources
+use the same optional vhost transform stage as reverse-proxy backends.
+The normal rules still apply: supported MIME/extension and response encoding,
+known bounded body size, memory/concurrency limits, and `no-transform`
+exclusions. Successful transformed representations are eligible for shared
+cache storage under the original/derived cache privacy policy. Downstream
+compression is still applied separately.
+
 ## Administration dashboard
 
 The main **Transform** workspace reads `GET /api/transform` and exposes in-memory runtime

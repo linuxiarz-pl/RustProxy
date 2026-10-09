@@ -67,6 +67,8 @@ pub struct Config {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub web_services: Vec<crate::web_server::Service>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub php_fpm_profiles: Vec<crate::web_server::PhpFpmProfile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub vhosts: Vec<crate::vhost::Vhost>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub host_policies: Vec<HostPolicy>,

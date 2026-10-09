@@ -285,3 +285,77 @@ fn php_admin_values_are_operator_only_and_serialized() {
     configured.php.php_admin_values.insert("unsafe".into(), "value\nother=1".into());
     assert!(configured.validate().is_err());
 }
+
+#[test]
+fn fastcgi_always_sets_http_host_for_http2_http3_wordpress_requests() {
+    let tmp = TempDir::new().unwrap();
+    let mut configured = Service {
+        id: "host-fallback".into(),
+        name: "Host fallback".into(),
+        document_root: tmp.path().to_path_buf(),
+        php: Php { enabled: true, endpoint: "tcp:127.0.0.1:9000".into(), ..Default::default() },
+        ..Default::default()
+    };
+    configured.validate().unwrap();
+    let service = configured.compile().unwrap();
+    let php = service.php.as_ref().unwrap();
+    let uri: Uri = "/wp-admin/index.php".parse().unwrap();
+    for version in [Version::HTTP_2, Version::HTTP_3] {
+        let encoded = fastcgi_params(
+            &service,
+            php,
+            &Method::GET,
+            &HeaderMap::new(),
+            &uri,
+            "/wp-admin/index.php",
+            None,
+            None,
+            &RequestContext {
+                client_ip: "127.0.0.1".parse().unwrap(),
+                client_port: Some(12345),
+                server_name: "example.test".into(),
+                server_port: 443,
+                tls: true,
+                version,
+            },
+        ).unwrap();
+        assert!(encoded.windows(b"HTTP_HOST".len()).any(|w| w == b"HTTP_HOST"));
+        assert!(encoded.windows(b"example.test".len()).any(|w| w == b"example.test"));
+    }
+}
+
+#[test]
+fn fastcgi_http_host_keeps_explicit_host_and_port() {
+    let tmp = TempDir::new().unwrap();
+    let mut configured = Service {
+        id: "host-port".into(),
+        name: "Host port".into(),
+        document_root: tmp.path().to_path_buf(),
+        php: Php { enabled: true, endpoint: "tcp:127.0.0.1:9000".into(), ..Default::default() },
+        ..Default::default()
+    };
+    configured.validate().unwrap();
+    let service = configured.compile().unwrap();
+    let mut headers = HeaderMap::new();
+    headers.insert(http::header::HOST, HeaderValue::from_static("example.test:8443"));
+    let encoded = fastcgi_params(
+        &service,
+        service.php.as_ref().unwrap(),
+        &Method::GET,
+        &headers,
+        &"/index.php".parse().unwrap(),
+        "/index.php",
+        None,
+        None,
+        &RequestContext {
+            client_ip: "127.0.0.1".parse().unwrap(),
+            client_port: None,
+            server_name: "example.test".into(),
+            server_port: 443,
+            tls: true,
+            version: Version::HTTP_11,
+        },
+    ).unwrap();
+    assert!(encoded.windows(b"HTTP_HOST".len()).any(|w| w == b"HTTP_HOST"));
+    assert!(encoded.windows(b"example.test:8443".len()).any(|w| w == b"example.test:8443"));
+}

@@ -230,6 +230,10 @@ pub fn router(state: Arc<App>) -> Router {
                 )
             }),
         )
+        .route("/assets/web-server-profiles.js", get(|| async {
+            ([ ("content-type", "text/javascript; charset=utf-8") ],
+             include_str!("web/web-server-profiles.js"))
+        }))
         .route(
             "/assets/web-server.js",
             get(|| async {
