@@ -60,12 +60,18 @@ mod cache_revision_tests {
         wire_only.cache.expose_hits = !wire_only.cache.expose_hits;
         wire_only.cache.expose_cache_status = !wire_only.cache.expose_cache_status;
         wire_only.cache.expose_resident_age = !wire_only.cache.expose_resident_age;
+        wire_only.cache.expose_only_hits = !wire_only.cache.expose_only_hits;
         wire_only.cache.via_header = Some("RustProxy edge".into());
         assert_eq!(cache_revision(&wire_only), identity);
         assert!(matches!(
             cache_invalidation(&base, &wire_only),
             CacheInvalidation::None
         ));
+
+        let mut vhost_diagnostics = base.clone();
+        vhost_diagnostics.vhosts[0].cache.expose_only_hits = Some(true);
+        assert_eq!(cache_revision(&vhost_diagnostics), identity);
+        assert!(matches!(cache_invalidation(&base, &vhost_diagnostics), CacheInvalidation::None));
 
         let mut cache = base.clone();
         cache.cache.max_entries += 1;

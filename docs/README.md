@@ -37,6 +37,7 @@ This is the canonical index for the current project documentation. The authentic
 
 - [WEB_SERVER](WEB_SERVER.md) - reusable Web Services, static-file behavior, ranges/validators and document-root security.
 - [PHP_FPM](PHP_FPM.md) - implemented FastCGI/PHP-FPM integration, security model and runtime requirements.
+- [PHP_FPM_ISOLATION](PHP_FPM_ISOLATION.md) - separate PHP-FPM pools to prevent cross-vhost INI settings leakage.
 - [VHOSTS](VHOSTS.md) - vhosts and backend/source behavior.
 - [CUSTOM_LOCATIONS](CUSTOM_LOCATIONS.md) - location matching, rewrites and local responses.
 - [VHOST_ACCESS](VHOST_ACCESS.md) - access rules applied to vhosts and locations.

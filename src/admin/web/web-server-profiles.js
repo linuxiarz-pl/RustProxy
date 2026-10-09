@@ -31,6 +31,16 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
     ["php_admin_values", "phpProfileAdminValues", "textarea"],
   ];
 
+  const helpKeys = {
+    enabled: "phpHintEnabled", path_info: "phpHintPathInfo", endpoint: "webServicePhpDocsEndpoint",
+    extensions: "phpHintExtensions", pass_authorization: "phpHintPassAuthorization",
+    connect_timeout_ms: "phpHintConnectTimeout", request_timeout_ms: "phpHintRequestTimeout",
+    max_concurrent_requests: "phpHintConcurrency", max_request_body_bytes: "phpHintBodyLimit",
+    max_response_header_bytes: "phpHintHeaderLimit", stderr_log_bytes: "phpHintStderrLimit",
+    custom_params: "webServicePhpCustomParamsHelp", php_values: "phpDocsValuesText",
+    php_admin_values: "phpHintAdminValues"
+  };
+
   function profileEditor(profile, creating = false) {
     const details = document.createElement("details"); details.className = "card";
     if (creating) details.open = true;
@@ -46,17 +56,35 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
     const nameInput = namedInput("phpProfileName", profile.name);
     const controls = {};
     for (const [key, label, kind, min, max] of profileFields) {
-      const labelEl = el("label"); if (kind === "textarea") labelEl.className = "vh-wide";
-      const caption = el("span", t(label)); labelEl.append(caption);
+      const toggle = kind === "checkbox";
+      const wrapper = toggle ? el("div", undefined, "php-switch-row vh-wide") : el("label");
+      if (!toggle && kind === "textarea") wrapper.className = "vh-wide";
+      const labelEl = toggle ? el("label", undefined, "check php-switch-label") : wrapper;
       const input = document.createElement(kind === "textarea" ? "textarea" : "input");
       if (kind !== "textarea") input.type = kind;
-      if (kind === "checkbox") input.checked = profile.php?.[key] === true;
-      else if (kind === "textarea") { input.rows = 3; input.maxLength = 65536; input.value = mapLines(profile.php?.[key]); }
+      const caption = el("span", t(label));
+      if (toggle) labelEl.append(input, caption); else labelEl.append(caption, input);
+      if (toggle) input.checked = profile.php?.[key] === true;
+      else if (kind === "textarea") { input.rows = 4; input.maxLength = 65536; input.value = mapLines(profile.php?.[key]); }
       else if (key === "extensions") input.value = (profile.php?.extensions || ["php"]).join(", ");
       else input.value = profile.php?.[key] ?? "";
       if (kind === "number") { input.min = min; input.max = max; input.step = 1; input.required = true; }
-      if (key === "endpoint") { input.required = true; input.maxLength = 512; }
-      labelEl.append(input); editor.append(labelEl); controls[key] = input;
+      if (key === "endpoint") { input.required = true; input.maxLength = 512; input.placeholder = "unix:/run/php/php-fpm.sock"; }
+      if (key === "extensions") input.placeholder = "php, phtml";
+      if (key === "custom_params") input.placeholder = "APP_ENV = production\nAPP_DEBUG = 0";
+      if (key === "php_values") input.placeholder = "memory_limit = 256M\npost_max_size = 64M";
+      if (key === "php_admin_values") input.placeholder = "open_basedir = /var/www/webmail/:/tmp/";
+      if (toggle) {
+        const tip = el("details", undefined, "metric-info php-field-info"), summaryTip = el("summary", "i");
+        summaryTip.setAttribute("aria-label", t(helpKeys[key]));
+        const popover = el("div", undefined, "metric-info-popover");
+        popover.append(el("p", t(helpKeys[key]), "fine")); tip.append(summaryTip, popover);
+        wrapper.append(labelEl, tip);
+      } else {
+        const hint = el("small", t(helpKeys[key]), "fine");
+        labelEl.append(hint);
+      }
+      editor.append(wrapper); controls[key] = input;
     }
     const actions = el("div", undefined, "form-actions vh-wide");
     const save = el("button", t("apply"), "primary"); save.type = "submit";

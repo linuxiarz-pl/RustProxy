@@ -4,7 +4,7 @@ use crate::{
     headers::HeaderRules,
     security::SecurityHeaders,
 };
-use anyhow::{ensure, Result};
+use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::net::{IpAddr, SocketAddr};
 fn yes() -> bool {
@@ -156,7 +156,6 @@ pub struct PathRewrite {
     pub mode: RewriteMode,
     pub value: String,
 }
-
 fn response_status() -> u16 {
     200
 }
@@ -403,6 +402,10 @@ pub struct PoolMember {
     pub backup: bool,
     #[serde(default)]
     pub drain: bool,
+    #[serde(default = "yes")]
+    pub health_check_enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub health_check: Option<crate::balance::HealthCheck>,
     #[serde(default)]
     pub allow_private: bool,
     #[serde(default)]

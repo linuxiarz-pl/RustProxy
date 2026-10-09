@@ -87,7 +87,7 @@ if response.status() == StatusCode::NOT_MODIFIED && revalidation_sent {
                     .unwrap_or_else(|e| e.into_inner()) = "cache_revalidated";
             }
             state.cache.record(scope, &host, "HIT", "cache_revalidated");
-            return revalidated;
+            return intercept_route_origin_error(revalidated, route, &snapshot);
         }
     }
 }

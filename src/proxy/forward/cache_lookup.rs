@@ -121,7 +121,7 @@ if let Some(ticket) = &cache_ticket {
                 hit.resident_age_seconds,
             );
             hit.response.extensions_mut().insert(ResponseRulesApplied);
-            return hit.response;
+            return intercept_route_origin_error(hit.response, route, &snapshot);
         }
         state.cache.record(scope, &host, "MISS", "cache_miss");
         miss_recorded = true;
@@ -188,7 +188,7 @@ let serve_stale = |reason: &'static str, elapsed: Duration, origin_backend: &str
         exchange.cache_status.store(1, Ordering::Relaxed);
         *exchange.cache_reason.lock().unwrap_or_else(|e| e.into_inner()) = reason;
     }
-    Some(hit.response)
+    Some(intercept_route_origin_error(hit.response, route, &snapshot))
 };
 if only_cached {
     let mut response = error(
@@ -281,7 +281,7 @@ if handshake.is_none()
                                 .lock()
                                 .unwrap_or_else(|e| e.into_inner()) = reason;
                         }
-                        return hit.response;
+                        return intercept_route_origin_error(hit.response, route, &snapshot);
                     }
                     collapse_rounds = collapse_rounds.saturating_add(1);
                     if collapse_rounds >= 8 {

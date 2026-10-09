@@ -174,6 +174,11 @@ pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/PHP_FPM.md")),
     ),
     (
+        "docs/PHP_FPM_ISOLATION.md",
+        "guides",
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/PHP_FPM_ISOLATION.md")),
+    ),
+    (
         "docs/PROMETHEUS.md",
         "guides",
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/PROMETHEUS.md")),

@@ -216,6 +216,25 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    /// Resolve active health per member; a disabled monitor never probes.
+    pub fn health_for(&self, member: &PoolMember) -> HealthCheck {
+        let mut health = member.health_check.clone().unwrap_or_else(|| self.health_check.clone());
+        if health.host.is_none() && health.mode == HealthMode::Http {
+            health.host = self.health_check.host.clone();
+        }
+        if !member.health_check_enabled {
+            health.mode = HealthMode::Off;
+        }
+        health
+    }
+    /// Monitoring off also excludes passive ejection; failures remain logged.
+    pub fn passive_for(&self, member: &PoolMember) -> PassiveHealth {
+        let mut passive = self.passive_health.clone();
+        if !member.health_check_enabled {
+            passive.enabled = false;
+        }
+        passive
+    }
     pub fn validate(&self) -> Result<()> {
         let h = &self.health_check;
         let k = &self.keepalive;

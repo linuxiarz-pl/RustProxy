@@ -217,6 +217,13 @@ impl Vhost {
             }
         }
         self.load_balancing.validate()?;
+        for member in &self.backends {
+            if let Some(custom) = &member.health_check {
+                let mut settings = self.load_balancing.clone();
+                settings.health_check = custom.clone();
+                settings.validate().with_context(|| format!("backend {} health check", member.id))?;
+            }
+        }
         self.proxy_timeouts.validate()?;
         self.rate_limit.validate()?;
         if let Some(policy) = &self.tls_policy {

@@ -1,5 +1,13 @@
 # RustProxy roadmap
 
+## 0.29.7 - Backend health scoping, PHP-FPM isolation and HIT-only cache diagnostics
+
+- [x] Support per-backend active/passive health monitoring disablement and independent health-check settings.
+- [x] Expose optional global and vhost-level cache HIT-only diagnostic headers.
+- [x] Identify unsafe PHP-FPM shared-socket directive differences and document dedicated pool migration for Roundcube/WordPress.
+- [x] Preserve existing settings and schema 9/Cold format 3.
+- [ ] Compile the Rust code, execute runtime tests, and verify WordPress/Roundcube against separate live PHP-FPM pools before production deployment.
+
 ## 0.29.6 - FastCGI compression EOF and diagnostic routing
 
 - [x] Fuse FastCGI response streams so compressors may safely probe the end of a PHP-FPM response multiple times.

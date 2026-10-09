@@ -14,6 +14,8 @@ fn request_id_hash(sequence: u64) -> String {
 fn should_replace_error_page(response: &Response, minimal_welcome: bool) -> bool {
     !minimal_welcome
         && response.extensions().get::<ErrorFallbackResponse>().is_none()
+        && response.extensions().get::<crate::pages::OriginProvidedResponse>().is_none()
+        && response.extensions().get::<crate::pages::PageServed>().is_none()
         && response
             .extensions()
             .get::<crate::tinyauth::AuthenticationFailure>()

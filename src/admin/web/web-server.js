@@ -476,6 +476,7 @@
   $("web-service-php-profiles-open").addEventListener("click", openProfiles);
   $("php-fpm-profiles-close").addEventListener("click", () => $("php-fpm-profiles-dialog").close());
   $("php-fpm-profile-add").addEventListener("click", () => renderProfiles(true));
+  $("php-fpm-profiles-help").addEventListener("click", () => $("php-help-dialog").showModal());
   $("web-service-compression").addEventListener("change", syncCompression);
   $("web-service-precompressed").addEventListener("change", syncPrecompressed);
   $("web-service-htaccess-enabled").addEventListener("change", syncHtaccess);

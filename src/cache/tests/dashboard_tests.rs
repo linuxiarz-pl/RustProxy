@@ -127,6 +127,39 @@ mod dashboard_tests {
         );
     }
     #[test]
+    fn hit_only_cache_diagnostics_hides_miss_bypass_and_preserves_hits() {
+        let global = Settings {
+            expose_status: true,
+            expose_hits: true,
+            expose_cache_status: true,
+            expose_resident_age: true,
+            expose_only_hits: true,
+            ..Settings::default()
+        };
+        let mut headers = HeaderMap::new();
+        headers.insert("x-cache", HeaderValue::from_static("untrusted-upstream"));
+        headers.insert("cache-status", HeaderValue::from_static("untrusted-upstream"));
+        global.annotate_reason(&mut headers, "MISS", 0, 0, "response_headers_policy");
+        global.annotate_transformed(&mut headers, true);
+        for name in ["x-cache", "x-cache-hits", "cache-status", "x-cache-reason", "x-cache-resident-age"] {
+            assert!(!headers.contains_key(name), "{name} leaked on MISS");
+        }
+        assert_eq!(headers["via"], "RustProxy"); // independent proxy policy
+        global.annotate_reason(&mut headers, "BYPASS", 0, 0, "request_cookie");
+        assert!(!headers.contains_key("cache-status"));
+        global.annotate_reason(&mut headers, "HIT", 4, 60, "cache_hit");
+        global.annotate_resident_age(&mut headers, 10);
+        assert_eq!(headers["x-cache"], "HIT");
+        assert_eq!(headers["x-cache-hits"], "4");
+        assert!(headers["cache-status"].to_str().unwrap().contains("; hit;"));
+        assert_eq!(headers["x-cache-resident-age"], "10");
+        let mut override_on = Overrides { expose_only_hits: Some(false), ..Default::default() };
+        let normal = override_on.resolve(&global).unwrap();
+        assert!(!normal.expose_only_hits);
+        override_on.expose_only_hits = Some(true);
+        assert!(override_on.resolve(&Settings::default()).unwrap().expose_only_hits);
+    }
+    #[test]
     fn via_header_is_configurable_and_preserves_upstream_chain() {
         let settings = Settings::default();
         let mut headers = HeaderMap::new();

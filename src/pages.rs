@@ -57,6 +57,11 @@ pub struct GlobalPages {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct VhostPages {
+    /// Optional status codes whose response body from an application origin is
+    /// replaced by the vhost/global error page (or RustProxy built-in page).
+    /// An empty set preserves normal application error bodies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub intercept_statuses: Vec<u16>,
     /// A static/maintenance vhost response; no upstream request is made.
     pub response: Option<Page>,
     /// Only when the hostname is bound here but no path route matches.
@@ -65,6 +70,11 @@ pub struct VhostPages {
 }
 #[derive(Clone)]
 pub struct PageServed;
+/// A completed application-origin response, from a reverse-proxy backend or
+/// the built-in Web Server (including PHP-FPM and cache hits). A global error
+/// page must not overwrite it when origin-error interception is disabled.
+#[derive(Clone, Copy)]
+pub struct OriginProvidedResponse;
 /// Marker for the built-in no-application placeholder. The outer proxy layer
 /// keeps this response deliberately minimal: no cache storage and no optional
 /// server/diagnostic/security/compression decoration.
@@ -215,6 +225,15 @@ impl GlobalPages {
 impl VhostPages {
     pub fn validate(&self) -> Result<()> {
         validate_errors(&self.errors)?;
+        ensure!(
+            self.intercept_statuses.len() <= ERROR_CODES.len()
+                && self.intercept_statuses.iter().all(|status| ERROR_CODES.contains(status))
+                && {
+                    let distinct: std::collections::HashSet<_> = self.intercept_statuses.iter().collect();
+                    distinct.len() == self.intercept_statuses.len()
+                },
+            "intercepted application status codes must be unique supported HTTP error codes"
+        );
         for page in [&self.response, &self.fallback].into_iter().flatten() {
             page.validate()?;
         }
@@ -240,6 +259,36 @@ pub fn replace_error(response: &mut Response, page: &Page) {
     }
     *response = replacement;
 }
+/// Replaces only opted-in application-origin errors, before the original
+/// representation can be cached or sent. Local routing/security errors and
+/// responses from internal error-fallback locations are not passed here.
+/// The origin status is always preserved, independently of the selected
+/// page's status override (which applies to locally generated pages only).
+pub fn intercept_application_error(
+    mut response: Response,
+    vhost_pages: &VhostPages,
+    global_pages: &GlobalPages,
+) -> Response {
+    let code = response.status().as_u16();
+    if !vhost_pages.intercept_statuses.contains(&code)
+        || response.extensions().get::<PageServed>().is_some()
+    {
+        return response;
+    }
+    let default_page = Page {
+        kind: Kind::Builtin,
+        status: None,
+        html: String::new(),
+    };
+    let selected = vhost_pages.errors.get(&code)
+        .or_else(|| global_pages.errors.get(&code))
+        .unwrap_or(&default_page);
+    let mut body_only = selected.clone();
+    body_only.status = None;
+    replace_error(&mut response, &body_only);
+    response
+}
+
 pub fn literal_ip_authority(value: &str) -> bool {
     !value.contains('@')
         && value

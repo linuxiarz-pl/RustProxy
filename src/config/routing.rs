@@ -122,7 +122,10 @@ fn compile_routing(
             // Blank health-check Host means the first exact DNS name of the vhost.
             // This is important when the backend URL is an IP shared by several vhosts.
             if pool_settings.health_check.host.is_none()
-                && pool_settings.health_check.mode == crate::balance::HealthMode::Http
+                && (pool_settings.health_check.mode == crate::balance::HealthMode::Http
+                    || host.backends.iter().any(|member| member.health_check.as_ref()
+                        .is_some_and(|health| health.mode == crate::balance::HealthMode::Http
+                            && health.host.is_none())))
             {
                 pool_settings.health_check.host = host
                     .frontend

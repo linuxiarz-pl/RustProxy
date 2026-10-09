@@ -7,6 +7,10 @@
             ).await {
                 return fallback;
             }
+            // Keep the upstream body as hyper::body::Incoming until the
+            // HTTP/2 WebSocket and regular response paths have adapted it.
+            // The opt-in application error page is applied to Response<Body>
+            // in success_prepare.rs, before transformation/cache admission.
             let (origin_validation_headers, origin_plan, origin_reason, mut response) =
                 include!("success_prepare.rs");
             include!("success_finish.rs")
