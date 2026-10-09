@@ -171,7 +171,7 @@ Access entries are emitted at exchange completion or tunnel closure, not only wh
 headers arrive. WebSocket exchanges retain status 101 and a `websocket_closed`
 outcome when cleanly released. Errors/cancellation affect the outcome. No query
 values, request bodies, cookies, password material or WebSocket payloads are logged
-by the access logger. Error diagnostics use stderr tracing. The in-memory access ring retains up to 4096
+by the access logger. Warnings and errors use the configured error file, or stderr when that file is disabled/unavailable. The in-memory access ring retains up to 4096
 completed entries; live SSE/UI snapshots use the newest 256 by default. The dashboard can
 temporarily expand an open Live Logs window to the retained 4096-entry buffer and keep
 merging new live snapshots until that window closes. This is not a durable lossless log archive.

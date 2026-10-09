@@ -9,7 +9,7 @@ use super::{
 use anyhow::{ensure, Context, Result};
 use axum::{body::Body, response::Response};
 use bytes::Bytes;
-use futures_util::stream;
+use futures_util::{stream, StreamExt};
 use http::{
     header::{ALLOW, CONTENT_LENGTH, CONTENT_TYPE},
     HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri,

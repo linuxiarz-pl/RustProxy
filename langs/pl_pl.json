@@ -921,6 +921,7 @@
     "loggingSent": "wysłanych",
     "loggingCapacity": "pojemność",
     "errorLogTitle": "Plik błędów",
+    "errorLogRoutingHelp": "Ostrzeżenia, błędy i paniki wątków trafiają do tego pliku, gdy jest włączony. Gdy wyłączony, trafiają do konsoli/systemd. W razie błędu zapisu używana jest konsola.",
     "errorLogPath": "Ścieżka logu błędów",
     "errorLogFormat": "Format",
     "tls12": "TLS 1.2",

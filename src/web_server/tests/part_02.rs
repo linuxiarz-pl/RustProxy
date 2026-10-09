@@ -21,6 +21,66 @@ async fn fastcgi_fixture(response_body: &'static [u8]) -> std::net::SocketAddr {
 }
 
 #[tokio::test]
+async fn fastcgi_stream_can_be_polled_repeatedly_after_eof() {
+    let (tx, rx) = mpsc::channel(1);
+    tx.send(Ok(Bytes::from_static(b"data"))).await.unwrap();
+    drop(tx);
+    let mut body = Box::pin(fastcgi_body_stream(rx));
+    assert_eq!(body.next().await.unwrap().unwrap(), Bytes::from_static(b"data"));
+    assert!(body.next().await.is_none());
+    // Without `fuse` this panics inside futures-util::stream::unfold.
+    assert!(body.next().await.is_none());
+}
+
+#[tokio::test]
+async fn php_fpm_gzip_response_finishes_after_fastcgi_eof() {
+    use std::io::Read;
+
+    let expected = b"FastCGI compressed response regression: 0123456789 0123456789 0123456789";
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("index.php"), b"<?php echo 'placeholder';").unwrap();
+    let address = fastcgi_fixture(expected).await;
+    let configured = Service {
+        id: "php-compression-regression".into(),
+        name: "PHP compression regression".into(),
+        document_root: tmp.path().to_path_buf(),
+        index: vec!["index.php".into()],
+        php: Php {
+            enabled: true,
+            endpoint: format!("tcp:{address}"),
+            connect_timeout_ms: 500,
+            request_timeout_ms: 5_000,
+            max_concurrent_requests: 1,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    configured.validate().unwrap();
+    let service = configured.compile().unwrap();
+    let response = serve_request(&service, &request(Method::GET, "/"), "/").await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let mut accept = HeaderMap::new();
+    accept.insert("accept-encoding", "gzip".parse().unwrap());
+    let settings = crate::compression::Settings {
+        gzip: true,
+        br: false,
+        zstd: false,
+        deflate: false,
+        min_bytes: 32,
+    };
+    let response = crate::compression::encode(response, &accept, &Method::GET, &settings).await;
+    assert_eq!(response.headers()[CONTENT_ENCODING], "gzip");
+
+    let compressed = response.into_body().collect().await.unwrap().to_bytes();
+    let mut decoded = Vec::new();
+    flate2::read::GzDecoder::new(compressed.as_ref())
+        .read_to_end(&mut decoded)
+        .unwrap();
+    assert_eq!(decoded.as_slice(), expected);
+}
+
+#[tokio::test]
 async fn php_fpm_executes_index_and_try_files_front_controller_without_source_disclosure() {
     let tmp = TempDir::new().unwrap();
     std::fs::write(tmp.path().join("index.php"), b"<?php echo 'SOURCE';").unwrap();

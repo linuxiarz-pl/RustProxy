@@ -178,15 +178,25 @@ async fn php_response_inner(
         permit,
     ));
     let mut response = Response::new(if send_body {
-        Body::from_stream(stream::unfold(rx, |mut rx| async move {
-            rx.recv().await.map(|item| (item, rx))
-        }))
+        Body::from_stream(fastcgi_body_stream(rx))
     } else {
         Body::empty()
     });
     *response.status_mut() = status;
     *response.headers_mut() = response_headers;
     response
+}
+
+// tower-http's compression encoder may poll a body again after observing EOF.
+// An unfused `stream::unfold` panics on that second poll, aborting the response
+// before the encoder can emit its final gzip/br/zstd bytes.
+pub(super) fn fastcgi_body_stream(
+    rx: mpsc::Receiver<io::Result<Bytes>>,
+) -> impl futures_util::Stream<Item = io::Result<Bytes>> {
+    stream::unfold(rx, |mut rx| async move {
+        rx.recv().await.map(|item| (item, rx))
+    })
+    .fuse()
 }
 
 pub(super) fn method_not_allowed_response() -> Response {

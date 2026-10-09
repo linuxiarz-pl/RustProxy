@@ -1,5 +1,13 @@
 # RustProxy roadmap
 
+## 0.29.6 - FastCGI compression EOF and diagnostic routing
+
+- [x] Fuse FastCGI response streams so compressors may safely probe the end of a PHP-FPM response multiple times.
+- [x] Route WARN/ERROR diagnostics and panic-hook events to the configured error file, or stderr when the file is disabled/unavailable.
+- [x] Add source tests for repeated EOF polling, gzip output, and live error-log settings changes.
+- [ ] Run Cargo tests and reproduce the Roundcube gzip request against a built 0.29.6 binary before production deployment.
+- [x] Retain schema 9, Cold Cache format 3 and 0.29.x saved-configuration compatibility.
+
 ## 0.29.5 - Roundcube PHP PATH_INFO routing
 
 - Resolve PHP `PATH_INFO` on an existing script before `try_files` falls back to the front controller, while preserving normal URL and script security checks.

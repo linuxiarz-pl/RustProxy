@@ -1,9 +1,11 @@
 use super::*;
 use super::fastcgi::{
-    fastcgi_params, parse_cgi_headers, read_fcgi_record, write_fcgi_record, FCGI_END_REQUEST,
-    FCGI_PARAMS, FCGI_STDIN, FCGI_STDOUT,
+    fastcgi_body_stream, fastcgi_params, parse_cgi_headers, read_fcgi_record, write_fcgi_record,
+    FCGI_END_REQUEST, FCGI_PARAMS, FCGI_STDIN, FCGI_STDOUT,
 };
 use axum::{body::Body, response::Response};
+use bytes::Bytes;
+use futures_util::StreamExt;
 use http::{
     header::{
         ACCEPT_RANGES, ALLOW, CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_ENCODING, CONTENT_LENGTH,
@@ -15,7 +17,7 @@ use http::{
 use http_body_util::BodyExt;
 use std::{collections::BTreeMap, path::Path, time::Duration};
 use tempfile::TempDir;
-use tokio::{io::AsyncWriteExt, time::Instant};
+use tokio::{io::AsyncWriteExt, sync::mpsc, time::Instant};
 
 fn service(root: &Path, listing: bool) -> CompiledService {
     Service {

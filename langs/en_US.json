@@ -921,6 +921,7 @@
     "loggingSent": "sent",
     "loggingCapacity": "capacity",
     "errorLogTitle": "Error file",
+    "errorLogRoutingHelp": "Warnings, errors and worker panics go to this file when enabled, or to the console/systemd journal when disabled. File failures fall back to the console.",
     "errorLogPath": "Error log path",
     "errorLogFormat": "Format",
     "tls12": "TLS 1.2",
