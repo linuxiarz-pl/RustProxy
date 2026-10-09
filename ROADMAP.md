@@ -1,5 +1,11 @@
 # RustProxy roadmap
 
+## 0.29.5 - Roundcube PHP PATH_INFO routing
+
+- Resolve PHP `PATH_INFO` on an existing script before `try_files` falls back to the front controller, while preserving normal URL and script security checks.
+- Verify FastCGI parameters from an actual mock PHP-FPM exchange in Rust integration tests when Cargo is available.
+- Retain schema 9, Cold Cache format 3 and all previous PHP-FPM profile UI and vhost-cache behavior.
+
 ## 0.29.4 - Shared PHP-FPM profiles and local Web Server processing
 
 Current direction: 0.29.3 -> 0.29.4

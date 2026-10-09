@@ -1,7 +1,7 @@
 use super::*;
 use super::fastcgi::{
     fastcgi_params, parse_cgi_headers, read_fcgi_record, write_fcgi_record, FCGI_END_REQUEST,
-    FCGI_STDIN, FCGI_STDOUT,
+    FCGI_PARAMS, FCGI_STDIN, FCGI_STDOUT,
 };
 use axum::{body::Body, response::Response};
 use http::{

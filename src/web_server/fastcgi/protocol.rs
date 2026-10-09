@@ -25,7 +25,7 @@ use tokio::{
 const FCGI_VERSION_1: u8 = 1;
 const FCGI_BEGIN_REQUEST: u8 = 1;
 pub(super) const FCGI_END_REQUEST: u8 = 3;
-const FCGI_PARAMS: u8 = 4;
+pub(super) const FCGI_PARAMS: u8 = 4;
 pub(super) const FCGI_STDIN: u8 = 5;
 pub(super) const FCGI_STDOUT: u8 = 6;
 const FCGI_STDERR: u8 = 7;
