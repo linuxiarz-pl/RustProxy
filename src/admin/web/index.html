@@ -7,24 +7,9 @@
     <meta content="width=device-width, initial-scale=1" name="viewport" />
     <title>RustProxy / Control room</title>
     <link href="/favicon.svg" rel="icon" />
-    <link href="/assets/style.css" rel="stylesheet" />
-    <script defer="" src="/assets/app.js"></script>
-    <script defer="" src="/assets/management.js"></script>
-    <script defer="" src="/assets/drafts.js"></script>
-    <script defer="" src="/assets/integrations.js"></script>
-    <script defer="" src="/assets/vhosts.js"></script>
-    <script defer="" src="/assets/web-server-profiles.js"></script>
-    <script defer="" src="/assets/web-server.js"></script>
-    <script defer="" src="/assets/docker.js"></script>
-    <script defer="" src="/assets/streams.js"></script>
-    <script defer="" src="/assets/redirects.js"></script>
-    <script defer="" src="/assets/host404.js"></script>
-    <script defer="" src="/assets/traffic-panel.js"></script>
-    <script defer="" src="/assets/cache-panel.js"></script>
-    <script defer="" src="/assets/transform-panel.js"></script>
-    <script defer="" src="/assets/acme.js"></script>
-    <script defer="" src="/assets/settings.js"></script>
-    <script defer="" src="/assets/file-logs.js"></script>
+    <link href="/assets/style.css?v=__RUSTPROXY_VERSION__" rel="stylesheet" />
+    <!-- One ordered JS payload: no race between module fetches and session/config API. -->
+    <script defer="" src="/assets/app.js?v=__RUSTPROXY_VERSION__"></script>
 </head>
 
 <body>

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Network-independent browser bootstrap contract: visible recovery and early shell.
+// Browser bootstrap contract: visible recovery and early shell.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';

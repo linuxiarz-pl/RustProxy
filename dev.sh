@@ -108,6 +108,7 @@ if [[ "$mode" == "test" ]]; then
         node tools/checks/system_info_0301_ui_test.mjs
         node tools/checks/refresh_0310_ui_test.mjs
         node tools/checks/dashboard_startup_0310_ui_test.mjs
+        node tools/checks/dashboard_boot_0311_ui_test.mjs
         node tools/checks/panel_cache_http_0310_ui_test.mjs
         node tools/checks/vhost_origin_errors_0297_ui_test.mjs
         node tools/checks/www_redirect_ui_test.mjs

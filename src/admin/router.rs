@@ -40,6 +40,22 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/app/config-history.js"),
             include_str!("web/app/runtime.js"),
             include_str!("web/app/settings.js"),
+            include_str!("web/management.js"),
+            include_str!("web/drafts.js"),
+            include_str!("web/integrations.js"),
+            admin_vhosts_javascript(),
+            include_str!("web/web-server-profiles.js"),
+            include_str!("web/web-server.js"),
+            include_str!("web/docker.js"),
+            include_str!("web/streams.js"),
+            include_str!("web/redirects.js"),
+            include_str!("web/host404.js"),
+            include_str!("web/traffic-panel.js"),
+            include_str!("web/cache-panel.js"),
+            include_str!("web/transform-panel.js"),
+            include_str!("web/acme.js"),
+            include_str!("web/settings.js"),
+            include_str!("web/file-logs.js"),
         ]
         .join("\n")
     });

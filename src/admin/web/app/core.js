@@ -396,12 +396,13 @@ async function activate(info) {
     window.rustProxyRedirects?.applyPreferences(preferences);
     window.rustProxyNotFound?.applyPreferences(preferences);
     window.rustProxyStreams?.applyPreferences(preferences);
-    // The live SSE stream is already running. Configuration can load behind the
-    // visible shell; it does not belong in the live refresh cycle.
-    try { await loadConfig(); }
-    catch (error) {
-        if (authenticated && epoch === authEpoch) toast(error.message, true);
-        return;
+    for (let attempt = 0; attempt < 3 && authenticated && epoch === authEpoch; attempt++) {
+        try { await loadConfig(); break; }
+        catch (error) {
+            if (!authenticated || epoch !== authEpoch || error?.status === 401) return;
+            if (attempt === 2) { showStartupFailure(error); return; }
+            await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 400));
+        }
     }
     if (!authenticated || epoch !== authEpoch) return;
     // A single full snapshot seeds non-live diagnostics; subsequent updates

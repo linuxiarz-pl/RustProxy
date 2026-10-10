@@ -111,4 +111,4 @@ for fragment in ['class="metric-info cache-maintenance-info"',
                  'cacheHttpInvalidationCurlLabel',
                  'curl -i -X PURGE', 'curl -i -X BAN']:
     must(html, fragment)
-print(f'PASS: 0.31.0 admin/HTTP maintenance security source contracts; scanned {len(js_files)} first-party JS files. Actual Rust/wire behavior not tested.')
+print(f'PASS: admin/HTTP maintenance security source contracts; scanned {len(js_files)} first-party JS files. Actual Rust/wire behavior not tested.')

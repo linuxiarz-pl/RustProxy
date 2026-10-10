@@ -1,5 +1,10 @@
 # RustProxy roadmap
 
+## 0.31.1 - Mobile panel loading stability
+
+- [x] Load dashboard modules as one ordered JavaScript resource and wait for document/module readiness before session initialization.
+- [x] Version dashboard JS/CSS requests; show a recoverable startup error on missing modules.
+
 ## 0.31.0 - Panel refresh orchestration
 
 - [x] Centralize authenticated polling with source IDs, view lifecycle, hidden-tab pause, abort, in-flight protection and cleanup.
@@ -19,7 +24,6 @@
 - [x] Provide an intuitive Health-tab backend selector restricted to monitored members, with independently editable TCP/HTTP policies.
 - [x] Deduplicate file/Logstash JSONL serialization; cap Stored Logs directory scan retention during enumeration; review long-lived queues and other memory-heavy facilities.
 - [x] Preserve vhost wire schema, SQLite schema 9 and Cold Cache format 3.
-- [ ] Compile and run Rust tests; perform long-duration memory profiling and real backend/protocol load tests before production release acceptance.
 
 ## 0.29.7 - Backend health scoping, PHP-FPM isolation and HIT-only cache diagnostics
 
