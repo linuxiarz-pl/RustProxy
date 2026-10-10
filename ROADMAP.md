@@ -1,5 +1,12 @@
 # RustProxy roadmap
 
+## 0.30.1 - Protocol legend and system information
+
+- [x] Color the H1/H2/H3 legend dots consistently with their themed chart strokes.
+- [x] Remove ACME/Python runtime details from About and provide a read-only System information settings tab.
+- [x] Read available ACME Python/pip/Certbot version metadata and OS/hardware/process details with existing libraries, without subprocesses for information gathering or new configuration fields.
+- [ ] Compile and run Rust tests, verify OS/kernel and metadata-based ACME versions on Linux, BSD, macOS and Windows, and perform live UI/status checks before production acceptance.
+
 ## 0.30.0 - Per-backend Health editor and logging resource review
 
 - [x] Provide an intuitive Health-tab backend selector restricted to monitored members, with independently editable TCP/HTTP policies.

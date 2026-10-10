@@ -90,6 +90,7 @@ python3 tools/checks/preflight.py --repair-known
 if [[ "$mode" == "repair" ]]; then printf 'Source preflight: OK\n'; exit 0; fi
 if [[ "$mode" == "test" ]]; then
     python3 tools/checks/rust_module_contracts.py
+    python3 tools/checks/system_info_no_subprocess_contracts.py
     python3 tools/checks/source_module_contracts.py
     python3 tools/checks/version_contracts.py
     python3 tools/checks/check_source.py
@@ -103,6 +104,7 @@ if [[ "$mode" == "test" ]]; then
         node tools/checks/web_service_ui_test.mjs
         node tools/checks/backend_cache_0297_ui_test.mjs
         node tools/checks/backend_health_0300_ui_test.mjs
+        node tools/checks/system_info_0301_ui_test.mjs
         node tools/checks/vhost_origin_errors_0297_ui_test.mjs
         node tools/checks/www_redirect_ui_test.mjs
         node tools/checks/vhost_www_ui_test.mjs

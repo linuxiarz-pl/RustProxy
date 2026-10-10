@@ -7606,6 +7606,11 @@ body[data-density="compact"] .page-footer {
     background: currentColor;
 }
 
+/* The legend keys must use the same theme/preset palette as the SVG strokes. */
+.stat-chart .stat-chart-legend .legend-h1 i { background: var(--traffic-h1); }
+.stat-chart .stat-chart-legend .legend-h2 i { background: var(--traffic-h2); }
+.stat-chart .stat-chart-legend .legend-h3 i { background: var(--traffic-h3); }
+
 .stat-chart .stat-chart-legend b {
     font-family: var(--mono);
     font-weight: 500;
@@ -7809,7 +7814,13 @@ body[data-density="compact"] .page-footer {
 }
 
 .runtime-information-card {
-    margin-top: 12px;
+    margin-top: 0;
+}
+
+.runtime-information-card h3 {
+    margin: 16px 0 8px;
+    font-size: 12px;
+    font-weight: 600;
 }
 
 .runtime-information-grid {

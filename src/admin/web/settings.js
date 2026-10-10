@@ -219,13 +219,44 @@ curl --fail --show-error --request POST \
     const syncAdminTls = () => { $("admin-certificate").disabled = !$("admin-tls").checked; }; syncAdminTls();
     $("admin-status").textContent = adminStatus?.restart_required ? t("restartPending") : adminStatus?.active?.tls ? `${t("administrationActiveHttps")}: ${adminStatus.active.listen}` : `${t("administrationActiveHttp")}: ${adminStatus?.active?.listen || latestStatus?.admin_listen || "-"}`;
     const runtime = latestStatus?.runtime || {};
-    for (const [id, key] of [["runtime-platform", "platform"], ["runtime-statistics-source", "statistics_source"], ["runtime-data-directory", "data_directory"], ["runtime-database-path", "database_path"]]) {
-      const node = $(id); if (node) node.textContent = runtime[key] || t("unavailable");
-    }
+    const system = latestStatus?.system || {};
+    const hasMetric = value => value !== null && value !== undefined && Number.isFinite(Number(value));
+    const humanCount = value => hasMetric(value) ? Number(value).toLocaleString(locale()) : t("unavailable");
+    const humanBytes = value => hasMetric(value) ? bytes(Number(value)) : t("unavailable");
+    const humanUptime = value => hasMetric(value) ? uptime(Number(value)) : t("unavailable");
+    const percent = value => hasMetric(value) ? `${Number(value).toLocaleString(locale(), { maximumFractionDigits: 1 })}%` : t("unavailable");
+    const ram = hasMetric(system.memory_used_bytes) || hasMetric(system.memory_total_bytes)
+      ? `${humanBytes(system.memory_used_bytes)} / ${humanBytes(system.memory_total_bytes)}` : t("unavailable");
+    for (const [id, value] of [
+      ["runtime-version", latestStatus?.version],
+      ["runtime-platform", runtime.platform],
+      ["runtime-operating-system", runtime.operating_system],
+      ["runtime-kernel-version", runtime.kernel_version],
+      ["runtime-architecture", runtime.architecture],
+      ["runtime-logical-cpus", humanCount(system.logical_cpus)],
+      ["runtime-cpu-usage", percent(system.cpu_percent)],
+      ["runtime-system-memory", ram],
+      ["runtime-system-uptime", humanUptime(system.system_uptime_seconds)],
+      ["runtime-process-uptime", humanUptime(latestStatus?.uptime_seconds)],
+      ["runtime-process-memory", humanBytes(system.process_rss_bytes)],
+      ["runtime-process-threads", humanCount(system.process_threads)],
+      ["runtime-open-fds", humanCount(system.open_fds)],
+      ["runtime-statistics-source", runtime.statistics_source],
+      ["runtime-data-directory", runtime.data_directory],
+      ["runtime-database-path", runtime.database_path]
+    ]) { const node = $(id); if (node) node.textContent = value ?? t("unavailable"); }
     const certificateRuntime = runtime.certificate_runtime || {};
     const availability = flag => flag === true ? t("runtimeAvailable") : flag === false ? t("runtimeUnavailable") : t("unavailable");
     const modeLabel = certificateRuntime.status === "unavailable" ? t("certificateRuntimeUnavailable") : certificateRuntime.status === "ready" && certificateRuntime.mode === "managed" ? t("certificateRuntimeManaged") : certificateRuntime.status === "ready" && certificateRuntime.mode === "system" ? t("certificateRuntimeSystem") : t("certificateRuntimePreparing");
-    for (const [id, text] of [["runtime-acme-mode", modeLabel], ["runtime-python", availability(certificateRuntime.python)], ["runtime-pip", availability(certificateRuntime.pip)], ["runtime-certbot", availability(certificateRuntime.certbot)]]) { const node = $(id); if (node) node.textContent = text; }
+    const versioned = (flag, version) => version && flag === true ? `${availability(flag)} · ${version}` : availability(flag);
+    for (const [id, value] of [
+      ["runtime-acme-mode", modeLabel],
+      ["runtime-acme-status", certificateRuntime.message ? t(certificateRuntime.message) : t("unavailable")],
+      ["runtime-python", versioned(certificateRuntime.python, certificateRuntime.python_version)],
+      ["runtime-pip", versioned(certificateRuntime.pip, certificateRuntime.pip_version)],
+      ["runtime-certbot", versioned(certificateRuntime.certbot, certificateRuntime.certbot_version)],
+      ["runtime-acme-directory", certificateRuntime.managed_directory]
+    ]) { const node = $(id); if (node) node.textContent = value || t("unavailable"); }
 
     const policy = envelope.config.tls?.policy || { tls12: true, tls13: true, cipher_suites: [] };
     if (!settingsDirty.has("tls-policy-form")) { $("tls-policy-12").checked = policy.tls12 !== false; $("tls-policy-13").checked = policy.tls13 !== false; $("tls-policy-ciphers").value = (policy.cipher_suites || []).join("\n"); }

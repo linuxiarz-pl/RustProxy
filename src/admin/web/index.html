@@ -1768,6 +1768,9 @@
                             aria-controls="settings-page-administration" aria-selected="false"
                             data-i18n="administration" data-settings-tab="administration"
                             id="settings-tab-administration" role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-system-info" aria-selected="false"
+                            data-i18n="systemInformation" data-settings-tab="system-info"
+                            id="settings-tab-system-info" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-certificate-api" aria-selected="false"
                             data-i18n="certificateApiTitle" data-settings-tab="certificate-api"
                             id="settings-tab-certificate-api" role="tab" tabindex="-1" type="button"></button><button
@@ -2698,30 +2701,52 @@
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
                                         type="submit">Validate, save and apply</button></div>
                             </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-system-info" class="settings-page"
+                            data-settings-page="system-info" hidden="" id="settings-page-system-info" role="tabpanel">
                             <article class="card edit-form runtime-information-card">
                                 <div class="card-heading">
-                                    <h2 data-i18n="runtimeInformation">Runtime information</h2><span
-                                        class="pill">API</span>
+                                    <h2 data-i18n="systemInformation">System information</h2><span class="pill">API</span>
                                 </div>
-                                <p class="fine" data-i18n="runtimeInformationHelp">Reported by the running RustProxy
-                                    process and available only from the authenticated administrator status API.</p>
+                                <p class="fine" data-i18n="systemInformationHelp">Live, read-only information from the authenticated RustProxy status API. Unavailable metrics are not estimated.</p>
+                                <h3 data-i18n="systemHostHeading">Operating system and hardware</h3>
                                 <div class="runtime-information-grid">
-                                    <div><span class="small-label" data-i18n="runtimePlatform">Platform</span><code
-                                            id="runtime-platform">-</code></div>
-                                    <div><span class="small-label" data-i18n="statisticsSource">Statistics
-                                            source</span><code id="runtime-statistics-source">-</code></div>
-                                    <div><span class="small-label" data-i18n="dataDirectory">Data directory</span><code
-                                            id="runtime-data-directory">-</code></div>
-                                    <div><span class="small-label" data-i18n="databaseLocation">Database</span><code
-                                            id="runtime-database-path">-</code></div>
-                                    <div><span class="small-label" data-i18n="runtimeAcmeMode">ACME mode</span><code
-                                            id="runtime-acme-mode">-</code></div>
-                                    <div><span class="small-label" data-i18n="runtimePython">Python</span><code
-                                            id="runtime-python">-</code></div>
-                                    <div><span class="small-label" data-i18n="runtimePip">pip</span><code
-                                            id="runtime-pip">-</code></div>
-                                    <div><span class="small-label" data-i18n="runtimeCertbot">Certbot</span><code
-                                            id="runtime-certbot">-</code></div>
+                                    <div><span class="small-label" data-i18n="runtimePlatform">Platform</span><code id="runtime-platform">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemOsVersion">Operating system</span><code id="runtime-operating-system">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemKernel">Kernel</span><code id="runtime-kernel-version">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemArchitecture">Architecture</span><code id="runtime-architecture">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemLogicalCpus">Logical CPUs</span><code id="runtime-logical-cpus">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemCpuLoad">CPU usage</span><code id="runtime-cpu-usage">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemMemory">RAM used / total</span><code id="runtime-system-memory">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemUptime">System uptime</span><code id="runtime-system-uptime">-</code></div>
+                                </div>
+                                <h3 data-i18n="systemProcessHeading">RustProxy process</h3>
+                                <div class="runtime-information-grid">
+                                    <div><span class="small-label" data-i18n="systemAppVersion">RustProxy version</span><code id="runtime-version">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemProcessUptime">Process uptime</span><code id="runtime-process-uptime">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemProcessMemory">Process RAM (RSS)</span><code id="runtime-process-memory">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemProcessThreads">Process threads</span><code id="runtime-process-threads">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemOpenFds">Open file descriptors</span><code id="runtime-open-fds">-</code></div>
+                                    <div><span class="small-label" data-i18n="statisticsSource">Statistics source</span><code id="runtime-statistics-source">-</code></div>
+                                </div>
+                            </article>
+                            <article class="card edit-form runtime-information-card">
+                                <div class="card-heading"><h2 data-i18n="systemCertificateHeading">ACME / Python environment</h2></div>
+                                <p class="fine" data-i18n="systemCertificateHelp">Versions refer to the interpreter and tools actually selected for certificate management, not an arbitrary Python installation.</p>
+                                <div class="runtime-information-grid">
+                                    <div><span class="small-label" data-i18n="runtimeAcmeMode">ACME mode</span><code id="runtime-acme-mode">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemAcmeStatus">ACME status</span><code id="runtime-acme-status">-</code></div>
+                                    <div><span class="small-label" data-i18n="runtimePython">Python</span><code id="runtime-python">-</code></div>
+                                    <div><span class="small-label" data-i18n="runtimePip">pip</span><code id="runtime-pip">-</code></div>
+                                    <div><span class="small-label" data-i18n="runtimeCertbot">Certbot</span><code id="runtime-certbot">-</code></div>
+                                    <div><span class="small-label" data-i18n="certificateRuntimePath">Managed environment</span><code id="runtime-acme-directory">-</code></div>
+                                </div>
+                            </article>
+                            <article class="card edit-form runtime-information-card">
+                                <div class="card-heading"><h2 data-i18n="systemPathsHeading">Data locations</h2></div>
+                                <div class="runtime-information-grid">
+                                    <div><span class="small-label" data-i18n="dataDirectory">Data directory</span><code id="runtime-data-directory">-</code></div>
+                                    <div><span class="small-label" data-i18n="databaseLocation">Database</span><code id="runtime-database-path">-</code></div>
                                 </div>
                             </article>
                         </div>
@@ -3659,18 +3684,9 @@ log_errors = On</code></pre>
                     <dt data-i18n="aboutLicense">License</dt>
                     <dd data-i18n="aboutLicenseValue">Open Source</dd>
                 </div>
-                <div>
-                    <dt data-i18n="runtimeAcmeMode">ACME mode</dt>
-                    <dd id="about-acme-mode">-</dd>
-                </div>
-                <div>
-                    <dt data-i18n="aboutPythonRuntime">Certificate Python runtime</dt>
-                    <dd id="about-python-runtime">-</dd>
-                </div>
             </dl>
             <p data-i18n="aboutOpenSourceText">RustProxy is an open-source project. Its source code is publicly
                 available for inspection, development and community contribution.</p>
-            <p class="about-python-details" id="about-python-details"></p>
             <a class="outline about-repository" href="https://git.linuxiarz.pl/gru/RustProxy" rel="noopener noreferrer"
                 target="_blank"><span data-i18n="aboutRepository">Official source
                     repository</span><span>git.linuxiarz.pl/gru/RustProxy</span></a>
