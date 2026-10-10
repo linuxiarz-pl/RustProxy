@@ -16,3 +16,6 @@ include!("tests/v022_cache_tests.rs");
 #[cfg(test)]
 include!("tests/cold_tier_tests.rs");
 
+
+#[cfg(test)]
+include!("tests/http_invalidation_tests.rs");

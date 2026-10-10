@@ -126,7 +126,7 @@ pub enum AppliedEncoding {
 impl AppliedEncoding {
     const PREFERENCE: [Self; 4] = [Self::Zstd, Self::Brotli, Self::Gzip, Self::Deflate];
 
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Gzip => "gzip",
             Self::Brotli => "br",
@@ -215,7 +215,7 @@ fn quality(raw: &str) -> Option<u16> {
     Some((value * 1000.0).round() as u16)
 }
 
-fn preferred_encoding(headers: &HeaderMap, settings: &Settings) -> Option<AppliedEncoding> {
+pub(crate) fn preferred_encoding(headers: &HeaderMap, settings: &Settings) -> Option<AppliedEncoding> {
     let mut explicit = [None; 4];
     let mut wildcard = None;
     for line in headers.get_all("accept-encoding").iter() {

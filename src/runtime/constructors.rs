@@ -176,6 +176,7 @@ impl App {
             auth,
             viewer_slots: Arc::new(Semaphore::new(8)),
             certificate_slots: Arc::new(Semaphore::new(2)),
+            cache_invalidation_slots: Arc::new(Semaphore::new(2)),
             metrics: Arc::new(Metrics::default()),
             transform_metrics: Arc::new(crate::transform::Metrics::default()),
             traffic,

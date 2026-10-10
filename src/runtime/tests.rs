@@ -62,6 +62,7 @@ mod cache_revision_tests {
         wire_only.cache.expose_resident_age = !wire_only.cache.expose_resident_age;
         wire_only.cache.expose_only_hits = !wire_only.cache.expose_only_hits;
         wire_only.cache.via_header = Some("RustProxy edge".into());
+        wire_only.cache.http_invalidation_allowed_cidrs = vec!["192.0.2.42".into()];
         assert_eq!(cache_revision(&wire_only), identity);
         assert!(matches!(
             cache_invalidation(&base, &wire_only),

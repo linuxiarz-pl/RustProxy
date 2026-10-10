@@ -149,6 +149,9 @@ pub struct Settings {
     pub max_ttl_seconds: u64,
     pub bypass_query: bool,
     pub bypass_prefixes: Vec<String>,
+    /// Actual client IP/CIDR allowlist for HTTP BAN/PURGE. Empty disables these
+    /// public-listener methods (independent of authenticated admin API).
+    pub http_invalidation_allowed_cidrs: Vec<String>,
     /// For explicitly selected static extensions, ignore request Cookie when
     /// deciding cache eligibility and when building the shared cache key.
     pub static_ignore_cookies: bool,
@@ -210,6 +213,7 @@ impl Default for Settings {
             max_ttl_seconds: 86_400,
             bypass_query: false,
             bypass_prefixes: Vec::new(),
+            http_invalidation_allowed_cidrs: Vec::new(),
             // Static assets are normally representation-identical for logged-in and
             // anonymous visitors. Keep this enabled by default once the shared cache
             // itself is enabled; response-side privacy guards still reject Set-Cookie,

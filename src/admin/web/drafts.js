@@ -61,6 +61,7 @@
       const remove = el("button", "×", "draft-dock-remove"); remove.type = "button"; remove.setAttribute("aria-label", t("draftDiscard")); remove.addEventListener("click", () => void discard(draft.id));
       row.append(open, remove); list.append(row);
     }
+    window.rustProxyRefresh?.sync();
   }
   toggle.addEventListener("click", () => { collapsed = !collapsed; render(); });
   function register(type, api) { editors.set(type, api); render(); }
@@ -92,7 +93,10 @@
   }
   const takeChildren = node => { const children = [...node.childNodes]; node.replaceChildren(); return children; };
   const restoreChildren = (node, children) => node.replaceChildren(...(children || []));
-  if (typeof setInterval === "function") setInterval(() => { if (drafts.length && !collapsed) render(); }, 60000);
+  window.rustProxyRefresh?.register("drafts", {
+    interval: () => 60, active: () => drafts.length > 0 && !collapsed,
+    run: async () => render()
+  });
 
   window.rustProxyDrafts = { register, dock: dockEditor, prepare, reset, refresh: render, captureControls, restoreControls, takeChildren, restoreChildren };
 })();

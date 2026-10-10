@@ -78,6 +78,7 @@ impl Settings {
                 "cache bypass prefixes must be normalized absolute paths"
             );
         }
+        self.validate_http_invalidation_allowlist()?;
         ensure!(
             self.static_extensions.len() <= 64,
             "at most 64 static cache extensions"

@@ -1,5 +1,12 @@
 # RustProxy roadmap
 
+## 0.31.0 - Panel refresh orchestration
+
+- [x] Centralize authenticated polling with source IDs, view lifecycle, hidden-tab pause, abort, in-flight protection and cleanup.
+- [x] Separate compact live telemetry from infrequent cached system diagnostics; allow per-client SSE pacing and reconnect-only fallback.
+- [x] Add per-account refresh preferences, reset/manual actions, language packs, endpoint contracts and regression tests.
+- [ ] Compile/test on Rust toolchain and perform real multi-session SSE, latency and long-running browser acceptance before production release.
+
 ## 0.30.1 - Protocol legend and system information
 
 - [x] Color the H1/H2/H3 legend dots consistently with their themed chart strokes.

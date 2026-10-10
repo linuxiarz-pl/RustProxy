@@ -233,6 +233,7 @@ pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
             "/docs/SECURITY_AUDIT.md"
         )),
     ),
+    reader_doc!("docs/SECURITY_AUDIT_0.31.0.md", "audits"),
     (
         "docs/SETTINGS.md",
         "guides",
@@ -243,6 +244,7 @@ pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
         "guides",
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/STREAMS.md")),
     ),
+    reader_doc!("docs/IMPLEMENTATION_0.31.0.md", "technical"),
     (
         "docs/TEST_REPORT.md",
         "guides",

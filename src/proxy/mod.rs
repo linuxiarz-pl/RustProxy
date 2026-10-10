@@ -1,9 +1,13 @@
 include!("types.rs");
 include!("error_fallback.rs");
 include!("cache_helpers.rs");
+include!("cache_http_invalidation.rs");
 include!("upstream_helpers.rs");
 include!("redirect_helpers.rs");
 include!("forward_entry.rs");
 
 #[cfg(test)]
 include!("tests/authority_tests.rs");
+
+#[cfg(test)]
+include!("tests/http_invalidation_tests.rs");

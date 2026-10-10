@@ -99,12 +99,16 @@ if [[ "$mode" == "test" ]]; then
     python3 tools/checks/high_traffic_memory_model.py
     python3 tools/checks/web_server_contracts.py
     python3 tools/checks/security_contracts.py
+    python3 tools/checks/admin_surface_audit_0310.py
     python3 tools/checks/security_dependency_contracts.py
     if command -v node >/dev/null 2>&1; then
         node tools/checks/web_service_ui_test.mjs
         node tools/checks/backend_cache_0297_ui_test.mjs
         node tools/checks/backend_health_0300_ui_test.mjs
         node tools/checks/system_info_0301_ui_test.mjs
+        node tools/checks/refresh_0310_ui_test.mjs
+        node tools/checks/dashboard_startup_0310_ui_test.mjs
+        node tools/checks/panel_cache_http_0310_ui_test.mjs
         node tools/checks/vhost_origin_errors_0297_ui_test.mjs
         node tools/checks/www_redirect_ui_test.mjs
         node tools/checks/vhost_www_ui_test.mjs

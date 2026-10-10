@@ -54,7 +54,7 @@ def run_load(
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
     tls = ssl._create_unverified_context() if insecure else ssl.create_default_context()
     connection_type = http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
-    headers = {"user-agent": "RustProxy-Memory-Stress/0.30.0", "accept": "*/*"}
+    headers = {"user-agent": "RustProxy-Memory-Stress/0.31.0", "accept": "*/*"}
     if host_header:
         headers["host"] = host_header
 

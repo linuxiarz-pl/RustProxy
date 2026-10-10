@@ -38,6 +38,7 @@ pub struct App {
     pub auth: Arc<crate::auth::Auth>,
     pub viewer_slots: Arc<Semaphore>,
     pub certificate_slots: Arc<Semaphore>,
+    pub cache_invalidation_slots: Arc<Semaphore>,
     pub metrics: Arc<Metrics>,
     pub transform_metrics: Arc<crate::transform::Metrics>,
     pub traffic: Arc<crate::traffic::Analytics>,
@@ -95,6 +96,8 @@ fn cache_revision(config: &config::Config) -> u64 {
     // edits; the new behavior applies immediately on the next request.
     cache.bypass_query = false;
     cache.bypass_prefixes.clear();
+    // Remote maintenance permissions cannot change stored object representations.
+    cache.http_invalidation_allowed_cidrs.clear();
     cache.expose_status = false;
     cache.expose_hits = false;
     cache.expose_cache_status = false;

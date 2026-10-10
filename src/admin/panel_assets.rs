@@ -1,0 +1,57 @@
+// Fixed private admin assets, shared by all admins. The existing route/access
+// allowlist decides which paths are reachable. Do not expand routes dynamically.
+use super::panel_content::PanelContent;
+use crate::runtime::App;
+use axum::{extract::{Request, State}, response::{IntoResponse, Response}};
+use http::StatusCode;
+use std::{collections::HashMap, sync::{Arc, LazyLock, OnceLock}};
+
+struct Asset {
+    mime: &'static str,
+    raw: &'static str,
+    content: OnceLock<PanelContent>,
+}
+
+const JS: &str = "text/javascript; charset=utf-8";
+const JSON: &str = "application/json; charset=utf-8";
+const CSS: &str = "text/css; charset=utf-8";
+const SVG: &str = "image/svg+xml";
+
+static ASSETS: LazyLock<HashMap<&'static str, Asset>> = LazyLock::new(|| {
+    let entries: [(&'static str, &'static str, &'static str); 22] = [
+        ("/assets/login.js", JS, include_str!("web/login.js")),
+        ("/assets/login-langs.json", JSON, include_str!(concat!(env!("OUT_DIR"), "/login-langs.json"))),
+        ("/assets/langs.json", JSON, include_str!(concat!(env!("OUT_DIR"), "/langs.json"))),
+        ("/assets/app.js", JS, super::admin_app_javascript()),
+        ("/assets/management.js", JS, include_str!("web/management.js")),
+        ("/assets/drafts.js", JS, include_str!("web/drafts.js")),
+        ("/assets/integrations.js", JS, include_str!("web/integrations.js")),
+        ("/assets/traffic-panel.js", JS, include_str!("web/traffic-panel.js")),
+        ("/assets/cache-panel.js", JS, include_str!("web/cache-panel.js")),
+        ("/assets/transform-panel.js", JS, include_str!("web/transform-panel.js")),
+        ("/assets/file-logs.js", JS, include_str!("web/file-logs.js")),
+        ("/assets/settings.js", JS, include_str!("web/settings.js")),
+        ("/assets/acme.js", JS, include_str!("web/acme.js")),
+        ("/assets/vhosts.js", JS, super::admin_vhosts_javascript()),
+        ("/assets/web-server-profiles.js", JS, include_str!("web/web-server-profiles.js")),
+        ("/assets/web-server.js", JS, include_str!("web/web-server.js")),
+        ("/assets/docker.js", JS, include_str!("web/docker.js")),
+        ("/assets/streams.js", JS, include_str!("web/streams.js")),
+        ("/assets/redirects.js", JS, include_str!("web/redirects.js")),
+        ("/assets/host404.js", JS, include_str!("web/host404.js")),
+        ("/assets/style.css", CSS, include_str!("web/style.css")),
+        ("/favicon.svg", SVG, include_str!("web/favicon.svg")),
+    ];
+    entries.into_iter().map(|(path, mime, raw)| (path, Asset { mime, raw, content: OnceLock::new() }))
+        .collect()
+});
+
+pub(super) async fn serve(State(state): State<Arc<App>>, request: Request) -> Response {
+    let Some(asset) = ASSETS.get(request.uri().path()) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let snapshot = state.config.load();
+    let codecs = &snapshot.envelope.config.administration.panel_compression;
+    asset.content.get_or_init(|| PanelContent::new(asset.raw))
+        .response(request.headers(), codecs, asset.mime)
+}
