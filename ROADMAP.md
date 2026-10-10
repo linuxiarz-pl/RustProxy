@@ -1,5 +1,12 @@
 # RustProxy roadmap
 
+## 0.30.0 - Per-backend Health editor and logging resource review
+
+- [x] Provide an intuitive Health-tab backend selector restricted to monitored members, with independently editable TCP/HTTP policies.
+- [x] Deduplicate file/Logstash JSONL serialization; cap Stored Logs directory scan retention during enumeration; review long-lived queues and other memory-heavy facilities.
+- [x] Preserve vhost wire schema, SQLite schema 9 and Cold Cache format 3.
+- [ ] Compile and run Rust tests; perform long-duration memory profiling and real backend/protocol load tests before production release acceptance.
+
 ## 0.29.7 - Backend health scoping, PHP-FPM isolation and HIT-only cache diagnostics
 
 - [x] Support per-backend active/passive health monitoring disablement and independent health-check settings.

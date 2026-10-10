@@ -64,13 +64,13 @@ const value = {
 vm.runInNewContext(`${core.slice(start, end)}\nmemberRow(parent, value);`, {
   parent, value, el, text, field, button, note,
   t: key => key, toast: () => {}, changed: () => {},
-  appConfirm: async () => true, adminListenerBackendCandidate: () => false
+  appConfirm: async () => true, adminListenerBackendCandidate: () => false, backendHealthEditorControl: null
 });
 const row = parent.children[0];
-const input = name => row.querySelectorAll().find(item => item.name === name);
+const input = name => (name.startsWith('member-health-') && name !== 'member-health-enabled' ? row.memberHealthPanel : row).querySelectorAll().find(item => item.name === name);
 const fields = [];
 const visit = node => { if (node.classes.has('vh-backend-health-fields')) fields.push(node); for (const child of node.children) visit(child); };
-visit(row);
+visit(row.memberHealthPanel);
 check(fields.length === 1, 'Custom backend health panel not created');
 check(input('member-pool').checked === false, 'Internal 404 backend accidentally joined balanced pool');
 check(input('member-enabled').checked === true, 'Backend was disabled when monitoring was disabled');
@@ -79,19 +79,21 @@ check(input('member-health-custom').checked === true, 'Custom health not restore
 check(input('member-health-mode').value === 'http', 'Member health mode lost');
 check(input('member-health-path').value === '/ready', 'Member health path lost');
 check(input('member-health-interval').value === '10000', 'Member check interval lost');
-check(fields[0].hidden === false, 'Custom health fields hidden despite override');
+check(fields[0].hidden === false && input('member-health-path').disabled, 'Unmonitored backend settings should be retained but disabled');
 input('member-health-custom').checked = false;
 input('member-health-custom').dispatch('change');
 check(fields[0].hidden && input('member-health-path').disabled, 'Inherit switch did not hide/disable overrides');
 input('member-health-custom').checked = true;
 input('member-health-custom').dispatch('change');
-check(!fields[0].hidden && !input('member-health-path').disabled, 'Custom fields failed to re-enable');
+check(!fields[0].hidden && input('member-health-path').disabled, 'Unmonitored backend unexpectedly became editable');
 input('member-health-enabled').checked = true;
+input('member-health-enabled').dispatch('change');
+check(!input('member-health-path').disabled, 'Monitored custom fields failed to re-enable');
 check(input('member-pool').checked === false, 'Monitoring switch changed balanced-pool eligibility');
 
 for (const part of [
   'health_check_enabled: yes("member-health-enabled", row)',
-  'health_check: yes("member-health-custom", row)',
+  'health_check: yes("member-health-custom", row.memberHealthPanel)',
   'expose_only_hits: tri("vh-cache-only-hits")',
 ]) check((editor + core).includes(part), `Missing saved field: ${part}`);
 check(editor.includes('tri(cacheOptions, "vh-cache-only-hits", "cacheOnlyHits", cache.expose_only_hits)'), 'Vhost cache override does not roundtrip');

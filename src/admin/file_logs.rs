@@ -84,7 +84,7 @@ fn configured_file_log_sources(config: &crate::config::Config) -> Vec<FileLogSou
             .ok()
             .is_some_and(|meta| meta.file_type().is_dir() && !meta.file_type().is_symlink());
         if directory_safe {
-            let mut entries = std::fs::read_dir(&directory)
+            let entries = newest_log_files(std::fs::read_dir(&directory)
                 .ok()
                 .into_iter()
                 .flat_map(|iter| iter.filter_map(|entry| entry.ok()))
@@ -102,10 +102,7 @@ fn configured_file_log_sources(config: &crate::config::Config) -> Vec<FileLogSou
                     }
                     let meta = entry.metadata().ok()?;
                     Some((name, path, file_modified_ms(&meta)))
-                })
-                .collect::<Vec<_>>();
-            entries.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
-            entries.truncate(256);
+                }), 256);
             for (name, path, _) in entries {
                 let id = if name.ends_with(".jsonl") {
                     format!("vhost:{}", name.trim_end_matches(".jsonl"))

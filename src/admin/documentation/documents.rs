@@ -137,6 +137,7 @@ pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
         "historical",
         include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/MANAGEMENT.md")),
     ),
+    reader_doc!("docs/MEMORY_STRESS.md", "technical"),
     (
         "docs/MIGRATION.md",
         "guides",

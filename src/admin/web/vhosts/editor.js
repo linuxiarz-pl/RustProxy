@@ -34,7 +34,7 @@
   }
 
   function load(value = defaults(), migrationIds = [], show = true) {
-    draftEpoch++; stagedCertificates = []; uploading = false;
+    draftEpoch++; stagedCertificates = []; uploading = false; backendHealthEditorControl = null;
     editing = value.id || null; revision = envelope?.revision ?? null; dirty = false; initialized = true;
     container.replaceChildren(); $("vhost-editing").textContent = t(editing ? "vhEditLabel" : "vhNewLabel");
     let g = group("vhEditor"); field(g, "id", "vhId", value.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_-]{1,64}" }); if (editing) note(g, "vhIdRenameHelp");
@@ -205,6 +205,8 @@
     field(g, "health-path", "vhHealthPath", health.path || "/", "text", { required: true, maxLength: 1024 });
     field(g, "health-host", "vhHealthHost", health.host || "", "text", { maxLength: 260 });
     for (const [name, key, val, min, max] of [["interval", "vhInterval", health.interval_ms ?? 5000, 250, 300000], ["timeout", "vhTimeout", health.timeout_ms ?? 2000, 50, 60000], ["slow", "vhSlow", health.slow_response_ms ?? 1500, 0, 60000], ["fall", "vhFall", health.fall ?? 3, 1, 20], ["rise", "vhRise", health.rise ?? 2, 1, 20], ["status-min", "vhStatusMin", health.expected_status_min ?? 200, 100, 599], ["status-max", "vhStatusMax", health.expected_status_max ?? 399, 100, 599]]) field(g, name, key, val, "number", { required: true, min, max }); note(g, "vhHealthNote");
+    backendHealthEditorControl = backendHealthEditor(g, members);
+    note(g, "backendHealthOverridesHelp");
     const passive = settings.passive_health || {};
     g = group("vhPassiveHealth");
     const passiveEnabled = field(g, "passive-enabled", "vhPassiveEnabled", passive.enabled === true, "checkbox");
@@ -391,11 +393,11 @@
       id: str("member-id", row), url: str("member-url", row), weight: num("member-weight", row), enabled: yes("member-enabled", row),
       pool_eligible: yes("member-pool", row), backup: yes("member-backup", row), drain: yes("member-drain", row),
       health_check_enabled: yes("member-health-enabled", row),
-      health_check: yes("member-health-custom", row) ? {
-        mode: str("member-health-mode", row), path: str("member-health-path", row), host: nullable("member-health-host", row),
-        interval_ms: num("member-health-interval", row), timeout_ms: num("member-health-timeout", row), slow_response_ms: num("member-health-slow", row),
-        fall: num("member-health-fall", row), rise: num("member-health-rise", row),
-        expected_status_min: num("member-health-min", row), expected_status_max: num("member-health-max", row)
+      health_check: yes("member-health-custom", row.memberHealthPanel) ? {
+        mode: str("member-health-mode", row.memberHealthPanel), path: str("member-health-path", row.memberHealthPanel), host: nullable("member-health-host", row.memberHealthPanel),
+        interval_ms: num("member-health-interval", row.memberHealthPanel), timeout_ms: num("member-health-timeout", row.memberHealthPanel), slow_response_ms: num("member-health-slow", row.memberHealthPanel),
+        fall: num("member-health-fall", row.memberHealthPanel), rise: num("member-health-rise", row.memberHealthPanel),
+        expected_status_min: num("member-health-min", row.memberHealthPanel), expected_status_max: num("member-health-max", row.memberHealthPanel)
       } : null,
       allow_private: yes("member-private", row), accept_local_listener_risk: yes("member-local-risk", row),
       preserve_host: yes("member-host", row), protocol: str("member-protocol", row), address_allowlist: lines(str("member-allowlist", row)),

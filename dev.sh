@@ -95,12 +95,14 @@ if [[ "$mode" == "test" ]]; then
     python3 tools/checks/check_source.py
     python3 tools/checks/release_smoke.py
     python3 tools/checks/memory_contracts.py
+    python3 tools/checks/high_traffic_memory_model.py
     python3 tools/checks/web_server_contracts.py
     python3 tools/checks/security_contracts.py
     python3 tools/checks/security_dependency_contracts.py
     if command -v node >/dev/null 2>&1; then
         node tools/checks/web_service_ui_test.mjs
         node tools/checks/backend_cache_0297_ui_test.mjs
+        node tools/checks/backend_health_0300_ui_test.mjs
         node tools/checks/vhost_origin_errors_0297_ui_test.mjs
         node tools/checks/www_redirect_ui_test.mjs
         node tools/checks/vhost_www_ui_test.mjs

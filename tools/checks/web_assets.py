@@ -1,7 +1,7 @@
 from pathlib import Path
 
 APP_PARTS = ("core.js", "preferences.js", "config-history.js", "runtime.js", "settings.js")
-VHOST_PARTS = ("core.js", "editor.js", "render.js")
+VHOST_PARTS = ("core.js", "health.js", "editor.js", "render.js")
 
 def _read(root: Path, folder: str, parts: tuple[str, ...]) -> str:
     return "\n".join((root / "src/admin/web" / folder / part).read_text(encoding="utf-8") for part in parts)
