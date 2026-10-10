@@ -15,7 +15,7 @@ fn external_absolute_paths_follow_certbot_style_symlinks_on_each_reload() {
 
     let first = rcgen::generate_simple_self_signed(vec!["example.test".into()]).unwrap();
     fs::write(archive.join("fullchain1.pem"), first.cert.pem()).unwrap();
-    fs::write(archive.join("privkey1.pem"), first.key_pair.serialize_pem()).unwrap();
+    fs::write(archive.join("privkey1.pem"), first.signing_key.serialize_pem()).unwrap();
     fs::set_permissions(archive.join("privkey1.pem"), fs::Permissions::from_mode(0o650)).unwrap();
     symlink("../../archive/example.test/fullchain1.pem", live.join("fullchain.pem")).unwrap();
     symlink("../../archive/example.test/privkey1.pem", live.join("privkey.pem")).unwrap();
@@ -47,7 +47,7 @@ fn external_absolute_paths_follow_certbot_style_symlinks_on_each_reload() {
     ])
     .unwrap();
     fs::write(archive.join("fullchain2.pem"), second.cert.pem()).unwrap();
-    fs::write(archive.join("privkey2.pem"), second.key_pair.serialize_pem()).unwrap();
+    fs::write(archive.join("privkey2.pem"), second.signing_key.serialize_pem()).unwrap();
     fs::set_permissions(archive.join("privkey2.pem"), fs::Permissions::from_mode(0o640)).unwrap();
     fs::remove_file(live.join("fullchain.pem")).unwrap();
     fs::remove_file(live.join("privkey.pem")).unwrap();

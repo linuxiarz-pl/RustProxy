@@ -1,7 +1,7 @@
 //! Central encrypted secret storage for provider/ACME credentials.
 //! Plaintext exists only for the duration of an explicit read/write operation.
 use anyhow::{ensure, Context, Result};
-use rand::{rngs::OsRng, RngCore};
+use rand::{rngs::SysRng, TryRng};
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use serde::Serialize;
 use sqlx::Row;
@@ -59,7 +59,10 @@ fn read_key(path: &Path) -> Result<Zeroizing<[u8; KEY_BYTES]>> {
         metadata.is_file() && !metadata.file_type().is_symlink(),
         "secret store master key must be a regular file"
     );
-    ensure!(metadata.len() == KEY_BYTES as u64, "invalid secret store master key size");
+    ensure!(
+        metadata.len() == KEY_BYTES as u64,
+        "invalid secret store master key size"
+    );
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -79,7 +82,10 @@ fn read_key(path: &Path) -> Result<Zeroizing<[u8; KEY_BYTES]>> {
     let mut file = options.open(path)?;
     file.read_exact(bytes.as_mut())?;
     let mut extra = [0u8; 1];
-    ensure!(file.read(&mut extra)? == 0, "invalid secret store master key size");
+    ensure!(
+        file.read(&mut extra)? == 0,
+        "invalid secret store master key size"
+    );
     Ok(bytes)
 }
 
@@ -92,7 +98,9 @@ pub fn initialize(data_dir: &Path) -> Result<()> {
         return Ok(());
     }
     let mut key = Zeroizing::new([0u8; KEY_BYTES]);
-    OsRng.fill_bytes(key.as_mut());
+    SysRng
+        .try_fill_bytes(key.as_mut())
+        .expect("secure operating system random source unavailable");
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -158,13 +166,18 @@ pub async fn put(
     metadata: serde_json::Value,
 ) -> Result<()> {
     validate_identity(secret_id, provider)?;
-    ensure!(!plaintext.is_empty() && plaintext.len() <= MAX_SECRET_BYTES, "invalid secret size");
+    ensure!(
+        !plaintext.is_empty() && plaintext.len() <= MAX_SECRET_BYTES,
+        "invalid secret size"
+    );
     let metadata = serde_json::to_string(&metadata)?;
     ensure!(metadata.len() <= 4096, "secret metadata is too large");
     initialize(data_dir)?;
     let cipher = key(data_dir)?;
     let mut nonce = [0u8; NONCE_BYTES];
-    OsRng.fill_bytes(&mut nonce);
+    SysRng
+        .try_fill_bytes(&mut nonce)
+        .expect("secure operating system random source unavailable");
     let mut ciphertext = Zeroizing::new(plaintext.to_vec());
     cipher
         .seal_in_place_append_tag(
@@ -212,12 +225,16 @@ pub async fn get(
     }
     validate_identity(secret_id, &provider)?;
     let version: i64 = row.try_get("encryption_version")?;
-    ensure!(version == ENCRYPTION_VERSION, "unsupported secret encryption version");
+    ensure!(
+        version == ENCRYPTION_VERSION,
+        "unsupported secret encryption version"
+    );
     let nonce: Vec<u8> = row.try_get("nonce")?;
     ensure!(nonce.len() == NONCE_BYTES, "invalid secret nonce");
     let mut ciphertext = Zeroizing::new(row.try_get::<Vec<u8>, _>("ciphertext")?);
     ensure!(
-        ciphertext.len() >= AES_256_GCM.tag_len() && ciphertext.len() <= MAX_SECRET_BYTES + AES_256_GCM.tag_len(),
+        ciphertext.len() >= AES_256_GCM.tag_len()
+            && ciphertext.len() <= MAX_SECRET_BYTES + AES_256_GCM.tag_len(),
         "invalid encrypted secret size"
     );
     let mut nonce_bytes = [0u8; NONCE_BYTES];
@@ -287,7 +304,10 @@ pub async fn migrate_acme_credentials(
         return Ok(0);
     }
     let root_meta = fs::symlink_metadata(&root)?;
-    ensure!(root_meta.is_dir() && !root_meta.file_type().is_symlink(), "invalid ACME directory");
+    ensure!(
+        root_meta.is_dir() && !root_meta.file_type().is_symlink(),
+        "invalid ACME directory"
+    );
     let mut migrated = 0usize;
     for entry in fs::read_dir(&root)? {
         let entry = entry?;
@@ -301,7 +321,10 @@ pub async fn migrate_acme_credentials(
             continue;
         }
         let profile: serde_json::Value = serde_json::from_slice(&fs::read(&profile_path)?)?;
-        let provider = profile.get("provider").and_then(serde_json::Value::as_str).unwrap_or("");
+        let provider = profile
+            .get("provider")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
         let certificate_id = profile
             .get("certificate_id")
             .and_then(serde_json::Value::as_str)
@@ -341,7 +364,8 @@ pub async fn migrate_acme_credentials(
         )
         .await?;
         plaintext.zeroize();
-        fs::remove_file(&credential_path).context("legacy ACME credential was encrypted but could not be removed")?;
+        fs::remove_file(&credential_path)
+            .context("legacy ACME credential was encrypted but could not be removed")?;
         migrated += 1;
     }
     Ok(migrated)

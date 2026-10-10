@@ -10,7 +10,7 @@ mod acme_tests {
             dir.path(),
             "acme-fixture",
             cert.cert.pem().as_bytes(),
-            cert.key_pair.serialize_pem().as_bytes(),
+            cert.signing_key.serialize_pem().as_bytes(),
         )
         .unwrap();
         let requested = vec!["example.org".into(), "*.example.org".into()];
@@ -62,7 +62,7 @@ mod acme_tests {
             dir.path(),
             "acme-many",
             cert.cert.pem().as_bytes(),
-            cert.key_pair.serialize_pem().as_bytes(),
+            cert.signing_key.serialize_pem().as_bytes(),
         )
         .unwrap();
         assert!(validate_acme(

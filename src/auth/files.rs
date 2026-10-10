@@ -1,7 +1,7 @@
 //! Local filesystem authority. The process owner can initialize or recover the sole admin.
 use anyhow::{ensure, Context, Result};
 use fs2::FileExt;
-use rand::{rngs::OsRng, RngCore};
+use rand::{rngs::SysRng, TryRng};
 use std::{
     fs::{self, File, OpenOptions},
     io::Write,
@@ -86,7 +86,9 @@ pub fn load_or_create_setup_token(dir: &Path) -> Result<String> {
         return load_setup_token(dir);
     }
     let mut bytes = [0u8; 32];
-    OsRng.fill_bytes(&mut bytes);
+    SysRng
+        .try_fill_bytes(&mut bytes)
+        .expect("secure operating system random source unavailable");
     let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
     let mut file = match private_options().create_new(true).open(&path) {
         Ok(file) => file,

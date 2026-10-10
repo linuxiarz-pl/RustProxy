@@ -24,8 +24,8 @@ impl Pool {
                     state: Arc::new(BackendState::new(settings.health_for(&definition).mode)),
                     definition,
                     backend,
-                    token: rand::thread_rng()
-                        .sample_iter(&Alphanumeric)
+                    token: rand::rng()
+                        .sample_iter(Alphanumeric)
                         .take(32)
                         .map(char::from)
                         .collect(),
@@ -53,14 +53,16 @@ impl Pool {
             };
             let same_origin = serde_json::to_vec(&member.definition.backend()).ok()
                 == serde_json::to_vec(&old.definition.backend()).ok();
-            let same_health =
-                serde_json::to_vec(&(
-                    self.settings.health_for(&member.definition),
-                    self.settings.passive_for(&member.definition),
-                )).ok() == serde_json::to_vec(&(
+            let same_health = serde_json::to_vec(&(
+                self.settings.health_for(&member.definition),
+                self.settings.passive_for(&member.definition),
+            ))
+            .ok()
+                == serde_json::to_vec(&(
                     previous.settings.health_for(&old.definition),
                     previous.settings.passive_for(&old.definition),
-                )).ok();
+                ))
+                .ok();
             let same_clients = member.backend.client.reusable_with(&old.backend.client)
                 && member
                     .backend

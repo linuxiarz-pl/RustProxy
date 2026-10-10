@@ -1,5 +1,11 @@
 # RustProxy roadmap
 
+## 0.31.2 - Dependency updates
+
+- [x] Prepare stable dependency-family and code API migrations, preserving existing wire/configuration/SQLite formats.
+- [ ] Resolve and commit an actual Cargo.lock using Rust 1.99; run format, clippy, tests and release builds.
+- [ ] Confirm HTTP/3/QUIC, TLS, SQLite migration/restore, auth, compression, panel and cache BAN/PURGE in real integration tests.
+
 ## 0.31.1 - Mobile panel loading stability
 
 - [x] Load dashboard modules as one ordered JavaScript resource and wait for document/module readiness before session initialization.

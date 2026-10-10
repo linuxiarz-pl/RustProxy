@@ -284,7 +284,7 @@
         let first_body = json!({
             "certificate_id": "opnsense-cert",
             "cert_pem": first.cert.pem(),
-            "key_pem": first.key_pair.serialize_pem(),
+            "key_pem": first.signing_key.serialize_pem(),
         })
         .to_string();
 
@@ -326,7 +326,7 @@
         let second_body = json!({
             "certificate_id": "opnsense-cert",
             "cert_pem": second.cert.pem(),
-            "key_pem": second.key_pair.serialize_pem(),
+            "key_pem": second.signing_key.serialize_pem(),
         })
         .to_string();
         let response = router.oneshot(deploy(second_body)).await.unwrap();

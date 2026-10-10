@@ -3,7 +3,7 @@ use crate::{config::CompiledBackend, vhost::PoolMember};
 use anyhow::{ensure, Result};
 use axum::body::Body;
 use http::{HeaderMap, HeaderValue, Request};
-use rand::{distributions::Alphanumeric, Rng};
+use rand::{distr::Alphanumeric, RngExt};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -218,7 +218,10 @@ impl Default for Settings {
 impl Settings {
     /// Resolve active health per member; a disabled monitor never probes.
     pub fn health_for(&self, member: &PoolMember) -> HealthCheck {
-        let mut health = member.health_check.clone().unwrap_or_else(|| self.health_check.clone());
+        let mut health = member
+            .health_check
+            .clone()
+            .unwrap_or_else(|| self.health_check.clone());
         if health.host.is_none() && health.mode == HealthMode::Http {
             health.host = self.health_check.host.clone();
         }

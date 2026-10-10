@@ -1,7 +1,7 @@
 use anyhow::{bail, ensure, Context, Result};
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::Engine as _;
-use rand::{rngs::OsRng, RngCore};
+use rand::{rngs::SysRng, TryRng};
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -231,8 +231,8 @@ fn derive_key(password: &str, salt: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
 fn new_crypto(password: &str) -> Result<CryptoContext> {
     let mut salt = [0u8; 16];
     let mut nonce_prefix = [0u8; 4];
-    OsRng.fill_bytes(&mut salt);
-    OsRng.fill_bytes(&mut nonce_prefix);
+    SysRng.try_fill_bytes(&mut salt).expect("secure operating system random source unavailable");
+    SysRng.try_fill_bytes(&mut nonce_prefix).expect("secure operating system random source unavailable");
     let header = CryptoHeader {
         format_version: FORMAT_VERSION,
         kdf: "Argon2id".into(),
@@ -395,7 +395,7 @@ fn decrypt_archive(input: &Path, output: &Path, password: &str) -> Result<Zeroiz
 fn seal_master_key(master: &[u8], backup_key: &[u8]) -> Result<Vec<u8>> {
     ensure!(master.len() == 32, "invalid secret store master key");
     let mut nonce_bytes = [0u8; 12];
-    OsRng.fill_bytes(&mut nonce_bytes);
+    SysRng.try_fill_bytes(&mut nonce_bytes).expect("secure operating system random source unavailable");
     let cipher = cipher(backup_key)?;
     let mut encrypted = Zeroizing::new(master.to_vec());
     cipher

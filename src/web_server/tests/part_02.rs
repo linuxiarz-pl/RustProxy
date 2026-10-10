@@ -40,7 +40,7 @@ async fn php_fpm_gzip_response_finishes_after_fastcgi_eof() {
     let tmp = TempDir::new().unwrap();
     std::fs::write(tmp.path().join("index.php"), b"<?php echo 'placeholder';").unwrap();
     let address = fastcgi_fixture(expected).await;
-    let configured = Service {
+    let mut configured = Service {
         id: "php-compression-regression".into(),
         name: "PHP compression regression".into(),
         document_root: tmp.path().to_path_buf(),

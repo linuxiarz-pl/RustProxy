@@ -46,14 +46,16 @@
     interception.append(toggle, codesLabel, hint); parent.append(interception);
     const errors = errorsEditor(parent, values.errors);
     parent.append(label("p", "pagesSafetyHint", "fine"));
-    return { read: () => {
-      const selectedTokens = enabled.checked ? statuses.value.split(/[\s,]+/).filter(Boolean) : [];
-      const selected = selectedTokens.map(Number);
-      if (enabled.checked && (!selected.length || selectedTokens.some(token => !/^\d{3}$/.test(token)) || selected.length > codes.length || new Set(selected).size !== selected.length || selected.some(code => !codes.includes(code)))) {
-        throw new Error(t("vhostInterceptOriginInvalid"));
+    return {
+      read: () => {
+        const selectedTokens = enabled.checked ? statuses.value.split(/[\s,]+/).filter(Boolean) : [];
+        const selected = selectedTokens.map(Number);
+        if (enabled.checked && (!selected.length || selectedTokens.some(token => !/^\d{3}$/.test(token)) || selected.length > codes.length || new Set(selected).size !== selected.length || selected.some(code => !codes.includes(code)))) {
+          throw new Error(t("vhostInterceptOriginInvalid"));
+        }
+        return { response: response.read(), fallback: fallback.read(), errors: errors.read(), intercept_statuses: selected };
       }
-      return { response: response.read(), fallback: fallback.read(), errors: errors.read(), intercept_statuses: selected };
-    } };
+    };
   }
   let global = null;
   function render() { if (!envelope || settingsDirty.has("pages-form")) return; const values = envelope.config.pages || {}, parent = $("global-pages-fields"); parent.replaceChildren(); const ip = pageEditor(parent, "pageDirectIp", values.direct_ip), unknown = pageEditor(parent, "pageUnknownHost", values.unknown_host), errors = errorsEditor(parent, values.errors); global = { read: () => ({ direct_ip: ip.read(), unknown_host: unknown.read(), errors: errors.read() }) }; }

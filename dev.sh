@@ -101,6 +101,7 @@ if [[ "$mode" == "test" ]]; then
     python3 tools/checks/security_contracts.py
     python3 tools/checks/admin_surface_audit_0310.py
     python3 tools/checks/security_dependency_contracts.py
+    python3 tools/checks/dependency_upgrade_0312.py
     if command -v node >/dev/null 2>&1; then
         node tools/checks/web_service_ui_test.mjs
         node tools/checks/backend_cache_0297_ui_test.mjs

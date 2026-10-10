@@ -1,5 +1,6 @@
 use super::*;
 use flate2::read::GzDecoder;
+use http::header;
 use http_body_util::BodyExt;
 use std::io::Read;
 

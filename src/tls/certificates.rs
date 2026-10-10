@@ -80,8 +80,8 @@ fn generate_locked(directory: &Path, name: &str, hosts: Vec<String>) -> Result<(
             }
         })
         .collect::<Result<Vec<_>>>()?;
-    let rcgen::CertifiedKey { cert, key_pair } = rcgen::generate_simple_self_signed(hosts)?;
-    let key = Zeroizing::new(key_pair.serialize_pem());
+    let rcgen::CertifiedKey { cert, signing_key } = rcgen::generate_simple_self_signed(hosts)?;
+    let key = Zeroizing::new(signing_key.serialize_pem());
     store_pair(directory, name, cert.pem().as_bytes(), key.as_bytes())
 }
 pub fn initialize_default(directory: &Path) -> Result<()> {

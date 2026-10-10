@@ -77,7 +77,7 @@ mod tests {
             dir.path(),
             "shared-cert",
             generated.cert.pem().as_bytes(),
-            generated.key_pair.serialize_pem().as_bytes(),
+            generated.signing_key.serialize_pem().as_bytes(),
         )
         .unwrap();
         assert!(cert_file.starts_with("external-shared-cert-"));
@@ -100,7 +100,7 @@ mod tests {
         let generated =
             rcgen::generate_simple_self_signed(vec!["reconcile.example.test".into()]).unwrap();
         let certificate = generated.cert.pem();
-        let key = generated.key_pair.serialize_pem();
+        let key = generated.signing_key.serialize_pem();
         let (cert_file, key_file, _) = stage_external_pair(
             dir.path(),
             "reconcile-cert",
@@ -281,7 +281,7 @@ mod tests {
         let b = rcgen::generate_simple_self_signed(vec!["b.localhost".into()]).unwrap();
         assert!(parse_pair(
             a.cert.pem().as_bytes(),
-            b.key_pair.serialize_pem().as_bytes()
+            b.signing_key.serialize_pem().as_bytes()
         )
         .is_err());
         let dir = tempfile::tempdir().unwrap();
@@ -338,7 +338,7 @@ mod tests {
         assert!(upload(
             dir.path(),
             pair.cert.pem().as_bytes(),
-            pair.key_pair.serialize_pem().as_bytes(),
+            pair.signing_key.serialize_pem().as_bytes(),
             hosts,
         )
         .is_ok());
@@ -353,7 +353,7 @@ mod tests {
         ])
         .unwrap();
         let pem = pair.cert.pem();
-        let key = pair.key_pair.serialize_pem();
+        let key = pair.signing_key.serialize_pem();
         assert!(upload(
             dir.path(),
             pem.as_bytes(),
