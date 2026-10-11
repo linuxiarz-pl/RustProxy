@@ -7,9 +7,9 @@
     <meta content="width=device-width, initial-scale=1" name="viewport" />
     <title>RustProxy / Control room</title>
     <link href="/favicon.svg" rel="icon" />
-    <link href="/assets/style.css?v=__RUSTPROXY_VERSION__" rel="stylesheet" />
+    <link href="/assets/style___RUSTPROXY_ASSET_ID__.css" rel="stylesheet" />
     <!-- One ordered JS payload: no race between module fetches and session/config API. -->
-    <script defer="" src="/assets/app.js?v=__RUSTPROXY_VERSION__"></script>
+    <script defer="" src="/assets/app___RUSTPROXY_ASSET_ID__.js"></script>
 </head>
 
 <body>
@@ -1675,6 +1675,7 @@
                                         <code>error:"connection reset"</code>
                                     </div>
                                 </details>
+                                <label class="file-log-consolidate" title="Consolidate vhost log rotations"><input checked id="file-log-consolidate-vhosts" type="checkbox" /><span data-i18n="fileLogsConsolidateShort">Merge rotations</span></label>
                                 <button class="outline" data-i18n="refresh" id="file-logs-refresh"
                                     type="button">Refresh</button>
                             </div>
@@ -1697,6 +1698,25 @@
                                     <option>500</option>
                                 </select></label>
                         </form>
+                        <div class="file-log-tabs" role="tablist" aria-label="Stored log views">
+                            <button class="file-log-tab active" id="file-log-tab-entries" type="button" role="tab" aria-controls="file-log-view-entries" aria-selected="true" data-i18n="fileLogsEntriesTab">Log entries</button>
+                            <button class="file-log-tab" id="file-log-tab-counts" type="button" role="tab" aria-controls="file-log-view-counts" aria-selected="false" data-i18n="fileLogsCountsTab">Repeated values</button>
+                        </div>
+                        <section class="file-log-advanced-parser" id="file-log-view-counts" role="tabpanel" aria-labelledby="file-log-tab-counts" hidden>
+                            <h3 data-i18n="fileLogsAdvancedParser">Advanced parser · repeated values</h3>
+                            <form class="file-log-aggregate-form" id="file-log-aggregate-form">
+                                <label><span data-i18n="fileLogsAggregateField">Field to count</span><input id="file-log-aggregate-field" list="file-log-field-suggestions" maxlength="128" placeholder="user_agent" /></label>
+                                <datalist id="file-log-field-suggestions"></datalist>
+                                <label><span data-i18n="fileLogsAggregateMin">Minimum repetitions</span><input id="file-log-aggregate-min" type="number" min="2" max="20000" value="2" /></label>
+                                <label><span data-i18n="fileLogsAggregateLimit">Top values</span><select id="file-log-aggregate-limit"><option>20</option><option selected>50</option><option>100</option><option>200</option></select></label>
+                                <button class="outline" data-i18n="fileLogsCountRepeats" type="submit">Count repeats</button>
+                            </form>
+                            <p class="fine" data-i18n="fileLogsAggregateHelp">Counts matching values across the bounded scanned log set, not only the current page. Use fields such as user_agent, client_ip, host, path or any parsed nested field.</p>
+                            <div class="table-scroll file-log-aggregate-table"><table><thead><tr><th data-i18n="fileLogsAggregateValue">Value</th><th data-i18n="fileLogsAggregateCount">Count</th></tr></thead><tbody id="file-log-aggregate-rows"></tbody></table></div>
+                            <p class="empty" data-i18n="fileLogsAggregateEmpty" id="file-log-aggregate-empty">No repeated values for the selected field.</p>
+                            <p class="fine" id="file-log-aggregate-state" role="status"></p>
+                        </section>
+                        <div id="file-log-view-entries" role="tabpanel" aria-labelledby="file-log-tab-entries">
                         <div class="file-logs-table-toolbar">
                             <p class="fine" id="file-log-summary" role="status"></p>
                             <details class="log-column-picker file-log-column-picker">
@@ -1717,6 +1737,7 @@
                         <div class="file-logs-pager"><button class="quiet" data-i18n="previous" disabled
                                 id="file-logs-prev" type="button">Previous</button><button class="quiet"
                                 data-i18n="next" disabled id="file-logs-next" type="button">Next</button></div>
+                        </div>
                     </article>
                 </section>
                 <section class="panel" hidden="" id="panel-settings">
@@ -2325,7 +2346,7 @@
                                             <summary aria-label="curl examples for HTTP BAN and PURGE" data-i18n-aria="cacheHttpInvalidationCurlLabel">i</summary>
                                             <div class="metric-info-popover" role="note">
                                                 <p class="fine" data-i18n="cacheHttpInvalidationCurlIntro">Run curl from an allowlisted IP against a public vhost:</p>
-                                                <code>curl -i -X PURGE 'https://site.example/assets/app.js?v=1'</code>
+                                                <code>curl -i -X PURGE 'https://site.example/assets/app_abcdef0123456789.js'</code>
                                                 <code>curl -i -X BAN 'https://site.example/assets/'</code>
                                                 <code>curl -i -X BAN 'https://site.example/' -H 'X-RustProxy-Confirm-Wide: 1'</code>
                                                 <p class="fine" data-i18n="cacheHttpInvalidationCurlNote">PURGE removes an exact URL; BAN invalidates a path prefix for 1 hour. No admin cookie is needed, but your IP must be allowed. A reverse proxy must forward these methods and trusted client IP information.</p>
@@ -2946,6 +2967,20 @@
                                 </article>
                                 <article class="card security-policy-card">
                                     <div class="card-heading">
+                                        <div><span class="small-label" data-i18n="userAgentBlocking">USER-AGENT BLOCKING</span>
+                                            <h2 data-i18n="globalUaBlockingTitle">Global User-Agent blocklist</h2>
+                                            <p class="fine" data-i18n="globalUaBlockingHelp">Blocks matching User-Agent values on public proxy vhosts before an upstream is opened. Per-vhost lists are configured in Vhosts → Security.</p>
+                                        </div>
+                                    </div>
+                                    <form class="edit-form security-inline-form" id="global-ua-block-form">
+                                        <label class="check"><input id="global-ua-block-enabled" type="checkbox" /><span data-i18n="enabled">Enabled</span></label>
+                                        <label><span data-i18n="uaBlockPatterns">Blocked patterns, one per line</span><textarea id="global-ua-block-patterns" rows="6" maxlength="32768" spellcheck="false" placeholder="BadBot&#10;curl/*&#10;*scanner*"></textarea></label>
+                                        <p class="fine" data-i18n="uaBlockPatternHelp">Matching is case-insensitive. Plain text matches a substring; * is a wildcard. Requests without User-Agent are not blocked by this rule.</p>
+                                        <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate, save and apply</button></div>
+                                    </form>
+                                </article>
+                                <article class="card security-policy-card">
+                                    <div class="card-heading">
                                         <div><span class="small-label" data-i18n="securityAccessControl">ACCESS
                                                 CONTROL</span>
                                             <h2 data-i18n="hostPolicies">Host access policies</h2>
@@ -3012,7 +3047,7 @@
                             <option value="cache_key">Cache key</option>
                         </select></div>
                     <div><label data-i18n="cacheInvalidationValue" for="cache-invalidation-value">Value</label><input
-                            id="cache-invalidation-value" maxlength="8192" placeholder="/assets/app.js" required="" />
+                            id="cache-invalidation-value" maxlength="8192" placeholder="/assets/app___RUSTPROXY_ASSET_ID__.js" required="" />
                     </div>
                     <div><label data-i18n="cacheInvalidationHost" for="cache-invalidation-host">Host
                             (optional)</label><input id="cache-invalidation-host" maxlength="253"

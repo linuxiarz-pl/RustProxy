@@ -15,13 +15,9 @@
             "/",
             "/docs",
             "/docs/",
-            "/docs/init.js",
-            "/docs/style.css",
-            "/docs/swagger-ui-bundle.js",
-            "/docs/swagger-ui.css",
             "/docs/licenses.txt",
             "/docs/content.json",
-            "/assets/app.js",
+            &format!("/assets/app_{}.js", super::asset_build_id()),
         ] {
             let response = router
                 .clone()

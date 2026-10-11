@@ -2,7 +2,7 @@
     let inventory = null, offset = 0, lastTotal = 0, busy = false;
     let currentEntries = [], selectedIndex = null;
     let preferencesLoaded = false, preferenceSaveRunning = false, preferenceSaveQueued = false;
-    let searchTimer = null;
+    let searchTimer = null, aggregateField = "", activeView = "entries";
     const defaultColumnIds = ["time", "event", "status", "client_ip", "vhost", "record", "source"];
     const specialLabels = new Map([
         ["time", "time"], ["event", "fileLogsEvent"], ["status", "status"],
@@ -13,17 +13,57 @@
     let visibleColumns = new Set(defaultColumnIds);
 
 
+    const CONSOLIDATION_STORAGE_KEY = "rp-file-logs-consolidate-vhosts";
+    const consolidationToggle = $("file-log-consolidate-vhosts");
+    try {
+        const saved = localStorage.getItem(CONSOLIDATION_STORAGE_KEY);
+        if (consolidationToggle && (saved === "1" || saved === "0")) consolidationToggle.checked = saved === "1";
+    } catch { /* Browser storage can be unavailable; use the HTML default. */ }
+
     const sourceSelect = () => $("file-log-source");
+    function setView(view) {
+        activeView = view === "counts" ? "counts" : "entries";
+        for (const name of ["entries", "counts"]) {
+            const selected = name === activeView;
+            $("file-log-tab-" + name).classList.toggle("active", selected);
+            $("file-log-tab-" + name).setAttribute("aria-selected", String(selected));
+            $("file-log-tab-" + name).tabIndex = selected ? 0 : -1;
+            $("file-log-view-" + name).hidden = !selected;
+        }
+        if (activeView === "counts" && aggregateField) void refresh(true);
+    }
 
     function sourceOption(source) {
-        const label = `${source.label} · ${source.format} · ${bytes(Number(source.size) || 0)}`;
+        const grouped = Number(source.member_count) > 1 ? ` · ${fmt(source.member_count)} ${t("fileLogsFiles")}` : "";
+        const label = `${source.label}${grouped} · ${source.format} · ${bytes(Number(source.size) || 0)}`;
         const option = el("option", label); option.value = source.id; return option;
+    }
+    function displaySources(sources) {
+        if (!$("file-log-consolidate-vhosts")?.checked) return sources;
+        const output = [], groups = new Map();
+        for (const source of sources) {
+            if (!String(source.group_id || "").startsWith("vhost:")) { output.push(source); continue; }
+            const id = source.group_id;
+            let group = groups.get(id);
+            if (!group) {
+                group = { ...source, id, label: id.slice("vhost:".length), size: 0, member_count: 0, compressed: false };
+                groups.set(id, group); output.push(group);
+            }
+            group.size += Number(source.size) || 0; group.member_count += 1;
+            group.modified_ms = Math.max(Number(group.modified_ms) || 0, Number(source.modified_ms) || 0);
+        }
+        return output;
     }
     function renderInventory(value) {
         inventory = value;
         const select = sourceSelect();
-        const selected = select.value || "all";
-        const sources = Array.isArray(value?.sources) ? value.sources : [];
+        let selected = select.value || "all";
+        const rawSources = Array.isArray(value?.sources) ? value.sources : [];
+        if ($("file-log-consolidate-vhosts")?.checked && selected !== "all") {
+            const member = rawSources.find(source => source.id === selected);
+            if (member?.group_id?.startsWith("vhost:")) selected = member.group_id;
+        }
+        const sources = displaySources(rawSources);
         const options = [Object.assign(el("option", t("fileLogsAllSources")), { value: "all" }), ...sources.map(sourceOption)];
         select.replaceChildren(...options);
         select.value = sources.some(source => source.id === selected) ? selected : "all";
@@ -35,6 +75,13 @@
     }
 
     const currentLimit = () => Math.max(1, Math.min(500, Number($("file-log-limit").value) || 100));
+    async function copyText(value) {
+        if (navigator.clipboard?.writeText) {
+            try { await navigator.clipboard.writeText(value); toast(t("copied")); return; } catch { }
+        }
+        const area = document.createElement("textarea"); area.value = value; area.setAttribute("readonly", "");
+        area.style.position = "fixed"; area.style.opacity = "0"; document.body.append(area); area.select(); document.execCommand("copy"); area.remove(); toast(t("copied"));
+    }
 
     function entryTime(entry) {
         if (entry.time_ms) return formatDateTime(Number(entry.time_ms));
@@ -89,6 +136,11 @@
             if (normalized) availableColumns.add(normalized);
         }
         for (const id of visibleColumns) availableColumns.add(id);
+        const suggestions = $("file-log-field-suggestions");
+        if (suggestions) {
+            const names = new Set(["user_agent", "client_ip", "vhost", "host", "path", "method", "status", "country", "source", ...fields]);
+            suggestions.replaceChildren(...[...names].filter(Boolean).sort().map(name => Object.assign(el("option"), { value: normalizedField(name) || name })));
+        }
         syncColumnPicker(); syncHeaders();
     }
     function syncHeaders() {
@@ -166,6 +218,19 @@
         raw.append(summary, el("pre", JSON.stringify(entry, null, 2), "metrics-example"));
         detail.append(heading, fields, raw); cell.append(detail); row.append(cell); return row;
     }
+    function renderAggregation(aggregation) {
+        const rows = $("file-log-aggregate-rows"), empty = $("file-log-aggregate-empty"), state = $("file-log-aggregate-state");
+        if (!rows || !empty || !state) return;
+        const entries = Array.isArray(aggregation?.entries) ? aggregation.entries : [];
+        rows.replaceChildren(...entries.map(item => {
+            const row = el("tr"), value = String(item.value ?? ""), valueCell = el("td"), button = el("button", value, "quiet file-log-aggregate-copy");
+            button.type = "button"; button.title = t("copyValue"); button.addEventListener("click", () => void copyText(value)); valueCell.append(button);
+            row.append(valueCell, el("td", fmt(Number(item.count) || 0))); return row;
+        }));
+        empty.hidden = !aggregation || entries.length !== 0;
+        state.textContent = aggregation ? `${aggregation.field} · ${entries.length}${aggregation.truncated ? ` · ${t("fileLogsAggregateTruncated")}` : ""}` : "";
+    }
+
     function renderRows(entries = currentEntries) {
         currentEntries = entries;
         const ids = orderedColumns().filter(id => visibleColumns.has(id));
@@ -189,6 +254,12 @@
         const source = sourceSelect().value || "all";
         if (source !== "all") params.set("source", source);
         const q = $("file-log-q").value.trim(); if (q) params.set("q", q);
+        if ($("file-log-consolidate-vhosts")?.checked) params.set("consolidate_vhosts", "true");
+        if (activeView === "counts" && aggregateField) {
+            params.set("aggregate_field", aggregateField);
+            params.set("aggregate_min_count", String(Math.max(2, Number($("file-log-aggregate-min")?.value) || 2)));
+            params.set("aggregate_limit", String(Math.max(1, Number($("file-log-aggregate-limit")?.value) || 50)));
+        }
         params.set("offset", String(offset)); params.set("limit", String(currentLimit()));
         return params.toString();
     }
@@ -202,6 +273,7 @@
             lastTotal = Number(value.total) || 0; selectedIndex = null;
             applyFields(Array.isArray(value.fields) ? value.fields : []);
             renderRows(Array.isArray(value.entries) ? value.entries : []);
+            renderAggregation(value.aggregation || null);
             const from = lastTotal ? offset + 1 : 0, to = Math.min(offset + currentLimit(), lastTotal);
             $("file-log-summary").textContent = t("fileLogsSummary")
                 .replace("{from}", fmt(from)).replace("{to}", fmt(to)).replace("{total}", fmt(lastTotal))
@@ -213,12 +285,14 @@
         finally { busy = false; $("file-logs-refresh").disabled = false; }
     }
     function reset() {
-        inventory = null; offset = 0; lastTotal = 0; currentEntries = []; selectedIndex = null;
+        inventory = null; offset = 0; lastTotal = 0; currentEntries = []; selectedIndex = null; aggregateField = "";
         preferencesLoaded = false; preferenceSaveRunning = false; preferenceSaveQueued = false;
         availableColumns = new Set(defaultColumnIds); visibleColumns = new Set(defaultColumnIds);
         sourceSelect().replaceChildren(Object.assign(el("option", t("fileLogsAllSources")), { value: "all" }));
-        $("file-log-rows").replaceChildren(); syncColumnPicker(); syncHeaders();
+        $("file-log-rows").replaceChildren(); $("file-log-aggregate-rows")?.replaceChildren(); renderAggregation(null); syncColumnPicker(); syncHeaders();
     }
+    $("file-log-tab-entries").addEventListener("click", () => setView("entries"));
+    $("file-log-tab-counts").addEventListener("click", () => setView("counts"));
     $("file-logs-open").addEventListener("click", () => { $("logs-menu").open = false; setPanel("filelogs"); });
     $("settings-file-logs-open").addEventListener("click", () => setPanel("filelogs"));
     $("file-logs-refresh").addEventListener("click", () => refresh(true));
@@ -226,6 +300,12 @@
     $("file-log-q").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => void refresh(true), 250); });
     $("file-log-limit").addEventListener("change", () => refresh(true));
     sourceSelect().addEventListener("change", () => refresh(true));
+    consolidationToggle?.addEventListener("change", () => {
+        try { localStorage.setItem(CONSOLIDATION_STORAGE_KEY, consolidationToggle.checked ? "1" : "0"); } catch { }
+        if (inventory) renderInventory(inventory);
+        void refresh(true);
+    });
+    $("file-log-aggregate-form")?.addEventListener("submit", event => { event.preventDefault(); aggregateField = $("file-log-aggregate-field").value.trim().toLowerCase(); if (!aggregateField) { renderAggregation(null); return; } void refresh(true); });
     $("file-logs-prev").addEventListener("click", () => { offset = Math.max(0, offset - currentLimit()); void refresh(); });
     $("file-logs-next").addEventListener("click", () => { if (offset + currentLimit() < lastTotal) { offset += currentLimit(); void refresh(); } });
     syncColumnPicker(); syncHeaders();

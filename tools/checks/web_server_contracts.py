@@ -139,7 +139,8 @@ web_source = rust_source(ROOT, "src/proxy/forward/web_source.rs")
 assert web_source.index("apply_response_rules(") > web_source.index("let origin_headers =")
 assert web_source.index("crate::transform::apply(") > web_source.index("apply_response_rules(")
 need(acl, "ambiguous encoded path character", '"/%2e%2e/secret"', '"/a%2fb"', '"/a%5cb"', '"/bad%"')
-need(admin, '"/web-server"', '"/assets/web-server.js"', '"web-services"', '"vhost_metrics"')
+need(admin, '"/web-server"', '"web-services"', '"vhost_metrics"')
+need((ROOT / "src/admin/panel_assets.rs").read_text(), '"/assets/web-server.js"')
 need(html, 'data-panel="web-server"', 'id="panel-web-server"', 'id="web-service-dialog"',
      'id="web-service-tabs"', 'data-web-service-page="general"', 'data-web-service-page="routing"',
      'data-web-service-page="mime"', 'data-web-service-page="cache"', 'data-web-service-page="delivery"',

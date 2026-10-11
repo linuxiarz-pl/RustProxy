@@ -19,6 +19,7 @@ pub mod tls;
 pub mod traffic;
 pub mod upstream;
 pub mod update_check;
+pub mod user_agent;
 
 pub mod cache;
 pub mod compression;

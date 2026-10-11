@@ -149,7 +149,6 @@ pub enum RewriteMode {
     ReplacePrefix,
     Regex,
 }
-
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct PathRewrite {
@@ -309,6 +308,7 @@ pub struct Vhost {
     pub headers: HeaderRules,
     #[serde(default)]
     pub security_headers: SecurityHeaders,
+    #[serde(default)] pub user_agent_blocking: crate::user_agent::Policy,
     /// Nginx-style upstream timeout controls. Empty values inherit process defaults.
     #[serde(default)]
     pub proxy_timeouts: ProxyTimeouts,

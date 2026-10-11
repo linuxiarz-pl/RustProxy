@@ -224,6 +224,7 @@ fn compile_routing(
             transform: host.transform.resolve(&config.transform)?,
             pages: host.pages.clone(),
             proxy_timeouts: host.proxy_timeouts.clone(),
+            user_agent_blocking: host.user_agent_blocking.compile()?,
         });
         if host.enabled {
             let (fallback_source, fallback_pool, fallback_backend) = match &host.source {

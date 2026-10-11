@@ -244,6 +244,7 @@ impl Vhost {
         self.pages.validate()?;
         self.transform.resolve(&crate::transform::Settings::default())?;
         self.security_headers.compile()?;
+        self.user_agent_blocking.compile()?;
         self.headers.compile()?;
         if let Some(acl) = &self.acl {
             acl.compile()?;

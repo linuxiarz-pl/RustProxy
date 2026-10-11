@@ -49,6 +49,7 @@ fn rotated_gzip_sources(
     entries.into_iter().map(|(name,path,_)| source_from_path(
         format!("{id_prefix}:gz:{name}"),
         format!("{label_prefix} · {name}"),
+        id_prefix.to_owned(),
         kind, path, enabled, format
     )).collect()
 }

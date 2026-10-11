@@ -4,6 +4,17 @@
     const chartPalette = ["var(--chart-accent)", "var(--chart-secondary)", "var(--chart-tertiary)", "var(--chart-quaternary)", "var(--chart-quinary)", "var(--chart-senary)", "var(--chart-septenary)", "var(--chart-octonary)"];
     const scope = () => $("traffic-scope")?.value || "*";
     const number = value => fmt(Number(value) || 0);
+    async function copyText(value) {
+        if (navigator.clipboard?.writeText) {
+            try { await navigator.clipboard.writeText(value); toast(t("copied")); return; } catch { }
+        }
+        const area = document.createElement("textarea"); area.value = value; area.setAttribute("readonly", "");
+        area.style.position = "fixed"; area.style.opacity = "0"; document.body.append(area); area.select(); document.execCommand("copy"); area.remove(); toast(t("copied"));
+    }
+    function copyButton(value, className) {
+        const button = el("button", value || "-", `${className} traffic-copy-value`); button.type = "button"; button.title = t("copyValue");
+        button.addEventListener("click", () => void copyText(value || "-")); return button;
+    }
 
     function selectTab(name) {
         activeTab = name;
@@ -53,7 +64,7 @@
         legend.replaceChildren(...shown.map((item, index) => {
             const row = el("li"), label = el("span"), swatch = el("i", undefined, "traffic-chart-swatch");
             swatch.style.background = chartPalette[index % chartPalette.length];
-            const text = el("span", item.value || "-", "traffic-chart-label"); text.title = item.value || "-";
+            const text = copyButton(item.value || "-", "traffic-chart-label"); text.title = `${t("copyValue")}: ${item.value || "-"}`;
             label.append(swatch, text); row.append(label, el("b", `${(item.count / total * 100).toFixed(1)}%`)); return row;
         }));
     }
@@ -65,7 +76,7 @@
         if (empty) empty.hidden = values.length > 0;
         chart.replaceChildren(...values.map(item => {
             const count = Number(item.count) || 0, row = el("div", undefined, "traffic-bar-row");
-            const label = el("span", item.value || "-", "traffic-bar-label"); label.title = item.value || "-";
+            const label = copyButton(item.value || "-", "traffic-bar-label"); label.title = `${t("copyValue")}: ${item.value || "-"}`;
             const track = el("span", undefined, "traffic-bar-track"), fill = el("i", undefined, "traffic-bar-fill"); fill.style.width = `${Math.max(1.5, count / peak * 100)}%`; track.append(fill);
             const value = el("span", formatter(count), "traffic-bar-value"); value.title = total ? `${(count / total * 100).toFixed(1)}%` : "";
             row.append(label, track, value); return row;

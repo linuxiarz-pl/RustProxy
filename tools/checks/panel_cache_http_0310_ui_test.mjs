@@ -24,7 +24,8 @@ for (const codec of ['zstd', 'br', 'gzip']) {
   assert(assets.includes('"/assets/app.js"'));
 }
 for (const path of ['app.js','management.js','vhosts.js','settings.js','cache-panel.js','traffic-panel.js','style.css','langs.json']) {
-  assert(router.includes(`"/assets/${path}", get(panel_assets::serve)`), path);
+  if (path === "langs.json") assert(router.includes(`"/assets/${path}", get(panel_assets::serve)`), path);
+  else assert(router.includes('"/assets/{fingerprinted}"'), path);
   assert(assets.includes(`"/assets/${path}"`), path);
 }
 assert(compression.includes('preferred_encoding(headers, &settings)'));

@@ -47,7 +47,13 @@ static ASSETS: LazyLock<HashMap<&'static str, Asset>> = LazyLock::new(|| {
 });
 
 pub(super) async fn serve(State(state): State<Arc<App>>, request: Request) -> Response {
-    let Some(asset) = ASSETS.get(request.uri().path()) else {
+    let resolved = super::fingerprinted_path(request.uri().path(), "/assets/");
+    let path = match resolved.as_deref() {
+        Some(path) => path,
+        None if matches!(request.uri().path(), "/assets/login-langs.json" | "/assets/langs.json" | "/favicon.svg") => request.uri().path(),
+        None => return StatusCode::NOT_FOUND.into_response(),
+    };
+    let Some(asset) = ASSETS.get(path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let snapshot = state.config.load();

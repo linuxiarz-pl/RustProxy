@@ -72,6 +72,8 @@ pub struct Config {
     pub vhosts: Vec<crate::vhost::Vhost>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub host_policies: Vec<HostPolicy>,
+    #[serde(default)]
+    pub user_agent_blocking: crate::user_agent::Policy,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub acl_profiles: Vec<AclProfile>,
     #[serde(default, skip_serializing_if = "HeaderRules::is_empty")]
@@ -263,6 +265,7 @@ pub struct CompiledFrontend {
     pub transform: crate::transform::Settings,
     pub pages: crate::pages::VhostPages,
     pub proxy_timeouts: crate::vhost::ProxyTimeouts,
+    pub user_agent_blocking: crate::user_agent::CompiledPolicy,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedLogVhost {
@@ -287,6 +290,7 @@ pub struct Snapshot {
     redirects: HashMap<String, Vec<Arc<crate::redirect::CompiledHost>>>,
     not_found_hosts: HashMap<String, Vec<Arc<crate::not_found::CompiledHost>>>,
     host_acls: HashMap<String, Arc<CompiledAcl>>,
+    pub user_agent_blocking: crate::user_agent::CompiledPolicy,
     pub headers: CompiledHeaders,
 }
 impl std::fmt::Debug for Snapshot {

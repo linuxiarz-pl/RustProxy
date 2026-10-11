@@ -55,7 +55,7 @@ if node:
     from web_assets import read_app_js, read_vhosts_js
     browser_markup = (ROOT / "src/admin/web/index.html").read_text(encoding="utf-8")
     assert browser_markup.count('<script defer="" src="/assets/') == 1, "one private JS bundle prevents module race"
-    assert '/assets/app.js?v=__RUSTPROXY_VERSION__' in browser_markup
+    assert '/assets/app___RUSTPROXY_ASSET_ID__.js' in browser_markup
     with tempfile.TemporaryDirectory(prefix="rustproxy-js-contract-") as directory:
         temporary = Path(directory)
         for name, content in (("app.js", read_app_js(ROOT)), ("vhosts.js", read_vhosts_js(ROOT))):

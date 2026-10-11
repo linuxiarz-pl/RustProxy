@@ -223,6 +223,7 @@ pub fn compile_with_active(
     guarded_bindings.sort();
     guarded_bindings.dedup();
     let global_headers = config.headers.compile()?;
+    let user_agent_blocking = config.user_agent_blocking.compile()?;
     ensure!(
         config.host_policies.len() <= 256,
         "too many host ACL policies"
@@ -330,6 +331,7 @@ pub fn compile_with_active(
         redirects,
         not_found_hosts,
         host_acls,
+        user_agent_blocking,
         headers: global_headers,
     })
 }

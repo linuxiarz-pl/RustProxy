@@ -113,6 +113,10 @@ async fn update_section(
             config.host_policies =
                 serde_json::from_value(value).map_err(|e| invalid_section(&section, e))?
         }
+        "user-agent-blocking" => {
+            config.user_agent_blocking =
+                serde_json::from_value(value).map_err(|e| invalid_section(&section, e))?
+        }
         _ => {
             return Err(ApiError(
                 StatusCode::NOT_FOUND,

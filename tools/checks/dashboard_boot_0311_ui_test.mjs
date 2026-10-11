@@ -15,8 +15,8 @@ const bundle = read('tools/checks/web_assets.py');
 const version = read('Cargo.toml').match(/^version\s*=\s*"([\d.]+)"/m)?.[1];
 assert(version);
 assert.equal((html.match(/<script defer="" src="\/assets\//g) || []).length, 1, 'one atomic dashboard script');
-assert.match(html, /src="\/assets\/app\.js\?v=__RUSTPROXY_VERSION__"/);
-assert.match(html, /href="\/assets\/style\.css\?v=__RUSTPROXY_VERSION__"/);
+assert.match(html, /src="\/assets\/app___RUSTPROXY_ASSET_ID__\.js"/);
+assert.match(html, /href="\/assets\/style___RUSTPROXY_ASSET_ID__\.css"/);
 assert.match(router, /admin_vhosts_javascript\(\)/);
 assert.match(bundle, /"integrations\.js", "vhosts\.js"/);
 assert(router.indexOf('include_str!("web/integrations.js")') < router.indexOf('admin_vhosts_javascript(),'));
@@ -86,4 +86,4 @@ async function configRetry(failures) {
 }
 assert.deepEqual(await configRetry(2), { config: 3, fallback: 0, status: 1 });
 assert.deepEqual(await configRetry(3), { config: 3, fallback: 1, status: 0 });
-console.log(`PASS: ${version} one versioned JS payload, DOM/module-gated startup, retries and visible failure`);
+console.log(`PASS: ${version} one build-fingerprinted JS payload, DOM/module-gated startup, retries and visible failure`);

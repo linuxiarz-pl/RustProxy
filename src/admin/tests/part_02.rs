@@ -397,7 +397,7 @@
                 .unwrap();
             assert!(std::str::from_utf8(&public_body)
                 .unwrap()
-                .contains("/assets/login.js"));
+                .contains(&format!("/assets/login_{}.js", super::asset_build_id())));
 
             let private = router
                 .clone()
@@ -415,7 +415,7 @@
                 .unwrap();
             assert!(std::str::from_utf8(&private_body)
                 .unwrap()
-                .contains("/assets/app.js"));
+                .contains(&format!("/assets/app_{}.js", super::asset_build_id())));
         }
         store.close().await;
     }

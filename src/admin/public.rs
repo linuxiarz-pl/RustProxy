@@ -11,6 +11,7 @@ static ADMIN_INDEX: OnceLock<PanelContent> = OnceLock::new();
 fn panel_response(headers: &HeaderMap, compression: &PanelCompression) -> Response {
     let content = ADMIN_INDEX.get_or_init(|| {
         let html = include_str!("web/index.html")
+            .replace("__RUSTPROXY_ASSET_ID__", super::asset_build_id())
             .replace("__RUSTPROXY_VERSION__", env!("CARGO_PKG_VERSION"));
         // Exactly one static panel document shared between all administrator accounts.
         PanelContent::new(Box::leak(html.into_boxed_str()))
@@ -24,7 +25,9 @@ pub(super) async fn index(
     headers: HeaderMap,
 ) -> Response {
     if session.is_none() {
-        return Html(include_str!("web/login.html")).into_response();
+        let html = include_str!("web/login.html")
+            .replace("__RUSTPROXY_ASSET_ID__", super::asset_build_id());
+        return Html(html).into_response();
     }
     let snapshot = state.config.load();
     panel_response(&headers, &snapshot.envelope.config.administration.panel_compression)

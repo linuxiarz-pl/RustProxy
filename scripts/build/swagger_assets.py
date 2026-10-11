@@ -217,6 +217,10 @@ def main() -> int:
         checksum = expected_digest(os.environ.get("SWAGGER_UI_ARCHIVE_SHA256"))
         offline = os.environ.get("CARGO_NET_OFFLINE", "").lower() in ("1", "true")
         paths = prepare(args.out_dir.resolve(), source, checksum, offline=offline)
+        # A fresh cryptographically random build identifier, shared by all JS/CSS assets.
+        # Regenerated only when Cargo actually runs the build script.
+        import secrets
+        atomic_write(args.out_dir.resolve() / "asset-build-id.txt", secrets.token_hex(8).encode("ascii"))
         for path in paths:
             # These values are Cargo directives, so never allow extra output lines.
             if any(c in str(path) for c in "\r\n\0"):

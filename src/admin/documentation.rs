@@ -14,8 +14,19 @@ use std::sync::OnceLock;
 mod documents;
 use documents::READER_DOCUMENTS;
 
-pub(super) async fn index() -> Html<&'static str> {
-    Html(include_str!("web/docs.html"))
+pub(super) async fn index() -> impl IntoResponse {
+    Html(include_str!("web/docs.html").replace("__RUSTPROXY_ASSET_ID__", super::asset_build_id()))
+}
+
+pub(super) async fn fingerprinted(axum::extract::Path(name): axum::extract::Path<String>) -> Response {
+    let full = format!("/docs/{name}");
+    match super::fingerprinted_path(&full, "/docs/").as_deref() {
+        Some("/docs/init.js") => script().await.into_response(),
+        Some("/docs/style.css") => style().await.into_response(),
+        Some("/docs/swagger-ui-bundle.js") => asset("swagger-ui-bundle.js"),
+        Some("/docs/swagger-ui.css") => asset("swagger-ui.css"),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 pub(super) async fn script() -> impl IntoResponse {

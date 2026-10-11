@@ -10192,3 +10192,76 @@ html[data-chart-style] :is(#workspace, dialog) svg polyline {
 .cache-maintenance-info .metric-info-popover code+.fine {
     margin-top: 8px;
 }
+/* Stored Logs: compact header option and distinct analysis workspace. */
+.file-logs-heading-actions .file-log-consolidate {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .35rem .55rem;
+    min-height: 0;
+    color: var(--muted);
+    font-size: .8rem;
+    font-weight: normal;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.file-log-consolidate input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+.file-log-consolidate:hover { color: var(--text); }
+.file-log-tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin: .9rem 0 1rem; }
+.file-log-tab {
+    appearance: none; background: transparent; border: 0; border-bottom: 2px solid transparent;
+    border-radius: 0; padding: .65rem 1rem; color: var(--muted); cursor: pointer;
+    font: inherit; font-weight: 500;
+}
+.file-log-tab:hover { color: var(--text); }
+.file-log-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+.file-log-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#file-log-view-counts[hidden], #file-log-view-entries[hidden] { display: none !important; }
+.file-log-advanced-parser h3 { margin: 0 0 .7rem; font-size: 1rem; }
+@media (max-width: 700px) {
+    .file-logs-heading-actions .file-log-consolidate { margin-inline-end: auto; }
+    .file-log-tab { padding: .6rem .7rem; }
+}
+/* 0.31.5 traffic/log analysis actions */
+.traffic-copy-value,
+.file-log-aggregate-copy {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    padding: 0;
+    margin: 0;
+    cursor: copy;
+}
+.traffic-copy-value:hover,
+.traffic-copy-value:focus-visible,
+.file-log-aggregate-copy:hover,
+.file-log-aggregate-copy:focus-visible {
+    text-decoration: underline;
+}
+.file-log-advanced-parser {
+    margin: 0 0 1rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 12px);
+}
+.file-log-aggregate-form {
+    display: grid;
+    grid-template-columns: minmax(220px, 2fr) minmax(140px, 1fr) minmax(120px, 1fr) auto;
+    gap: .75rem;
+    align-items: end;
+    margin-top: .75rem;
+}
+.file-log-aggregate-table {
+    margin-top: .75rem;
+}
+.file-log-aggregate-table th:last-child,
+.file-log-aggregate-table td:last-child {
+    width: 8rem;
+    text-align: right;
+}
+@media (max-width: 800px) {
+    .file-log-aggregate-form { grid-template-columns: 1fr; }
+}
