@@ -65,9 +65,9 @@ The `rustproxy_session` cookie is HttpOnly, SameSite=Strict and Path=/ with the 
 administration adds the Secure attribute; behind a trusted HTTPS-terminating reverse proxy
 the external forwarded scheme controls that flag. A protected SSH/VPN tunnel remains valid,
 while direct remote administration should use HTTPS plus firewall/private-network policy.
-Direct IP/localhost Host values must use the actual administration port. A DNS name explicitly
-listed in `administration.allowed_hosts` represents the browser-facing authority and may use
-the trusted reverse proxy's external port. Foreign Origin/cross-site requests are rejected.
+Direct IP/localhost Host values must use the actual administration port. A DNS name explicitly listed in `administration.allowed_hosts`, or automatically
+derived from the validated `administration.public_origin`, represents the
+browser-facing authority and may use the trusted reverse proxy's external port. Foreign Origin/cross-site requests are rejected.
 There is no permissive CORS mode.
 Auth request bodies are limited to 4096 bytes.
 

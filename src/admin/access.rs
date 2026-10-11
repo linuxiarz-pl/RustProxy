@@ -229,6 +229,72 @@ fn external_admin_authority(
     }
 }
 
+// In pinned-origin mode accept only bounded, consistent proxy-hop metadata:
+// the first hop must report browser HTTPS, later internal hops may use HTTP.
+// We still do NOT pick a trusted scheme from these values; the explicit pin
+// defines the panel origin. A clear public HTTP or unknown value fails closed.
+fn pinned_admin_proto_compatible(headers: &HeaderMap) -> bool {
+    let mut hops = 0;
+    for value in headers.get_all("x-forwarded-proto").iter() {
+        let Ok(value) = value.to_str() else { return false; };
+        for part in value.split(',') {
+            hops += 1;
+            if hops > 8 { return false; }
+            let scheme = part.trim();
+            if (hops == 1 && scheme != "https")
+                || !matches!(scheme, "http" | "https")
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// A configured panel URL is authoritative only for an explicitly trusted
+/// direct reverse-proxy peer. In this mode X-Forwarded-Proto is deliberately
+/// ignored: conflicting hop values such as "https, http" are not evidence of
+/// the browser scheme. The public URL comes from administrator configuration,
+/// not from a user-controlled header.
+fn configured_admin_public_authority(
+    state: &App,
+    headers: &HeaderMap,
+    peer: Option<PeerAddr>,
+    raw_host: &str,
+    transport: Transport,
+) -> Result<Option<String>, ()> {
+    let Some(origin) = state.active_administration.public_origin.as_deref() else {
+        return Ok(None);
+    };
+    if !trusted_admin_proxy(state, peer) {
+        // Never apply the pin to arbitrary direct/untrusted connections.
+        return Ok(None);
+    }
+    if !admin_host_allowed(
+        raw_host,
+        state.policy.admin_addr,
+        transport.tls,
+        &state.active_administration.allowed_hosts,
+    ) {
+        return Err(());
+    }
+    let authority = origin.strip_prefix("https://").ok_or(())?;
+    if !pinned_admin_proto_compatible(headers) {
+        return Err(());
+    }
+    if headers.contains_key("x-forwarded-host") {
+        let forwarded = single_header(headers, "x-forwarded-host").ok_or(())?;
+        if forwarded.contains('@') {
+            return Err(());
+        }
+        let candidate = forwarded.parse::<http::uri::Authority>().map_err(|_| ())?;
+        if !authority_matches_origin(&candidate, authority, "https") {
+            return Err(());
+        }
+    }
+    Ok(Some(authority.to_owned()))
+}
+
 fn external_admin_scheme(
     state: &App,
     headers: &HeaderMap,

@@ -2734,9 +2734,17 @@
                                         data-i18n="administrationHttps">Enable HTTPS for administration</span></label>
                                 <label><span data-i18n="administrationCertificate">Certificate</span><select
                                         id="admin-certificate"></select></label>
-                                <label><span data-i18n="administrationHosts">Allowed DNS hostnames</span><textarea
-                                        id="admin-hosts" rows="4" spellcheck="false"
-                                        placeholder="admin.example.com"></textarea></label>
+                                <label><span data-i18n="administrationPublicOrigin">Public panel HTTPS origin (optional)</span><input
+                                        id="admin-public-origin" maxlength="255" placeholder="https://panel.example.com"
+                                        type="url" spellcheck="false" autocomplete="off" /></label>
+                                <p class="fine" data-i18n="administrationPublicOriginHelp">When behind a trusted reverse proxy, enter the panel's external HTTPS address once. Its DNS name is automatically allowed. A restart is required.</p>
+                                <details id="admin-extra-hosts-details">
+                                    <summary data-i18n="administrationHostsAdvanced">Advanced: additional allowed DNS hostnames</summary>
+                                    <label><span data-i18n="administrationHosts">Additional allowed DNS hostnames</span><textarea
+                                            id="admin-hosts" rows="4" spellcheck="false"
+                                            placeholder="other-admin.example.com"></textarea></label>
+                                    <p class="fine" data-i18n="administrationHostsHelp">Only extra hostnames belong here. The hostname from the public panel URL is automatically included; without a public URL this remains an independent strict allowlist.</p>
+                                </details>
                                 <label><span data-i18n="administrationSessionDays">Administrator session lifetime
                                         (days)</span><input id="admin-session-days" min="7" max="30" step="1"
                                         type="number" required="" /></label>

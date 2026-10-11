@@ -123,10 +123,11 @@ fn status_payload(state: &App) -> Value {
             desired_admin
                 .allowed_hosts
                 .extend(certificate.hosts.clone());
-            desired_admin.allowed_hosts.sort();
-            desired_admin.allowed_hosts.dedup();
         }
     }
+    desired_admin.include_public_origin_host();
+    desired_admin.allowed_hosts.sort();
+    desired_admin.allowed_hosts.dedup();
     let desired_admin_certificate_files = desired_admin
         .certificate_id
         .as_deref()

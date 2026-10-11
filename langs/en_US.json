@@ -893,7 +893,7 @@
     "administrationCertificate": "Certificate",
     "administrationGeneratedCertificate": "Application-generated default certificate",
     "administrationHelp": "HTTPS allows the administration listener to bind beyond loopback. Plain HTTP on the HTTPS port is redirected automatically. Listener and certificate changes take effect after restart.",
-    "administrationHosts": "Allowed DNS hostnames (optional strict allowlist)",
+    "administrationHosts": "Additional allowed DNS hostnames",
     "administrationHttps": "Enable HTTPS for administration",
     "administrationListen": "Listen address",
     "cacheOverhead": "Overhead",
@@ -2332,6 +2332,10 @@
     "cacheHttpInvalidationCurlNote": "PURGE removes an exact URL; BAN invalidates a path prefix for 1 hour. No admin cookie is needed, but your IP must be allowed. A reverse proxy must forward these methods and trusted client IP information.",
     "cacheHttpInvalidationTitle": "HTTP BAN / PURGE allowlist",
     "cacheHttpInvalidationAddresses": "Permitted client IP addresses / CIDRs (one per line)",
-    "cacheHttpInvalidationHelp": "Empty = disabled. PURGE /path?query removes exact matches; BAN /path prevents use of cached URLs with that prefix (default TTL 1 hour, optional X-RustProxy-Ban-Ttl). BAN / requires X-RustProxy-Confirm-Wide: 1. Only the matched Host and vhost are affected. Behind a reverse proxy, configure trusted proxies and sanitize forwarding headers."
+    "cacheHttpInvalidationHelp": "Empty = disabled. PURGE /path?query removes exact matches; BAN /path prevents use of cached URLs with that prefix (default TTL 1 hour, optional X-RustProxy-Ban-Ttl). BAN / requires X-RustProxy-Confirm-Wide: 1. Only the matched Host and vhost are affected. Behind a reverse proxy, configure trusted proxies and sanitize forwarding headers.",
+    "administrationPublicOrigin": "Public panel HTTPS origin (optional)",
+    "administrationHostsAdvanced": "Advanced: additional allowed DNS hostnames",
+    "administrationHostsHelp": "Enter only additional hostnames. The public panel URL is included automatically. Without that URL, this remains an independent strict allowlist.",
+    "administrationPublicOriginHelp": "Behind a trusted reverse proxy, enter the external HTTPS panel URL once. Its hostname is automatically allowed. Restart required; public proxy routing is unchanged."
   }
 }

@@ -145,10 +145,11 @@ impl App {
                 active_administration
                     .allowed_hosts
                     .extend(certificate.hosts.clone());
-                active_administration.allowed_hosts.sort();
-                active_administration.allowed_hosts.dedup();
             }
         }
+        active_administration.include_public_origin_host();
+        active_administration.allowed_hosts.sort();
+        active_administration.allowed_hosts.dedup();
         let logs = Logs::start(log_settings, shutdown.clone());
         let traffic = crate::traffic::Analytics::start(shutdown.clone());
         let app = Arc::new(Self {
