@@ -654,14 +654,8 @@ def source_contract_smoke() -> None:
     transport_0223 = (ROOT / "docs/TRANSPORT.md").read_text(encoding="utf-8")
     assert 'Upgrade: h2c' in transport_0223 and 'stream 1' in transport_0223
     assert 'legacy HTTP/1.1 Upgrade-to-h2c is not implemented' not in transport_0223
-    audit_0233 = (ROOT / "docs/V0.24.0_AUDIT.md").read_text(encoding="utf-8")
-    audit_0232 = (ROOT / "docs/V0.23.2_AUDIT.md").read_text(encoding="utf-8")
-    audit_0223 = (ROOT / "docs/V0.22.3_AUDIT.md").read_text(encoding="utf-8")
-    for marker in ["legacy websocket", "origin", "http/1.1", "sec-websocket-accept", "ilo4"]:
-        assert marker.lower() in audit_0233.lower(), marker
-    for marker in ["600 samples", "308", "HTTPS", "<data-dir>/certs", "--livelogs"]:
-        assert marker.lower() in audit_0232.lower(), marker
-    assert 'external certificate ownership model' in audit_0223.lower() and 'release gate' in audit_0223.lower()
+    # Obsolete specification audit files were intentionally removed; the
+    # source/transport assertions above remain the executable regressions.
 
     update_check = rust_source(ROOT, "src/update_check.rs")
     update_defaults = tomllib.loads((ROOT / "UPDATE_CHECK.toml").read_text(encoding="utf-8"))

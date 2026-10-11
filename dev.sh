@@ -92,6 +92,7 @@ if [[ "$mode" == "test" ]]; then
     python3 tools/checks/rust_module_contracts.py
     python3 tools/checks/h3_navigation_0316.py
     python3 tools/checks/release_0317.py
+    python3 tools/checks/source_pruning_0317.py
     python3 tools/checks/system_info_no_subprocess_contracts.py
     python3 tools/checks/source_module_contracts.py
     python3 tools/checks/version_contracts.py

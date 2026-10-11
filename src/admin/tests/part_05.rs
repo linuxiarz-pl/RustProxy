@@ -67,8 +67,8 @@
         assert!(documents.iter().any(|document| document["path"] == "docs/README.md"));
         assert!(documents.iter().any(|document| document["path"] == "docs/WEB_SERVER.md"));
         assert!(documents.iter().any(|document| document["path"] == "docs/PHP_FPM.md"));
-        assert!(documents.iter().any(|document| document["path"] == "docs/V0.25.0_AUDIT.md"));
-        assert!(documents.iter().any(|document| document["path"] == "docs/V0.25.0_SECURITY_PREPROD_AUDIT.md"));
+        assert!(documents.iter().any(|document| document["path"] == "docs/SECURITY_AUDIT_0.31.0.md"));
+        assert!(documents.iter().any(|document| document["path"] == "docs/TEST_REPORT.md"));
         store.close().await;
     }
     #[tokio::test]

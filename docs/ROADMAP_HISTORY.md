@@ -134,7 +134,7 @@ Current direction: 0.24.0 -> 0.24.1
 - [ ] Generate and commit a resolver-produced `Cargo.lock`, then run compiler-enabled `cargo fmt --all`, `cargo check --locked --all-targets` and `cargo test --locked --all-targets` on the release host.
 - [ ] Run native FreeBSD/OpenBSD/NetBSD diagnostics acceptance and final H2/H3/WebSocket/proxy-statistics regression.
 
-See [the 0.24.1 specification audit](V0.24.1_AUDIT.md).
+The 0.24.1-era notes are summarized in the retained [technical changelog archive](CHANGELOG_TECHNICAL_ARCHIVE.md).
 
 ## 0.24.0
 
@@ -148,7 +148,7 @@ Current direction: 0.23.3 -> 0.24.0
 - [x] Surface platform in Proxy Process and Prometheus metadata.
 - [x] Update source/package/UI identity and source-side regression contracts to 0.24.0.
 
-See [the 0.24.0 specification audit](V0.24.0_AUDIT.md).
+The 0.24.0-era notes are summarized in the retained [technical changelog archive](CHANGELOG_TECHNICAL_ARCHIVE.md).
 
 ## 0.23.3
 
@@ -161,7 +161,7 @@ Current direction: 0.23.2 -> 0.23.3
 - [x] Update package/source identity and Rust-independent release gates to 0.23.3.
 - [ ] Run compiler-enabled `./dev.sh check` / `./dev.sh test`, release build and live iLO4/legacy WebSocket acceptance on the release host.
 
-See [the 0.23.3 specification audit](V0.23.3_AUDIT.md).
+The 0.23.3-era notes are summarized in the retained [technical changelog archive](CHANGELOG_TECHNICAL_ARCHIVE.md).
 
 ## 0.23.2
 
@@ -174,7 +174,7 @@ Current direction: 0.23.1 -> 0.23.2
 - [x] Update package/source identity and Rust-independent release gates to 0.23.2.
 - [ ] Run compiler-enabled `./dev.sh check` / `./dev.sh test`, release build and live HTTPS `--livelogs` acceptance on the release host.
 
-See [the 0.23.2 specification audit](V0.23.2_AUDIT.md).
+The 0.23.2-era notes are summarized in the retained [technical changelog archive](CHANGELOG_TECHNICAL_ARCHIVE.md).
 
 ## 0.23.1
 
@@ -187,7 +187,7 @@ Current direction: 0.23.0 -> 0.23.1
 - [x] Update package/source identity and Rust-independent release gates to 0.23.1.
 - [ ] Run compiler-enabled `./dev.sh check` / `./dev.sh test`, release build and browser acceptance with sustained Cache/Transform traffic on the release host.
 
-See [the 0.23.1 specification audit](V0.23.1_AUDIT.md).
+The 0.23.1-era notes are summarized in the retained [technical changelog archive](CHANGELOG_TECHNICAL_ARCHIVE.md).
 
 ## 0.23.0
 
@@ -201,7 +201,7 @@ Current direction: 0.22.3 -> 0.23.0
 - [ ] Run compiler-enabled `rust-proxy`/Cargo check, tests and release build plus live token-auth certificate rotation and sustained high-rate live-log acceptance on the release host.
 - [ ] Upstream mTLS/client certificate remains deliberately deferred.
 
-See [the 0.23.0 specification audit](V0.23.0_AUDIT.md).
+The 0.23.0-era notes are summarized in the retained [technical changelog archive](CHANGELOG_TECHNICAL_ARCHIVE.md).
 
 ## 0.22.3
 
@@ -216,7 +216,7 @@ Current direction: 0.22.2 -> 0.22.3
 - [ ] Run compiler-enabled `./dev.sh check` / `./dev.sh test`, release build and live H1 -> h2c Upgrade -> H2 plus TLS/H2/H3 certificate-rotation acceptance on the release host.
 - [ ] Upstream mTLS/client certificate remains deliberately deferred.
 
-See [the 0.22.3 specification audit](V0.22.3_AUDIT.md).
+The 0.22.3-era notes are summarized in the retained [technical changelog archive](CHANGELOG_TECHNICAL_ARCHIVE.md).
 
 ## 0.22.2
 
@@ -231,7 +231,7 @@ Current direction: 0.22.1 -> 0.22.2
 - [ ] Add a distinct maximum TCP connection/socket limit per backend; request concurrency is implemented but is intentionally not presented as a socket limit.
 - [ ] Run compiler-enabled `./dev.sh check` / `./dev.sh test` and live H1/H2/H3 plus H2 -> proxy -> H2 acceptance on the release host.
 
-See [the 0.22.2 specification audit](V0.22.2_AUDIT.md).
+The 0.22.2-era notes are summarized in the retained [technical changelog archive](CHANGELOG_TECHNICAL_ARCHIVE.md).
 
 ## 0.22.1
 
@@ -247,7 +247,7 @@ Current direction: 0.22.0 -> 0.22.1
 - [x] Update 0.22.1 source/package identity and Rust-independent release gates.
 - [ ] Run the compiler-enabled `./dev.sh check` / `./dev.sh test` gate plus live H1/H2/H3/h2c/RFC8441 acceptance on the release host.
 
-See [the 0.22.1 specification audit](V0.22.1_AUDIT.md).
+The 0.22.1-era notes are summarized in the retained [technical changelog archive](CHANGELOG_TECHNICAL_ARCHIVE.md).
 
 ## 0.21.0
 
@@ -264,7 +264,7 @@ Current direction: 0.20.0 -> 0.21.0
 - [x] Finish release polish: backend timing header rename, human-readable uptime, transformed Live traffic series, Docker Passive Backend Health layout fix, warning cleanup and cache module split.
 - [x] Keep package/source identity and OpenAPI at 0.21.0 and package the completed feature scope as the 0.21.0 release source.
 
-See [the 0.21.0 specification audit](V0.21.0_AUDIT.md).
+The 0.21.0-era notes are summarized in the retained [technical changelog archive](CHANGELOG_TECHNICAL_ARCHIVE.md).
 
 ## 0.20.0
 

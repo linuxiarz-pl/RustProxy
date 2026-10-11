@@ -14,25 +14,6 @@ required = [
     DOCS / "README.md",
     DOCS / "WEB_SERVER.md",
     DOCS / "TODO.md",
-    DOCS / "V0.29.1_IMPLEMENTATION.md",
-    DOCS / "V0.29.0_IMPLEMENTATION.md",
-    DOCS / "V0.28.2_IMPLEMENTATION.md",
-    DOCS / "V0.28.1_IMPLEMENTATION.md",
-    DOCS / "V0.27.3_IMPLEMENTATION.md",
-    DOCS / "V0.27.2_IMPLEMENTATION.md",
-    DOCS / "V0.27.1_IMPLEMENTATION.md",
-    DOCS / "V0.27.0_IMPLEMENTATION.md",
-    DOCS / "V0.26.7_IMPLEMENTATION.md",
-    DOCS / "V0.25.5_AUDIT.md",
-    DOCS / "V0.25.4_AUDIT.md",
-    DOCS / "V0.25.3_AUDIT.md",
-    DOCS / "V0.25.2_AUDIT.md",
-    DOCS / "V0.25.1_AUDIT.md",
-    DOCS / "V0.25.0_AUDIT.md",
-    DOCS / "IMPLEMENTATION_0.31.5.md",
-    DOCS / "IMPLEMENTATION_0.31.7.md",
-    DOCS / "IMPLEMENTATION_0.31.3.md",
-    DOCS / "IMPLEMENTATION_0.31.1.md",
     DOCS / "TEST_REPORT.md",
     DOCS / "CHANGELOG_TECHNICAL_ARCHIVE.md",
     DOCS / "ROADMAP_HISTORY.md",
@@ -41,10 +22,10 @@ for path in required:
     assert path.is_file(), f"missing required documentation: {path.relative_to(ROOT)}"
 
 index = (DOCS / "README.md").read_text(encoding="utf-8")
-for marker in ["Functional documentation", "Development and testing", "Technical documentation", "Historical or version-labelled context", "TODO.md", "V0.25.5_AUDIT.md", "V0.25.4_AUDIT.md", "V0.25.3_AUDIT.md", "V0.25.2_AUDIT.md", "V0.25.1_AUDIT.md", "V0.25.0_AUDIT.md", "CHANGELOG_TECHNICAL_ARCHIVE.md", "ROADMAP_HISTORY.md", "/docs"]:
+for marker in ["Functional documentation", "Development and testing", "Technical documentation", "Historical or version-labelled context", "TODO.md", "SECURITY_AUDIT_0.31.0.md", "CHANGELOG_TECHNICAL_ARCHIVE.md", "ROADMAP_HISTORY.md", "/docs"]:
     assert marker in index, marker
 for document in sorted(DOCS.glob("*.md")):
-    if document.name == "README.md" or (document.name.startswith("V") and document.name.endswith("_AUDIT.md")):
+    if document.name == "README.md":
         continue
     assert document.name in index, f"documentation index does not classify {document.name}"
 
@@ -63,6 +44,8 @@ assert 'docs-content.json' not in documentation_rs and 'documentation_bundle' no
 for document in sorted(DOCS.glob("*.md")):
     marker = f'"{document.relative_to(ROOT).as_posix()}"'
     assert marker in documentation_rs, f"Reader does not embed {document.relative_to(ROOT)}"
+for path in set(re.findall(r'"(docs/[A-Za-z0-9_.-]+\.md)"', documentation_rs)):
+    assert (ROOT / path).is_file(), f"Reader embeds missing document: {path}"
 assert '"/docs/content.json"' in admin
 
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
