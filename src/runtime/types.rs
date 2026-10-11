@@ -117,6 +117,11 @@ fn cache_revision(config: &config::Config) -> u64 {
     let mut vhosts = config.vhosts.clone();
     for vhost in &mut vhosts {
         vhost.cache.expose_only_hits = None;
+        // Frontend ALPN/QUIC switches decide how a client reaches a vhost,
+        // not which representation the origin returns. Hot and cold entries
+        // must survive HTTP/2 or HTTP/3 opt-in/out saves.
+        vhost.http2_enabled = true;
+        vhost.http3_enabled = true;
     }
     let encoded = serde_json::to_vec(&(
         &cache,

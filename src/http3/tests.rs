@@ -67,6 +67,15 @@ mod tests {
         assert!(!h.contains_key("alt-svc"));
     }
     #[test]
+    fn client_cancellation_is_a_stream_event_not_an_http_400() {
+        // Exercise the production classifier; RemoteTerminate is
+        // non-exhaustive in hpx-h3 and cannot be constructed by this crate.
+        assert!(client_cancelled_code(Code::H3_REQUEST_CANCELLED));
+        assert!(client_cancelled_code(Code::H3_NO_ERROR));
+        assert!(!client_cancelled_code(Code::H3_MESSAGE_ERROR));
+        assert!(!client_cancelled_code(Code::H3_INTERNAL_ERROR));
+    }
+    #[test]
     fn h3_rejects_http1_connection_specific_headers() {
         for name in ["connection", "transfer-encoding", "upgrade"] {
             let mut h = HeaderMap::new();

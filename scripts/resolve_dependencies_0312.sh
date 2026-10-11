@@ -8,8 +8,8 @@ if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; the
     exit 127
 fi
 python3 tools/checks/preflight.py
-if [[ "$(python3 scripts/version.py)" != '0.31.5' ]]; then
-    printf 'Expected RustProxy 0.31.5 sources.\n' >&2
+if [[ "$(python3 scripts/version.py)" != '0.31.6' ]]; then
+    printf 'Expected RustProxy 0.31.6 sources.\n' >&2
     exit 1
 fi
 printf 'Toolchain: '; rustc --version

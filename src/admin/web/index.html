@@ -2758,7 +2758,7 @@
                                 <label><span data-i18n="administrationPublicOrigin">Public panel HTTPS origin (optional)</span><input
                                         id="admin-public-origin" maxlength="255" placeholder="https://panel.example.com"
                                         type="url" spellcheck="false" autocomplete="off" /></label>
-                                <p class="fine" data-i18n="administrationPublicOriginHelp">When behind a trusted reverse proxy, enter the panel's external HTTPS address once. Its DNS name is automatically allowed. A restart is required.</p>
+                                <p class="fine" data-i18n="administrationPublicOriginHelp">Pins the browser-facing HTTPS scheme, hostname and optional port for Origin/CSRF checks behind a trusted reverse proxy; it is not only a DNS allowlist. The hostname is automatically allowed. Restart required.</p>
                                 <details id="admin-extra-hosts-details">
                                     <summary data-i18n="administrationHostsAdvanced">Advanced: additional allowed DNS hostnames</summary>
                                     <label><span data-i18n="administrationHosts">Additional allowed DNS hostnames</span><textarea

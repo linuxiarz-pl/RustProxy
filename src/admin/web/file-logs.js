@@ -238,8 +238,15 @@
         entries.forEach((entry, index) => {
             const row = el("tr"); row.tabIndex = 0; row.classList.toggle("selected", selectedIndex === index);
             row.setAttribute("aria-expanded", selectedIndex === index ? "true" : "false");
+            row.setAttribute("aria-label", entrySummary(entry));
             for (const id of ids) {
-                const value = columnValue(entry, id), cell = el("td", value); cell.title = value; row.append(cell);
+                const value = columnValue(entry, id), cell = el("td", value); cell.title = value;
+                // Mobile uses compact, expandable cards instead of a width-growing
+                // table. All parsed fields remain accessible in the detail row.
+                cell.dataset.mobileColumn = id;
+                const label = columnLabel(id);
+                cell.dataset.mobileLabel = label;
+                row.append(cell);
             }
             const select = () => { selectedIndex = selectedIndex === index ? null : index; renderRows(); };
             row.addEventListener("click", select);

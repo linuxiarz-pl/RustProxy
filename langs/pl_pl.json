@@ -2336,7 +2336,7 @@
     "administrationPublicOrigin": "Publiczny adres HTTPS panelu (opcjonalnie)",
     "administrationHostsAdvanced": "Zaawansowane: dodatkowe dozwolone hosty DNS",
     "administrationHostsHelp": "Wpisz wyłącznie dodatkowe domeny. Domena z publicznego adresu panelu jest dozwolona automatycznie. Bez tego adresu lista pozostaje niezależnym ścisłym ograniczeniem.",
-    "administrationPublicOriginHelp": "Za zaufanym reverse proxy wpisz tylko publiczny adres HTTPS panelu. Jego domena zostanie dozwolona automatycznie. Wymagany restart; ruch proxy bez zmian.",
+    "administrationPublicOriginHelp": "Za zaufanym reverse proxy ustala publiczny schemat HTTPS, domenę i opcjonalny port używane do kontroli Origin/CSRF. To nie tylko lista dozwolonych domen. Domena jest dopuszczana automatycznie. Wymagany restart.",
     "userAgentBlocking": "Blokowanie User-Agent",
     "globalUaBlockingTitle": "Globalna lista blokowanych User-Agent",
     "globalUaBlockingHelp": "Blokuje pasujące wartości User-Agent na publicznych vhostach proxy przed otwarciem połączenia do upstreamu. Listy per vhost są w Vhosts → Security.",

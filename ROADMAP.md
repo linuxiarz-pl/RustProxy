@@ -1,5 +1,10 @@
 # RustProxy roadmap
 
+## 0.31.6 - H3 iOS navigation hardening (runtime acceptance pending)
+
+- Finish live Safari/Chrome iPhone logo-navigation and repeated-refresh acceptance over H3 after Rust compilation.
+- Collect matching `http3_*` diagnostic records and navigation/asset response records; verify the new top-level GET is not interrupted when old SSE/API streams cancel.
+
 ## 0.31.5 - User-Agent blocking and consolidated log analysis
 
 - [x] Add bounded global and per-vhost User-Agent blocklists and enforce them before upstream contact.

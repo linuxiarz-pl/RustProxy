@@ -110,8 +110,8 @@ impl HttpBody for ReceiveBody {
 }
 impl Drop for ReceiveBody {
     fn drop(&mut self) {
-        // Dropping the request stream cancels the receive side at QUIC level.
-        // Explicit STOP_SENDING is used only from poll_frame paths where the
-        // stream handle is available and a protocol error was detected.
+        // Do not call stop_sending here: h3/quinn can still have a pending
+        // receive read and has previously panicked on that cancellation path.
+        // Protocol framing violations explicitly stop only from poll_frame.
     }
 }
