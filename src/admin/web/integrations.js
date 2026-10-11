@@ -111,7 +111,8 @@
         const enabled = field(grid, "listener-enabled", "vhEnabled", item.enabled !== false, "checkbox");
         const tls = field(grid, "listener-tls", "vhTls", !!b.tls, "checkbox"); const h2 = field(grid, "listener-h2", "vhHttp2", b.tls && b.http2 !== false, "checkbox"); const h2c = field(grid, "listener-h2c", "listenerH2c", !b.tls && !!b.h2c, "checkbox");
         const preservedHttp2 = effectiveHttp2Settings(b);
-        const h2Settings = button(row, "h2Configure", () => {
+        const protocolActions = el("div", undefined, "listener-protocol-settings-actions vh-wide"); row.append(protocolActions);
+        const h2Settings = button(protocolActions, "h2Configure", () => {
             window.rustProxySettings?.select("connections");
             window.rustProxySettings?.selectHttpTab?.("http2");
             document.querySelector('[data-http-settings-page="http2"]')?.scrollIntoView({ block: "start" });
@@ -119,7 +120,7 @@
         h2Settings.classList.add("listener-h2-settings-link");
         const preservedHttp3 = Object.hasOwn(b, "http3") ? b.http3 : (b.tls ? { ...h3Defaults } : null);
         const h3 = field(grid, "listener-h3", "h3Enable", b.tls && !!preservedHttp3, "checkbox");
-        const h3Settings = button(row, "h3Configure", () => {
+        const h3Settings = button(protocolActions, "h3Configure", () => {
             window.rustProxySettings?.select("connections");
             window.rustProxySettings?.selectHttpTab?.("http3");
             document.querySelector('[data-http-settings-page="http3"]')?.scrollIntoView({ block: "start" });

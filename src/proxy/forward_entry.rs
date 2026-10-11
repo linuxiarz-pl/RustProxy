@@ -250,11 +250,12 @@ async fn forward_request(
             );
         }
         if internal_dispatch.is_none() {
-            if let Err(limited) = state.rate_limiter.check(
+            if let Err(limited) = state.rate_limiter.check_with_user_agent(
                 snapshot.envelope.revision,
                 &frontend.id,
                 context.client_ip,
                 country.as_deref(),
+                request.headers().get(http::header::USER_AGENT).and_then(|value| value.to_str().ok()),
                 &frontend.rate_limit,
             ) {
                 let mut response = error(

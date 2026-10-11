@@ -7,7 +7,7 @@ PANEL_PARTS = (
     "redirects.js", "host404.js", "traffic-panel.js", "cache-panel.js",
     "transform-panel.js", "acme.js", "settings.js", "file-logs.js",
 )
-VHOST_PARTS = ("core.js", "health.js", "editor.js", "render.js")
+VHOST_PARTS = ("core.js", "health.js", "rates.js", "editor.js", "render.js")
 
 def _read(root: Path, folder: str, parts: tuple[str, ...]) -> str:
     return "\n".join((root / "src/admin/web" / folder / part).read_text(encoding="utf-8") for part in parts)

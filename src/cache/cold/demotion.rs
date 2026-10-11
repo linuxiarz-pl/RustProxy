@@ -197,8 +197,9 @@ impl Cache {
                     _memory_lease: memory_lease,
                 }
             };
-            self.persist_cold_inner(draft).await;
-            moved += 1;
+            if self.persist_cold_inner(draft).await {
+                moved += 1;
+            }
         }
         release_allocator_memory();
         moved

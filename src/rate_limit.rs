@@ -12,6 +12,8 @@ use std::{
 
 const MAX_BUCKETS: usize = 65_536;
 const MAX_COUNTRY_RULES: usize = 64;
+const MAX_USER_AGENT_RULES: usize = 64;
+const MAX_USER_AGENT_BYTES: usize = 4096;
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
@@ -111,6 +113,21 @@ impl Default for CountryLimit {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+pub struct UserAgentLimit {
+    /// Case-insensitive substring (plain) or '*' wildcard pattern.
+    pub pattern: String,
+    pub requests: u32,
+    pub window_seconds: u64,
+    pub burst: u32,
+}
+impl Default for UserAgentLimit {
+    fn default() -> Self {
+        Self { pattern: String::new(), requests: default_requests(), window_seconds: default_window(), burst: default_burst() }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub enabled: bool,
     pub requests: u32,
@@ -118,6 +135,9 @@ pub struct Settings {
     pub burst: u32,
     pub country_access: CountryAccess,
     pub country_limits: Vec<CountryLimit>,
+    /// First matching UA rule overrides the standard/country rate and uses
+    /// its own (vhost, rule, client IP) bucket, even if the base rate is off.
+    pub user_agent_limits: Vec<UserAgentLimit>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -128,6 +148,7 @@ impl Default for Settings {
             burst: default_burst(),
             country_access: CountryAccess::default(),
             country_limits: Vec::new(),
+            user_agent_limits: Vec::new(),
         }
     }
 }
@@ -173,6 +194,14 @@ impl Settings {
             );
             validate_limit(rule.requests, rule.window_seconds, rule.burst)?;
         }
+        ensure!(self.user_agent_limits.len() <= MAX_USER_AGENT_RULES,
+            "at most 64 User-Agent rate-limit overrides");
+        let mut patterns = HashSet::new();
+        for rule in &mut self.user_agent_limits {
+            rule.pattern = crate::user_agent::validate_pattern(&rule.pattern)?;
+            ensure!(patterns.insert(rule.pattern.clone()), "duplicate User-Agent rate-limit pattern");
+            validate_limit(rule.requests, rule.window_seconds, rule.burst)?;
+        }
         Ok(())
     }
     pub fn needs_geoip(&self) -> bool {
@@ -181,25 +210,34 @@ impl Settings {
     pub fn country_allowed(&self, country: Option<&str>) -> bool {
         self.country_access.allows(country)
     }
-    fn effective(&self, country: Option<&str>) -> Option<Limit> {
+    fn effective(&self, country: Option<&str>, user_agent: Option<&str>) -> Option<(Limit, Option<usize>)> {
+        // Matching only needs a bounded copy. Oversized headers cannot force
+        // unbounded work in the hot request path.
+        if let Some(agent) = user_agent.filter(|ua| ua.len() <= MAX_USER_AGENT_BYTES) {
+            let candidate = agent.to_ascii_lowercase();
+            if let Some((index, rule)) = self.user_agent_limits.iter().enumerate()
+                .find(|(_, rule)| crate::user_agent::wildcard_match(&candidate, &rule.pattern)) {
+                return Some((Limit { requests: rule.requests, window_seconds: rule.window_seconds, burst: rule.burst }, Some(index)));
+            }
+        }
         if let Some(country) = country {
             if let Some(rule) = self
                 .country_limits
                 .iter()
                 .find(|rule| rule.country.eq_ignore_ascii_case(country))
             {
-                return Some(Limit {
+                return Some((Limit {
                     requests: rule.requests,
                     window_seconds: rule.window_seconds,
                     burst: rule.burst,
-                });
+                }, None));
             }
         }
-        self.enabled.then_some(Limit {
+        self.enabled.then_some((Limit {
             requests: self.requests,
             window_seconds: self.window_seconds,
             burst: self.burst,
-        })
+        }, None))
     }
 }
 
@@ -288,8 +326,25 @@ impl Limiter {
         country: Option<&str>,
         settings: &Settings,
     ) -> std::result::Result<(), Limited> {
-        let Some(limit) = settings.effective(country) else {
+        self.check_with_user_agent(revision, vhost, client, country, None, settings)
+    }
+    pub fn check_with_user_agent(
+        &self,
+        revision: u64,
+        vhost: &str,
+        client: IpAddr,
+        country: Option<&str>,
+        user_agent: Option<&str>,
+        settings: &Settings,
+    ) -> std::result::Result<(), Limited> {
+        let Some((limit, ua_index)) = settings.effective(country, user_agent) else {
             return Ok(());
+        };
+        // The matching UA rule has an independent bucket. Normal and country
+        // requests share the historical bucket, preserving prior semantics.
+        let bucket_key = match ua_index {
+            Some(index) => format!("{vhost}\u{1f}ua:{index}"),
+            None => vhost.to_owned(),
         };
         let now = Instant::now();
         let mut state = lock(&self.state);
@@ -300,7 +355,7 @@ impl Limiter {
         state.sweep_expired(now, false);
         let new_client = !state
             .buckets
-            .get(vhost)
+            .get(&bucket_key)
             .is_some_and(|clients| clients.contains_key(&client));
         if new_client && state.bucket_count >= MAX_BUCKETS {
             state.sweep_expired(now, true);
@@ -315,7 +370,7 @@ impl Limiter {
         }
         let bucket = state
             .buckets
-            .entry(vhost.to_owned())
+            .entry(bucket_key)
             .or_default()
             .entry(client)
             .or_insert(Bucket {

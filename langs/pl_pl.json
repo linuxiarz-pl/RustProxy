@@ -6,6 +6,15 @@
     "direction": "ltr"
   },
   "translations": {
+    "policyRulesTitle": "Reguły i nagłówki",
+    "vhUaRateTitle": "Limity dla User-Agent",
+    "vhUaRatePattern": "Wzorzec User-Agent",
+    "vhAddUaRate": "Dodaj limit User-Agent",
+    "vhUaRateMax": "Maksymalnie 64 reguły limitów User-Agent",
+    "vhUaRateHelp": "Pierwszy pasujący wzorzec wygrywa. Dopasowanie bez rozróżniania wielkości liter; fragment lub *. Limity są osobne dla IP i vhosta, niezależne od limitów ogólnych i krajowych. Działają także po wyłączeniu limitu ogólnego.",
+    "configHistoryFullCompare": "Pełne porównanie JSON",
+    "configHistoryChangedFields": "Tylko zmienione pola",
+
     "overview": "Przegląd",
     "mainMenu": "Menu",
     "routing": "Starsze trasy",

@@ -6,6 +6,15 @@
     "direction": "ltr"
   },
   "translations": {
+    "policyRulesTitle": "Rules & headers",
+    "vhUaRateTitle": "User-Agent rate limit overrides",
+    "vhUaRatePattern": "User-Agent pattern",
+    "vhAddUaRate": "Add User-Agent rate limit",
+    "vhUaRateMax": "Maximum 64 User-Agent rate-limit rules",
+    "vhUaRateHelp": "First matching pattern wins. Case-insensitive substring or * wildcard. Per-client-IP and per-vhost, independent of the default and country limits; applies even if the default rate limit is off.",
+    "configHistoryFullCompare": "Full JSON comparison",
+    "configHistoryChangedFields": "Changed fields only",
+
     "overview": "Overview",
     "mainMenu": "Menu",
     "routing": "Legacy routes",

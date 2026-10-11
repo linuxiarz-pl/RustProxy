@@ -7,7 +7,7 @@
   const requestedTab = typeof location !== "undefined" && location.pathname === "/logging"
     ? "logging"
     : (typeof location !== "undefined" && location.pathname === "/settings" ? new URLSearchParams(location.search).get("tab") : null);
-  const tabAliases = { http2: "connections" };
+  const tabAliases = { http2: "connections", headers: "policies", response: "policies" };
   // Keep the public panel hostname implicit. Legacy configurations may have
   // written it into allowed_hosts in 0.31.4; do not show/save it twice.
   function pinnedAdminHostname(value) {
@@ -57,6 +57,27 @@
     });
   }
   search?.addEventListener("input", applySettingsSearch);
+  const policyTabs = [...document.querySelectorAll("[data-policy-settings-tab]")].filter(button => typeof button.addEventListener === "function" && typeof button.setAttribute === "function");
+  function selectPolicyTab(name, focus = false) {
+    if (!policyTabs.some(button => button.dataset.policySettingsTab === name)) return;
+    for (const button of policyTabs) {
+      const chosen = button.dataset.policySettingsTab === name;
+      button.setAttribute("aria-selected", String(chosen)); button.tabIndex = chosen ? 0 : -1;
+      if (chosen && focus) button.focus();
+    }
+    document.querySelectorAll("[data-policy-settings-page]").forEach(page => page.hidden = page.dataset.policySettingsPage !== name);
+  }
+  for (const button of policyTabs) {
+    button.addEventListener("click", () => selectPolicyTab(button.dataset.policySettingsTab));
+    button.addEventListener("keydown", event => {
+      const index = policyTabs.indexOf(button); let next;
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % policyTabs.length;
+      else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index + policyTabs.length - 1) % policyTabs.length;
+      else if (event.key === "Home") next = 0; else if (event.key === "End") next = policyTabs.length - 1; else return;
+      event.preventDefault(); selectPolicyTab(policyTabs[next].dataset.policySettingsTab, true);
+    });
+  }
+  selectPolicyTab(["headers", "response"].includes(requestedTab) ? requestedTab : "user-agent");
   const cacheTabs = [...document.querySelectorAll("[data-cache-settings-tab]")];
   function selectCacheTab(name, focus = false) {
     if (!cacheTabs.some(button => button.dataset.cacheSettingsTab === name)) return;
@@ -352,6 +373,6 @@ curl --fail --show-error --request POST \
       const text = await response.text(); if (epoch !== authEpoch || !authenticated) return; $("prom-preview-output").textContent = text.slice(0, 262144); $("prom-preview-output").hidden = false;
     } catch (error) { if (epoch === authEpoch) toast(error.message, true); } finally { button.disabled = false; }
   });
-  window.rustProxySettings = { select, selectHttpTab, syncLocation, render, refreshSearch: applySettingsSearch, current: () => active, reset() { if (search) search.value = ""; applySettingsSearch(); select("listeners", false, false); selectCacheTab("general"); selectLoggingTab("outputs"); selectHttpTab("http2"); certificateApiState = null; certificateApiLoading = false; $("certificate-api-key-id").value = ""; $("certificate-api-comment").value = ""; $("certificate-api-certificate-ids").value = ""; $("certificate-api-allow-deploy").checked = false; $("certificate-api-token").value = ""; $("certificate-api-secret").textContent = ""; $("certificate-api-credentials").replaceChildren(); $("certificate-api-secret-wrap").hidden = true; $("prom-preview-output").textContent = ""; $("prom-preview-output").hidden = true; } };
+  window.rustProxySettings = { select, selectHttpTab, syncLocation, render, refreshSearch: applySettingsSearch, current: () => active, reset() { if (search) search.value = ""; applySettingsSearch(); select("listeners", false, false); selectPolicyTab("user-agent"); selectCacheTab("general"); selectLoggingTab("outputs"); selectHttpTab("http2"); certificateApiState = null; certificateApiLoading = false; $("certificate-api-key-id").value = ""; $("certificate-api-comment").value = ""; $("certificate-api-certificate-ids").value = ""; $("certificate-api-allow-deploy").checked = false; $("certificate-api-token").value = ""; $("certificate-api-secret").textContent = ""; $("certificate-api-credentials").replaceChildren(); $("certificate-api-secret-wrap").hidden = true; $("prom-preview-output").textContent = ""; $("prom-preview-output").hidden = true; } };
   select(active); render();
 })();

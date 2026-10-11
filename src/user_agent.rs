@@ -56,7 +56,18 @@ impl Policy {
     }
 }
 
-fn wildcard_match(candidate: &str, pattern: &str) -> bool {
+// Shared matching semantics for both blocklists and per-vhost UA throttling.
+pub(crate) fn validate_pattern(raw: &str) -> Result<String> {
+    let value = raw.trim();
+    ensure!(
+        !value.is_empty() && value.len() <= MAX_PATTERN_BYTES
+            && !value.chars().any(char::is_control),
+        "User-Agent patterns must be 1..{MAX_PATTERN_BYTES} bytes without controls"
+    );
+    Ok(value.to_ascii_lowercase())
+}
+
+pub(crate) fn wildcard_match(candidate: &str, pattern: &str) -> bool {
     if !pattern.contains('*') {
         return candidate.contains(pattern);
     }

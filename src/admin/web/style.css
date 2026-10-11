@@ -4239,7 +4239,8 @@ dialog.vhost-dialog,
 dialog.logs-dialog,
 dialog.audit-dialog,
 dialog.certificate-dialog,
-dialog.config-history-dialog {
+dialog.config-history-dialog,
+dialog.config-history-json-dialog {
     border-radius: 0;
     background: var(--bg);
     color: var(--text);
@@ -8252,18 +8253,34 @@ body[data-density="compact"] .page-footer {
     overflow: hidden;
 }
 
+.config-history-dialog[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: min(820px, calc(100dvh - 28px));
+}
+
 .config-history-layout {
     display: grid;
     grid-template-columns: minmax(380px, .95fr) minmax(420px, 1.05fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: 10px;
     padding: 10px;
-    max-height: calc(100dvh - 90px);
+    min-height: 0;
+    overflow: hidden;
 }
 
 .config-history-browser,
 .config-history-detail {
     min-width: 0;
-    overflow: auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.config-history-detail {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 .config-history-months {
@@ -8353,9 +8370,12 @@ button.config-history-day.is-selected {
 
 .config-history-revisions {
     display: flex;
+    flex: 0 0 auto;
     flex-wrap: wrap;
     gap: 6px;
     margin-bottom: 10px;
+    max-height: 110px;
+    overflow-y: auto;
 }
 
 .config-history-revision {
@@ -8369,7 +8389,14 @@ button.config-history-day.is-selected {
 
 .config-history-diff {
     display: grid;
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: start;
+    grid-auto-rows: max-content;
     gap: 8px;
+    overflow-y: auto;
+    padding-right: 4px;
+    overscroll-behavior: contain;
 }
 
 .config-history-change {
@@ -8402,14 +8429,22 @@ button.config-history-day.is-selected {
 
 @media (max-width: 860px) {
     .config-history-layout {
-        grid-template-columns: 1fr;
-        overflow: auto;
+        display: block;
+        overflow-y: auto;
     }
 
-    .config-history-browser,
+    .config-history-browser {
+        max-height: min(300px, 38dvh);
+        overflow-y: auto;
+        margin-bottom: 10px;
+    }
+
     .config-history-detail {
+        display: block;
         overflow: visible;
     }
+    .config-history-revisions { max-height: none; }
+    .config-history-diff { overflow: visible; }
 
     .config-history-change-values {
         grid-template-columns: 1fr;
@@ -10463,3 +10498,23 @@ html[data-chart-style] :is(#workspace, dialog) svg polyline {
         overflow-wrap: anywhere;
     }
 }
+
+/* 0.31.7: separate protocol tuning actions; keep them comfortably tappable. */
+.listener-protocol-settings-actions { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-block: 10px; }
+.listener-protocol-settings-actions button { margin: 0; }
+.listener-protocol-settings-actions button[hidden] { display: none; }
+
+/* 0.31.7 revision preview shows only changed leaf fields. */
+.config-history-change-values { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.config-history-change-values .diff-before { color: var(--muted); text-decoration: line-through; }
+.config-history-change-values .diff-after { color: var(--text); }
+.config-history-change-values code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.config-history-json-dialog { width: min(1200px, calc(100vw - 24px)); max-width: calc(100vw - 24px); max-height: calc(100dvh - 28px); overflow: auto; }
+.config-history-json-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; }
+.config-history-json-columns section { min-width: 0; }
+.config-history-json-columns pre { padding: 12px; margin: 0; background: var(--panel); border: 0; overflow: auto; max-height: 68dvh; font: 11px/1.5 var(--mono); }
+@media (max-width: 760px) { .config-history-json-columns { grid-template-columns: 1fr; } .config-history-json-columns pre { max-height: 38dvh; } }
+
+.acl-profile-attached { margin-block: 6px; }
+.acl-profile-attached summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.acl-profile-attached p { overflow-wrap: anywhere; }

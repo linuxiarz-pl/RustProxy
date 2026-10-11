@@ -1,5 +1,15 @@
 # RustProxy roadmap
 
+## 0.31.7 - UA-specific throttling and managed update housekeeping (runtime acceptance pending)
+
+- [x] Group global UA blocking, headers and response controls in a tabbed Settings page.
+- [x] Add per-vhost UA rate-limit overrides with separate bounded counters.
+- [x] Show leaf-level revision diffs, with optional full JSON comparison dialog.
+- [x] Space apart listener protocol buttons and collapse ACL attachments by default.
+- [x] Fix release retention path deletion; preserve two releases; limit Cargo cleanup to expired incremental state.
+- [x] Verify update marker and forced HOT→COLD shutdown code path, and add completion logging.
+- [ ] Compile and test with Rust/Cargo; run real update/rollback and browser/UI tests on a controlled host.
+
 ## 0.31.6 - H3 iOS navigation hardening (runtime acceptance pending)
 
 - Finish live Safari/Chrome iPhone logo-navigation and repeated-refresh acceptance over H3 after Rust compilation.
