@@ -2323,6 +2323,8 @@
     "startupSlow": "The panel is taking longer than expected. Check your connection and try again.",
     "startupRetry": "Reload panel",
     "startupFailed": "Could not load RustProxy",
+    "sessionValidationFailed": "Could not verify your session",
+    "sessionRetry": "Retry connection",
     "panelCompressionTitle": "Panel content compression",
     "panelCompressionHelp": "Compressed HTML, scripts, styles and language files. Browser negotiation: Zstd → Brotli → gzip at equal quality. Disable all for identity. Takes effect immediately; a reverse proxy may change Accept-Encoding or re-encode responses.",
     "cacheHttpInvalidationCurlLabel": "How to send BAN and PURGE with curl",

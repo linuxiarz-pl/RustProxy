@@ -1,5 +1,12 @@
 # RustProxy roadmap
 
+## 0.31.3 - Mobile session recovery and Origin diagnostics
+
+- [x] Reproduce the overlapping resume-session checks, reload-loop marker reset and early SSE restart using the 0.31.2 source in a deterministic JavaScript simulation.
+- [x] Coalesce page visibility/BFCache session verification, defer background requests until revalidated and offer a visible retry on failure without weakening Origin enforcement.
+- [x] Display a safe 403 HTML message for invalid-Origin dashboard navigation and provide credential-redacted rejection diagnostics.
+- [ ] Pass Rust/Cargo compile/clippy/test gates and live mobile Safari/Chrome reverse-proxy verification; diagnose the original 403 trigger using the logs.
+
 ## 0.31.2 - Dependency updates
 
 - [x] Prepare stable dependency-family and code API migrations, preserving existing wire/configuration/SQLite formats.

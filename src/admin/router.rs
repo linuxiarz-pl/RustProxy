@@ -35,6 +35,7 @@ fn admin_app_javascript() -> &'static str {
     static ASSET: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         [
             include_str!("web/app/core.js"),
+            include_str!("web/app/session-resume.js"),
             include_str!("web/app/refresh.js"),
             include_str!("web/app/preferences.js"),
             include_str!("web/app/config-history.js"),

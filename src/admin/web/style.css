@@ -232,7 +232,7 @@ html:not(.app-loading) .app-startup {
     animation: app-startup-reveal 0s linear 12s forwards
 }
 
-.app-startup-recovery .outline {
+.app-startup-recovery .outline:not([hidden]) {
     margin-top: 10px;
     display: inline-flex
 }

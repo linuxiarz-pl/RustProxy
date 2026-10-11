@@ -75,7 +75,7 @@ check(prepared.includes('response = intercept_route_origin_error(response, route
 const marker = fs.readFileSync('src/proxy/error_fallback.rs','utf8');
 check(marker.includes('response.extensions_mut().insert(crate::pages::OriginProvidedResponse)'), 'Origin responses must be marked for the outer observer');
 const observer = fs.readFileSync('src/proxy/upstream_helpers.rs','utf8');
-check(observer.includes('response.extensions().get::<crate::pages::OriginProvidedResponse>().is_none()'), 'Outer response observer must not unconditionally replace origin 404/5xx');
+check(/fn should_replace_error_page\(/.test(observer) && /get::<crate::pages::OriginProvidedResponse>\(\)\s*\.is_none\(\)/.test(observer) && /if should_replace_error_page\(&response, minimal_welcome\)/.test(observer), 'Outer response observer must not unconditionally replace origin 404/5xx');
 const pages = fs.readFileSync('src/pages.rs','utf8');
 check(pages.includes('body_only.status = None;'), 'Application error interception must preserve the upstream HTTP code even when page overrides status');
 const interceptPosition = prepared.indexOf('response = intercept_route_origin_error(response, route, &snapshot);');

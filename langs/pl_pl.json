@@ -2323,6 +2323,8 @@
     "startupSlow": "Wczytywanie trwa dłużej niż zwykle. Sprawdź połączenie i spróbuj ponownie.",
     "startupRetry": "Wczytaj panel ponownie",
     "startupFailed": "Nie udało się uruchomić RustProxy",
+    "sessionValidationFailed": "Nie udało się sprawdzić sesji",
+    "sessionRetry": "Ponów połączenie",
     "panelCompressionTitle": "Kompresja zasobów panelu",
     "panelCompressionHelp": "Obejmuje HTML, skrypty, style i języki. Negocjacja z przeglądarką: Zstd → Brotli → gzip przy równej jakości. Odznacz wszystkie, by wyłączyć. Działa od razu; reverse proxy może zmieniać Accept-Encoding lub kodowanie odpowiedzi.",
     "cacheHttpInvalidationCurlLabel": "Jak wywołać BAN i PURGE poleceniem curl",
