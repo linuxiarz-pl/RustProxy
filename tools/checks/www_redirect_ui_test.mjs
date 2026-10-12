@@ -6,8 +6,8 @@ import vm from "node:vm";
 // Exercise the actual domain-choice sync function from the vhost editor with
 // DOM stand-ins. This does not replace browser or Rust runtime acceptance.
 const source = fs.readFileSync("src/admin/web/vhosts/editor.js", "utf8");
-const start = source.indexOf("    const syncCanonical = () => {");
-const end = source.indexOf("    refreshCanonical = syncCanonical;", start);
+const start = source.search(/^\s*const syncCanonical = \(\) => \{/m);
+const end = source.indexOf("refreshCanonical = syncCanonical;", start);
 assert.ok(start >= 0 && end > start, "WWW selection logic must remain discoverable");
 const selectedLogic = source.slice(start, end);
 

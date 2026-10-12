@@ -55,8 +55,6 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const websocketLegacy = field(g, "websocket-legacy-support", "vhWebsocketLegacySupport", value.websocket_legacy_support === true, "checkbox");
   note(g, "vhWebsocketLegacySupportHelp");
   g = group("vhFrontends");
-  // Keep the list of names beside the WWW routing control. Every name in
-  // frontend.hosts remains an independent alias of this vhost.
   readHosts = hostTagEditor(g, value.frontend?.hosts || [], hosts => refreshCanonical(hosts));
   const bindingControl = window.rustProxyIntegrations.bindings(g, value.frontend?.listener_ids || [], !editing); readBindings = bindingControl.read;
   note(g, "listenerDefaultPortsHint");

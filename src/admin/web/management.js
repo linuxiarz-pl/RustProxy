@@ -1,5 +1,4 @@
 "use strict";
-// Shared, safe controls: HTML is edited as text, never injected into the admin DOM.
 (() => {
   const label = (tag, key, cls) => { const node = el(tag, t(key), cls); node.dataset.i18n = key; return node; };
   const option = (value, key) => { const node = label("option", key); node.value = value; return node; };

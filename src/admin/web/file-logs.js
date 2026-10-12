@@ -19,7 +19,7 @@
     try {
         const saved = localStorage.getItem(CONSOLIDATION_STORAGE_KEY);
         if (consolidationToggle && (saved === "1" || saved === "0")) consolidationToggle.checked = saved === "1";
-    } catch { /* Browser storage can be unavailable; use the HTML default. */ }
+    } catch { /* html default */ }
 
     const sourceSelect = () => $("file-log-source");
     function setView(view) {
@@ -258,8 +258,6 @@
             row.setAttribute("aria-label", entrySummary(entry));
             for (const id of ids) {
                 const value = columnValue(entry, id), cell = el("td", value); cell.title = value;
-                // Mobile uses compact, expandable cards instead of a width-growing
-                // table. All parsed fields remain accessible in the detail row.
                 cell.dataset.mobileColumn = id;
                 const label = columnLabel(id);
                 cell.dataset.mobileLabel = label;

@@ -1,5 +1,4 @@
-// One in-flight validation per authenticated document. Neither BFCache restore nor
-// visibility resume may trigger a reload: a 403 is a recoverable, visible error.
+
 function revalidateSession() {
     if (!authenticated) return Promise.resolve(false);
     if (sessionCheckPromise) return sessionCheckPromise;
@@ -16,7 +15,6 @@ function revalidateSession() {
             window.rustProxyRefresh?.completeSessionValidation(true);
             return true;
         } catch (error) {
-            // api() locks and navigates to the login document on a 401.
             if (!authenticated || epoch !== authEpoch || error?.status === 401) return false;
             window.rustProxyRefresh?.completeSessionValidation(false);
             showSessionValidationFailure(error);
@@ -46,7 +44,6 @@ function displayStartupError(error, sessionResume = false) {
     $("app-session-retry").hidden = !sessionResume;
 }
 function showSessionValidationFailure(error) {
-    // Keep the workspace inaccessible while its session cannot be verified.
     displayStartupError(error, true);
 }
 function hideSessionValidationFailure() {
@@ -68,7 +65,6 @@ $("app-session-retry").addEventListener("click", () => {
     );
 });
 function showStartupFailure(error) {
-    // All startup failure paths stop background tasks and show visible recovery.
     window.rustProxyRefresh?.stop();
     displayStartupError(error);
 }

@@ -1,495 +1,493 @@
 "use strict";
-// Vhost UI: language content comes from langs/*.json, never a locale switch.
-// Drafts are isolated from SSE/config rendering; writes share revision+CSRF CAS.
-  let basicEditor = null, locationsReader = () => [], aclControl = null, editing = null, revision = null, dirty = false, initialized = false, readBindings = () => [], readHosts = () => [], countryRatesReader = () => [], uaRatesReader = () => [], pagesEditor = null, stagedCertificates = [], uploading = false, draftEpoch = 0, backendHealthEditorControl = null;
-  const chartHistory = new Map();
-  const backendTrafficHistory = new Map();
-  const vhostTrafficHistory = new Map();
-  const dialog = $("vhost-dialog");
-  const form = $("vhost-form"), container = $("vhost-fields");
-  const text = (tag, key, cls) => { const node = el(tag, t(key), cls); node.dataset.i18n = key; return node; };
-  const field = (parent, name, key, value, type = "text", options = {}) => {
-    const label = el("label", undefined, type === "checkbox" ? "check vh-check" : "vh-field");
-    const input = document.createElement(type === "textarea" ? "textarea" : type === "select" ? "select" : "input");
-    input.name = name;
-    if (type === "select") for (const [val, key] of options.values || []) { const option = text("option", key); option.value = val; input.append(option); }
-    else if (type !== "textarea") input.type = type;
-    if (type === "checkbox") input.checked = Boolean(value); else input.value = value ?? "";
-    for (const attr of ["min", "max", "step", "maxLength", "rows", "required", "pattern", "readOnly"]) if (Object.hasOwn(options, attr)) input[attr] = options[attr];
-    if (type === "textarea") input.spellcheck = false;
-    if (type === "checkbox") label.append(input, text("span", key)); else label.append(text("span", key), input);
-    parent.append(label); return input;
+let basicEditor = null, locationsReader = () => [], aclControl = null, editing = null, revision = null, dirty = false, initialized = false, readBindings = () => [], readHosts = () => [], countryRatesReader = () => [], uaRatesReader = () => [], pagesEditor = null, stagedCertificates = [], uploading = false, draftEpoch = 0, backendHealthEditorControl = null;
+const chartHistory = new Map();
+const backendTrafficHistory = new Map();
+const vhostTrafficHistory = new Map();
+const dialog = $("vhost-dialog");
+const form = $("vhost-form"), container = $("vhost-fields");
+const text = (tag, key, cls) => { const node = el(tag, t(key), cls); node.dataset.i18n = key; return node; };
+const field = (parent, name, key, value, type = "text", options = {}) => {
+  const label = el("label", undefined, type === "checkbox" ? "check vh-check" : "vh-field");
+  const input = document.createElement(type === "textarea" ? "textarea" : type === "select" ? "select" : "input");
+  input.name = name;
+  if (type === "select") for (const [val, key] of options.values || []) { const option = text("option", key); option.value = val; input.append(option); }
+  else if (type !== "textarea") input.type = type;
+  if (type === "checkbox") input.checked = Boolean(value); else input.value = value ?? "";
+  for (const attr of ["min", "max", "step", "maxLength", "rows", "required", "pattern", "readOnly"]) if (Object.hasOwn(options, attr)) input[attr] = options[attr];
+  if (type === "textarea") input.spellcheck = false;
+  if (type === "checkbox") label.append(input, text("span", key)); else label.append(text("span", key), input);
+  parent.append(label); return input;
+};
+const group = (key, advanced = false) => {
+  const box = el(advanced ? "details" : "fieldset", undefined, "vh-group");
+  box.dataset.tab = ({ vhEditor: "details", vhFrontends: "details", vhBackendPool: "backends", vhBackendDiagnostics: "backends", vhProxyTimeouts: "backends", vhBalancing: "backends", vhSticky: "backends", vhHealth: "health", vhPassiveHealth: "health", vhSecurity: "security", vhTrafficPolicy: "security", vhTinyauth: "auth", vhResponsePolicy: "security", vhHeaders: "security", vhAdvanced: "advanced", vhLocations: "locations", vhSsl: "ssl", vhCache: "cache", vhCompression: "compression", vhTransform: "transform", vhPages: "pages" })[key] || "advanced"; box.append(text(advanced ? "summary" : "legend", key));
+  const body = el("div", undefined, "vh-grid"); box.append(body); container.append(box); return body;
+};
+const note = (parent, key) => { const node = text("p", key, "fine vh-wide"); parent.append(node); return node; };
+const button = (key, callback, cls = "quiet") => { const b = text("button", key, cls); b.type = "button"; b.addEventListener("click", callback); return b; };
+const read = (name, scope = form) => scope.querySelector(`[name="${name}"]`);
+const str = (name, scope) => read(name, scope).value.trim();
+const num = (name, scope) => { const value = Number(str(name, scope)); if (!Number.isSafeInteger(value)) throw new Error(t("vhJsonInvalid")); return value; };
+const yes = (name, scope) => read(name, scope).checked;
+const lines = value => value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+const nullable = (name, scope) => str(name, scope) || null;
+const defaultProxyTimeouts = () => ({ connect_timeout_seconds: 10, response_header_timeout_seconds: 120, read_timeout_seconds: 60, send_timeout_seconds: 60 });
+const changed = () => { dirty = true; };
+const fillWebServices = (select, chosen = "") => {
+  const first = el("option", t("webServiceSelect")); first.value = "";
+  select.replaceChildren(first, ...(envelope?.config.web_services || []).map(service => { const option = el("option", service.name || service.id); option.value = service.id; return option; }));
+  if (chosen && !Array.from(select.options).some(option => option.value === chosen)) { const missing = el("option", `${chosen} / ${t("locationMissing")}`); missing.value = chosen; select.append(missing); }
+  select.value = chosen;
+};
+const allowDiscard = async () => { if (!dirty) return true; if (!(await appConfirm(t("vhUnsaved"), { danger: true, confirmLabel: t("discardAction") }))) return false; dirty = false; return true; };
+const defaults = () => ({
+  id: "", enabled: true, force_ssl: false, www_redirect: false, www_redirect_target: null, forward_client_ip: true, websockets: false, websocket_legacy_support: false, websocket_rfc8441: false, websocket_rfc9220: false, http2_enabled: true, http3_enabled: true, cloudflare_client_ip: false, timing_headers: false, backend_header: false, backend_timing_header: false,
+  frontend: { hosts: [], listener_ids: [] },
+  source: { type: "reverse_proxy" },
+  backends: [{ id: "origin-1", url: "", weight: 1, enabled: true, pool_eligible: true, allow_private: true, accept_local_listener_risk: false, preserve_host: true, protocol: "http1", tls_verify: false }],
+  error_fallback: null, cache: { enabled: false }, compression: { enabled: null, gzip: null, br: null, zstd: null, deflate: null }, transform: { enabled: false }, rate_limit: {}, method_policy: { mode: "off", methods: [] }, routes: [], headers: {}, acl_profile_id: null, acl: null, tls_policy: null, proxy_timeouts: defaultProxyTimeouts()
+});
+
+function activateTab(name) { document.querySelectorAll("#vhost-tabs button").forEach(b => { const active = b.dataset.tab === name; b.classList.toggle("active", active); b.setAttribute("aria-pressed", String(active)); b.setAttribute("aria-selected", String(active)); b.tabIndex = active ? 0 : -1; }); container.querySelectorAll(".vh-group").forEach(g => g.hidden = g.dataset.tab !== name); }
+function initTabs() { const tabs = $("vhost-tabs"); tabs.replaceChildren(); tabs.setAttribute("role", "tablist"); for (const [name, key] of [["details", "vhDetailsTab"], ["backends", "vhBackendPool"], ["health", "vhHealth"], ["locations", "vhLocations"], ["auth", "vhTabAuth"], ["ssl", "vhSsl"], ["cache", "vhCache"], ["compression", "vhCompression"], ["transform", "vhTransform"], ["security", "vhSecurity"], ["pages", "vhPages"], ["advanced", "advanced"]]) { const b = button(key, () => activateTab(name)); b.dataset.tab = name; b.setAttribute("role", "tab"); tabs.append(b); } activateTab("details"); }
+function collectCache() { const tri = name => str(name) === "" ? null : str(name) === "on", number = (name, mul = 1) => { if (str(name) === "") return null; const value = Number(str(name)) * mul; if (!Number.isSafeInteger(value)) throw new Error(t("vhJsonInvalid")); return value; }; return { enabled: tri("vh-cache-enabled"), max_ttl_seconds: number("vh-cache-ttl"), default_ttl_seconds: number("vh-cache-default"), max_object_bytes: number("vh-cache-object", 1024), bypass_query: tri("vh-cache-query"), static_ignore_cookies: tri("vh-cache-static-cookie"), static_extensions: yes("vh-cache-static-custom") ? lines(str("vh-cache-static-extensions")).map(v => v.replace(/^\./, "").toLowerCase()) : null, expose_status: tri("vh-cache-status"), expose_hits: tri("vh-cache-hits"), expose_cache_status: tri("vh-cache-rfc"), expose_resident_age: tri("vh-cache-resident-age"), expose_only_hits: tri("vh-cache-only-hits"), bypass_prefixes: yes("vh-cache-prefix-custom") ? lines(str("vh-cache-prefixes")) : null, unsafe_force: { enabled: yes("vh-cache-force-enabled"), targets: lines(str("vh-cache-force-targets")) } }; }
+function collectCompression() { const tri = name => str(name) === "" ? null : str(name) === "on"; return { enabled: tri("vh-compression-enabled"), zstd: tri("vh-compression-zstd"), br: tri("vh-compression-br"), gzip: tri("vh-compression-gzip"), deflate: tri("vh-compression-deflate") }; }
+function collectTransform() {
+  const tri = name => str(name) === "" ? null : str(name) === "on";
+  return {
+    enabled: yes("vh-transform-enabled"),
+    javascript: tri("vh-transform-javascript"),
+    css: tri("vh-transform-css"),
+    html: tri("vh-transform-html"),
+    svg: tri("vh-transform-svg"),
+    json: tri("vh-transform-json"),
+    extensions: yes("vh-transform-extensions-custom") ? lines(str("vh-transform-extensions")).map(v => v.replace(/^\./, "").toLowerCase()) : null
   };
-  const group = (key, advanced = false) => {
-    const box = el(advanced ? "details" : "fieldset", undefined, "vh-group");
-    box.dataset.tab = ({ vhEditor: "details", vhFrontends: "details", vhBackendPool: "backends", vhBackendDiagnostics: "backends", vhProxyTimeouts: "backends", vhBalancing: "backends", vhSticky: "backends", vhHealth: "health", vhPassiveHealth: "health", vhSecurity: "security", vhTrafficPolicy: "security", vhTinyauth: "auth", vhResponsePolicy: "security", vhHeaders: "security", vhAdvanced: "advanced", vhLocations: "locations", vhSsl: "ssl", vhCache: "cache", vhCompression: "compression", vhTransform: "transform", vhPages: "pages" })[key] || "advanced"; box.append(text(advanced ? "summary" : "legend", key));
-    const body = el("div", undefined, "vh-grid"); box.append(body); container.append(box); return body;
+}
+async function purge(id) { if (!(await appConfirm(t("vhPurgeConfirm"), { danger: true }))) return; try { const result = await api(`/api/cache/purge?vhost=${encodeURIComponent(id)}`, { method: "POST", body: "{}" }); toast(`${t("cachePurged")}: ${result.purged_entries}`); await refresh(true); } catch (error) { toast(error.message, true); } }
+function validateHeaders(value) {
+  const fail = () => { throw new Error(t("headersInvalid")); };
+  if (!value || Array.isArray(value) || typeof value !== "object" || Object.keys(value).some(k => !["request", "response"].includes(k))) fail();
+  for (const direction of ["request", "response"]) {
+    const rules = value[direction] || []; if (!Array.isArray(rules) || rules.length > 32) fail(); for (const rule of rules) {
+      if (!rule || typeof rule !== "object" || Object.keys(rule).some(k => !["op", "name", "value"].includes(k)) || !["set", "append", "remove"].includes(rule.op) || typeof rule.name !== "string" || rule.name.length > 128 || !/^[-!#$%&'*+.^_`|~0-9A-Za-z]+$/.test(rule.name)) fail();
+      const name = rule.name.toLowerCase(); if (["host", "connection", "content-length", "transfer-encoding", "te", "trailer", "content-encoding", "content-range", "upgrade", "keep-alive", "proxy-connection", "proxy-authorization", "proxy-authenticate", "forwarded", "x-real-ip", "x-request-id", "x-rust-proxy-backend", "x-rust-proxy-backend-time", "x-rustproxy-backend-time"].includes(name) || name.startsWith("x-forwarded-") || name.startsWith("sec-websocket-")) throw new Error(t("headersProtected"));
+      if (rule.op === "remove") { if (Object.hasOwn(rule, "value") && rule.value !== null) fail(); } else if (typeof rule.value !== "string" || rule.value.length > 8192 || /[\r\n\0]/.test(rule.value)) fail();
+    }
+  } return value;
+}
+function headerEditors(parent, initial, target = read("headers"), onChange = changed) {
+  const holders = {}, adders = {}, emptyStates = {};
+  const renumber = direction => {
+    const rows = holders[direction];
+    [...rows.children].forEach((row, index) => {
+      const title = row.querySelector(".vh-header-rule-title");
+      if (title) title.textContent = `${t("headerRule")} ${index + 1}`;
+    });
+    if (emptyStates[direction]) emptyStates[direction].hidden = rows.children.length > 0;
   };
-  const note = (parent, key) => { const node = text("p", key, "fine vh-wide"); parent.append(node); return node; };
-  const button = (key, callback, cls = "quiet") => { const b = text("button", key, cls); b.type = "button"; b.addEventListener("click", callback); return b; };
-  const read = (name, scope = form) => scope.querySelector(`[name="${name}"]`);
-  const str = (name, scope) => read(name, scope).value.trim();
-  const num = (name, scope) => { const value = Number(str(name, scope)); if (!Number.isSafeInteger(value)) throw new Error(t("vhJsonInvalid")); return value; };
-  const yes = (name, scope) => read(name, scope).checked;
-  const lines = value => value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-  const nullable = (name, scope) => str(name, scope) || null;
-  const defaultProxyTimeouts = () => ({ connect_timeout_seconds: 10, response_header_timeout_seconds: 120, read_timeout_seconds: 60, send_timeout_seconds: 60 });
-  const changed = () => { dirty = true; };
-  const fillWebServices = (select, chosen = "") => {
-    const first = el("option", t("webServiceSelect")); first.value = "";
-    select.replaceChildren(first, ...(envelope?.config.web_services || []).map(service => { const option = el("option", service.name || service.id); option.value = service.id; return option; }));
-    if (chosen && !Array.from(select.options).some(option => option.value === chosen)) { const missing = el("option", `${chosen} / ${t("locationMissing")}`); missing.value = chosen; select.append(missing); }
-    select.value = chosen;
+  const sync = () => {
+    const result = {};
+    for (const direction of ["request", "response"]) result[direction] = [...holders[direction].children].map(row => {
+      const op = str("rule-op", row), name = str("rule-name", row), value = read("rule-value", row).value;
+      return op === "remove" ? { op, name } : { op, name, value };
+    });
+    target.value = JSON.stringify(result, null, 2); target.setCustomValidity(""); onChange();
   };
-  const allowDiscard = async () => { if (!dirty) return true; if (!(await appConfirm(t("vhUnsaved"), { danger: true, confirmLabel: t("discardAction") }))) return false; dirty = false; return true; };
-  const defaults = () => ({
-    id: "", enabled: true, force_ssl: false, www_redirect: false, www_redirect_target: null, forward_client_ip: true, websockets: false, websocket_legacy_support: false, websocket_rfc8441: false, websocket_rfc9220: false, http2_enabled: true, http3_enabled: true, cloudflare_client_ip: false, timing_headers: false, backend_header: false, backend_timing_header: false,
-    frontend: { hosts: [], listener_ids: [] },
-    source: { type: "reverse_proxy" },
-    backends: [{ id: "origin-1", url: "", weight: 1, enabled: true, pool_eligible: true, allow_private: true, accept_local_listener_risk: false, preserve_host: true, protocol: "http1", tls_verify: false }],
-    error_fallback: null, cache: { enabled: false }, compression: { enabled: null, gzip: null, br: null, zstd: null, deflate: null }, transform: { enabled: false }, rate_limit: {}, method_policy: { mode: "off", methods: [] }, routes: [], headers: {}, acl_profile_id: null, acl: null, tls_policy: null, proxy_timeouts: defaultProxyTimeouts()
+  for (const direction of ["request", "response"]) {
+    const block = el("section", undefined, "vh-wide location-header-direction location-header-editor"); block.dataset.headerDirection = direction;
+    const heading = el("div", undefined, "location-header-direction-head");
+    heading.append(text("h3", direction === "response" ? "locationResponseHeaders" : "locationProxyHeaders"), text("p", "headerRuleHelp", "fine"));
+    block.append(heading);
+    const empty = text("p", "headerRulesEmpty", "fine vh-header-empty"); emptyStates[direction] = empty; block.append(empty);
+    const rows = el("div", undefined, "vh-header-rows"); holders[direction] = rows; block.append(rows); parent.append(block);
+    const add = (value = { op: "set", name: "", value: "" }) => {
+      if (rows.children.length >= 32) { toast(t("headerLimit"), true); return; }
+      const row = el("article", undefined, "vh-header-row");
+      const rowHead = el("div", undefined, "vh-header-rule-head"), rowTitle = el("strong", "", "vh-header-rule-title");
+      rowHead.append(rowTitle, button("remove", () => { row.remove(); renumber(direction); sync(); })); row.append(rowHead);
+      const fields = el("div", undefined, "vh-header-rule-fields");
+      field(fields, "rule-op", "headerOperation", value.op, "select", { values: [["set", "header_set"], ["append", "header_append"], ["remove", "header_remove"]] });
+      const name = field(fields, "rule-name", "headerName", value.name, "text", { maxLength: 128 }); name.placeholder = "X-App-Header";
+      const ruleValue = field(fields, "rule-value", "headerValue", value.value ?? "", "text", { maxLength: 8192 }); ruleValue.placeholder = "value";
+      row.append(fields);
+      const enabled = () => { ruleValue.disabled = str("rule-op", row) === "remove"; row.classList.toggle("is-remove", ruleValue.disabled); };
+      row.addEventListener("change", () => { enabled(); sync(); }); row.addEventListener("input", sync); rows.append(row); enabled(); renumber(direction);
+    };
+    adders[direction] = add; for (const rule of initial[direction] || []) add(rule); renumber(direction);
+    block.append(button("addHeader", () => { add(); sync(); }, "quiet location-add-header"));
+  }
+  target.addEventListener("input", () => {
+    try {
+      const value = validateHeaders(JSON.parse(target.value));
+      for (const direction of ["request", "response"]) {
+        holders[direction].replaceChildren();
+        for (const rule of value[direction] || []) adders[direction](rule);
+        renumber(direction);
+      }
+      target.setCustomValidity(""); onChange();
+    } catch (error) { target.setCustomValidity(error.message || t("headersInvalid")); }
   });
-
-  function activateTab(name) { document.querySelectorAll("#vhost-tabs button").forEach(b => { const active = b.dataset.tab === name; b.classList.toggle("active", active); b.setAttribute("aria-pressed", String(active)); b.setAttribute("aria-selected", String(active)); b.tabIndex = active ? 0 : -1; }); container.querySelectorAll(".vh-group").forEach(g => g.hidden = g.dataset.tab !== name); }
-  function initTabs() { const tabs = $("vhost-tabs"); tabs.replaceChildren(); tabs.setAttribute("role", "tablist"); for (const [name, key] of [["details", "vhDetailsTab"], ["backends", "vhBackendPool"], ["health", "vhHealth"], ["locations", "vhLocations"], ["auth", "vhTabAuth"], ["ssl", "vhSsl"], ["cache", "vhCache"], ["compression", "vhCompression"], ["transform", "vhTransform"], ["security", "vhSecurity"], ["pages", "vhPages"], ["advanced", "advanced"]]) { const b = button(key, () => activateTab(name)); b.dataset.tab = name; b.setAttribute("role", "tab"); tabs.append(b); } activateTab("details"); }
-  function collectCache() { const tri = name => str(name) === "" ? null : str(name) === "on", number = (name, mul = 1) => { if (str(name) === "") return null; const value = Number(str(name)) * mul; if (!Number.isSafeInteger(value)) throw new Error(t("vhJsonInvalid")); return value; }; return { enabled: tri("vh-cache-enabled"), max_ttl_seconds: number("vh-cache-ttl"), default_ttl_seconds: number("vh-cache-default"), max_object_bytes: number("vh-cache-object", 1024), bypass_query: tri("vh-cache-query"), static_ignore_cookies: tri("vh-cache-static-cookie"), static_extensions: yes("vh-cache-static-custom") ? lines(str("vh-cache-static-extensions")).map(v => v.replace(/^\./, "").toLowerCase()) : null, expose_status: tri("vh-cache-status"), expose_hits: tri("vh-cache-hits"), expose_cache_status: tri("vh-cache-rfc"), expose_resident_age: tri("vh-cache-resident-age"), expose_only_hits: tri("vh-cache-only-hits"), bypass_prefixes: yes("vh-cache-prefix-custom") ? lines(str("vh-cache-prefixes")) : null, unsafe_force: { enabled: yes("vh-cache-force-enabled"), targets: lines(str("vh-cache-force-targets")) } }; }
-  function collectCompression() { const tri = name => str(name) === "" ? null : str(name) === "on"; return { enabled: tri("vh-compression-enabled"), zstd: tri("vh-compression-zstd"), br: tri("vh-compression-br"), gzip: tri("vh-compression-gzip"), deflate: tri("vh-compression-deflate") }; }
-  function collectTransform() {
-    const tri = name => str(name) === "" ? null : str(name) === "on";
-    return {
-      enabled: yes("vh-transform-enabled"),
-      javascript: tri("vh-transform-javascript"),
-      css: tri("vh-transform-css"),
-      html: tri("vh-transform-html"),
-      svg: tri("vh-transform-svg"),
-      json: tri("vh-transform-json"),
-      extensions: yes("vh-transform-extensions-custom") ? lines(str("vh-transform-extensions")).map(v => v.replace(/^\./, "").toLowerCase()) : null
-    };
-  }
-  async function purge(id) { if (!(await appConfirm(t("vhPurgeConfirm"), { danger: true }))) return; try { const result = await api(`/api/cache/purge?vhost=${encodeURIComponent(id)}`, { method: "POST", body: "{}" }); toast(`${t("cachePurged")}: ${result.purged_entries}`); await refresh(true); } catch (error) { toast(error.message, true); } }
-  function validateHeaders(value) {
-    const fail = () => { throw new Error(t("headersInvalid")); };
-    if (!value || Array.isArray(value) || typeof value !== "object" || Object.keys(value).some(k => !["request", "response"].includes(k))) fail();
-    for (const direction of ["request", "response"]) {
-      const rules = value[direction] || []; if (!Array.isArray(rules) || rules.length > 32) fail(); for (const rule of rules) {
-        if (!rule || typeof rule !== "object" || Object.keys(rule).some(k => !["op", "name", "value"].includes(k)) || !["set", "append", "remove"].includes(rule.op) || typeof rule.name !== "string" || rule.name.length > 128 || !/^[-!#$%&'*+.^_`|~0-9A-Za-z]+$/.test(rule.name)) fail();
-        const name = rule.name.toLowerCase(); if (["host", "connection", "content-length", "transfer-encoding", "te", "trailer", "content-encoding", "content-range", "upgrade", "keep-alive", "proxy-connection", "proxy-authorization", "proxy-authenticate", "forwarded", "x-real-ip", "x-request-id", "x-rust-proxy-backend", "x-rust-proxy-backend-time", "x-rustproxy-backend-time"].includes(name) || name.startsWith("x-forwarded-") || name.startsWith("sec-websocket-")) throw new Error(t("headersProtected"));
-        if (rule.op === "remove") { if (Object.hasOwn(rule, "value") && rule.value !== null) fail(); } else if (typeof rule.value !== "string" || rule.value.length > 8192 || /[\r\n\0]/.test(rule.value)) fail();
-      }
-    } return value;
-  }
-  function headerEditors(parent, initial, target = read("headers"), onChange = changed) {
-    const holders = {}, adders = {}, emptyStates = {};
-    const renumber = direction => {
-      const rows = holders[direction];
-      [...rows.children].forEach((row, index) => {
-        const title = row.querySelector(".vh-header-rule-title");
-        if (title) title.textContent = `${t("headerRule")} ${index + 1}`;
-      });
-      if (emptyStates[direction]) emptyStates[direction].hidden = rows.children.length > 0;
-    };
-    const sync = () => {
-      const result = {};
-      for (const direction of ["request", "response"]) result[direction] = [...holders[direction].children].map(row => {
-        const op = str("rule-op", row), name = str("rule-name", row), value = read("rule-value", row).value;
-        return op === "remove" ? { op, name } : { op, name, value };
-      });
-      target.value = JSON.stringify(result, null, 2); target.setCustomValidity(""); onChange();
-    };
-    for (const direction of ["request", "response"]) {
-      const block = el("section", undefined, "vh-wide location-header-direction location-header-editor"); block.dataset.headerDirection = direction;
-      const heading = el("div", undefined, "location-header-direction-head");
-      heading.append(text("h3", direction === "response" ? "locationResponseHeaders" : "locationProxyHeaders"), text("p", "headerRuleHelp", "fine"));
-      block.append(heading);
-      const empty = text("p", "headerRulesEmpty", "fine vh-header-empty"); emptyStates[direction] = empty; block.append(empty);
-      const rows = el("div", undefined, "vh-header-rows"); holders[direction] = rows; block.append(rows); parent.append(block);
-      const add = (value = { op: "set", name: "", value: "" }) => {
-        if (rows.children.length >= 32) { toast(t("headerLimit"), true); return; }
-        const row = el("article", undefined, "vh-header-row");
-        const rowHead = el("div", undefined, "vh-header-rule-head"), rowTitle = el("strong", "", "vh-header-rule-title");
-        rowHead.append(rowTitle, button("remove", () => { row.remove(); renumber(direction); sync(); })); row.append(rowHead);
-        const fields = el("div", undefined, "vh-header-rule-fields");
-        field(fields, "rule-op", "headerOperation", value.op, "select", { values: [["set", "header_set"], ["append", "header_append"], ["remove", "header_remove"]] });
-        const name = field(fields, "rule-name", "headerName", value.name, "text", { maxLength: 128 }); name.placeholder = "X-App-Header";
-        const ruleValue = field(fields, "rule-value", "headerValue", value.value ?? "", "text", { maxLength: 8192 }); ruleValue.placeholder = "value";
-        row.append(fields);
-        const enabled = () => { ruleValue.disabled = str("rule-op", row) === "remove"; row.classList.toggle("is-remove", ruleValue.disabled); };
-        row.addEventListener("change", () => { enabled(); sync(); }); row.addEventListener("input", sync); rows.append(row); enabled(); renumber(direction);
-      };
-      adders[direction] = add; for (const rule of initial[direction] || []) add(rule); renumber(direction);
-      block.append(button("addHeader", () => { add(); sync(); }, "quiet location-add-header"));
+  note(parent, "locationHeadersHelp");
+  return { read: () => validateHeaders(JSON.parse(target.value)) };
+}
+function suspendDraft() {
+  const state = {
+    editing, revision, label: $("vhost-editing").textContent,
+    fields: window.rustProxyDrafts.takeChildren(container), tabs: window.rustProxyDrafts.takeChildren($("vhost-tabs")),
+    basicEditor, locationsReader, aclControl, readBindings, readHosts, countryRatesReader, uaRatesReader, pagesEditor, backendHealthEditorControl,
+    stagedCertificates, uploading
+  };
+  const title = read("id")?.value.trim() || editing || t("draftUntitled");
+  draftEpoch++; editing = null; revision = null; dirty = false; stagedCertificates = []; uploading = false; dialog.close();
+  return { title, state };
+}
+function restoreDraft(state) {
+  draftEpoch++; window.rustProxyDrafts.restoreChildren(container, state.fields); window.rustProxyDrafts.restoreChildren($("vhost-tabs"), state.tabs);
+  editing = state.editing; revision = state.revision; basicEditor = state.basicEditor; locationsReader = state.locationsReader; aclControl = state.aclControl;
+  readBindings = state.readBindings; readHosts = state.readHosts; countryRatesReader = state.countryRatesReader; uaRatesReader = state.uaRatesReader || (() => []); pagesEditor = state.pagesEditor; backendHealthEditorControl = state.backendHealthEditorControl || null;
+  stagedCertificates = state.stagedCertificates || []; uploading = state.uploading === true; initialized = true; dirty = true; $("vhost-editing").textContent = state.label;
+  if (!dialog.open) dialog.showModal(); if (latestStatus) renderStatus(latestStatus);
+}
+function closeEditor() {
+  if (dirty) return window.rustProxyDrafts.dock("vhost");
+  draftEpoch++; form.querySelectorAll('[type="password"]').forEach(input => input.value = ""); if (dialog.open) dialog.close(); return true;
+}
+$("vhost-close").addEventListener("click", closeEditor); dialog.addEventListener("cancel", event => { event.preventDefault(); closeEditor(); });
+function administrationListenCandidates() {
+  return [
+    envelope?.config.administration?.listen,
+    latestStatus?.administration?.locked_listen,
+    latestStatus?.administration?.desired?.listen,
+    latestStatus?.administration?.active?.listen,
+    latestStatus?.admin_listen,
+  ].map(value => String(value || "").trim()).filter((value, index, values) => value && values.indexOf(value) === index);
+}
+function adminListenerBackendCandidate(raw) {
+  const splitSocket = value => {
+    const textValue = String(value || "").trim();
+    if (!textValue) return null;
+    if (textValue.startsWith("[")) {
+      const match = textValue.match(/^\[([^\]]+)\]:(\d+)$/); return match ? { host: match[1].toLowerCase(), port: Number(match[2]) } : null;
     }
-    target.addEventListener("input", () => {
-      try {
-        const value = validateHeaders(JSON.parse(target.value));
-        for (const direction of ["request", "response"]) {
-          holders[direction].replaceChildren();
-          for (const rule of value[direction] || []) adders[direction](rule);
-          renumber(direction);
-        }
-        target.setCustomValidity(""); onChange();
-      } catch (error) { target.setCustomValidity(error.message || t("headersInvalid")); }
-    });
-    note(parent, "locationHeadersHelp");
-    return { read: () => validateHeaders(JSON.parse(target.value)) };
-  }
-  function suspendDraft() {
-    const state = {
-      editing, revision, label: $("vhost-editing").textContent,
-      fields: window.rustProxyDrafts.takeChildren(container), tabs: window.rustProxyDrafts.takeChildren($("vhost-tabs")),
-      basicEditor, locationsReader, aclControl, readBindings, readHosts, countryRatesReader, uaRatesReader, pagesEditor, backendHealthEditorControl,
-      stagedCertificates, uploading
-    };
-    const title = read("id")?.value.trim() || editing || t("draftUntitled");
-    draftEpoch++; editing = null; revision = null; dirty = false; stagedCertificates = []; uploading = false; dialog.close();
-    return { title, state };
-  }
-  function restoreDraft(state) {
-    draftEpoch++; window.rustProxyDrafts.restoreChildren(container, state.fields); window.rustProxyDrafts.restoreChildren($("vhost-tabs"), state.tabs);
-    editing = state.editing; revision = state.revision; basicEditor = state.basicEditor; locationsReader = state.locationsReader; aclControl = state.aclControl;
-    readBindings = state.readBindings; readHosts = state.readHosts; countryRatesReader = state.countryRatesReader; uaRatesReader = state.uaRatesReader || (() => []); pagesEditor = state.pagesEditor; backendHealthEditorControl = state.backendHealthEditorControl || null;
-    stagedCertificates = state.stagedCertificates || []; uploading = state.uploading === true; initialized = true; dirty = true; $("vhost-editing").textContent = state.label;
-    if (!dialog.open) dialog.showModal(); if (latestStatus) renderStatus(latestStatus);
-  }
-  function closeEditor() {
-    if (dirty) return window.rustProxyDrafts.dock("vhost");
-    draftEpoch++; form.querySelectorAll('[type="password"]').forEach(input => input.value = ""); if (dialog.open) dialog.close(); return true;
-  }
-  $("vhost-close").addEventListener("click", closeEditor); dialog.addEventListener("cancel", event => { event.preventDefault(); closeEditor(); });
-  function administrationListenCandidates() {
-    return [
-      envelope?.config.administration?.listen,
-      latestStatus?.administration?.locked_listen,
-      latestStatus?.administration?.desired?.listen,
-      latestStatus?.administration?.active?.listen,
-      latestStatus?.admin_listen,
-    ].map(value => String(value || "").trim()).filter((value, index, values) => value && values.indexOf(value) === index);
-  }
-  function adminListenerBackendCandidate(raw) {
-    const splitSocket = value => {
-      const textValue = String(value || "").trim();
-      if (!textValue) return null;
-      if (textValue.startsWith("[")) {
-        const match = textValue.match(/^\[([^\]]+)\]:(\d+)$/); return match ? { host: match[1].toLowerCase(), port: Number(match[2]) } : null;
-      }
-      const at = textValue.lastIndexOf(":"); if (at <= 0) return null;
-      const port = Number(textValue.slice(at + 1)); return Number.isInteger(port) ? { host: textValue.slice(0, at).toLowerCase(), port } : null;
-    };
-    const adminListeners = administrationListenCandidates().map(splitSocket).filter(Boolean);
-    if (!adminListeners.length) return null;
-    let parsed; try { parsed = new URL(String(raw || "").trim()); } catch { return false; }
-    if (!['http:', 'https:'].includes(parsed.protocol)) return false;
-    const port = parsed.port ? Number(parsed.port) : parsed.protocol === 'https:' ? 443 : 80;
-    const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
-    const loopback = value => value === 'localhost' || value === '::1' || /^127(?:\.\d{1,3}){3}$/.test(value);
-    return adminListeners.some(admin => {
-      if (port !== admin.port) return false;
-      const wildcard = admin.host === '0.0.0.0' || admin.host === '::' || admin.host === '[::]';
-      return host === admin.host || (wildcard && loopback(host)) || (loopback(admin.host) && loopback(host));
-    });
-  }
+    const at = textValue.lastIndexOf(":"); if (at <= 0) return null;
+    const port = Number(textValue.slice(at + 1)); return Number.isInteger(port) ? { host: textValue.slice(0, at).toLowerCase(), port } : null;
+  };
+  const adminListeners = administrationListenCandidates().map(splitSocket).filter(Boolean);
+  if (!adminListeners.length) return null;
+  let parsed; try { parsed = new URL(String(raw || "").trim()); } catch { return false; }
+  if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+  const port = parsed.port ? Number(parsed.port) : parsed.protocol === 'https:' ? 443 : 80;
+  const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  const loopback = value => value === 'localhost' || value === '::1' || /^127(?:\.\d{1,3}){3}$/.test(value);
+  return adminListeners.some(admin => {
+    if (port !== admin.port) return false;
+    const wildcard = admin.host === '0.0.0.0' || admin.host === '::' || admin.host === '[::]';
+    return host === admin.host || (wildcard && loopback(host)) || (loopback(admin.host) && loopback(host));
+  });
+}
 
-  function memberRow(parent, value = { id: `origin-${parent.children.length + 1}`, url: "", weight: 1, enabled: true, pool_eligible: true, allow_private: true, accept_local_listener_risk: false, preserve_host: true, protocol: "http1", tls_verify: false }) {
-    if (parent.children.length >= 32) { toast(t("vhRowLimit"), true); return; }
-    const row = el("article", undefined, "vh-member vh-row vh-backend-card");
-    const head = el("div", undefined, "vh-backend-head"), identity = el("div", undefined, "vh-backend-identity");
-    const title = el("strong", value.id || t("backend"), "vh-backend-title"), endpoint = el("span", value.url || "-", "fine vh-backend-endpoint");
-    identity.append(title, endpoint); head.append(identity); const remove = button("remove", () => { row.remove(); backendHealthEditorControl?.refresh(); changed(); }); head.append(remove); row.append(head);
+function memberRow(parent, value = { id: `origin-${parent.children.length + 1}`, url: "", weight: 1, enabled: true, pool_eligible: true, allow_private: true, accept_local_listener_risk: false, preserve_host: true, protocol: "http1", tls_verify: false }) {
+  if (parent.children.length >= 32) { toast(t("vhRowLimit"), true); return; }
+  const row = el("article", undefined, "vh-member vh-row vh-backend-card");
+  const head = el("div", undefined, "vh-backend-head"), identity = el("div", undefined, "vh-backend-identity");
+  const title = el("strong", value.id || t("backend"), "vh-backend-title"), endpoint = el("span", value.url || "-", "fine vh-backend-endpoint");
+  identity.append(title, endpoint); head.append(identity); const remove = button("remove", () => { row.remove(); backendHealthEditorControl?.refresh(); changed(); }); head.append(remove); row.append(head);
 
-    const main = el("div", undefined, "vh-grid vh-backend-main"); row.append(main);
-    const id = field(main, "member-id", "vhMemberId", value.id, "text", { pattern: "[A-Za-z0-9_-]{1,64}", maxLength: 64 });
-    const url = field(main, "member-url", "vhUrl", value.url, "url", { maxLength: 512 });
-    field(main, "member-weight", "vhWeight", value.weight ?? 1, "number", { required: true, min: 1, max: 256 });
-    const protocol = field(main, "member-protocol", "vhProtocol", value.protocol || "http1", "select", { values: [["http1", "vhProtocolHttp1"], ["auto", "vhProtocolAuto"], ["http2", "vhProtocolHttp2"]] });
+  const main = el("div", undefined, "vh-grid vh-backend-main"); row.append(main);
+  const id = field(main, "member-id", "vhMemberId", value.id, "text", { pattern: "[A-Za-z0-9_-]{1,64}", maxLength: 64 });
+  const url = field(main, "member-url", "vhUrl", value.url, "url", { maxLength: 512 });
+  field(main, "member-weight", "vhWeight", value.weight ?? 1, "number", { required: true, min: 1, max: 256 });
+  const protocol = field(main, "member-protocol", "vhProtocol", value.protocol || "http1", "select", { values: [["http1", "vhProtocolHttp1"], ["auto", "vhProtocolAuto"], ["http2", "vhProtocolHttp2"]] });
 
-    const routing = el("div", undefined, "vh-wide vh-backend-switches"); main.append(routing);
-    const controls = {};
-    for (const [name, key, checked] of [["member-enabled", "vhEnabled", value.enabled !== false], ["member-pool", "locationPoolEligible", value.pool_eligible !== false], ["member-backup", "vhBackup", value.backup], ["member-drain", "vhDrain", value.drain], ["member-health-enabled", "backendHealthEnabled", value.health_check_enabled !== false]]) controls[name] = field(routing, name, key, checked, "checkbox");
-    const connection = el("div", undefined, "vh-wide vh-backend-switches vh-backend-connection"); main.append(connection);
-    controls["member-private"] = field(connection, "member-private", "vhPrivate", value.allow_private, "checkbox");
-    const preserve = field(connection, "member-host", "vhPreserveHost", value.preserve_host === true, "checkbox");
-    const syncProtocol = () => { preserve.disabled = protocol.value !== "http1"; if (preserve.disabled) preserve.checked = false; }; protocol.addEventListener("change", syncProtocol); syncProtocol();
+  const routing = el("div", undefined, "vh-wide vh-backend-switches"); main.append(routing);
+  const controls = {};
+  for (const [name, key, checked] of [["member-enabled", "vhEnabled", value.enabled !== false], ["member-pool", "locationPoolEligible", value.pool_eligible !== false], ["member-backup", "vhBackup", value.backup], ["member-drain", "vhDrain", value.drain], ["member-health-enabled", "backendHealthEnabled", value.health_check_enabled !== false]]) controls[name] = field(routing, name, key, checked, "checkbox");
+  const connection = el("div", undefined, "vh-wide vh-backend-switches vh-backend-connection"); main.append(connection);
+  controls["member-private"] = field(connection, "member-private", "vhPrivate", value.allow_private, "checkbox");
+  const preserve = field(connection, "member-host", "vhPreserveHost", value.preserve_host === true, "checkbox");
+  const syncProtocol = () => { preserve.disabled = protocol.value !== "http1"; if (preserve.disabled) preserve.checked = false; }; protocol.addEventListener("change", syncProtocol); syncProtocol();
 
-    const advanced = el("details", undefined, "vh-wide vh-backend-advanced"), extra = el("div", undefined, "vh-grid"); advanced.append(text("summary", "advanced"), extra);
-    field(extra, "member-allowlist", "vhAddressAllowlist", (value.address_allowlist || []).join("\n"), "textarea", { rows: 2, maxLength: 8192 });
-    const riskGate = el("div", undefined, "vh-wide vh-local-risk-gate"); extra.append(riskGate);
-    const localRisk = field(riskGate, "member-local-risk", "vhLocalListenerRisk", value.accept_local_listener_risk === true, "checkbox");
-    localRisk.addEventListener("change", async () => { if (localRisk.checked && !(await appConfirm(t("vhLocalListenerRiskConfirm"), { danger: true }))) localRisk.checked = false; });
-    note(riskGate, "vhLocalListenerRiskHelp");
-    field(extra, "member-tls-name", "vhTlsServerName", value.tls_server_name || "", "text", { maxLength: 253, placeholder: "backend.example.internal" });
-    const tlsVerify = field(extra, "member-tls-verify", "vhTlsVerify", value.tls_verify === true, "checkbox"); note(extra, "vhTlsVerifyHelp");
-    field(extra, "member-ca", "vhCa", value.tls_ca_pem || "", "textarea", { rows: 2, maxLength: 65536 });
-    field(extra, "member-max-concurrent", "vhMaxConcurrentRequests", value.max_concurrent_requests ?? 0, "number", { required: true, min: 0, max: 1000000 });
-    field(extra, "member-queue-timeout", "vhBackendQueueTimeout", value.queue_timeout_ms ?? 0, "number", { required: true, min: 0, max: 60000 });
-    note(extra, "vhBackendCapacityHelp");
-    // The per-member settings live in the Health tab. Keep one persistent form
-    // per backend, so switching the selection never discards unsaved edits.
-    const healthPanel = el("section", undefined, "vh-grid vh-backend-health-panel");
-    const customHealth = field(healthPanel, "member-health-custom", "backendHealthOverride", value.health_check != null, "checkbox");
-    const health = value.health_check || {};
-    const healthFields = el("div", undefined, "vh-wide vh-grid vh-backend-health-fields"); healthPanel.append(healthFields);
-    field(healthFields, "member-health-mode", "vhHealthMode", health.mode || "tcp", "select", { values: [["off", "vhOff"], ["tcp", "vhTcp"], ["http", "vhHttp"]] });
-    field(healthFields, "member-health-path", "vhHealthPath", health.path ?? "/", "text", { maxLength: 1024 });
-    field(healthFields, "member-health-host", "vhHealthHost", health.host ?? "", "text", { maxLength: 253 });
-    field(healthFields, "member-health-interval", "vhInterval", health.interval_ms ?? 5000, "number", { min: 250, max: 300000, required: true });
-    field(healthFields, "member-health-timeout", "vhTimeout", health.timeout_ms ?? 2000, "number", { min: 50, max: 60000, required: true });
-    field(healthFields, "member-health-slow", "vhSlow", health.slow_response_ms ?? 1500, "number", { min: 0, max: 60000, required: true });
-    field(healthFields, "member-health-fall", "vhFall", health.fall ?? 3, "number", { min: 1, max: 20, required: true });
-    field(healthFields, "member-health-rise", "vhRise", health.rise ?? 2, "number", { min: 1, max: 20, required: true });
-    field(healthFields, "member-health-min", "vhStatusMin", health.expected_status_min ?? 200, "number", { min: 100, max: 599, required: true });
-    field(healthFields, "member-health-max", "vhStatusMax", health.expected_status_max ?? 399, "number", { min: 100, max: 599, required: true });
-    const syncHealth = () => {
-      const editable = controls["member-health-enabled"].checked && customHealth.checked;
-      healthFields.hidden = !customHealth.checked;
-      healthFields.querySelectorAll("input,select").forEach(input => { input.disabled = !editable; });
-    };
-    let customInitialized = value.health_check != null;
-    customHealth.addEventListener("change", () => {
-      if (customHealth.checked && !customInitialized) { inheritBackendHealthInputs(healthPanel); customInitialized = true; }
-      syncHealth();
-    });
-    controls["member-health-enabled"].addEventListener("change", () => { syncHealth(); backendHealthEditorControl?.refresh(); });
-    row.memberHealthPanel = healthPanel;
-    row.memberHealthEnabled = controls["member-health-enabled"];
+  const advanced = el("details", undefined, "vh-wide vh-backend-advanced"), extra = el("div", undefined, "vh-grid"); advanced.append(text("summary", "advanced"), extra);
+  field(extra, "member-allowlist", "vhAddressAllowlist", (value.address_allowlist || []).join("\n"), "textarea", { rows: 2, maxLength: 8192 });
+  const riskGate = el("div", undefined, "vh-wide vh-local-risk-gate"); extra.append(riskGate);
+  const localRisk = field(riskGate, "member-local-risk", "vhLocalListenerRisk", value.accept_local_listener_risk === true, "checkbox");
+  localRisk.addEventListener("change", async () => { if (localRisk.checked && !(await appConfirm(t("vhLocalListenerRiskConfirm"), { danger: true }))) localRisk.checked = false; });
+  note(riskGate, "vhLocalListenerRiskHelp");
+  field(extra, "member-tls-name", "vhTlsServerName", value.tls_server_name || "", "text", { maxLength: 253, placeholder: "backend.example.internal" });
+  const tlsVerify = field(extra, "member-tls-verify", "vhTlsVerify", value.tls_verify === true, "checkbox"); note(extra, "vhTlsVerifyHelp");
+  field(extra, "member-ca", "vhCa", value.tls_ca_pem || "", "textarea", { rows: 2, maxLength: 65536 });
+  field(extra, "member-max-concurrent", "vhMaxConcurrentRequests", value.max_concurrent_requests ?? 0, "number", { required: true, min: 0, max: 1000000 });
+  field(extra, "member-queue-timeout", "vhBackendQueueTimeout", value.queue_timeout_ms ?? 0, "number", { required: true, min: 0, max: 60000 });
+  note(extra, "vhBackendCapacityHelp");
+  // The per-member settings live in the Health tab. Keep one persistent form
+  // per backend, so switching the selection never discards unsaved edits.
+  const healthPanel = el("section", undefined, "vh-grid vh-backend-health-panel");
+  const customHealth = field(healthPanel, "member-health-custom", "backendHealthOverride", value.health_check != null, "checkbox");
+  const health = value.health_check || {};
+  const healthFields = el("div", undefined, "vh-wide vh-grid vh-backend-health-fields"); healthPanel.append(healthFields);
+  field(healthFields, "member-health-mode", "vhHealthMode", health.mode || "tcp", "select", { values: [["off", "vhOff"], ["tcp", "vhTcp"], ["http", "vhHttp"]] });
+  field(healthFields, "member-health-path", "vhHealthPath", health.path ?? "/", "text", { maxLength: 1024 });
+  field(healthFields, "member-health-host", "vhHealthHost", health.host ?? "", "text", { maxLength: 253 });
+  field(healthFields, "member-health-interval", "vhInterval", health.interval_ms ?? 5000, "number", { min: 250, max: 300000, required: true });
+  field(healthFields, "member-health-timeout", "vhTimeout", health.timeout_ms ?? 2000, "number", { min: 50, max: 60000, required: true });
+  field(healthFields, "member-health-slow", "vhSlow", health.slow_response_ms ?? 1500, "number", { min: 0, max: 60000, required: true });
+  field(healthFields, "member-health-fall", "vhFall", health.fall ?? 3, "number", { min: 1, max: 20, required: true });
+  field(healthFields, "member-health-rise", "vhRise", health.rise ?? 2, "number", { min: 1, max: 20, required: true });
+  field(healthFields, "member-health-min", "vhStatusMin", health.expected_status_min ?? 200, "number", { min: 100, max: 599, required: true });
+  field(healthFields, "member-health-max", "vhStatusMax", health.expected_status_max ?? 399, "number", { min: 100, max: 599, required: true });
+  const syncHealth = () => {
+    const editable = controls["member-health-enabled"].checked && customHealth.checked;
+    healthFields.hidden = !customHealth.checked;
+    healthFields.querySelectorAll("input,select").forEach(input => { input.disabled = !editable; });
+  };
+  let customInitialized = value.health_check != null;
+  customHealth.addEventListener("change", () => {
+    if (customHealth.checked && !customInitialized) { inheritBackendHealthInputs(healthPanel); customInitialized = true; }
     syncHealth();
-    row.append(advanced);
+  });
+  controls["member-health-enabled"].addEventListener("change", () => { syncHealth(); backendHealthEditorControl?.refresh(); });
+  row.memberHealthPanel = healthPanel;
+  row.memberHealthEnabled = controls["member-health-enabled"];
+  syncHealth();
+  row.append(advanced);
 
-    const actions = el("div", undefined, "vh-backend-actions");
-    actions.append(button("vhDebugOriginPreset", async () => {
-      if (!(await appConfirm(t("vhDebugOriginTlsWarning"), { danger: true }))) return;
-      if (!url.value.trim()) url.value = "https://127.0.0.1:9000";
-      controls["member-pool"].checked = true; controls["member-private"].checked = true;
-      protocol.value = "http1"; preserve.checked = true; tlsVerify.checked = false; syncProtocol(); syncRisk(); changed();
-    }));
-    actions.append(text("span", "vhOriginPresetHelp", "fine")); row.append(actions);
+  const actions = el("div", undefined, "vh-backend-actions");
+  actions.append(button("vhDebugOriginPreset", async () => {
+    if (!(await appConfirm(t("vhDebugOriginTlsWarning"), { danger: true }))) return;
+    if (!url.value.trim()) url.value = "https://127.0.0.1:9000";
+    controls["member-pool"].checked = true; controls["member-private"].checked = true;
+    protocol.value = "http1"; preserve.checked = true; tlsVerify.checked = false; syncProtocol(); syncRisk(); changed();
+  }));
+  actions.append(text("span", "vhOriginPresetHelp", "fine")); row.append(actions);
 
-    const syncIdentity = () => { title.textContent = id.value.trim() || t("backend"); endpoint.textContent = url.value.trim() || "-"; };
-    const syncRisk = (clearWhenHidden = false) => {
-      const show = adminListenerBackendCandidate(url.value);
-      riskGate.hidden = show !== true;
-      if (clearWhenHidden && show === false) localRisk.checked = false;
-    };
-    id.addEventListener("input", () => { syncIdentity(); backendHealthEditorControl?.refresh(); }); url.addEventListener("input", () => { syncIdentity(); syncRisk(true); backendHealthEditorControl?.refresh(); }); url.addEventListener("change", () => syncRisk(true));
-    row.syncLocalRisk = () => syncRisk(false);
-    syncIdentity(); syncRisk(false); parent.append(row); backendHealthEditorControl?.refresh();
+  const syncIdentity = () => { title.textContent = id.value.trim() || t("backend"); endpoint.textContent = url.value.trim() || "-"; };
+  const syncRisk = (clearWhenHidden = false) => {
+    const show = adminListenerBackendCandidate(url.value);
+    riskGate.hidden = show !== true;
+    if (clearWhenHidden && show === false) localRisk.checked = false;
+  };
+  id.addEventListener("input", () => { syncIdentity(); backendHealthEditorControl?.refresh(); }); url.addEventListener("input", () => { syncIdentity(); syncRisk(true); backendHealthEditorControl?.refresh(); }); url.addEventListener("change", () => syncRisk(true));
+  row.syncLocalRisk = () => syncRisk(false);
+  syncIdentity(); syncRisk(false); parent.append(row); backendHealthEditorControl?.refresh();
+}
+
+function countryRateEditor(parent, values = []) {
+  const rows = el("div", undefined, "vh-wide vh-country-rates"); parent.append(rows);
+  const add = (value = {}) => {
+    if (rows.children.length >= 64) { toast(t("vhCountryRateLimit"), true); return; }
+    const row = el("div", undefined, "vh-row vh-grid");
+    field(row, "country-rate-country", "vhCountry", value.country || "", "text", { required: true, maxLength: 2, pattern: "[A-Za-z]{2}" });
+    field(row, "country-rate-requests", "vhRateRequests", value.requests ?? 120, "number", { required: true, min: 1, max: 1000000 });
+    field(row, "country-rate-window", "vhRateWindow", value.window_seconds ?? 60, "number", { required: true, min: 1, max: 3600 });
+    field(row, "country-rate-burst", "vhRateBurst", value.burst ?? 30, "number", { required: true, min: 0, max: 1000000 });
+    row.append(button("remove", () => { row.remove(); changed(); })); rows.append(row);
+  };
+  for (const value of values) add(value);
+  parent.append(button("vhAddCountryRate", () => { add(); changed(); }));
+  return () => [...rows.children].map(row => ({
+    country: str("country-rate-country", row).toUpperCase(), requests: num("country-rate-requests", row),
+    window_seconds: num("country-rate-window", row), burst: num("country-rate-burst", row)
+  }));
+}
+function debugOriginIssues(members) {
+  return members.filter(member => {
+    let parsed; try { parsed = new URL(member.url); } catch { return false; }
+    const host = parsed.hostname.replace(/^\[|\]$/g, ""), ipHost = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":");
+    if (parsed.protocol !== "https:" || !ipHost) return false;
+    return !member.pool_eligible || !member.allow_private || member.protocol !== "http1" || !member.preserve_host || member.tls_verify;
+  });
+}
+function aclEditor(parent, initial, onChange = () => { }) {
+  const enabled = field(parent, "acl-use", "aclUse", !!initial, "checkbox"), body = el("div", undefined, "vh-wide vh-grid"); parent.append(body);
+  const policy = field(body, "acl-default", "aclDefault", initial?.default || "deny", "select", { values: [["deny", "vhDeny"], ["allow", "aclAllow"]] }), rows = el("div", undefined, "vh-wide"); body.append(rows);
+  function add(value = { network: "", action: "allow" }) { const row = el("div", undefined, "acl-rule"); field(row, "network", "aclNetwork", value.network, "text", { maxLength: 64 }); field(row, "action", "aclAction", value.action, "select", { values: [["allow", "aclAllow"], ["deny", "vhDeny"]] }); row.append(button("remove", () => { row.remove(); onChange(); })); rows.append(row); }
+  body.append(button("aclAdd", () => { add(); onChange(); })); for (const rule of initial?.rules || []) add(rule);
+  const sync = () => { body.hidden = !enabled.checked; onChange(); }; enabled.addEventListener("change", sync); body.addEventListener("input", onChange); body.addEventListener("change", onChange); body.hidden = !enabled.checked;
+  note(parent, "aclHelp"); return { read: () => enabled.checked ? { default: policy.value, rules: [...rows.children].map(r => ({ network: str("network", r), action: str("action", r) })) } : null };
+}
+function openLocationHelp(topic = "locations") {
+  const dialog = $("location-help-dialog"), title = $("location-help-title"), body = $("location-help-body");
+  if (!dialog || !title || !body) return;
+  title.textContent = t(topic === "headers" ? "headersDocsTitle" : "locationDocsTitle");
+  const section = (headingKey, keys, cls = "") => {
+    const box = el("section", undefined, `location-doc-section ${cls}`.trim());
+    if (headingKey) box.append(text("h3", headingKey));
+    for (const key of keys) box.append(el("p", t(key)));
+    return box;
+  };
+  if (topic === "headers") {
+    body.replaceChildren(
+      el("p", t("headersDocsIntro"), "location-doc-intro"),
+      section("locationHeaders", ["headersDocsSet", "headersDocsAppend", "headersDocsRemove"]),
+      section("advanced", ["headersDocsProtected", "headersDocsOrder"])
+    );
+  } else {
+    body.replaceChildren(
+      el("p", t("locationDocsIntro"), "location-doc-intro"),
+      section("locationDocsMatchHeading", ["locationDocsPrefix", "locationDocsExact", "locationDocsRegex"]),
+      section("locationDocsActionHeading", ["locationDocsReturn", "locationDocsRewrite"]),
+      section("locationDocsPolicyHeading", ["locationDocsAccess", "locationDocsLimits"]),
+      section("locationDocsExamplesHeading", ["locationDocsExampleExact", "locationDocsExampleStatic", "locationDocsExampleRegex"], "location-doc-examples")
+    );
   }
-
-  function countryRateEditor(parent, values = []) {
-    const rows = el("div", undefined, "vh-wide vh-country-rates"); parent.append(rows);
-    const add = (value = {}) => {
-      if (rows.children.length >= 64) { toast(t("vhCountryRateLimit"), true); return; }
-      const row = el("div", undefined, "vh-row vh-grid");
-      field(row, "country-rate-country", "vhCountry", value.country || "", "text", { required: true, maxLength: 2, pattern: "[A-Za-z]{2}" });
-      field(row, "country-rate-requests", "vhRateRequests", value.requests ?? 120, "number", { required: true, min: 1, max: 1000000 });
-      field(row, "country-rate-window", "vhRateWindow", value.window_seconds ?? 60, "number", { required: true, min: 1, max: 3600 });
-      field(row, "country-rate-burst", "vhRateBurst", value.burst ?? 30, "number", { required: true, min: 0, max: 1000000 });
-      row.append(button("remove", () => { row.remove(); changed(); })); rows.append(row);
-    };
-    for (const value of values) add(value);
-    parent.append(button("vhAddCountryRate", () => { add(); changed(); }));
-    return () => [...rows.children].map(row => ({
-      country: str("country-rate-country", row).toUpperCase(), requests: num("country-rate-requests", row),
-      window_seconds: num("country-rate-window", row), burst: num("country-rate-burst", row)
-    }));
-  }
-  function debugOriginIssues(members) {
-    return members.filter(member => {
-      let parsed; try { parsed = new URL(member.url); } catch { return false; }
-      const host = parsed.hostname.replace(/^\[|\]$/g, ""), ipHost = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":");
-      if (parsed.protocol !== "https:" || !ipHost) return false;
-      return !member.pool_eligible || !member.allow_private || member.protocol !== "http1" || !member.preserve_host || member.tls_verify;
+  dialog.showModal();
+}
+function locationsEditor(parent, values) {
+  const toolbar = el("div", undefined, "vh-wide location-toolbar"), rows = el("div", undefined, "vh-wide vh-locations");
+  const addTop = button("locationAdd", () => { add(); sync(); }, "primary");
+  toolbar.append(addTop, button("documentation", () => openLocationHelp("locations")));
+  parent.append(toolbar); note(parent, "locationHelp"); parent.append(rows); let reloading = false;
+  function readRows() {
+    return [...rows.children].map(r => {
+      const action = str("location-action", r), rewriteMode = str("location-rewrite-mode", r);
+      const handled = action === "proxy" || action === "web_server";
+      const internal = yes("location-internal", r), fallbackTarget = str("location-error-target", r);
+      const fallbackStatuses = lines(str("location-error-statuses", r)).map(value => Number(value));
+      return {
+        id: str("location-id", r), internal, path_prefix: internal ? "/" : str("location-path", r), match_type: internal ? "prefix" : str("location-match", r),
+        source: action === "web_server" ? { type: "web_server", web_service_id: str("location-web-service", r) } : { type: "reverse_proxy" },
+        backend_id: action === "proxy" ? (str("location-backend", r) || null) : null,
+        enabled: yes("location-enabled", r), cache: action === "proxy" ? (str("location-cache", r) === "" ? null : str("location-cache", r) === "on") : false,
+        acl_profile_id: str("location-acl-profile", r) || null,
+        acl: r.readAcl(),
+        country_access: { mode: str("location-country-mode", r), countries: lines(str("location-country-list", r)).map(value => value.toUpperCase()) },
+        method_policy: { mode: str("location-method-mode", r), methods: lines(str("location-method-list", r)).map(value => value.toUpperCase()) },
+        headers: r.readHeaders(),
+        rewrite: { mode: handled ? rewriteMode : "preserve", value: handled && rewriteMode !== "preserve" ? read("location-rewrite-value", r).value.trim() : "" },
+        response: action === "return" ? { status: Number(str("location-response-status", r)), content_type: str("location-response-type", r), body: read("location-response-body", r).value } : null,
+        redirect: action === "redirect" ? { status: Number(str("location-redirect-status", r)), target: str("location-redirect-target", r), rewrite_pattern: nullable("location-redirect-pattern", r), preserve_query: yes("location-redirect-query", r) } : null,
+        error_fallback: fallbackTarget ? { target: fallbackTarget, statuses: fallbackStatuses.length ? fallbackStatuses : [404] } : null
+      };
     });
   }
-  function aclEditor(parent, initial, onChange = () => { }) {
-    const enabled = field(parent, "acl-use", "aclUse", !!initial, "checkbox"), body = el("div", undefined, "vh-wide vh-grid"); parent.append(body);
-    const policy = field(body, "acl-default", "aclDefault", initial?.default || "deny", "select", { values: [["deny", "vhDeny"], ["allow", "aclAllow"]] }), rows = el("div", undefined, "vh-wide"); body.append(rows);
-    function add(value = { network: "", action: "allow" }) { const row = el("div", undefined, "acl-rule"); field(row, "network", "aclNetwork", value.network, "text", { maxLength: 64 }); field(row, "action", "aclAction", value.action, "select", { values: [["allow", "aclAllow"], ["deny", "vhDeny"]] }); row.append(button("remove", () => { row.remove(); onChange(); })); rows.append(row); }
-    body.append(button("aclAdd", () => { add(); onChange(); })); for (const rule of initial?.rules || []) add(rule);
-    const sync = () => { body.hidden = !enabled.checked; onChange(); }; enabled.addEventListener("change", sync); body.addEventListener("input", onChange); body.addEventListener("change", onChange); body.hidden = !enabled.checked;
-    note(parent, "aclHelp"); return { read: () => enabled.checked ? { default: policy.value, rules: [...rows.children].map(r => ({ network: str("network", r), action: str("action", r) })) } : null };
-  }
-  function openLocationHelp(topic = "locations") {
-    const dialog = $("location-help-dialog"), title = $("location-help-title"), body = $("location-help-body");
-    if (!dialog || !title || !body) return;
-    title.textContent = t(topic === "headers" ? "headersDocsTitle" : "locationDocsTitle");
-    const section = (headingKey, keys, cls = "") => {
-      const box = el("section", undefined, `location-doc-section ${cls}`.trim());
-      if (headingKey) box.append(text("h3", headingKey));
-      for (const key of keys) box.append(el("p", t(key)));
-      return box;
-    };
-    if (topic === "headers") {
-      body.replaceChildren(
-        el("p", t("headersDocsIntro"), "location-doc-intro"),
-        section("locationHeaders", ["headersDocsSet", "headersDocsAppend", "headersDocsRemove"]),
-        section("advanced", ["headersDocsProtected", "headersDocsOrder"])
-      );
-    } else {
-      body.replaceChildren(
-        el("p", t("locationDocsIntro"), "location-doc-intro"),
-        section("locationDocsMatchHeading", ["locationDocsPrefix", "locationDocsExact", "locationDocsRegex"]),
-        section("locationDocsActionHeading", ["locationDocsReturn", "locationDocsRewrite"]),
-        section("locationDocsPolicyHeading", ["locationDocsAccess", "locationDocsLimits"]),
-        section("locationDocsExamplesHeading", ["locationDocsExampleExact", "locationDocsExampleStatic", "locationDocsExampleRegex"], "location-doc-examples")
-      );
+  function sync() { if (reloading) return; try { read("paths").value = JSON.stringify(readRows(), null, 2); changed(); } catch { } }
+  function memberOptions(select, chosen = select.value) { const base = text("option", "locationPool"); base.value = ""; select.replaceChildren(base, ...[...form.querySelectorAll(".vh-member")].map(m => { const id = str("member-id", m), o = el("option", `${id} / ${str("member-url", m)}`); o.value = id; return o; })); if (chosen && !Array.from(select.options).some(o => o.value === chosen)) { const o = el("option", `${chosen} / ${t("locationMissing")}`); o.value = chosen; select.append(o); } select.value = chosen; }
+  function add(value = {}) {
+    if (rows.children.length >= 64) { toast(t("locationLimit"), true); return; }
+    const row = el("details", undefined, "vh-location"); row.open = true;
+    const summary = el("summary", undefined, "location-summary"), body = el("div", undefined, "vh-grid location-body"); row.append(summary, body);
+    const used = new Set([...rows.children].map(r => str("location-id", r))); let suffix = 1; while (used.has(`location-${suffix}`)) suffix++;
+    field(body, "location-id", "locationId", value.id || `location-${suffix}`, "text", { required: true, pattern: "[A-Za-z0-9_-]{1,64}", maxLength: 64 });
+    const match = field(body, "location-match", "locationMatchType", value.match_type || "prefix", "select", { values: [["prefix", "locationMatchPrefix"], ["prefix_priority", "locationMatchPriority"], ["exact", "locationMatchExact"], ["regex", "locationMatchRegex"], ["regex_insensitive", "locationMatchRegexI"]] });
+    const path = field(body, "location-path", "locationPathPattern", value.path_prefix || "/", "text", { required: true, maxLength: 1024 }); path.placeholder = "/api or ^/api/v[0-9]+/";
+    const internal = field(body, "location-internal", "locationInternal", value.internal === true, "checkbox");
+    const initialAction = value.response ? "return" : value.redirect ? "redirect" : value.source?.type === "web_server" ? "web_server" : "proxy";
+    const action = field(body, "location-action", "locationAction", initialAction, "select", { values: [["proxy", "locationProxyAction"], ["web_server", "locationWebServerAction"], ["redirect", "locationRedirectAction"], ["return", "locationReturnAction"]] });
+    const backend = field(body, "location-backend", "backend", value.backend_id || "", "select"); memberOptions(backend, value.backend_id || "");
+    const webService = field(body, "location-web-service", "webService", value.source?.web_service_id || "", "select"); fillWebServices(webService, value.source?.web_service_id || "");
+    field(body, "location-enabled", "enabled", value.enabled !== false, "checkbox");
+    const cache = field(body, "location-cache", "cacheEnabled", value.cache === true ? "on" : value.cache === false ? "off" : "", "select", { values: [["", "inherit"], ["on", "enabled"], ["off", "notEnabled"]] });
+
+    const handling = el("details", undefined, "vh-wide location-section"), handlingBody = el("div", undefined, "vh-grid"); handling.append(text("summary", "locationHandling"), handlingBody); body.append(handling);
+    field(handlingBody, "location-error-target", "locationErrorFallbackTarget", value.error_fallback?.target || "", "text", { maxLength: 64, pattern: "[A-Za-z0-9_-]{0,64}" });
+    field(handlingBody, "location-error-statuses", "locationErrorFallbackStatuses", (value.error_fallback?.statuses || [404]).join(", "), "text", { maxLength: 64 });
+    note(handlingBody, "locationErrorFallbackHelp");
+    const rewriteMode = field(handlingBody, "location-rewrite-mode", "locationRewriteMode", value.rewrite?.mode || "preserve", "select", { values: [["preserve", "locationRewritePreserve"], ["strip_prefix", "locationRewriteStrip"], ["replace_prefix", "locationRewriteReplace"], ["regex", "locationRewriteRegex"]] });
+    const rewriteValue = field(handlingBody, "location-rewrite-value", "locationRewriteValue", value.rewrite?.value || "", "text", { maxLength: 2048 });
+    const returnBox = el("div", undefined, "vh-wide vh-grid location-return-box"); handlingBody.append(returnBox);
+    field(returnBox, "location-response-status", "locationResponseStatus", value.response?.status ?? 200, "number", { min: 200, max: 599, required: true });
+    field(returnBox, "location-response-type", "locationResponseType", value.response?.content_type || "text/plain; charset=utf-8", "text", { maxLength: 256, required: true });
+    field(returnBox, "location-response-body", "locationResponseBody", value.response?.body || "", "textarea", { rows: 5, maxLength: 65536 });
+    const redirectBox = el("div", undefined, "vh-wide vh-grid location-redirect-box"); handlingBody.append(redirectBox);
+    field(redirectBox, "location-redirect-status", "locationRedirectStatus", value.redirect?.status ?? 302, "select", { values: [["301", "locationRedirect301"], ["302", "locationRedirect302"], ["303", "locationRedirect303"], ["307", "locationRedirect307"], ["308", "locationRedirect308"]] });
+    field(redirectBox, "location-redirect-target", "locationRedirectTarget", value.redirect?.target || "", "url", { maxLength: 2048 });
+    field(redirectBox, "location-redirect-pattern", "locationRedirectPattern", value.redirect?.rewrite_pattern || "", "text", { maxLength: 1024 });
+    field(redirectBox, "location-redirect-query", "locationRedirectQuery", value.redirect?.preserve_query !== false, "checkbox");
+    note(redirectBox, "locationRedirectHelp");
+    note(handlingBody, "locationRewriteHelp");
+
+    const extra = el("details", undefined, "vh-wide location-section"), accessBody = el("div", undefined, "vh-grid"); extra.append(text("summary", "locationAccess"), accessBody); body.append(extra);
+    const locationProfile = field(accessBody, "location-acl-profile", "locationAclProfile", value.acl_profile_id || "", "select");
+    const locationNoProfile = text("option", "vhAclProfileNone"); locationNoProfile.value = "";
+    locationProfile.append(locationNoProfile, ...(envelope?.config.acl_profiles || []).map(profile => { const option = el("option", profile.name || profile.id); option.value = profile.id; return option; }));
+    locationProfile.value = value.acl_profile_id || "";
+    field(accessBody, "location-method-mode", "locationMethodMode", value.method_policy?.mode || "off", "select", { values: [["off", "vhOff"], ["allow", "locationMethodAllow"], ["block", "locationMethodBlock"]] });
+    field(accessBody, "location-method-list", "locationMethodList", (value.method_policy?.methods || []).join("\n"), "textarea", { rows: 3, maxLength: 1024 });
+    note(accessBody, "locationMethodHelp");
+    field(accessBody, "location-country-mode", "locationCountryMode", value.country_access?.mode || "off", "select", { values: [["off", "vhOff"], ["block", "vhCountryBlock"], ["allow", "vhCountryAllow"]] });
+    field(accessBody, "location-country-list", "locationCountryList", (value.country_access?.countries || []).join("\n"), "textarea", { rows: 3, maxLength: 1024 });
+    note(accessBody, "locationCountryHelp");
+    const acl = aclEditor(accessBody, value.acl, sync); row.readAcl = () => acl.read();
+    const headerBox = el("details", undefined, "vh-wide location-section location-header-editor"), headerBody = el("div", undefined, "vh-grid"); headerBox.append(text("summary", "locationHeaders"), headerBody); body.append(headerBox);
+    const headerToolbar = el("div", undefined, "vh-wide location-header-toolbar"), visualPane = el("div", undefined, "vh-wide vh-grid"), jsonPane = el("div", undefined, "vh-wide vh-grid"); jsonPane.hidden = true;
+    const visualButton = button("headersVisualBuilder", () => { visualPane.hidden = false; jsonPane.hidden = true; }), jsonButton = button("headersAdvancedJson", () => { visualPane.hidden = true; jsonPane.hidden = false; }), docsButton = button("documentation", () => openLocationHelp("headers"));
+    headerToolbar.append(visualButton, jsonButton, docsButton); headerBody.append(headerToolbar, visualPane, jsonPane);
+    const raw = field(jsonPane, "location-headers", "headersAdvancedJson", JSON.stringify(value.headers || {}, null, 2), "textarea", { rows: 8, maxLength: 65536 });
+    const editor = headerEditors(visualPane, value.headers || {}, raw, sync); row.readHeaders = () => editor.read();
+
+    const preview = el("section", undefined, "vh-wide location-preview");
+    preview.append(text("h4", "locationPreviewTitle"));
+    const previewStatus = text("p", "locationPreviewDisabled", "fine location-preview-disabled"); preview.append(previewStatus);
+    const previewGrid = el("dl", undefined, "location-preview-grid"), previewValues = {};
+    for (const [name, key] of [["match", "locationPreviewMatch"], ["handling", "locationPreviewHandling"], ["rewrite", "locationPreviewRewrite"], ["cache", "locationPreviewCache"], ["access", "locationPreviewAccess"], ["headers", "locationPreviewHeaders"]]) {
+      const item = el("div"); item.append(text("dt", key)); const output = el("dd", "-"); previewValues[name] = output; item.append(output); previewGrid.append(item);
     }
-    dialog.showModal();
-  }
-  function locationsEditor(parent, values) {
-    const toolbar = el("div", undefined, "vh-wide location-toolbar"), rows = el("div", undefined, "vh-wide vh-locations");
-    const addTop = button("locationAdd", () => { add(); sync(); }, "primary");
-    toolbar.append(addTop, button("documentation", () => openLocationHelp("locations")));
-    parent.append(toolbar); note(parent, "locationHelp"); parent.append(rows); let reloading = false;
-    function readRows() {
-      return [...rows.children].map(r => {
-        const action = str("location-action", r), rewriteMode = str("location-rewrite-mode", r);
-        const handled = action === "proxy" || action === "web_server";
-        const internal = yes("location-internal", r), fallbackTarget = str("location-error-target", r);
-        const fallbackStatuses = lines(str("location-error-statuses", r)).map(value => Number(value));
-        return {
-          id: str("location-id", r), internal, path_prefix: internal ? "/" : str("location-path", r), match_type: internal ? "prefix" : str("location-match", r),
-          source: action === "web_server" ? { type: "web_server", web_service_id: str("location-web-service", r) } : { type: "reverse_proxy" },
-          backend_id: action === "proxy" ? (str("location-backend", r) || null) : null,
-          enabled: yes("location-enabled", r), cache: action === "proxy" ? (str("location-cache", r) === "" ? null : str("location-cache", r) === "on") : false,
-          acl_profile_id: str("location-acl-profile", r) || null,
-          acl: r.readAcl(),
-          country_access: { mode: str("location-country-mode", r), countries: lines(str("location-country-list", r)).map(value => value.toUpperCase()) },
-          method_policy: { mode: str("location-method-mode", r), methods: lines(str("location-method-list", r)).map(value => value.toUpperCase()) },
-          headers: r.readHeaders(),
-          rewrite: { mode: handled ? rewriteMode : "preserve", value: handled && rewriteMode !== "preserve" ? read("location-rewrite-value", r).value.trim() : "" },
-          response: action === "return" ? { status: Number(str("location-response-status", r)), content_type: str("location-response-type", r), body: read("location-response-body", r).value } : null,
-          redirect: action === "redirect" ? { status: Number(str("location-redirect-status", r)), target: str("location-redirect-target", r), rewrite_pattern: nullable("location-redirect-pattern", r), preserve_query: yes("location-redirect-query", r) } : null,
-          error_fallback: fallbackTarget ? { target: fallbackTarget, statuses: fallbackStatuses.length ? fallbackStatuses : [404] } : null
-        };
-      });
-    }
-    function sync() { if (reloading) return; try { read("paths").value = JSON.stringify(readRows(), null, 2); changed(); } catch { } }
-    function memberOptions(select, chosen = select.value) { const base = text("option", "locationPool"); base.value = ""; select.replaceChildren(base, ...[...form.querySelectorAll(".vh-member")].map(m => { const id = str("member-id", m), o = el("option", `${id} / ${str("member-url", m)}`); o.value = id; return o; })); if (chosen && !Array.from(select.options).some(o => o.value === chosen)) { const o = el("option", `${chosen} / ${t("locationMissing")}`); o.value = chosen; select.append(o); } select.value = chosen; }
-    function add(value = {}) {
-      if (rows.children.length >= 64) { toast(t("locationLimit"), true); return; }
-      const row = el("details", undefined, "vh-location"); row.open = true;
-      const summary = el("summary", undefined, "location-summary"), body = el("div", undefined, "vh-grid location-body"); row.append(summary, body);
-      const used = new Set([...rows.children].map(r => str("location-id", r))); let suffix = 1; while (used.has(`location-${suffix}`)) suffix++;
-      field(body, "location-id", "locationId", value.id || `location-${suffix}`, "text", { required: true, pattern: "[A-Za-z0-9_-]{1,64}", maxLength: 64 });
-      const match = field(body, "location-match", "locationMatchType", value.match_type || "prefix", "select", { values: [["prefix", "locationMatchPrefix"], ["prefix_priority", "locationMatchPriority"], ["exact", "locationMatchExact"], ["regex", "locationMatchRegex"], ["regex_insensitive", "locationMatchRegexI"]] });
-      const path = field(body, "location-path", "locationPathPattern", value.path_prefix || "/", "text", { required: true, maxLength: 1024 }); path.placeholder = "/api or ^/api/v[0-9]+/";
-      const internal = field(body, "location-internal", "locationInternal", value.internal === true, "checkbox");
-      const initialAction = value.response ? "return" : value.redirect ? "redirect" : value.source?.type === "web_server" ? "web_server" : "proxy";
-      const action = field(body, "location-action", "locationAction", initialAction, "select", { values: [["proxy", "locationProxyAction"], ["web_server", "locationWebServerAction"], ["redirect", "locationRedirectAction"], ["return", "locationReturnAction"]] });
-      const backend = field(body, "location-backend", "backend", value.backend_id || "", "select"); memberOptions(backend, value.backend_id || "");
-      const webService = field(body, "location-web-service", "webService", value.source?.web_service_id || "", "select"); fillWebServices(webService, value.source?.web_service_id || "");
-      field(body, "location-enabled", "enabled", value.enabled !== false, "checkbox");
-      const cache = field(body, "location-cache", "cacheEnabled", value.cache === true ? "on" : value.cache === false ? "off" : "", "select", { values: [["", "inherit"], ["on", "enabled"], ["off", "notEnabled"]] });
+    preview.append(previewGrid); body.append(preview);
 
-      const handling = el("details", undefined, "vh-wide location-section"), handlingBody = el("div", undefined, "vh-grid"); handling.append(text("summary", "locationHandling"), handlingBody); body.append(handling);
-      field(handlingBody, "location-error-target", "locationErrorFallbackTarget", value.error_fallback?.target || "", "text", { maxLength: 64, pattern: "[A-Za-z0-9_-]{0,64}" });
-      field(handlingBody, "location-error-statuses", "locationErrorFallbackStatuses", (value.error_fallback?.statuses || [404]).join(", "), "text", { maxLength: 64 });
-      note(handlingBody, "locationErrorFallbackHelp");
-      const rewriteMode = field(handlingBody, "location-rewrite-mode", "locationRewriteMode", value.rewrite?.mode || "preserve", "select", { values: [["preserve", "locationRewritePreserve"], ["strip_prefix", "locationRewriteStrip"], ["replace_prefix", "locationRewriteReplace"], ["regex", "locationRewriteRegex"]] });
-      const rewriteValue = field(handlingBody, "location-rewrite-value", "locationRewriteValue", value.rewrite?.value || "", "text", { maxLength: 2048 });
-      const returnBox = el("div", undefined, "vh-wide vh-grid location-return-box"); handlingBody.append(returnBox);
-      field(returnBox, "location-response-status", "locationResponseStatus", value.response?.status ?? 200, "number", { min: 200, max: 599, required: true });
-      field(returnBox, "location-response-type", "locationResponseType", value.response?.content_type || "text/plain; charset=utf-8", "text", { maxLength: 256, required: true });
-      field(returnBox, "location-response-body", "locationResponseBody", value.response?.body || "", "textarea", { rows: 5, maxLength: 65536 });
-      const redirectBox = el("div", undefined, "vh-wide vh-grid location-redirect-box"); handlingBody.append(redirectBox);
-      field(redirectBox, "location-redirect-status", "locationRedirectStatus", value.redirect?.status ?? 302, "select", { values: [["301", "locationRedirect301"], ["302", "locationRedirect302"], ["303", "locationRedirect303"], ["307", "locationRedirect307"], ["308", "locationRedirect308"]] });
-      field(redirectBox, "location-redirect-target", "locationRedirectTarget", value.redirect?.target || "", "url", { maxLength: 2048 });
-      field(redirectBox, "location-redirect-pattern", "locationRedirectPattern", value.redirect?.rewrite_pattern || "", "text", { maxLength: 1024 });
-      field(redirectBox, "location-redirect-query", "locationRedirectQuery", value.redirect?.preserve_query !== false, "checkbox");
-      note(redirectBox, "locationRedirectHelp");
-      note(handlingBody, "locationRewriteHelp");
+    const actions = el("div", undefined, "vh-wide location-actions");
+    const dedicated = button("locationAddBackend", () => { const members = form.querySelector(".vh-members"); let i = 1; const ids = new Set([...members.children].map(r => str("member-id", r))); while (ids.has(`location-origin-${i}`)) i++; const id = `location-origin-${i}`; memberRow(members, { id, url: "http://127.0.0.1:9001", weight: 1, enabled: true, pool_eligible: false, allow_private: false }); memberOptions(backend, id); sync(); activateTab("backends"); });
+    actions.append(dedicated, button("remove", () => { row.remove(); sync(); })); body.append(actions);
 
-      const extra = el("details", undefined, "vh-wide location-section"), accessBody = el("div", undefined, "vh-grid"); extra.append(text("summary", "locationAccess"), accessBody); body.append(extra);
-      const locationProfile = field(accessBody, "location-acl-profile", "locationAclProfile", value.acl_profile_id || "", "select");
-      const locationNoProfile = text("option", "vhAclProfileNone"); locationNoProfile.value = "";
-      locationProfile.append(locationNoProfile, ...(envelope?.config.acl_profiles || []).map(profile => { const option = el("option", profile.name || profile.id); option.value = profile.id; return option; }));
-      locationProfile.value = value.acl_profile_id || "";
-      field(accessBody, "location-method-mode", "locationMethodMode", value.method_policy?.mode || "off", "select", { values: [["off", "vhOff"], ["allow", "locationMethodAllow"], ["block", "locationMethodBlock"]] });
-      field(accessBody, "location-method-list", "locationMethodList", (value.method_policy?.methods || []).join("\n"), "textarea", { rows: 3, maxLength: 1024 });
-      note(accessBody, "locationMethodHelp");
-      field(accessBody, "location-country-mode", "locationCountryMode", value.country_access?.mode || "off", "select", { values: [["off", "vhOff"], ["block", "vhCountryBlock"], ["allow", "vhCountryAllow"]] });
-      field(accessBody, "location-country-list", "locationCountryList", (value.country_access?.countries || []).join("\n"), "textarea", { rows: 3, maxLength: 1024 });
-      note(accessBody, "locationCountryHelp");
-      const acl = aclEditor(accessBody, value.acl, sync); row.readAcl = () => acl.read();
-      const headerBox = el("details", undefined, "vh-wide location-section location-header-editor"), headerBody = el("div", undefined, "vh-grid"); headerBox.append(text("summary", "locationHeaders"), headerBody); body.append(headerBox);
-      const headerToolbar = el("div", undefined, "vh-wide location-header-toolbar"), visualPane = el("div", undefined, "vh-wide vh-grid"), jsonPane = el("div", undefined, "vh-wide vh-grid"); jsonPane.hidden = true;
-      const visualButton = button("headersVisualBuilder", () => { visualPane.hidden = false; jsonPane.hidden = true; }), jsonButton = button("headersAdvancedJson", () => { visualPane.hidden = true; jsonPane.hidden = false; }), docsButton = button("documentation", () => openLocationHelp("headers"));
-      headerToolbar.append(visualButton, jsonButton, docsButton); headerBody.append(headerToolbar, visualPane, jsonPane);
-      const raw = field(jsonPane, "location-headers", "headersAdvancedJson", JSON.stringify(value.headers || {}, null, 2), "textarea", { rows: 8, maxLength: 65536 });
-      const editor = headerEditors(visualPane, value.headers || {}, raw, sync); row.readHeaders = () => editor.read();
+    const syncUi = () => {
+      const isReturn = action.value === "return", isRedirect = action.value === "redirect", isWeb = action.value === "web_server", isProxy = action.value === "proxy", isRegex = match.value === "regex" || match.value === "regex_insensitive";
+      match.disabled = path.disabled = internal.checked;
+      backend.disabled = !isProxy; cache.disabled = !isProxy; dedicated.disabled = !isProxy;
+      webService.disabled = !isWeb; webService.required = isWeb;
+      returnBox.hidden = !isReturn; redirectBox.hidden = !isRedirect; rewriteMode.disabled = isReturn || isRedirect; rewriteValue.disabled = isReturn || isRedirect || rewriteMode.value === "preserve" || rewriteMode.value === "strip_prefix";
+      for (const option of rewriteMode.options) if (option.value === "regex") option.disabled = !isRegex;
+      if (!isRegex && rewriteMode.value === "regex") rewriteMode.value = "preserve";
+      path.placeholder = isRegex ? "^/api/v[0-9]+/" : "/api/";
+      const id = str("location-id", row) || t("locationId"), pattern = internal.checked ? `@${id}` : (str("location-path", row) || "/");
+      summary.textContent = `${id} · ${internal.checked ? t("locationInternal") : t(`locationMatch_${match.value}`)} · ${pattern} · ${t(isReturn ? "locationReturnShort" : isRedirect ? "locationRedirectShort" : isWeb ? "locationWebServerShort" : "locationProxyShort")}`;
 
-      const preview = el("section", undefined, "vh-wide location-preview");
-      preview.append(text("h4", "locationPreviewTitle"));
-      const previewStatus = text("p", "locationPreviewDisabled", "fine location-preview-disabled"); preview.append(previewStatus);
-      const previewGrid = el("dl", undefined, "location-preview-grid"), previewValues = {};
-      for (const [name, key] of [["match", "locationPreviewMatch"], ["handling", "locationPreviewHandling"], ["rewrite", "locationPreviewRewrite"], ["cache", "locationPreviewCache"], ["access", "locationPreviewAccess"], ["headers", "locationPreviewHeaders"]]) {
-        const item = el("div"); item.append(text("dt", key)); const output = el("dd", "-"); previewValues[name] = output; item.append(output); previewGrid.append(item);
-      }
-      preview.append(previewGrid); body.append(preview);
-
-      const actions = el("div", undefined, "vh-wide location-actions");
-      const dedicated = button("locationAddBackend", () => { const members = form.querySelector(".vh-members"); let i = 1; const ids = new Set([...members.children].map(r => str("member-id", r))); while (ids.has(`location-origin-${i}`)) i++; const id = `location-origin-${i}`; memberRow(members, { id, url: "http://127.0.0.1:9001", weight: 1, enabled: true, pool_eligible: false, allow_private: false }); memberOptions(backend, id); sync(); activateTab("backends"); });
-      actions.append(dedicated, button("remove", () => { row.remove(); sync(); })); body.append(actions);
-
-      const syncUi = () => {
-        const isReturn = action.value === "return", isRedirect = action.value === "redirect", isWeb = action.value === "web_server", isProxy = action.value === "proxy", isRegex = match.value === "regex" || match.value === "regex_insensitive";
-        match.disabled = path.disabled = internal.checked;
-        backend.disabled = !isProxy; cache.disabled = !isProxy; dedicated.disabled = !isProxy;
-        webService.disabled = !isWeb; webService.required = isWeb;
-        returnBox.hidden = !isReturn; redirectBox.hidden = !isRedirect; rewriteMode.disabled = isReturn || isRedirect; rewriteValue.disabled = isReturn || isRedirect || rewriteMode.value === "preserve" || rewriteMode.value === "strip_prefix";
-        for (const option of rewriteMode.options) if (option.value === "regex") option.disabled = !isRegex;
-        if (!isRegex && rewriteMode.value === "regex") rewriteMode.value = "preserve";
-        path.placeholder = isRegex ? "^/api/v[0-9]+/" : "/api/";
-        const id = str("location-id", row) || t("locationId"), pattern = internal.checked ? `@${id}` : (str("location-path", row) || "/");
-        summary.textContent = `${id} · ${internal.checked ? t("locationInternal") : t(`locationMatch_${match.value}`)} · ${pattern} · ${t(isReturn ? "locationReturnShort" : isRedirect ? "locationRedirectShort" : isWeb ? "locationWebServerShort" : "locationProxyShort")}`;
-
-        previewStatus.hidden = yes("location-enabled", row);
-        previewValues.match.textContent = `${t(`locationMatch_${match.value}`)} · ${pattern}`;
-        if (isReturn) {
-          const status = str("location-response-status", row) || "200", type = str("location-response-type", row) || "text/plain";
-          previewValues.handling.textContent = `${t("locationReturnAction")}: HTTP ${status} · ${type} · ${t("locationPreviewBackendSkipped")}`;
-          previewValues.rewrite.textContent = "-";
-          previewValues.cache.textContent = t("notEnabled");
-        } else if (isRedirect) {
-          const status = str("location-redirect-status", row) || "302", target = str("location-redirect-target", row) || "-", capture = str("location-redirect-pattern", row);
-          previewValues.handling.textContent = `${t("locationRedirectAction")}: HTTP ${status} · ${target} · ${t("locationPreviewBackendSkipped")}`;
-          previewValues.rewrite.textContent = capture || "-";
+      previewStatus.hidden = yes("location-enabled", row);
+      previewValues.match.textContent = `${t(`locationMatch_${match.value}`)} · ${pattern}`;
+      if (isReturn) {
+        const status = str("location-response-status", row) || "200", type = str("location-response-type", row) || "text/plain";
+        previewValues.handling.textContent = `${t("locationReturnAction")}: HTTP ${status} · ${type} · ${t("locationPreviewBackendSkipped")}`;
+        previewValues.rewrite.textContent = "-";
+        previewValues.cache.textContent = t("notEnabled");
+      } else if (isRedirect) {
+        const status = str("location-redirect-status", row) || "302", target = str("location-redirect-target", row) || "-", capture = str("location-redirect-pattern", row);
+        previewValues.handling.textContent = `${t("locationRedirectAction")}: HTTP ${status} · ${target} · ${t("locationPreviewBackendSkipped")}`;
+        previewValues.rewrite.textContent = capture || "-";
+        previewValues.cache.textContent = t("notEnabled");
+      } else {
+        if (isWeb) {
+          const selected = webService.selectedOptions?.[0]?.textContent || t("webServiceSelect");
+          previewValues.handling.textContent = `${t("locationWebServerAction")}: ${selected}`;
           previewValues.cache.textContent = t("notEnabled");
         } else {
-          if (isWeb) {
-            const selected = webService.selectedOptions?.[0]?.textContent || t("webServiceSelect");
-            previewValues.handling.textContent = `${t("locationWebServerAction")}: ${selected}`;
-            previewValues.cache.textContent = t("notEnabled");
-          } else {
-            const selected = backend.selectedOptions?.[0]?.textContent || t("locationPool");
-            previewValues.handling.textContent = `${t("locationProxyAction")}: ${selected}`;
-            previewValues.cache.textContent = t(cache.value === "on" ? "enabled" : cache.value === "off" ? "notEnabled" : "inherit");
-          }
-          const rewriteLabels = { preserve: "locationRewritePreserve", strip_prefix: "locationRewriteStrip", replace_prefix: "locationRewriteReplace", regex: "locationRewriteRegex" };
-          const replacement = read("location-rewrite-value", row).value.trim();
-          previewValues.rewrite.textContent = `${t(rewriteLabels[rewriteMode.value] || "locationRewritePreserve")}${replacement && !["preserve", "strip_prefix"].includes(rewriteMode.value) ? `: ${replacement}` : ""} · ${t("locationPreviewQueryPreserved")}`;
+          const selected = backend.selectedOptions?.[0]?.textContent || t("locationPool");
+          previewValues.handling.textContent = `${t("locationProxyAction")}: ${selected}`;
+          previewValues.cache.textContent = t(cache.value === "on" ? "enabled" : cache.value === "off" ? "notEnabled" : "inherit");
         }
-        const accessParts = [];
-        const profile = str("location-acl-profile", row); if (profile) accessParts.push(`${t("locationAclProfile")}: ${profile}`);
-        const methodMode = str("location-method-mode", row); if (methodMode !== "off") accessParts.push(`${t("locationMethodMode")}: ${t(methodMode === "allow" ? "locationMethodAllow" : "locationMethodBlock")} ${lines(str("location-method-list", row)).join(", ")}`);
-        const countryMode = str("location-country-mode", row); if (countryMode !== "off") accessParts.push(`${t("locationCountryMode")}: ${t(countryMode === "allow" ? "vhCountryAllow" : "vhCountryBlock")} ${lines(str("location-country-list", row)).join(", ")}`);
-        if (yes("acl-use", row)) accessParts.push(t("locationPreviewCustomAcl"));
-        previewValues.access.textContent = accessParts.length ? accessParts.join(" · ") : t("locationPreviewVhostAcl");
-        try {
-          const headerValue = editor.read(), requestRules = headerValue.request?.length || 0, responseRules = headerValue.response?.length || 0;
-          previewValues.headers.textContent = `${requestRules} ${t("locationPreviewRequestRules")} / ${responseRules} ${t("locationPreviewResponseRules")}`;
-        } catch { previewValues.headers.textContent = t("headersInvalid"); }
-      };
-      row.addEventListener("input", () => { syncUi(); sync(); }); row.addEventListener("change", () => { syncUi(); sync(); });
-      rows.append(row); syncUi();
-    }
-    // The main vhost backend is an internal fallback, not a Custom location.
-    // An empty location list must stay empty so the editor cannot accidentally
-    // delete or recreate the main route as user configuration.
-    for (const value of values) add(value);
-    const bottom = el("div", undefined, "vh-wide location-toolbar location-toolbar-bottom"); bottom.append(button("locationAdd", () => { add(); sync(); }, "primary")); parent.append(bottom);
-    form.querySelector(".vh-members").addEventListener("input", () => { for (const select of rows.querySelectorAll('[name="location-backend"]')) memberOptions(select); });
-    // Advanced JSON remains an explicit escape hatch; edits rebuild visual rows.
-    read("paths").addEventListener("change", () => { try { const data = JSON.parse(str("paths")); if (!Array.isArray(data) || data.length > 64) return; reloading = true; rows.replaceChildren(); for (const value of data) add(value); } catch { } finally { reloading = false; } });
-    sync(); return readRows;
+        const rewriteLabels = { preserve: "locationRewritePreserve", strip_prefix: "locationRewriteStrip", replace_prefix: "locationRewriteReplace", regex: "locationRewriteRegex" };
+        const replacement = read("location-rewrite-value", row).value.trim();
+        previewValues.rewrite.textContent = `${t(rewriteLabels[rewriteMode.value] || "locationRewritePreserve")}${replacement && !["preserve", "strip_prefix"].includes(rewriteMode.value) ? `: ${replacement}` : ""} · ${t("locationPreviewQueryPreserved")}`;
+      }
+      const accessParts = [];
+      const profile = str("location-acl-profile", row); if (profile) accessParts.push(`${t("locationAclProfile")}: ${profile}`);
+      const methodMode = str("location-method-mode", row); if (methodMode !== "off") accessParts.push(`${t("locationMethodMode")}: ${t(methodMode === "allow" ? "locationMethodAllow" : "locationMethodBlock")} ${lines(str("location-method-list", row)).join(", ")}`);
+      const countryMode = str("location-country-mode", row); if (countryMode !== "off") accessParts.push(`${t("locationCountryMode")}: ${t(countryMode === "allow" ? "vhCountryAllow" : "vhCountryBlock")} ${lines(str("location-country-list", row)).join(", ")}`);
+      if (yes("acl-use", row)) accessParts.push(t("locationPreviewCustomAcl"));
+      previewValues.access.textContent = accessParts.length ? accessParts.join(" · ") : t("locationPreviewVhostAcl");
+      try {
+        const headerValue = editor.read(), requestRules = headerValue.request?.length || 0, responseRules = headerValue.response?.length || 0;
+        previewValues.headers.textContent = `${requestRules} ${t("locationPreviewRequestRules")} / ${responseRules} ${t("locationPreviewResponseRules")}`;
+      } catch { previewValues.headers.textContent = t("headersInvalid"); }
+    };
+    row.addEventListener("input", () => { syncUi(); sync(); }); row.addEventListener("change", () => { syncUi(); sync(); });
+    rows.append(row); syncUi();
   }
+  // The main vhost backend is an internal fallback, not a Custom location.
+  // An empty location list must stay empty so the editor cannot accidentally
+  // delete or recreate the main route as user configuration.
+  for (const value of values) add(value);
+  const bottom = el("div", undefined, "vh-wide location-toolbar location-toolbar-bottom"); bottom.append(button("locationAdd", () => { add(); sync(); }, "primary")); parent.append(bottom);
+  form.querySelector(".vh-members").addEventListener("input", () => { for (const select of rows.querySelectorAll('[name="location-backend"]')) memberOptions(select); });
+  // Advanced JSON remains an explicit escape hatch; edits rebuild visual rows.
+  read("paths").addEventListener("change", () => { try { const data = JSON.parse(str("paths")); if (!Array.isArray(data) || data.length > 64) return; reloading = true; rows.replaceChildren(); for (const value of data) add(value); } catch { } finally { reloading = false; } });
+  sync(); return readRows;
+}

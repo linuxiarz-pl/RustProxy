@@ -1,5 +1,11 @@
 # RustProxy roadmap
 
+## 0.32.1 - Dashboard Overview typography and tile height (runtime acceptance pending)
+
+- Restore content-driven heights for desktop Overview tiles (six columns) seen in 0.31.9, removing 0.32.0's fixed-height whitespace at 90% scale.
+- Increase compact Dashboard headings, values and secondary descriptions, including the fixed-size Payload legend. Align tile gaps with the same `--ui-gap` as other dashboard blocks for all dashboard density settings.
+- Keep opt-in Streams, all responsive breakpoints and chart legends visible inline. Add layout-regression checks. No proxy or persistence changes. Rust/Cargo and authenticated-UI runtime acceptance are still outstanding.
+
 ## 0.32.0 - Stream backend pools and opt-in Dashboard cards (runtime acceptance pending)
 
 - [x] Extend legacy TCP/UDP upstream with an optional validated backend pool, Round Robin/Least Sessions, session pinning, and bounded concurrency.

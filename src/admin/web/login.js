@@ -1,5 +1,4 @@
 "use strict";
-// No operational API or dashboard module is loaded on this document.
 (() => {
     const node = id => document.getElementById(id);
     const themes = new Set(["dark", "light"]);
@@ -53,9 +52,6 @@
             if (setupRequired) { if (password !== node("password-confirm").value) throw new Error(t("passwordMismatch")); await request("/api/auth/setup", { token: node("setup-token").value.trim(), username, password }); setupRequired = false; translate(); }
             await request("/api/auth/login", { username, password });
             node("password").value = ""; node("password-confirm").value = ""; node("setup-token").value = "";
-            // Never accept arbitrary return URLs (including scheme-relative redirects).
-            // A direct panel route is an exact local allowlist entry, so an expired
-            // session can sign back in without losing the requested subpage.
             location.replace(panelDestination());
         } catch (error) { node("password").value = ""; node("password-confirm").value = ""; if (error.code === "auth.already_initialized") { setupRequired = false; translate(); } message(error.message); }
         finally { button.disabled = false; }

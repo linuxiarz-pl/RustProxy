@@ -1,5 +1,4 @@
 "use strict";
-// Dedicated cache inspector. Entry bodies and request headers are never loaded.
 (() => {
     let loading = false, offset = 0, generation = 0;
     let liveChartScope = "", liveChartPrevious = null, liveChartPreviousAt = null;

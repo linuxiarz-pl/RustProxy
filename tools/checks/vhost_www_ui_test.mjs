@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const editor = fs.readFileSync('src/admin/web/vhosts/editor.js', 'utf8');
-const first = editor.indexOf('    const wwwPanel = el("section", undefined, "vh-wide vh-www-panel");');
-const last = editor.indexOf('    field(g, "forward-client-ip",', first);
+const first = editor.indexOf('const wwwPanel = el("section", undefined, "vh-wide vh-www-panel");');
+const last = editor.indexOf('field(g, "forward-client-ip",', first);
 if (first === -1 || last === -1) throw new Error('WWW editor component missing');
 const source = editor.slice(first, last);
 if (editor.indexOf('readHosts = hostTagEditor(g, value.frontend?.hosts') < editor.indexOf('g = group("vhFrontends")')) {

@@ -1,5 +1,4 @@
 "use strict";
-// Persistent tab DOM: switching tabs never discards unsaved form values.
 (() => {
   const buttons = [...document.querySelectorAll("[data-settings-tab]")];
   const search = $("settings-search"), searchStatus = $("settings-search-status");
@@ -8,8 +7,6 @@
     ? "logging"
     : (typeof location !== "undefined" && location.pathname === "/settings" ? new URLSearchParams(location.search).get("tab") : null);
   const tabAliases = { http2: "connections", headers: "policies", response: "policies" };
-  // Keep the public panel hostname implicit. Legacy configurations may have
-  // written it into allowed_hosts in 0.31.4; do not show/save it twice.
   function pinnedAdminHostname(value) {
     try {
       const url = new URL(value);

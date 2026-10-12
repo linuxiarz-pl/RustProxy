@@ -1,6 +1,4 @@
 "use strict";
-// Shared profile editor is independent of the Web Service editor. Values are
-// never rendered as HTML and saves use the revisioned configuration API.
 window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, parsePhpValues, validatePhpCustomData }) => {
   function refreshProfileSelect(chosen = $("web-service-php-profile").value) {
     const select = $("web-service-php-profile");
@@ -12,8 +10,6 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
     select.value = chosen;
   }
 
-  // Use exactly the same validators and FastCGI field semantics for local and
-  // shared configuration. None of the profile values are interpolated as HTML.
   const profileFields = [
     ["enabled", "webServicePhpEnabled", "checkbox"],
     ["endpoint", "webServicePhpEndpoint", "text"],
@@ -109,9 +105,9 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
         for (const input of Object.values(controls)) if (!input.checkValidity()) throw new Error(t("phpProfileInvalid"));
         const php = Object.fromEntries(profileFields.map(([key, , kind]) => [key,
           kind === "checkbox" ? controls[key].checked : kind === "number" ? Number(controls[key].value) :
-          key === "extensions" ? lines(controls[key].value).map(item => item.replace(/^\./, "").toLowerCase()) :
-          key === "custom_params" ? parseFastCgiParams(controls[key].value) :
-          key === "php_values" || key === "php_admin_values" ? parsePhpValues(controls[key].value) : controls[key].value.trim()
+            key === "extensions" ? lines(controls[key].value).map(item => item.replace(/^\./, "").toLowerCase()) :
+              key === "custom_params" ? parseFastCgiParams(controls[key].value) :
+                key === "php_values" || key === "php_admin_values" ? parsePhpValues(controls[key].value) : controls[key].value.trim()
         ]));
         validatePhpCustomData(php.custom_params, php.php_values, php.php_admin_values);
         const next = structuredClone(envelope.config.php_fpm_profiles || []);

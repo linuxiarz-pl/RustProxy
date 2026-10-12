@@ -1,6 +1,4 @@
 "use strict";
-// Layer-4 stream management mirrors the vhost workflow while keeping TCP/UDP
-// listeners separate from the HTTP policy stack.
 (() => {
   const sortColumns = ["name", "id", "protocol", "listen", "upstream", "status", "maxConnections", "idleTimeout"];
   let editing = null, revision = null, dirty = false, initialized = false, listPrefs = { sort: "name", descending: false };
@@ -141,7 +139,6 @@
     field(g, "max-connections", "streamMaxConnections", value.max_connections ?? 1024, "number", { min: 1, max: 65535, required: true });
     const sync = () => { connectTimeout.disabled = protocol.value !== "tcp"; }; protocol.addEventListener("change", () => {
       sync();
-      // Explicitly reset incompatible health modes when switching transport.
       for (const row of backendList.children) {
         const mode = row.querySelector('[name="backend-health-mode"]');
         if (mode?.value !== "off") mode.value = "off";
