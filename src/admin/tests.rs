@@ -258,15 +258,36 @@ mod tests {
     fn admin_origin_diagnostics_redact_non_origin_values() {
         let mut headers = HeaderMap::new();
         assert_eq!(diagnostic_admin_origin(&headers), "(absent)");
-        headers.insert(ORIGIN, HeaderValue::from_static("https://panel.example.test"));
-        assert_eq!(diagnostic_admin_origin(&headers), "https://panel.example.test");
-        headers.insert(ORIGIN, HeaderValue::from_static("https://user:password@panel.example.test"));
+        headers.insert(
+            ORIGIN,
+            HeaderValue::from_static("https://panel.example.test"),
+        );
+        assert_eq!(
+            diagnostic_admin_origin(&headers),
+            "https://panel.example.test"
+        );
+        headers.insert(
+            ORIGIN,
+            HeaderValue::from_static("https://user:password@panel.example.test"),
+        );
         assert_eq!(diagnostic_admin_origin(&headers), "(invalid)");
-        headers.insert(ORIGIN, HeaderValue::from_static("https://panel.example.test/?token=secret"));
+        headers.insert(
+            ORIGIN,
+            HeaderValue::from_static("https://panel.example.test/?token=secret"),
+        );
         assert_eq!(diagnostic_admin_origin(&headers), "(invalid)");
-        headers.insert("x-forwarded-host", HeaderValue::from_static("other.example.test"));
-        assert_eq!(diagnostic_forwarded_header(&headers, "x-forwarded-host", false), "(untrusted)");
-        assert_eq!(diagnostic_forwarded_header(&headers, "x-forwarded-host", true), "other.example.test");
+        headers.insert(
+            "x-forwarded-host",
+            HeaderValue::from_static("other.example.test"),
+        );
+        assert_eq!(
+            diagnostic_forwarded_header(&headers, "x-forwarded-host", false),
+            "(untrusted)"
+        );
+        assert_eq!(
+            diagnostic_forwarded_header(&headers, "x-forwarded-host", true),
+            "other.example.test"
+        );
     }
 
     #[tokio::test]
@@ -281,9 +302,17 @@ mod tests {
                 .uri("/api/auth/session")
                 .header("host", "127.0.0.1:9090")
                 .header("cookie", format!("{}={secret}", auth::COOKIE_NAME));
-            if let Some(origin) = origin { request = request.header(ORIGIN, origin); }
-            if let Some(site) = fetch_site { request = request.header("sec-fetch-site", site); }
-            let response = router.clone().oneshot(request.body(Body::empty()).unwrap()).await.unwrap();
+            if let Some(origin) = origin {
+                request = request.header(ORIGIN, origin);
+            }
+            if let Some(site) = fetch_site {
+                request = request.header("sec-fetch-site", site);
+            }
+            let response = router
+                .clone()
+                .oneshot(request.body(Body::empty()).unwrap())
+                .await
+                .unwrap();
             assert_eq!(response.status(), StatusCode::FORBIDDEN);
         }
         // Origin on an ordinary same-origin GET may be absent, or may match.
@@ -292,8 +321,18 @@ mod tests {
                 .uri("/api/auth/session")
                 .header("host", "127.0.0.1:9090")
                 .header("cookie", format!("{}={secret}", auth::COOKIE_NAME));
-            if let Some(origin) = origin { request = request.header(ORIGIN, origin); }
-            assert_eq!(router.clone().oneshot(request.body(Body::empty()).unwrap()).await.unwrap().status(), StatusCode::OK);
+            if let Some(origin) = origin {
+                request = request.header(ORIGIN, origin);
+            }
+            assert_eq!(
+                router
+                    .clone()
+                    .oneshot(request.body(Body::empty()).unwrap())
+                    .await
+                    .unwrap()
+                    .status(),
+                StatusCode::OK
+            );
         }
         store.close().await;
     }
@@ -301,18 +340,29 @@ mod tests {
     #[tokio::test]
     async fn invalid_origin_on_document_is_visible_but_still_forbidden() {
         let (router, store, _dir, _secret, _) = fixture().await;
-        let response = router.oneshot(
-            Request::builder()
-                .uri("/overview")
-                .header("host", "127.0.0.1:9090")
-                .header("origin", "null")
-                .header("accept", "text/html,application/xhtml+xml")
-                .body(Body::empty())
-                .unwrap(),
-        ).await.unwrap();
+        let response = router
+            .oneshot(
+                Request::builder()
+                    .uri("/overview")
+                    .header("host", "127.0.0.1:9090")
+                    .header("origin", "null")
+                    .header("accept", "text/html,application/xhtml+xml")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
-        assert!(response.headers().get(http::header::CONTENT_TYPE).unwrap().to_str().unwrap().starts_with("text/html"));
-        let body = axum::body::to_bytes(response.into_body(), 4096).await.unwrap();
+        assert!(response
+            .headers()
+            .get(http::header::CONTENT_TYPE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("text/html"));
+        let body = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap();
         assert!(String::from_utf8_lossy(&body).contains("Could not open the panel"));
         store.close().await;
     }
@@ -382,13 +432,28 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         let body = json_body(response).await;
-        assert_eq!(body["transform_resources"]["memory_budget_bytes"], 128 * 1024 * 1024);
+        assert_eq!(
+            body["transform_resources"]["memory_budget_bytes"],
+            128 * 1024 * 1024
+        );
         assert_eq!(body["transform_resources"]["max_inflight"], 32);
-        assert_eq!(body["memory_accounting"]["transform_budget_bytes"], 128 * 1024 * 1024);
-        assert_eq!(body["memory_accounting"]["cache_hot_limit_bytes"], 256 * 1024 * 1024);
-        assert_eq!(body["cache"]["cold_limit_bytes"], 4_u64 * 1024 * 1024 * 1024);
+        assert_eq!(
+            body["memory_accounting"]["transform_budget_bytes"],
+            128 * 1024 * 1024
+        );
+        assert_eq!(
+            body["memory_accounting"]["cache_hot_limit_bytes"],
+            256 * 1024 * 1024
+        );
+        assert_eq!(
+            body["cache"]["cold_limit_bytes"],
+            4_u64 * 1024 * 1024 * 1024
+        );
         assert_eq!(body["cache"]["cold_limit_entries"], 50_000);
-        assert_eq!(body["memory_accounting"]["non_cache_rss_includes_transform"], true);
+        assert_eq!(
+            body["memory_accounting"]["non_cache_rss_includes_transform"],
+            true
+        );
         store.close().await;
     }
 
@@ -495,13 +560,19 @@ mod tests {
             .body(Body::empty())
             .unwrap();
         assert_eq!(
-            router.clone().oneshot(cleanup_status).await.unwrap().status(),
+            router
+                .clone()
+                .oneshot(cleanup_status)
+                .await
+                .unwrap()
+                .status(),
             StatusCode::NOT_FOUND
         );
         store.close().await;
     }
     #[tokio::test]
-    async fn selective_cache_invalidation_api_manages_bans_and_rejects_wide_rules_without_confirmation() {
+    async fn selective_cache_invalidation_api_manages_bans_and_rejects_wide_rules_without_confirmation(
+    ) {
         let (router, store, _dir, secret, csrf) = fixture().await;
         let cookie = format!("{}={secret}", auth::COOKIE_NAME);
         let mutate = |path: &str, method: &str, body: Body| {
@@ -567,15 +638,14 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(remove.status(), StatusCode::OK);
-        assert!(json_body(remove).await["bans"].as_array().unwrap().is_empty());
+        assert!(json_body(remove).await["bans"]
+            .as_array()
+            .unwrap()
+            .is_empty());
 
         let missing = router
             .clone()
-            .oneshot(mutate(
-                "/api/cache/bans/999999",
-                "DELETE",
-                Body::empty(),
-            ))
+            .oneshot(mutate("/api/cache/bans/999999", "DELETE", Body::empty()))
             .await
             .unwrap();
         assert_eq!(missing.status(), StatusCode::NOT_FOUND);
@@ -635,7 +705,10 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         let updated = json_body(response).await;
         assert_eq!(updated["revision"], 2);
-        assert_eq!(updated["config"]["http2"]["max_connection_lifetime_seconds"], 7_200);
+        assert_eq!(
+            updated["config"]["http2"]["max_connection_lifetime_seconds"],
+            7_200
+        );
 
         let stale = router
             .clone()
@@ -715,7 +788,10 @@ mod tests {
         let updated = json_body(response).await;
         assert_eq!(updated["revision"], 1);
         assert_eq!(updated["config"]["error_log"]["enabled"], true);
-        assert_eq!(updated["config"]["error_log"]["path"], "/tmp/rustproxy-error.log");
+        assert_eq!(
+            updated["config"]["error_log"]["path"],
+            "/tmp/rustproxy-error.log"
+        );
 
         let configuration = router
             .clone()
@@ -729,7 +805,10 @@ mod tests {
             .unwrap();
         let persisted = json_body(configuration).await;
         assert_eq!(persisted["config"]["error_log"]["enabled"], true);
-        assert_eq!(persisted["config"]["error_log"]["path"], "/tmp/rustproxy-error.log");
+        assert_eq!(
+            persisted["config"]["error_log"]["path"],
+            "/tmp/rustproxy-error.log"
+        );
         drop(router);
         store.close().await;
         let reopened = Store::open(&dir.path().join("db"), &Config::default())
@@ -1078,7 +1157,10 @@ mod tests {
                     .header("x-rustproxy-request", "1")
                     .header("x-csrf-token", &csrf)
                     .header("content-type", "application/json")
-                    .body(Body::from(json!({"key_id":"x","token":token,"certificate_ids":["shared-cert"]}).to_string()))
+                    .body(Body::from(
+                        json!({"key_id":"x","token":token,"certificate_ids":["shared-cert"]})
+                            .to_string(),
+                    ))
                     .unwrap(),
             )
             .await
@@ -1117,8 +1199,17 @@ mod tests {
             assert_eq!(rotated["configured"], true);
             assert_eq!(rotated["credential"]["key_id"], key_id);
             assert_eq!(rotated["credential"]["comment"], comment);
-            assert_eq!(rotated["credential"]["allow_deploy"], key_id == "deploy-hook");
-            assert_eq!(rotated["credential"]["certificate_ids"].as_array().unwrap().len(), 1);
+            assert_eq!(
+                rotated["credential"]["allow_deploy"],
+                key_id == "deploy-hook"
+            );
+            assert_eq!(
+                rotated["credential"]["certificate_ids"]
+                    .as_array()
+                    .unwrap()
+                    .len(),
+                1
+            );
             assert_eq!(rotated["token"], value);
         }
 
@@ -1149,7 +1240,11 @@ mod tests {
         // Certificate API credentials cannot trigger an all-certificate reload.
         let response = router
             .clone()
-            .oneshot(external("/api/certificates/reload", "certbot-main", token.clone()))
+            .oneshot(external(
+                "/api/certificates/reload",
+                "certbot-main",
+                token.clone(),
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
@@ -1157,7 +1252,11 @@ mod tests {
         // fixture intentionally has no such configured certificate, so it is 404.
         let response = router
             .clone()
-            .oneshot(external("/api/certificates/shared-cert/reload", "certbot-main", token.clone()))
+            .oneshot(external(
+                "/api/certificates/shared-cert/reload",
+                "certbot-main",
+                token.clone(),
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
@@ -1179,13 +1278,21 @@ mod tests {
         // A different ID is rejected by the credential grant before the handler.
         let response = router
             .clone()
-            .oneshot(external("/api/certificates/deploy-cert/reload", "certbot-main", token.clone()))
+            .oneshot(external(
+                "/api/certificates/deploy-cert/reload",
+                "certbot-main",
+                token.clone(),
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
         let response = router
             .clone()
-            .oneshot(external("/api/certificates/deploy-cert/reload", "deploy-hook", token_two.clone()))
+            .oneshot(external(
+                "/api/certificates/deploy-cert/reload",
+                "deploy-hook",
+                token_two.clone(),
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
@@ -1198,7 +1305,8 @@ mod tests {
                     .header("x-rustproxy-certificate-key", "deploy-hook")
                     .header("content-type", "application/json")
                     .body(Body::from(
-                        json!({"certificate_id":"shared-cert","cert_pem":"bad","key_pem":"bad"}).to_string(),
+                        json!({"certificate_id":"shared-cert","cert_pem":"bad","key_pem":"bad"})
+                            .to_string(),
                     ))
                     .unwrap(),
             )
@@ -1250,13 +1358,21 @@ mod tests {
         assert_eq!(revoked.status(), StatusCode::OK);
         let response = router
             .clone()
-            .oneshot(external("/api/certificates/shared-cert/reload", "certbot-main", token.clone()))
+            .oneshot(external(
+                "/api/certificates/shared-cert/reload",
+                "certbot-main",
+                token.clone(),
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         let response = router
             .clone()
-            .oneshot(external("/api/certificates/deploy-cert/reload", "deploy-hook", token_two.clone()))
+            .oneshot(external(
+                "/api/certificates/deploy-cert/reload",
+                "deploy-hook",
+                token_two.clone(),
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
@@ -1277,7 +1393,11 @@ mod tests {
             .unwrap();
         assert_eq!(revoked_all.status(), StatusCode::OK);
         let response = router
-            .oneshot(external("/api/certificates/deploy-cert/reload", "deploy-hook", token_two))
+            .oneshot(external(
+                "/api/certificates/deploy-cert/reload",
+                "deploy-hook",
+                token_two,
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
@@ -1322,36 +1442,59 @@ mod tests {
         assert_eq!(created["token"], existing_token);
         let before_hash: String = sqlx::query_scalar(
             "SELECT token_hash FROM certificate_api_credentials WHERE key_id = 'certbot-prod'",
-        ).fetch_one(&store.pool).await.unwrap();
+        )
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
         assert_eq!(before_hash, auth::secret_hash(&existing_token));
 
-        let detail = router.clone().oneshot(admin(
-            Method::GET, "/api/certificate-api/certbot-prod", json!({}),
-        )).await.unwrap();
+        let detail = router
+            .clone()
+            .oneshot(admin(
+                Method::GET,
+                "/api/certificate-api/certbot-prod",
+                json!({}),
+            ))
+            .await
+            .unwrap();
         assert_eq!(detail.status(), StatusCode::OK);
         let detail = json_body(detail).await;
         assert_eq!(detail["credential"]["comment"], "first comment");
-        assert_eq!(detail["credential"]["certificate_ids"], json!(["first-cert"]));
+        assert_eq!(
+            detail["credential"]["certificate_ids"],
+            json!(["first-cert"])
+        );
         assert!(detail.get("token").is_none());
         assert!(detail["credential"].get("token").is_none());
         assert!(detail["credential"].get("token_hash").is_none());
         let created_at = detail["credential"]["created_at"].clone();
 
         // A bearer-only automation client cannot read or modify management records.
-        let denied = router.clone().oneshot(
-            request("/api/certificate-api/certbot-prod")
-                .header("authorization", format!("Bearer {existing_token}"))
-                .header("x-rustproxy-certificate-key", "certbot-prod")
-                .body(Body::empty()).unwrap(),
-        ).await.unwrap();
+        let denied = router
+            .clone()
+            .oneshot(
+                request("/api/certificate-api/certbot-prod")
+                    .header("authorization", format!("Bearer {existing_token}"))
+                    .header("x-rustproxy-certificate-key", "certbot-prod")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
-        let no_csrf = router.clone().oneshot(
-            request("/api/certificate-api/certbot-prod/regenerate")
-                .method("POST").header("cookie", &cookie)
-                .header("origin", "http://127.0.0.1:9090")
-                .header("x-rustproxy-request", "1")
-                .body(Body::empty()).unwrap(),
-        ).await.unwrap();
+        let no_csrf = router
+            .clone()
+            .oneshot(
+                request("/api/certificate-api/certbot-prod/regenerate")
+                    .method("POST")
+                    .header("cookie", &cookie)
+                    .header("origin", "http://127.0.0.1:9090")
+                    .header("x-rustproxy-request", "1")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(no_csrf.status(), StatusCode::FORBIDDEN);
 
         let bad_edit = router.clone().oneshot(admin(
@@ -1359,10 +1502,15 @@ mod tests {
             json!({"comment":"changed", "certificate_ids":["other-cert"], "allow_deploy":true, "token":"should-not-be-accepted"}),
         )).await.unwrap();
         assert!(bad_edit.status().is_client_error());
-        let wildcard = router.clone().oneshot(admin(
-            Method::PATCH, "/api/certificate-api/certbot-prod",
-            json!({"comment":"changed", "certificate_ids":["*"], "allow_deploy":true}),
-        )).await.unwrap();
+        let wildcard = router
+            .clone()
+            .oneshot(admin(
+                Method::PATCH,
+                "/api/certificate-api/certbot-prod",
+                json!({"comment":"changed", "certificate_ids":["*"], "allow_deploy":true}),
+            ))
+            .await
+            .unwrap();
         assert_eq!(wildcard.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
         // An edit changes only metadata and grants, not the current bearer secret.
@@ -1379,20 +1527,39 @@ mod tests {
         assert!(edited.get("token").is_none());
         let hash_after_edit: String = sqlx::query_scalar(
             "SELECT token_hash FROM certificate_api_credentials WHERE key_id = 'certbot-prod'",
-        ).fetch_one(&store.pool).await.unwrap();
+        )
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
         assert_eq!(hash_after_edit, before_hash);
-        let allowed = router.clone().oneshot(external(
-            "/api/certificates/new-cert/reload", &existing_token,
-        )).await.unwrap();
+        let allowed = router
+            .clone()
+            .oneshot(external(
+                "/api/certificates/new-cert/reload",
+                &existing_token,
+            ))
+            .await
+            .unwrap();
         assert_eq!(allowed.status(), StatusCode::NOT_FOUND);
-        let old_id = router.clone().oneshot(external(
-            "/api/certificates/first-cert/reload", &existing_token,
-        )).await.unwrap();
+        let old_id = router
+            .clone()
+            .oneshot(external(
+                "/api/certificates/first-cert/reload",
+                &existing_token,
+            ))
+            .await
+            .unwrap();
         assert_eq!(old_id.status(), StatusCode::FORBIDDEN);
 
-        let regenerated = router.clone().oneshot(admin(
-            Method::POST, "/api/certificate-api/certbot-prod/regenerate", json!({}),
-        )).await.unwrap();
+        let regenerated = router
+            .clone()
+            .oneshot(admin(
+                Method::POST,
+                "/api/certificate-api/certbot-prod/regenerate",
+                json!({}),
+            ))
+            .await
+            .unwrap();
         assert_eq!(regenerated.status(), StatusCode::OK);
         let regenerated = json_body(regenerated).await;
         let new_token = regenerated["token"].as_str().unwrap().to_owned();
@@ -1400,37 +1567,75 @@ mod tests {
         assert_ne!(new_token, existing_token);
         assert_eq!(regenerated["credential"]["comment"], "updated owner");
         assert_eq!(regenerated["credential"]["allow_deploy"], true);
-        assert_eq!(regenerated["credential"]["certificate_ids"], json!(["new-cert"]));
+        assert_eq!(
+            regenerated["credential"]["certificate_ids"],
+            json!(["new-cert"])
+        );
         assert!(regenerated["credential"]["last_used_at"].is_null());
         let raw: String = sqlx::query_scalar(
             "SELECT token_hash FROM certificate_api_credentials WHERE key_id = 'certbot-prod'",
-        ).fetch_one(&store.pool).await.unwrap();
+        )
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
         assert_eq!(raw, auth::secret_hash(&new_token));
         assert_ne!(raw, new_token);
         assert_ne!(raw, before_hash);
-        assert_eq!(router.clone().oneshot(external(
-            "/api/certificates/new-cert/reload", &existing_token,
-        )).await.unwrap().status(), StatusCode::UNAUTHORIZED);
-        assert_eq!(router.clone().oneshot(external(
-            "/api/certificates/new-cert/reload", &new_token,
-        )).await.unwrap().status(), StatusCode::NOT_FOUND);
+        assert_eq!(
+            router
+                .clone()
+                .oneshot(external(
+                    "/api/certificates/new-cert/reload",
+                    &existing_token,
+                ))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            router
+                .clone()
+                .oneshot(external("/api/certificates/new-cert/reload", &new_token,))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::NOT_FOUND
+        );
 
-        let after = router.clone().oneshot(admin(
-            Method::GET, "/api/certificate-api/certbot-prod", json!({}),
-        )).await.unwrap();
+        let after = router
+            .clone()
+            .oneshot(admin(
+                Method::GET,
+                "/api/certificate-api/certbot-prod",
+                json!({}),
+            ))
+            .await
+            .unwrap();
         let after = json_body(after).await;
         assert!(after.get("token").is_none());
         assert!(after["credential"].get("token").is_none());
         assert!(after["credential"].get("token_hash").is_none());
-        let missing = router.clone().oneshot(admin(
-            Method::POST, "/api/certificate-api/missing-key/regenerate", json!({}),
-        )).await.unwrap();
+        let missing = router
+            .clone()
+            .oneshot(admin(
+                Method::POST,
+                "/api/certificate-api/missing-key/regenerate",
+                json!({}),
+            ))
+            .await
+            .unwrap();
         assert_eq!(missing.status(), StatusCode::NOT_FOUND);
         let audit: Vec<String> = sqlx::query_scalar(
             "SELECT action FROM admin_audit WHERE action LIKE 'certificate_api.%' ORDER BY id",
-        ).fetch_all(&store.pool).await.unwrap();
+        )
+        .fetch_all(&store.pool)
+        .await
+        .unwrap();
         assert!(audit.iter().any(|entry| entry == "certificate_api.edit"));
-        assert!(audit.iter().any(|entry| entry == "certificate_api.regenerate"));
+        assert!(audit
+            .iter()
+            .any(|entry| entry == "certificate_api.regenerate"));
         store.close().await;
     }
 
@@ -1451,11 +1656,17 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         let initial = json_body(response).await;
-        assert_eq!(initial["live_log_columns"].as_array().unwrap().len(), LIVE_LOG_COLUMNS.len());
-        assert_eq!(initial["refresh"], json!({
-            "live_enabled":true, "overview_seconds":2, "traffic_seconds":5,
-            "cache_seconds":5, "system_info_seconds":60
-        }));
+        assert_eq!(
+            initial["live_log_columns"].as_array().unwrap().len(),
+            LIVE_LOG_COLUMNS.len()
+        );
+        assert_eq!(
+            initial["refresh"],
+            json!({
+                "live_enabled":true, "overview_seconds":2, "traffic_seconds":5,
+                "cache_seconds":5, "system_info_seconds":60
+            })
+        );
         assert_eq!(initial["theme"], "dark");
         assert_eq!(initial["language"], "auto");
         assert_eq!(initial["ui_scale"], 100);
@@ -1497,7 +1708,10 @@ mod tests {
         assert_eq!(legacy["time_format"], "24h");
         assert_eq!(legacy["chart_style"], "default");
         assert_eq!(legacy["button_style"], "normal");
-        assert_eq!(legacy["file_log_columns"], json!(default_file_log_columns()));
+        assert_eq!(
+            legacy["file_log_columns"],
+            json!(default_file_log_columns())
+        );
         assert_eq!(
             legacy["backend_table_columns"].as_array().unwrap().len(),
             BACKEND_TABLE_COLUMNS.len()
@@ -1546,18 +1760,51 @@ mod tests {
                 .unwrap();
         assert_eq!(saved, selected);
         // Preferences must also survive a subsequent authenticated read.
-        let persisted = router.clone().oneshot(request("/api/preferences")
-            .header("cookie", &cookie).body(Body::empty()).unwrap()).await.unwrap();
-        assert_eq!(json_body(persisted).await, selected);
+        let persisted = router
+            .clone()
+            .oneshot(
+                request("/api/preferences")
+                    .header("cookie", &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let mut upgraded = selected.clone();
+        for id in [
+            "stream_overview",
+            "stream_traffic",
+            "stream_sessions",
+            "stream_backend_health",
+        ] {
+            upgraded["dashboard_widgets"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!(id));
+            upgraded["dashboard_hidden_widgets"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!(id));
+        }
+        assert_eq!(json_body(persisted).await, upgraded);
         // Wrong allowlist value is rejected even if the rest is valid.
         let mut invalid = selected.clone();
         invalid["refresh"]["traffic_seconds"] = json!(4);
-        let rejected = router.clone().oneshot(request("/api/preferences")
-            .method("PUT").header("cookie", &cookie)
-            .header("origin", "http://127.0.0.1:9090")
-            .header("x-rustproxy-request", "1").header("x-csrf-token", &csrf)
-            .header("content-type", "application/json")
-            .body(Body::from(invalid.to_string())).unwrap()).await.unwrap();
+        let rejected = router
+            .clone()
+            .oneshot(
+                request("/api/preferences")
+                    .method("PUT")
+                    .header("cookie", &cookie)
+                    .header("origin", "http://127.0.0.1:9090")
+                    .header("x-rustproxy-request", "1")
+                    .header("x-csrf-token", &csrf)
+                    .header("content-type", "application/json")
+                    .body(Body::from(invalid.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(rejected.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
         let response = router
@@ -1630,7 +1877,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
-
 
         let response = router
             .oneshot(
@@ -1736,7 +1982,11 @@ mod tests {
                 .unwrap()
         };
 
-        let response = router.clone().oneshot(deploy(first_body.clone())).await.unwrap();
+        let response = router
+            .clone()
+            .oneshot(deploy(first_body.clone()))
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         let created = json_body(response).await;
         assert_eq!(created["operation"], "created");
@@ -1755,8 +2005,14 @@ mod tests {
         assert_eq!(unchanged["created"], false);
         assert_eq!(unchanged["changed"], false);
         assert_eq!(unchanged["revision"].as_u64(), Some(first_revision));
-        assert_eq!(unchanged["cert_file"].as_str(), Some(first_cert_file.as_str()));
-        assert_eq!(unchanged["key_file"].as_str(), Some(first_key_file.as_str()));
+        assert_eq!(
+            unchanged["cert_file"].as_str(),
+            Some(first_cert_file.as_str())
+        );
+        assert_eq!(
+            unchanged["key_file"].as_str(),
+            Some(first_key_file.as_str())
+        );
 
         let second = rcgen::generate_simple_self_signed(vec!["app.example.test".into()]).unwrap();
         let second_body = json!({
@@ -1772,7 +2028,10 @@ mod tests {
         assert_eq!(updated["created"], false);
         assert_eq!(updated["changed"], true);
         assert!(updated["revision"].as_u64().unwrap() > first_revision);
-        assert_ne!(updated["cert_file"].as_str(), Some(first_cert_file.as_str()));
+        assert_ne!(
+            updated["cert_file"].as_str(),
+            Some(first_cert_file.as_str())
+        );
         assert_ne!(updated["key_file"].as_str(), Some(first_key_file.as_str()));
         assert!(!dir.path().join("certs").join(&first_cert_file).exists());
         assert!(!dir.path().join("certs").join(&first_key_file).exists());
@@ -1904,10 +2163,6 @@ mod tests {
         store.close().await;
     }
 
-
-
-
-
     #[tokio::test]
     async fn docs_require_the_same_session_and_do_not_redirect_schema_fetches() {
         let (router, store, _dir, secret, _) = fixture().await;
@@ -1974,11 +2229,21 @@ mod tests {
             .unwrap();
         let docs = json_body(response).await;
         let documents = docs["documents"].as_array().expect("documentation bundle");
-        assert!(documents.iter().any(|document| document["path"] == "docs/README.md"));
-        assert!(documents.iter().any(|document| document["path"] == "docs/WEB_SERVER.md"));
-        assert!(documents.iter().any(|document| document["path"] == "docs/PHP_FPM.md"));
-        assert!(documents.iter().any(|document| document["path"] == "docs/SECURITY_AUDIT_0.31.0.md"));
-        assert!(documents.iter().any(|document| document["path"] == "docs/TEST_REPORT.md"));
+        assert!(documents
+            .iter()
+            .any(|document| document["path"] == "docs/README.md"));
+        assert!(documents
+            .iter()
+            .any(|document| document["path"] == "docs/WEB_SERVER.md"));
+        assert!(documents
+            .iter()
+            .any(|document| document["path"] == "docs/PHP_FPM.md"));
+        assert!(documents
+            .iter()
+            .any(|document| document["path"] == "docs/SECURITY_AUDIT_0.31.0.md"));
+        assert!(documents
+            .iter()
+            .any(|document| document["path"] == "docs/TEST_REPORT.md"));
         store.close().await;
     }
     #[tokio::test]
@@ -2155,276 +2420,322 @@ mod tests {
         assert_eq!(audit[0].detail, "source_revision=1 revision=3");
         let detail = store.configuration_revision(3).await.unwrap().unwrap();
         assert_eq!(detail.config.server_header.value, "first");
-        assert_eq!(detail.previous_config.unwrap().server_header.value, "second");
+        assert_eq!(
+            detail.previous_config.unwrap().server_header.value,
+            "second"
+        );
         store.close().await;
     }
 
-#[test]
-fn stored_log_inventory_keeps_existing_files_visible_when_writer_is_disabled() {
-    use std::io::Write;
+    #[test]
+    fn stored_log_inventory_keeps_existing_files_visible_when_writer_is_disabled() {
+        use std::io::Write;
 
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("access.jsonl");
-    let mut file = std::fs::File::create(&path).unwrap();
-    writeln!(file, r#"{{"event":"request","status":200}}"#).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("access.jsonl");
+        let mut file = std::fs::File::create(&path).unwrap();
+        writeln!(file, r#"{{"event":"request","status":200}}"#).unwrap();
 
-    let mut config = Config::default();
-    config.logging.file.enabled = false;
-    config.logging.file.per_vhost = false;
-    config.logging.file.path = path.to_string_lossy().into_owned();
-    let sources = configured_file_log_sources(&config);
-    let access = sources.iter().find(|source| source.id == "access").unwrap();
-    assert!(!access.enabled);
-    assert!(access.exists);
-    assert!(access.size > 0);
-    assert_eq!(access.path, path);
-}
-
-#[test]
-fn stored_log_tail_enforces_line_budget() {
-    use std::io::Write;
-
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("access.jsonl");
-    let mut file = std::fs::File::create(&path).unwrap();
-    for id in 0..10 {
-        writeln!(file, r#"{{"time_ms":{id},"event":"request"}}"#).unwrap();
+        let mut config = Config::default();
+        config.logging.file.enabled = false;
+        config.logging.file.per_vhost = false;
+        config.logging.file.path = path.to_string_lossy().into_owned();
+        let sources = configured_file_log_sources(&config);
+        let access = sources.iter().find(|source| source.id == "access").unwrap();
+        assert!(!access.enabled);
+        assert!(access.exists);
+        assert!(access.size > 0);
+        assert_eq!(access.path, path);
     }
-    drop(file);
 
-    let source = source_from_path(
-        "access".into(),
-        "Access log".into(),
-        "access".into(),
-        "access",
-        path,
-        false,
-        "JSONL",
-    );
-    let (lines, _bytes, truncated) = read_tail(&source, 1024 * 1024, 3).unwrap();
-    assert_eq!(lines.len(), 3);
-    assert!(lines[0].contains(r#""time_ms":9"#));
-    assert!(lines[2].contains(r#""time_ms":7"#));
-    assert!(truncated);
-}
+    #[test]
+    fn stored_log_tail_enforces_line_budget() {
+        use std::io::Write;
 
-#[test]
-fn stored_log_query_rejects_oversized_source_identifier() {
-    let query = FileLogQuery {
-        source: Some("x".repeat(193)),
-        ..FileLogQuery::default()
-    };
-    assert!(validate_file_log_query(&query).is_err());
-}
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("access.jsonl");
+        let mut file = std::fs::File::create(&path).unwrap();
+        for id in 0..10 {
+            writeln!(file, r#"{{"time_ms":{id},"event":"request"}}"#).unwrap();
+        }
+        drop(file);
 
-#[test]
-fn stored_log_normalizes_mapped_client_ip_and_searches_diagnostics() {
-    let dir = tempfile::tempdir().unwrap();
-    let source = source_from_path(
-        "vhost:app".into(),
-        "app.jsonl".into(),
-        "vhost:app".into(),
-        "access",
-        dir.path().join("app.jsonl"),
-        true,
-        "JSONL",
-    );
-    let mut format = crate::logging::JsonFormat::default();
-    format.fields.remove("client_ip");
-    format
-        .fields
-        .insert("remote_addr".into(), "client_ip".into());
-    let record = normalized_record(
-        &source,
-        r#"{"event":"protocol_error","remote_addr":"192.0.2.10","reason":"tls_handshake_error","error":"HTTP parser error","sni":"app.example.test","matched_by":"sni","vhost":"app"}"#,
-        &format,
-    );
-    assert_eq!(record["client_ip"], "192.0.2.10");
-    assert_eq!(record["sni"], "app.example.test");
+        let source = source_from_path(
+            "access".into(),
+            "Access log".into(),
+            "access".into(),
+            "access",
+            path,
+            false,
+            "JSONL",
+        );
+        let (lines, _bytes, truncated) = read_tail(&source, 1024 * 1024, 3).unwrap();
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].contains(r#""time_ms":9"#));
+        assert!(lines[2].contains(r#""time_ms":7"#));
+        assert!(truncated);
+    }
 
-    let query = FileLogQuery::default();
-    assert!(record_matches(
-        &record,
-        &query,
-        &parse_file_log_search("error").unwrap()
-    ));
-    assert!(record_matches(
-        &record,
-        &query,
-        &parse_file_log_search(r#"error:"HTTP parser""#).unwrap()
-    ));
-    assert!(record_matches(
-        &record,
-        &query,
-        &parse_file_log_search("sni:app.example.test AND !country:Poland").unwrap()
-    ));
-    assert!(!record_matches(
-        &record,
-        &query,
-        &parse_file_log_search("sni:missing").unwrap()
-    ));
-}
+    #[test]
+    fn stored_log_query_rejects_oversized_source_identifier() {
+        let query = FileLogQuery {
+            source: Some("x".repeat(193)),
+            ..FileLogQuery::default()
+        };
+        assert!(validate_file_log_query(&query).is_err());
+    }
 
-#[test]
-fn stored_log_search_supports_field_aliases_negation_and_numeric_filters() {
-    let record = json!({
-        "method":"GET",
-        "country":"Germany",
-        "status":503,
-        "path":"/api/users"
-    });
-    assert!(record_matches_search(
-        &record,
-        &parse_file_log_search("req: GET AND !country: Poland AND status:>=500").unwrap()
-    ));
-    assert!(record_matches_search(
-        &record,
-        &parse_file_log_search("status:5xx path:/api/*").unwrap()
-    ));
-    assert!(!record_matches_search(
-        &record,
-        &parse_file_log_search("country:Poland").unwrap()
-    ));
-}
+    #[test]
+    fn stored_log_normalizes_mapped_client_ip_and_searches_diagnostics() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = source_from_path(
+            "vhost:app".into(),
+            "app.jsonl".into(),
+            "vhost:app".into(),
+            "access",
+            dir.path().join("app.jsonl"),
+            true,
+            "JSONL",
+        );
+        let mut format = crate::logging::JsonFormat::default();
+        format.fields.remove("client_ip");
+        format
+            .fields
+            .insert("remote_addr".into(), "client_ip".into());
+        let record = normalized_record(
+            &source,
+            r#"{"event":"protocol_error","remote_addr":"192.0.2.10","reason":"tls_handshake_error","error":"HTTP parser error","sni":"app.example.test","matched_by":"sni","vhost":"app"}"#,
+            &format,
+        );
+        assert_eq!(record["client_ip"], "192.0.2.10");
+        assert_eq!(record["sni"], "app.example.test");
 
-#[test]
-fn stored_log_raw_error_parser_extracts_basic_fields() {
-    let record = parse_raw_error_record(
+        let query = FileLogQuery::default();
+        assert!(record_matches(
+            &record,
+            &query,
+            &parse_file_log_search("error").unwrap()
+        ));
+        assert!(record_matches(
+            &record,
+            &query,
+            &parse_file_log_search(r#"error:"HTTP parser""#).unwrap()
+        ));
+        assert!(record_matches(
+            &record,
+            &query,
+            &parse_file_log_search("sni:app.example.test AND !country:Poland").unwrap()
+        ));
+        assert!(!record_matches(
+            &record,
+            &query,
+            &parse_file_log_search("sni:missing").unwrap()
+        ));
+    }
+
+    #[test]
+    fn stored_log_search_supports_field_aliases_negation_and_numeric_filters() {
+        let record = json!({
+            "method":"GET",
+            "country":"Germany",
+            "status":503,
+            "path":"/api/users"
+        });
+        assert!(record_matches_search(
+            &record,
+            &parse_file_log_search("req: GET AND !country: Poland AND status:>=500").unwrap()
+        ));
+        assert!(record_matches_search(
+            &record,
+            &parse_file_log_search("status:5xx path:/api/*").unwrap()
+        ));
+        assert!(!record_matches_search(
+            &record,
+            &parse_file_log_search("country:Poland").unwrap()
+        ));
+    }
+
+    #[test]
+    fn stored_log_raw_error_parser_extracts_basic_fields() {
+        let record = parse_raw_error_record(
             "2026-10-05T19:00:00.000Z ERROR rust_proxy::http upstream failed client_ip=192.0.2.10 status=502 error=connection reset",
         );
-    assert_eq!(record["timestamp"], "2026-10-05T19:00:00.000Z");
-    assert_eq!(record["level"], "ERROR");
-    assert_eq!(record["target"], "rust_proxy::http");
-    assert_eq!(record["message"], "upstream failed");
-    assert_eq!(record["client_ip"], "192.0.2.10");
-    assert_eq!(record["status"], "502");
-    assert_eq!(record["error"], "connection reset");
-}
+        assert_eq!(record["timestamp"], "2026-10-05T19:00:00.000Z");
+        assert_eq!(record["level"], "ERROR");
+        assert_eq!(record["target"], "rust_proxy::http");
+        assert_eq!(record["message"], "upstream failed");
+        assert_eq!(record["client_ip"], "192.0.2.10");
+        assert_eq!(record["status"], "502");
+        assert_eq!(record["error"], "connection reset");
+    }
 
-#[cfg(unix)]
-#[test]
-fn stored_log_reader_refuses_symlink_targets() {
-    use std::os::unix::fs::symlink;
+    #[cfg(unix)]
+    #[test]
+    fn stored_log_reader_refuses_symlink_targets() {
+        use std::os::unix::fs::symlink;
 
-    let dir = tempfile::tempdir().unwrap();
-    let real = dir.path().join("real.jsonl");
-    let link = dir.path().join("link.jsonl");
-    std::fs::write(&real, b"{}\n").unwrap();
-    symlink(&real, &link).unwrap();
-    assert!(open_file_log(&link).is_err());
-}
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real.jsonl");
+        let link = dir.path().join("link.jsonl");
+        std::fs::write(&real, b"{}\n").unwrap();
+        symlink(&real, &link).unwrap();
+        assert!(open_file_log(&link).is_err());
+    }
 
-#[test]
-fn stored_log_tail_reads_rotated_gzip_and_inventory_discovers_it() {
-    use std::io::Write;
+    #[test]
+    fn stored_log_tail_reads_rotated_gzip_and_inventory_discovers_it() {
+        use std::io::Write;
 
-    let dir = tempfile::tempdir().unwrap();
-    let active = dir.path().join("access.jsonl");
-    std::fs::write(&active, b"{\"event\":\"request\",\"time_ms\":3}\n").unwrap();
-    let rotated = dir.path().join("access.jsonl.1.gz");
-    let file = std::fs::File::create(&rotated).unwrap();
-    let mut encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
-    writeln!(encoder, r#"{{"event":"request","time_ms":1}}"#).unwrap();
-    writeln!(encoder, r#"{{"event":"request","time_ms":2}}"#).unwrap();
-    encoder.finish().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let active = dir.path().join("access.jsonl");
+        std::fs::write(&active, b"{\"event\":\"request\",\"time_ms\":3}\n").unwrap();
+        let rotated = dir.path().join("access.jsonl.1.gz");
+        let file = std::fs::File::create(&rotated).unwrap();
+        let mut encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
+        writeln!(encoder, r#"{{"event":"request","time_ms":1}}"#).unwrap();
+        writeln!(encoder, r#"{{"event":"request","time_ms":2}}"#).unwrap();
+        encoder.finish().unwrap();
 
-    let source = source_from_path(
-        "access:gz:access.jsonl.1.gz".into(),
-        "Access log · access.jsonl.1.gz".into(),
-        "access".into(),
-        "access",
-        rotated.clone(),
-        true,
-        "JSONL",
-    );
-    assert!(source.compressed);
-    let (lines, bytes, truncated) = read_tail(&source, FILE_LOG_SCAN_BYTES_TOTAL, 10).unwrap();
-    assert_eq!(bytes, std::fs::metadata(&rotated).unwrap().len());
-    assert!(!truncated);
-    assert_eq!(lines.len(), 2);
-    assert!(lines[0].contains(r#""time_ms":2"#));
+        let source = source_from_path(
+            "access:gz:access.jsonl.1.gz".into(),
+            "Access log · access.jsonl.1.gz".into(),
+            "access".into(),
+            "access",
+            rotated.clone(),
+            true,
+            "JSONL",
+        );
+        assert!(source.compressed);
+        let (lines, bytes, truncated) = read_tail(&source, FILE_LOG_SCAN_BYTES_TOTAL, 10).unwrap();
+        assert_eq!(bytes, std::fs::metadata(&rotated).unwrap().len());
+        assert!(!truncated);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].contains(r#""time_ms":2"#));
 
-    let mut config = Config::default();
-    config.logging.file.per_vhost = false;
-    config.logging.file.path = active.to_string_lossy().into_owned();
-    let sources = configured_file_log_sources(&config);
-    assert!(sources.iter().any(|item| item.path == rotated && item.compressed));
-}
+        let mut config = Config::default();
+        config.logging.file.per_vhost = false;
+        config.logging.file.path = active.to_string_lossy().into_owned();
+        let sources = configured_file_log_sources(&config);
+        assert!(sources
+            .iter()
+            .any(|item| item.path == rotated && item.compressed));
+    }
 
-#[test]
-fn stored_log_per_vhost_inventory_groups_active_and_rotated_files() {
-    use std::io::Write;
+    #[test]
+    fn stored_log_per_vhost_inventory_groups_active_and_rotated_files() {
+        use std::io::Write;
 
-    let dir = tempfile::tempdir().unwrap();
-    let active = dir.path().join("app.jsonl");
-    std::fs::write(&active, b"{\"event\":\"request\"}\n").unwrap();
-    let rotated = dir.path().join("app.jsonl.1.gz");
-    let file = std::fs::File::create(&rotated).unwrap();
-    let mut encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
-    writeln!(encoder, r#"{{"event":"request"}}"#).unwrap();
-    encoder.finish().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let active = dir.path().join("app.jsonl");
+        std::fs::write(&active, b"{\"event\":\"request\"}\n").unwrap();
+        let rotated = dir.path().join("app.jsonl.1.gz");
+        let file = std::fs::File::create(&rotated).unwrap();
+        let mut encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
+        writeln!(encoder, r#"{{"event":"request"}}"#).unwrap();
+        encoder.finish().unwrap();
 
-    let mut config = Config::default();
-    config.logging.file.per_vhost = true;
-    config.logging.file.directory = dir.path().to_string_lossy().into_owned();
-    let sources = configured_file_log_sources(&config);
-    let app = sources.iter().filter(|source| source.group_id == "vhost:app").collect::<Vec<_>>();
-    assert_eq!(app.len(), 2);
-    assert!(app.iter().any(|source| source.id == "vhost:app"));
-    assert!(app.iter().any(|source| source.compressed));
-}
+        let mut config = Config::default();
+        config.logging.file.per_vhost = true;
+        config.logging.file.directory = dir.path().to_string_lossy().into_owned();
+        let sources = configured_file_log_sources(&config);
+        let app = sources
+            .iter()
+            .filter(|source| source.group_id == "vhost:app")
+            .collect::<Vec<_>>();
+        assert_eq!(app.len(), 2);
+        assert!(app.iter().any(|source| source.id == "vhost:app"));
+        assert!(app.iter().any(|source| source.compressed));
+    }
 
-#[test]
-fn stored_log_aggregate_values_support_scalars_and_bounded_arrays() {
-    let value = json!(["BadBot/1", "BadBot/1", 503, true, {"ignored":"object"}]);
-    let mut values = Vec::new();
-    file_log_aggregate_values(&value, &mut values);
-    assert_eq!(values, vec!["BadBot/1".to_string(), "BadBot/1".to_string(), "503".to_string(), "true".to_string()]);
-}
+    #[test]
+    fn stored_log_aggregate_values_support_scalars_and_bounded_arrays() {
+        let value = json!(["BadBot/1", "BadBot/1", 503, true, {"ignored":"object"}]);
+        let mut values = Vec::new();
+        file_log_aggregate_values(&value, &mut values);
+        assert_eq!(
+            values,
+            vec![
+                "BadBot/1".to_string(),
+                "BadBot/1".to_string(),
+                "503".to_string(),
+                "true".to_string()
+            ]
+        );
+    }
 
-#[test]
-fn stored_log_query_validates_aggregation_controls() {
-    assert!(validate_file_log_query(&FileLogQuery {
-        aggregate_field: Some("user_agent".into()),
-        aggregate_min_count: Some(2),
-        aggregate_limit: Some(50),
-        ..FileLogQuery::default()
-    }).is_ok());
-    assert!(validate_file_log_query(&FileLogQuery {
-        aggregate_field: Some("bad field".into()),
-        ..FileLogQuery::default()
-    }).is_err());
-}
+    #[test]
+    fn stored_log_query_validates_aggregation_controls() {
+        assert!(validate_file_log_query(&FileLogQuery {
+            aggregate_field: Some("user_agent".into()),
+            aggregate_min_count: Some(2),
+            aggregate_limit: Some(50),
+            ..FileLogQuery::default()
+        })
+        .is_ok());
+        assert!(validate_file_log_query(&FileLogQuery {
+            aggregate_field: Some("bad field".into()),
+            ..FileLogQuery::default()
+        })
+        .is_err());
+    }
 
-#[test]
-fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
-    let original = vec![
-        json!({"time_ms": 200, "status": 500, "nested": {"count": 9}, "method": "POST", "path": "/z"}),
-        json!({"time_ms": 300, "status": 200, "nested": {"count": 2}, "method": "GET", "path": "/a"}),
-        json!({"time_ms": 100, "status": 404, "nested": {"count": 5}, "method": "GET", "path": "/b"}),
-        json!({"time_ms": 400, "nested": {}, "message": "missing status"}),
-    ];
-    let mut records = original.clone();
-    sort_file_log_records(&mut records, "status", false);
-    assert_eq!(records.iter().map(|v| v["status"].as_u64()).collect::<Vec<_>>(),
-        vec![Some(200), Some(404), Some(500), None]);
-    // Page two must reflect the sorted complete scan, not a local page sort.
-    assert_eq!(records[1]["status"], 404);
-    sort_file_log_records(&mut records, "status", true);
-    assert_eq!(records.iter().map(|v| v["status"].as_u64()).collect::<Vec<_>>(),
-        vec![Some(500), Some(404), Some(200), None]);
-    sort_file_log_records(&mut records, "nested.count", false);
-    assert_eq!(records.iter().map(|v| v["nested"]["count"].as_u64()).collect::<Vec<_>>(),
-        vec![Some(2), Some(5), Some(9), None]);
-    sort_file_log_records(&mut records, "time", true);
-    assert_eq!(records.iter().map(|v| v["time_ms"].as_u64()).collect::<Vec<_>>(),
-        vec![Some(400), Some(300), Some(200), Some(100)]);
-    sort_file_log_records(&mut records, "record", false);
-    assert_eq!(records[0]["path"], "/a");
-    assert_eq!(records[3]["path"], "/z");
-    assert!(validate_file_log_query(&FileLogQuery {sort_by: Some("bad field".into()), ..FileLogQuery::default()}).is_err());
-    assert!(validate_file_log_query(&FileLogQuery {sort_by: Some("nested.count".into()), ..FileLogQuery::default()}).is_ok());
-}
+    #[test]
+    fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
+        let original = vec![
+            json!({"time_ms": 200, "status": 500, "nested": {"count": 9}, "method": "POST", "path": "/z"}),
+            json!({"time_ms": 300, "status": 200, "nested": {"count": 2}, "method": "GET", "path": "/a"}),
+            json!({"time_ms": 100, "status": 404, "nested": {"count": 5}, "method": "GET", "path": "/b"}),
+            json!({"time_ms": 400, "nested": {}, "message": "missing status"}),
+        ];
+        let mut records = original.clone();
+        sort_file_log_records(&mut records, "status", false);
+        assert_eq!(
+            records
+                .iter()
+                .map(|v| v["status"].as_u64())
+                .collect::<Vec<_>>(),
+            vec![Some(200), Some(404), Some(500), None]
+        );
+        // Page two must reflect the sorted complete scan, not a local page sort.
+        assert_eq!(records[1]["status"], 404);
+        sort_file_log_records(&mut records, "status", true);
+        assert_eq!(
+            records
+                .iter()
+                .map(|v| v["status"].as_u64())
+                .collect::<Vec<_>>(),
+            vec![Some(500), Some(404), Some(200), None]
+        );
+        sort_file_log_records(&mut records, "nested.count", false);
+        assert_eq!(
+            records
+                .iter()
+                .map(|v| v["nested"]["count"].as_u64())
+                .collect::<Vec<_>>(),
+            vec![Some(2), Some(5), Some(9), None]
+        );
+        sort_file_log_records(&mut records, "time", true);
+        assert_eq!(
+            records
+                .iter()
+                .map(|v| v["time_ms"].as_u64())
+                .collect::<Vec<_>>(),
+            vec![Some(400), Some(300), Some(200), Some(100)]
+        );
+        sort_file_log_records(&mut records, "record", false);
+        assert_eq!(records[0]["path"], "/a");
+        assert_eq!(records[3]["path"], "/z");
+        assert!(validate_file_log_query(&FileLogQuery {
+            sort_by: Some("bad field".into()),
+            ..FileLogQuery::default()
+        })
+        .is_err());
+        assert!(validate_file_log_query(&FileLogQuery {
+            sort_by: Some("nested.count".into()),
+            ..FileLogQuery::default()
+        })
+        .is_ok());
+    }
 
     #[tokio::test]
     async fn only_current_build_fingerprinted_javascript_and_css_are_served() {
@@ -2445,14 +2756,28 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
             let wrong = format!("{name}_0000000000000000.{suffix}");
             let current = format!("{name}_{id}.{suffix}");
             for path in [legacy, wrong] {
-                let response = router.clone().oneshot(request(&path)
-                    .header("cookie", &cookie).body(Body::empty()).unwrap())
-                    .await.unwrap();
+                let response = router
+                    .clone()
+                    .oneshot(
+                        request(&path)
+                            .header("cookie", &cookie)
+                            .body(Body::empty())
+                            .unwrap(),
+                    )
+                    .await
+                    .unwrap();
                 assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
             }
-            let response = router.clone().oneshot(request(&current)
-                .header("cookie", &cookie).body(Body::empty()).unwrap())
-                .await.unwrap();
+            let response = router
+                .clone()
+                .oneshot(
+                    request(&current)
+                        .header("cookie", &cookie)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
             assert_eq!(response.status(), StatusCode::OK, "{current}");
         }
         store.close().await;
@@ -2517,12 +2842,25 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
     fn directory_inventory_retains_newest_with_deterministic_ties() {
         let candidates = (0..10_000).map(|index| {
             let name = format!("{index:05}.jsonl.gz");
-            (name.clone(), std::path::PathBuf::from(name), (index / 10) as u64)
+            (
+                name.clone(),
+                std::path::PathBuf::from(name),
+                (index / 10) as u64,
+            )
         });
         let files = newest_log_files(candidates, 5);
         assert_eq!(files.len(), 5);
         let names: Vec<_> = files.iter().map(|entry| entry.0.as_str()).collect();
-        assert_eq!(names, ["09990.jsonl.gz", "09991.jsonl.gz", "09992.jsonl.gz", "09993.jsonl.gz", "09994.jsonl.gz"]);
+        assert_eq!(
+            names,
+            [
+                "09990.jsonl.gz",
+                "09991.jsonl.gz",
+                "09992.jsonl.gz",
+                "09993.jsonl.gz",
+                "09994.jsonl.gz"
+            ]
+        );
         assert!(newest_log_files(std::iter::once(("x".into(), "x".into(), 1)), 0).is_empty());
     }
 
@@ -2530,16 +2868,32 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
     async fn system_info_and_compact_live_status_reuse_existing_admin_session() {
         let (router, store, _dir, secret, _) = fixture().await;
         let cookie = format!("{}={secret}", auth::COOKIE_NAME);
-        let info = router.clone().oneshot(request("/api/system-info")
-            .header("cookie", &cookie).body(Body::empty()).unwrap()).await.unwrap();
+        let info = router
+            .clone()
+            .oneshot(
+                request("/api/system-info")
+                    .header("cookie", &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(info.status(), StatusCode::OK);
         let info = json_body(info).await;
         assert!(info.get("system").is_some());
         assert!(info.get("runtime").is_some());
         assert!(info.get("memory_accounting").is_some());
         assert!(info.get("config").is_none());
-        let live = router.clone().oneshot(request("/api/status?view=live")
-            .header("cookie", &cookie).body(Body::empty()).unwrap()).await.unwrap();
+        let live = router
+            .clone()
+            .oneshot(
+                request("/api/status?view=live")
+                    .header("cookie", &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(live.status(), StatusCode::OK);
         let live = json_body(live).await;
         assert!(live.get("metrics").is_some());
@@ -2548,19 +2902,41 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
         assert!(live.get("system").is_none());
         assert!(live.get("memory_accounting").is_none());
         assert!(live.get("administration").is_none());
-        let complete = router.clone().oneshot(request("/api/status")
-            .header("cookie", &cookie).body(Body::empty()).unwrap()).await.unwrap();
+        let complete = router
+            .clone()
+            .oneshot(
+                request("/api/status")
+                    .header("cookie", &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(complete.status(), StatusCode::OK);
         assert!(json_body(complete).await.get("system").is_some());
-        let invalid = router.clone().oneshot(request("/api/status?view=unknown")
-            .header("cookie", &cookie).body(Body::empty()).unwrap()).await.unwrap();
+        let invalid = router
+            .clone()
+            .oneshot(
+                request("/api/status?view=unknown")
+                    .header("cookie", &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
-        let bad_sse = router.oneshot(request("/api/events?interval=4")
-            .header("cookie", &cookie).body(Body::empty()).unwrap()).await.unwrap();
+        let bad_sse = router
+            .oneshot(
+                request("/api/events?interval=4")
+                    .header("cookie", &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(bad_sse.status(), StatusCode::UNPROCESSABLE_ENTITY);
         store.close().await;
     }
-
 
     #[test]
     fn defaults_and_partial_legacy_refresh_documents() {
@@ -2600,15 +2976,35 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
     async fn cache_system_events_and_static_private_assets_reject_anonymous_requests() {
         let (router, store, _dir, secret, csrf) = fixture().await;
         for path in [
-            "/api/status", "/api/status?view=live", "/api/system-info", "/api/config",
-            "/api/preferences", "/api/cache", "/api/cache/bans", "/api/audit",
-            "/api/logs", "/api/traffic", "/api/events", "/api/live-logs",
-            "/api/file-logs", "/api/certificate-api", "/docs/openapi.json",
-            "/assets/app.js", "/assets/cache-panel.js", "/assets/langs.json",
+            "/api/status",
+            "/api/status?view=live",
+            "/api/system-info",
+            "/api/config",
+            "/api/preferences",
+            "/api/cache",
+            "/api/cache/bans",
+            "/api/audit",
+            "/api/logs",
+            "/api/traffic",
+            "/api/events",
+            "/api/live-logs",
+            "/api/file-logs",
+            "/api/certificate-api",
+            "/docs/openapi.json",
+            "/assets/app.js",
+            "/assets/cache-panel.js",
+            "/assets/langs.json",
         ] {
-            let response = router.clone().oneshot(request(path).body(Body::empty()).unwrap())
-                .await.unwrap();
-            assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "anonymous GET {path}");
+            let response = router
+                .clone()
+                .oneshot(request(path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status(),
+                StatusCode::UNAUTHORIZED,
+                "anonymous GET {path}"
+            );
             assert_eq!(response.headers().get("x-frame-options").unwrap(), "DENY");
             assert!(response.headers().get("content-security-policy").is_some());
         }
@@ -2623,24 +3019,40 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
         ] {
             let no_session = request(path).method(method).body(Body::empty()).unwrap();
             let response = router.clone().oneshot(no_session).await.unwrap();
-            assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "anonymous {method} {path}");
-            let without_csrf = request(path).method(method)
+            assert_eq!(
+                response.status(),
+                StatusCode::UNAUTHORIZED,
+                "anonymous {method} {path}"
+            );
+            let without_csrf = request(path)
+                .method(method)
                 .header("cookie", &cookie)
                 .header("origin", "http://127.0.0.1:9090")
                 .header("x-rustproxy-request", "1")
-                .body(Body::empty()).unwrap();
+                .body(Body::empty())
+                .unwrap();
             let response = router.clone().oneshot(without_csrf).await.unwrap();
-            assert_eq!(response.status(), StatusCode::FORBIDDEN, "CSRF {method} {path}");
+            assert_eq!(
+                response.status(),
+                StatusCode::FORBIDDEN,
+                "CSRF {method} {path}"
+            );
         }
         // The valid session and CSRF continue to work for a benign mutation,
         // proving the failed requests above did not revoke the cookie.
-        let response = router.oneshot(request("/api/auth/logout")
-            .method("POST")
-            .header("cookie", &cookie)
-            .header("origin", "http://127.0.0.1:9090")
-            .header("x-rustproxy-request", "1")
-            .header("x-csrf-token", &csrf)
-            .body(Body::empty()).unwrap()).await.unwrap();
+        let response = router
+            .oneshot(
+                request("/api/auth/logout")
+                    .method("POST")
+                    .header("cookie", &cookie)
+                    .header("origin", "http://127.0.0.1:9090")
+                    .header("x-rustproxy-request", "1")
+                    .header("x-csrf-token", &csrf)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         store.close().await;
     }
@@ -2649,20 +3061,29 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
     async fn admin_origin_host_and_fetch_metadata_are_checked_even_with_valid_cookie() {
         let (router, store, _dir, secret, _csrf) = fixture().await;
         let cookie = format!("{}={secret}", auth::COOKIE_NAME);
-        let evil_origin = request("/api/status").header("cookie", &cookie)
+        let evil_origin = request("/api/status")
+            .header("cookie", &cookie)
             .header("origin", "https://another.example")
-            .body(Body::empty()).unwrap();
+            .body(Body::empty())
+            .unwrap();
         let response = router.clone().oneshot(evil_origin).await.unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
 
-        let mut repeated_host = request("/api/status").header("cookie", &cookie)
-            .body(Body::empty()).unwrap();
-        repeated_host.headers_mut().append("host", "other.example".parse().unwrap());
+        let mut repeated_host = request("/api/status")
+            .header("cookie", &cookie)
+            .body(Body::empty())
+            .unwrap();
+        repeated_host
+            .headers_mut()
+            .append("host", "other.example".parse().unwrap());
         let response = router.clone().oneshot(repeated_host).await.unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
 
-        let cross_site = request("/api/status").header("cookie", &cookie)
-            .header("sec-fetch-site", "cross-site").body(Body::empty()).unwrap();
+        let cross_site = request("/api/status")
+            .header("cookie", &cookie)
+            .header("sec-fetch-site", "cross-site")
+            .body(Body::empty())
+            .unwrap();
         let response = router.clone().oneshot(cross_site).await.unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
         store.close().await;
@@ -2678,10 +3099,21 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
         assert!(pinned_admin_proto_compatible(&headers));
         headers.append("x-forwarded-proto", HeaderValue::from_static("http"));
         assert!(pinned_admin_proto_compatible(&headers));
-        for bad in ["http", "http, https", "https, ftp", "https,", ",https", "HTTPS", "https, http, http, http, http, http, http, http, http"] {
+        for bad in [
+            "http",
+            "http, https",
+            "https, ftp",
+            "https,",
+            ",https",
+            "HTTPS",
+            "https, http, http, http, http, http, http, http, http",
+        ] {
             headers.remove("x-forwarded-proto");
             headers.insert("x-forwarded-proto", HeaderValue::from_str(bad).unwrap());
-            assert!(!pinned_admin_proto_compatible(&headers), "must reject {bad}");
+            assert!(
+                !pinned_admin_proto_compatible(&headers),
+                "must reject {bad}"
+            );
         }
     }
 
@@ -2693,48 +3125,80 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
         let cookie = format!("{}={secret}", auth::COOKIE_NAME);
         // Without an explicit origin pin, 0.31.3 rejected this session GET as
         // external_scheme although the browser address remained correct.
-        let result = router.clone().oneshot(request("/api/auth/session")
-            .header("cookie", &cookie)
-            .header("x-forwarded-host", "panel.example.test")
-            .header("x-forwarded-proto", "https, http")
-            .header("sec-fetch-site", "same-origin")
-            .extension(PeerAddr("127.0.0.1:45000".parse().unwrap()))
-            .body(Body::empty()).unwrap()).await.unwrap();
+        let result = router
+            .clone()
+            .oneshot(
+                request("/api/auth/session")
+                    .header("cookie", &cookie)
+                    .header("x-forwarded-host", "panel.example.test")
+                    .header("x-forwarded-proto", "https, http")
+                    .header("sec-fetch-site", "same-origin")
+                    .extension(PeerAddr("127.0.0.1:45000".parse().unwrap()))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(result.status(), StatusCode::OK);
-        let session_cookie = result.headers().get_all(SET_COOKIE).iter()
-            .filter_map(|v| v.to_str().ok()).find(|v| v.starts_with(auth::COOKIE_NAME)).unwrap();
+        let session_cookie = result
+            .headers()
+            .get_all(SET_COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .find(|v| v.starts_with(auth::COOKIE_NAME))
+            .unwrap();
         assert!(session_cookie.contains("; Secure"));
 
         // The incoming admin Host may itself be the pinned public DNS name.
         // There is no separate allowed_hosts entry in the saved configuration.
-        let pinned_host = Request::builder().uri("/api/auth/session")
+        let pinned_host = Request::builder()
+            .uri("/api/auth/session")
             .header("host", "panel.example.test")
             .header("cookie", &cookie)
             .header("x-forwarded-host", "panel.example.test")
             .header("x-forwarded-proto", "https, http")
             .extension(PeerAddr("127.0.0.1:45003".parse().unwrap()))
-            .body(Body::empty()).unwrap();
-        assert_eq!(router.clone().oneshot(pinned_host).await.unwrap().status(), StatusCode::OK);
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(
+            router.clone().oneshot(pinned_host).await.unwrap().status(),
+            StatusCode::OK
+        );
 
         // Explicit Origin, CSRF token and app request marker remain mandatory
         // for a state-changing request even when XFP contains multiple hops.
-        let unauthorized = router.clone().oneshot(request("/api/auth/logout")
-            .method("POST").header("cookie", &cookie)
-            .header("origin", "https://panel.example.test")
-            .header("x-forwarded-host", "panel.example.test")
-            .header("x-forwarded-proto", "https, http")
-            .extension(PeerAddr("127.0.0.1:45001".parse().unwrap()))
-            .body(Body::empty()).unwrap()).await.unwrap();
+        let unauthorized = router
+            .clone()
+            .oneshot(
+                request("/api/auth/logout")
+                    .method("POST")
+                    .header("cookie", &cookie)
+                    .header("origin", "https://panel.example.test")
+                    .header("x-forwarded-host", "panel.example.test")
+                    .header("x-forwarded-proto", "https, http")
+                    .extension(PeerAddr("127.0.0.1:45001".parse().unwrap()))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(unauthorized.status(), StatusCode::FORBIDDEN);
-        let authorized = router.oneshot(request("/api/auth/logout")
-            .method("POST").header("cookie", &cookie)
-            .header("origin", "https://panel.example.test")
-            .header("x-rustproxy-request", "1")
-            .header("x-csrf-token", csrf)
-            .header("x-forwarded-host", "panel.example.test")
-            .header("x-forwarded-proto", "https, http")
-            .extension(PeerAddr("127.0.0.1:45002".parse().unwrap()))
-            .body(Body::empty()).unwrap()).await.unwrap();
+        let authorized = router
+            .oneshot(
+                request("/api/auth/logout")
+                    .method("POST")
+                    .header("cookie", &cookie)
+                    .header("origin", "https://panel.example.test")
+                    .header("x-rustproxy-request", "1")
+                    .header("x-csrf-token", csrf)
+                    .header("x-forwarded-host", "panel.example.test")
+                    .header("x-forwarded-proto", "https, http")
+                    .extension(PeerAddr("127.0.0.1:45002".parse().unwrap()))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(authorized.status(), StatusCode::OK);
         store.close().await;
     }
@@ -2746,43 +3210,94 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
         let (router, store, _dir, secret, _) = fixture_with_config(config).await;
         let cookie = format!("{}={secret}", auth::COOKIE_NAME);
         for (xfh, xfp, origin, fetch_site) in [
-            ("evil.example.test", "https, http", "https://panel.example.test", "same-origin"),
-            ("other@panel.example.test", "https, http", "https://panel.example.test", "same-origin"),
-            ("panel.example.test", "http", "https://panel.example.test", "same-origin"),
-            ("panel.example.test", "http, https", "https://panel.example.test", "same-origin"),
-            ("panel.example.test", "https, http", "https://evil.example.test", "same-origin"),
+            (
+                "evil.example.test",
+                "https, http",
+                "https://panel.example.test",
+                "same-origin",
+            ),
+            (
+                "other@panel.example.test",
+                "https, http",
+                "https://panel.example.test",
+                "same-origin",
+            ),
+            (
+                "panel.example.test",
+                "http",
+                "https://panel.example.test",
+                "same-origin",
+            ),
+            (
+                "panel.example.test",
+                "http, https",
+                "https://panel.example.test",
+                "same-origin",
+            ),
+            (
+                "panel.example.test",
+                "https, http",
+                "https://evil.example.test",
+                "same-origin",
+            ),
             ("panel.example.test", "https, http", "null", "same-origin"),
-            ("panel.example.test", "https, http", "https://panel.example.test", "cross-site"),
+            (
+                "panel.example.test",
+                "https, http",
+                "https://panel.example.test",
+                "cross-site",
+            ),
         ] {
-            let result = router.clone().oneshot(request("/api/auth/session")
-                .header("cookie", &cookie)
-                .header("x-forwarded-host", xfh)
-                .header("x-forwarded-proto", xfp)
-                .header("origin", origin)
-                .header("sec-fetch-site", fetch_site)
-                .extension(PeerAddr("127.0.0.1:45000".parse().unwrap()))
-                .body(Body::empty()).unwrap()).await.unwrap();
+            let result = router
+                .clone()
+                .oneshot(
+                    request("/api/auth/session")
+                        .header("cookie", &cookie)
+                        .header("x-forwarded-host", xfh)
+                        .header("x-forwarded-proto", xfp)
+                        .header("origin", origin)
+                        .header("sec-fetch-site", fetch_site)
+                        .extension(PeerAddr("127.0.0.1:45000".parse().unwrap()))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
             assert_eq!(result.status(), StatusCode::FORBIDDEN,
                 "must reject forwarded-host={xfh}, proto={xfp}, origin={origin}, fetch={fetch_site}");
         }
         // Credential-bearing certificate automation does not inherit the
         // browser-origin override, even through the same trusted admin socket.
-        let automation = router.clone().oneshot(request("/api/certificates/deploy")
-            .method("POST")
-            .header(CERTIFICATE_API_KEY_HEADER, "svc-key")
-            .header("x-forwarded-host", "panel.example.test")
-            .header("x-forwarded-proto", "https, http")
-            .extension(PeerAddr("127.0.0.1:45000".parse().unwrap()))
-            .body(Body::empty()).unwrap()).await.unwrap();
+        let automation = router
+            .clone()
+            .oneshot(
+                request("/api/certificates/deploy")
+                    .method("POST")
+                    .header(CERTIFICATE_API_KEY_HEADER, "svc-key")
+                    .header("x-forwarded-host", "panel.example.test")
+                    .header("x-forwarded-proto", "https, http")
+                    .extension(PeerAddr("127.0.0.1:45000".parse().unwrap()))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(automation.status(), StatusCode::FORBIDDEN);
 
-        let untrusted = router.clone().oneshot(request("/api/auth/session")
-            .header("cookie", &cookie)
-            .header("x-forwarded-host", "panel.example.test")
-            .header("x-forwarded-proto", "https, http")
-            .header("origin", "https://panel.example.test")
-            .extension(PeerAddr("192.0.2.42:44000".parse().unwrap()))
-            .body(Body::empty()).unwrap()).await.unwrap();
+        let untrusted = router
+            .clone()
+            .oneshot(
+                request("/api/auth/session")
+                    .header("cookie", &cookie)
+                    .header("x-forwarded-host", "panel.example.test")
+                    .header("x-forwarded-proto", "https, http")
+                    .header("origin", "https://panel.example.test")
+                    .extension(PeerAddr("192.0.2.42:44000".parse().unwrap()))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(untrusted.status(), StatusCode::FORBIDDEN);
 
         let mut duplicated = request("/api/auth/session")
@@ -2790,9 +3305,15 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
             .header("x-forwarded-host", "panel.example.test")
             .header("x-forwarded-proto", "https, http")
             .extension(PeerAddr("127.0.0.1:45000".parse().unwrap()))
-            .body(Body::empty()).unwrap();
-        duplicated.headers_mut().append("x-forwarded-host", "panel.example.test".parse().unwrap());
-        assert_eq!(router.clone().oneshot(duplicated).await.unwrap().status(), StatusCode::FORBIDDEN);
+            .body(Body::empty())
+            .unwrap();
+        duplicated
+            .headers_mut()
+            .append("x-forwarded-host", "panel.example.test".parse().unwrap());
+        assert_eq!(
+            router.clone().oneshot(duplicated).await.unwrap().status(),
+            StatusCode::FORBIDDEN
+        );
         store.close().await;
     }
 
@@ -2801,12 +3322,18 @@ fn stored_logs_sort_globally_before_pagination_and_keep_missing_last() {
         let mut config = Config::default();
         config.administration.allowed_hosts = vec!["panel.example.test".into()];
         let (router, store, _dir, secret, _) = fixture_with_config(config).await;
-        let result = router.oneshot(request("/api/auth/session")
-            .header("cookie", format!("{}={secret}", auth::COOKIE_NAME))
-            .header("x-forwarded-host", "panel.example.test")
-            .header("x-forwarded-proto", "https, http")
-            .extension(PeerAddr("127.0.0.1:45000".parse().unwrap()))
-            .body(Body::empty()).unwrap()).await.unwrap();
+        let result = router
+            .oneshot(
+                request("/api/auth/session")
+                    .header("cookie", format!("{}={secret}", auth::COOKIE_NAME))
+                    .header("x-forwarded-host", "panel.example.test")
+                    .header("x-forwarded-proto", "https, http")
+                    .extension(PeerAddr("127.0.0.1:45000".parse().unwrap()))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(result.status(), StatusCode::FORBIDDEN);
         store.close().await;
     }

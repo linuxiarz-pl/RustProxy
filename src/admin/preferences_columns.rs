@@ -88,5 +88,8 @@ const DASHBOARD_WIDGETS: &[&str] = &[
     "tls",
     "http_protocol",
     "websocket_protocol",
+    "stream_overview",
+    "stream_traffic",
+    "stream_sessions",
+    "stream_backend_health",
 ];
-

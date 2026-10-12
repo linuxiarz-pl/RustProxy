@@ -36,6 +36,14 @@ pub struct Host {
     pub protocol: Protocol,
     pub listen: SocketAddr,
     pub upstream: SocketAddr,
+    /// Empty keeps the legacy upstream as one backend named primary.
+    #[serde(default)]
+    pub backends: Vec<Backend>,
+    #[serde(default)]
+    pub balance: BalanceAlgorithm,
+    /// Default for optional backend telemetry; basic stream counters remain.
+    #[serde(default)]
+    pub metrics_enabled: Option<bool>,
     /// TCP connect timeout. Kept in the common schema so TCP/UDP rows stay simple.
     pub connect_timeout_seconds: u64,
     /// Inactivity timeout for a TCP relay or a per-client UDP session.
@@ -52,6 +60,9 @@ impl Default for Host {
             protocol: Protocol::Tcp,
             listen: "127.0.0.1:10000".parse().expect("static stream listen"),
             upstream: "127.0.0.1:10001".parse().expect("static stream upstream"),
+            backends: Vec::new(),
+            balance: BalanceAlgorithm::default(),
+            metrics_enabled: None,
             connect_timeout_seconds: 5,
             idle_timeout_seconds: 300,
             max_connections: 1024,
@@ -73,6 +84,7 @@ pub struct Metrics {
     pub bytes_out: AtomicU64,
     pub packets_in: AtomicU64,
     pub packets_out: AtomicU64,
+    pub pool: std::sync::OnceLock<Arc<Pool>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -86,6 +98,7 @@ pub struct MetricsView {
     pub bytes_out: u64,
     pub packets_in: u64,
     pub packets_out: u64,
+    pub backends: Vec<BackendView>,
 }
 
 impl Metrics {
@@ -101,6 +114,7 @@ impl Metrics {
             bytes_out: load(&self.bytes_out),
             packets_in: load(&self.packets_in),
             packets_out: load(&self.packets_out),
+            backends: self.pool.get().map_or_else(Vec::new, |pool| pool.views()),
         }
     }
 }
@@ -144,15 +158,16 @@ pub fn validate(
             "stream host name must be at most 96 bytes without controls"
         );
         ensure!(
-            host.listen.port() > 0 && host.upstream.port() > 0,
+            host.listen.port() > 0 && (host.upstream.port() > 0 || !host.backends.is_empty()),
             "stream listener/upstream ports must be nonzero"
         );
         ensure!(
-            !host.listen.ip().is_multicast() && !host.upstream.ip().is_multicast(),
+            !host.listen.ip().is_multicast()
+                && (host.backends.len() > 0 || !host.upstream.ip().is_multicast()),
             "stream listener/upstream must not use multicast addresses"
         );
         ensure!(
-            !host.upstream.ip().is_unspecified(),
+            (!host.backends.is_empty() || !host.upstream.ip().is_unspecified()),
             "stream upstream must use a concrete IP address"
         );
         ensure!(
@@ -167,6 +182,53 @@ pub fn validate(
             (1..=65535).contains(&host.max_connections),
             "stream connection/session limit must be 1..65535"
         );
+        ensure!(
+            matches!(
+                (host.protocol, host.balance),
+                (
+                    Protocol::Tcp,
+                    BalanceAlgorithm::RoundRobin | BalanceAlgorithm::LeastConnections
+                ) | (
+                    Protocol::Udp,
+                    BalanceAlgorithm::RoundRobin | BalanceAlgorithm::LeastSessions
+                )
+            ),
+            "stream balancing algorithm does not match transport"
+        );
+        ensure!(host.backends.len() <= 32, "at most 32 backends per stream");
+        let mut backend_ids = HashSet::new();
+        for backend in &mut host.backends {
+            ensure!(
+                crate::config::valid_id(&backend.id) && backend_ids.insert(backend.id.clone()),
+                "invalid/duplicate stream backend id"
+            );
+            backend.name = backend.name.trim().to_owned();
+            ensure!(
+                backend.name.len() <= 96 && !backend.name.chars().any(char::is_control),
+                "invalid stream backend name"
+            );
+            ensure!(
+                backend.address.port() > 0
+                    && !backend.address.ip().is_unspecified()
+                    && !backend.address.ip().is_multicast(),
+                "invalid stream backend address"
+            );
+            ensure!(
+                (1..=16).contains(&backend.weight),
+                "stream backend weight must be 1..16"
+            );
+            ensure!(
+                backend
+                    .max_sessions
+                    .is_none_or(|n| (1..=65535).contains(&n)),
+                "stream backend session limit must be 1..65535"
+            );
+            backend.health.validate(host.protocol)?;
+        }
+        // Retain upstream as a representative address for older clients.
+        if let Some(first) = host.backends.first() {
+            host.upstream = first.address;
+        }
     }
 
     for (index, host) in hosts.iter().enumerate() {
@@ -220,44 +282,44 @@ pub fn validate(
         }
     }
 
-    // Reject direct loops into another RustProxy listener of the same transport.
+    // Reject direct loops for every backend (including disabled/draining entries).
     for host in hosts.iter().filter(|item| item.enabled) {
-        match host.protocol {
-            Protocol::Tcp => {
-                ensure!(
-                    !crate::vhost::socket_overlap(host.upstream, admin)
-                        && prometheus
-                            .is_none_or(|addr| !crate::vhost::socket_overlap(host.upstream, addr))
-                        && !http_listeners
+        for backend in host.effective_backends() {
+            let target = backend.address;
+            match host.protocol {
+                Protocol::Tcp => {
+                    ensure!(
+                        !crate::vhost::socket_overlap(target, admin)
+                            && prometheus
+                                .is_none_or(|addr| !crate::vhost::socket_overlap(target, addr))
+                            && !http_listeners
+                                .iter()
+                                .any(|listener| crate::vhost::socket_overlap(
+                                    target,
+                                    listener.address
+                                ))
+                            && !hosts
+                                .iter()
+                                .filter(|other| other.enabled && other.protocol == Protocol::Tcp)
+                                .any(|other| crate::vhost::socket_overlap(target, other.listen)),
+                        "TCP stream {} upstream points at a RustProxy listener",
+                        host.id
+                    );
+                }
+                Protocol::Udp => {
+                    ensure!(
+                        !http_listeners
                             .iter()
-                            .any(|listener| crate::vhost::socket_overlap(
-                                host.upstream,
-                                listener.address
-                            ))
-                        && !hosts
-                            .iter()
-                            .filter(|other| other.enabled && other.protocol == Protocol::Tcp)
-                            .any(|other| crate::vhost::socket_overlap(host.upstream, other.listen)),
-                    "TCP stream {} upstream points at a RustProxy listener",
-                    host.id
-                );
-            }
-            Protocol::Udp => {
-                ensure!(
-                    !http_listeners
-                        .iter()
-                        .filter(|listener| listener.http3.is_some())
-                        .any(|listener| crate::vhost::socket_overlap(
-                            host.upstream,
-                            listener.address
-                        ))
-                        && !hosts
-                            .iter()
-                            .filter(|other| other.enabled && other.protocol == Protocol::Udp)
-                            .any(|other| crate::vhost::socket_overlap(host.upstream, other.listen)),
-                    "UDP stream {} upstream points at a RustProxy UDP listener",
-                    host.id
-                );
+                            .filter(|listener| listener.http3.is_some())
+                            .any(|listener| crate::vhost::socket_overlap(target, listener.address))
+                            && !hosts
+                                .iter()
+                                .filter(|other| other.enabled && other.protocol == Protocol::Udp)
+                                .any(|other| crate::vhost::socket_overlap(target, other.listen)),
+                        "UDP stream {} upstream points at a RustProxy UDP listener",
+                        host.id
+                    );
+                }
             }
         }
     }
@@ -273,6 +335,9 @@ pub async fn serve_tcp(
 ) -> Result<()> {
     let slots = Arc::new(Semaphore::new(host.max_connections));
     let mut tasks = JoinSet::new();
+    let pool = Pool::new(&host);
+    let _ = metrics.pool.set(pool.clone());
+    spawn_health(pool.clone(), &mut tasks, shutdown.clone());
     loop {
         tokio::select! {
             biased;
@@ -285,6 +350,10 @@ pub async fn serve_tcp(
                     drop(client);
                     continue;
                 };
+                let Some(backend) = pool.choose() else {
+                    metrics.rejected.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                };
                 metrics.sessions_total.fetch_add(1, Ordering::Relaxed);
                 let cfg = host.clone();
                 let stop = shutdown.clone();
@@ -293,24 +362,28 @@ pub async fn serve_tcp(
                 tasks.spawn(async move {
                     let _active = active;
                     let _permit = permit;
+                    let target = backend.runtime.address;
                     let upstream = match tokio::time::timeout(
                         Duration::from_secs(cfg.connect_timeout_seconds),
-                        TcpStream::connect(cfg.upstream),
+                        TcpStream::connect(target),
                     ).await {
                         Ok(Ok(stream)) => stream,
                         Ok(Err(error)) => {
                             stream_metrics.errors.fetch_add(1, Ordering::Relaxed);
+                            backend.error();
                             tracing::debug!(stream=%cfg.id, %peer, %error, "TCP stream upstream connect failed");
                             return;
                         },
                         Err(_) => {
                             stream_metrics.errors.fetch_add(1, Ordering::Relaxed);
+                            backend.error();
                             tracing::debug!(stream=%cfg.id, %peer, "TCP stream upstream connect timed out");
                             return;
                         },
                     };
-                    if let Err(error) = relay_tcp(client, upstream, stop, Duration::from_secs(cfg.idle_timeout_seconds), &stream_metrics).await {
+                    if let Err(error) = relay_tcp(client, upstream, stop, Duration::from_secs(cfg.idle_timeout_seconds), &stream_metrics, &backend).await {
                         stream_metrics.errors.fetch_add(1, Ordering::Relaxed);
+                        backend.error();
                         tracing::debug!(stream=%cfg.id, %peer, %error, "TCP stream relay ended");
                     }
                 });
@@ -328,6 +401,7 @@ async fn copy_with_activity<R, W>(
     mut writer: W,
     activity: tokio::sync::watch::Sender<Instant>,
     transferred: &AtomicU64,
+    detailed: Option<&AtomicU64>,
 ) -> std::io::Result<u64>
 where
     R: AsyncRead + Unpin,
@@ -344,6 +418,9 @@ where
         writer.write_all(&buffer[..read]).await?;
         total = total.saturating_add(read as u64);
         transferred.fetch_add(read as u64, Ordering::Relaxed);
+        if let Some(counter) = detailed {
+            counter.fetch_add(read as u64, Ordering::Relaxed);
+        }
         activity.send_replace(Instant::now());
     }
 }
@@ -354,6 +431,7 @@ async fn relay_tcp(
     shutdown: CancellationToken,
     idle: Duration,
     metrics: &Metrics,
+    backend: &BackendLease,
 ) -> Result<()> {
     let (client_read, client_write) = client.into_split();
     let (upstream_read, upstream_write) = upstream.into_split();
@@ -363,12 +441,14 @@ async fn relay_tcp(
         upstream_write,
         activity.clone(),
         &metrics.bytes_in,
+        backend.detail(&backend.runtime.bytes_in),
     );
     let u2c = copy_with_activity(
         upstream_read,
         client_write,
         activity.clone(),
         &metrics.bytes_out,
+        backend.detail(&backend.runtime.bytes_out),
     );
     drop(activity);
     tokio::pin!(c2u);

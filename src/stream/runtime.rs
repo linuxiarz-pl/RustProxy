@@ -10,6 +10,9 @@ pub async fn serve_udp(
     let slots = Arc::new(Semaphore::new(host.max_connections));
     let next_id = AtomicU64::new(1);
     let mut tasks = JoinSet::new();
+    let pool = Pool::new(&host);
+    let _ = metrics.pool.set(pool.clone());
+    spawn_health(pool.clone(), &mut tasks, shutdown.clone());
     let mut buffer = vec![0u8; 65_535];
     loop {
         tokio::select! {
@@ -31,7 +34,11 @@ pub async fn serve_udp(
                     metrics.rejected.fetch_add(1, Ordering::Relaxed);
                     continue;
                 };
-                let bind = match host.upstream.ip() {
+                let Some(backend) = pool.choose() else {
+                    metrics.rejected.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                };
+                let bind = match backend.runtime.address.ip() {
                     IpAddr::V4(_) => SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0),
                     IpAddr::V6(_) => SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), 0),
                 };
@@ -39,12 +46,14 @@ pub async fn serve_udp(
                     Ok(socket) => socket,
                     Err(error) => {
                         metrics.errors.fetch_add(1, Ordering::Relaxed);
+                        backend.error();
                         tracing::debug!(stream=%host.id, %peer, %error, "UDP stream ephemeral bind failed");
                         continue;
                     }
                 };
-                if let Err(error) = upstream.connect(host.upstream).await {
+                if let Err(error) = upstream.connect(backend.runtime.address).await {
                     metrics.errors.fetch_add(1, Ordering::Relaxed);
+                    backend.error();
                     tracing::debug!(stream=%host.id, %peer, %error, "UDP stream upstream connect failed");
                     continue;
                 }
@@ -63,7 +72,7 @@ pub async fn serve_udp(
                 let active = ActiveSession::begin(stream_metrics.clone());
                 tasks.spawn(async move {
                     let _permit = permit;
-                    udp_session(cfg, peer, id, front, upstream, rx, map, stop, stream_metrics, active).await;
+                    udp_session(cfg, peer, id, front, upstream, rx, map, stop, stream_metrics, active, backend).await;
                 });
             }
         }
@@ -85,6 +94,7 @@ async fn udp_session(
     shutdown: CancellationToken,
     metrics: Arc<Metrics>,
     _active: ActiveSession,
+    backend: BackendLease,
 ) {
     let idle = Duration::from_secs(host.idle_timeout_seconds);
     let deadline = tokio::time::sleep_until(Instant::now() + idle);
@@ -96,22 +106,29 @@ async fn udp_session(
             Some(data) = incoming.recv() => {
                 if upstream.send(&data).await.is_err() {
                     metrics.errors.fetch_add(1, Ordering::Relaxed);
+                    backend.error();
                     break;
                 }
+                if let Some(counter) = backend.detail(&backend.runtime.bytes_in) { counter.fetch_add(data.len() as u64, Ordering::Relaxed); }
+                if let Some(counter) = backend.detail(&backend.runtime.packets_in) { counter.fetch_add(1, Ordering::Relaxed); }
                 deadline.as_mut().reset(Instant::now() + idle);
             },
             received = upstream.recv(&mut buffer) => match received {
                 Ok(length) => {
                     if frontend.send_to(&buffer[..length], peer).await.is_err() {
                         metrics.errors.fetch_add(1, Ordering::Relaxed);
+                        backend.error();
                         break;
                     }
+                    if let Some(counter) = backend.detail(&backend.runtime.bytes_out) { counter.fetch_add(length as u64, Ordering::Relaxed); }
+                    if let Some(counter) = backend.detail(&backend.runtime.packets_out) { counter.fetch_add(1, Ordering::Relaxed); }
                     metrics.packets_out.fetch_add(1, Ordering::Relaxed);
                     metrics.bytes_out.fetch_add(length as u64, Ordering::Relaxed);
                     deadline.as_mut().reset(Instant::now() + idle);
                 }
                 Err(_) => {
                     metrics.errors.fetch_add(1, Ordering::Relaxed);
+                    backend.error();
                     break;
                 },
             },

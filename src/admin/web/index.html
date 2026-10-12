@@ -21,10 +21,12 @@
             <h2 id="app-startup-title" data-i18n="startupLoading">Loading RustProxy…</h2>
             <p class="app-startup-message" data-i18n="startupPreparing">Connecting to the administration panel.</p>
             <div class="app-startup-recovery">
-                <p data-i18n="startupSlow">The panel is taking longer than expected. Check your connection and try again.</p>
+                <p data-i18n="startupSlow">The panel is taking longer than expected. Check your connection and try
+                    again.</p>
                 <p id="app-startup-detail" class="app-startup-detail" hidden></p>
                 <a class="outline" id="app-startup-reload" href="" data-i18n="startupRetry">Reload panel</a>
-                <button class="outline" type="button" id="app-session-retry" data-i18n="sessionRetry" hidden>Retry connection</button>
+                <button class="outline" type="button" id="app-session-retry" data-i18n="sessionRetry" hidden>Retry
+                    connection</button>
             </div>
             <noscript>JavaScript is required to use the administration panel.</noscript>
         </div>
@@ -117,7 +119,8 @@
                                 LOCAL CORE</span></div>
                         <div class="page-intro-title-row">
                             <h1 id="page-title">Traffic, in focus.</h1>
-                            <button class="quiet overview-refresh" data-i18n="refreshNow" id="overview-refresh" type="button" hidden>Refresh now</button>
+                            <button class="quiet overview-refresh" data-i18n="refreshNow" id="overview-refresh"
+                                type="button" hidden>Refresh now</button>
                         </div>
                         <p class="lead" id="page-description"></p>
                     </div>
@@ -197,6 +200,40 @@
                                         id="metric-ws-proto-h1">0</b></span><span class="legend-h2"><i></i>H2 <b
                                         id="metric-ws-proto-h2">0</b></span><span class="legend-h3"><i></i>H3 <b
                                         id="metric-ws-proto-h3">0</b></span></small></article>
+                        <article class="stat" data-dashboard-widget="stream_overview" hidden>
+                            <span data-i18n="streamWidgetOverview">Stream overview</span><strong
+                                id="stream-dashboard-overview">-</strong>
+                            <small id="stream-dashboard-overview-detail" data-i18n="streamWidgetUnavailable">No stream
+                                data</small>
+                        </article>
+                        <article class="stat stat-chart" data-dashboard-widget="stream_traffic" hidden>
+                            <span data-i18n="streamWidgetTraffic">Stream traffic</span><strong
+                                id="stream-dashboard-traffic">-</strong>
+                            <svg aria-label="Stream traffic RX/TX" data-i18n-aria="streamWidgetTraffic" role="img"
+                                viewBox="0 0 300 60">
+                                <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+                                <polyline class="diagnostic-line stream-chart-rx" id="stream-dashboard-rx"
+                                    points="0,55 300,55"></polyline>
+                                <polyline class="diagnostic-line stream-chart-tx" id="stream-dashboard-tx"
+                                    points="0,55 300,55"></polyline>
+                            </svg><small class="stat-chart-legend stream-traffic-legend"
+                                id="stream-dashboard-traffic-detail">
+                                <span class="legend-rx"><i></i>RX <b id="stream-dashboard-rx-rate">-</b></span>
+                                <span class="legend-tx"><i></i>TX <b id="stream-dashboard-tx-rate">-</b></span>
+                            </small>
+                        </article>
+                        <article class="stat" data-dashboard-widget="stream_sessions" hidden>
+                            <span data-i18n="streamWidgetSessions">Stream sessions</span><strong
+                                id="stream-dashboard-sessions">-</strong>
+                            <small id="stream-dashboard-sessions-detail" data-i18n="streamWidgetUnavailable">No stream
+                                data</small>
+                        </article>
+                        <article class="stat" data-dashboard-widget="stream_backend_health" hidden>
+                            <span data-i18n="streamWidgetHealth">Stream backend health</span><strong
+                                id="stream-dashboard-health">-</strong>
+                            <small id="stream-dashboard-health-detail" data-i18n="streamWidgetUnavailable">No stream
+                                data</small>
+                        </article>
                     </div>
                     <div class="overview-grid">
                         <article class="card activity-card">
@@ -689,8 +726,8 @@
                                     <input autocomplete="off" data-i18n-aria="webServiceSearch"
                                         data-i18n-placeholder="webServiceSearchPlaceholder" id="web-service-search"
                                         type="search" />
-                                    <button class="outline" data-i18n="phpProfileToolbar" id="web-service-php-profiles-open"
-                                        type="button">PHP-FPM profiles</button>
+                                    <button class="outline" data-i18n="phpProfileToolbar"
+                                        id="web-service-php-profiles-open" type="button">PHP-FPM profiles</button>
                                     <button class="outline" data-i18n="webServiceNew" id="web-service-new"
                                         type="button">New Web Service</button>
                                 </div>
@@ -1187,13 +1224,16 @@
                                                 placeholder="app" required="" />
                                             <label data-i18n="certLegacyNames" for="certificate-hosts"></label><input
                                                 id="certificate-hosts" placeholder="app.localhost" />
-                                            <label data-i18n="certificateFileSource" for="certificate-file-source"></label><select
+                                            <label data-i18n="certificateFileSource"
+                                                for="certificate-file-source"></label><select
                                                 id="certificate-file-source">
                                                 <option data-i18n="certificateSourceManaged" value="managed"></option>
                                                 <option data-i18n="certificateSourceExternal" value="external"></option>
                                             </select>
-                                            <p class="fine" id="certificate-file-source-help" data-i18n="certificateSourceManagedHelp"></p>
-                                            <pre class="metrics-example" data-i18n="certificateExternalAclExample" hidden id="certificate-external-acl-example"></pre>
+                                            <p class="fine" id="certificate-file-source-help"
+                                                data-i18n="certificateSourceManagedHelp"></p>
+                                            <pre class="metrics-example" data-i18n="certificateExternalAclExample"
+                                                hidden id="certificate-external-acl-example"></pre>
                                             <label data-i18n="certificateFile" for="certificate-file"></label><input
                                                 id="certificate-file" maxlength="96" pattern="[A-Za-z0-9_.-]+"
                                                 placeholder="app.pem" required="" />
@@ -1379,7 +1419,8 @@
                             type="button">Active BANs</button>
                         <div class="cache-toolbar-status"><span class="fine" id="cache-panel-state"
                                 role="status"></span><label class="check cache-live-toggle"><input checked=""
-                                    id="cache-live" type="checkbox" /><span data-i18n="refreshViewLive">Auto in this view</span></label></div>
+                                    id="cache-live" type="checkbox" /><span data-i18n="refreshViewLive">Auto in this
+                                    view</span></label></div>
                         <p class="operation-message cache-toolbar-message" id="cache-toolbar-operation-status"
                             role="status" aria-live="polite"></p>
                     </div>
@@ -1533,7 +1574,8 @@
                             id="transform-panel-settings" type="button">Settings</button>
                         <div class="cache-toolbar-status"><span class="fine" id="transform-panel-state"
                                 role="status"></span><label class="check cache-live-toggle"><input checked=""
-                                    id="transform-live" type="checkbox" /><span data-i18n="refreshViewLive">Auto in this view</span></label></div>
+                                    id="transform-live" type="checkbox" /><span data-i18n="refreshViewLive">Auto in this
+                                    view</span></label></div>
                     </div>
                     <details class="card function-live-chart" id="transform-live-chart">
                         <summary class="function-live-chart-summary">
@@ -1675,7 +1717,9 @@
                                         <code>error:"connection reset"</code>
                                     </div>
                                 </details>
-                                <label class="file-log-consolidate" title="Consolidate vhost log rotations"><input checked id="file-log-consolidate-vhosts" type="checkbox" /><span data-i18n="fileLogsConsolidateShort">Merge rotations</span></label>
+                                <label class="file-log-consolidate" title="Consolidate vhost log rotations"><input
+                                        checked id="file-log-consolidate-vhosts" type="checkbox" /><span
+                                        data-i18n="fileLogsConsolidateShort">Merge rotations</span></label>
                                 <button class="outline" data-i18n="refresh" id="file-logs-refresh"
                                     type="button">Refresh</button>
                             </div>
@@ -1699,44 +1743,73 @@
                                 </select></label>
                         </form>
                         <div class="file-log-tabs" role="tablist" aria-label="Stored log views">
-                            <button class="file-log-tab active" id="file-log-tab-entries" type="button" role="tab" aria-controls="file-log-view-entries" aria-selected="true" data-i18n="fileLogsEntriesTab">Log entries</button>
-                            <button class="file-log-tab" id="file-log-tab-counts" type="button" role="tab" aria-controls="file-log-view-counts" aria-selected="false" data-i18n="fileLogsCountsTab">Repeated values</button>
+                            <button class="file-log-tab active" id="file-log-tab-entries" type="button" role="tab"
+                                aria-controls="file-log-view-entries" aria-selected="true"
+                                data-i18n="fileLogsEntriesTab">Log entries</button>
+                            <button class="file-log-tab" id="file-log-tab-counts" type="button" role="tab"
+                                aria-controls="file-log-view-counts" aria-selected="false"
+                                data-i18n="fileLogsCountsTab">Repeated values</button>
                         </div>
-                        <section class="file-log-advanced-parser" id="file-log-view-counts" role="tabpanel" aria-labelledby="file-log-tab-counts" hidden>
+                        <section class="file-log-advanced-parser" id="file-log-view-counts" role="tabpanel"
+                            aria-labelledby="file-log-tab-counts" hidden>
                             <h3 data-i18n="fileLogsAdvancedParser">Advanced parser · repeated values</h3>
                             <form class="file-log-aggregate-form" id="file-log-aggregate-form">
-                                <label><span data-i18n="fileLogsAggregateField">Field to count</span><input id="file-log-aggregate-field" list="file-log-field-suggestions" maxlength="128" placeholder="user_agent" /></label>
+                                <label><span data-i18n="fileLogsAggregateField">Field to count</span><input
+                                        id="file-log-aggregate-field" list="file-log-field-suggestions" maxlength="128"
+                                        placeholder="user_agent" /></label>
                                 <datalist id="file-log-field-suggestions"></datalist>
-                                <label><span data-i18n="fileLogsAggregateMin">Minimum repetitions</span><input id="file-log-aggregate-min" type="number" min="2" max="20000" value="2" /></label>
-                                <label><span data-i18n="fileLogsAggregateLimit">Top values</span><select id="file-log-aggregate-limit"><option>20</option><option selected>50</option><option>100</option><option>200</option></select></label>
-                                <button class="outline" data-i18n="fileLogsCountRepeats" type="submit">Count repeats</button>
+                                <label><span data-i18n="fileLogsAggregateMin">Minimum repetitions</span><input
+                                        id="file-log-aggregate-min" type="number" min="2" max="20000"
+                                        value="2" /></label>
+                                <label><span data-i18n="fileLogsAggregateLimit">Top values</span><select
+                                        id="file-log-aggregate-limit">
+                                        <option>20</option>
+                                        <option selected>50</option>
+                                        <option>100</option>
+                                        <option>200</option>
+                                    </select></label>
+                                <button class="outline" data-i18n="fileLogsCountRepeats" type="submit">Count
+                                    repeats</button>
                             </form>
-                            <p class="fine" data-i18n="fileLogsAggregateHelp">Counts matching values across the bounded scanned log set, not only the current page. Use fields such as user_agent, client_ip, host, path or any parsed nested field.</p>
-                            <div class="table-scroll file-log-aggregate-table"><table><thead><tr><th data-i18n="fileLogsAggregateValue">Value</th><th data-i18n="fileLogsAggregateCount">Count</th></tr></thead><tbody id="file-log-aggregate-rows"></tbody></table></div>
-                            <p class="empty" data-i18n="fileLogsAggregateEmpty" id="file-log-aggregate-empty">No repeated values for the selected field.</p>
+                            <p class="fine" data-i18n="fileLogsAggregateHelp">Counts matching values across the bounded
+                                scanned log set, not only the current page. Use fields such as user_agent, client_ip,
+                                host, path or any parsed nested field.</p>
+                            <div class="table-scroll file-log-aggregate-table">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th data-i18n="fileLogsAggregateValue">Value</th>
+                                            <th data-i18n="fileLogsAggregateCount">Count</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="file-log-aggregate-rows"></tbody>
+                                </table>
+                            </div>
+                            <p class="empty" data-i18n="fileLogsAggregateEmpty" id="file-log-aggregate-empty">No
+                                repeated values for the selected field.</p>
                             <p class="fine" id="file-log-aggregate-state" role="status"></p>
                         </section>
                         <div id="file-log-view-entries" role="tabpanel" aria-labelledby="file-log-tab-entries">
-                        <div class="file-logs-table-toolbar">
-                            <p class="fine" id="file-log-summary" role="status"></p>
-                            <details class="log-column-picker file-log-column-picker">
-                                <summary data-i18n="logColumns">Columns</summary>
-                                <div class="log-column-options" id="file-log-column-options"></div>
-                            </details>
-                        </div>
-                        <div class="table-scroll file-logs-table">
-                            <table>
-                                <thead id="file-logs-table-head">
-                                    <tr></tr>
-                                </thead>
-                                <tbody id="file-log-rows"></tbody>
-                            </table>
-                        </div>
-                        <p class="empty" data-i18n="fileLogsEmpty" id="file-logs-empty">No records match the current
-                            search.</p>
-                        <div class="file-logs-pager"><button class="quiet" data-i18n="previous" disabled
-                                id="file-logs-prev" type="button">Previous</button><button class="quiet"
-                                data-i18n="next" disabled id="file-logs-next" type="button">Next</button></div>
+                            <div class="file-logs-table-toolbar">
+                                <p class="fine" id="file-log-summary" role="status"></p>
+                                <details class="log-column-picker file-log-column-picker">
+                                    <summary data-i18n="logColumns">Columns</summary>
+                                    <div class="log-column-options" id="file-log-column-options"></div>
+                                </details>
+                            </div>
+                            <div class="table-scroll file-logs-table">
+                                <table>
+                                    <thead id="file-logs-table-head">
+                                        <tr></tr>
+                                    </thead>
+                                    <tbody id="file-log-rows"></tbody>
+                                </table>
+                            </div>
+                            <p class="empty" data-i18n="fileLogsEmpty" id="file-logs-empty">No records match the current
+                                search.</p>
+                            <div class="file-logs-pager"><button class="quiet" data-i18n="previous" disabled
+                                    id="file-logs-prev" type="button">Previous</button><button class="quiet"
+                                    data-i18n="next" disabled id="file-logs-next" type="button">Next</button></div>
                         </div>
                     </article>
                 </section>
@@ -1766,32 +1839,32 @@
                             id="settings-tab-connections" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-docker-agents" aria-selected="false" data-i18n="dockerAgents"
                             data-settings-tab="docker-agents" id="settings-tab-docker-agents" role="tab" tabindex="-1"
-                            type="button"></button><button aria-controls="settings-page-policies" aria-selected="false" data-i18n="policyRulesTitle"
-                            data-settings-tab="policies" id="settings-tab-policies" role="tab" tabindex="-1"
-                            type="button">Rules & headers</button><button aria-controls="settings-page-cache"
-                            aria-selected="false" data-i18n="cacheSettings" data-settings-tab="cache"
-                            id="settings-tab-cache" role="tab" tabindex="-1" type="button"></button><button
-                            aria-controls="settings-page-transform" aria-selected="false" data-i18n="transformSettings"
-                            data-settings-tab="transform" id="settings-tab-transform" role="tab" tabindex="-1"
-                            type="button"></button><button aria-controls="settings-page-forwarding"
-                            aria-selected="false" data-i18n="forwardingSettings" data-settings-tab="forwarding"
-                            id="settings-tab-forwarding" role="tab" tabindex="-1" type="button"></button><button
-                            aria-controls="settings-page-pages" aria-selected="false" data-i18n="globalPages"
-                            data-settings-tab="pages" id="settings-tab-pages" role="tab" tabindex="-1"
-                            type="button"></button><button aria-controls="settings-page-logging" aria-selected="false"
-                            data-i18n="logging" data-settings-tab="logging" id="settings-tab-logging" role="tab"
-                            tabindex="-1" type="button"></button><button aria-controls="settings-page-geoip"
-                            aria-selected="false" data-i18n="geoipUpdatesTitle" data-settings-tab="geoip"
-                            id="settings-tab-geoip" role="tab" tabindex="-1" type="button"></button><button
-                            aria-controls="settings-page-prometheus" aria-selected="false" data-i18n="prometheusTitle"
-                            data-settings-tab="prometheus" id="settings-tab-prometheus" role="tab" tabindex="-1"
-                            type="button"></button><button
+                            type="button"></button><button aria-controls="settings-page-policies" aria-selected="false"
+                            data-i18n="policyRulesTitle" data-settings-tab="policies" id="settings-tab-policies"
+                            role="tab" tabindex="-1" type="button">Rules & headers</button><button
+                            aria-controls="settings-page-cache" aria-selected="false" data-i18n="cacheSettings"
+                            data-settings-tab="cache" id="settings-tab-cache" role="tab" tabindex="-1"
+                            type="button"></button><button aria-controls="settings-page-transform" aria-selected="false"
+                            data-i18n="transformSettings" data-settings-tab="transform" id="settings-tab-transform"
+                            role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-forwarding" aria-selected="false"
+                            data-i18n="forwardingSettings" data-settings-tab="forwarding" id="settings-tab-forwarding"
+                            role="tab" tabindex="-1" type="button"></button><button aria-controls="settings-page-pages"
+                            aria-selected="false" data-i18n="globalPages" data-settings-tab="pages"
+                            id="settings-tab-pages" role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-logging" aria-selected="false" data-i18n="logging"
+                            data-settings-tab="logging" id="settings-tab-logging" role="tab" tabindex="-1"
+                            type="button"></button><button aria-controls="settings-page-geoip" aria-selected="false"
+                            data-i18n="geoipUpdatesTitle" data-settings-tab="geoip" id="settings-tab-geoip" role="tab"
+                            tabindex="-1" type="button"></button><button aria-controls="settings-page-prometheus"
+                            aria-selected="false" data-i18n="prometheusTitle" data-settings-tab="prometheus"
+                            id="settings-tab-prometheus" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-administration" aria-selected="false"
                             data-i18n="administration" data-settings-tab="administration"
                             id="settings-tab-administration" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-system-info" aria-selected="false"
-                            data-i18n="systemInformation" data-settings-tab="system-info"
-                            id="settings-tab-system-info" role="tab" tabindex="-1" type="button"></button><button
+                            data-i18n="systemInformation" data-settings-tab="system-info" id="settings-tab-system-info"
+                            role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-certificate-api" aria-selected="false"
                             data-i18n="certificateApiTitle" data-settings-tab="certificate-api"
                             id="settings-tab-certificate-api" role="tab" tabindex="-1" type="button"></button><button
@@ -1930,33 +2003,60 @@
                                                 data-i18n="dashboardWidgetsHelp">Show, hide and reorder the telemetry
                                                 cards at the top of Overview.</small>
                                             <div class="dashboard-widget-list" id="dashboard-widget-list"></div>
+                                            <small class="fine" data-i18n="streamWidgetSettingsHelp">Stream cards are
+                                                opt-in and only change Dashboard presentation, not Stream routing or
+                                                monitoring.</small>
                                         </div>
                                     </div>
                                 </section>
                                 <section class="appearance-section" id="refresh-preferences">
-                                    <div class="appearance-section-heading"><div>
-                                        <div class="small-label" data-i18n="refreshSection">REFRESH</div>
-                                        <h3 data-i18n="refreshTitle">Data refresh</h3>
-                                    </div><button class="quiet appearance-section-reset" id="refresh-reset" type="button" data-i18n="resetSection">Reset section</button></div>
-                                    <p class="fine" data-i18n="refreshHelp">Per-account refresh intervals. Off pauses all automatic sources; manual refresh remains available.</p>
+                                    <div class="appearance-section-heading">
+                                        <div>
+                                            <div class="small-label" data-i18n="refreshSection">REFRESH</div>
+                                            <h3 data-i18n="refreshTitle">Data refresh</h3>
+                                        </div><button class="quiet appearance-section-reset" id="refresh-reset"
+                                            type="button" data-i18n="resetSection">Reset section</button>
+                                    </div>
+                                    <p class="fine" data-i18n="refreshHelp">Per-account refresh intervals. Off pauses
+                                        all automatic sources; manual refresh remains available.</p>
                                     <div class="appearance-settings-grid">
-                                        <label class="check"><input type="checkbox" checked id="refresh-live-enabled" data-refresh-preference="live_enabled" />
-                                            <span data-i18n="refreshLiveEnabled">Automatic refresh enabled</span></label>
+                                        <label class="check"><input type="checkbox" checked id="refresh-live-enabled"
+                                                data-refresh-preference="live_enabled" />
+                                            <span data-i18n="refreshLiveEnabled">Automatic refresh
+                                                enabled</span></label>
                                         <label><span data-i18n="refreshOverview">Live overview / SSE interval</span>
-                                            <select id="refresh-overview-seconds" data-refresh-preference="overview_seconds">
-                                                <option value="1">1 s</option><option selected value="2">2 s</option><option value="5">5 s</option><option value="10">10 s</option>
+                                            <select id="refresh-overview-seconds"
+                                                data-refresh-preference="overview_seconds">
+                                                <option value="1">1 s</option>
+                                                <option selected value="2">2 s</option>
+                                                <option value="5">5 s</option>
+                                                <option value="10">10 s</option>
                                             </select></label>
                                         <label><span data-i18n="refreshTraffic">Traffic interval</span>
-                                            <select id="refresh-traffic-seconds" data-refresh-preference="traffic_seconds">
-                                                <option value="0" data-i18n="refreshManual">Manual</option><option value="3">3 s</option><option selected value="5">5 s</option><option value="10">10 s</option><option value="30">30 s</option>
+                                            <select id="refresh-traffic-seconds"
+                                                data-refresh-preference="traffic_seconds">
+                                                <option value="0" data-i18n="refreshManual">Manual</option>
+                                                <option value="3">3 s</option>
+                                                <option selected value="5">5 s</option>
+                                                <option value="10">10 s</option>
+                                                <option value="30">30 s</option>
                                             </select></label>
                                         <label><span data-i18n="refreshCache">Cache interval</span>
                                             <select id="refresh-cache-seconds" data-refresh-preference="cache_seconds">
-                                                <option value="0" data-i18n="refreshManual">Manual</option><option value="3">3 s</option><option selected value="5">5 s</option><option value="10">10 s</option><option value="30">30 s</option>
+                                                <option value="0" data-i18n="refreshManual">Manual</option>
+                                                <option value="3">3 s</option>
+                                                <option selected value="5">5 s</option>
+                                                <option value="10">10 s</option>
+                                                <option value="30">30 s</option>
                                             </select></label>
                                         <label><span data-i18n="refreshSystemInfo">System information interval</span>
-                                            <select id="refresh-system-info-seconds" data-refresh-preference="system_info_seconds">
-                                                <option value="0" data-i18n="refreshManual">Manual</option><option value="15">15 s</option><option value="30">30 s</option><option selected value="60">60 s</option><option value="300">300 s</option>
+                                            <select id="refresh-system-info-seconds"
+                                                data-refresh-preference="system_info_seconds">
+                                                <option value="0" data-i18n="refreshManual">Manual</option>
+                                                <option value="15">15 s</option>
+                                                <option value="30">30 s</option>
+                                                <option selected value="60">60 s</option>
+                                                <option value="300">300 s</option>
                                             </select></label>
                                     </div>
                                 </section>
@@ -2066,91 +2166,117 @@
                         <section aria-labelledby="settings-tab-policies" class="settings-page"
                             data-settings-page="policies" hidden="" id="settings-page-policies" role="tabpanel">
                             <div class="card edit-form">
-                                <div class="card-heading"><h2 data-i18n="policyRulesTitle">Rules & headers</h2><span class="pill live" data-i18n="hotApply">LIVE APPLY</span></div>
-                                <nav aria-label="Rules and headers" class="settings-tabs sub-tabs" id="policy-settings-tabs" role="tablist">
-                                    <button aria-selected="true" data-policy-settings-tab="user-agent" data-i18n="globalUaBlockingTitle" type="button">Global User-Agent blocklist</button>
-                                    <button aria-selected="false" data-policy-settings-tab="headers" data-i18n="customHeaders" type="button">Global custom headers</button>
-                                    <button aria-selected="false" data-policy-settings-tab="response" data-i18n="responseSettings" type="button">Client response</button>
+                                <div class="card-heading">
+                                    <h2 data-i18n="policyRulesTitle">Rules & headers</h2><span class="pill live"
+                                        data-i18n="hotApply">LIVE APPLY</span>
+                                </div>
+                                <nav aria-label="Rules and headers" class="settings-tabs sub-tabs"
+                                    id="policy-settings-tabs" role="tablist">
+                                    <button aria-selected="true" data-policy-settings-tab="user-agent"
+                                        data-i18n="globalUaBlockingTitle" type="button">Global User-Agent
+                                        blocklist</button>
+                                    <button aria-selected="false" data-policy-settings-tab="headers"
+                                        data-i18n="customHeaders" type="button">Global custom headers</button>
+                                    <button aria-selected="false" data-policy-settings-tab="response"
+                                        data-i18n="responseSettings" type="button">Client response</button>
                                 </nav>
                             </div>
                             <div data-policy-settings-page="user-agent">
                                 <article class="card security-policy-card">
                                     <div class="card-heading">
-                                        <div><span class="small-label" data-i18n="userAgentBlocking">USER-AGENT BLOCKING</span>
+                                        <div><span class="small-label" data-i18n="userAgentBlocking">USER-AGENT
+                                                BLOCKING</span>
                                             <h2 data-i18n="globalUaBlockingTitle">Global User-Agent blocklist</h2>
-                                            <p class="fine" data-i18n="globalUaBlockingHelp">Blocks matching User-Agent values on public proxy vhosts before an upstream is opened. Per-vhost lists are configured in Vhosts → Security.</p>
+                                            <p class="fine" data-i18n="globalUaBlockingHelp">Blocks matching User-Agent
+                                                values on public proxy vhosts before an upstream is opened. Per-vhost
+                                                lists are configured in Vhosts → Security.</p>
                                         </div>
                                     </div>
                                     <form class="edit-form security-inline-form" id="global-ua-block-form">
-                                        <label class="check"><input id="global-ua-block-enabled" type="checkbox" /><span data-i18n="enabled">Enabled</span></label>
-                                        <label><span data-i18n="uaBlockPatterns">Blocked patterns, one per line</span><textarea id="global-ua-block-patterns" rows="6" maxlength="32768" spellcheck="false" placeholder="BadBot&#10;curl/*&#10;*scanner*"></textarea></label>
-                                        <p class="fine" data-i18n="uaBlockPatternHelp">Matching is case-insensitive. Plain text matches a substring; * is a wildcard. Requests without User-Agent are not blocked by this rule.</p>
-                                        <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate, save and apply</button></div>
+                                        <label class="check"><input id="global-ua-block-enabled" type="checkbox" /><span
+                                                data-i18n="enabled">Enabled</span></label>
+                                        <label><span data-i18n="uaBlockPatterns">Blocked patterns, one per
+                                                line</span><textarea id="global-ua-block-patterns" rows="6"
+                                                maxlength="32768" spellcheck="false"
+                                                placeholder="BadBot&#10;curl/*&#10;*scanner*"></textarea></label>
+                                        <p class="fine" data-i18n="uaBlockPatternHelp">Matching is case-insensitive.
+                                            Plain text matches a substring; * is a wildcard. Requests without User-Agent
+                                            are not blocked by this rule.</p>
+                                        <div class="form-actions"><button class="primary" data-i18n="apply"
+                                                type="submit">Validate, save and apply</button></div>
                                     </form>
                                 </article>
                             </div>
-                        <div data-policy-settings-page="headers" hidden="">
-                            <form class="card edit-form" id="headers-form">
-                                <div class="card-heading">
-                                    <h2 data-i18n="customHeaders">Global custom headers</h2><span class="pill live"
-                                        data-i18n="hotApply">LIVE APPLY</span>
-                                </div>
-                                <p class="fine" data-i18n="globalHeadersHelp">Request rules go to the backend; response
-                                    rules go to the client. Route rules run after global rules. Server policy takes
-                                    final precedence.</p>
-                                <h3 class="subheading" data-i18n="responseHeaders">Response to client</h3>
-                                <div class="header-rules" id="response-header-rules"></div><button class="quiet"
-                                    data-i18n="addHeader" id="add-response-header" type="button">Add header
-                                    rule</button>
-                                <h3 class="subheading" data-i18n="requestHeaders">Request to backend</h3>
-                                <div class="header-rules" id="request-header-rules"></div><button class="quiet"
-                                    data-i18n="addHeader" id="add-request-header" type="button">Add header rule</button>
-                                <p class="fine" data-i18n="headersHelp">Operations: set, append, remove. Transport, body
-                                    encoding and client-identity headers are protected.</p>
-                                <div class="form-actions"><button class="primary" data-i18n="saveHeaders"
-                                        type="submit">Apply header rules</button></div>
-                            </form>
-                        </div>
-                        <div data-policy-settings-page="response" hidden="">
-                            <form class="card edit-form" id="response-form">
-                                <div class="card-heading">
-                                    <h2 data-i18n="responseSettings">Client response</h2><span class="pill live"
-                                        data-i18n="hotApply">LIVE APPLY</span>
-                                </div>
-                                <label data-i18n="serverHeader" for="server-mode">Server header</label><select
-                                    id="server-mode">
-                                    <option data-i18n="serverPreserve" value="preserve">Preserve origin value</option>
-                                    <option data-i18n="serverHide" value="hide">Hide completely</option>
-                                    <option data-i18n="serverCustom" selected value="custom">Replace / add custom value
-                                    </option>
-                                </select>
-                                <label data-i18n="serverValue" for="server-value">Custom Server value</label><input
-                                    id="server-value" maxlength="256" placeholder="RustProxy" value="RustProxy"
-                                    spellcheck="false" />
-                                <h3 class="subheading" data-i18n="diagnosticHeaders">Diagnostic headers</h3>
-                                <div class="switch-grid">
-                                    <label class="check"><input id="expose-request-id"
-                                            type="checkbox" /><span>X-Request-ID</span></label>
-                                </div>
-                                <h3 class="subheading" data-i18n="compression">Streaming compression</h3>
-                                <div class="switch-grid"><label class="check"><input id="compress-gzip"
-                                            type="checkbox" /><span>gzip</span></label><label class="check"><input
-                                            id="compress-br" type="checkbox" /><span>Brotli (br)</span></label><label
-                                        class="check"><input id="compress-zstd" type="checkbox" /><span>Zstandard
-                                            (zstd)</span></label><label class="check"><input id="compress-deflate"
-                                            type="checkbox" /><span>deflate</span></label></div>
-                                <label data-i18n="compressionMin" for="compress-min">Minimum response size
-                                    (bytes)</label><input id="compress-min" max="1048576" min="32" required=""
-                                    type="number" />
-                                <p class="fine" data-i18n="compressionHelp">Negotiates Accept-Encoding using client
-                                    q-values and zstd → br → gzip → deflate as the server preference for equal quality.
-                                    Cookies, Authorization, Set-Cookie, private and no-store responses may be
-                                    compressed. Existing Content-Encoding, ranges, SSE, upgrades and no-transform are
-                                    passed through.</p>
-                                <div class="form-actions"><button class="primary" data-i18n="saveResponse"
-                                        type="submit">Apply response settings</button></div>
-                            </form>
-                        </div>
+                            <div data-policy-settings-page="headers" hidden="">
+                                <form class="card edit-form" id="headers-form">
+                                    <div class="card-heading">
+                                        <h2 data-i18n="customHeaders">Global custom headers</h2><span class="pill live"
+                                            data-i18n="hotApply">LIVE APPLY</span>
+                                    </div>
+                                    <p class="fine" data-i18n="globalHeadersHelp">Request rules go to the backend;
+                                        response
+                                        rules go to the client. Route rules run after global rules. Server policy takes
+                                        final precedence.</p>
+                                    <h3 class="subheading" data-i18n="responseHeaders">Response to client</h3>
+                                    <div class="header-rules" id="response-header-rules"></div><button class="quiet"
+                                        data-i18n="addHeader" id="add-response-header" type="button">Add header
+                                        rule</button>
+                                    <h3 class="subheading" data-i18n="requestHeaders">Request to backend</h3>
+                                    <div class="header-rules" id="request-header-rules"></div><button class="quiet"
+                                        data-i18n="addHeader" id="add-request-header" type="button">Add header
+                                        rule</button>
+                                    <p class="fine" data-i18n="headersHelp">Operations: set, append, remove. Transport,
+                                        body
+                                        encoding and client-identity headers are protected.</p>
+                                    <div class="form-actions"><button class="primary" data-i18n="saveHeaders"
+                                            type="submit">Apply header rules</button></div>
+                                </form>
+                            </div>
+                            <div data-policy-settings-page="response" hidden="">
+                                <form class="card edit-form" id="response-form">
+                                    <div class="card-heading">
+                                        <h2 data-i18n="responseSettings">Client response</h2><span class="pill live"
+                                            data-i18n="hotApply">LIVE APPLY</span>
+                                    </div>
+                                    <label data-i18n="serverHeader" for="server-mode">Server header</label><select
+                                        id="server-mode">
+                                        <option data-i18n="serverPreserve" value="preserve">Preserve origin value
+                                        </option>
+                                        <option data-i18n="serverHide" value="hide">Hide completely</option>
+                                        <option data-i18n="serverCustom" selected value="custom">Replace / add custom
+                                            value
+                                        </option>
+                                    </select>
+                                    <label data-i18n="serverValue" for="server-value">Custom Server value</label><input
+                                        id="server-value" maxlength="256" placeholder="RustProxy" value="RustProxy"
+                                        spellcheck="false" />
+                                    <h3 class="subheading" data-i18n="diagnosticHeaders">Diagnostic headers</h3>
+                                    <div class="switch-grid">
+                                        <label class="check"><input id="expose-request-id"
+                                                type="checkbox" /><span>X-Request-ID</span></label>
+                                    </div>
+                                    <h3 class="subheading" data-i18n="compression">Streaming compression</h3>
+                                    <div class="switch-grid"><label class="check"><input id="compress-gzip"
+                                                type="checkbox" /><span>gzip</span></label><label class="check"><input
+                                                id="compress-br" type="checkbox" /><span>Brotli
+                                                (br)</span></label><label class="check"><input id="compress-zstd"
+                                                type="checkbox" /><span>Zstandard
+                                                (zstd)</span></label><label class="check"><input id="compress-deflate"
+                                                type="checkbox" /><span>deflate</span></label></div>
+                                    <label data-i18n="compressionMin" for="compress-min">Minimum response size
+                                        (bytes)</label><input id="compress-min" max="1048576" min="32" required=""
+                                        type="number" />
+                                    <p class="fine" data-i18n="compressionHelp">Negotiates Accept-Encoding using client
+                                        q-values and zstd → br → gzip → deflate as the server preference for equal
+                                        quality.
+                                        Cookies, Authorization, Set-Cookie, private and no-store responses may be
+                                        compressed. Existing Content-Encoding, ranges, SSE, upgrades and no-transform
+                                        are
+                                        passed through.</p>
+                                    <div class="form-actions"><button class="primary" data-i18n="saveResponse"
+                                            type="submit">Apply response settings</button></div>
+                                </form>
+                            </div>
                         </section>
                         <div aria-labelledby="settings-tab-cache" class="settings-page" data-settings-page="cache"
                             hidden="" id="settings-page-cache" role="tabpanel">
@@ -2376,32 +2502,46 @@
                                                 type="checkbox" /><span>Cache-Status (RFC 9211)</span></label><label
                                             class="check"><input id="cache-resident-age-header"
                                                 type="checkbox" /><span>X-Cache-Resident-Age</span></label></div>
-                                    <label class="check"><input id="cache-only-hits" type="checkbox" /><span data-i18n="cacheOnlyHits">Expose cache diagnostics only on HIT (hide MISS/BYPASS)</span></label>
+                                    <label class="check"><input id="cache-only-hits" type="checkbox" /><span
+                                            data-i18n="cacheOnlyHits">Expose cache diagnostics only on HIT (hide
+                                            MISS/BYPASS)</span></label>
                                     <div class="cache-via-setting">
                                         <label class="check"><input id="cache-via-enabled" type="checkbox" /><span
                                                 data-i18n="cacheViaEnable">Add Via response header</span></label>
                                         <label><span data-i18n="cacheViaValue">Via header value</span><input
-                                                id="cache-via-value" maxlength="256" placeholder="RustProxy"
-                                                required="" type="text" /></label>
+                                                id="cache-via-value" maxlength="256" placeholder="RustProxy" required=""
+                                                type="text" /></label>
                                     </div>
                                     <p class="fine" data-i18n="cacheViaHelp">Defaults to Via: RustProxy. Changing this
                                         response-only header does not purge cached objects.</p>
                                     <div class="cache-maintenance-help">
-                                        <h3 class="subheading" data-i18n="cacheHttpInvalidationTitle">HTTP BAN / PURGE IP allowlist</h3>
+                                        <h3 class="subheading" data-i18n="cacheHttpInvalidationTitle">HTTP BAN / PURGE
+                                            IP allowlist</h3>
                                         <details class="metric-info cache-maintenance-info">
-                                            <summary aria-label="curl examples for HTTP BAN and PURGE" data-i18n-aria="cacheHttpInvalidationCurlLabel">i</summary>
+                                            <summary aria-label="curl examples for HTTP BAN and PURGE"
+                                                data-i18n-aria="cacheHttpInvalidationCurlLabel">i</summary>
                                             <div class="metric-info-popover" role="note">
-                                                <p class="fine" data-i18n="cacheHttpInvalidationCurlIntro">Run curl from an allowlisted IP against a public vhost:</p>
+                                                <p class="fine" data-i18n="cacheHttpInvalidationCurlIntro">Run curl from
+                                                    an allowlisted IP against a public vhost:</p>
                                                 <code>curl -i -X PURGE 'https://site.example/assets/app_abcdef0123456789.js'</code>
                                                 <code>curl -i -X BAN 'https://site.example/assets/'</code>
                                                 <code>curl -i -X BAN 'https://site.example/' -H 'X-RustProxy-Confirm-Wide: 1'</code>
-                                                <p class="fine" data-i18n="cacheHttpInvalidationCurlNote">PURGE removes an exact URL; BAN invalidates a path prefix for 1 hour. No admin cookie is needed, but your IP must be allowed. A reverse proxy must forward these methods and trusted client IP information.</p>
+                                                <p class="fine" data-i18n="cacheHttpInvalidationCurlNote">PURGE removes
+                                                    an exact URL; BAN invalidates a path prefix for 1 hour. No admin
+                                                    cookie is needed, but your IP must be allowed. A reverse proxy must
+                                                    forward these methods and trusted client IP information.</p>
                                             </div>
                                         </details>
                                     </div>
-                                    <label><span data-i18n="cacheHttpInvalidationAddresses">Allowed client IP addresses or CIDRs (one per line)</span>
-                                        <textarea id="cache-http-invalidation-cidrs" rows="4" spellcheck="false" placeholder="192.0.2.10&#10;2001:db8:10::/64"></textarea></label>
-                                    <p class="fine" data-i18n="cacheHttpInvalidationHelp">Empty = disabled. PURGE /path?query removes exact matching entries; BAN /path lazily blocks cached URLs starting with the prefix (TTL 1 hour, optional X-RustProxy-Ban-Ttl). BAN / requires X-RustProxy-Confirm-Wide: 1. Only the matched vhost and Host are affected. Trusted reverse proxies must sanitize forwarding headers.</p>
+                                    <label><span data-i18n="cacheHttpInvalidationAddresses">Allowed client IP addresses
+                                            or CIDRs (one per line)</span>
+                                        <textarea id="cache-http-invalidation-cidrs" rows="4" spellcheck="false"
+                                            placeholder="192.0.2.10&#10;2001:db8:10::/64"></textarea></label>
+                                    <p class="fine" data-i18n="cacheHttpInvalidationHelp">Empty = disabled. PURGE
+                                        /path?query removes exact matching entries; BAN /path lazily blocks cached URLs
+                                        starting with the prefix (TTL 1 hour, optional X-RustProxy-Ban-Ttl). BAN /
+                                        requires X-RustProxy-Confirm-Wide: 1. Only the matched vhost and Host are
+                                        affected. Trusted reverse proxies must sanitize forwarding headers.</p>
                                     <p class="fine" data-i18n="cacheAgeHelp">Age is sent on cache hits unless an
                                         explicit response-header rule removes or replaces it. Such Age rules are
                                         wire-only and do not change cache freshness.</p>
@@ -2647,7 +2787,9 @@
                                     <h3 class="subheading" data-i18n="errorLogTitle">Error file</h3>
                                     <label class="check"><input id="error-log-enabled" type="checkbox" /><span
                                             data-i18n="enabled">Enabled</span></label>
-                                    <p class="fine" data-i18n="errorLogRoutingHelp">Warnings, errors and worker panics go to this file when enabled, or to the console/systemd journal when disabled. File failures fall back to the console.</p>
+                                    <p class="fine" data-i18n="errorLogRoutingHelp">Warnings, errors and worker panics
+                                        go to this file when enabled, or to the console/systemd journal when disabled.
+                                        File failures fall back to the console.</p>
                                     <div class="field-grid">
                                         <label><span data-i18n="errorLogPath">Error log path</span><input
                                                 id="error-log-path" maxlength="1024"
@@ -2664,8 +2806,8 @@
                                 </form>
                             </div>
                         </div>
-                        <div aria-labelledby="settings-tab-geoip" class="settings-page"
-                            data-settings-page="geoip" hidden="" id="settings-page-geoip" role="tabpanel">
+                        <div aria-labelledby="settings-tab-geoip" class="settings-page" data-settings-page="geoip"
+                            hidden="" id="settings-page-geoip" role="tabpanel">
                             <form class="card edit-form" id="geoip-form">
                                 <div class="card-heading">
                                     <h2 data-i18n="geoipUpdatesTitle"></h2><span class="pill">AUTO</span>
@@ -2686,18 +2828,18 @@
                                 <div class="field-grid" id="geoip-csv-fields">
                                     <label><span data-i18n="geoipIpv4Url"></span><input id="geoip-ipv4-url"
                                             maxlength="2048" required="" type="url" /></label>
-                                    <label><span data-i18n="geoipIpv4ChecksumUrl"></span><input id="geoip-ipv4-checksum-url"
-                                            maxlength="2048" type="url" /></label>
+                                    <label><span data-i18n="geoipIpv4ChecksumUrl"></span><input
+                                            id="geoip-ipv4-checksum-url" maxlength="2048" type="url" /></label>
                                     <label><span data-i18n="geoipIpv6Url"></span><input id="geoip-ipv6-url"
                                             maxlength="2048" required="" type="url" /></label>
-                                    <label><span data-i18n="geoipIpv6ChecksumUrl"></span><input id="geoip-ipv6-checksum-url"
-                                            maxlength="2048" type="url" /></label>
+                                    <label><span data-i18n="geoipIpv6ChecksumUrl"></span><input
+                                            id="geoip-ipv6-checksum-url" maxlength="2048" type="url" /></label>
                                 </div>
                                 <div class="field-grid" id="geoip-mmdb-fields" hidden="">
                                     <label><span data-i18n="geoipMmdbUrl"></span><input id="geoip-mmdb-url"
                                             maxlength="2048" type="url" /></label>
-                                    <label><span data-i18n="geoipMmdbChecksumUrl"></span><input id="geoip-mmdb-checksum-url"
-                                            maxlength="2048" type="url" /></label>
+                                    <label><span data-i18n="geoipMmdbChecksumUrl"></span><input
+                                            id="geoip-mmdb-checksum-url" maxlength="2048" type="url" /></label>
                                 </div>
                                 <p class="fine" data-i18n="geoipSourceHelp"></p>
                                 <p class="fine" id="geoip-status" role="status"></p>
@@ -2778,16 +2920,23 @@
                                         data-i18n="administrationHttps">Enable HTTPS for administration</span></label>
                                 <label><span data-i18n="administrationCertificate">Certificate</span><select
                                         id="admin-certificate"></select></label>
-                                <label><span data-i18n="administrationPublicOrigin">Public panel HTTPS origin (optional)</span><input
-                                        id="admin-public-origin" maxlength="255" placeholder="https://panel.example.com"
-                                        type="url" spellcheck="false" autocomplete="off" /></label>
-                                <p class="fine" data-i18n="administrationPublicOriginHelp">Pins the browser-facing HTTPS scheme, hostname and optional port for Origin/CSRF checks behind a trusted reverse proxy; it is not only a DNS allowlist. The hostname is automatically allowed. Restart required.</p>
+                                <label><span data-i18n="administrationPublicOrigin">Public panel HTTPS origin
+                                        (optional)</span><input id="admin-public-origin" maxlength="255"
+                                        placeholder="https://panel.example.com" type="url" spellcheck="false"
+                                        autocomplete="off" /></label>
+                                <p class="fine" data-i18n="administrationPublicOriginHelp">Pins the browser-facing HTTPS
+                                    scheme, hostname and optional port for Origin/CSRF checks behind a trusted reverse
+                                    proxy; it is not only a DNS allowlist. The hostname is automatically allowed.
+                                    Restart required.</p>
                                 <details id="admin-extra-hosts-details">
-                                    <summary data-i18n="administrationHostsAdvanced">Advanced: additional allowed DNS hostnames</summary>
-                                    <label><span data-i18n="administrationHosts">Additional allowed DNS hostnames</span><textarea
-                                            id="admin-hosts" rows="4" spellcheck="false"
+                                    <summary data-i18n="administrationHostsAdvanced">Advanced: additional allowed DNS
+                                        hostnames</summary>
+                                    <label><span data-i18n="administrationHosts">Additional allowed DNS
+                                            hostnames</span><textarea id="admin-hosts" rows="4" spellcheck="false"
                                             placeholder="other-admin.example.com"></textarea></label>
-                                    <p class="fine" data-i18n="administrationHostsHelp">Only extra hostnames belong here. The hostname from the public panel URL is automatically included; without a public URL this remains an independent strict allowlist.</p>
+                                    <p class="fine" data-i18n="administrationHostsHelp">Only extra hostnames belong
+                                        here. The hostname from the public panel URL is automatically included; without
+                                        a public URL this remains an independent strict allowlist.</p>
                                 </details>
                                 <label><span data-i18n="administrationSessionDays">Administrator session lifetime
                                         (days)</span><input id="admin-session-days" min="7" max="30" step="1"
@@ -2796,11 +2945,17 @@
                                     absolute 7–30 day lifetime.</p>
                                 <h3 class="subheading" data-i18n="panelCompressionTitle">Panel content compression</h3>
                                 <div class="switch-grid">
-                                    <label class="check"><input id="admin-compression-zstd" type="checkbox" checked /><span>Zstd</span></label>
-                                    <label class="check"><input id="admin-compression-br" type="checkbox" checked /><span>Brotli (br)</span></label>
-                                    <label class="check"><input id="admin-compression-gzip" type="checkbox" checked /><span>gzip</span></label>
+                                    <label class="check"><input id="admin-compression-zstd" type="checkbox"
+                                            checked /><span>Zstd</span></label>
+                                    <label class="check"><input id="admin-compression-br" type="checkbox"
+                                            checked /><span>Brotli (br)</span></label>
+                                    <label class="check"><input id="admin-compression-gzip" type="checkbox"
+                                            checked /><span>gzip</span></label>
                                 </div>
-                                <p class="fine" data-i18n="panelCompressionHelp">The browser negotiates the best supported encoding (equal quality: Zstd → Brotli → gzip). Disable all to send uncompressed panel assets. Applies immediately; a reverse proxy may forward or re-encode the response.</p>
+                                <p class="fine" data-i18n="panelCompressionHelp">The browser negotiates the best
+                                    supported encoding (equal quality: Zstd → Brotli → gzip). Disable all to send
+                                    uncompressed panel assets. Applies immediately; a reverse proxy may forward or
+                                    re-encode the response.</p>
                                 <p class="fine" id="admin-status" role="status"></p>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
                                         type="submit">Validate, save and apply</button></div>
@@ -2810,48 +2965,81 @@
                             data-settings-page="system-info" hidden="" id="settings-page-system-info" role="tabpanel">
                             <article class="card edit-form runtime-information-card">
                                 <div class="card-heading">
-                                    <h2 data-i18n="systemInformation">System information</h2><div class="system-info-heading-actions"><span class="pill">API</span><button class="quiet" data-i18n="refreshNow" id="system-info-refresh" type="button">Refresh now</button></div>
+                                    <h2 data-i18n="systemInformation">System information</h2>
+                                    <div class="system-info-heading-actions"><span class="pill">API</span><button
+                                            class="quiet" data-i18n="refreshNow" id="system-info-refresh"
+                                            type="button">Refresh now</button></div>
                                 </div>
-                                <p class="fine" data-i18n="systemInformationHelp">Read-only information from the authenticated system-info API. Unavailable metrics are not estimated.</p>
+                                <p class="fine" data-i18n="systemInformationHelp">Read-only information from the
+                                    authenticated system-info API. Unavailable metrics are not estimated.</p>
                                 <p class="fine" id="system-info-refresh-note" role="status"></p>
                                 <h3 data-i18n="systemHostHeading">Operating system and hardware</h3>
                                 <div class="runtime-information-grid">
-                                    <div><span class="small-label" data-i18n="runtimePlatform">Platform</span><code id="runtime-platform">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemOsVersion">Operating system</span><code id="runtime-operating-system">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemKernel">Kernel</span><code id="runtime-kernel-version">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemArchitecture">Architecture</span><code id="runtime-architecture">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemLogicalCpus">Logical CPUs</span><code id="runtime-logical-cpus">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemCpuLoad">CPU usage</span><code id="runtime-cpu-usage">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemMemory">RAM used / total</span><code id="runtime-system-memory">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemUptime">System uptime</span><code id="runtime-system-uptime">-</code></div>
+                                    <div><span class="small-label" data-i18n="runtimePlatform">Platform</span><code
+                                            id="runtime-platform">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemOsVersion">Operating
+                                            system</span><code id="runtime-operating-system">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemKernel">Kernel</span><code
+                                            id="runtime-kernel-version">-</code></div>
+                                    <div><span class="small-label"
+                                            data-i18n="systemArchitecture">Architecture</span><code
+                                            id="runtime-architecture">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemLogicalCpus">Logical
+                                            CPUs</span><code id="runtime-logical-cpus">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemCpuLoad">CPU usage</span><code
+                                            id="runtime-cpu-usage">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemMemory">RAM used / total</span><code
+                                            id="runtime-system-memory">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemUptime">System uptime</span><code
+                                            id="runtime-system-uptime">-</code></div>
                                 </div>
                                 <h3 data-i18n="systemProcessHeading">RustProxy process</h3>
                                 <div class="runtime-information-grid">
-                                    <div><span class="small-label" data-i18n="systemAppVersion">RustProxy version</span><code id="runtime-version">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemProcessUptime">Process uptime</span><code id="runtime-process-uptime">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemProcessMemory">Process RAM (RSS)</span><code id="runtime-process-memory">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemProcessThreads">Process threads</span><code id="runtime-process-threads">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemOpenFds">Open file descriptors</span><code id="runtime-open-fds">-</code></div>
-                                    <div><span class="small-label" data-i18n="statisticsSource">Statistics source</span><code id="runtime-statistics-source">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemAppVersion">RustProxy
+                                            version</span><code id="runtime-version">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemProcessUptime">Process
+                                            uptime</span><code id="runtime-process-uptime">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemProcessMemory">Process RAM
+                                            (RSS)</span><code id="runtime-process-memory">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemProcessThreads">Process
+                                            threads</span><code id="runtime-process-threads">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemOpenFds">Open file
+                                            descriptors</span><code id="runtime-open-fds">-</code></div>
+                                    <div><span class="small-label" data-i18n="statisticsSource">Statistics
+                                            source</span><code id="runtime-statistics-source">-</code></div>
                                 </div>
                             </article>
                             <article class="card edit-form runtime-information-card">
-                                <div class="card-heading"><h2 data-i18n="systemCertificateHeading">ACME / Python environment</h2></div>
-                                <p class="fine" data-i18n="systemCertificateHelp">Versions refer to the interpreter and tools actually selected for certificate management, not an arbitrary Python installation.</p>
+                                <div class="card-heading">
+                                    <h2 data-i18n="systemCertificateHeading">ACME / Python environment</h2>
+                                </div>
+                                <p class="fine" data-i18n="systemCertificateHelp">Versions refer to the interpreter and
+                                    tools actually selected for certificate management, not an arbitrary Python
+                                    installation.</p>
                                 <div class="runtime-information-grid">
-                                    <div><span class="small-label" data-i18n="runtimeAcmeMode">ACME mode</span><code id="runtime-acme-mode">-</code></div>
-                                    <div><span class="small-label" data-i18n="systemAcmeStatus">ACME status</span><code id="runtime-acme-status">-</code></div>
-                                    <div><span class="small-label" data-i18n="runtimePython">Python</span><code id="runtime-python">-</code></div>
-                                    <div><span class="small-label" data-i18n="runtimePip">pip</span><code id="runtime-pip">-</code></div>
-                                    <div><span class="small-label" data-i18n="runtimeCertbot">Certbot</span><code id="runtime-certbot">-</code></div>
-                                    <div><span class="small-label" data-i18n="certificateRuntimePath">Managed environment</span><code id="runtime-acme-directory">-</code></div>
+                                    <div><span class="small-label" data-i18n="runtimeAcmeMode">ACME mode</span><code
+                                            id="runtime-acme-mode">-</code></div>
+                                    <div><span class="small-label" data-i18n="systemAcmeStatus">ACME status</span><code
+                                            id="runtime-acme-status">-</code></div>
+                                    <div><span class="small-label" data-i18n="runtimePython">Python</span><code
+                                            id="runtime-python">-</code></div>
+                                    <div><span class="small-label" data-i18n="runtimePip">pip</span><code
+                                            id="runtime-pip">-</code></div>
+                                    <div><span class="small-label" data-i18n="runtimeCertbot">Certbot</span><code
+                                            id="runtime-certbot">-</code></div>
+                                    <div><span class="small-label" data-i18n="certificateRuntimePath">Managed
+                                            environment</span><code id="runtime-acme-directory">-</code></div>
                                 </div>
                             </article>
                             <article class="card edit-form runtime-information-card">
-                                <div class="card-heading"><h2 data-i18n="systemPathsHeading">Data locations</h2></div>
+                                <div class="card-heading">
+                                    <h2 data-i18n="systemPathsHeading">Data locations</h2>
+                                </div>
                                 <div class="runtime-information-grid">
-                                    <div><span class="small-label" data-i18n="dataDirectory">Data directory</span><code id="runtime-data-directory">-</code></div>
-                                    <div><span class="small-label" data-i18n="databaseLocation">Database</span><code id="runtime-database-path">-</code></div>
+                                    <div><span class="small-label" data-i18n="dataDirectory">Data directory</span><code
+                                            id="runtime-data-directory">-</code></div>
+                                    <div><span class="small-label" data-i18n="databaseLocation">Database</span><code
+                                            id="runtime-database-path">-</code></div>
                                 </div>
                             </article>
                         </div>
@@ -2865,38 +3053,50 @@
                                 </div>
                                 <p class="fine" data-i18n="certificateApiHelp">Separate Key ID + Bearer Token
                                     credentials are reload-only by default and restricted to explicit certificate IDs.
-                                    Deploy is optional; tokens cannot read configuration or use other administration APIs.</p>
+                                    Deploy is optional; tokens cannot read configuration or use other administration
+                                    APIs.</p>
                                 <p class="fine" id="certificate-api-status" role="status"></p>
-                                <p class="fine" data-i18n="certificateApiEditNote" id="certificate-api-edit-note" hidden>Edit the settings below without changing the bearer token. Key ID cannot be changed.</p>
+                                <p class="fine" data-i18n="certificateApiEditNote" id="certificate-api-edit-note"
+                                    hidden>Edit the settings below without changing the bearer token. Key ID cannot be
+                                    changed.</p>
                                 <label><span data-i18n="certificateApiKeyId">Key ID</span><input
                                         id="certificate-api-key-id" maxlength="64" placeholder="certbot-main" /></label>
                                 <label><span data-i18n="certificateApiComment">Comment</span><input
                                         id="certificate-api-comment" maxlength="256"
                                         placeholder="Certbot on edge-01" /></label>
-                                <label><span data-i18n="certificateApiCertificateIds">Allowed certificate IDs</span><textarea
-                                        id="certificate-api-certificate-ids" maxlength="2048" placeholder="shared-cert" required rows="3"></textarea></label>
-                                <p class="fine" data-i18n="certificateApiCertificateIdsHelp">List one or more certificate IDs separated by commas or new lines. The token can act only on these IDs.</p>
+                                <label><span data-i18n="certificateApiCertificateIds">Allowed certificate
+                                        IDs</span><textarea id="certificate-api-certificate-ids" maxlength="2048"
+                                        placeholder="shared-cert" required rows="3"></textarea></label>
+                                <p class="fine" data-i18n="certificateApiCertificateIdsHelp">List one or more
+                                    certificate IDs separated by commas or new lines. The token can act only on these
+                                    IDs.</p>
                                 <label class="check"><input id="certificate-api-allow-deploy" type="checkbox" /><span
                                         data-i18n="certificateApiAllowDeploy">Also allow deploy</span></label>
-                                <p class="fine" data-i18n="certificateApiAllowDeployHelp">Leave disabled for Certbot renewal hooks. Reload-only is the recommended least-privilege mode.</p>
-                                <label id="certificate-api-token-field"><span data-i18n="certificateApiToken">Bearer token (optional custom
+                                <p class="fine" data-i18n="certificateApiAllowDeployHelp">Leave disabled for Certbot
+                                    renewal hooks. Reload-only is the recommended least-privilege mode.</p>
+                                <label id="certificate-api-token-field"><span data-i18n="certificateApiToken">Bearer
+                                        token (optional custom
                                         value)</span><input autocomplete="off" id="certificate-api-token"
                                         maxlength="128" minlength="32"
                                         placeholder="Leave empty to generate a strong token" type="password" /></label>
                                 <p class="fine" data-i18n="certificateApiTokenHelp">Each cleartext token is shown only
                                     after generation/rotation. RustProxy stores only its hash.</p>
                                 <div class="form-actions"><button class="primary" data-i18n="certificateApiRotate"
-                                        id="certificate-api-save" type="submit">Generate / rotate token</button><button class="outline" data-i18n="certificateApiCancelEdit" id="certificate-api-cancel-edit" hidden type="button">Cancel edit</button><button class="outline danger"
-                                        data-i18n="certificateApiRevokeAll" id="certificate-api-revoke-all"
-                                        type="button">Revoke all tokens</button></div>
+                                        id="certificate-api-save" type="submit">Generate / rotate token</button><button
+                                        class="outline" data-i18n="certificateApiCancelEdit"
+                                        id="certificate-api-cancel-edit" hidden type="button">Cancel
+                                        edit</button><button class="outline danger" data-i18n="certificateApiRevokeAll"
+                                        id="certificate-api-revoke-all" type="button">Revoke all tokens</button></div>
                                 <div hidden id="certificate-api-secret-wrap">
                                     <label data-i18n="certificateApiOneTimeToken">Copy this token now</label>
                                     <pre class="metrics-example" id="certificate-api-secret"></pre>
                                 </div>
                                 <div class="certificate-api-credentials" id="certificate-api-credentials"></div>
                                 <p class="fine" data-i18n="certificateApiCurlHelp">External automation sends the Key ID
-                                    header and Bearer token over HTTPS (or loopback HTTP). Reload tokens use the targeted
-                                    /api/certificates/{id}/reload endpoint; token access cannot trigger global reload.</p>
+                                    header and Bearer token over HTTPS (or loopback HTTP). Reload tokens use the
+                                    targeted
+                                    /api/certificates/{id}/reload endpoint; token access cannot trigger global reload.
+                                </p>
                                 <pre class="metrics-example" id="certificate-api-curl"></pre>
                             </form>
                         </div>
@@ -3027,7 +3227,8 @@
                         </section>
                     </div>
                 </section>
-                <footer class="page-footer"><span>RustProxy <b>__RUSTPROXY_VERSION__</b></span><span id="footer-status">API - /
+                <footer class="page-footer"><span>RustProxy <b>__RUSTPROXY_VERSION__</b></span><span
+                        id="footer-status">API - /
                         dropped: 0</span></footer>
             </div>
         </main>
@@ -3057,7 +3258,8 @@
                             <option value="cache_key">Cache key</option>
                         </select></div>
                     <div><label data-i18n="cacheInvalidationValue" for="cache-invalidation-value">Value</label><input
-                            id="cache-invalidation-value" maxlength="8192" placeholder="/assets/app___RUSTPROXY_ASSET_ID__.js" required="" />
+                            id="cache-invalidation-value" maxlength="8192"
+                            placeholder="/assets/app___RUSTPROXY_ASSET_ID__.js" required="" />
                     </div>
                     <div><label data-i18n="cacheInvalidationHost" for="cache-invalidation-host">Host
                             (optional)</label><input id="cache-invalidation-host" maxlength="253"
@@ -3186,10 +3388,10 @@
                     </div>
                     <div class="config-history-detail-actions">
                         <span class="fine" id="config-history-detail-meta"></span>
-                        <button class="outline" data-i18n="configHistoryRestoreAction"
-                            id="config-history-restore" type="button" hidden disabled>Restore revision</button>
-                        <button class="quiet" data-i18n="configHistoryFullCompare"
-                            id="config-history-compare-open" type="button" disabled>Full JSON comparison</button>
+                        <button class="outline" data-i18n="configHistoryRestoreAction" id="config-history-restore"
+                            type="button" hidden disabled>Restore revision</button>
+                        <button class="quiet" data-i18n="configHistoryFullCompare" id="config-history-compare-open"
+                            type="button" disabled>Full JSON comparison</button>
                     </div>
                 </div>
                 <div class="config-history-revisions" id="config-history-revisions"></div>
@@ -3199,7 +3401,8 @@
             </aside>
         </div>
     </dialog>
-    <dialog aria-labelledby="config-json-compare-title" class="config-history-json-dialog" id="config-history-json-dialog">
+    <dialog aria-labelledby="config-json-compare-title" class="config-history-json-dialog"
+        id="config-history-json-dialog">
         <div class="window-heading">
             <h2 data-i18n="configHistoryFullCompare" id="config-json-compare-title">Full JSON comparison</h2>
             <div class="window-tools">
@@ -3207,8 +3410,14 @@
             </div>
         </div>
         <div class="config-history-json-columns">
-            <section><h3 data-i18n="configHistoryBefore">Before</h3><pre id="config-history-json-before"></pre></section>
-            <section><h3 data-i18n="configHistoryAfter">After</h3><pre id="config-history-json-after"></pre></section>
+            <section>
+                <h3 data-i18n="configHistoryBefore">Before</h3>
+                <pre id="config-history-json-before"></pre>
+            </section>
+            <section>
+                <h3 data-i18n="configHistoryAfter">After</h3>
+                <pre id="config-history-json-after"></pre>
+            </section>
         </div>
     </dialog>
     <dialog aria-labelledby="audit-dialog-title" class="audit-dialog" id="audit-dialog">
@@ -3422,7 +3631,9 @@
                             placeholder="X-Content-Type-Options = nosniff"></textarea><small class="fine"
                             data-i18n="webServiceResponseHeadersHelp">Fixed headers for this service. Vhost/location
                             response-header rules are applied later and can override them.</small></label>
-                    <p class="fine vh-wide" data-i18n="webServiceCacheHelp">With vhost cache enabled, eligible Web Server responses also use the RustProxy object cache. Private, cookie-bearing and no-store responses are never stored.</p>
+                    <p class="fine vh-wide" data-i18n="webServiceCacheHelp">With vhost cache enabled, eligible Web
+                        Server responses also use the RustProxy object cache. Private, cookie-bearing and no-store
+                        responses are never stored.</p>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="delivery" hidden>
                     <label><span data-i18n="webServiceCompression">Dynamic compression</span><select
@@ -3474,26 +3685,85 @@
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="php" hidden>
                     <label class="vh-wide"><span data-i18n="phpProfileSelect">PHP-FPM configuration source</span>
-                        <select id="web-service-php-profile"><option value="" data-i18n="phpProfileLocal">Local configuration</option></select>
-                        <small class="fine" data-i18n="phpProfileHelp">Select a shared profile or edit PHP-FPM locally. Profile changes apply to all attached Web Services.</small>
+                        <select id="web-service-php-profile">
+                            <option value="" data-i18n="phpProfileLocal">Local configuration</option>
+                        </select>
+                        <small class="fine" data-i18n="phpProfileHelp">Select a shared profile or edit PHP-FPM locally.
+                            Profile changes apply to all attached Web Services.</small>
                     </label>
-                    <div class="vh-wide"><button type="button" class="outline" id="web-service-php-profiles" data-i18n="phpProfileManage">Manage PHP-FPM profiles</button></div>
-                    <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input id="web-service-php-enabled" type="checkbox" /><span data-i18n="webServicePhpEnabled">Enable PHP-FPM / FastCGI</span></label><details class="metric-info php-field-info"><summary data-i18n-aria="phpHintEnabled" aria-label="About enabling PHP-FPM">i</summary><div class="metric-info-popover"><p class="fine" data-i18n="phpHintEnabled">Enables execution of configured PHP extensions via the PHP-FPM socket. The pool must already be running; RustProxy does not start PHP. Other files remain static.</p></div></details></div>
+                    <div class="vh-wide"><button type="button" class="outline" id="web-service-php-profiles"
+                            data-i18n="phpProfileManage">Manage PHP-FPM profiles</button></div>
+                    <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input
+                                id="web-service-php-enabled" type="checkbox" /><span
+                                data-i18n="webServicePhpEnabled">Enable PHP-FPM / FastCGI</span></label>
+                        <details class="metric-info php-field-info">
+                            <summary data-i18n-aria="phpHintEnabled" aria-label="About enabling PHP-FPM">i</summary>
+                            <div class="metric-info-popover">
+                                <p class="fine" data-i18n="phpHintEnabled">Enables execution of configured PHP
+                                    extensions via the PHP-FPM socket. The pool must already be running; RustProxy does
+                                    not start PHP. Other files remain static.</p>
+                            </div>
+                        </details>
+                    </div>
                     <label class="vh-wide"><span data-i18n="webServicePhpEndpoint">PHP-FPM endpoint</span><input
                             id="web-service-php-endpoint" maxlength="512"
                             placeholder="unix:/run/php/php-fpm.sock" /><small class="fine"
                             data-i18n="webServicePhpEndpointHelp">Unix: unix:/run/php/php-fpm.sock. TCP:
                             tcp:127.0.0.1:9000 or tcp:[::1]:9000. TCP is intentionally limited to loopback
                             addresses.</small></label>
-                    <label><span data-i18n="webServicePhpExtensions">PHP extensions</span><input id="web-service-php-extensions" maxlength="512" placeholder="php, phtml" /><small class="fine" data-i18n="phpHintExtensions">Comma-separated extensions without dots (e.g. php, phtml). Only listed types are executed as PHP.</small></label>
-                    <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input id="web-service-php-pass-authorization" type="checkbox" /><span data-i18n="webServicePhpPassAuthorization">Forward Authorization header</span></label><details class="metric-info php-field-info"><summary data-i18n-aria="phpHintPassAuthorization" aria-label="Authorization forwarding information">i</summary><div class="metric-info-popover"><p class="fine" data-i18n="phpHintPassAuthorization">Passes the incoming Authorization header to PHP as HTTP_AUTHORIZATION. Enable for API/Bearer/Basic authentication; disable if the application does not need it.</p></div></details></div>
-                    <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input id="web-service-php-path-info" type="checkbox" /><span data-i18n="webServicePhpPathInfo">Enable PHP PATH_INFO splitting</span></label><details class="metric-info php-field-info"><summary data-i18n-aria="phpHintPathInfo" aria-label="PHP PATH_INFO information">i</summary><div class="metric-info-popover"><p class="fine" data-i18n="phpHintPathInfo">Allows /static.php/skins/file.css to run the existing static.php script with PATH_INFO=/skins/file.css. Needed by Roundcube static.php routes; usually not required for WordPress. Off by default.</p></div></details></div>
-                    <label><span data-i18n="webServicePhpConnectTimeout">Connect timeout (ms)</span><input id="web-service-php-connect-timeout" min="50" max="60000" step="1" type="number" /><small class="fine" data-i18n="phpHintConnectTimeout">How long to wait for the FPM socket connection; e.g. 1000 = 1 s (50–60000).</small></label>
-                    <label><span data-i18n="webServicePhpRequestTimeout">Total FastCGI request timeout (ms)</span><input id="web-service-php-request-timeout" min="100" max="3600000" step="1" type="number" /><small class="fine" data-i18n="phpHintRequestTimeout">Time for the complete FastCGI exchange; e.g. 30000 = 30 s (100–3600000).</small></label>
-                    <label><span data-i18n="webServicePhpConcurrency">Max concurrent PHP requests</span><input id="web-service-php-concurrency" min="1" max="4096" step="1" type="number" /><small class="fine" data-i18n="phpHintConcurrency">Max simultaneous PHP requests for this service; e.g. 64. Exhaustion returns 503 (1–4096).</small></label>
-                    <label><span data-i18n="webServicePhpBodyLimit">PHP request body limit (bytes, 0 = unlimited)</span><input id="web-service-php-body-limit" min="0" max="8589934592" step="1" type="number" /><small class="fine" data-i18n="phpHintBodyLimit">Bytes, not MB: 67108864 = 64 MiB; 0 = no proxy-side limit. PHP post_max_size is separate.</small></label>
-                    <label><span data-i18n="webServicePhpHeaderLimit">Max FastCGI response header bytes</span><input id="web-service-php-header-limit" min="4096" max="1048576" step="1" type="number" /><small class="fine" data-i18n="phpHintHeaderLimit">Max PHP response-header size in bytes; default 65536 = 64 KiB (4096–1048576).</small></label>
-                    <label><span data-i18n="webServicePhpStderrLimit">Max PHP-FPM stderr log bytes</span><input id="web-service-php-stderr-limit" min="0" max="65536" step="1" type="number" /><small class="fine" data-i18n="phpHintStderrLimit">Max FastCGI STDERR bytes kept per request; e.g. 4096. 0 disables capture.</small></label>
+                    <label><span data-i18n="webServicePhpExtensions">PHP extensions</span><input
+                            id="web-service-php-extensions" maxlength="512" placeholder="php, phtml" /><small
+                            class="fine" data-i18n="phpHintExtensions">Comma-separated extensions without dots (e.g.
+                            php, phtml). Only listed types are executed as PHP.</small></label>
+                    <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input
+                                id="web-service-php-pass-authorization" type="checkbox" /><span
+                                data-i18n="webServicePhpPassAuthorization">Forward Authorization header</span></label>
+                        <details class="metric-info php-field-info">
+                            <summary data-i18n-aria="phpHintPassAuthorization"
+                                aria-label="Authorization forwarding information">i</summary>
+                            <div class="metric-info-popover">
+                                <p class="fine" data-i18n="phpHintPassAuthorization">Passes the incoming Authorization
+                                    header to PHP as HTTP_AUTHORIZATION. Enable for API/Bearer/Basic authentication;
+                                    disable if the application does not need it.</p>
+                            </div>
+                        </details>
+                    </div>
+                    <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input
+                                id="web-service-php-path-info" type="checkbox" /><span
+                                data-i18n="webServicePhpPathInfo">Enable PHP PATH_INFO splitting</span></label>
+                        <details class="metric-info php-field-info">
+                            <summary data-i18n-aria="phpHintPathInfo" aria-label="PHP PATH_INFO information">i</summary>
+                            <div class="metric-info-popover">
+                                <p class="fine" data-i18n="phpHintPathInfo">Allows /static.php/skins/file.css to run the
+                                    existing static.php script with PATH_INFO=/skins/file.css. Needed by Roundcube
+                                    static.php routes; usually not required for WordPress. Off by default.</p>
+                            </div>
+                        </details>
+                    </div>
+                    <label><span data-i18n="webServicePhpConnectTimeout">Connect timeout (ms)</span><input
+                            id="web-service-php-connect-timeout" min="50" max="60000" step="1" type="number" /><small
+                            class="fine" data-i18n="phpHintConnectTimeout">How long to wait for the FPM socket
+                            connection; e.g. 1000 = 1 s (50–60000).</small></label>
+                    <label><span data-i18n="webServicePhpRequestTimeout">Total FastCGI request timeout (ms)</span><input
+                            id="web-service-php-request-timeout" min="100" max="3600000" step="1" type="number" /><small
+                            class="fine" data-i18n="phpHintRequestTimeout">Time for the complete FastCGI exchange; e.g.
+                            30000 = 30 s (100–3600000).</small></label>
+                    <label><span data-i18n="webServicePhpConcurrency">Max concurrent PHP requests</span><input
+                            id="web-service-php-concurrency" min="1" max="4096" step="1" type="number" /><small
+                            class="fine" data-i18n="phpHintConcurrency">Max simultaneous PHP requests for this service;
+                            e.g. 64. Exhaustion returns 503 (1–4096).</small></label>
+                    <label><span data-i18n="webServicePhpBodyLimit">PHP request body limit (bytes, 0 =
+                            unlimited)</span><input id="web-service-php-body-limit" min="0" max="8589934592" step="1"
+                            type="number" /><small class="fine" data-i18n="phpHintBodyLimit">Bytes, not MB: 67108864 =
+                            64 MiB; 0 = no proxy-side limit. PHP post_max_size is separate.</small></label>
+                    <label><span data-i18n="webServicePhpHeaderLimit">Max FastCGI response header bytes</span><input
+                            id="web-service-php-header-limit" min="4096" max="1048576" step="1" type="number" /><small
+                            class="fine" data-i18n="phpHintHeaderLimit">Max PHP response-header size in bytes; default
+                            65536 = 64 KiB (4096–1048576).</small></label>
+                    <label><span data-i18n="webServicePhpStderrLimit">Max PHP-FPM stderr log bytes</span><input
+                            id="web-service-php-stderr-limit" min="0" max="65536" step="1" type="number" /><small
+                            class="fine" data-i18n="phpHintStderrLimit">Max FastCGI STDERR bytes kept per request; e.g.
+                            4096. 0 disables capture.</small></label>
                     <label class="vh-wide"><span data-i18n="webServicePhpCustomParams">Custom FastCGI
                             parameters</span><textarea id="web-service-php-custom-params" maxlength="65536" rows="6"
                             spellcheck="false" placeholder="APP_ENV = production&#10;APP_DEBUG = 0"></textarea><small
@@ -3505,8 +3775,15 @@
                             spellcheck="false"
                             placeholder="memory_limit = 256M&#10;upload_max_filesize = 64M&#10;post_max_size = 64M"></textarea><small
                             class="fine" data-i18n="webServicePhpValuesHelp">One php.ini directive = value per line.
-                            Examples: memory_limit = 256M, upload_max_filesize = 64M, post_max_size = 64M, max_execution_time = 30. Use PHP_ADMIN_VALUE for operator-only settings.</small></label>
-                    <label class="vh-wide"><span data-i18n="phpProfileAdminValues">PHP administrator INI overrides (PHP_ADMIN_VALUE)</span><textarea id="web-service-php-admin-values" maxlength="65536" rows="6" spellcheck="false" placeholder="open_basedir = /var/www/webmail/:/tmp/&#10;display_errors = Off"></textarea><small class="fine" data-i18n="phpHintAdminValues">Admin-only directives, e.g. open_basedir = /var/www/webmail/:/tmp/. For isolation use a dedicated PHP-FPM pool/socket; dynamic INI overrides can persist across requests sharing a worker.</small></label>
+                            Examples: memory_limit = 256M, upload_max_filesize = 64M, post_max_size = 64M,
+                            max_execution_time = 30. Use PHP_ADMIN_VALUE for operator-only settings.</small></label>
+                    <label class="vh-wide"><span data-i18n="phpProfileAdminValues">PHP administrator INI overrides
+                            (PHP_ADMIN_VALUE)</span><textarea id="web-service-php-admin-values" maxlength="65536"
+                            rows="6" spellcheck="false"
+                            placeholder="open_basedir = /var/www/webmail/:/tmp/&#10;display_errors = Off"></textarea><small
+                            class="fine" data-i18n="phpHintAdminValues">Admin-only directives, e.g. open_basedir =
+                            /var/www/webmail/:/tmp/. For isolation use a dedicated PHP-FPM pool/socket; dynamic INI
+                            overrides can persist across requests sharing a worker.</small></label>
                     <div class="vh-wide form-actions"><button class="outline" data-i18n="webServicePhpDocsButton"
                             id="web-service-php-help" type="button">FastCGI syntax and safety</button></div>
                     <p class="fine vh-wide" data-i18n="webServicePhpHelp">RustProxy speaks FastCGI directly to a
@@ -3543,11 +3820,14 @@
             <button type="button" class="outline" id="php-fpm-profiles-close" data-i18n="close">Close</button>
         </div>
         <div class="card location-help-content">
-            <p class="fine" data-i18n="phpProfileDescription">Expand a profile to edit it. Changes are saved immediately and shared by every attached Web Service.</p>
+            <p class="fine" data-i18n="phpProfileDescription">Expand a profile to edit it. Changes are saved immediately
+                and shared by every attached Web Service.</p>
             <div id="php-fpm-profiles-list"></div>
-            <button type="button" class="outline" id="php-fpm-profile-add" data-i18n="phpProfileAdd">Add profile</button>
+            <button type="button" class="outline" id="php-fpm-profile-add" data-i18n="phpProfileAdd">Add
+                profile</button>
             <hr class="php-profile-help-divider" />
-            <button type="button" class="outline" id="php-fpm-profiles-help" data-i18n="webServicePhpDocsButton">FastCGI syntax and safety</button>
+            <button type="button" class="outline" id="php-fpm-profiles-help" data-i18n="webServicePhpDocsButton">FastCGI
+                syntax and safety</button>
         </div>
     </dialog>
     <dialog aria-labelledby="htaccess-help-title" class="vhost-dialog location-help-dialog" id="htaccess-help-dialog">
@@ -3599,23 +3879,39 @@ RewriteRule . /index.php [L]</code></pre>
             <button class="outline" data-i18n="close" id="php-help-close" type="button">Close</button>
         </div>
         <article class="card location-help-content php-reference">
-            <p data-i18n="phpDocsScope">The same fields and syntax apply to a local Web Service PHP configuration and a reusable PHP-FPM profile. A selected profile overrides local PHP fields for all attached services. RustProxy connects to an already running PHP-FPM pool.</p>
+            <p data-i18n="phpDocsScope">The same fields and syntax apply to a local Web Service PHP configuration and a
+                reusable PHP-FPM profile. A selected profile overrides local PHP fields for all attached services.
+                RustProxy connects to an already running PHP-FPM pool.</p>
             <h3 data-i18n="phpDocsSwitchesTitle">Enabling PHP and PATH_INFO</h3>
-            <p data-i18n="phpHintEnabled">Enables execution of configured PHP extensions via the PHP-FPM socket. The pool must already be running; RustProxy does not start PHP. Other files remain static.</p>
-            <p data-i18n="phpHintPathInfo">Allows /static.php/skins/file.css to run the existing static.php script with PATH_INFO=/skins/file.css. Needed by Roundcube static.php routes; usually not required for WordPress. Off by default.</p>
-            <p data-i18n="phpHintPassAuthorization">Passes the incoming Authorization header to PHP as HTTP_AUTHORIZATION. Enable for API/Bearer/Basic authentication; disable if the application does not need it.</p>
+            <p data-i18n="phpHintEnabled">Enables execution of configured PHP extensions via the PHP-FPM socket. The
+                pool must already be running; RustProxy does not start PHP. Other files remain static.</p>
+            <p data-i18n="phpHintPathInfo">Allows /static.php/skins/file.css to run the existing static.php script with
+                PATH_INFO=/skins/file.css. Needed by Roundcube static.php routes; usually not required for WordPress.
+                Off by default.</p>
+            <p data-i18n="phpHintPassAuthorization">Passes the incoming Authorization header to PHP as
+                HTTP_AUTHORIZATION. Enable for API/Bearer/Basic authentication; disable if the application does not need
+                it.</p>
             <h3 data-i18n="webServicePhpDocsEndpointTitle">Endpoint syntax</h3>
             <pre><code>unix:/run/php/php_wordpress.sock
 tcp:127.0.0.1:9000
 tcp:[::1]:9000</code></pre>
-            <p data-i18n="webServicePhpDocsEndpoint">Use unix: for the full local socket path or tcp: plus a literal loopback IP and port. Hostnames and non-loopback TCP are rejected. The RustProxy user must be allowed to connect to the socket. Separate pools when PHP INI security settings differ.</p>
+            <p data-i18n="webServicePhpDocsEndpoint">Use unix: for the full local socket path or tcp: plus a literal
+                loopback IP and port. Hostnames and non-loopback TCP are rejected. The RustProxy user must be allowed to
+                connect to the socket. Separate pools when PHP INI security settings differ.</p>
             <h3 data-i18n="phpDocsLimitsTitle">Execution and size limits</h3>
-            <p data-i18n="phpDocsLimitsText">PHP extensions: comma-separated names such as php, phtml (no leading dots). Connect timeout: 1000 ms = 1 second. Full FastCGI request timeout: 30000 ms = 30 seconds. Concurrent requests: 64 (returns 503 when exhausted). Request body: 67108864 bytes = 64 MiB; 0 means unlimited by RustProxy. Response headers: 65536 bytes. STDERR: 4096 bytes; 0 disables capture. All numeric fields require integers; PHP INI limits are separate.</p>
+            <p data-i18n="phpDocsLimitsText">PHP extensions: comma-separated names such as php, phtml (no leading dots).
+                Connect timeout: 1000 ms = 1 second. Full FastCGI request timeout: 30000 ms = 30 seconds. Concurrent
+                requests: 64 (returns 503 when exhausted). Request body: 67108864 bytes = 64 MiB; 0 means unlimited by
+                RustProxy. Response headers: 65536 bytes. STDERR: 4096 bytes; 0 disables capture. All numeric fields
+                require integers; PHP INI limits are separate.</p>
             <h3 data-i18n="webServicePhpDocsCustomTitle">Custom FastCGI parameters</h3>
             <pre><code>APP_ENV = production
 APP_DEBUG = 0
 TENANT = main</code></pre>
-            <p data-i18n="webServicePhpDocsCustom">Put these in Custom FastCGI parameters only. One NAME = value per line; names start with A-Z and then contain A-Z, 0-9 or underscore (max 64 characters). Values are static, up to 8192 bytes each; no placeholders are expanded. Do not use SCRIPT_FILENAME, HTTP_* or PHP_VALUE/PHP_ADMIN_VALUE here.</p>
+            <p data-i18n="webServicePhpDocsCustom">Put these in Custom FastCGI parameters only. One NAME = value per
+                line; names start with A-Z and then contain A-Z, 0-9 or underscore (max 64 characters). Values are
+                static, up to 8192 bytes each; no placeholders are expanded. Do not use SCRIPT_FILENAME, HTTP_* or
+                PHP_VALUE/PHP_ADMIN_VALUE here.</p>
             <h3 data-i18n="webServicePhpDocsValuesTitle">PHP_VALUE — regular php.ini overrides</h3>
             <pre><code>memory_limit = 256M
 upload_max_filesize = 64M
@@ -3625,15 +3921,28 @@ error_reporting = E_ALL
 log_errors = On
 display_errors = Off
 date.timezone = Europe/Warsaw</code></pre>
-            <p data-i18n="phpDocsValuesText">Enter these in PHP INI overrides (PHP_VALUE), not in FastCGI parameters. Use one directive = value per line (php.ini notation, no [section] headers or PHP tags). Exact support depends on which directives PHP-FPM permits to change. Common sizes use M/G, booleans On/Off and times seconds. Do not duplicate a directive in PHP_ADMIN_VALUE.</p>
+            <p data-i18n="phpDocsValuesText">Enter these in PHP INI overrides (PHP_VALUE), not in FastCGI parameters.
+                Use one directive = value per line (php.ini notation, no [section] headers or PHP tags). Exact support
+                depends on which directives PHP-FPM permits to change. Common sizes use M/G, booleans On/Off and times
+                seconds. Do not duplicate a directive in PHP_ADMIN_VALUE.</p>
             <h3 data-i18n="phpDocsAdminTitle">PHP_ADMIN_VALUE — administrator-only overrides</h3>
             <pre><code>open_basedir = /var/www/webmail/:/tmp/:/usr/lib/php/
 display_errors = Off
 log_errors = On</code></pre>
-            <p data-i18n="phpDocsAdminText">Put these in PHP administrator INI overrides (PHP_ADMIN_VALUE). open_basedir lists allowed directories separated by ':' on Unix. Set it to paths of THAT application; do not reuse Roundcube restrictions in a WordPress pool. For security-sensitive values, prefer php_admin_value[...] in the configuration of a dedicated PHP-FPM pool. Shared FPM workers can retain request-supplied INI settings.</p>
+            <p data-i18n="phpDocsAdminText">Put these in PHP administrator INI overrides (PHP_ADMIN_VALUE). open_basedir
+                lists allowed directories separated by ':' on Unix. Set it to paths of THAT application; do not reuse
+                Roundcube restrictions in a WordPress pool. For security-sensitive values, prefer php_admin_value[...]
+                in the configuration of a dedicated PHP-FPM pool. Shared FPM workers can retain request-supplied INI
+                settings.</p>
             <h3 data-i18n="phpDocsOtherTitle">Storage, validation and troubleshooting</h3>
-            <p data-i18n="phpDocsOtherText">Each INI name may contain letters, digits, '.', '_' and '-' (up to 64 bytes); a value must be nonempty (up to 8192 bytes). Max 64 custom FastCGI entries and 64 INI overrides per map, with a total 128 KiB budget. No control characters or multi-line values. Values are saved in normal configuration: never place secrets there unless that storage is acceptable. A syntax-valid directive can still be rejected/ignored by PHP itself.</p>
-            <p class="fine" data-i18n="phpDocsPoolWarning">Critical: per-service PHP_VALUE/PHP_ADMIN_VALUE do NOT isolate applications when they share one PHP-FPM worker pool. Use different Unix sockets and restart the pools after moving WordPress and Roundcube apart. PATH_INFO does not fix open_basedir isolation.</p>
+            <p data-i18n="phpDocsOtherText">Each INI name may contain letters, digits, '.', '_' and '-' (up to 64
+                bytes); a value must be nonempty (up to 8192 bytes). Max 64 custom FastCGI entries and 64 INI overrides
+                per map, with a total 128 KiB budget. No control characters or multi-line values. Values are saved in
+                normal configuration: never place secrets there unless that storage is acceptable. A syntax-valid
+                directive can still be rejected/ignored by PHP itself.</p>
+            <p class="fine" data-i18n="phpDocsPoolWarning">Critical: per-service PHP_VALUE/PHP_ADMIN_VALUE do NOT
+                isolate applications when they share one PHP-FPM worker pool. Use different Unix sockets and restart the
+                pools after moving WordPress and Roundcube apart. PATH_INFO does not fix open_basedir isolation.</p>
         </article>
     </dialog>
     <dialog aria-labelledby="vhost-editor-title" class="vhost-dialog" id="vhost-dialog">

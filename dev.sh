@@ -113,6 +113,8 @@ if [[ "$mode" == "test" ]]; then
         node tools/checks/backend_health_0300_ui_test.mjs
         node tools/checks/system_info_0301_ui_test.mjs
         node tools/checks/refresh_0310_ui_test.mjs
+        node tools/checks/stream_0320_ui_test.mjs
+        node tools/checks/stream_0320_visibility_regression.mjs
         node tools/checks/dashboard_startup_0310_ui_test.mjs
         node tools/checks/dashboard_boot_0311_ui_test.mjs
         node tools/checks/origin_resume_0313_ui_test.mjs
