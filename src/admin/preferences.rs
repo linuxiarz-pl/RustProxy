@@ -30,6 +30,8 @@ fn default_admin_dashboard_widgets() -> Vec<String> {
         .map(|value| (*value).to_owned())
         .collect()
 }
+fn default_file_log_sort() -> String { "time".to_owned() }
+fn default_file_log_descending() -> bool { true }
 fn default_file_log_columns() -> Vec<String> {
     [
         "time",
@@ -99,6 +101,10 @@ struct AdminPreferences {
     dashboard_hidden_widgets: Vec<String>,
     #[serde(default = "default_file_log_columns")]
     file_log_columns: Vec<String>,
+    #[serde(default = "default_file_log_sort")]
+    file_log_sort: String,
+    #[serde(default = "default_file_log_descending")]
+    file_log_descending: bool,
     #[serde(default = "default_backend_table_columns")]
     backend_table_columns: Vec<String>,
     #[serde(default = "default_backend_table_sort")]
@@ -146,6 +152,8 @@ impl Default for AdminPreferences {
             dashboard_widgets: default_admin_dashboard_widgets(),
             dashboard_hidden_widgets: Vec::new(),
             file_log_columns: default_file_log_columns(),
+            file_log_sort: default_file_log_sort(),
+            file_log_descending: default_file_log_descending(),
             backend_table_columns: default_backend_table_columns(),
             backend_table_sort: default_backend_table_sort(),
             backend_table_descending: false,
@@ -202,6 +210,12 @@ fn validate_admin_preferences(preferences: &AdminPreferences) -> Result<(), ApiE
                 "invalid stored-log column preference".into(),
             ));
         }
+    }
+    if !valid_raw_field_key(&preferences.file_log_sort) {
+        return Err(ApiError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid stored-log sort column preference".into(),
+        ));
     }
     if !matches!(preferences.theme.as_str(), "dark" | "light") {
         return Err(ApiError(

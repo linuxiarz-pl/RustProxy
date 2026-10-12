@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.31.7",
+    "version": "0.31.8",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust."
   },
   "servers": [
@@ -3625,6 +3625,17 @@
                 "default": 60
               }
             }
+          },
+          "file_log_sort": {
+            "type": "string",
+            "maxLength": 128,
+            "default": "time",
+            "description": "Account-scoped Stored Logs sort column; a fixed or discovered parsed JSON field, including nested dotted fields."
+          },
+          "file_log_descending": {
+            "type": "boolean",
+            "default": true,
+            "description": "Account-scoped Stored Logs sort direction."
           }
         },
         "required": [
@@ -11008,6 +11019,27 @@
               "minimum": 1,
               "maximum": 500,
               "default": 100
+            }
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "description": "Sort field applied across the entire bounded matching scan before pagination. Includes time, record summary, source and parsed nested field names.",
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "time"
+            }
+          },
+          {
+            "name": "sort_descending",
+            "in": "query",
+            "required": false,
+            "description": "Descending sort direction; null/missing field values are always last.",
+            "schema": {
+              "type": "boolean",
+              "default": true
             }
           }
         ],

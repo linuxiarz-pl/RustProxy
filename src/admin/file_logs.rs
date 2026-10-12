@@ -35,6 +35,8 @@ struct FileLogQuery {
     aggregate_field: Option<String>,
     aggregate_limit: Option<usize>,
     aggregate_min_count: Option<usize>,
+    sort_by: Option<String>,
+    sort_descending: Option<bool>,
     offset: Option<usize>,
     limit: Option<usize>,
 }

@@ -8,26 +8,58 @@ use std::collections::BTreeMap;
 
 pub const MAX_HTML_BYTES: usize = 32 * 1024;
 pub const ERROR_CODES: [u16; 11] = [400, 401, 403, 404, 408, 413, 429, 500, 502, 503, 504];
-pub const BUILTIN_ERROR_CODES: [u16; 6] = [401, 403, 404, 429, 503, 504];
+pub const BUILTIN_ERROR_CODES: [u16; 12] = [400, 401, 403, 404, 408, 410, 413, 429, 500, 502, 503, 504];
 
 /// Built-in operational gateway pages. They are deliberately not marked as
 /// `PageServed`, so an administrator-configured vhost/global error page can
 /// still replace them in the normal response policy pass.
 pub fn builtin_gateway_error(status: StatusCode) -> Option<&'static str> {
     match status {
+        StatusCode::BAD_REQUEST => Some(include_str!("admin/web/error_400.html")),
         StatusCode::UNAUTHORIZED => Some(include_str!("admin/web/error_401.html")),
         StatusCode::FORBIDDEN => Some(include_str!("admin/web/error_403.html")),
         StatusCode::NOT_FOUND => Some(include_str!("admin/web/error_404.html")),
+        StatusCode::REQUEST_TIMEOUT => Some(include_str!("admin/web/error_408.html")),
+        StatusCode::GONE => Some(include_str!("admin/web/error_410.html")),
+        StatusCode::PAYLOAD_TOO_LARGE => Some(include_str!("admin/web/error_413.html")),
         StatusCode::TOO_MANY_REQUESTS => Some(include_str!("admin/web/error_429.html")),
+        StatusCode::INTERNAL_SERVER_ERROR => Some(include_str!("admin/web/error_500.html")),
+        StatusCode::BAD_GATEWAY => Some(include_str!("admin/web/error_502.html")),
         StatusCode::SERVICE_UNAVAILABLE => Some(include_str!("admin/web/error_503.html")),
         StatusCode::GATEWAY_TIMEOUT => Some(include_str!("admin/web/error_504.html")),
         _ => None,
     }
 }
 fn builtin_application_page(status: StatusCode) -> String {
-    if let Some(page) = builtin_gateway_error(status) { return page.to_owned(); }
-    let reason = status.canonical_reason().unwrap_or("Application response");
-    format!(r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{code} {reason}</title><style>body{{font-family:system-ui,sans-serif;max-width:42rem;margin:12vh auto;padding:0 1.5rem;color:#1f2937}}h1{{font-size:4rem;margin:0}}p{{font-size:1.1rem;color:#4b5563}}</style></head><body><h1>{code}</h1><p>{reason}</p><p>RustProxy</p></body></html>"#, code=status.as_u16(), reason=reason)
+    if status == StatusCode::OK {
+        return include_str!("admin/web/status_200.html").to_owned();
+    }
+    if let Some(page) = builtin_gateway_error(status) {
+        return page.to_owned();
+    }
+    // A deliberately generic status still uses the *same* visual language
+    // as the packaged pages, rather than the former bright bare 200/4xx page.
+    // Code and canonical reason originate from http::StatusCode, never a request.
+    let reason = status.canonical_reason().unwrap_or("Response");
+    format!(r#"<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{code} - {reason} - RustProxy</title>
+    <style>
+        body {{ margin: 12vh auto; padding: 24px; max-width: 620px; background: #131615; color: #e5e9e6; font: 15px/1.6 system-ui, sans-serif }}
+        h1 {{ font-size: 24px; margin: 0 0 8px }}
+        p {{ margin: 0; color: #b9c3bc }}
+    </style>
+</head>
+<body>
+    <main>
+        <h1>{code} - {reason}</h1>
+        <p>RustProxy generated this response.</p>
+    </main>
+</body>
+</html>"#, code = status.as_u16(), reason = reason)
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]

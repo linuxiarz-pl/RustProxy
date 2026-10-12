@@ -168,7 +168,7 @@ reset = invalidation.index("store.key_generations.clear();", barrier)
 assert "store.key_generations.capacity() > 256" in invalidation[barrier:reset]
 matcher = invalidation.index("let affected = self.purge_matcher(&matcher);", reset)
 assert start < barrier < reset < matcher
-require("src/cache/tests/v022_cache_tests/part_02.rs", "many_distinct_selective_purges_do_not_retain_tombstones_forever")
+require("src/cache/tests/v022_cache_tests.rs", "many_distinct_selective_purges_do_not_retain_tombstones_forever")
 
 # Repeated hot-path analytics labels should use borrowed lookups instead of
 # allocating a String for every request in an already populated top table.

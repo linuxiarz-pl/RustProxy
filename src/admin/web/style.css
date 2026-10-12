@@ -8692,6 +8692,25 @@ button.config-history-day.is-selected {
     box-shadow: 0 1px 0 var(--line);
 }
 
+/* Stored Logs sorting is performed by the bounded server scan before pagination. */
+.file-logs-table th .file-log-sort-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 2px;
+    font: inherit;
+    font-weight: inherit;
+    color: inherit;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+}
+.file-logs-table th .file-log-sort-button:hover { color: var(--accent); }
+.file-logs-table th[aria-sort="ascending"] .file-log-sort-button,
+.file-logs-table th[aria-sort="descending"] .file-log-sort-button { color: var(--accent); }
+.file-logs-table .file-log-sort-indicator { font-size: 11px; opacity: .8; }
+
 .file-logs-table tbody tr:not(.file-log-detail-row) {
     cursor: pointer;
 }

@@ -92,6 +92,7 @@ if [[ "$mode" == "test" ]]; then
     python3 tools/checks/rust_module_contracts.py
     python3 tools/checks/h3_navigation_0316.py
     python3 tools/checks/release_0317.py
+    python3 tools/checks/release_0318.py
     python3 tools/checks/source_pruning_0317.py
     python3 tools/checks/system_info_no_subprocess_contracts.py
     python3 tools/checks/source_module_contracts.py
@@ -119,6 +120,8 @@ if [[ "$mode" == "test" ]]; then
         node tools/checks/admin_panel_config_0314_ui_test.mjs
         node tools/checks/security_logs_0315_ui_test.mjs
         node tools/checks/release_0317_ui_test.mjs
+        node tools/checks/release_0318_ui_test.mjs
+        node tools/checks/docker_startup_0318_ui_test.mjs
         node tools/checks/h3_cache_mobile_0315_test.mjs
         node tools/checks/panel_cache_http_0310_ui_test.mjs
         node tools/checks/vhost_origin_errors_0297_ui_test.mjs

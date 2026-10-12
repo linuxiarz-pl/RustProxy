@@ -6,6 +6,8 @@
     "direction": "ltr"
   },
   "translations": {
+    "fileLogsSortAscending": "Sortuj rosnąco",
+    "fileLogsSortDescending": "Sortuj malejąco",
     "policyRulesTitle": "Reguły i nagłówki",
     "vhUaRateTitle": "Limity dla User-Agent",
     "vhUaRatePattern": "Wzorzec User-Agent",
@@ -1387,7 +1389,7 @@
     "dockerError": "BŁĄD",
     "dockerWaiting": "OCZEKIWANIE",
     "dockerAgentDisabled": "Ten agent Dockera jest wyłączony.",
-    "dockerNoObservation": "Brak odczytu. Odśwież agentów.",
+    "dockerNoObservation": "Oczekiwanie na pierwszy odczyt agenta. RustProxy zaktualizuje status po sprawdzeniu w tle.",
     "dockerHost": "Host Dockera",
     "dockerDetectedIp": "Wykryte IP",
     "dockerEffectiveIp": "IP routingu",
@@ -1413,7 +1415,8 @@
     "dockerTlsPlain": "ZWYKŁY HTTP",
     "dockerTlsPlainHelp": "Token agenta i dane inventory nie są chronione przez TLS na tym endpointcie.",
     "dockerTlsPublicCaHelp": "Łańcuch certyfikatu i nazwa hosta są weryfikowane względem publicznych CA.",
-    "dockerAgentConnectionFailed": "Nie udało się połączyć z agentem",
+    "dockerAgentConnectionFailed": "Ostatni odczyt agenta nie powiódł się",
+    "dockerUnknownPollError": "Ostatni odczyt agenta nie powiódł się.",
     "dockerAgentVersion": "Wersja agenta",
     "dockerLastChecked": "Ostatnie sprawdzenie",
     "dockerNeverChecked": "nigdy",

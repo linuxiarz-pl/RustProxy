@@ -11,6 +11,7 @@
     ]);
     let availableColumns = new Set(defaultColumnIds);
     let visibleColumns = new Set(defaultColumnIds);
+    let sortBy = "time", sortDescending = true, pendingRefresh = false;
 
 
     const CONSOLIDATION_STORAGE_KEY = "rp-file-logs-consolidate-vhosts";
@@ -146,8 +147,22 @@
     function syncHeaders() {
         const row = $("file-logs-table-head").querySelector("tr");
         const headers = orderedColumns().filter(id => visibleColumns.has(id)).map(id => {
-            const header = el("th", columnLabel(id)); header.dataset.fileLogColumn = id;
-            const key = specialLabels.get(id); if (key) header.dataset.i18n = key;
+            const header = el("th"); header.dataset.fileLogColumn = id;
+            header.setAttribute("aria-sort", sortBy === id ? (sortDescending ? "descending" : "ascending") : "none");
+            const button = el("button", undefined, "file-log-sort-button"); button.type = "button";
+            const caption = el("span", columnLabel(id));
+            const key = specialLabels.get(id); if (key) caption.dataset.i18n = key;
+            const arrow = el("span", sortBy === id ? (sortDescending ? "↓" : "↑") : "↕", "file-log-sort-indicator");
+            arrow.setAttribute("aria-hidden", "true");
+            const willDescend = sortBy === id ? !sortDescending : false;
+            button.title = `${t(willDescend ? "fileLogsSortDescending" : "fileLogsSortAscending")}: ${columnLabel(id)}`;
+            button.setAttribute("aria-label", button.title);
+            button.addEventListener("click", () => {
+                sortDescending = sortBy === id ? !sortDescending : false;
+                sortBy = id; selectedIndex = null; offset = 0;
+                syncHeaders(); void savePreferences(); void refresh(true);
+            });
+            button.append(caption, arrow); header.append(button);
             return header;
         });
         row.replaceChildren(...headers);
@@ -172,6 +187,8 @@
             ? preferences.file_log_columns.filter(id => typeof id === "string" && id.length <= 128)
             : [];
         visibleColumns = new Set(selected.length ? selected : defaultColumnIds);
+        sortBy = typeof preferences?.file_log_sort === "string" && /^[a-z0-9_.-]{1,128}$/i.test(preferences.file_log_sort) ? preferences.file_log_sort : "time";
+        sortDescending = preferences?.file_log_descending !== false;
         for (const id of visibleColumns) availableColumns.add(id);
         preferencesLoaded = true;
         syncColumnPicker(); syncHeaders(); renderRows();
@@ -184,7 +201,7 @@
             do {
                 preferenceSaveQueued = false;
                 const selected = orderedColumns().filter(id => visibleColumns.has(id));
-                const preferences = await window.rustProxyPreferences.update({ file_log_columns: selected });
+                const preferences = await window.rustProxyPreferences.update({ file_log_columns: selected, file_log_sort: sortBy, file_log_descending: sortDescending });
                 if (!preferenceSaveQueued) applyPreferences(preferences);
             } while (preferenceSaveQueued);
         } catch (error) { toast(error.message, true); }
@@ -267,12 +284,14 @@
             params.set("aggregate_min_count", String(Math.max(2, Number($("file-log-aggregate-min")?.value) || 2)));
             params.set("aggregate_limit", String(Math.max(1, Number($("file-log-aggregate-limit")?.value) || 50)));
         }
+        params.set("sort_by", sortBy); params.set("sort_descending", String(sortDescending));
         params.set("offset", String(offset)); params.set("limit", String(currentLimit()));
         return params.toString();
     }
     async function refresh(reset = false) {
-        if (!authenticated || busy) return;
+        if (!authenticated) return;
         if (reset) offset = 0;
+        if (busy) { pendingRefresh = true; return; }
         busy = true; $("file-logs-refresh").disabled = true;
         try {
             if (!inventory) await loadInventory();
@@ -289,10 +308,11 @@
             $("file-logs-prev").disabled = offset === 0;
             $("file-logs-next").disabled = offset + currentLimit() >= lastTotal;
         } catch (error) { toast(error.message, true); }
-        finally { busy = false; $("file-logs-refresh").disabled = false; }
+        finally { busy = false; $("file-logs-refresh").disabled = false; if (pendingRefresh) { pendingRefresh = false; void refresh(); } }
     }
     function reset() {
         inventory = null; offset = 0; lastTotal = 0; currentEntries = []; selectedIndex = null; aggregateField = "";
+        sortBy = "time"; sortDescending = true; pendingRefresh = false;
         preferencesLoaded = false; preferenceSaveRunning = false; preferenceSaveQueued = false;
         availableColumns = new Set(defaultColumnIds); visibleColumns = new Set(defaultColumnIds);
         sourceSelect().replaceChildren(Object.assign(el("option", t("fileLogsAllSources")), { value: "all" }));
