@@ -114,78 +114,6 @@
     button.addEventListener("keydown", event => { const index = httpTabs.indexOf(button); let next; if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % httpTabs.length; else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index + httpTabs.length - 1) % httpTabs.length; else if (event.key === "Home") next = 0; else if (event.key === "End") next = httpTabs.length - 1; else return; event.preventDefault(); selectHttpTab(httpTabs[next].dataset.httpSettingsTab, true); });
   }
   selectHttpTab("http2");
-  let certificateApiState = null, certificateApiLoading = false;
-  function certificateApiCredentials() {
-    const values = certificateApiState?.credentials;
-    if (Array.isArray(values)) return values;
-    if (certificateApiState?.configured && certificateApiState?.key_id) return [{ key_id: certificateApiState.key_id, comment: "", created_at: certificateApiState.created_at, last_used_at: certificateApiState.last_used_at }];
-    return [];
-  }
-  function certificateApiExample() {
-    const key = $("certificate-api-key-id").value.trim() || certificateApiCredentials()[0]?.key_id || "certbot-main";
-    const enteredIds = $("certificate-api-certificate-ids").value.split(/[\n,]+/).map(value => value.trim()).filter(Boolean);
-    const selected = enteredIds[0] || certificateApiCredentials()[0]?.certificate_ids?.find(value => value !== "*") || "CERTIFICATE_ID";
-    const reload = `curl --fail --show-error --request POST \
-  --header 'Authorization: Bearer $RUSTPROXY_CERT_TOKEN' \
-  --header 'X-RustProxy-Certificate-Key: ${key}' \
-  ${location.origin}/api/certificates/${selected}/reload`;
-    if (!$("certificate-api-allow-deploy").checked) {
-      $("certificate-api-curl").textContent = reload;
-      return;
-    }
-    $("certificate-api-curl").textContent = `${reload}
-
-# Optional higher-privilege deploy for the same allowlisted certificate IDs:
-curl --fail --show-error --request POST \
-  --header 'Authorization: Bearer $RUSTPROXY_CERT_TOKEN' \
-  --header 'X-RustProxy-Certificate-Key: ${key}' \
-  --header 'Content-Type: application/json' \
-  --data @deploy.json \
-  ${location.origin}/api/certificates/deploy`;
-  }
-  function renderCertificateApi() {
-    const state = certificateApiState, target = $("certificate-api-credentials");
-    if (!state) { $("certificate-api-status").textContent = t("certificateApiUnknown"); if (target) target.replaceChildren(); certificateApiExample(); return; }
-    const credentials = certificateApiCredentials(), max = Number(state.max_credentials) || 32;
-    $("certificate-api-status").textContent = credentials.length
-      ? t("certificateApiConfiguredCount").replace("{count}", credentials.length).replace("{max}", max)
-      : t("certificateApiDisabled");
-    $("certificate-api-revoke-all").disabled = !credentials.length;
-    if (target) {
-      target.replaceChildren();
-      for (const credential of credentials) {
-        const row = el("div", undefined, "certificate-api-credential-row");
-        const info = el("div", undefined, "certificate-api-credential-info");
-        info.append(el("b", credential.key_id || "-", "mono"));
-        if (credential.comment) info.append(el("span", credential.comment, "fine"));
-        const scope = credential.allow_deploy ? t("certificateApiScopeDeployReload") : t("certificateApiScopeReloadOnly");
-        const ids = Array.isArray(credential.certificate_ids) ? credential.certificate_ids.join(", ") : "-";
-        info.append(el("span", `${scope} · ${t("certificateApiAllowedIds")}: ${ids}`, "fine mono"));
-        const lastUsed = credential.last_used_at ? formatDateTime(Number(credential.last_used_at) * 1000) : t("certificateApiNeverUsed");
-        info.append(el("span", `${t("certificateApiLastUsed")}: ${lastUsed}`, "fine"));
-        const remove = action(t("certificateApiRevoke"), async () => {
-          if (!await appConfirm(t("certificateApiRevokeOneConfirm").replace("{key}", credential.key_id), { danger: true })) return;
-          remove.disabled = true;
-          try {
-            await api(`/api/certificate-api/${encodeURIComponent(credential.key_id)}`, { method: "DELETE" });
-            certificateApiState.credentials = certificateApiCredentials().filter(value => value.key_id !== credential.key_id);
-            certificateApiState.configured = certificateApiState.credentials.length > 0;
-            renderCertificateApi(); toast(t("certificateApiRevoked"));
-          } catch (error) { toast(error.message, true); remove.disabled = false; }
-        });
-        remove.classList.add("danger");
-        row.append(info, remove); target.append(row);
-      }
-    }
-    certificateApiExample();
-  }
-  async function loadCertificateApi(force = false) {
-    if (!authenticated || certificateApiLoading || (certificateApiState && !force)) return;
-    certificateApiLoading = true;
-    try { certificateApiState = await api("/api/certificate-api"); renderCertificateApi(); }
-    catch (error) { $("certificate-api-status").textContent = error.message; }
-    finally { certificateApiLoading = false; }
-  }
   const defaults = { enabled: false, listen: "127.0.0.1:9191", path: "/metrics", allowed_cidrs: ["127.0.0.0/8", "::1/128"], bearer_token_env: null, allow_trusted_network_without_token: false, include_system: true, include_vhosts: true, include_traffic: true, include_backends: true, include_docker_vhosts: true, include_cache_domains: true, include_streams: true, include_logging: true };
   const geoipDefaults = {
     enabled: true, format: "csv_pair",
@@ -303,7 +231,7 @@ curl --fail --show-error --request POST \
     const effective = latestStatus?.tls?.effective_cipher_suites || [];
     $("tls-policy-effective").textContent = effective.length ? `${t("tlsEffectiveCiphers")}: ${effective.join(", ")}` : "";
     $("tls-policy-available").textContent = available.length ? `${t("tlsAvailableCiphers")}: ${available.join(", ")}` : "";
-    renderCertificateApi(); loadCertificateApi();
+    window.rustProxyCertificateApi?.render(); window.rustProxyCertificateApi?.load();
   }
   $("geoip-format").addEventListener("change", syncGeoipFormat); $("geoip-enabled").addEventListener("change", syncGeoipFormat);
   bindSettingsForm("geoip-form", next => {
@@ -343,27 +271,6 @@ curl --fail --show-error --request POST \
     if (!$("tls-policy-12").checked && !$("tls-policy-13").checked) throw fieldError($("tls-policy-12"), t("tlsPolicyVersionRequired"));
     next.tls ||= {}; next.tls.policy = { tls12: $("tls-policy-12").checked, tls13: $("tls-policy-13").checked, cipher_suites: $("tls-policy-ciphers").value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean) };
   }, "tls");
-  $("certificate-api-form").addEventListener("submit", async event => {
-    event.preventDefault(); const button = event.submitter || $("certificate-api-form").querySelector("button[type=submit]"); button.disabled = true;
-    try {
-      const keyId = $("certificate-api-key-id").value.trim(), token = $("certificate-api-token").value.trim(), comment = $("certificate-api-comment").value.trim();
-      const certificateIds = $("certificate-api-certificate-ids").value.split(/[\n,]+/).map(value => value.trim()).filter(Boolean);
-      if (!certificateIds.length) throw fieldError($("certificate-api-certificate-ids"), t("certificateApiCertificateIdsRequired"));
-      const allowDeploy = $("certificate-api-allow-deploy").checked;
-      const payload = await api("/api/certificate-api", { method: "PUT", body: JSON.stringify({ key_id: keyId || null, token: token || null, comment, certificate_ids: certificateIds, allow_deploy: allowDeploy }) });
-      const clearToken = payload.token || ""; certificateApiState = { ...payload }; delete certificateApiState.token; delete certificateApiState.credential;
-      $("certificate-api-key-id").value = ""; $("certificate-api-comment").value = ""; $("certificate-api-certificate-ids").value = ""; $("certificate-api-allow-deploy").checked = false; $("certificate-api-token").value = ""; $("certificate-api-secret").textContent = clearToken; $("certificate-api-secret-wrap").hidden = !clearToken; renderCertificateApi(); toast(t("certificateApiRotated"));
-    } catch (error) { toast(error.message, true); } finally { button.disabled = false; }
-  });
-  $("certificate-api-revoke-all").addEventListener("click", async () => {
-    if (!await appConfirm(t("certificateApiRevokeAllConfirm"), { danger: true })) return;
-    const button = $("certificate-api-revoke-all"); button.disabled = true;
-    try { await api("/api/certificate-api", { method: "DELETE" }); certificateApiState = { configured: false, credentials: [], max_credentials: certificateApiState?.max_credentials || 32, scopes: certificateApiState?.scopes || [] }; $("certificate-api-secret-wrap").hidden = true; $("certificate-api-secret").textContent = ""; renderCertificateApi(); toast(t("certificateApiRevoked")); }
-    catch (error) { toast(error.message, true); } finally { button.disabled = false; }
-  });
-  $("certificate-api-key-id").addEventListener("input", certificateApiExample);
-  $("certificate-api-certificate-ids").addEventListener("input", certificateApiExample);
-  $("certificate-api-allow-deploy").addEventListener("change", certificateApiExample);
   $("admin-tls").addEventListener("change", () => { $("admin-certificate").disabled = !$("admin-tls").checked; });
   $("prometheus-form").addEventListener("input", example);
   $("prom-preview").addEventListener("click", async () => {
@@ -373,6 +280,6 @@ curl --fail --show-error --request POST \
       const text = await response.text(); if (epoch !== authEpoch || !authenticated) return; $("prom-preview-output").textContent = text.slice(0, 262144); $("prom-preview-output").hidden = false;
     } catch (error) { if (epoch === authEpoch) toast(error.message, true); } finally { button.disabled = false; }
   });
-  window.rustProxySettings = { select, selectHttpTab, syncLocation, render, refreshSearch: applySettingsSearch, current: () => active, reset() { if (search) search.value = ""; applySettingsSearch(); select("listeners", false, false); selectPolicyTab("user-agent"); selectCacheTab("general"); selectLoggingTab("outputs"); selectHttpTab("http2"); certificateApiState = null; certificateApiLoading = false; $("certificate-api-key-id").value = ""; $("certificate-api-comment").value = ""; $("certificate-api-certificate-ids").value = ""; $("certificate-api-allow-deploy").checked = false; $("certificate-api-token").value = ""; $("certificate-api-secret").textContent = ""; $("certificate-api-credentials").replaceChildren(); $("certificate-api-secret-wrap").hidden = true; $("prom-preview-output").textContent = ""; $("prom-preview-output").hidden = true; } };
+  window.rustProxySettings = { select, selectHttpTab, syncLocation, render, refreshSearch: applySettingsSearch, current: () => active, reset() { if (search) search.value = ""; applySettingsSearch(); select("listeners", false, false); selectPolicyTab("user-agent"); selectCacheTab("general"); selectLoggingTab("outputs"); selectHttpTab("http2"); window.rustProxyCertificateApi?.reset(); $("prom-preview-output").textContent = ""; $("prom-preview-output").hidden = true; } };
   select(active); render();
 })();

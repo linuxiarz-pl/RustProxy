@@ -5,7 +5,7 @@ PANEL_PARTS = (
     "management.js", "drafts.js", "integrations.js", "vhosts.js",
     "web-server-profiles.js", "web-server.js", "docker.js", "streams.js",
     "redirects.js", "host404.js", "traffic-panel.js", "cache-panel.js",
-    "transform-panel.js", "acme.js", "settings.js", "file-logs.js",
+    "transform-panel.js", "acme.js", "settings.js", "certificate-api.js", "file-logs.js",
 )
 VHOST_PARTS = ("core.js", "health.js", "rates.js", "editor.js", "render.js")
 

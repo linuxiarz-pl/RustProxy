@@ -9,6 +9,7 @@ include!("logging_api.rs");
 include!("file_logs.rs");
 include!("file_log_search.rs");
 include!("operations.rs");
+include!("certificate_api.rs");
 include!("certificates.rs");
 include!("tail.rs");
 

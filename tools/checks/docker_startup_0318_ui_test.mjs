@@ -164,4 +164,4 @@ config.docker_agents.agents = [{ ...agent, enabled: false }];
 ctx.window.rustProxyDocker.render();
 assert.equal(refreshSpec.active(), false, 'disabled agents do not cause polling');
 assert.doesNotMatch(destination.textContent, /Last Docker agent check failed/);
-console.log('PASS: 0.31.8 Docker startup awaiting/poll failure/success, pinned TLS semantics, Live-off bootstrap and return-navigation refresh (real JS, simulated DOM/API).');
+console.log('PASS: 0.31.9 Docker startup awaiting/poll failure/success, pinned TLS semantics, Live-off bootstrap and return-navigation refresh (real JS, simulated DOM/API).');

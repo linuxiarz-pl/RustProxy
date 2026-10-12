@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""0.31.8 source-only regression; does NOT claim Rust compilation or memory profiling."""
+"""0.31.9 source-only regression; does NOT claim Rust compilation or memory profiling."""
 from pathlib import Path
 import json
 import re
@@ -8,9 +8,9 @@ from html.parser import HTMLParser
 
 ROOT = Path(__file__).resolve().parents[2]
 def read(rel): return (ROOT / rel).read_text(encoding='utf-8')
-assert tomllib.loads(read('Cargo.toml'))['package']['version'] == '0.31.8'
-assert 'name = "rust-proxy"\nversion = "0.31.8"' in read('Cargo.lock')
-assert json.loads(read('src/admin/openapi.json'))['info']['version'] == '0.31.8'
+assert tomllib.loads(read('Cargo.toml'))['package']['version'] == '0.31.9'
+assert 'name = "rust-proxy"\nversion = "0.31.9"' in read('Cargo.lock')
+assert json.loads(read('src/admin/openapi.json'))['info']['version'] == '0.31.9'
 
 pages = read('src/pages.rs')
 for code in (400, 401, 403, 404, 408, 410, 413, 429, 500, 502, 503, 504):
@@ -43,4 +43,4 @@ for marker in ('sort_by: Option<String>', 'sort_descending: Option<bool>', 'vali
                'file_log_field(record, field)', 'None, Some(_)', 'sort_file_log_records(&mut records'):
     assert marker in q, marker
 assert q.index('sort_file_log_records(&mut records') < q.index('let page = records')
-print('PASS: 0.31.8 versions, 13 matching HTML pages, GeoIP packed/boxed sources, cache ownership/accounting and bounded server sorting (static only).')
+print('PASS: 0.31.9 versions, 13 matching HTML pages, GeoIP packed/boxed sources, cache ownership/accounting and bounded server sorting (static only).')

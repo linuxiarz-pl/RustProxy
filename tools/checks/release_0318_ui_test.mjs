@@ -60,4 +60,4 @@ assert.equal(ctx.sortDescending, true);
 assert.equal(row.children[1].attrs['aria-sort'], 'descending');
 assert.equal(ctx.saved, 2);
 assert.equal(ctx.refreshed, 2);
-console.log('PASS: 0.31.8 Stored Logs headers sort by column, toggle direction, reset pagination, persist preferences and request server sorting.');
+console.log('PASS: 0.31.9 Stored Logs headers sort by column, toggle direction, reset pagination, persist preferences and request server sorting.');

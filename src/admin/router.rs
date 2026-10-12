@@ -71,6 +71,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/transform-panel.js"),
             include_str!("web/acme.js"),
             include_str!("web/settings.js"),
+            include_str!("web/certificate-api.js"),
             include_str!("web/file-logs.js"),
         ]
         .join("\n")
@@ -181,7 +182,14 @@ pub fn router(state: Arc<App>) -> Router {
         )
         .route(
             "/api/certificate-api/{key_id}",
-            delete(certificate_api_revoke).layer(DefaultBodyLimit::max(4096)),
+            get(certificate_api_detail)
+                .patch(certificate_api_edit)
+                .delete(certificate_api_revoke)
+                .layer(DefaultBodyLimit::max(4096)),
+        )
+        .route(
+            "/api/certificate-api/{key_id}/regenerate",
+            post(certificate_api_regenerate).layer(DefaultBodyLimit::max(4096)),
         )
         .route("/api/traffic", get(traffic_status))
         .route("/api/cache", get(cache_status))

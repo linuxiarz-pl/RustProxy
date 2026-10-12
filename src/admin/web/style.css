@@ -8081,15 +8081,46 @@ body[data-density="compact"] .page-footer {
     margin-top: 10px;
 }
 
+#certificate-api-token-field[hidden],
+#certificate-api-edit-note[hidden],
+#certificate-api-cancel-edit[hidden] {
+    display: none;
+}
+
+.certificate-api-credential-item {
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--panel2);
+}
+
+.certificate-api-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.certificate-api-details {
+    display: grid;
+    gap: 7px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--line);
+}
+
+.certificate-api-detail-line {
+    display: grid;
+    gap: 4px;
+    grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
+    overflow-wrap: anywhere;
+}
+
 .certificate-api-credential-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 8px 9px;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    background: var(--panel2);
 }
 
 .certificate-api-credential-info {

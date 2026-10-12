@@ -1,5 +1,13 @@
 # RustProxy roadmap
 
+## 0.31.9 - Certificate API credential management (runtime acceptance pending)
+
+- [x] Inspect individual saved Certificate API credential metadata without reading its bearer secret.
+- [x] Edit comment, explicit certificate allowlist and deploy grant independently of token rotation.
+- [x] Regenerate only a selected credential's token while keeping Key ID, comment and grants, invalidating the old secret and showing the replacement only once.
+- [x] Preserve existing scopes, administrator-only access, audit trail, schema 9 and backwards-compatible creation/revocation endpoints.
+- [ ] Compile and execute Rust regression tests with Rust 1.99+; verify end-to-end panel flows on a real server before production acceptance.
+
 ## 0.31.8 - Stored Logs sorting, built-in pages and allocation reduction (runtime acceptance pending)
 
 - [x] Consolidate 28 numbered Rust test fragments into seven large `tests.rs` files; exempt test sources from the 500-line production limit and remove obsolete fragment paths.
