@@ -8,8 +8,8 @@ const core = fs.readFileSync('src/admin/web/vhosts/core.js', 'utf8');
 const health = fs.readFileSync('src/admin/web/vhosts/health.js', 'utf8');
 const editor = fs.readFileSync('src/admin/web/vhosts/editor.js', 'utf8');
 const render = fs.readFileSync('src/admin/web/vhosts/render.js', 'utf8');
-const first = core.indexOf('  function memberRow(');
-const last = core.indexOf('  function countryRateEditor(', first);
+const first = core.indexOf('function memberRow(');
+const last = core.indexOf('function countryRateEditor(', first);
 const assert = (condition, message) => { if (!condition) throw new Error(message); };
 assert(first >= 0 && last > first, 'Vhost member editor missing');
 class Element {

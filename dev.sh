@@ -103,6 +103,7 @@ if [[ "$mode" == "test" ]]; then
     python3 tools/checks/memory_contracts.py
     python3 tools/checks/high_traffic_memory_model.py
     python3 tools/checks/web_server_contracts.py
+    python3 tools/checks/web_cache_revalidation_0322.py
     python3 tools/checks/security_contracts.py
     python3 tools/checks/admin_surface_audit_0310.py
     python3 tools/checks/security_dependency_contracts.py

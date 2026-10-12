@@ -9,8 +9,8 @@ const core = fs.readFileSync(`${root}/src/admin/web/vhosts/core.js`, 'utf8');
 const editor = fs.readFileSync(`${root}/src/admin/web/vhosts/editor.js`, 'utf8');
 const settings = fs.readFileSync(`${root}/src/admin/web/app/settings.js`, 'utf8');
 const html = fs.readFileSync(`${root}/src/admin/web/index.html`, 'utf8');
-const start = core.indexOf('  function memberRow(');
-const end = core.indexOf('  function countryRateEditor(', start);
+const start = core.indexOf('function memberRow(');
+const end = core.indexOf('function countryRateEditor(', start);
 if (start < 0 || end <= start) throw new Error('Backend editor code not found');
 const check = (condition, reason) => { if (!condition) throw new Error(reason); };
 

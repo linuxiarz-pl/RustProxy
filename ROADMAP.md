@@ -1,5 +1,11 @@
 # RustProxy roadmap
 
+## 0.32.2 - Web Server conditional cache revalidation (runtime acceptance pending)
+
+- [x] Reuse local Web Server `ETag` / `Last-Modified` revalidation candidates for forced browser refresh and stale/freshness-constrained requests, keeping hit counts and cache bodies on `304`.
+- [x] Preserve client conditional semantics, HEAD, range, response policy and transformed representations; invalidate superseded objects.
+- [x] Add Rust regression cases and source-only checks.
+
 ## 0.32.1 - Dashboard Overview typography and tile height (runtime acceptance pending)
 
 - Restore content-driven heights for desktop Overview tiles (six columns) seen in 0.31.9, removing 0.32.0's fixed-height whitespace at 90% scale.
