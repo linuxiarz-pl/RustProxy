@@ -23,6 +23,6 @@ assert.match(js, /aria-selected/);
 assert.match(js, /\$\("file-log-view-" \+ name\)\.hidden = !selected/);
 assert.match(js, /activeView === "counts" && aggregateField/);
 assert.match(js, /localStorage\.setItem\(CONSOLIDATION_STORAGE_KEY/);
-assert.match(css, /#file-log-view-counts\[hidden\], #file-log-view-entries\[hidden\]/);
+assert.match(css, /#file-log-view-counts\[hidden\]\s*,\s*#file-log-view-entries\[hidden\]/);
 for (const strings of [en, pl]) for (const key of ['fileLogsConsolidateShort', 'fileLogsEntriesTab','fileLogsCountsTab']) assert.ok(strings[key], key);
 console.log('PASS: Stored Logs separate tabs, shared filter, compact persisted consolidation toggle, localized UI.');

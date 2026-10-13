@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const core = fs.readFileSync('src/admin/web/vhosts/core.js', 'utf8');
+const protocol = fs.readFileSync('src/admin/web/vhosts/protocol.js', 'utf8');
 const health = fs.readFileSync('src/admin/web/vhosts/health.js', 'utf8');
 const editor = fs.readFileSync('src/admin/web/vhosts/editor.js', 'utf8');
 const render = fs.readFileSync('src/admin/web/vhosts/render.js', 'utf8');
@@ -15,7 +16,7 @@ assert(first >= 0 && last > first, 'Vhost member editor missing');
 class Element {
   constructor(tag = 'div', value = '', css = '') {
     this.tag = tag; this.value = String(value ?? ''); this.textContent = this.value;
-    this.children = []; this.parent = null; this.name = ''; this.checked = false;
+    this.children = []; this.parent = null; this.name = ''; this.checked = false; this.dataset = {};
     this.disabled = false; this.hidden = false; this.listeners = new Map();
     this.classes = new Set(css.split(/\s+/).filter(Boolean));
   }
@@ -70,7 +71,7 @@ const context = {
          interval: "8500", timeout: "1800", slow: "600", fall: "4", rise: "3",
          "status-min": "201", "status-max": "398" })[name] } : null),
 };
-const exports = vm.runInNewContext(`${core.slice(first, last)}\n${health}\n({ memberRow, backendHealthEditor })`, context);
+const exports = vm.runInNewContext(`${protocol}\n${core.slice(first, last)}\n${health}\n({ memberRow, backendHealthEditor })`, context);
 const members = el('div');
 const probe = (mode, path) => ({ mode, path, host: null, interval_ms: 5000, timeout_ms: 1000, slow_response_ms: 500, fall: 2, rise: 1, expected_status_min: 200, expected_status_max: 399 });
 const a = { id: 'alpha', url: 'http://192.0.2.1:9000', health_check_enabled: true, health_check: probe('http', '/a') };

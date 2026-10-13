@@ -2,7 +2,7 @@
 
 Read README.md, ROADMAP.md and docs/TEST_REPORT.md before making changes.
 The project name is RustProxy; the Cargo package/binary remains `rust-proxy` for
-compatibility. Current source version: 0.32.2.
+compatibility. Current source version: 0.32.3.
 
 ## Delivery
 
@@ -60,7 +60,8 @@ only for compatible members; re-enabled/changed origins require new health check
 Keep backend leases through request/response/tunnel completion. Do not replay failed
 writes to another backend. Cookies are routing affinity, never authentication. Health
 probes must use the same origin/DNS policy, bounded concurrency and cancellation.
-Retain HTTP/1.1 in TLS HTTP/2 negotiation; do not implement fallback by replaying traffic.
+Retain HTTP/1.1 in TLS Auto negotiation; require H2 in explicit HTTPS H2 mode,
+and do not implement fallback by replaying traffic.
 
 ## Vhost configuration invariants
 

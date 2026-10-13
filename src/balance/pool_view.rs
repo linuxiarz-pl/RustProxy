@@ -26,9 +26,13 @@ impl Pool {
                 let mut item = serde_json::Map::new();
                 item.insert("id".into(), json!(m.definition.id));
                 item.insert("url".into(), json!(m.definition.url));
+                item.insert("protocol".into(), json!(m.definition.protocol));
                 item.insert("weight".into(), json!(m.definition.weight));
                 item.insert("backup".into(), json!(m.definition.backup));
-                item.insert("health_check_enabled".into(), json!(m.definition.health_check_enabled));
+                item.insert(
+                    "health_check_enabled".into(),
+                    json!(m.definition.health_check_enabled),
+                );
                 item.insert("health_mode".into(), json!(member_health.mode));
                 item.insert(
                     "max_concurrent_requests".into(),

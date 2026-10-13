@@ -2,7 +2,12 @@
 (() => {
   const buttons = [...document.querySelectorAll("[data-settings-tab]")];
   const search = $("settings-search"), searchStatus = $("settings-search-status");
-  const defaultTab = (typeof location !== "undefined" && location.pathname === "/configuration") ? "manual-config" : "listeners";
+  const legacyTab = (typeof location !== "undefined" && location.pathname === "/configuration") ? "manual-config" : "appearance";
+  // Explicit URL tabs win. Otherwise reopen the last chosen Settings tab,
+  // falling back to Appearance for new browsers and invalid stored values.
+  let rememberedTab = null;
+  try { rememberedTab = localStorage.getItem("rp-settings-last-tab"); } catch { }
+  const defaultTab = legacyTab === "manual-config" ? legacyTab : (rememberedTab || "appearance");
   const requestedTab = typeof location !== "undefined" && location.pathname === "/logging"
     ? "logging"
     : (typeof location !== "undefined" && location.pathname === "/settings" ? new URLSearchParams(location.search).get("tab") : null);
@@ -19,7 +24,8 @@
       host && (!pinned || host.replace(/\.$/, "").toLowerCase() !== pinned));
   }
   const normalizedRequestedTab = tabAliases[requestedTab] || requestedTab;
-  let active = buttons.some(button => button.dataset.settingsTab === normalizedRequestedTab) ? normalizedRequestedTab : defaultTab;
+  const validTab = tab => buttons.some(button => button.dataset.settingsTab === tab);
+  let active = validTab(normalizedRequestedTab) ? normalizedRequestedTab : (validTab(defaultTab) ? defaultTab : "appearance");
   function applySettingsSearch() {
     const query = String(search?.value || "").trim().toLocaleLowerCase();
     const matches = [];
@@ -41,6 +47,7 @@
     const target = buttons.find(button => button.dataset.settingsTab === name); if (!target) return;
     if (target.hidden && search?.value) { search.value = ""; applySettingsSearch(); }
     active = name;
+    if (persist) { rememberedTab = name; try { localStorage.setItem("rp-settings-last-tab", name); } catch { } }
     if (typeof window !== "undefined") window.rustProxyRefresh?.setSettingsTab(name);
     for (const b of buttons) { const chosen = b.dataset.settingsTab === name; b.setAttribute("aria-selected", String(chosen)); b.tabIndex = chosen ? 0 : -1; if (chosen && focus) b.focus(); }
     document.querySelectorAll("[data-settings-page]").forEach(p => p.hidden = p.dataset.settingsPage !== name);
@@ -277,6 +284,6 @@
       const text = await response.text(); if (epoch !== authEpoch || !authenticated) return; $("prom-preview-output").textContent = text.slice(0, 262144); $("prom-preview-output").hidden = false;
     } catch (error) { if (epoch === authEpoch) toast(error.message, true); } finally { button.disabled = false; }
   });
-  window.rustProxySettings = { select, selectHttpTab, syncLocation, render, refreshSearch: applySettingsSearch, current: () => active, reset() { if (search) search.value = ""; applySettingsSearch(); select("listeners", false, false); selectPolicyTab("user-agent"); selectCacheTab("general"); selectLoggingTab("outputs"); selectHttpTab("http2"); window.rustProxyCertificateApi?.reset(); $("prom-preview-output").textContent = ""; $("prom-preview-output").hidden = true; } };
+  window.rustProxySettings = { select, selectHttpTab, syncLocation, render, refreshSearch: applySettingsSearch, current: () => active, reset() { if (search) search.value = ""; applySettingsSearch(); select(validTab(rememberedTab) ? rememberedTab : "appearance", false, false); selectPolicyTab("user-agent"); selectCacheTab("general"); selectLoggingTab("outputs"); selectHttpTab("http2"); window.rustProxyCertificateApi?.reset(); $("prom-preview-output").textContent = ""; $("prom-preview-output").hidden = true; } };
   select(active); render();
 })();

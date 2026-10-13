@@ -1673,6 +1673,7 @@ mod tests {
         assert_eq!(initial["time_format"], "24h");
         assert_eq!(initial["chart_style"], "default");
         assert_eq!(initial["button_style"], "normal");
+        assert_eq!(initial["corner_style"], "default");
         assert_eq!(
             initial["file_log_columns"].as_array().unwrap().len(),
             default_file_log_columns().len()
@@ -1708,6 +1709,7 @@ mod tests {
         assert_eq!(legacy["time_format"], "24h");
         assert_eq!(legacy["chart_style"], "default");
         assert_eq!(legacy["button_style"], "normal");
+        assert_eq!(legacy["corner_style"], "default");
         assert_eq!(
             legacy["file_log_columns"],
             json!(default_file_log_columns())
@@ -1728,6 +1730,7 @@ mod tests {
             "time_format":"12h",
             "chart_style":"neon",
             "button_style":"compact",
+            "corner_style":"rounded",
             "table_density":"ultra",
             "dashboard_density":"ultra",
             "dashboard_widgets":["errors","requests","active","bandwidth","cache","memory","websocket","http2","http3","tls","http_protocol","websocket_protocol"],
@@ -1776,6 +1779,20 @@ mod tests {
             "stream_traffic",
             "stream_sessions",
             "stream_backend_health",
+            "backend_health",
+            "backend_activity",
+            "backend_errors",
+            "backend_latency",
+            "backend_traffic",
+            "backend_protocols",
+            "backend_requests",
+            "backend_capacity",
+            "backend_http5xx",
+            "backend_timeouts",
+            "backend_network",
+            "backend_retries",
+            "backend_queue",
+            "backend_rotations",
         ] {
             upgraded["dashboard_widgets"]
                 .as_array_mut()
@@ -3337,4 +3354,5 @@ mod tests {
         assert_eq!(result.status(), StatusCode::FORBIDDEN);
         store.close().await;
     }
+    include!("preferences_tests.rs");
 }

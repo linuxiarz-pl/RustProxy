@@ -98,6 +98,7 @@ if [[ "$mode" == "test" ]]; then
     python3 tools/checks/system_info_no_subprocess_contracts.py
     python3 tools/checks/source_module_contracts.py
     python3 tools/checks/version_contracts.py
+    python3 tools/checks/upstream_protocols_0323.py
     python3 tools/checks/check_source.py
     python3 tools/checks/release_smoke.py
     python3 tools/checks/memory_contracts.py
@@ -116,6 +117,15 @@ if [[ "$mode" == "test" ]]; then
         node tools/checks/refresh_0310_ui_test.mjs
         node tools/checks/stream_0320_ui_test.mjs
         node tools/checks/stream_0320_visibility_regression.mjs
+        node tools/checks/overview_registry_0323_ui_test.mjs
+        node tools/checks/backend_dashboard_0323_ui_test.mjs
+        node tools/checks/dashboard_layout_editor_0323_ui_test.mjs
+        node tools/checks/dashboard_inline_layout_0323_ui_test.mjs
+        node tools/checks/admin_themes_0323_ui_test.mjs
+        node tools/checks/appearance_ux_0323_ui_test.mjs
+        node tools/checks/overview_extra_metrics_0323_ui_test.mjs
+        node tools/checks/overview_wide_masonry_0323_ui_test.mjs
+        node tools/checks/overview_uniform_grid_0323_ui_test.mjs
         node tools/checks/overview_0321_layout_regression.mjs
         node tools/checks/dashboard_startup_0310_ui_test.mjs
         node tools/checks/dashboard_boot_0311_ui_test.mjs
@@ -124,6 +134,7 @@ if [[ "$mode" == "test" ]]; then
         node tools/checks/admin_public_origin_0314_config_sim.mjs
         node tools/checks/admin_panel_config_0314_ui_test.mjs
         node tools/checks/security_logs_0315_ui_test.mjs
+        node tools/checks/file_logs_tabs_0315_ui_test.mjs
         node tools/checks/release_0317_ui_test.mjs
         node tools/checks/release_0318_ui_test.mjs
         node tools/checks/docker_startup_0318_ui_test.mjs

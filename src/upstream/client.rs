@@ -173,12 +173,7 @@ impl RotatingClient {
         }
     }
 
-    fn rotate(
-        &self,
-        observed_generation: u64,
-        reason: &'static str,
-        triggering_request: bool,
-    ) {
+    fn rotate(&self, observed_generation: u64, reason: &'static str, triggering_request: bool) {
         if self.generation.load(Ordering::Acquire) != observed_generation
             || self
                 .rotating
@@ -272,9 +267,12 @@ fn build_raw_client(factory: &ClientFactory) -> Result<RawProxyClient> {
     let keepalive = &factory.keepalive;
     let timeout = factory.timeout;
     let is_https = url::Url::parse(&backend.url)?.scheme() == "https";
+    // WebSocket HTTP/1.1 Upgrade retains its isolated H1 client. Preserve
+    // the 0.32.2 `http2` meaning: HTTPS allows H2/H1 via ALPN, while
+    // plaintext uses H2C. Only the NEW `h2` value is strict on HTTPS.
     let protocol = if websocket {
         UpstreamProtocol::Http1
-    } else if backend.protocol == UpstreamProtocol::Http2 && is_https {
+    } else if is_https && backend.protocol == UpstreamProtocol::Http2 {
         UpstreamProtocol::Auto
     } else {
         backend.protocol
@@ -326,9 +324,20 @@ fn build_raw_client(factory: &ClientFactory) -> Result<RawProxyClient> {
     let builder = HttpsConnectorBuilder::new()
         .with_tls_config(config)
         .https_or_http();
+    // TLS Auto offers h2 then HTTP/1.1 in a single handshake. Negotiating
+    // HTTP/1.1 here happens *before* any request is sent: there is no unsafe
+    // automatic replay after a timed-out or partially delivered POST/PATCH.
+    // Cleartext Auto uses H1; H2C requires the explicit Http2 mode.
+    let protocol = if !is_https && protocol == UpstreamProtocol::Auto {
+        UpstreamProtocol::Http1
+    } else {
+        protocol
+    };
     let inner = match protocol {
         UpstreamProtocol::Http1 => builder.enable_http1().wrap_connector(http),
-        UpstreamProtocol::Http2 => builder.enable_http2().wrap_connector(http),
+        UpstreamProtocol::Http2 | UpstreamProtocol::H2 => {
+            builder.enable_http2().wrap_connector(http)
+        }
         UpstreamProtocol::Auto => builder.enable_http1().enable_http2().wrap_connector(http),
     };
     let mut builder = Client::builder(TokioExecutor::new());
@@ -343,7 +352,10 @@ fn build_raw_client(factory: &ClientFactory) -> Result<RawProxyClient> {
             0
         })
         .retry_canceled_requests(false)
-        .http2_only(protocol == UpstreamProtocol::Http2)
+        .http2_only(matches!(
+            protocol,
+            UpstreamProtocol::Http2 | UpstreamProtocol::H2
+        ))
         .timer(TokioTimer::new())
         .http2_keep_alive_interval(
             keepalive

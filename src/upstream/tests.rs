@@ -80,38 +80,42 @@ mod tests {
 
     #[tokio::test]
     async fn explicit_h2c_backend_uses_http2_prior_knowledge() {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        let server = tokio::spawn(async move {
-            let (stream, _) = listener.accept().await.unwrap();
-            let service = service_fn(|request: Request<hyper::body::Incoming>| async move {
-                assert_eq!(request.version(), Version::HTTP_2);
-                Ok::<_, Infallible>(Response::new(Full::new(Bytes::from_static(b"h2-ok"))))
+        // The persisted HTTP/2 value and the new strict H2 value both retain
+        // plaintext HTTP/2 prior knowledge, with no HTTP/1.1 probe.
+        for mode in ["http2", "h2"] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move {
+                let (stream, _) = listener.accept().await.unwrap();
+                let service = service_fn(|request: Request<hyper::body::Incoming>| async move {
+                    assert_eq!(request.version(), Version::HTTP_2);
+                    Ok::<_, Infallible>(Response::new(Full::new(Bytes::from_static(b"h2-ok"))))
+                });
+                let _ = hyper::server::conn::http2::Builder::new(TokioExecutor::new())
+                    .serve_connection(TokioIo::new(stream), service)
+                    .await;
             });
-            let _ = hyper::server::conn::http2::Builder::new(TokioExecutor::new())
-                .serve_connection(TokioIo::new(stream), service)
-                .await;
-        });
-        let backend: Backend = serde_json::from_value(serde_json::json!({
-            "id": "h2",
-            "url": format!("http://{address}"),
-            "protocol": "http2",
-            "allow_private": true
-        }))
-        .unwrap();
-        let client = client(&backend, AddressPolicy::new(&backend).unwrap(), false).unwrap();
-        let request = Request::builder()
-            .version(Version::HTTP_2)
-            .uri(format!("http://{address}/probe"))
-            .body(Body::empty())
+            let backend: Backend = serde_json::from_value(serde_json::json!({
+                "id": "h2",
+                "url": format!("http://{address}"),
+                "protocol": mode,
+                "allow_private": true
+            }))
             .unwrap();
-        let response = client.request(request).await.unwrap();
-        assert_eq!(response.version(), Version::HTTP_2);
-        assert_eq!(
-            response.into_body().collect().await.unwrap().to_bytes(),
-            Bytes::from_static(b"h2-ok")
-        );
-        server.abort();
+            let client = client(&backend, AddressPolicy::new(&backend).unwrap(), false).unwrap();
+            let request = Request::builder()
+                .version(Version::HTTP_2)
+                .uri(format!("http://{address}/probe"))
+                .body(Body::empty())
+                .unwrap();
+            let response = client.request(request).await.unwrap();
+            assert_eq!(response.version(), Version::HTTP_2);
+            assert_eq!(
+                response.into_body().collect().await.unwrap().to_bytes(),
+                Bytes::from_static(b"h2-ok")
+            );
+            server.abort();
+        }
     }
 
     #[test]
@@ -164,4 +168,5 @@ mod tests {
         let addresses = (1..=33).map(|n| format!("10.0.0.{n}:0").parse().unwrap());
         assert!(policy.validate_answers(addresses).is_err());
     }
+    include!("protocol_tests.rs");
 }

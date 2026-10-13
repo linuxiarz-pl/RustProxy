@@ -43,10 +43,14 @@ assert.match(caption, /font-size:\s*10px/);
 assert.match(payload, /font-size:\s*10px\s*!important/);
 assert.match(css, /#panel-overview \.stats-grid \.stat-chart>\.stat-chart-legend\s*\{[^}]*flex-wrap:\s*wrap/s);
 
-const overview = html.slice(html.indexOf('id="panel-overview"'), html.indexOf('class="overview-grid"'));
-assert.equal([...overview.matchAll(/data-dashboard-widget="/g)].length, 16,
-    'no metric/Stream cards may be removed');
+const overview = html.slice(html.indexOf('id="panel-overview"'), html.indexOf('id="panel-vhosts"')); 
+const widgets = [...overview.matchAll(/data-dashboard-widget="([^"]+)"/g)].map(match => match[1]);
+assert.equal(widgets.length, 62, '49 existing widgets plus 6 small and 7 large opt-in charts');
+assert.equal(widgets.filter(id => !id.startsWith('backend_') && !id.startsWith('extra_') && !id.startsWith('wide_') && !['traffic_chart','system_chart','connection_chart','cache_diagnostics','process_diagnostics','network_diagnostics','backend_table'].includes(id)).length, 16,
+    'all 16 pre-existing metric/Stream cards must be retained');
 assert.match(overview, /id="metric-bytes-split"/);
 assert.match(overview, /id="http-protocol-chart"/);
 assert.match(overview, /id="ws-protocol-chart"/);
+assert.match(overview, /id="dashboard-overview-grid"/);
+assert.doesNotMatch(overview, /class="overview-grid"|class="diagnostics-grid"/, 'all Overview widgets must share one arrangement grid');
 console.log('PASS: 0.32.1 Overview six-column content height, 90% compact typography, shared tile spacing and inline legends.');
