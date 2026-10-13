@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline source contracts for RustProxy 0.32.3 upstream protocols and card registry.
+"""Offline source contracts for RustProxy 0.32.4 upstream protocols and card registry.
 
 These assertions supplement, rather than replace, Rust ALPN, H2C and websocket
 runtime tests. No code execution against a RustProxy server is implied.
@@ -64,9 +64,9 @@ assert 'is_https && backend.protocol == UpstreamProtocol::Http2' in client
 assert 'let protocol = if websocket {' in client and 'UpstreamProtocol::Http1' in client
 assert 'if !is_https && protocol == UpstreamProtocol::Auto' in client
 assert 'UpstreamProtocol::Http1 => builder.enable_http1().wrap_connector(http)' in client
-assert 'UpstreamProtocol::Http2 | UpstreamProtocol::H2 => builder.enable_http2().wrap_connector(http)' in client
+assert re.search(r'UpstreamProtocol::Http2 \| UpstreamProtocol::H2 => \{?\s*builder\.enable_http2\(\)\.wrap_connector\(http\)',client)
 assert 'UpstreamProtocol::Auto => builder.enable_http1().enable_http2().wrap_connector(http)' in client
-assert '.http2_only(matches!(protocol, UpstreamProtocol::Http2 | UpstreamProtocol::H2))' in client
+assert re.search(r'\.http2_only\(matches!\(\s*protocol,\s*UpstreamProtocol::Http2 \| UpstreamProtocol::H2\s*\)\s*\)',client)
 assert 'backend.origin.starts_with("http://")' in read('src/proxy/types.rs')
 assert 'UpstreamProtocol::Http2 | crate::config::UpstreamProtocol::H2' in read('src/proxy/forward/upstream.rs')
 assert '.retry_canceled_requests(false)' in client
@@ -141,7 +141,7 @@ for field in ('dashboard_widgets', 'dashboard_hidden_widgets'):
 
 
 
-assert '"version": "0.32.3"' in read('src/admin/openapi.json')
-assert 'version = "0.32.3"' in read('Cargo.toml')
-assert 'version = "0.32.3"' in read('Cargo.lock')
-print(f'PASS: 0.32.3 upstream H1/Auto/compatible-HTTP2/strict-H2 source contracts and {len(ids)} registered Overview Cards')
+assert '"version": "0.32.4"' in read('src/admin/openapi.json')
+assert 'version = "0.32.4"' in read('Cargo.toml')
+assert 'version = "0.32.4"' in read('Cargo.lock')
+print(f'PASS: 0.32.4 upstream H1/Auto/compatible-HTTP2/strict-H2 source contracts and {len(ids)} registered Overview Cards')

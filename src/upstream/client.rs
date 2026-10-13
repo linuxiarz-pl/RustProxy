@@ -364,10 +364,27 @@ fn build_raw_client(factory: &ClientFactory) -> Result<RawProxyClient> {
         )
         .http2_keep_alive_timeout(Duration::from_secs(10))
         .http2_keep_alive_while_idle(false);
+    // The request URI is free to carry the preserved public H2 :authority,
+    // while TLS SNI/verification uses tls_server_name (or backend URL) and
+    // DNS/TCP remains restricted to backend.url by GuardedResolver.
+    let origin = url::Url::parse(&backend.url)?;
+    let network_host = match origin.host().context("backend host missing")? {
+        url::Host::Ipv6(ip) => format!("[{ip}]"),
+        host => host.to_string(),
+    };
+    let port = origin.port_or_known_default().context("backend port missing")?;
+    let tls_name = backend.tls_server_name
+        .as_deref()
+        .map(crate::config::normalize_host)
+        .transpose()?
+        .unwrap_or(network_host);
+    let destination: http::Uri = format!("{}://{tls_name}:{port}", origin.scheme())
+        .parse().context("invalid configured backend transport authority")?;
     Ok(builder.build(TimedConnector {
         inner,
         policy: policy.clone(),
         timeout,
+        destination,
     }))
 }
 

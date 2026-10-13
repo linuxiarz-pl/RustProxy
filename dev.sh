@@ -99,6 +99,7 @@ if [[ "$mode" == "test" ]]; then
     python3 tools/checks/source_module_contracts.py
     python3 tools/checks/version_contracts.py
     python3 tools/checks/upstream_protocols_0323.py
+    python3 tools/checks/preserve_host_0324.py
     python3 tools/checks/check_source.py
     python3 tools/checks/release_smoke.py
     python3 tools/checks/memory_contracts.py
@@ -118,6 +119,7 @@ if [[ "$mode" == "test" ]]; then
         node tools/checks/stream_0320_ui_test.mjs
         node tools/checks/stream_0320_visibility_regression.mjs
         node tools/checks/overview_registry_0323_ui_test.mjs
+        node tools/checks/preserve_host_0324_ui_test.mjs
         node tools/checks/backend_dashboard_0323_ui_test.mjs
         node tools/checks/dashboard_layout_editor_0323_ui_test.mjs
         node tools/checks/dashboard_inline_layout_0323_ui_test.mjs

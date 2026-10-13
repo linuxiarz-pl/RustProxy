@@ -12,8 +12,6 @@ pub(crate) fn compile_backend_with_timeout(
         matches!(url.scheme(), "http" | "https"),
         "backend scheme must be http or https"
     );
-    ensure!(backend.protocol == UpstreamProtocol::Http1 || !backend.preserve_host,
-        "HTTP/2 or auto upstream requires preserve_host=false; use http1 for original Host preservation");
     ensure!(
         backend.tls_ca_pem.is_none() || url.scheme() == "https",
         "backend additional CA can only be used with an https:// URL; remove the CA or change the backend URL to HTTPS"

@@ -207,7 +207,8 @@ function memberRow(parent, value = { id: `origin-${parent.children.length + 1}`,
   const connection = el("div", undefined, "vh-wide vh-backend-switches vh-backend-connection"); main.append(connection);
   controls["member-private"] = field(connection, "member-private", "vhPrivate", value.allow_private, "checkbox");
   const preserve = field(connection, "member-host", "vhPreserveHost", value.preserve_host === true, "checkbox");
-  const syncProtocol = () => { preserve.disabled = protocol.value !== "http1"; if (preserve.disabled) preserve.checked = false; }; protocol.addEventListener("change", syncProtocol); syncProtocol();
+  // Preserve Host is a request-authority choice, not an HTTP/1.1-only option.
+  // The Rust forwarder keeps HTTP/2 :authority consistent with this value.
 
   const advanced = el("details", undefined, "vh-wide vh-backend-advanced"), extra = el("div", undefined, "vh-grid"); advanced.append(text("summary", "advanced"), extra);
   field(extra, "member-allowlist", "vhAddressAllowlist", (value.address_allowlist || []).join("\n"), "textarea", { rows: 2, maxLength: 8192 });
@@ -258,7 +259,7 @@ function memberRow(parent, value = { id: `origin-${parent.children.length + 1}`,
     if (!(await appConfirm(t("vhDebugOriginTlsWarning"), { danger: true }))) return;
     if (!url.value.trim()) url.value = "https://127.0.0.1:9000";
     controls["member-pool"].checked = true; controls["member-private"].checked = true;
-    protocol.value = "http1"; preserve.checked = true; tlsVerify.checked = false; syncProtocol(); syncRisk(); changed();
+    protocol.value = "http1"; preserve.checked = true; tlsVerify.checked = false; protocol.dispatchEvent(new Event("change")); syncRisk(); changed();
   }));
   actions.append(text("span", "vhOriginPresetHelp", "fine")); row.append(actions);
 
@@ -296,7 +297,10 @@ function debugOriginIssues(members) {
     let parsed; try { parsed = new URL(member.url); } catch { return false; }
     const host = parsed.hostname.replace(/^\[|\]$/g, ""), ipHost = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":");
     if (parsed.protocol !== "https:" || !ipHost) return false;
-    return !member.pool_eligible || !member.allow_private || member.protocol !== "http1" || !member.preserve_host || member.tls_verify;
+    // The troubleshooting preset is OPTIONAL, not a protocol compatibility rule.
+    // Warn only when IP-host TLS verification may need an explicit identity;
+    // HTTP/1.1, Auto and H2 plus preserve_host are all valid configurations.
+    return member.tls_verify === true && !String(member.tls_server_name || "").trim();
   });
 }
 function aclEditor(parent, initial, onChange = () => { }) {

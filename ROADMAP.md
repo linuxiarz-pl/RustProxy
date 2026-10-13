@@ -1,5 +1,16 @@
 # RustProxy roadmap
 
+## 0.32.4 - Upstream Host/authority parity and Overview gutters (runtime acceptance pending)
+
+- [x] Remove `preserve_host` H1-only validation and the Auto/H2 UI forced-uncheck.
+- [x] Align outgoing H2 authority with selected Host while keeping the origin DNS,
+  ACL, TCP destination, TLS SNI and certificate verification independent.
+- [x] Update HTTPS-by-IP guidance; preserve opt-in diagnostic H1 preset.
+- [x] Make Overview small-to-large row gutter consistent across density modes.
+- [x] Add protocol/authority and UI/source contracts; preserve WebSocket isolation.
+- [ ] Run `cargo check --locked --all-targets`, `cargo test --locked` and live
+  tests with H1/H2 ALPN/H2C and Angie vhosts before production acceptance.
+
 ## 0.32.3 - Backward-compatible upstream modes and Overview Cards registry (runtime acceptance pending)
 
 - [x] Replace ragged custom Overview masonry with symmetric CSS Grid rows grouped by widget footprint. Equal-height peers, traditional gaps, responsive columns and live-content growth are verified in Chromium. Block dragging remains supported inside its size group; group boundaries prevent visually inconsistent mixing. Registry (62), preferences and version stay unchanged.

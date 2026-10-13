@@ -3,6 +3,28 @@
 > Operator-facing release history. Historical engineering notes are kept in
 > [`docs/CHANGELOG_TECHNICAL_ARCHIVE.md`](docs/CHANGELOG_TECHNICAL_ARCHIVE.md).
 
+## 0.32.4
+
+- Fix Rust `E0382` in retry construction: clone the upstream URI before
+  passing it into the request builder so authority normalization can borrow
+  the original URI afterward. Keep backend destination, Host and retry rules.
+- Reduce Overview gutters uniformly (normal 4px, dense 3px, comfortable
+  12px). Override the older dashboard-density spacing selectors for the
+  aligned grid so tile-to-tile and tile-to-panel transitions match in both
+  directions without changing row symmetry.
+- Allow `preserve_host` for HTTP/1.1, HTTPS Auto H2/H1 ALPN, legacy compatible
+  HTTP/2 and strict H2/H2C. Forward the public Host consistently as HTTP/2
+  `:authority` while keeping DNS/TCP pinned to the configured origin URL and
+  TLS SNI/certificate validation independent. Do not replay unsafe requests.
+- Drop the UI restriction that unchecked Preserve Host on changing protocols;
+  make the HTTP/1.1 debug origin preset explicitly optional and only warn for
+  HTTPS-by-IP verification without a certificate name. Retain previous saved
+  vhost settings, TLS defaults, health-probe semantics and WebSocket behavior.
+- Make the Overview gap between the last small-card row and first large-card
+  row identical to the other density-dependent horizontal and vertical gutters.
+- Extend source, UI and local-peer regression tests. Cargo/Rust runtime
+  validation and real Angie end-to-end testing remain outstanding.
+
 ## 0.32.3
 
 - Fix unequal heights and ragged Overview rows after customization. Replace absolute-positioned masonry/snapped bands with the original CSS Grid geometry for every layout, grouping numeric tiles, normal charts, large charts, extended diagnostics and the backend table into uniform rows. Each row has equal-height blocks and the same density-aware gutters; order can be customized within a size group without mixing short cards with tall panels. Preserve all 62 widgets, existing persisted settings, Hide/Restore, Default/Reset, theme and version **0.32.3**.
