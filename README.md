@@ -9,6 +9,9 @@ streaming HTTP/TLS/WebSocket forwarding, raw TCP/UDP stream hosts, IP-bound vhos
 
 ## What changed in 0.32.5
 
+- **ACL editor startup hotfix:** fix the JavaScript `i18n` initialization order
+  that could prevent the entire administration UI from loading. This does not
+  change stored configuration or DNS ACL behavior.
 - **Dynamic DNS/DDNS ACL allow rules:** reusable ACL profiles, host policies,
   inline vhost/location ACLs, and Docker ACL assignments now accept `allow
   office.example.ddns.net` in place of a static client IP/CIDR. Existing IP,

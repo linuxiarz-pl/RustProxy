@@ -120,6 +120,7 @@ if [[ "$mode" == "test" ]]; then
         node tools/checks/stream_0320_ui_test.mjs
         node tools/checks/stream_0320_visibility_regression.mjs
         node tools/checks/overview_registry_0323_ui_test.mjs
+        node tools/checks/dynamic_acl_startup_0325_ui_test.mjs
         node tools/checks/preserve_host_0324_ui_test.mjs
         node tools/checks/backend_dashboard_0323_ui_test.mjs
         node tools/checks/dashboard_layout_editor_0323_ui_test.mjs
