@@ -783,7 +783,7 @@
     "locationHelp": "Wygrywa najdłuższy pasujący prefiks. Ścieżka i query pozostają bez zmian. Wybierz backend hosta lub dodaj osobny. Uwierzytelnianie i ACL hosta obowiązują zawsze.",
     "aclUse": "Włącz listę dostępu IP",
     "aclAllow": "Zezwól",
-    "aclNetwork": "Sieć IP (CIDR)",
+    "aclNetwork": "Adres IP/CIDR lub nazwa DNS",
     "aclAction": "Akcja",
     "aclAdd": "Dodaj regułę IP",
     "authMode": "Uwierzytelnianie",
@@ -1000,7 +1000,7 @@
     "aclProfileId": "ID profilu",
     "aclProfileName": "Nazwa wyświetlana",
     "aclProfileIpEnabled": "Włącz ACL IP",
-    "aclProfileRules": "Reguły IP — po jednej „allow|deny CIDR” w wierszu",
+    "aclProfileRules": "Reguły ACL — allow IP/CIDR lub nazwa DNS; deny tylko IP/CIDR (po jednej na wiersz)",
     "aclProfileCombineHelp": "Wyjątki krajów i IP są łączone operatorem LUB w obrębie tego profilu. Jawne blokady IP i zablokowane kraje wygrywają; profil, vhost i lokalizacja nadal muszą przejść wszystkie swoje polityki.",
     "aclProfilePolicyMode": "Wybierz bazową politykę",
     "aclProfilePolicyModeHelp": "Do typowych przypadków użyj prostego trybu zezwoleń albo blokad. Tryb niestandardowy daje pełną kontrolę nad mieszanymi regułami.",
@@ -1028,7 +1028,7 @@
     "aclProfilePreviewDefaultAllow": "DOMYŚLNIE: ZEZWALAJ",
     "aclProfilePreviewAllowedCountries": "ZEZWÓL KRAJ",
     "aclProfilePreviewBlockedCountries": "BLOKUJ KRAJ",
-    "aclProfilePreviewAllowedIps": "ZEZWÓL IP",
+    "aclProfilePreviewAllowedIps": "ZEZWÓL IP / DNS",
     "aclProfilePreviewBlockedIps": "BLOKUJ IP",
     "aclProfilePreviewIpRules": "REGUŁY IP",
     "aclProfilePreviewNoExceptions": "Brak skonfigurowanych wyjątków",
@@ -1042,7 +1042,7 @@
     "aclProfileCountriesShortBlock": "Blokowane kraje",
     "aclProfileIpsShortAllow": "Dozwolone IP",
     "aclProfileIpsShortBlock": "Blokowane IP",
-    "aclProfileIpRulesShort": "reguł IP",
+    "aclProfileIpRulesShort": "reguł IP/DNS",
     "aclProfileIpOff": "ACL IP wyłączony",
     "aclProfileCountriesOff": "Filtrowanie krajów wyłączone",
     "aclProfileAttached": "Przypięty do",
@@ -2624,6 +2624,11 @@
     "cornerStyleSubtle": "Delikatne",
     "cornerStyleRounded": "Zaokrąglone",
     "cornerStyleExtra": "Mocno zaokrąglone",
-    "cornerStyleHelp": "Ustawia zaokrąglenia w całym panelu niezależnie od motywu. Oryginalne zachowują dotychczasowy wygląd."
+    "cornerStyleHelp": "Ustawia zaokrąglenia w całym panelu niezależnie od motywu. Oryginalne zachowują dotychczasowy wygląd.",
+    "aclRuleType": "Typ adresu",
+    "aclRuleIp": "IP / CIDR",
+    "aclRuleDns": "DNS / DDNS",
+    "aclDnsAllowOnly": "Reguły DNS/DDNS obsługują tylko allow. Do deny użyj IP/CIDR.",
+    "aclDnsHelp": "Reguły DNS/DDNS typu allow odświeżają rekordy A/AAAA co 60 sekund. Błąd DNS usuwa zezwolenie (fail closed). Podaj nazwę, np. biuro.example.ddns.net, bez URL i gwiazdek. Wybierz wyjątki zezwalające z domyślną blokadą. Maksymalnie 128 nazw i 32 adresy na nazwę."
   }
 }

@@ -1,5 +1,14 @@
 # RustProxy roadmap
 
+## 0.32.5 - Dynamic DNS client ACLs (runtime acceptance pending)
+
+- [x] Preserve CIDR/IP rules and introduce allow-only FQDNs for client ACLs.
+- [x] Add bounded A/AAAA periodic resolver, immutable cache, expiration and
+  immediate refresh on published configuration changes.
+- [x] Add DNS/DDNS editor selector, PL/EN guidance and source/regression tests.
+- [ ] Compile and test Rust with Cargo; stage live DDNS rotation, DNS outage,
+  mixed IPv4/IPv6 answers, vhosts and trusted-forwarded-client-IP paths.
+
 ## 0.32.4 - Upstream Host/authority parity and Overview gutters (runtime acceptance pending)
 
 - [x] Remove `preserve_host` H1-only validation and the Auto/H2 UI forced-uncheck.

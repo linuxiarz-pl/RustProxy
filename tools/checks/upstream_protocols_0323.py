@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline source contracts for RustProxy 0.32.4 upstream protocols and card registry.
+"""Offline source contracts for RustProxy 0.32.5 upstream protocols and card registry.
 
 These assertions supplement, rather than replace, Rust ALPN, H2C and websocket
 runtime tests. No code execution against a RustProxy server is implied.
@@ -141,7 +141,7 @@ for field in ('dashboard_widgets', 'dashboard_hidden_widgets'):
 
 
 
-assert '"version": "0.32.4"' in read('src/admin/openapi.json')
-assert 'version = "0.32.4"' in read('Cargo.toml')
-assert 'version = "0.32.4"' in read('Cargo.lock')
-print(f'PASS: 0.32.4 upstream H1/Auto/compatible-HTTP2/strict-H2 source contracts and {len(ids)} registered Overview Cards')
+assert '"version": "0.32.5"' in read('src/admin/openapi.json')
+assert 'version = "0.32.5"' in read('Cargo.toml')
+assert 'version = "0.32.5"' in read('Cargo.lock')
+print(f'PASS: 0.32.5 upstream H1/Auto/compatible-HTTP2/strict-H2 source contracts and {len(ids)} registered Overview Cards')

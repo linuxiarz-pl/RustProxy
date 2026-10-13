@@ -1,4 +1,10 @@
 impl App {
+    pub fn start_dns_acl_updates(self: &Arc<Self>) {
+        self.tunnels.spawn(crate::acl::dynamic::poll_loop(
+            Arc::downgrade(self), self.shutdown.clone(),
+        ));
+    }
+
     pub fn start_geoip_updates(self: &Arc<Self>) {
         self.tunnels.spawn(crate::geoip::update_poll_loop(
             Arc::downgrade(self),
@@ -152,6 +158,7 @@ impl App {
             this.logs.configure(envelope.config.logging.clone());
             crate::logging::configure_error_log(envelope.config.error_log.clone());
             this.config.store(Arc::new(prepared));
+            crate::acl::dynamic::config_changed();
             tracing::info!(revision, "configuration applied");
             Ok(envelope)
         })

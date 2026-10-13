@@ -62,6 +62,51 @@ mod tests {
     }
 
     #[test]
+    fn dynamic_dns_allow_is_fail_closed_until_resolved_and_old_cidrs_still_work() {
+        let acl = Acl {
+            default: Action::Deny,
+            rules: vec![
+                Rule { network: "Office.DDNS.Example".into(), action: Action::Allow },
+                Rule { network: "192.0.2.0/24".into(), action: Action::Allow },
+                Rule { network: "192.0.2.99".into(), action: Action::Deny },
+            ],
+        }.compile().unwrap();
+        assert!(!acl.allows("198.51.100.25".parse().unwrap()));
+        assert!(acl.allows("192.0.2.42".parse().unwrap()));
+        assert!(!acl.allows("192.0.2.99".parse().unwrap()));
+        for rejected in ["example.com/24", "*.example.com", "https://example.com", "foo..example.org"] {
+            assert!(Acl {
+                default: Action::Deny,
+                rules: vec![Rule { network: rejected.into(), action: Action::Allow }],
+            }.compile().is_err(), "{rejected}");
+        }
+        assert!(Acl {
+            default: Action::Allow,
+            rules: vec![Rule { network: "example.ddns.net".into(), action: Action::Deny }],
+        }.compile().is_err());
+    }
+    #[test]
+    fn configured_dns_names_are_deduplicated_across_acl_scopes() {
+        let mut config = crate::config::Config::default();
+        config.acl_profiles.push(crate::config::AclProfile {
+            id: "home".into(),
+            name: "Home".into(),
+            acl: Some(Acl { default: Action::Deny, rules: vec![
+                Rule { network: "Home.DDNS.Example".into(), action: Action::Allow },
+            ] }),
+            ..Default::default()
+        });
+        config.host_policies.push(crate::config::HostPolicy {
+            hosts: vec!["example.org".into()],
+            acl: Acl { default: Action::Deny, rules: vec![
+                Rule { network: "home.ddns.example".into(), action: Action::Allow },
+                Rule { network: "office.ddns.example".into(), action: Action::Allow },
+            ] },
+        });
+        let hosts = crate::acl::dynamic::configured_hostnames(&config).unwrap();
+        assert_eq!(hosts, vec!["home.ddns.example", "office.ddns.example"]);
+    }
+    #[test]
     fn country_allow_and_ip_allow_are_alternatives_inside_one_scope() {
         let acl = Acl {
             default: Action::Deny,

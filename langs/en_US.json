@@ -783,7 +783,7 @@
     "locationHelp": "The longest matching prefix wins. The original path and query are retained. Select a backend from this host or add a dedicated backend. Host authentication and ACL always apply.",
     "aclUse": "Enable IP access list",
     "aclAllow": "Allow",
-    "aclNetwork": "IP network (CIDR)",
+    "aclNetwork": "IP/CIDR or DNS name",
     "aclAction": "Action",
     "aclAdd": "Add IP rule",
     "authMode": "Authentication",
@@ -1000,7 +1000,7 @@
     "aclProfileId": "Profile ID",
     "aclProfileName": "Display name",
     "aclProfileIpEnabled": "Enable IP ACL",
-    "aclProfileRules": "IP rules — one “allow|deny CIDR” per line",
+    "aclProfileRules": "ACL rules — allow IP/CIDR or DNS hostname; deny IP/CIDR only (one per line)",
     "aclProfileCombineHelp": "Country and IP exceptions are combined with OR inside this profile. Explicit deny rules and blocked countries win; attached profile, vhost and location policies must still all pass.",
     "aclProfilePolicyMode": "Choose the base policy",
     "aclProfilePolicyModeHelp": "Use a guided allow-list or block-list for normal cases. Custom mode keeps full control for mixed policies.",
@@ -1028,7 +1028,7 @@
     "aclProfilePreviewDefaultAllow": "DEFAULT: ALLOW",
     "aclProfilePreviewAllowedCountries": "ALLOW COUNTRY",
     "aclProfilePreviewBlockedCountries": "BLOCK COUNTRY",
-    "aclProfilePreviewAllowedIps": "ALLOW IP",
+    "aclProfilePreviewAllowedIps": "ALLOW IP / DNS",
     "aclProfilePreviewBlockedIps": "BLOCK IP",
     "aclProfilePreviewIpRules": "IP RULES",
     "aclProfilePreviewNoExceptions": "No exceptions configured",
@@ -1042,7 +1042,7 @@
     "aclProfileCountriesShortBlock": "Blocked countries",
     "aclProfileIpsShortAllow": "Allowed IPs",
     "aclProfileIpsShortBlock": "Blocked IPs",
-    "aclProfileIpRulesShort": "IP rules",
+    "aclProfileIpRulesShort": "IP/DNS rules",
     "aclProfileIpOff": "IP ACL disabled",
     "aclProfileCountriesOff": "Country filtering disabled",
     "aclProfileAttached": "Attached to",
@@ -2624,6 +2624,11 @@
     "cornerStyleSubtle": "Subtle",
     "cornerStyleRounded": "Rounded",
     "cornerStyleExtra": "Extra rounded",
-    "cornerStyleHelp": "Change corners across the interface independently of your color theme. Original preserves the existing shape."
+    "cornerStyleHelp": "Change corners across the interface independently of your color theme. Original preserves the existing shape.",
+    "aclRuleType": "Address type",
+    "aclRuleIp": "IP / CIDR",
+    "aclRuleDns": "DNS / DDNS",
+    "aclDnsAllowOnly": "DNS/DDNS addresses only support allow rules. Use IP/CIDR for deny.",
+    "aclDnsHelp": "DNS/DDNS allow rules resolve A/AAAA every 60 seconds. DNS errors remove access (fail closed). Enter a hostname such as office.example.ddns.net; no URL or wildcard. Select Allow exceptions with default Deny. Up to 128 unique hostnames, 32 addresses per hostname."
   }
 }

@@ -4,6 +4,8 @@ use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
 
+pub(crate) mod dynamic;
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Action {
@@ -42,22 +44,35 @@ pub struct Acl {
 #[derive(Debug, Clone)]
 pub struct CompiledAcl {
     default: Action,
-    rules: Vec<(IpNet, Action)>,
+    rules: Vec<(RuleMatch, Action)>,
+}
+#[derive(Debug, Clone)]
+enum RuleMatch {
+    Ip(IpNet),
+    Dns(String),
 }
 impl Acl {
     pub fn compile(&self) -> Result<CompiledAcl> {
         ensure!(self.rules.len() <= 128, "ACL supports at most 128 rules");
         let mut rules = Vec::with_capacity(self.rules.len());
         for rule in &self.rules {
-            ensure!(rule.network.len() <= 64, "ACL network is too long");
-            let network = parse_network(&rule.network)?;
-            if let IpNet::V6(net) = network {
+            ensure!(rule.network.len() <= 254, "ACL network is too long");
+            let target = if let Ok(network) = parse_network(&rule.network) {
+                if let IpNet::V6(net) = network {
+                    ensure!(
+                        net.addr().to_ipv4_mapped().is_none(),
+                        "use IPv4 CIDR instead of IPv4-mapped IPv6 in ACL rules"
+                    );
+                }
+                RuleMatch::Ip(network)
+            } else {
                 ensure!(
-                    net.addr().to_ipv4_mapped().is_none(),
-                    "use IPv4 CIDR instead of IPv4-mapped IPv6 in ACL rules"
+                    rule.action == Action::Allow,
+                    "dynamic DNS ACL rules only support allow; use a static IP/CIDR for deny"
                 );
-            }
-            rules.push((network, rule.action));
+                RuleMatch::Dns(dynamic::hostname(&rule.network)?)
+            };
+            rules.push((target, rule.action));
         }
         Ok(CompiledAcl {
             default: self.default,
@@ -73,7 +88,11 @@ impl CompiledAcl {
         };
         let mut allowed = false;
         for (network, action) in &self.rules {
-            if network.contains(&peer) {
+            let matched = match network {
+                RuleMatch::Ip(net) => net.contains(&peer),
+                RuleMatch::Dns(host) => dynamic::matches(host, peer),
+            };
+            if matched {
                 if *action == Action::Deny {
                     return Some(Action::Deny);
                 }
@@ -124,9 +143,7 @@ pub fn allows_with_country(
                 && (ip_action == Some(Action::Allow)
                     || acl.is_none_or(|value| value.default == Action::Allow))
         }
-        crate::rate_limit::CountryMode::Allow => {
-            ip_action == Some(Action::Allow) || country_listed
-        }
+        crate::rate_limit::CountryMode::Allow => ip_action == Some(Action::Allow) || country_listed,
     }
 }
 /// Validate the already-decoded routing representation used internally after

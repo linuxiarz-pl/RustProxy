@@ -37,6 +37,7 @@ impl App {
         })?
         .map_err(|error| ApiError(StatusCode::UNPROCESSABLE_ENTITY, format!("{error:#}")))?;
         self.config.store(Arc::new(prepared));
+        crate::acl::dynamic::config_changed();
         Ok(())
     }
 
