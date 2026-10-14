@@ -5,6 +5,23 @@
 
 ## 0.32.6
 
+- **Development-branch diagnostics charts (no version bump):** publish cached
+  CPU, process CPU/RSS and per-interface RX/TX samples in compact live status;
+  charts follow the Overview update cadence (default 3 s, accepting saved 2 s)
+  while all Process details still follow the selected System-info refresh. The
+  OS collector cadence remains unchanged, with no extra probe per SSE event.
+  Remove nested mobile scrolling in the interface chart list as a mitigation
+  for reported WebKit jumps near Process/Network; physical iOS 27 validation is
+  still required. Match the Origin protocol badge's radius to neighboring
+  policy pills for both default and configured corner styles, preserving colors.
+- **Development-branch rate continuity (no version bump):** preserve cache
+  HIT/MISS and other counter-derived chart histories when a browser tab is
+  suspended, minimized or restored from BFCache. Treat resumed/overdue
+  observations as new counter baselines, not artificial 0/s samples. Show
+  a missing-rate marker until the next fresh interval; retain real 0/s
+  values. Apply one shared rule to Cache, Transform, Overview, backend,
+  vhost and Stream charts without adding polling or changing System-info
+  scheduling. Add isolated JavaScript pause/resume and reset tests.
 - **Development-branch follow-up (no version bump):** update existing network-interface
   diagnostic chart nodes in place during live refresh, preserving DOM identity
   and avoiding scroll-anchor loss around the Process and Network panels on touch

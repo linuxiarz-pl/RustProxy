@@ -130,6 +130,7 @@ if [[ "$mode" == "test" ]]; then
         node tools/checks/appearance_ux_0323_ui_test.mjs
         node tools/checks/backend_protocol_0326_ui_test.mjs
         node tools/checks/overview_extra_metrics_0323_ui_test.mjs
+        node tools/checks/rate_pause_0326_ui_test.mjs
         node tools/checks/overview_wide_masonry_0323_ui_test.mjs
         node tools/checks/overview_uniform_grid_0323_ui_test.mjs
         node tools/checks/overview_0321_layout_regression.mjs

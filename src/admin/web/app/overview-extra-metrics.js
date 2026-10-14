@@ -16,16 +16,15 @@ window.rustProxyExtraOverview = (() => {
     const node = id => document.querySelector(`[data-dashboard-widget="${id}"]`);
     function elapsedDelta(id, counters, now) {
         const old = lastCounter.get(id);
-        const next = { values: counters, at: now };
-        lastCounter.set(id, next);
-        if (!old || now <= old.at || counters.some((v, i) => v < old.values[i])) return null;
-        return { deltas: counters.map((v, i) => v - old.values[i]), seconds: (now - old.at) / 1000 };
+        const result = rustProxyRateSampling.difference(old, counters, now, rustProxyRateSampling.cadence("overview_seconds"));
+        lastCounter.set(id, result.next);
+        return result.deltas ? result : null;
     }
     function read(id, status, now, record) {
-        const m = status.metrics || {}, d = status.system || {}, c = status.cache || {};
+        const m = status.metrics || {}, d = status.system || {}, live = status.live_system || d, c = status.cache || {};
         const direct = {
-            extra_process_cpu: d.process_cpu_percent,
-            extra_process_rss: d.process_rss_bytes,
+            extra_process_cpu: live.process_cpu_percent,
+            extra_process_rss: live.process_rss_bytes,
             extra_process_fds: d.open_fds,
             extra_open_connections: m.active_connections,
             extra_websocket_active: m.websocket_active,

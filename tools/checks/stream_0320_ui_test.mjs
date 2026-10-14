@@ -26,7 +26,7 @@ const scriptContext = { window, document: { querySelector(selector) {
     ] } }, latestStatus: null, currentPanel: 'overview',
     performance: { now: () => clock }, t: key => key, fmt: n => `${n}`, bytes: n => `${n} B`, Math,
 };
-vm.runInNewContext(src, scriptContext);
+vm.runInNewContext(fs.readFileSync('src/admin/web/app/rate-sampling.js', 'utf8') + '\n' + src, scriptContext);
 const widget = window.rustProxyStreamDashboard;
 const status = { streams: { active: [
     { id: 'tcp', enabled: true, protocol: 'tcp' },

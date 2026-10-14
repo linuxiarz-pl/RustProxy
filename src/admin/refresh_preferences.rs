@@ -13,7 +13,7 @@ impl Default for RefreshPreferences {
     fn default() -> Self {
         Self {
             live_enabled: true,
-            overview_seconds: 2,
+            overview_seconds: 3,
             traffic_seconds: 5,
             cache_seconds: 5,
             system_info_seconds: 60,
@@ -22,7 +22,7 @@ impl Default for RefreshPreferences {
 }
 
 fn validate_refresh_preferences(refresh: &RefreshPreferences) -> Result<(), ApiError> {
-    if ![1, 2, 5, 10].contains(&refresh.overview_seconds)
+    if ![1, 2, 3, 5, 10].contains(&refresh.overview_seconds)
         || ![0, 3, 5, 10, 30].contains(&refresh.traffic_seconds)
         || ![0, 3, 5, 10, 30].contains(&refresh.cache_seconds)
         || ![0, 15, 30, 60, 300].contains(&refresh.system_info_seconds)

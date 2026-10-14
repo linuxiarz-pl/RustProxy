@@ -10713,13 +10713,13 @@ html:is([data-corner-style="square"], [data-corner-style="subtle"], [data-corner
     .dashboard-widget-setting, .overview-layout-tile, .overview-layout-hidden-item,
     .overview-inline-hidden-item, .overview-inline-hidden, .notice, .toast,
     .chart-style-choice, .stream-dashboard-card, .pool-card, .vhost-card,
-    .vhost-backend-protocol-badge, .vh-backend-card, .entity, .settings-filter-row,
+    .vh-backend-card, .entity, .settings-filter-row,
     .stream-backend-row,
     .file-log-advanced-parser, .table-container, .metric-info-popover
 ) { border-radius: var(--rp-radius-surface) !important; }
 html:is([data-corner-style="square"], [data-corner-style="subtle"], [data-corner-style="rounded"], [data-corner-style="extra"]) :is(
     button:not(.nav):not(.file-log-tab), input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-    select, textarea, .pill, .overview-widget-type, .badge, .quiet, .outline, .primary,
+    select, textarea, .pill, .vhost-backend-protocol-badge, .overview-widget-type, .badge, .quiet, .outline, .primary,
     .code, .command, .dashboard-widget-toggle, .settings-tabs button,
     .overview-inline-hidden-toggle, .overview-inline-restore
 ) { border-radius: var(--rp-radius-control) !important; }
@@ -10743,7 +10743,6 @@ html:is([data-corner-style="square"], [data-corner-style="subtle"], [data-corner
     border: 1px solid var(--pill-line);
     background: var(--panel2);
     color: var(--muted);
-    border-radius: 4px;
     padding: 3px 7px;
     font: 10px var(--mono);
     overflow-wrap: anywhere;
@@ -10751,4 +10750,15 @@ html:is([data-corner-style="square"], [data-corner-style="subtle"], [data-corner
 .vhost-backend-protocol-badge[data-observed="true"] {
     color: var(--green);
     border-color: var(--pill-live-line);
+}
+
+/* Phone Overview has one vertical scroll surface. Nested overflow on the
+   interface chart stack can steal a WebKit touch/momentum gesture and appear
+   to jump back to Process / Network. Desktop retains its bounded list. */
+@container overview-canvas (max-width: 700px) {
+    #panel-overview .network-interface-charts {
+        max-height: none;
+        overflow: visible;
+        overscroll-behavior: auto;
+    }
 }

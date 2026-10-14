@@ -136,12 +136,14 @@ window.rustProxyBackendDashboard = (() => {
         let inPerSecond = samples.inbound.at(-1) ?? 0;
         let outPerSecond = samples.outbound.at(-1) ?? 0;
         const additional = { http5xx: 0, timeouts: 0, network: 0, retries: 0, queue: 0 };
-        let fraction = null;
+        let fraction = null, pausedRate = false;
         if (recordSample) {
             const now = performance.now();
             const next = memberCounters(members);
-            const elapsed = previous ? (now - previous.when) / 1000 : 0;
-            if (elapsed > 0) {
+            const valid = rustProxyRateSampling.continuous(previous, now, rustProxyRateSampling.cadence("overview_seconds"));
+            pausedRate = previous !== null && !valid;
+            if (valid) {
+                const elapsed = (now - previous.at) / 1000;
                 const diff = deltas(next, previous.counters);
                 requestsPerSecond = diff.requests / elapsed;
                 errorsPerSecond = diff.errors / elapsed;
@@ -150,23 +152,24 @@ window.rustProxyBackendDashboard = (() => {
                 fraction = diff.requests ? 100 * diff.errors / diff.requests : null;
                 for (const name of Object.keys(additional)) additional[name] = diff[name] / elapsed;
             } else { requestsPerSecond = 0; errorsPerSecond = 0; inPerSecond = 0; outPerSecond = 0; }
-            previous = { when: now, counters: next };
+            previous = { ...rustProxyRateSampling.stamp(now), counters: next };
             if (visible("backend_activity")) push("active", active);
-            if (visible("backend_requests")) push("requests", requestsPerSecond);
+            if (!pausedRate && visible("backend_requests")) push("requests", requestsPerSecond);
             if (visible("backend_capacity") && capacityPercent !== null) push("capacity", capacityPercent);
-            if (visible("backend_errors")) push("errors", errorsPerSecond);
+            if (!pausedRate && visible("backend_errors")) push("errors", errorsPerSecond);
             if (visible("backend_latency") && latency !== null) push("latency", latency);
-            if (visible("backend_traffic")) { push("inbound", inPerSecond); push("outbound", outPerSecond); }
-            for (const name of Object.keys(additional)) if (visible(`backend_${name === "http5xx" ? "http5xx" : name}`)) push(name, additional[name]);
+            if (!pausedRate && visible("backend_traffic")) { push("inbound", inPerSecond); push("outbound", outPerSecond); }
+            if (!pausedRate) for (const name of Object.keys(additional)) if (visible(`backend_${name === "http5xx" ? "http5xx" : name}`)) push(name, additional[name]);
         }
         if (!recordSample) for (const name of Object.keys(additional)) additional[name] = samples[name].at(-1) ?? 0;
+        const displayRate = value => pausedRate ? "-" : shortRate(value);
         if (visible("backend_activity")) {
             set("backend-dashboard-activity", fmt(active));
             set("backend-dashboard-activity-detail", t("backendWidgetInFlight"));
             paintSeries("active", "backend-dashboard-active-line", Math.max(1, ...samples.active));
         }
         if (visible("backend_requests")) {
-            set("backend-dashboard-requests", shortRate(requestsPerSecond));
+            set("backend-dashboard-requests", displayRate(requestsPerSecond));
             set("backend-dashboard-requests-detail", `${t("backendWidgetRequestsTotal")}: ${fmt(totalRequests)}`);
             paintSeries("requests", "backend-dashboard-request-line", Math.max(1, ...samples.requests));
         }
@@ -178,7 +181,7 @@ window.rustProxyBackendDashboard = (() => {
         }
         if (visible("backend_errors")) {
             set("backend-dashboard-errors", fmt(totalErrors));
-            set("backend-dashboard-errors-detail", `${t("backendWidgetErrorsRate")}: ${shortRate(errorsPerSecond)}${fraction === null ? "" : ` · ${fraction.toFixed(1)}% ${t("backendWidgetErrorPercent")}`}`);
+            set("backend-dashboard-errors-detail", `${t("backendWidgetErrorsRate")}: ${displayRate(errorsPerSecond)}${fraction === null ? "" : ` · ${fraction.toFixed(1)}% ${t("backendWidgetErrorPercent")}`}`);
             paintSeries("errors", "backend-dashboard-error-line", Math.max(1, ...samples.errors));
         }
         if (visible("backend_latency")) {
@@ -187,9 +190,9 @@ window.rustProxyBackendDashboard = (() => {
             paintSeries("latency", "backend-dashboard-latency-line", Math.max(1, ...samples.latency));
         }
         if (visible("backend_traffic")) {
-            set("backend-dashboard-traffic", `${bytes(Math.round(inPerSecond + outPerSecond))}/s`);
-            set("backend-dashboard-in-rate", `${bytes(Math.round(inPerSecond))}/s`);
-            set("backend-dashboard-out-rate", `${bytes(Math.round(outPerSecond))}/s`);
+            set("backend-dashboard-traffic", pausedRate ? "-" : `${bytes(Math.round(inPerSecond + outPerSecond))}/s`);
+            set("backend-dashboard-in-rate", pausedRate ? "-" : `${bytes(Math.round(inPerSecond))}/s`);
+            set("backend-dashboard-out-rate", pausedRate ? "-" : `${bytes(Math.round(outPerSecond))}/s`);
             const peak = Math.max(1, ...samples.inbound, ...samples.outbound);
             paintSeries("inbound", "backend-dashboard-in-line", peak);
             paintSeries("outbound", "backend-dashboard-out-line", peak);
@@ -207,7 +210,7 @@ window.rustProxyBackendDashboard = (() => {
                 name === "network" ? ["connect_errors_total", "dns_errors_total", "tls_errors_total", "io_errors_total"].reduce((v, key) => v + counter(member[key]), 0) :
                 counter(member.queue_timeouts_total) + counter(member.capacity_rejections_total)), 0);
             set(field, fmt(total));
-            let detail = `${t("backendWidgetRateDetail")}: ${shortRate(additional[name])}`;
+            let detail = `${t("backendWidgetRateDetail")}: ${displayRate(additional[name])}`;
             if (name === "retries") detail += ` · ${t("backendWidgetRetriesSuccess")}: ${fmt(members.reduce((n, { member }) => n + counter(member.retry_successes_total), 0))}`;
             if (name === "queue") detail += ` · ${t("backendWidgetQueueRejected")}: ${fmt(members.reduce((n, { member }) => n + counter(member.capacity_rejections_total), 0))}`;
             if (name === "network") detail += ` · ${t("backendWidgetNetworkBreakdown")}`;

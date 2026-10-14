@@ -29,6 +29,7 @@ const ctx = {
     bytes: v => `${v} B`, currentPanel: 'overview', performance: { now: () => now },
 };
 vm.createContext(ctx);
+vm.runInContext(fs.readFileSync('src/admin/web/app/rate-sampling.js', 'utf8'), ctx);
 vm.runInContext(source, ctx);
 const module = window.rustProxyBackendDashboard;
 const data = {

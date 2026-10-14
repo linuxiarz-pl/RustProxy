@@ -122,7 +122,7 @@ with sync_playwright() as p:
     assert history['before'] == 1 and history['live'] == 46, history
     assert history['afterSystem'] == 46 and history['afterLive'] == 47, history
     assert history['newest'] == 500 and '500 B' in history['label'], history
-    assert 'renderNetworkInterfaceCharts(d.network_interfaces || [], appendSample);' in source
+    assert 'renderNetworkInterfaceCharts(live.network_interfaces || [], appendSample);' in source
     refresh = (WEB / 'app/refresh.js').read_text()
     assert 'interval: () => options.system_info_seconds' in refresh
     assert 'renderDiagnostics(latestStatus, false, true);' in refresh

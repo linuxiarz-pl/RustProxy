@@ -7,11 +7,11 @@ window.rustProxyWideOverview = (() => {
         },
         wide_cpu: {
             unit: "percent", names: ["system", "process"], values: s =>
-                [s.system?.cpu_percent, s.system?.process_cpu_percent]
+                [(s.live_system || s.system)?.cpu_percent, (s.live_system || s.system)?.process_cpu_percent]
         },
         wide_memory: {
             unit: "bytes", names: ["process", "cache"], values: s =>
-                [s.system?.process_rss_bytes, s.cache?.resident_bytes]
+                [(s.live_system || s.system)?.process_rss_bytes, s.cache?.resident_bytes]
         },
         wide_cache_activity: {
             unit: "rate", names: ["hits", "misses"], counters: s =>
@@ -51,12 +51,9 @@ window.rustProxyWideOverview = (() => {
         const counters = values.map(finite);
         if (counters.some(n => n === null)) { baselines.delete(id); return counters.map(() => null); }
         if (!record) return last.get(id) || counters.map(() => null);
-        const previous = baselines.get(id);
-        baselines.set(id, { counters, now });
-        if (!previous || now <= previous.now || counters.some((n, i) => n < previous.counters[i]))
-            return counters.map(() => null);
-        const elapsed = (now - previous.now) / 1000;
-        return counters.map((n, i) => (n - previous.counters[i]) / elapsed);
+        const result = rustProxyRateSampling.difference(baselines.get(id), counters, now, rustProxyRateSampling.cadence("overview_seconds"));
+        baselines.set(id, result.next);
+        return result.deltas ? result.deltas.map(delta => delta / result.seconds) : counters.map(() => null);
     }
     function path(values, peak) {
         const count = values.length;

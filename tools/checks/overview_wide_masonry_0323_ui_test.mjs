@@ -16,7 +16,8 @@ function $(id) {
 let now = 1000;
 const ctx = {window:{},currentPanel:'overview',performance:{now:()=>now},fmt:(n,places=0)=>Number(n).toFixed(places),fmtBytes:n=>`${n} B`,$,
     document:{querySelector:selector=>nodes.get(selector.match(/data-dashboard-widget="([^"]+)"/)?.[1])||null}};
-vm.createContext(ctx);vm.runInContext(source,ctx);
+vm.createContext(ctx);vm.runInContext(fs.readFileSync('src/admin/web/app/rate-sampling.js', 'utf8'), ctx);
+vm.runInContext(source,ctx);
 const render=ctx.window.rustProxyWideOverview.render;
 const text=id=>$(id).textContent;
 const baseline = { revision:1,

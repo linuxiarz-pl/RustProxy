@@ -2,11 +2,20 @@
 
 ## 0.32.6 - Mobile Overview and upstream protocol visibility (runtime acceptance pending)
 
+- [x] Share counter-rate pause/resume handling between Cache, Transform,
+  Overview, backend, Stream and Vhost plots. Retain historical points after
+  backgrounding, skip suspended intervals and restart normal samples after
+  one fresh counter baseline, with no new polling.
+- [ ] Validate actual minimized-tab/BFCache chart behavior in iOS 27 Safari.
 - [x] Development follow-up: preserve Network diagnostic chart DOM through
   periodic refresh and fix descendant CSS selector minification.
-- [x] Keep network-interface charts advancing with live Overview status without
-  increasing the separately configured system-info polling rate; move the
-  per-backend protocol badges alongside the other Vhost policy badges.
+- [x] Feed Process CPU/RSS and per-interface network charts from the cached
+  background OS sampler through live status (default 3 s). Leave slow Process
+  details on `system_info_seconds` and retain valid 2-s saved preferences; do
+  not add per-request probes. Group upstream badges with other Vhost badges
+  and match their corner radius while preserving observed protocol colors.
+- [x] On phone-size Overview, remove the nested Network interface chart scroll
+  region, while retaining chart SVG/text nodes on ordinary live updates.
 - [ ] Confirm scroll positions with a real iOS 27 phone while live updates are
   enabled, including the Process / Network diagnostics boundary.
 
