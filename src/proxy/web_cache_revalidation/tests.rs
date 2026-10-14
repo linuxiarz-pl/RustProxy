@@ -151,7 +151,7 @@ async fn changed_local_file_is_not_falsely_revalidated() {
 }
 
 #[tokio::test]
-async fn 304_new_private_policy_discards_cached_representation() {
+async fn response_304_with_private_policy_discards_cached_representation() {
     let (_dir, _service, cache, ticket, settings) = fixture().await;
     let cached = cache.revalidation_tiered(&ticket).await.unwrap();
     let mut headers = HeaderMap::new();
