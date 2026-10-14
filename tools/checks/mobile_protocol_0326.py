@@ -15,8 +15,8 @@ assert 'grid-template-columns: repeat(2, minmax(0, 1fr))' in css
 assert '@container overview-canvas (max-width: 700px)' in css
 assert 'overview-canvas (max-width: 440px)' not in css
 assert '.vhost-backend-protocol-badge' in css
-assert '.vhost-card' in css[css.index('/* Global shape preference.'):]
-assert '.draft-dock,' not in css[css.index('/* Global shape preference.'):]
+assert '.vhost-card' in css[css.index('html:is([data-corner-style=square]'):]
+assert '.draft-dock,' not in css[css.index('html:is([data-corner-style=square]'):]
 assert 'grid.append(...orderedNodes)' in preferences
 assert 'orderedNodes.some((node, index) => node !== currentNodes[index])' in preferences
 assert 'if (ordered.some((node, i) => node !== previous[i])) grid.append(...ordered);' in masonry
@@ -31,8 +31,8 @@ policy_block=render[policy_start:policy_end]
 assert 'policy.append(badge);' in policy_block
 assert 'vhost-backend-protocol-badge' in policy_block
 assert 'box.append(badges)' not in render
-assert '.vhost-backend-protocol-badge[data-observed="true"]' in css
-assert 'color: var(--green)' in css[css.index('.vhost-backend-protocol-badge[data-observed="true"]'):]
+assert '.vhost-backend-protocol-badge[data-observed=true]' in css
+assert 'color: var(--green)' in css[css.index('.vhost-backend-protocol-badge[data-observed=true]'):]
 assert 'self.inner.observe_protocol(value.version())' in client
 assert '"upstream_protocol_observed"' in pool
 print('PASS: mobile grid, shape, stable reorder and observed backend protocol source contracts')

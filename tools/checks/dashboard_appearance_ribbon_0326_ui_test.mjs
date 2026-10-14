@@ -18,7 +18,7 @@ assert.match(css, /\.appearance-settings-grid\.dashboard-appearance-grid\s*\{[^}
 assert.match(css, /\.dashboard-appearance-grid \.dashboard-widget-list\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto;/s,
     'the default card selector must be a horizontal ribbon, not a tall two-column list');
 assert.match(css, /\.dashboard-appearance-grid \.dashboard-widget-list\.is-expanded\s*\{[^}]*display:\s*grid;/s);
-assert.match(css, /\.dashboard-widget-settings-controls > \.dashboard-widget-scroll-button/);
+assert.match(css, /\.dashboard-widget-settings-controls\s*>\s*\.dashboard-widget-scroll-button/);
 assert(js.includes('list.scrollLeft = previousScroll'), 'rebuilding settings must preserve horizontal scroll position');
 assert(js.includes('focusedId') && js.includes('preventScroll: true'), 'keyboard focus must survive updates');
 assert(js.includes('saveAppearancePreference({ dashboard_hidden_widgets:') &&

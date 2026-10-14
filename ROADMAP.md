@@ -1,12 +1,18 @@
 # RustProxy roadmap
 
+## 0.32.7 development follow-up: Appearance and H2-close diagnostics
+
+- [x] Use common button sizing for Overview quick actions and Appearance visual editor/show-all; preserve the normal and compact global button styles.
+- [x] Strengthen the distinction between Dashboard density levels for tiles, charts and non-table panels without changing grid gutters or preferences.
+- [x] Lower only correlated graceful H2 close terminal diagnostics to TRACE; keep 502/access details and uncorrelated cancellations as errors.
+- [x] Verify the UI sizes with a simulated Chromium browser at desktop and phone widths.
+
 ## 0.32.7 - Mobile Overview and upstream protocol visibility (runtime acceptance pending)
 
 - [x] Share counter-rate pause/resume handling between Cache, Transform,
   Overview, backend, Stream and Vhost plots. Retain historical points after
   backgrounding, skip suspended intervals and restart normal samples after
   one fresh counter baseline, with no new polling.
-- [ ] Validate actual minimized-tab/BFCache chart behavior in iOS 27 Safari.
 - [x] Development follow-up: preserve Network diagnostic chart DOM through
   periodic refresh and fix descendant CSS selector minification.
 - [x] Feed Process CPU/RSS and per-interface network charts from the cached

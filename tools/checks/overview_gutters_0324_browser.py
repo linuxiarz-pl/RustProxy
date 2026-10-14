@@ -56,7 +56,7 @@ with sync_playwright() as playwright:
             for card_density in ("normal", "compact", "ultra"):
                 page.evaluate("d => document.documentElement.dataset.dashboardDensity = d", card_density)
                 data = page.evaluate(snapshot)
-                expected = max(3, old_gap - 1)
+                expected = old_gap
                 assert abs(data["parentGap"] - old_gap) < 0.01, data
                 assert abs(data["rowGap"] - expected) < 0.01, data
                 assert abs(data["columnGap"] - expected) < 0.01, data

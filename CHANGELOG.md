@@ -3,6 +3,13 @@
 > Operator-facing release history. Historical engineering notes are kept in
 > [`docs/CHANGELOG_TECHNICAL_ARCHIVE.md`](docs/CHANGELOG_TECHNICAL_ARCHIVE.md).
 
+## 0.32.7 development follow-up (UI density and H2 diagnostics)
+
+- Remove per-location button size overrides for Overview refresh/arrangement/unlock and Appearance visual editor/show-all; defer to shared Normal/Compact button sizing.
+- Make normal/compact/ultra Dashboard density distinguish metric values, charts and non-table panels on desktop and mobile without changing saved settings or grid gaps.
+- Lower only confirmed graceful H2-close terminal diagnostic duplication to TRACE; preserve 502/access-log details and full error handling for uncorrelated `Canceled` failures.
+- Add static and optional Chromium regression checks; Rust build and live H2 reproduction remain pending.
+
 ## 0.32.7
 
 - Handle peer-initiated graceful upstream HTTP/2 GOAWAY(NO_ERROR) by retiring a

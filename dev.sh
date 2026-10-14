@@ -101,6 +101,7 @@ if [[ "$mode" == "test" ]]; then
     python3 tools/checks/upstream_protocols_0323.py
     python3 tools/checks/preserve_host_0324.py
     python3 tools/checks/dynamic_acl_0325.py
+    python3 tools/checks/appearance_density_buttons_0327.py
     python3 tools/checks/mobile_protocol_0326.py
     python3 tools/checks/check_source.py
     python3 tools/checks/release_smoke.py

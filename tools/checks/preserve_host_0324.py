@@ -42,7 +42,7 @@ css=read('src/admin/web/style.css')
 match=re.search(r'#panel-overview \.dashboard-overview-grid\.is-aligned\s*\{([^}]*)\}',css)
 assert match
 rules=match[1]
-for marker in ['margin: 0;', '--overview-gap: max(3px, calc(var(--ui-gap) - 1px));',
+for marker in ['margin: 0;', '--overview-gap: var(--ui-gap);',
                'row-gap: var(--overview-gap);', 'column-gap: var(--overview-gap);',
                'gap: var(--overview-gap);']:
     assert marker in rules, marker
