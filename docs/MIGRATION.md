@@ -414,7 +414,7 @@ Managed paths now include build.rs, langs, deploy and make_zip.py. Extra *.json
 language packs from the installed langs directory are copied into the new tree
 when the new distribution does not contain the same filename. Shipped packs are
 updated, with old bytes preserved in the source backup. Invalid custom packs can
-correctly block a build; review them with tools/checks/langs_check.py. No symlinked
+correctly block a build; review their JSON syntax and metadata before building. No symlinked
 language pack is followed. The updater never copies a database from the package.
 
 The old lockfile is preserved in the managed source backup and a new dependency

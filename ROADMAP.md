@@ -1,5 +1,12 @@
 # RustProxy roadmap
 
+## 0.32.8 - Overview action alignment (runtime acceptance pending)
+
+- [x] Replace mobile three-column Overview actions with natural wrapping: keep the heading at left, actions to the right, without shrinking buttons.
+- [x] Remove redundant button-only classes and outdated small-screen overrides while preserving existing common button variants, layout controls and editor handlers.
+- [x] Remove the complete `tools/checks/` directory and update affected scripts and docs; retain the upgrade-safety preflight.
+- [ ] Build and exercise RustProxy against a live backend and real administration session in a Rust-enabled environment.
+
 ## 0.32.7 development follow-up: Appearance and H2-close diagnostics
 
 - [x] Use common button sizing for Overview quick actions and Appearance visual editor/show-all; preserve the normal and compact global button styles.

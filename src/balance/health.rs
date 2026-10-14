@@ -343,6 +343,7 @@ impl BackendState {
         }
     }
 
+    #[cfg(test)]
     fn observe_passive(
         &self,
         active: &HealthCheck,
