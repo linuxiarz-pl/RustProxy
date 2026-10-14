@@ -21,6 +21,7 @@ const context = {
     document: { querySelector: selector => widgets.get(selector.match(/data-dashboard-widget="([^"]+)"/)?.[1]) || null },
 };
 vm.createContext(context);
+vm.runInContext(fs.readFileSync('src/admin/web/app/rate-sampling.js', 'utf8'), context);
 vm.runInContext(source, context);
 const render = context.window.rustProxyExtraOverview.render;
 const text = id => field(`overview-extra-${id}`).textContent;

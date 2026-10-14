@@ -1,4 +1,4 @@
-# RustProxy 0.32.5
+# RustProxy 0.32.6
 
 **0.31.0 panel/cache additions:** browser-negotiated Zstd/Brotli/gzip for HTML, JS and CSS (Settings → Administration); optional HTTP BAN/PURGE restricted to explicit IP/CIDR allowlist (Settings → Cache, disabled by default); System information Refresh button beside the API badge. See [Settings](docs/SETTINGS.md) and [Cache](docs/CACHE.md).
 
@@ -7,7 +7,58 @@ streaming HTTP/TLS/WebSocket forwarding, raw TCP/UDP stream hosts, IP-bound vhos
 
 **0.31.9 Certificate API management: inspect and edit credential settings without exposing/rotating the current token, or regenerate one existing token with one-time display. Rust/Cargo and live testing required.**
 
-## What changed in 0.32.5
+## What changed in 0.32.6
+
+- **Appearance Dashboard layout ** Overview cards now use a
+  full-width horizontal strip instead of a long list in the right half of
+  Settings. Navigate sideways with the arrow buttons, toggle card visibility
+  or reorder in place, or select **Show all cards** to expand to a full grid.
+  The existing visual editor and saved per-account preferences are unchanged.
+
+- **Rate-chart pause recovery:** share one
+  counter continuity policy across Cache HIT/MISS/BYPASS, Transform, HTTP
+  Overview/protocols, optional wide/small charts, backend and Stream/Vhost
+  traffic charts. After tab hide/pagehide (including BFCache) or a delayed
+  refresh, keep plotted history, use the first reading as a new baseline,
+  and resume rate points on the next normal interval. A genuine measured
+  zero still appears as 0/s. Cache and Transform intervals and the separate
+  System information interval remain configurable; no additional polling.
+
+- **Development fixes :** keep Network diagnostics
+  chart DOM stable across live refreshes, preventing repeated row/SVG replacement
+  during scrolling. Network-interface chart history advances at the Overview
+  live-status cadence using the latest sampled rates; fetching system data still
+  follows the independent System information interval in Settings. Current
+  CPU/RSS and per-interface RX/TX chart points now come from the existing
+  background OS sampler through compact SSE/fallback data, every **3 s** by
+  default (saved **2 s** settings remain valid), while Process details still
+  follow the configured System information refresh. On mobile the Network
+  interface chart list no longer traps touch scrolling in a nested scroll area.
+  Origin protocol badges use exactly the same rounding as adjacent pills for
+  all corner presets, without changing their color. Repair CSS descendant
+  selector transformation and protect admin responses with
+  `Cache-Control: no-transform`. Real iOS 27 scrolling remains unverified.
+
+- **Mobile Overview:** display two metric tiles per row on phone-width canvases,
+  including 320-430px layouts and the initial pre-script paint. Keep horizontal
+  overflow disabled, allow vertical touch scrolling and avoid unnecessary DOM
+  reparenting/scroll anchoring during Dashboard preference refreshes.
+- **Global corner presets:** apply the selected Appearance shape consistently to
+  vhost cards, status badges, entity cards and secondary panels as well as the
+  existing metric and content cards. Keep the square-style draft dock unchanged.
+- **Vhosts backend HTTP badges:** show the configured upstream mode alongside
+  the last HTTP/1.1 or HTTP/2 version actually returned by a real upstream
+  proxy request for each origin, in the same lower badge row as the Vhost
+  policy indicators (retaining the original observed/unknown badge colors). `AUTO → ?` means there is no response from the
+  past five minutes; never guess a negotiation result or run an extra probe.
+  The authenticated status payload includes last observation timestamp and
+  counters per upstream client; the active connection may vary across requests.
+- **Tests:** Chromium simulated-mobile layout/scroll and shape presets,
+  JavaScript live-status protocol badges and Rust response-version recorder test.
+  The actual Rust build, iOS Safari interaction and end-to-end negotiated ALPN
+  verification remain pending on a deployment host.
+
+## Previously in 0.32.5
 
 - **ACL editor startup hotfix:** fix the JavaScript `i18n` initialization order
   that could prevent the entire administration UI from loading. This does not
@@ -102,7 +153,7 @@ streaming HTTP/TLS/WebSocket forwarding, raw TCP/UDP stream hosts, IP-bound vhos
 
 - **Overview readability at 90% UI scale:** compare the supplied 0.31.9 source with 0.32.0, remove the latter's forced desktop card heights and restore content-sized rows. The six-column desktop layout and visible chart legends remain intact. Increase compact Dashboard headings (10 → 11px), values (22 → 25px), secondary text (8.5 → 10px) and the Payload breakdown (9 → 10px).
 - **Consistent tile spacing:** Overview now uses `--ui-gap`, the same density-aware spacing variable as other Dashboard sections, instead of its own fixed 10/8/6px spacing in normal/compact/ultra Dashboard modes. UI scale (including 90%) affects all gaps equally.
-- **Appearance hints without horizontal scrolling:** Dashboard layout Stream card descriptions now use native, localized browser tooltips and accessible button descriptions instead of absolute-positioned custom bubbles. The settings grid fits narrower containers and obsolete tooltip CSS has been removed.
+- **Appearance hints without overflow-causing tooltips:** Dashboard layout Stream card descriptions now use native, localized browser tooltips and accessible button descriptions instead of absolute-positioned custom bubbles. The settings grid fits narrower containers and obsolete tooltip CSS has been removed.
 - Preserve Dashboard visibility/order preferences, density choices, responsive column breakpoints and opt-in Stream cards. No runtime, API, SQLite, proxy routing or language-pack changes. The Rust-independent `./dev.sh test` checks passed, then stopped with code 127 because Cargo is unavailable; **Cargo/build and authenticated-browser validation remain open** until executed on a supported runtime.
 
 ## Previously in 0.32.0
@@ -201,7 +252,7 @@ Named HTTP/HTTPS listener bind addresses use the same chip-style editor as vhost
 - Improved mobile panel loading behind reverse proxies: one ordered JavaScript resource, versioned assets and retry of temporary configuration errors.
 
 - **Panel startup/mobile follow-up:** replace the former white loading state with a RustProxy spinner, an automatic delayed reload suggestion and an error screen with reload link. Paint the shell before waiting for preferences/configuration/initial status; the header's **Refresh now** action sits beside the Overview title without adding a row. Negotiate Zstd/Brotli/gzip for fixed panel HTML and assets, with one-time encoding per resource; preserve public login and identity clients.
-- Refresh Overview through a shared, authenticated SSE channel with per-administrator live pacing (1, 2, 5 or 10 seconds); fallback status/log polling is active only after SSE failure. Full configuration and system diagnostics are not serialized on every live event.
+- Refresh Overview through a shared, authenticated SSE channel with per-administrator live pacing (1, 2, 3, 5 or 10 seconds; default 3); fallback status/log polling is active only after SSE failure. Detailed system diagnostics remain in the separately scheduled API; live status carries a small cached CPU/RSS/network chart snapshot.
 - **Settings → Appearance → Data refresh** now stores per-account Live enable/disable and independent Traffic, Cache and System information intervals. Manual mode (`0`) and the global Live switch disable automatic requests while preserving manual refresh, charts, filters and pagination.
 - Poll only the current Traffic/Cache view, and fetch system diagnostics independently from `/api/system-info` when Overview or the relevant Settings section needs them. The previous full `/api/status` response remains supported, while `?view=live` provides compact fallback.
 - Centralize dashboard polling with cancellation/in-flight guards, hidden-tab pause and logout cleanup; retain SQLite schema 9, previous preferences, proxy traffic and the existing authentication model.

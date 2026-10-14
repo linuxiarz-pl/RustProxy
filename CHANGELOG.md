@@ -3,10 +3,68 @@
 > Operator-facing release history. Historical engineering notes are kept in
 > [`docs/CHANGELOG_TECHNICAL_ARCHIVE.md`](docs/CHANGELOG_TECHNICAL_ARCHIVE.md).
 
+## 0.32.6
+
+- **Development-branch Appearance layout:** replace the long
+  half-width Overview cards settings list with a full-width, compact horizontal
+  ribbon. Keep every visibility switch and reorder control operational, add
+  left/right browsing, and provide an optional expanded grid. Preserve stored
+  layout preferences, theme shapes, and the visual layout editor.
+
+- **Development-branch dashboard polish:** keep the Cache
+  hits/misses/bypasses per-second chart visually continuous across browser-tab
+  minimize/restore by reusing the last valid rate sample until a fresh interval
+  is available again, rather than leaving a visible gap. Preserve the 3 s
+  Overview cadence and do not change server polling.
+- **Development-branch mobile/layout polish:** make the
+  Overview page-intro action buttons equal-height and symmetric on mobile,
+  tighten the Appearance → Dashboard layout → Overview cards editor into a more
+  horizontal wrapped control strip, increase the gap between the `p` and the right border of the
+  RustProxy logo mark, and normalize the Overview canvas gutter so small-small,
+  small-large and large-large dashboard block transitions use the same spacing.
+
+
+- **Development-branch diagnostics charts:** publish cached
+  CPU, process CPU/RSS and per-interface RX/TX samples in compact live status;
+  charts follow the Overview update cadence (default 3 s, accepting saved 2 s)
+  while all Process details still follow the selected System-info refresh. The
+  OS collector cadence remains unchanged, with no extra probe per SSE event.
+  Remove nested mobile scrolling in the interface chart list as a mitigation
+  for reported WebKit jumps near Process/Network; physical iOS 27 validation is
+  still required. Match the Origin protocol badge's radius to neighboring
+  policy pills for both default and configured corner styles, preserving colors.
+- **Development-branch rate continuity:** preserve cache
+  HIT/MISS and other counter-derived chart histories when a browser tab is
+  suspended, minimized or restored from BFCache. Treat resumed/overdue
+  observations as new counter baselines, not artificial 0/s samples. Show
+  a missing-rate marker until the next fresh interval; retain real 0/s
+  values. Apply one shared rule to Cache, Transform, Overview, backend,
+  vhost and Stream charts without adding polling or changing System-info
+  scheduling. Add isolated JavaScript pause/resume and reset tests.
+- **Development-branch follow-up:** update existing network-interface
+  diagnostic chart nodes in place during live refresh, preserving DOM identity
+  and avoiding scroll-anchor loss around the Process and Network panels on touch
+  browsers. Keep network-interface history advancing on every live Overview update
+  using the most recent system measurement; collect fresh system data only at the
+  separately configured System information interval. Real iOS 27 validation
+  remains pending; this does not prove all scroll jumps have been eliminated.
+- Fix CSS transformation of descendant pseudo-class selectors (including
+  rounded-corner rules), and mark administration responses `no-transform`.
+
+- Restore two-column small metric cards on narrow mobile Overview grids, ensure
+  the first render uses the same responsive layout and avoid DOM operations
+  that can disrupt scrolling when preferences refresh.
+- Extend account-selected corner presets to vhost cards, backend badges,
+  entity cards and additional panel surfaces while preserving the square dock.
+- Report observed HTTP/1.1 or HTTP/2 per backend in authenticated status and
+  show fresh observations next to configured modes in the Vhost policy-badge
+  group, without changing green/neutral state colors. Stale or unobserved modes
+  show `?`, never a guessed Auto selection. No active probes.
+- Add browser, JavaScript and Rust regression coverage. Rust compilation,
+  physical iOS Safari and live HTTP/2 ALPN remain acceptance gates.
+
 ## 0.32.5
 
-- Fix the administration panel startup `ReferenceError: Cannot access 'i18n' before initialization` in the new DNS/DDNS ACL editor. Define its localization helper before creating the DNS hint; preserve all ACL settings and translations. Add a JavaScript startup regression test to the release checks.
-- Fix Rust `E0505` during dynamic ACL DNS resolution: give `lookup_host` an independently owned hostname, while returning the original normalized cache key. The resolver timeout, allowlist expiration and fail-closed behavior are unchanged.
 - Add bounded DNS/DDNS hostnames as **allow-only** client ACL rules in reusable
   profiles, host policies, vhosts, locations and Docker ACL assignments.
 - Refresh A/AAAA answers asynchronously every 60 seconds and after config
@@ -19,13 +77,6 @@
 
 ## 0.32.4
 
-- Fix Rust `E0382` in retry construction: clone the upstream URI before
-  passing it into the request builder so authority normalization can borrow
-  the original URI afterward. Keep backend destination, Host and retry rules.
-- Reduce Overview gutters uniformly (normal 4px, dense 3px, comfortable
-  12px). Override the older dashboard-density spacing selectors for the
-  aligned grid so tile-to-tile and tile-to-panel transitions match in both
-  directions without changing row symmetry.
 - Allow `preserve_host` for HTTP/1.1, HTTPS Auto H2/H1 ALPN, legacy compatible
   HTTP/2 and strict H2/H2C. Forward the public Host consistently as HTTP/2
   `:authority` while keeping DNS/TCP pinned to the configured origin URL and

@@ -147,7 +147,7 @@ with sync_playwright() as playwright:
     cases=[(1720,0,1,'normal',12),(1350,180,1,'compact',12),
            (1200,260,1,'normal',6),(900,0,1,'compact',6),
            (900,190,1,'normal',6),(720,190,1,'ultra',2),
-           (620,0,1,'compact',2),(430,0,1,'ultra',1),
+           (620,0,1,'compact',2),(430,0,1,'ultra',2),
            (1140,200,.9,'compact',6),(1140,200,1.1,'normal',6),
            (1140,200,1.3,'normal',6)]
     for width,sidebar,zoom,density,max_columns in cases:

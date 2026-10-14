@@ -85,6 +85,13 @@ impl Pool {
                     "upstream_client_rotations_total".into(),
                     json!(client_rotation.rotations),
                 );
+                // Negotiated HTTP version from real backend response headers,
+                // never from the configured Auto/HTTP2 policy or health probes.
+                let observed = m.backend.client.protocol_stats();
+                item.insert("upstream_protocol_observed".into(), json!(observed.last_version));
+                item.insert("upstream_protocol_last_seen_ms".into(), json!(observed.observed_at_ms));
+                item.insert("upstream_protocol_http1_total".into(), json!(observed.http1_responses));
+                item.insert("upstream_protocol_http2_total".into(), json!(observed.http2_responses));
                 item.insert("latency_ms".into(), json!(h.latency_us as f64 / 1000.0));
                 item.insert("ewma_latency_ms".into(), json!(h.ewma_us as f64 / 1000.0));
                 item.insert("last_probe_ms".into(), json!(h.last_probe_ms));

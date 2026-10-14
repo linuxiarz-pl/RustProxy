@@ -1,9 +1,9 @@
 const REFRESH_DEFAULTS = Object.freeze({
-    live_enabled: true, overview_seconds: 2, traffic_seconds: 5,
+    live_enabled: true, overview_seconds: 3, traffic_seconds: 5,
     cache_seconds: 5, system_info_seconds: 60
 });
 const REFRESH_CHOICES = Object.freeze({
-    overview_seconds: [1, 2, 5, 10], traffic_seconds: [0, 3, 5, 10, 30],
+    overview_seconds: [1, 2, 3, 5, 10], traffic_seconds: [0, 3, 5, 10, 30],
     cache_seconds: [0, 3, 5, 10, 30], system_info_seconds: [0, 15, 30, 60, 300]
 });
 function normalizeRefreshPreferences(input = {}) {

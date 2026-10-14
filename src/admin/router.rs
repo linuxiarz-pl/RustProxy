@@ -56,6 +56,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/app/core.js"),
             include_str!("web/app/session-resume.js"),
             include_str!("web/app/refresh.js"),
+            include_str!("web/app/rate-sampling.js"),
             "const ADMIN_DASHBOARD_WIDGET_REGISTRY = Object.freeze(",
             include_str!("web/dashboard-widgets.json"),
             ");",
@@ -277,7 +278,7 @@ fn secure(mut response: Response) -> Response {
     let h = response.headers_mut();
     h.insert(
         "cache-control",
-        HeaderValue::from_static("private, no-store, no-cache"),
+        HeaderValue::from_static("private, no-store, no-cache, no-transform"),
     );
     h.insert(
         "x-content-type-options",

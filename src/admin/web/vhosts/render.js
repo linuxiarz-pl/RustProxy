@@ -101,6 +101,30 @@ async function toggleVhostEnabled(vhost) {
   if (await saveSection("vhosts", next.vhosts || [])) render();
 }
 
+const VHOST_PROTOCOL_FRESH_MS = 5 * 60 * 1000;
+function upstreamProtocolBadgeText(backend, member, now = Date.now()) {
+  const mode = { http1: "H1", auto: "AUTO", http2: "H2 compatible", h2: "H2 only" }[backend.protocol || "http1"] || "H1";
+  const seen = Number(member?.upstream_protocol_last_seen_ms);
+  const recent = member && (member.upstream_protocol_observed === "h1" || member.upstream_protocol_observed === "h2") &&
+    Number.isFinite(seen) && seen > 0 && now >= seen && now - seen <= VHOST_PROTOCOL_FRESH_MS;
+  return { label: `${backend.id} · ${mode} → ${recent ? member.upstream_protocol_observed.toUpperCase() : "?"}`, recent };
+}
+function renderUpstreamProtocolBadges(status) {
+  const members = new Map((status.backend_pools || []).flatMap(pool => (pool.members || []).map(member =>
+    [`${pool.id}\u0000${member.id}`, member])));
+  const now = Date.now();
+  document.querySelectorAll("[data-upstream-protocol-vhost]").forEach(node => {
+    const vhost = node.dataset.upstreamProtocolVhost, id = node.dataset.upstreamProtocolBackend;
+    const backend = (envelope?.config.vhosts || []).find(host => host.id === vhost)?.backends?.find(item => item.id === id);
+    if (!backend) return;
+    const member = members.get(`${vhost}\u0000${id}`);
+    const observed = upstreamProtocolBadgeText(backend, member, now);
+    node.textContent = observed.label;
+    node.dataset.observed = String(!!observed.recent);
+    const counts = member && observed.recent ? ` H1: ${member.upstream_protocol_http1_total || 0}; H2: ${member.upstream_protocol_http2_total || 0}.` : "";
+    node.title = `${t(observed.recent ? "vhBackendProtocolRecent" : "vhBackendProtocolUnobserved")}${counts}`;
+  });
+}
 function render() {
   if (!envelope) return;
   if (!initialized) load(defaults(), [], false);
@@ -187,7 +211,6 @@ function render() {
     ];
     for (const [key, value] of detailItems) { const item = el("div", undefined, "vhost-detail"); item.append(text("span", key, "small-label"), el("b", value)); details.append(item); }
     box.append(details);
-
     const live = el("div", undefined, "vhost-live-grid");
     const metric = (key, suffix) => { const item = el("div", undefined, "vhost-live-metric"); item.append(text("span", key), el("strong", "-")); item.querySelector("strong").dataset[suffix] = v.id; live.append(item); };
     metric("status", "vhostHealth"); metric("vhRequests", "vhostRequests"); metric("vhActive", "vhostActive"); metric("vhErrors", "vhostErrors"); metric("vhLatency", "vhostLatency"); metric("vhTraffic", "vhostTraffic");
@@ -216,6 +239,18 @@ function render() {
       policy.append(el("small", `WebSocket · ${transports.join("+")}`, "pill"));
       if (v.websocket_legacy_support) policy.append(el("small", t("vhWebsocketLegacyBadge"), "pill"));
     }
+    // Keep the upstream protocol indicators with the other Vhost policy pills.
+    // Retain their own badge class so observed H1/H2 keeps its green styling.
+    if (hasProxySource) {
+      for (const backend of v.backends || []) {
+        const badge = el("span", undefined, "vhost-backend-protocol-badge");
+        badge.dataset.upstreamProtocolVhost = v.id;
+        badge.dataset.upstreamProtocolBackend = backend.id;
+        badge.textContent = upstreamProtocolBadgeText(backend, null).label;
+        badge.title = t("vhBackendProtocolUnobserved");
+        policy.append(badge);
+      }
+    }
     if (policy.children.length) box.append(policy);
     return box;
   });
@@ -229,10 +264,10 @@ function backendTrafficRate(poolId, member, snapshot, now, seen) {
   const reported = Math.max(0, Number(member.traffic_bytes_per_second) || 0);
   const previous = backendTrafficHistory.get(key);
   if (previous?.snapshot === snapshot) return previous.rate;
-  const elapsed = previous ? Math.max(.001, (now - previous.at) / 1000) : 0;
-  const observed = previous && total >= previous.total ? (total - previous.total) / elapsed : 0;
+  const continuous = rustProxyRateSampling.continuous(previous, now, rustProxyRateSampling.cadence("overview_seconds"));
+  const observed = continuous && total >= previous.total ? (total - previous.total) / ((now - previous.at) / 1000) : 0;
   const rate = reported > 0 ? reported : observed;
-  backendTrafficHistory.set(key, { total, at: now, snapshot, rate });
+  backendTrafficHistory.set(key, { ...rustProxyRateSampling.stamp(now), total, snapshot, rate });
   return rate;
 }
 function vhostTrafficRate(id, metrics, snapshot, now, seen) {
@@ -240,12 +275,13 @@ function vhostTrafficRate(id, metrics, snapshot, now, seen) {
   const total = Math.max(0, Number(metrics?.bytes_in) || 0) + Math.max(0, Number(metrics?.bytes_out) || 0);
   const previous = vhostTrafficHistory.get(id);
   if (previous?.snapshot === snapshot) return previous.rate;
-  const elapsed = previous ? Math.max(.001, (now - previous.at) / 1000) : 0;
-  const rate = previous && total >= previous.total ? (total - previous.total) / elapsed : 0;
-  vhostTrafficHistory.set(id, { total, at: now, snapshot, rate });
+  const continuous = rustProxyRateSampling.continuous(previous, now, rustProxyRateSampling.cadence("overview_seconds"));
+  const rate = continuous && total >= previous.total ? (total - previous.total) / ((now - previous.at) / 1000) : 0;
+  vhostTrafficHistory.set(id, { ...rustProxyRateSampling.stamp(now), total, snapshot, rate });
   return rate;
 }
 function renderStatus(status) {
+  renderUpstreamProtocolBadges(status);
   form.querySelectorAll(".vh-member").forEach(row => row.syncLocalRisk?.());
   const rows = [], summaries = new Map(), aggregate = new Map();
   const trafficSnapshot = status, trafficNow = performance.now(), seenTraffic = new Set(), seenVhostTraffic = new Set();
@@ -321,14 +357,19 @@ function renderStatus(status) {
   fill("vhostLatency", d => d.latency > 0 ? `${fmt(d.latency, 1)} ms` : "-"); fill("vhostTraffic", d => `${rateBytes(d.traffic)}/s`);
   const now = performance.now();
   for (const [id, data] of aggregate) {
-    const history = chartHistory.get(id) || { lastTime: now, lastRequests: data.requests, points: [], bucketSize: 1, pendingSum: 0, pendingCount: 0 };
-    const elapsed = Math.max(.001, (now - history.lastTime) / 1000); const rate = data.requests >= history.lastRequests ? (data.requests - history.lastRequests) / elapsed : 0; history.lastTime = now; history.lastRequests = data.requests;
-    history.pendingSum += rate; history.pendingCount += 1;
-    if (history.pendingCount >= history.bucketSize) { history.points.push(history.pendingSum / history.pendingCount); history.pendingSum = 0; history.pendingCount = 0; }
+    const history = chartHistory.get(id) || { last: null, points: [], bucketSize: 1, pendingSum: 0, pendingCount: 0 };
+    const sample = rustProxyRateSampling.difference(history.last, [data.requests], now, rustProxyRateSampling.cadence("overview_seconds"));
+    const pausedRate = history.last !== null && sample.deltas === null;
+    history.last = sample.next;
+    const rate = sample.deltas ? sample.deltas[0] / sample.seconds : 0;
+    if (!pausedRate) {
+      history.pendingSum += rate; history.pendingCount += 1;
+      if (history.pendingCount >= history.bucketSize) { history.points.push(history.pendingSum / history.pendingCount); history.pendingSum = 0; history.pendingCount = 0; }
+    }
     if (history.points.length >= 120) { const compacted = []; for (let i = 0; i < history.points.length; i += 2) compacted.push((history.points[i] + history.points[i + 1]) / 2); history.points = compacted; history.bucketSize *= 2; }
     chartHistory.set(id, history);
     const displayPoints = history.pendingCount ? [...history.points, history.pendingSum / history.pendingCount] : history.points; const actualPeak = Math.max(0, ...displayPoints), scalePeak = Math.max(1, actualPeak); const points = displayPoints.map((value, index) => `${index * 320 / Math.max(1, displayPoints.length - 1)},${50 - value / scalePeak * 44}`).join(" ");
-    const svg = document.querySelector(`[data-chart-for="${CSS.escape(id)}"]`); svg?.querySelector("polyline")?.setAttribute("points", points); const label = document.querySelector(`[data-chart-value-for="${CSS.escape(id)}"]`); if (label) label.textContent = `${rate.toFixed(1)} ${t("vhReqPerSecond")} · ${t("vhPeak")} ${actualPeak.toFixed(1)}`;
+    const svg = document.querySelector(`[data-chart-for="${CSS.escape(id)}"]`); svg?.querySelector("polyline")?.setAttribute("points", points); const label = document.querySelector(`[data-chart-value-for="${CSS.escape(id)}"]`); if (label) label.textContent = `${pausedRate ? "-" : rate.toFixed(1)} ${t("vhReqPerSecond")} · ${t("vhPeak")} ${actualPeak.toFixed(1)}`;
   }
   const editingVhost = editing ? configuredVhosts.get(editing) : null;
   const editingHasProxy = editingVhost && (editingVhost.source?.type !== "web_server" || (editingVhost.routes || []).some(route => !route.response && (route.source?.type || "reverse_proxy") === "reverse_proxy"));

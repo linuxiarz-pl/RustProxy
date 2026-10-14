@@ -1,6 +1,151 @@
-# Verification report - RustProxy 0.32.5
+# Verification report - RustProxy 0.32.6
 
-## Verification performed for this source package
+## 0.32.6 development follow-up — compact Appearance Dashboard layout
+
+- The previous right-half, wrapping Overview card list left most of the screen
+  empty and grew excessively tall with the 62-card registry. Moved Dashboard
+  density to a compact full-width row and made the selector a full-width,
+  single-line horizontal ribbon. Added previous/next browsing, a **Show all**
+  expanded grid, horizontal earlier/later order buttons and Polish/English
+  strings. Every existing toggle, order save, visual editor and account-scoped
+  `/api/preferences` path remains intact.
+- Chromium fixture with real CSS, real 62-card renderer and mocked preferences:
+  at 1500px, the default ribbon is 47px high and the Appearance dashboard
+  section about 274px high; at 393px, the ribbon is 47px, the section about
+  419px, and there is no page-level horizontal overflow. Programmatic browse,
+  visibility-toggle, retained scroll position and expand/collapse all passed.
+  `tools/checks/dashboard_appearance_ribbon_0326_browser.py` reproduces this
+  test. This is a simulated interface test, not a compiled Rust or iOS Safari test.
+- Source/Node checks additionally verify translations, all card IDs and the
+  unchanged preference persistence calls. Full Rust build and physical iOS
+  acceptance remain pending.
+
+
+## 0.32.6 development follow-up — logo right-edge spacing
+
+- Corrected the previous logo-spacing adjustment: the desired clearance is
+  between the final `p` glyph and the **right border of the logo frame**,
+  not between `/` and `p`. Removed extra slash margins and added a 2px
+  right-side flex-box inset without changing the frame size or color.
+- Browser regression checks the text glyph's bounding rectangle against the
+  frame at desktop and mobile widths; Chromium measures approximately 5px
+  clearance compared with approximately 2px before correction. This does not
+  require Rust compilation or imply a physical iOS Safari verification.
+
+## 0.32.6 development follow-up — live diagnostic charts / mobile scroll
+
+- The existing server diagnostics collector samples OS and process metrics in
+  the background, with a 2-second idle delay between collection passes
+  (sampling work can add time). Compact live status / SSE now
+  exposes its **cached** `live_system` (sample timestamp, host/process CPU,
+  process RSS, aggregate RX/TX rates and interface rates), without invoking a
+  new OS measurement or fetching `/api/system-info` on each live event.
+- Live Overview charts use the administrator's `overview_seconds` (default **3**,
+  accepted 1/2/3/5/10, including existing persisted 2-second preferences).
+  Process/System *detail text* still updates only with the configured
+  `system_info_seconds` (default **60**). Network chart RX/TX now reflects
+  recently sampled interface rates rather than 60-second-old repeated values.
+- Disabled the nested `overflow:auto` network-interface list on narrow
+  Overview containers. Stable SVG/text DOM remains in place, to reduce
+  unexpected WebKit touch/momentum scroll anchoring. This is a mitigation;
+  the exact source of the iOS 27 jump remains unverified on physical Safari.
+- Protocol badge Origin uses the same control radius as the adjacent policy
+  pills for custom presets, and the same 0px baseline for the default preset;
+  observed green/unknown neutral colors are unchanged.
+- `live_diagnostics_0326_browser.py`: real diagnostic renderer with 35 live
+  updates verifies fast chart data and slow Process details, no chart DOM
+  replacement or scroll movement, no extra sample from a slow-system-only
+  refresh, touch-sized network list and both custom/default badge radii.
+  `mobile_protocol_0326_browser.py` covers all custom radii at six widths.
+- Prior source/UI tests: all pre-Cargo checks passed; compilation and Rust
+  integration tests not run (Cargo absent). The Chromium fixture does **not**
+  establish Safari/iOS 27 acceptance.
+
+## 0.32.6 development follow-up — suspended rate charts
+
+- Added `src/admin/web/app/rate-sampling.js` to the authenticated Rust
+  administration bundle. The shared policy records tab background/pagehide
+  epochs and ignores intervals longer than three configured refresh periods
+  (at least 10 seconds). It validates counter monotonicity and declines
+  counter-derived rates across the gap, preserving existing history.
+- Updated Cache HIT/MISS/BYPASS, Transform metrics, Overview HTTP/protocol/
+  cache-outcome deltas, optional small/wide rate and share charts, HTTP
+  backend monitor, Stream traffic and Vhost/Stream detailed charts. Fresh
+  absolute CPU/RAM/system observations and independent system-info reads
+  retain their previous behavior. Visible missing rates show `-`, not `0/s`.
+- Added `tools/checks/rate_pause_0326_ui_test.mjs`: real Cache/Transform
+  chart functions with a simulated DOM and clock. Tests normal idle 0/s,
+  long gaps, short hide/show, pagehide/BFCache, counter resets, sample
+  continuity and 30-second refresh support. This is not a live Safari test.
+- **Pending:** Cargo checks/compilation, real server/SSE data, mobile Safari
+  tab suspension and BFCache tests.
+
+## 0.32.6 development follow-up — badge grouping and chart cadence
+
+- Moved each observed upstream HTTP protocol badge into its Vhost's existing
+  `vhost-policy-pills` row; preserved the badge class, observed flag, green
+  and neutral CSS styling. No backend or preference changes.
+- Kept network-interface rows and SVGs stable (no replacement on ordinary
+  refresh), but restored **frequent** history progression: each Overview live
+  status appends the latest cached interface rates, exactly as the aggregate
+  network chart does. A system-info-only refresh updates visible rates but does
+  not append a history point. System measurements are fetched only on the
+  configured `system_info_seconds` cadence; no extra API call was added.
+- Chromium tests: `ios_scroll_0326_browser.py` (45 live renders, unchanged
+  DOM/scroll/Process height, latest-value reuse and a system-info-only redraw);
+  `vhost_protocol_badge_group_0326_browser.py` (real Vhost render at 393/1024px,
+  observed green and unknown neutral colors); static source and Node.js protocol
+  status checks. `mobile_protocol_0326_browser.py` also passed at six
+  mobile widths (320-550px). `./dev.sh test` passed all pre-Cargo checks,
+  including its source/SQL/upgrade/release-smoke and Node.js UI stages, then
+  exited **127** at the missing-Cargo guard; Rust compilation/tests were not run.
+  These results do **not** establish iOS 27 Safari acceptance or a compiled
+  RustProxy binary.
+
+## 0.32.6 development follow-up — iOS 27 scroll / CSS transform
+
+- User video shows repeated returns toward Process during mobile scrolling;
+  it does not include finger touch input, so exact root cause cannot be proven
+  by visual inspection alone. The Network diagnostics renderer removed and
+  recreated all interface rows/SVGs on every live sample, potentially
+  invalidating WebKit's scroll anchor directly beneath Process.
+- Initially changed to update chart contents, text nodes and SVG points in place
+  without replacing interface rows. An interim build appended interface RX/TX
+  history only on new system measurements; this sampling decision was superseded
+  by the later development follow-up above, which restores live-rate chart
+  progression independently of slow system-data acquisition. Retest physical
+  iOS 27 before declaring the scroll problem fixed.
+- CSS transformer preserves descendant pseudo-class combinators; admin pages
+  carry `Cache-Control: no-transform`. Rust/Cargo check still pending.
+
+## 0.32.6 mobile presentation and upstream protocol visibility
+
+- `./dev.sh test` passed all pre-Cargo source, regression, simulated API,
+  upgrade/release-smoke, SQL/schema, documentation, localization and Node.js UI
+  checks. It then stopped at the expected missing-Cargo guard (`exit 127`).
+  `./dev.sh check` also stopped there (`exit 127`). A production Rust build
+  and execution of Rust unit tests **have not been performed**.
+- `tools/checks/mobile_protocol_0326_browser.py`,
+  `appearance_ux_0323_browser.py` and `overview_grid_spacing_0323_browser.py`
+  passed separately with headless Chromium. These optional browser tests
+  require Playwright and are not a dependency of `./dev.sh test`.
+- Shipped static CSS and real 62-card grid tested under Chromium mobile touch
+  emulation at 320, 375, 393, 402, 430 and 550px: two metric columns, no
+  horizontal overflow, stable viewport scroll positions after metric updates
+  and repeated no-op preference application. **This does not test Safari on
+  a physical iPhone 17 Pro.**
+- Global Appearance radius presets in Chromium tested on vhost, backend badge,
+  entity and metric surfaces; square draft dock remains excluded.
+- JavaScript Vhost badge test checks fresh H1/H2 response observations, Auto
+  no-observation and stale states, response counters and isolation across
+  vhosts with identical member IDs.
+- Rust test added to assert response-version observation and counters. **The
+  Rust compiler and a running HTTP peer are absent; this is source coverage,
+  not a completed Rust unit/integration test.**
+- Tests do not establish real backend HTTP/2 ALPN operation; staging validation
+  and full Rust acceptance remain required before production use.
+
+## Previous 0.32.5 verification history
 
 - **0.32.5 administration UI startup fix:** the DNS ACL translation helper in
   `src/admin/web/management.js` is now initialized before the DDNS hint uses
