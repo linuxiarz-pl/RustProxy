@@ -2,6 +2,14 @@
 
 ## 0.32.6 - Mobile Overview and upstream protocol visibility (runtime acceptance pending)
 
+- [x] Development follow-up: preserve Network diagnostic chart DOM through
+  periodic refresh and fix descendant CSS selector minification.
+- [x] Keep network-interface charts advancing with live Overview status without
+  increasing the separately configured system-info polling rate; move the
+  per-backend protocol badges alongside the other Vhost policy badges.
+- [ ] Confirm scroll positions with a real iOS 27 phone while live updates are
+  enabled, including the Process / Network diagnostics boundary.
+
 - [x] Reinstate two small Overview cards per row across phone-size widths.
 - [x] Apply global corner styles to additional vhost/entity panel surfaces.
 - [x] Avoid reparenting already-ordered Overview nodes; retain natural touch

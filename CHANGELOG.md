@@ -5,14 +5,25 @@
 
 ## 0.32.6
 
+- **Development-branch follow-up (no version bump):** update existing network-interface
+  diagnostic chart nodes in place during live refresh, preserving DOM identity
+  and avoiding scroll-anchor loss around the Process and Network panels on touch
+  browsers. Keep network-interface history advancing on every live Overview update
+  using the most recent system measurement; collect fresh system data only at the
+  separately configured System information interval. Real iOS 27 validation
+  remains pending; this does not prove all scroll jumps have been eliminated.
+- Fix CSS transformation of descendant pseudo-class selectors (including
+  rounded-corner rules), and mark administration responses `no-transform`.
+
 - Restore two-column small metric cards on narrow mobile Overview grids, ensure
   the first render uses the same responsive layout and avoid DOM operations
   that can disrupt scrolling when preferences refresh.
 - Extend account-selected corner presets to vhost cards, backend badges,
   entity cards and additional panel surfaces while preserving the square dock.
 - Report observed HTTP/1.1 or HTTP/2 per backend in authenticated status and
-  show fresh observations next to configured modes on Vhost cards. Stale or
-  unobserved modes show `?`, never a guessed Auto selection. No active probes.
+  show fresh observations next to configured modes in the Vhost policy-badge
+  group, without changing green/neutral state colors. Stale or unobserved modes
+  show `?`, never a guessed Auto selection. No active probes.
 - Add browser, JavaScript and Rust regression coverage. Rust compilation,
   physical iOS Safari and live HTTP/2 ALPN remain acceptance gates.
 

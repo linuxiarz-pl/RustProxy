@@ -10732,15 +10732,8 @@ html:is([data-corner-style="square"], [data-corner-style="subtle"], [data-corner
 @media (max-width: 640px) { .acl-profile-rule { grid-template-columns: 1fr; } }
 
 /* Latest HTTP version observed on a real request to each configured origin.
-   A badge without an observation must not claim that Auto selected H1 or H2. */
-.vhost-backend-protocols {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
-    margin: 8px 0;
-}
+   Protocol indicators share the Vhost policy-pills group but retain their
+   original colors and observed/unobserved states. */
 .vhost-backend-protocol-badge {
     display: inline-flex;
     gap: 4px;

@@ -23,6 +23,16 @@ assert 'if (ordered.some((node, i) => node !== previous[i])) grid.append(...orde
 assert html.count('data-dashboard-widget=') >= 62
 assert 'function renderUpstreamProtocolBadges(status)' in render
 assert 'const VHOST_PROTOCOL_FRESH_MS = 5 * 60 * 1000' in render
+# Protocol badges live in the existing Vhost policy-pill group, not above the
+# live traffic metrics. The class and observed-color state remain unchanged.
+policy_start=render.index('const policy = el("div", undefined, "vhost-policy-pills");')
+policy_end=render.index('if (policy.children.length) box.append(policy);', policy_start)
+policy_block=render[policy_start:policy_end]
+assert 'policy.append(badge);' in policy_block
+assert 'vhost-backend-protocol-badge' in policy_block
+assert 'box.append(badges)' not in render
+assert '.vhost-backend-protocol-badge[data-observed="true"]' in css
+assert 'color: var(--green)' in css[css.index('.vhost-backend-protocol-badge[data-observed="true"]'):]
 assert 'self.inner.observe_protocol(value.version())' in client
 assert '"upstream_protocol_observed"' in pool
 print('PASS: mobile grid, shape, stable reorder and observed backend protocol source contracts')

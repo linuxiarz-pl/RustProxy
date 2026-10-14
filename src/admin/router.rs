@@ -277,7 +277,7 @@ fn secure(mut response: Response) -> Response {
     let h = response.headers_mut();
     h.insert(
         "cache-control",
-        HeaderValue::from_static("private, no-store, no-cache"),
+        HeaderValue::from_static("private, no-store, no-cache, no-transform"),
     );
     h.insert(
         "x-content-type-options",

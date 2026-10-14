@@ -9,6 +9,14 @@ streaming HTTP/TLS/WebSocket forwarding, raw TCP/UDP stream hosts, IP-bound vhos
 
 ## What changed in 0.32.6
 
+- **Development fixes (same 0.32.6 version):** keep Network diagnostics
+  chart DOM stable across live refreshes, preventing repeated row/SVG replacement
+  during scrolling. Network-interface chart history advances at the Overview
+  live-status cadence using the latest sampled rates; fetching system data still
+  follows the independent System information interval in Settings. Repair CSS
+  descendant selector transformation and protect admin responses with
+  `Cache-Control: no-transform`. Real iOS 27 scrolling remains unverified.
+
 - **Mobile Overview:** display two metric tiles per row on phone-width canvases,
   including 320-430px layouts and the initial pre-script paint. Keep horizontal
   overflow disabled, allow vertical touch scrolling and avoid unnecessary DOM
@@ -18,7 +26,8 @@ streaming HTTP/TLS/WebSocket forwarding, raw TCP/UDP stream hosts, IP-bound vhos
   existing metric and content cards. Keep the square-style draft dock unchanged.
 - **Vhosts backend HTTP badges:** show the configured upstream mode alongside
   the last HTTP/1.1 or HTTP/2 version actually returned by a real upstream
-  proxy request for each origin. `AUTO → ?` means there is no response from the
+  proxy request for each origin, in the same lower badge row as the Vhost
+  policy indicators (retaining the original observed/unknown badge colors). `AUTO → ?` means there is no response from the
   past five minutes; never guess a negotiation result or run an extra probe.
   The authenticated status payload includes last observation timestamp and
   counters per upstream client; the active connection may vary across requests.

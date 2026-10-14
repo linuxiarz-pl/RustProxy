@@ -52,7 +52,9 @@ pub fn minify(body: &[u8]) -> Result<Vec<u8>> {
             last_char = Some(' ');
         }
         pending_space = false;
-        if matches!(ch, '{' | '}' | ':' | ';' | ',' | '>') && last_char == Some(' ') {
+        // A space before ':' may be a descendant combinator before a pseudo-class.
+        // E.g. `.card :is(.child)` must not become `.card:is(.child)`.
+        if matches!(ch, '{' | '}' | ';' | ',' | '>') && last_char == Some(' ') {
             out.pop();
         }
         out.push(ch);
@@ -71,5 +73,6 @@ fn needs_space(previous: Option<char>, next: Option<char>) -> bool {
         return false;
     };
     !matches!(previous, '{' | '}' | ':' | ';' | ',' | '>')
-        && !matches!(next, '{' | '}' | ':' | ';' | ',' | '>')
+        // A ':' can introduce a pseudo-class after a descendant combinator.
+        && !matches!(next, '{' | '}' | ';' | ',' | '>')
 }

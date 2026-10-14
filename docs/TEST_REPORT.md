@@ -1,5 +1,43 @@
 # Verification report - RustProxy 0.32.6
 
+## 0.32.6 development follow-up — badge grouping and chart cadence
+
+- Moved each observed upstream HTTP protocol badge into its Vhost's existing
+  `vhost-policy-pills` row; preserved the badge class, observed flag, green
+  and neutral CSS styling. No backend or preference changes.
+- Kept network-interface rows and SVGs stable (no replacement on ordinary
+  refresh), but restored **frequent** history progression: each Overview live
+  status appends the latest cached interface rates, exactly as the aggregate
+  network chart does. A system-info-only refresh updates visible rates but does
+  not append a history point. System measurements are fetched only on the
+  configured `system_info_seconds` cadence; no extra API call was added.
+- Chromium tests: `ios_scroll_0326_browser.py` (45 live renders, unchanged
+  DOM/scroll/Process height, latest-value reuse and a system-info-only redraw);
+  `vhost_protocol_badge_group_0326_browser.py` (real Vhost render at 393/1024px,
+  observed green and unknown neutral colors); static source and Node.js protocol
+  status checks. `mobile_protocol_0326_browser.py` also passed at six
+  mobile widths (320-550px). `./dev.sh test` passed all pre-Cargo checks,
+  including its source/SQL/upgrade/release-smoke and Node.js UI stages, then
+  exited **127** at the missing-Cargo guard; Rust compilation/tests were not run.
+  These results do **not** establish iOS 27 Safari acceptance or a compiled
+  RustProxy binary.
+
+## 0.32.6 development follow-up — iOS 27 scroll / CSS transform
+
+- User video shows repeated returns toward Process during mobile scrolling;
+  it does not include finger touch input, so exact root cause cannot be proven
+  by visual inspection alone. The Network diagnostics renderer removed and
+  recreated all interface rows/SVGs on every live sample, potentially
+  invalidating WebKit's scroll anchor directly beneath Process.
+- Initially changed to update chart contents, text nodes and SVG points in place
+  without replacing interface rows. An interim build appended interface RX/TX
+  history only on new system measurements; this sampling decision was superseded
+  by the later development follow-up above, which restores live-rate chart
+  progression independently of slow system-data acquisition. Retest physical
+  iOS 27 before declaring the scroll problem fixed.
+- CSS transformer preserves descendant pseudo-class combinators; admin pages
+  carry `Cache-Control: no-transform`. Rust/Cargo check still pending.
+
 ## 0.32.6 mobile presentation and upstream protocol visibility
 
 - `./dev.sh test` passed all pre-Cargo source, regression, simulated API,

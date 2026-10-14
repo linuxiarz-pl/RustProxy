@@ -211,20 +211,6 @@ function render() {
     ];
     for (const [key, value] of detailItems) { const item = el("div", undefined, "vhost-detail"); item.append(text("span", key, "small-label"), el("b", value)); details.append(item); }
     box.append(details);
-    if ((v.backends || []).length && (v.source?.type !== "web_server" || (v.routes || []).some(route =>
-      !route.response && (route.source?.type || "reverse_proxy") === "reverse_proxy"))) {
-      const badges = el("div", undefined, "vhost-backend-protocols");
-      for (const backend of v.backends) {
-        const badge = el("span", undefined, "vhost-backend-protocol-badge");
-        badge.dataset.upstreamProtocolVhost = v.id;
-        badge.dataset.upstreamProtocolBackend = backend.id;
-        badge.textContent = upstreamProtocolBadgeText(backend, null).label;
-        badge.title = t("vhBackendProtocolUnobserved");
-        badges.append(badge);
-      }
-      box.append(badges);
-    }
-
     const live = el("div", undefined, "vhost-live-grid");
     const metric = (key, suffix) => { const item = el("div", undefined, "vhost-live-metric"); item.append(text("span", key), el("strong", "-")); item.querySelector("strong").dataset[suffix] = v.id; live.append(item); };
     metric("status", "vhostHealth"); metric("vhRequests", "vhostRequests"); metric("vhActive", "vhostActive"); metric("vhErrors", "vhostErrors"); metric("vhLatency", "vhostLatency"); metric("vhTraffic", "vhostTraffic");
@@ -252,6 +238,18 @@ function render() {
       if (v.websocket_rfc9220) transports.push("H3/RFC9220");
       policy.append(el("small", `WebSocket · ${transports.join("+")}`, "pill"));
       if (v.websocket_legacy_support) policy.append(el("small", t("vhWebsocketLegacyBadge"), "pill"));
+    }
+    // Keep the upstream protocol indicators with the other Vhost policy pills.
+    // Retain their own badge class so observed H1/H2 keeps its green styling.
+    if (hasProxySource) {
+      for (const backend of v.backends || []) {
+        const badge = el("span", undefined, "vhost-backend-protocol-badge");
+        badge.dataset.upstreamProtocolVhost = v.id;
+        badge.dataset.upstreamProtocolBackend = backend.id;
+        badge.textContent = upstreamProtocolBadgeText(backend, null).label;
+        badge.title = t("vhBackendProtocolUnobserved");
+        policy.append(badge);
+      }
     }
     if (policy.children.length) box.append(policy);
     return box;
