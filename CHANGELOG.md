@@ -3,6 +3,19 @@
 > Operator-facing release history. Historical engineering notes are kept in
 > [`docs/CHANGELOG_TECHNICAL_ARCHIVE.md`](docs/CHANGELOG_TECHNICAL_ARCHIVE.md).
 
+## 0.32.6
+
+- Restore two-column small metric cards on narrow mobile Overview grids, ensure
+  the first render uses the same responsive layout and avoid DOM operations
+  that can disrupt scrolling when preferences refresh.
+- Extend account-selected corner presets to vhost cards, backend badges,
+  entity cards and additional panel surfaces while preserving the square dock.
+- Report observed HTTP/1.1 or HTTP/2 per backend in authenticated status and
+  show fresh observations next to configured modes on Vhost cards. Stale or
+  unobserved modes show `?`, never a guessed Auto selection. No active probes.
+- Add browser, JavaScript and Rust regression coverage. Rust compilation,
+  physical iOS Safari and live HTTP/2 ALPN remain acceptance gates.
+
 ## 0.32.5
 
 - Fix the administration panel startup `ReferenceError: Cannot access 'i18n' before initialization` in the new DNS/DDNS ACL editor. Define its localization helper before creating the DNS hint; preserve all ACL settings and translations. Add a JavaScript startup regression test to the release checks.

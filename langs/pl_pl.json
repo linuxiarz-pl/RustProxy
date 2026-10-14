@@ -353,6 +353,8 @@
     "vhDrain": "Wstrzymaj nowe sesje",
     "vhPrivate": "Zezwól na prywatny IP backendu",
     "vhPreserveHost": "Zachowaj Host klienta / HTTP/2 :authority",
+    "vhBackendProtocolRecent": "Ostatnia wersja HTTP z odpowiedzi backendu na rzeczywiste żądanie. Inne połączenia mogą używać innego protokołu. Łącznie odpowiedzi:",
+    "vhBackendProtocolUnobserved": "Brak odpowiedzi backendu z ostatnich pięciu minut. Tryb Auto nie oznacza potwierdzonego protokołu.",
     "vhProtocol": "Protokół backendu",
     "vhProtocolHttp1": "HTTP/1.1 (TLS lub bez TLS)",
     "vhProtocolAuto": "Auto (HTTPS ALPN: H2 + H1; HTTP: H1)",

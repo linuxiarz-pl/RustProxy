@@ -353,6 +353,8 @@
     "vhDrain": "Drain new sessions",
     "vhPrivate": "Allow private origin IP",
     "vhPreserveHost": "Preserve original client Host / HTTP/2 authority",
+    "vhBackendProtocolRecent": "Last HTTP version returned to a real proxy request by this origin; pooled/concurrent requests may use a different protocol. Total observed responses:",
+    "vhBackendProtocolUnobserved": "No backend HTTP response observed in the last five minutes; the protocol is not inferred from Auto configuration.",
     "vhProtocol": "Origin protocol",
     "vhProtocolHttp1": "HTTP/1.1 (TLS or cleartext)",
     "vhProtocolAuto": "Auto (HTTPS ALPN: H2 + H1; HTTP: H1)",

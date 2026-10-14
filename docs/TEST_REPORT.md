@@ -1,6 +1,33 @@
-# Verification report - RustProxy 0.32.5
+# Verification report - RustProxy 0.32.6
 
-## Verification performed for this source package
+## 0.32.6 mobile presentation and upstream protocol visibility
+
+- `./dev.sh test` passed all pre-Cargo source, regression, simulated API,
+  upgrade/release-smoke, SQL/schema, documentation, localization and Node.js UI
+  checks. It then stopped at the expected missing-Cargo guard (`exit 127`).
+  `./dev.sh check` also stopped there (`exit 127`). A production Rust build
+  and execution of Rust unit tests **have not been performed**.
+- `tools/checks/mobile_protocol_0326_browser.py`,
+  `appearance_ux_0323_browser.py` and `overview_grid_spacing_0323_browser.py`
+  passed separately with headless Chromium. These optional browser tests
+  require Playwright and are not a dependency of `./dev.sh test`.
+- Shipped static CSS and real 62-card grid tested under Chromium mobile touch
+  emulation at 320, 375, 393, 402, 430 and 550px: two metric columns, no
+  horizontal overflow, stable viewport scroll positions after metric updates
+  and repeated no-op preference application. **This does not test Safari on
+  a physical iPhone 17 Pro.**
+- Global Appearance radius presets in Chromium tested on vhost, backend badge,
+  entity and metric surfaces; square draft dock remains excluded.
+- JavaScript Vhost badge test checks fresh H1/H2 response observations, Auto
+  no-observation and stale states, response counters and isolation across
+  vhosts with identical member IDs.
+- Rust test added to assert response-version observation and counters. **The
+  Rust compiler and a running HTTP peer are absent; this is source coverage,
+  not a completed Rust unit/integration test.**
+- Tests do not establish real backend HTTP/2 ALPN operation; staging validation
+  and full Rust acceptance remain required before production use.
+
+## Previous 0.32.5 verification history
 
 - **0.32.5 administration UI startup fix:** the DNS ACL translation helper in
   `src/admin/web/management.js` is now initialized before the DDNS hint uses

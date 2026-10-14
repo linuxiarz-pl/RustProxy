@@ -101,6 +101,7 @@ if [[ "$mode" == "test" ]]; then
     python3 tools/checks/upstream_protocols_0323.py
     python3 tools/checks/preserve_host_0324.py
     python3 tools/checks/dynamic_acl_0325.py
+    python3 tools/checks/mobile_protocol_0326.py
     python3 tools/checks/check_source.py
     python3 tools/checks/release_smoke.py
     python3 tools/checks/memory_contracts.py
@@ -127,6 +128,7 @@ if [[ "$mode" == "test" ]]; then
         node tools/checks/dashboard_inline_layout_0323_ui_test.mjs
         node tools/checks/admin_themes_0323_ui_test.mjs
         node tools/checks/appearance_ux_0323_ui_test.mjs
+        node tools/checks/backend_protocol_0326_ui_test.mjs
         node tools/checks/overview_extra_metrics_0323_ui_test.mjs
         node tools/checks/overview_wide_masonry_0323_ui_test.mjs
         node tools/checks/overview_uniform_grid_0323_ui_test.mjs

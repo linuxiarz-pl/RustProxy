@@ -1,5 +1,19 @@
 # RustProxy roadmap
 
+## 0.32.6 - Mobile Overview and upstream protocol visibility (runtime acceptance pending)
+
+- [x] Reinstate two small Overview cards per row across phone-size widths.
+- [x] Apply global corner styles to additional vhost/entity panel surfaces.
+- [x] Avoid reparenting already-ordered Overview nodes; retain natural touch
+  scroll and stable values/row boundaries during live updates.
+- [x] Include last HTTP protocol observed from real proxy upstream responses
+  in the authenticated status and each Vhost's per-backend badge. Show unknown
+  when no fresh observation exists instead of guessing Auto's ALPN outcome.
+- [x] Add simulated mobile Chromium and mocked status UI regressions plus a
+  Rust unit regression for protocol-version observation.
+- [ ] Run Cargo checks/tests, real iPhone Safari scrolling and live upstream
+  TLS ALPN H1/H2 behavior before production approval.
+
 ## 0.32.5 - Dynamic DNS client ACLs (runtime acceptance pending)
 
 - [x] Preserve CIDR/IP rules and introduce allow-only FQDNs for client ACLs.

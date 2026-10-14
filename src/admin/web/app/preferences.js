@@ -96,7 +96,12 @@ function applyDashboardLayout(order, hidden) {
     const normalizedOrder = normalizeDashboardWidgets(order), hiddenSet = new Set(normalizeHiddenDashboardWidgets(hidden));
     const grid = document.querySelector("#panel-overview .stats-grid"); if (!grid) return { order: normalizedOrder, hidden: [...hiddenSet] };
     const nodes = new Map([...grid.querySelectorAll("[data-dashboard-widget]")].map(node => [node.dataset.dashboardWidget, node]));
-    for (const id of normalizedOrder) { const node = nodes.get(id); if (!node) continue; node.hidden = hiddenSet.has(id); grid.append(node); }
+    // Re-appending an already ordered live grid can break touch-scroll
+    // anchoring in mobile browsers. Move the DOM only on a real order change.
+    const orderedNodes = normalizedOrder.map(id => nodes.get(id)).filter(Boolean);
+    for (const node of orderedNodes) node.hidden = hiddenSet.has(node.dataset.dashboardWidget);
+    const currentNodes = [...grid.querySelectorAll("[data-dashboard-widget]")];
+    if (orderedNodes.some((node, index) => node !== currentNodes[index])) grid.append(...orderedNodes);
     window.rustProxyStreamDashboard?.syncVisibility?.([...hiddenSet]);
     window.rustProxyBackendDashboard?.syncVisibility?.([...hiddenSet]);
     window.rustProxyMasonry?.refresh?.();
