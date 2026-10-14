@@ -128,6 +128,7 @@ if [[ "$mode" == "test" ]]; then
         node tools/checks/dashboard_inline_layout_0323_ui_test.mjs
         node tools/checks/admin_themes_0323_ui_test.mjs
         node tools/checks/appearance_ux_0323_ui_test.mjs
+        node tools/checks/dashboard_appearance_ribbon_0326_ui_test.mjs
         node tools/checks/backend_protocol_0326_ui_test.mjs
         node tools/checks/overview_extra_metrics_0323_ui_test.mjs
         node tools/checks/rate_pause_0326_ui_test.mjs

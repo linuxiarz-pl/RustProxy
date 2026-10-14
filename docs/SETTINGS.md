@@ -37,6 +37,17 @@ Open **Settings → Certificate API** (`/settings?tab=certificate-api`) to manag
 
 The existing **Generate / rotate token** form still creates new Key IDs (and retains its previous ability to rotate a Key ID by supplying it). Use **Edit settings** to modify settings without rotating, and **Regenerate token** to rotate without changing any settings. See [API](API.md) and [access control](API_ACCESS.md).
 
+## Compact Overview card controls (0.32.6 development branch)
+
+**Settings → Appearance → Dashboard layout** now puts Dashboard density on a
+compact row and gives the Overview card controls the full width of the section.
+The card selector is a single horizontally scrollable strip by default, with
+left/right browsing buttons and accessible keyboard focus. **Show all cards**
+expands the same 62 visibility/reorder controls into a wrapped grid. Use the
+existing visual layout editor for drag-and-drop arrangement. Reordering and
+visibility still save through `/api/preferences` per account; this UI-only
+change does not alter server polling, proxy routing or backend metrics.
+
 ## Refresh preferences (0.31.0)
 
 **Settings -> Appearance -> Data refresh** saves an additional `refresh` object in the existing `admin_preferences` document for the signed-in account. It does not modify proxy configuration or create any migration. Older documents, including partially populated `refresh` objects, use defaults. Browser and server enforce exact allowed values:

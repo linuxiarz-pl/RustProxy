@@ -1,5 +1,37 @@
 # Verification report - RustProxy 0.32.6
 
+## 0.32.6 development follow-up — compact Appearance Dashboard layout
+
+- The previous right-half, wrapping Overview card list left most of the screen
+  empty and grew excessively tall with the 62-card registry. Moved Dashboard
+  density to a compact full-width row and made the selector a full-width,
+  single-line horizontal ribbon. Added previous/next browsing, a **Show all**
+  expanded grid, horizontal earlier/later order buttons and Polish/English
+  strings. Every existing toggle, order save, visual editor and account-scoped
+  `/api/preferences` path remains intact.
+- Chromium fixture with real CSS, real 62-card renderer and mocked preferences:
+  at 1500px, the default ribbon is 47px high and the Appearance dashboard
+  section about 274px high; at 393px, the ribbon is 47px, the section about
+  419px, and there is no page-level horizontal overflow. Programmatic browse,
+  visibility-toggle, retained scroll position and expand/collapse all passed.
+  `tools/checks/dashboard_appearance_ribbon_0326_browser.py` reproduces this
+  test. This is a simulated interface test, not a compiled Rust or iOS Safari test.
+- Source/Node checks additionally verify translations, all card IDs and the
+  unchanged preference persistence calls. Full Rust build and physical iOS
+  acceptance remain pending.
+
+
+## 0.32.6 development follow-up — logo right-edge spacing
+
+- Corrected the previous logo-spacing adjustment: the desired clearance is
+  between the final `p` glyph and the **right border of the logo frame**,
+  not between `/` and `p`. Removed extra slash margins and added a 2px
+  right-side flex-box inset without changing the frame size or color.
+- Browser regression checks the text glyph's bounding rectangle against the
+  frame at desktop and mobile widths; Chromium measures approximately 5px
+  clearance compared with approximately 2px before correction. This does not
+  require Rust compilation or imply a physical iOS Safari verification.
+
 ## 0.32.6 development follow-up — live diagnostic charts / mobile scroll
 
 - The existing server diagnostics collector samples OS and process metrics in

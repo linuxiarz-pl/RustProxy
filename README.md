@@ -9,7 +9,13 @@ streaming HTTP/TLS/WebSocket forwarding, raw TCP/UDP stream hosts, IP-bound vhos
 
 ## What changed in 0.32.6
 
-- **Rate-chart pause recovery (0.32.6 development branch):** share one
+- **Appearance Dashboard layout ** Overview cards now use a
+  full-width horizontal strip instead of a long list in the right half of
+  Settings. Navigate sideways with the arrow buttons, toggle card visibility
+  or reorder in place, or select **Show all cards** to expand to a full grid.
+  The existing visual editor and saved per-account preferences are unchanged.
+
+- **Rate-chart pause recovery:** share one
   counter continuity policy across Cache HIT/MISS/BYPASS, Transform, HTTP
   Overview/protocols, optional wide/small charts, backend and Stream/Vhost
   traffic charts. After tab hide/pagehide (including BFCache) or a delayed
@@ -18,7 +24,7 @@ streaming HTTP/TLS/WebSocket forwarding, raw TCP/UDP stream hosts, IP-bound vhos
   zero still appears as 0/s. Cache and Transform intervals and the separate
   System information interval remain configurable; no additional polling.
 
-- **Development fixes (same 0.32.6 version):** keep Network diagnostics
+- **Development fixes :** keep Network diagnostics
   chart DOM stable across live refreshes, preventing repeated row/SVG replacement
   during scrolling. Network-interface chart history advances at the Overview
   live-status cadence using the latest sampled rates; fetching system data still
@@ -147,7 +153,7 @@ streaming HTTP/TLS/WebSocket forwarding, raw TCP/UDP stream hosts, IP-bound vhos
 
 - **Overview readability at 90% UI scale:** compare the supplied 0.31.9 source with 0.32.0, remove the latter's forced desktop card heights and restore content-sized rows. The six-column desktop layout and visible chart legends remain intact. Increase compact Dashboard headings (10 → 11px), values (22 → 25px), secondary text (8.5 → 10px) and the Payload breakdown (9 → 10px).
 - **Consistent tile spacing:** Overview now uses `--ui-gap`, the same density-aware spacing variable as other Dashboard sections, instead of its own fixed 10/8/6px spacing in normal/compact/ultra Dashboard modes. UI scale (including 90%) affects all gaps equally.
-- **Appearance hints without horizontal scrolling:** Dashboard layout Stream card descriptions now use native, localized browser tooltips and accessible button descriptions instead of absolute-positioned custom bubbles. The settings grid fits narrower containers and obsolete tooltip CSS has been removed.
+- **Appearance hints without overflow-causing tooltips:** Dashboard layout Stream card descriptions now use native, localized browser tooltips and accessible button descriptions instead of absolute-positioned custom bubbles. The settings grid fits narrower containers and obsolete tooltip CSS has been removed.
 - Preserve Dashboard visibility/order preferences, density choices, responsive column breakpoints and opt-in Stream cards. No runtime, API, SQLite, proxy routing or language-pack changes. The Rust-independent `./dev.sh test` checks passed, then stopped with code 127 because Cargo is unavailable; **Cargo/build and authenticated-browser validation remain open** until executed on a supported runtime.
 
 ## Previously in 0.32.0
