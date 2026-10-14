@@ -28,7 +28,7 @@
             }
             if let Some(lease) = &active_lease {
                 lease.error_detail(
-                    upstream_error_class(&cause, connect_failure),
+                    upstream_health_error_class(&cause, connect_failure, &active_backend),
                     &detail,
                     final_attempt_elapsed,
                 );

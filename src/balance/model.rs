@@ -355,7 +355,14 @@ struct Health {
     active_unhealthy_reason: &'static str,
     passive_unhealthy_source: &'static str,
     passive_unhealthy_reason: &'static str,
+    passive_first_failure: Option<FailureObservation>,
+    active_first_failure: Option<FailureObservation>,
+    passive_probe_successes: u16,
+    passive_ejected_at: Option<Instant>,
+    passive_cooldown: Duration,
+    last_io_counted_at: Option<Instant>,
 }
+
 #[derive(Debug)]
 struct Traffic {
     at: Instant,

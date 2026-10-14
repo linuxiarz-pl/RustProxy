@@ -1,6 +1,6 @@
 # RustProxy roadmap
 
-## 0.32.6 - Mobile Overview and upstream protocol visibility (runtime acceptance pending)
+## 0.32.7 - Mobile Overview and upstream protocol visibility (runtime acceptance pending)
 
 - [x] Share counter-rate pause/resume handling between Cache, Transform,
   Overview, backend, Stream and Vhost plots. Retain historical points after
@@ -16,8 +16,9 @@
   and match their corner radius while preserving observed protocol colors.
 - [x] On phone-size Overview, remove the nested Network interface chart scroll
   region, while retaining chart SVG/text nodes on ordinary live updates.
-- [ ] Confirm scroll positions with a real iOS 27 phone while live updates are
-  enabled, including the Process / Network diagnostics boundary.
+
+
+## 0.32.6
 
 - [x] Reinstate two small Overview cards per row across phone-size widths.
 - [x] Apply global corner styles to additional vhost/entity panel surfaces.
@@ -28,8 +29,6 @@
   when no fresh observation exists instead of guessing Auto's ALPN outcome.
 - [x] Add simulated mobile Chromium and mocked status UI regressions plus a
   Rust unit regression for protocol-version observation.
-- [ ] Run Cargo checks/tests, real iPhone Safari scrolling and live upstream
-  TLS ALPN H1/H2 behavior before production approval.
 
 ## 0.32.5 - Dynamic DNS client ACLs (runtime acceptance pending)
 
@@ -37,8 +36,6 @@
 - [x] Add bounded A/AAAA periodic resolver, immutable cache, expiration and
   immediate refresh on published configuration changes.
 - [x] Add DNS/DDNS editor selector, PL/EN guidance and source/regression tests.
-- [ ] Compile and test Rust with Cargo; stage live DDNS rotation, DNS outage,
-  mixed IPv4/IPv6 answers, vhosts and trusted-forwarded-client-IP paths.
 
 ## 0.32.4 - Upstream Host/authority parity and Overview gutters (runtime acceptance pending)
 
@@ -48,8 +45,6 @@
 - [x] Update HTTPS-by-IP guidance; preserve opt-in diagnostic H1 preset.
 - [x] Make Overview small-to-large row gutter consistent across density modes.
 - [x] Add protocol/authority and UI/source contracts; preserve WebSocket isolation.
-- [ ] Run `cargo check --locked --all-targets`, `cargo test --locked` and live
-  tests with H1/H2 ALPN/H2C and Angie vhosts before production acceptance.
 
 ## 0.32.3 - Backward-compatible upstream modes and Overview Cards registry (runtime acceptance pending)
 

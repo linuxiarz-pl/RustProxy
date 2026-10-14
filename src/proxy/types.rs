@@ -138,6 +138,8 @@ fn upstream_error_class(
     }
 }
 
+include!("h2_graceful.rs");
+
 fn retry_safe_method(method: &Method) -> bool {
     method == Method::GET || method == Method::HEAD || method == Method::OPTIONS
 }
@@ -171,11 +173,12 @@ fn upstream_request_target(
     websocket_h1: bool,
     websocket_h2: bool,
 ) -> Option<Uri> {
-    let h2_capable = !websocket_h1 && match backend.protocol {
-        crate::config::UpstreamProtocol::Http1 => false,
-        crate::config::UpstreamProtocol::Auto => backend.origin.starts_with("https://"),
-        crate::config::UpstreamProtocol::Http2 | crate::config::UpstreamProtocol::H2 => true,
-    };
+    let h2_capable = !websocket_h1
+        && match backend.protocol {
+            crate::config::UpstreamProtocol::Http1 => false,
+            crate::config::UpstreamProtocol::Auto => backend.origin.starts_with("https://"),
+            crate::config::UpstreamProtocol::Http2 | crate::config::UpstreamProtocol::H2 => true,
+        };
     if !h2_capable {
         return Some(uri.clone());
     }

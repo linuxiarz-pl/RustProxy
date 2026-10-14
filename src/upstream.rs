@@ -32,7 +32,8 @@ pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
 mod client;
 pub use client::{
-    client, client_with_keepalive, client_with_timeout, ClientRotationStats, ProxyClient,
+    client, client_with_keepalive, client_with_timeout, is_graceful_h2_goaway, ClientRotationStats,
+    ProxyClient,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
