@@ -162,8 +162,11 @@ streaming HTTP/TLS/WebSocket forwarding, raw TCP/UDP stream hosts, IP-bound vhos
   Overview/protocols, optional wide/small charts, backend and Stream/Vhost
   traffic charts. After tab hide/pagehide (including BFCache) or a delayed
   refresh, keep plotted history, use the first reading as a new baseline,
-  and resume rate points on the next normal interval. A genuine measured
-  zero still appears as 0/s. Cache and Transform intervals and the separate
+  and resume rate points on the next normal interval. Full-width Overview,
+  WWW and Web Server charts keep their drawn lines continuous by not appending
+  the unavailable first rate sample; the current rate displays "-" until a
+  valid interval is measured. A genuine measured zero still appears as 0/s.
+  Cache and Transform intervals and the separate
   System information interval remain configurable; no additional polling.
 
 - **Development fixes :** keep Network diagnostics

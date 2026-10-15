@@ -5,6 +5,13 @@
 
 ## 0.33.3
 
+- Avoid one-point holes in full-width Overview counter-rate histories and
+  WWW rate charts after tab suspension, BFCache resume or overdue refresh.
+  Preserve already plotted history, skip unavailable rate samples and display
+  "-" until the next valid interval; genuine measured 0/s remains visible.
+  The Web Server service-rate sparkline no longer draws a false zero dip.
+  Add deterministic JavaScript and simulated Chromium regression coverage.
+
 - Make main sidebar navigation highlight depend on the Appearance **interface
   theme** rather than Chart style. Selected/hover backgrounds reuse theme nav
   tokens; active text and the selection marker use readable theme colors.

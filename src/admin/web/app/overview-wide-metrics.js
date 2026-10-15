@@ -90,11 +90,16 @@ window.rustProxyWideOverview = (() => {
                 : config.values(status).map(finite);
             const series = history.get(id) || config.names.map(() => []);
             if (record) {
-                values.forEach((value, i) => {
-                    series[i].push(value);
-                    if (series[i].length > limit()) series[i].shift();
-                });
-                history.set(id, series);
+                // Counter rates have no meaningful value on the first sample after a
+                // paused tab. Do not add null to the path: it would split a live line.
+                // Still show "-" above the chart until a fresh interval is sampled.
+                if (!config.counters || values.every(value => value !== null)) {
+                    values.forEach((value, i) => {
+                        series[i].push(value);
+                        if (series[i].length > limit()) series[i].shift();
+                    });
+                    history.set(id, series);
+                }
                 last.set(id, values);
             }
             const peak = Math.max(config.unit === "percent" ? 100 : 1,
