@@ -42,7 +42,6 @@
     "liveTransformed": "Transformowane",
     "requestsPerSecond": "Żądania na sekundę",
     "live": "NA ŻYWO",
-    "lastMinute": "Ostatnie próbki / reset po odświeżeniu",
     "coreState": "STAN RDZENIA",
     "configurationRevision": "Aktywna rewizja",
     "backends": "Backendy",
