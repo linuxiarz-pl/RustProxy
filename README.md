@@ -1,4 +1,20 @@
-# RustProxy 0.33.1
+# RustProxy 0.33.2
+
+## 0.33.2: unified progressbar appearance
+
+- Cache HOT/COLD object, RAM and disk occupancy bars now use the same selected
+  chart palette (`--chart-accent`) as Overview meters, instead of fixed green.
+  Changing Appearance → Chart style updates every bar immediately, including
+  native `<progress>` controls. The neutral track retains theme contrast.
+- Progressbar rounding follows Appearance → Corner rounding (default, square,
+  subtle, rounded and extra) across Cache, Overview, WWW and traffic ranking
+  bars. Both the track and its fill follow the same radius. No metrics, APIs,
+  polling behavior, dashboards or saved preferences are changed.
+- The **System Load → RAM used / total** meter uses the same custom track/fill
+  as other Overview cards (including the chart palette and corner radius),
+  instead of browser-specific native `<progress>` rendering. Its original
+  5px height and status-based used/total percentage are unchanged. Missing
+  total RAM does not produce an invented percentage.
 
 ## 0.33.1: factory Overview preset and live layout preview
 

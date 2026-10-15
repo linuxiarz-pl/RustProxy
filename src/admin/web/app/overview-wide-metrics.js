@@ -85,7 +85,7 @@ window.rustProxyWideOverview = (() => {
         for (const [id, config] of Object.entries(configurations)) {
             const node = tile(id);
             if (!node) { baselines.delete(id); continue; }
-
+            // Keep collecting while hidden so restoring a widget does not restart rates.
             const values = config.counters ? counterRates(id, config.counters(status), now, record)
                 : config.values(status).map(finite);
             const series = history.get(id) || config.names.map(() => []);

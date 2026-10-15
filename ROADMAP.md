@@ -1,5 +1,16 @@
 # RustProxy roadmap
 
+## 0.33.2 - Shared progressbar visual settings
+
+- [x] Apply Appearance corner rounding to native Cache progressbars and
+  custom Overview, WWW and traffic bars with matching track/fill shapes.
+- [x] Apply the chosen chart color palette to Cache progressbars and other
+  progress fills; retain theme-aware tracks, without new API/status work.
+- [x] Unify the System Load RAM meter with other Overview progressbars,
+  retaining the 5px height and accessible percentage updates.
+- [x] Verify live CSS changes with Chromium across corners, chart palettes,
+  light/dark themes and mobile/desktop viewport widths.
+
 ## 0.33.1 - Factory dashboard preset and inline live preview
 
 - [x] Ship the operator-supplied default ordering, hidden cards and compact density

@@ -1101,8 +1101,12 @@
                                 <polyline id="system-sparkline" points="0,95 300,95"></polyline>
                             </svg>
                             <div class="memory-line"><span data-i18n="systemMemory">System RAM</span><b
-                                    id="system-memory">-</b></div><progress aria-label="System RAM"
-                                data-i18n-aria="systemMemory" id="memory-meter" max="100" value="0"></progress>
+                                    id="system-memory">-</b></div>
+                            <div class="overview-meter system-memory-meter" id="memory-meter" role="progressbar"
+                                aria-label="System RAM" data-i18n-aria="systemMemory" aria-valuemin="0"
+                                aria-valuemax="100" aria-valuetext="-">
+                                <span class="overview-meter-fill" id="memory-meter-fill"></span>
+                            </div>
                             <div class="memory-line"><span data-i18n="systemSwap">System swap</span><b
                                     id="system-swap">-</b></div>
                             <div class="chart-footer"><span data-i18n="loadAverage">Load 1 / 5 / 15 min</span><span

@@ -22,7 +22,7 @@ Web Server cards remain hidden by default.
 ## Deploying an edited preset
 
 1. Edit `src/admin/web/dashboard-defaults.json` in the source tree.
-2. Validate the JSON and identifiers 
+2. Validate the JSON and identifiers
 3. Rebuild RustProxy (`./dev.sh check` / the normal release build) and deploy
    the newly built binary. The preset is **embedded**; editing the installed
    source JSON alone does not update a running binary.

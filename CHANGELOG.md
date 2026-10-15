@@ -3,6 +3,23 @@
 > Operator-facing release history. Historical engineering notes are kept in
 > [`docs/CHANGELOG_TECHNICAL_ARCHIVE.md`](docs/CHANGELOG_TECHNICAL_ARCHIVE.md).
 
+## 0.33.2
+
+- Synchronize Cache occupancy progressbar colors with the selected Appearance
+  chart palette, matching the existing Overview fill color. Native WebKit and
+  Firefox progressbar tracks and fills honor the theme automatically.
+- Synchronize track and fill corner rounding across Cache, Overview and WWW
+  with the Appearance corner setting (square, subtle, rounded and extra).
+  Also align Web Server ranking bars and traffic ranking bars.
+- No changes to telemetry, polling, persisted preferences or cache behavior.
+- Add a Chromium browser regression for corner styles, all chart palettes,
+  theme switching and visible native Cache progress fill colors.
+- Align the System Load RAM utilization bar with all other Overview meters:
+  replace the browser-rendered native `<progress>` element with the shared
+  chart-palette/corner-radius track and fill. Keep 5px height and status-based
+  percentage updates, including appropriate absent-data handling and ARIA
+  values; add a bundled-JavaScript browser regression for these states.
+
 ## 0.33.1
 
 - Fix intermittent inline Overview hide/show reversions: backend and Stream
