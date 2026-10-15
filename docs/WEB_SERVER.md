@@ -22,12 +22,14 @@ The Web Server implementation is split under `src/web_server/` by responsibility
 
 ## Live Web Service diagnostics (0.33.0)
 
-Each configured Web Service card now contains an **expandable Live metrics**
-section with completed requests, responses/s, HTTP 5xx count, mean elapsed time
-until response headers, PHP request permits in use/limit, static/PHP/other response
-counts, delivered response body bytes and a compact per-service rate history.
-The section reuses the existing authenticated live status stream and is closed
-by default. Unconfigured/non-PHP services do not claim PHP worker capacity.
+Each configured Web Service card contains an **always-visible Live metrics**
+section (since 0.33.4), styled like the Vhost live metrics: six responsive
+metric tiles and a full-width per-service response-rate history chart. It shows
+completed requests, responses/s, HTTP 5xx count, mean elapsed time until
+response headers, PHP request permits in use/limit and delivered response body
+bytes. Static/PHP/other counts appear below the chart. The section needs no
+expansion and reuses the existing authenticated live status stream.
+Unconfigured/non-PHP services do not claim PHP worker capacity.
 
 **Overview** provides 12 additional opt-in Web Server blocks under
 **Settings -> Appearance -> Dashboard layout -> Overview cards**. All 12 are

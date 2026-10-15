@@ -1,4 +1,16 @@
-# RustProxy 0.33.3
+# RustProxy 0.33.4
+
+## 0.33.4: unified Web Server live metrics
+
+- Web Services now display six always-visible live metric tiles using the same
+  responsive layout, borders, labels and typography as Vhost live metrics.
+- Each service's request-rate history uses the same full-width Vhost chart
+  container, responsive SVG rendering and chart palette. The live metrics no
+  longer need to be expanded, and values appear as soon as status is available.
+- Preserve the existing per-service counters, rate sampling, history limits,
+  authenticated status stream and PHP availability semantics. No configuration,
+  database or API changes are required.
+
 
 ## 0.33.3 sidebar appearance follow-up
 

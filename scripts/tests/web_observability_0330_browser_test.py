@@ -116,7 +116,7 @@ with sync_playwright() as p:
             envelope = {config:{web_services:[{id:'public-site', name:'Public site',document_root:'/srv/www/public'}],vhosts:[]}};
             window.rustProxyWebServer.render();
             const details = document.querySelector('.www-service-panel');
-            details.open = true;
+            if (!details || details.tagName !== 'SECTION') throw Error('Missing always-visible WWW metrics');
             window.__clock = 7000;
             window.rustProxyWebServer.renderLive(before, true);
             window.__clock = 10000;
