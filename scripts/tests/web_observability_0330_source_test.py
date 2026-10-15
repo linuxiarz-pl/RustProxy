@@ -10,7 +10,7 @@ read = lambda file: (ROOT / file).read_text()
 manifest = tomllib.loads(read('Cargo.toml'))
 lock = tomllib.loads(read('Cargo.lock'))
 version = manifest['package']['version']
-assert version == '0.33.0'
+assert tuple(map(int, version.split('.'))) >= (0, 33, 0)
 assert [p['version'] for p in lock['package'] if p['name'] == 'rust-proxy'] == [version]
 
 registry = json.loads(read('src/admin/web/dashboard-widgets.json'))
@@ -61,7 +61,7 @@ assert re.search(r'\["GET", "POST", "PUT", "DELETE", "other"\]', families)
 assert 'let wl = labels(&[("web_service", service.id.as_str())]);' in families
 
 j = json.loads(read('grafana/rustproxy-overview.json'))
-assert j['title'].startswith('RustProxy 0.33.0')
+assert j['title'].startswith('RustProxy 0.33.')
 ids = [p['id'] for p in j['panels']]
 assert len(ids) == len(set(ids))
 assert any(v.get('name') == 'web_service' and v.get('multi') and v.get('includeAll') for v in j['templating']['list'])

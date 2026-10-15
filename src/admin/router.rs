@@ -54,6 +54,9 @@ fn admin_app_javascript() -> &'static str {
     static ASSET: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         [
             "\"use strict\";",
+            "const ADMIN_DASHBOARD_DEFAULTS = Object.freeze(",
+            include_str!("web/dashboard-defaults.json"),
+            ");",
             // The samples controller is needed by top-level listeners in core.js.
             // Define it first; DOM initialization and translations happen later.
             include_str!("web/app/overview-samples.js"),

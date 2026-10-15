@@ -88,7 +88,7 @@ window.rustProxyWebOverview = (() => {
     }
     function smallPath(values) {
         const peak = Math.max(1, ...values.filter(v => v != null));
-        return values.map((value, i) => `${i * 300 / Math.max(1, values.length - 1)},${55 - (value || 0) / peak * 50}`).join(" ");
+        return values.filter(value => value !== null).map((value, i, present) => `${i * 300 / Math.max(1, present.length - 1)},${55 - value / peak * 50}`).join(" ");
     }
     function ring(id, amounts) {
         const total = amounts.reduce((n, value) => n + value, 0);
@@ -154,7 +154,7 @@ window.rustProxyWebOverview = (() => {
         meter("www_error_rate", r?.errorRate);
         show("www_error_rate-detail", t("webMetricErrorRateHelp"));
         show("www_php_requests-value", fmtRate(r?.phpRps));
-        if (record && !tile("www_php_requests")?.hidden) {
+        if (record) {
             const values = histories.get("www_php_requests") || [];
             values.push(r?.phpRps ?? null); window.rustProxyOverviewSamples.trim(values);
             histories.set("www_php_requests", values);
@@ -166,7 +166,7 @@ window.rustProxyWebOverview = (() => {
         };
         for (const [id, names] of Object.entries(seriesNames)) {
             const series = histories.get(id) || names.map(() => []);
-            if (record && !tile(id)?.hidden) {
+            if (record) {
                 names.forEach((_, i) => { series[i].push(set[id]?.[i] ?? null); window.rustProxyOverviewSamples.trim(series[i]); });
                 histories.set(id, series);
             }

@@ -3,6 +3,21 @@
 > Operator-facing release history. Historical engineering notes are kept in
 > [`docs/CHANGELOG_TECHNICAL_ARCHIVE.md`](docs/CHANGELOG_TECHNICAL_ARCHIVE.md).
 
+## 0.33.1
+
+- Fix intermittent inline Overview hide/show reversions: backend and Stream
+  telemetry renders now honor the unlocked layout draft until Save/Cancel.
+  Unrelated preference refreshes no longer overwrite the draft.
+- Add a single bundled `dashboard-defaults.json` defining the factory ordering,
+  visibility and compact density provided by the operator, with 600 initial
+  Overview history samples. Apply only to new accounts and explicit resets;
+  preserve saved user layouts and browser-stored sample preferences.
+- Add live UI regressions for draft add/hide, backend/Stream status updates,
+  cancel/save and default preservation.
+- Preserve counter baselines and chart history while Overview widgets are hidden, avoiding discontinuities when shown again.
+- Clarify the distinction between lifetime Cache HIT ratio and recent interval HIT ratio.
+- Document safe dashboard preference export in the browser Console without `copy()`.
+
 ## 0.33.0
 
 - Move the Overview history sample selector to the connection-status header row

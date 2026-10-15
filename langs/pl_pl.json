@@ -2557,7 +2557,7 @@
     "overviewExtraTlsErrorRateDescription": "Tempo wyliczone z przyrostu licznika błędów handshake TLS.",
     "overviewExtraRequestErrorRate": "Błędy żądań/s",
     "overviewExtraRequestErrorRateDescription": "Tempo wyliczone z przyrostu licznika błędów żądań.",
-    "overviewExtraCacheHitRate": "Udział trafień cache",
+    "overviewExtraCacheHitRate": "Udział trafień cache (ostatnie próbki)",
     "overviewExtraCacheHitRateDescription": "Udział HIT w nowych trafieniach i chybieniach; bez BYPASS.",
     "overviewExtraCacheMemory": "Wykorzystanie pamięci HOT cache",
     "overviewExtraCacheMemoryDescription": "Pamięć rezydentna cache względem limitu HOT RAM, gdy jest dostępny.",

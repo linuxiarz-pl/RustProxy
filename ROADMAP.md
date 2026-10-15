@@ -1,5 +1,14 @@
 # RustProxy roadmap
 
+## 0.33.1 - Factory dashboard preset and inline live preview
+
+- [x] Ship the operator-supplied default ordering, hidden cards and compact density
+  in one shared Rust/UI JSON preset; use 600 as the first-use history sample default.
+- [x] Keep all existing explicitly saved preferences and restore the factory preset
+  only for new accounts or an explicit dashboard reset.
+- [x] Honor unsaved inline hide/show changes while backend and Stream status refresh;
+  preserve the draft across unrelated preference updates.
+
 ## 0.33.0 - Web Server observability (implementation complete; live acceptance pending)
 
 - [x] Add one Overview 60/120/300/600 history selector on the connection-status header row, with temporary changes and explicit browser-persistent choice. Use the same source stream and leave the Cache and Transform selectors independent.

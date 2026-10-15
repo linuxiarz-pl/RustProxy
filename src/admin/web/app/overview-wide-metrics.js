@@ -84,7 +84,8 @@ window.rustProxyWideOverview = (() => {
         const now = performance.now();
         for (const [id, config] of Object.entries(configurations)) {
             const node = tile(id);
-            if (!node || node.hidden) { baselines.delete(id); continue; }
+            if (!node) { baselines.delete(id); continue; }
+
             const values = config.counters ? counterRates(id, config.counters(status), now, record)
                 : config.values(status).map(finite);
             const series = history.get(id) || config.names.map(() => []);
