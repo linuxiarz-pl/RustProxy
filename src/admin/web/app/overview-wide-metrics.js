@@ -6,7 +6,7 @@ window.rustProxyWideOverview = (() => {
                 [s.metrics?.http1_requests, s.metrics?.http2_requests, s.metrics?.http3_requests]
         },
         wide_cpu: {
-            unit: "percent", names: ["system", "process"], values: s =>
+            unit: "percent", names: ["system", "process"], max: 100, values: s =>
                 [(s.live_system || s.system)?.cpu_percent, (s.live_system || s.system)?.process_cpu_percent]
         },
         wide_memory: {
@@ -72,7 +72,8 @@ window.rustProxyWideOverview = (() => {
             const value = values[i];
             if (value === null) { drawing = false; continue; }
             const x = Math.round(600 * i / Math.max(1, count - 1));
-            const y = Math.round(137 - 120 * value / peak);
+            // Fixed-range charts stop at the upper bound; the legend keeps the real reading.
+            const y = Math.round(137 - 120 * Math.min(value, peak) / peak);
             result += `${drawing ? " L" : " M"}${x} ${y}`;
             drawing = true;
         }
@@ -98,7 +99,7 @@ window.rustProxyWideOverview = (() => {
                 }
                 last.set(id, values);
             }
-            const peak = Math.max(1, ...series.flat().filter(n => n !== null));
+            const peak = config.max ?? window.rustProxyChartScale.peak(`wide:${id}`, config.unit, series);
             config.names.forEach((key, i) => {
                 const value = values[i];
                 const field = $(`overview-wide-${id}-${key}-value`);
@@ -111,7 +112,7 @@ window.rustProxyWideOverview = (() => {
                 : format(values[0], config.unit);
         }
     }
-    function reset() { history.clear(); baselines.clear(); last.clear(); revision = null; }
+    function reset() { history.clear(); baselines.clear(); last.clear(); revision = null; window.rustProxyChartScale.reset("wide:"); }
     window.rustProxyOverviewSamples?.onChange?.(() => {
         for (const series of history.values()) for (const values of series) window.rustProxyOverviewSamples.trim(values);
         if (typeof latestStatus !== "undefined" && latestStatus && currentPanel === "overview") render(latestStatus, false);

@@ -42,7 +42,7 @@ const context = vm.createContext({
     $: id => ids.get(id) || null, fmt: (value, n = 0) => Number(value).toFixed(n),
     fmtBytes: value => `${value} B`, t: value => value,
 });
-for (const file of ['app/rate-sampling.js', 'app/overview-wide-metrics.js', 'app/web-overview.js'])
+for (const file of ['app/rate-sampling.js', 'app/chart-scales.js', 'app/overview-wide-metrics.js', 'app/web-overview.js'])
     vm.runInContext(code(file), context, { filename: file });
 
 const web = {

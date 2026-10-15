@@ -39,7 +39,7 @@ const context = vm.createContext({
     t: key => lang[key] || key,
     console,
 });
-for (const script of ['app/rate-sampling.js', 'app/overview-extra-metrics.js', 'app/overview-wide-metrics.js']) {
+for (const script of ['app/rate-sampling.js', 'app/chart-scales.js', 'app/overview-extra-metrics.js', 'app/overview-wide-metrics.js']) {
     vm.runInContext(code(script), context, { filename: script });
 }
 const extra = window.rustProxyExtraOverview, wide = window.rustProxyWideOverview;

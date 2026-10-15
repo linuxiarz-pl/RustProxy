@@ -1,13 +1,26 @@
 # RustProxy roadmap
 
-## 0.33.5 - Adaptive Overview CPU chart scale
+## 0.33.6 - Stable dashboard chart ranges and plot heights
 
-- [x] Autoscale only the System and process CPU timeline using its measured
-  history; retain actual percentage labels and both plotted series.
-- [x] Give the CPU plot the standard wide-chart height; leave other chart
-  scales, Overview cards and dashboard sizing behavior unchanged.
-- [x] Add simulated real-browser checks for plot geometry and low/high CPU
-  samples across viewport widths and Dashboard densities.
+- [x] Fix all 14 Overview/WWW full-width SVG heights to 125px and align their
+  grid lines with the actual drawing range.
+- [x] Apply zero-based, unit-specific scale floors to transform/compression,
+  rate, connection, latency, memory and WWW series; retain meaningful high
+  readings with stepped-up ceilings and no scale collapse on low samples.
+- [x] Keep CPU/other percentage sparklines on 0-100% without changing legends.
+- [x] Fix full Cache/Transform live charts at 180px and stabilize their rate
+  axes, including scope-change resets.
+- [x] Test Chromium layout/scaling across 320-1920px and run available UI,
+  schema and source tests. Rust runtime acceptance remains pending.
+
+## 0.33.5 - Fixed Overview CPU chart scale
+
+- [x] Set System and process CPU to an absolute 0–100% axis, independent of
+  history, while keeping real percentage labels and both plotted series.
+- [x] Fix the CPU plot height at 125px regardless of viewport width or
+  measured values; leave other chart scales and sizes unchanged.
+- [x] Check stable CPU chart geometry, percent mapping, clipping and labels
+  in a simulated browser across viewport widths and Dashboard densities.
 - [x] Replace the Overview Requests per second LIVE badge with its live maximum
   rate, remove the LIVE TRAFFIC eyebrow and the duplicate peak footer entry.
 - [x] Remove Connection Activity's LIVE badge, preserving its metrics.

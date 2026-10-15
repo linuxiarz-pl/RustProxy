@@ -93,6 +93,7 @@ assert.equal(again.window.rustProxyOverviewSamples.getLimit(), 300);
 // Wide Overview charts must respect the same limit and redraw immediately when
 // the limit shrinks, without recording an extra point or hitting the network.
 vm.runInContext(read('src/admin/web/app/rate-sampling.js'), context);
+vm.runInContext(read('src/admin/web/app/chart-scales.js'), context);
 vm.runInContext(read('src/admin/web/app/overview-wide-metrics.js'), context);
 select.value = '600'; select.fire('change');
 const status = {

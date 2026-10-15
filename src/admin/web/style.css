@@ -7177,7 +7177,7 @@ body[data-density=compact] .page-footer {
 .function-live-chart svg {
     display: block;
     width: 100%;
-    height: calc(clamp(180px, 22vw, 270px));
+    height: 180px;
     overflow: visible
 }
 
@@ -7270,9 +7270,6 @@ body[data-density=compact] .page-footer {
         white-space: normal
     }
 
-    .function-live-chart svg {
-        height: 190px
-    }
 
     .function-live-chart-footer {
         align-items: flex-start;
@@ -10889,7 +10886,7 @@ html[data-dashboard-density=ultra] #panel-overview .dashboard-overview-grid>.car
 #panel-overview .overview-wide-svg {
     display: block;
     width: 100%;
-    height: calc(clamp(125px, 13vw, 190px));
+    height: 125px;
     margin-block: 13px 9px;
 }
 

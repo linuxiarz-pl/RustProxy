@@ -3,15 +3,31 @@
 > Operator-facing release history. Historical engineering notes are kept in
 > [`docs/CHANGELOG_TECHNICAL_ARCHIVE.md`](docs/CHANGELOG_TECHNICAL_ARCHIVE.md).
 
+## 0.33.6
+
+- Normalize the height of all 14 large Overview/WWW plots to 125px, avoiding
+  width-dependent vertical stretching; fix quarter-grid alignment.
+- Keep CPU at 0-100% and correct compact percentage sparklines to the same
+  absolute bounds. Never hide actual CPU readings in labels.
+- Give transformation and compression activity, plus other unbounded rate,
+  count, latency and memory series, minimum zero-based ranges instead of
+  scaling near-zero readings to the plot ceiling. Extend only as necessary
+  using rounded ticks, and hold the ceiling until chart reset.
+- Fix the full Cache/Transform rate plots at 180px across screen sizes.
+  Preserve actual /s values, updates and history resets.
+- Add Chromium and helper-scale regressions for chart geometry and ranges.
+  No changes to status APIs, polling, database schema or account settings.
+
 ## 0.33.5
 
-- Autoscale the Overview **System and process CPU** time series using the
-  measured CPU history instead of the fixed 0–100% vertical range. Actual
-  CPU percentages in the summary and legend are unaffected.
-- Retain the same full, responsive plot height as other wide Overview charts.
-  No other charts or dashboard sizing, data sources or settings are changed.
-- Add simulated Chromium checks for adaptive plot geometry, legend visibility
-  and responsive chart heights at desktop and mobile viewport sizes.
+- Fix the Overview **System and process CPU** axis at 0–100% so low
+  readings no longer expand to fill the chart. Clip plotted values above
+  100% without changing the actual percentages shown in the legend.
+- Fix the CPU plot height at 125px across viewport widths and densities,
+  independently of CPU readings. Other charts, their dimensions, data
+  sources, dashboard layout and settings are unchanged.
+- Check fixed percent mapping, clipping, legend visibility and plot geometry
+  with simulated Chromium at desktop and mobile viewport sizes.
 - Overview heading cleanup: move the existing request-rate maximum (`max XX.X
   req/s`) from the chart footer to the upper-right Requests per second header;
   remove its LIVE TRAFFIC eyebrow and LIVE badge. Remove the LIVE badge from
