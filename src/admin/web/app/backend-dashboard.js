@@ -1,5 +1,3 @@
-// Optional HTTP origin diagnostics. Reuse status.backend_pools already present
-// in live SSE/polling; never issue one request per tile or per member.
 window.rustProxyBackendDashboard = (() => {
     const ids = ["backend_health", "backend_activity", "backend_errors", "backend_latency", "backend_traffic", "backend_protocols", "backend_requests", "backend_capacity", "backend_http5xx", "backend_timeouts", "backend_network", "backend_retries", "backend_queue", "backend_rotations"];
     const charts = new Set(["backend_activity", "backend_errors", "backend_latency", "backend_traffic", "backend_requests", "backend_capacity", "backend_http5xx", "backend_timeouts", "backend_network", "backend_retries", "backend_queue"]);
@@ -34,7 +32,7 @@ window.rustProxyBackendDashboard = (() => {
     }
     function push(name, value) {
         samples[name].push(Math.max(0, value));
-        if (samples[name].length > 30) samples[name].shift();
+        if (samples[name].length > window.rustProxyOverviewSamples.getLimit()) samples[name].shift();
     }
     function unavailable() {
         for (const id of ids) {
@@ -47,6 +45,7 @@ window.rustProxyBackendDashboard = (() => {
             $(id)?.setAttribute("points", "0,55 300,55");
         const bar = $("backend-mode-h1");
         if (bar) for (const item of bar.parentElement.children) item.style.flexGrow = "0";
+        window.rustProxyExtraOverview?.meter?.("backend-dashboard-capacity", null);
         reset();
     }
     // Counter deltas are matched to stable (pool, member) IDs, not aggregate
@@ -177,7 +176,7 @@ window.rustProxyBackendDashboard = (() => {
             set("backend-dashboard-capacity", capacityPercent === null ? "-" : `${fmt(capacityPercent, 1)}%`);
             set("backend-dashboard-capacity-detail", capacityPercent === null ? t("backendWidgetCapacityNone") :
                 `${t("backendWidgetCapacityLimits")}: ${limited.length} · ${capacityUsed}/${capacityLimit} · ${t("backendWidgetCapacityRejects")}: ${fmt(capacityRejects)}`);
-            paintSeries("capacity", "backend-dashboard-capacity-line", Math.max(100, ...samples.capacity));
+            window.rustProxyExtraOverview?.meter?.("backend-dashboard-capacity", capacityPercent);
         }
         if (visible("backend_errors")) {
             set("backend-dashboard-errors", fmt(totalErrors));
@@ -208,7 +207,7 @@ window.rustProxyBackendDashboard = (() => {
             if (!visible(`backend_${name}`)) continue;
             const total = members.reduce((n, { member }) => n + (counterName ? counter(member[counterName]) :
                 name === "network" ? ["connect_errors_total", "dns_errors_total", "tls_errors_total", "io_errors_total"].reduce((v, key) => v + counter(member[key]), 0) :
-                counter(member.queue_timeouts_total) + counter(member.capacity_rejections_total)), 0);
+                    counter(member.queue_timeouts_total) + counter(member.capacity_rejections_total)), 0);
             set(field, fmt(total));
             let detail = `${t("backendWidgetRateDetail")}: ${displayRate(additional[name])}`;
             if (name === "retries") detail += ` · ${t("backendWidgetRetriesSuccess")}: ${fmt(members.reduce((n, { member }) => n + counter(member.retry_successes_total), 0))}`;
@@ -218,5 +217,9 @@ window.rustProxyBackendDashboard = (() => {
             paintSeries(name, lineId, Math.max(1, ...samples[name]));
         }
     }
+    window.rustProxyOverviewSamples.onChange(() => {
+        for (const values of Object.values(samples)) window.rustProxyOverviewSamples.trim(values);
+        if (typeof latestStatus !== "undefined" && latestStatus && currentPanel === "overview") render(latestStatus, null, false);
+    });
     return { syncVisibility, render, reset };
 })();

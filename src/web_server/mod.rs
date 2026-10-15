@@ -8,7 +8,7 @@ mod config;
 mod fastcgi;
 mod filesystem;
 mod htaccess;
-mod metrics;
+pub(crate) mod metrics;
 mod request;
 mod response;
 mod routing;
@@ -16,7 +16,8 @@ mod security;
 mod serve;
 
 pub use config::{
-    CacheRule, CompiledService, Hardening, Php, PhpFpmProfile, Precompressed, RewriteRule, Service, SymlinkPolicy,
+    CacheRule, CompiledService, Hardening, Php, PhpFpmProfile, Precompressed, RewriteRule, Service,
+    SymlinkPolicy,
 };
 pub use htaccess::Config as HtaccessConfig;
 pub use request::RequestContext;

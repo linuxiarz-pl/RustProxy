@@ -95,7 +95,7 @@ window.rustProxyStreamDashboard = (() => {
         const tx = sample.deltas ? sample.deltas[1] / sample.seconds : 0;
         if (!pausedRate) {
             history.rx.push(rx); history.tx.push(tx);
-            if (history.rx.length > 60) { history.rx.shift(); history.tx.shift(); }
+            if (history.rx.length > window.rustProxyOverviewSamples.getLimit()) { history.rx.shift(); history.tx.shift(); }
         }
         set("stream-dashboard-traffic", pausedRate ? "-" : `${bytes(Math.round(rx))}/s`);
         trafficRates(pausedRate ? "-" : `${bytes(Math.round(rx))}/s`, pausedRate ? "-" : `${bytes(Math.round(tx))}/s`);
@@ -103,5 +103,10 @@ window.rustProxyStreamDashboard = (() => {
         $("stream-dashboard-tx")?.setAttribute("points", line(history.tx));
     }
     function reset() { clearTraffic(); wasVisible = false; }
+    window.rustProxyOverviewSamples.onChange(() => {
+        window.rustProxyOverviewSamples.trim(history.rx);
+        window.rustProxyOverviewSamples.trim(history.tx);
+        if (typeof latestStatus !== "undefined" && latestStatus && currentPanel === "overview") render(latestStatus, null, false);
+    });
     return { syncVisibility, render, reset };
 })();

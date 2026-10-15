@@ -11,8 +11,9 @@ pub(super) async fn php_response(
     context: RequestContext,
 ) -> Response {
     let start = Instant::now();
-    let response = php_response_inner(    service, php, method, headers, original_uri, script_path, path_info, query, body, context).await;
+    let mut response = php_response_inner(service, php, method, headers, original_uri, script_path, path_info, query, body, context).await;
     php.metrics.record(response.status(), start.elapsed().as_micros().min(u64::MAX as u128) as u64);
+    response.extensions_mut().insert(crate::web_server::metrics::ResponseKind::Php);
     response
 }
 
@@ -42,6 +43,7 @@ async fn php_response_inner(
     let permit = match php.permits.clone().try_acquire_owned() {
         Ok(permit) => permit,
         Err(_) => {
+            php.metrics.failure(0);
             let mut response = builtin_error_response(StatusCode::SERVICE_UNAVAILABLE, &method);
             response
                 .headers_mut()
@@ -52,10 +54,11 @@ async fn php_response_inner(
     let mut io = match tokio::time::timeout(php.connect_timeout, connect_fastcgi(&php.endpoint)).await {
         Ok(Ok(io)) => io,
         Ok(Err(error)) => {
+            php.metrics.failure(2);
             tracing::warn!(%error, service = %service.id, "PHP-FPM connection failed");
             return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
         }
-        Err(_) => return builtin_error_response(StatusCode::GATEWAY_TIMEOUT, &method),
+        Err(_) => { php.metrics.failure(1); return builtin_error_response(StatusCode::GATEWAY_TIMEOUT, &method); },
     };
     let params = match fastcgi_params(
         service,
@@ -71,6 +74,7 @@ async fn php_response_inner(
         Ok(params) => params,
         Err(error) => {
             tracing::warn!(%error, service = %service.id, "PHP-FPM parameter preparation failed");
+            php.metrics.failure(4);
             return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
         }
     };
@@ -109,10 +113,11 @@ async fn php_response_inner(
             return builtin_error_response(StatusCode::PAYLOAD_TOO_LARGE, &method);
         }
         Ok(Err(FastCgiRequestWriteError::Io(error))) => {
+            php.metrics.failure(4);
             tracing::warn!(%error, service = %service.id, "PHP-FPM request write failed");
             return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
         }
-        Err(_) => return builtin_error_response(StatusCode::GATEWAY_TIMEOUT, &method),
+        Err(_) => { php.metrics.failure(3); return builtin_error_response(StatusCode::GATEWAY_TIMEOUT, &method); },
     }
 
     let mut stdout = Vec::new();
@@ -122,10 +127,12 @@ async fn php_response_inner(
         let (record_type, content) = match record {
             Ok(value) => value,
             Err(error) if error.kind() == io::ErrorKind::TimedOut => {
+                php.metrics.failure(5);
                 return builtin_error_response(StatusCode::GATEWAY_TIMEOUT, &method)
             }
             Err(error) => {
                 tracing::warn!(%error, service = %service.id, "PHP-FPM response read failed");
+                php.metrics.failure(6);
                 return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
             }
         };
@@ -133,6 +140,7 @@ async fn php_response_inner(
             FCGI_STDOUT => {
                 stdout.extend_from_slice(&content);
                 if stdout.len() > php.max_response_header_bytes {
+                    php.metrics.failure(7);
                     return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
                 }
                 if let Some((position, separator_len)) = find_cgi_header_end(&stdout) {
@@ -142,6 +150,7 @@ async fn php_response_inner(
                         Ok((status, headers)) => break (status, headers, body),
                         Err(error) => {
                             tracing::warn!(%error, service = %service.id, "PHP-FPM CGI headers rejected");
+                            php.metrics.failure(7);
                             return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
                         }
                     }
@@ -152,6 +161,7 @@ async fn php_response_inner(
                 stderr.extend_from_slice(&content[..content.len().min(room)]);
             }
             FCGI_END_REQUEST => {
+                php.metrics.failure(7);
                 if !stderr.is_empty() {
                     tracing::warn!(stderr = %String::from_utf8_lossy(&stderr), service = %service.id, "PHP-FPM FastCGI stderr");
                 }
@@ -175,6 +185,7 @@ async fn php_response_inner(
         initial_body,
         send_body,
         php.stderr_log_bytes,
+        php.metrics.clone(),
         permit,
     ));
     let mut response = Response::new(if send_body {

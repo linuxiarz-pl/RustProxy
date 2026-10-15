@@ -113,8 +113,27 @@
             <div hidden="" id="workspace">
                 <section class="page-intro">
                     <div class="page-intro-copy">
-                        <div class="eyebrow"><i class="signal" id="signal"></i><span id="connection-label">CONNECTED TO
-                                LOCAL CORE</span></div>
+                        <div class="page-intro-meta-row">
+                            <div class="eyebrow"><i class="signal" id="signal"></i><span id="connection-label">CONNECTED
+                                    TO
+                                    LOCAL CORE</span></div>
+                            <div class="overview-samples-toolbar" id="overview-samples-toolbar" hidden role="group"
+                                aria-label="Overview chart samples" data-i18n-aria="overviewSamplesTitle">
+                                <label class="function-live-chart-samples" for="overview-live-samples"><span
+                                        data-i18n="liveChartSamples">Samples</span>
+                                    <select id="overview-live-samples" aria-describedby="overview-samples-state">
+                                        <option value="60">60</option>
+                                        <option value="120">120</option>
+                                        <option value="300">300</option>
+                                        <option value="600">600</option>
+                                    </select>
+                                </label>
+                                <button class="quiet" id="overview-samples-save" type="button"
+                                    data-i18n="overviewSamplesRemember">Remember choice</button>
+                                <small class="fine" id="overview-samples-state" role="status" aria-live="polite"
+                                    data-i18n="overviewSamplesSaved">Saved default</small>
+                            </div>
+                        </div>
                         <div class="page-intro-title-row">
                             <h1 id="page-title">Traffic, in focus.</h1>
                             <button class="quiet" data-i18n="refreshNow" id="overview-refresh" type="button"
@@ -159,9 +178,29 @@
                                 data-i18n="errors">Errors</span><strong id="metric-errors">0</strong><small
                                 data-i18n="errorDescription">5xx / body /
                                 cancelled</small></article>
-                        <article class="stat" data-dashboard-widget="cache"><span data-i18n="cacheHitRatio">Cache hit
-                                ratio</span><strong id="metric-cache-ratio">-</strong><small
-                                id="cache-summary">-</small></article>
+                        <article class="stat stat-donut" data-dashboard-widget="cache"><span
+                                data-i18n="cacheHitRatio">Cache hit
+                                ratio</span>
+                            <div class="overview-donut-row">
+                                <svg class="overview-donut-svg" id="cache-ratio-chart" role="img"
+                                    aria-label="Cache HIT and MISS distribution" viewBox="0 0 64 64">
+                                    <circle class="overview-donut-track" cx="32" cy="32" r="24"></circle>
+                                    <circle class="overview-donut-hit" id="cache-ratio-hit-arc" cx="32" cy="32" r="24"
+                                        pathLength="100" stroke-dasharray="0 100"></circle>
+                                    <circle class="overview-donut-miss" id="cache-ratio-miss-arc" cx="32" cy="32" r="24"
+                                        pathLength="100" stroke-dasharray="0 100"></circle>
+                                </svg>
+                                <div class="overview-donut-info">
+                                    <strong id="metric-cache-ratio">-</strong>
+                                    <small class="overview-donut-legend" id="cache-summary">
+                                        <span class="overview-donut-hit-key"><i></i>HIT <b
+                                                id="cache-ratio-hit-count">0</b></span>
+                                        <span class="overview-donut-miss-key"><i></i>MISS <b
+                                                id="cache-ratio-miss-count">0</b></span>
+                                    </small>
+                                </div>
+                            </div>
+                        </article>
                         <article class="stat" data-dashboard-widget="memory"><span data-i18n="processMemory">Process
                                 memory</span><strong id="metric-rss">-</strong><small id="process-summary">-</small>
                         </article>
@@ -315,14 +354,14 @@
                                     points="0,55 300,55"></polyline>
                             </svg><small id="backend-dashboard-requests-detail">-</small>
                         </article>
-                        <article class="stat stat-chart" data-dashboard-widget="backend_capacity" hidden>
+                        <article class="stat stat-meter" data-dashboard-widget="backend_capacity" hidden>
                             <span data-i18n="backendWidgetCapacity">Backend capacity</span><strong
                                 id="backend-dashboard-capacity">-</strong>
-                            <svg data-i18n-aria="backendWidgetCapacity" role="img" viewBox="0 0 300 60">
-                                <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
-                                <polyline class="diagnostic-line proto-h2-line" id="backend-dashboard-capacity-line"
-                                    points="0,55 300,55"></polyline>
-                            </svg><small id="backend-dashboard-capacity-detail">-</small>
+                            <div class="overview-meter" id="backend-dashboard-capacity-meter" role="progressbar"
+                                data-i18n-aria="backendWidgetCapacity" aria-valuemin="0" aria-valuemax="100"
+                                aria-valuetext="-">
+                                <span class="overview-meter-fill" id="backend-dashboard-capacity-meter-fill"></span>
+                            </div><small id="backend-dashboard-capacity-detail">-</small>
                         </article>
                         <article class="stat stat-chart" data-dashboard-widget="backend_http5xx" hidden>
                             <span data-i18n="backendWidgetHttp5xx">backendWidgetHttp5xx</span><strong
@@ -392,14 +431,15 @@
                                     points="0,55 300,55"></polyline>
                             </svg><small id="overview-extra-extra_process_rss-detail">-</small>
                         </article>
-                        <article class="stat stat-chart" data-dashboard-widget="extra_process_fds" hidden>
+                        <article class="stat stat-meter" data-dashboard-widget="extra_process_fds" hidden>
                             <span data-i18n="overviewExtraProcessFds">overviewExtraProcessFds</span><strong
                                 id="overview-extra-extra_process_fds">-</strong>
-                            <svg data-i18n-aria="overviewExtraProcessFds" role="img" viewBox="0 0 300 60">
-                                <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
-                                <polyline class="diagnostic-line" id="overview-extra-extra_process_fds-line"
-                                    points="0,55 300,55"></polyline>
-                            </svg><small id="overview-extra-extra_process_fds-detail">-</small>
+                            <div class="overview-meter" id="overview-extra-extra_process_fds-meter" role="progressbar"
+                                data-i18n-aria="overviewExtraProcessFds" aria-valuemin="0" aria-valuemax="100"
+                                aria-valuetext="-">
+                                <span class="overview-meter-fill"
+                                    id="overview-extra-extra_process_fds-meter-fill"></span>
+                            </div><small id="overview-extra-extra_process_fds-detail">-</small>
                         </article>
                         <article class="stat stat-chart" data-dashboard-widget="extra_open_connections" hidden>
                             <span data-i18n="overviewExtraOpenConnections">overviewExtraOpenConnections</span><strong
@@ -437,32 +477,69 @@
                                     points="0,55 300,55"></polyline>
                             </svg><small id="overview-extra-extra_request_error_rate-detail">-</small>
                         </article>
-                        <article class="stat stat-chart" data-dashboard-widget="extra_cache_hit_rate" hidden>
-                            <span data-i18n="overviewExtraCacheHitRate">overviewExtraCacheHitRate</span><strong
-                                id="overview-extra-extra_cache_hit_rate">-</strong>
-                            <svg data-i18n-aria="overviewExtraCacheHitRate" role="img" viewBox="0 0 300 60">
-                                <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
-                                <polyline class="diagnostic-line" id="overview-extra-extra_cache_hit_rate-line"
-                                    points="0,55 300,55"></polyline>
-                            </svg><small id="overview-extra-extra_cache_hit_rate-detail">-</small>
+                        <article class="stat stat-donut" data-dashboard-widget="extra_cache_hit_rate" hidden>
+                            <span data-i18n="overviewExtraCacheHitRate">Cache hits share (recent)</span>
+                            <div class="overview-donut-row">
+                                <svg class="overview-donut-svg" id="extra-cache-ratio-chart" role="img"
+                                    aria-label="Recent cache HIT and MISS distribution" viewBox="0 0 64 64">
+                                    <circle class="overview-donut-track" cx="32" cy="32" r="24"></circle>
+                                    <circle class="overview-donut-hit" id="extra-cache-ratio-hit-arc" cx="32" cy="32"
+                                        r="24" pathLength="100" stroke-dasharray="0 100"></circle>
+                                    <circle class="overview-donut-miss" id="extra-cache-ratio-miss-arc" cx="32" cy="32"
+                                        r="24" pathLength="100" stroke-dasharray="0 100"></circle>
+                                </svg>
+                                <div class="overview-donut-info">
+                                    <strong id="overview-extra-extra_cache_hit_rate">-</strong>
+                                    <small class="overview-donut-legend"
+                                        id="overview-extra-extra_cache_hit_rate-detail">
+                                        <span class="overview-donut-hit-key"><i></i>HIT <b
+                                                id="extra-cache-ratio-hit-count">0</b></span>
+                                        <span class="overview-donut-miss-key"><i></i>MISS <b
+                                                id="extra-cache-ratio-miss-count">0</b></span>
+                                    </small>
+                                </div>
+                            </div>
                         </article>
-                        <article class="stat stat-chart" data-dashboard-widget="extra_cache_memory" hidden>
+                        <article class="stat stat-meter" data-dashboard-widget="extra_cache_memory">
                             <span data-i18n="overviewExtraCacheMemory">overviewExtraCacheMemory</span><strong
                                 id="overview-extra-extra_cache_memory">-</strong>
-                            <svg data-i18n-aria="overviewExtraCacheMemory" role="img" viewBox="0 0 300 60">
-                                <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
-                                <polyline class="diagnostic-line" id="overview-extra-extra_cache_memory-line"
-                                    points="0,55 300,55"></polyline>
-                            </svg><small id="overview-extra-extra_cache_memory-detail">-</small>
+                            <div class="overview-meter" id="overview-extra-extra_cache_memory-meter" role="progressbar"
+                                data-i18n-aria="overviewExtraCacheMemory" aria-valuemin="0" aria-valuemax="100"
+                                aria-valuetext="-">
+                                <span class="overview-meter-fill"
+                                    id="overview-extra-extra_cache_memory-meter-fill"></span>
+                            </div><small id="overview-extra-extra_cache_memory-detail">-</small>
                         </article>
-                        <article class="stat stat-chart" data-dashboard-widget="extra_h2_share" hidden>
+                        <article class="stat stat-meter" data-dashboard-widget="extra_cold_queue_memory">
+                            <span data-i18n="overviewExtraColdQueueMemory">COLD queue RAM utilization</span>
+                            <strong id="overview-extra-extra_cold_queue_memory">-</strong>
+                            <div class="overview-meter" id="overview-extra-extra_cold_queue_memory-meter"
+                                role="progressbar" data-i18n-aria="overviewExtraColdQueueMemory" aria-valuemin="0"
+                                aria-valuemax="100" aria-valuetext="-">
+                                <span class="overview-meter-fill"
+                                    id="overview-extra-extra_cold_queue_memory-meter-fill"></span>
+                            </div>
+                            <small id="overview-extra-extra_cold_queue_memory-detail">-</small>
+                        </article>
+                        <article class="stat stat-meter" data-dashboard-widget="extra_cold_storage">
+                            <span data-i18n="overviewExtraColdStorage">COLD disk utilization</span>
+                            <strong id="overview-extra-extra_cold_storage">-</strong>
+                            <div class="overview-meter" id="overview-extra-extra_cold_storage-meter" role="progressbar"
+                                data-i18n-aria="overviewExtraColdStorage" aria-valuemin="0" aria-valuemax="100"
+                                aria-valuetext="-">
+                                <span class="overview-meter-fill"
+                                    id="overview-extra-extra_cold_storage-meter-fill"></span>
+                            </div>
+                            <small id="overview-extra-extra_cold_storage-detail">-</small>
+                        </article>
+                        <article class="stat stat-meter" data-dashboard-widget="extra_h2_share" hidden>
                             <span data-i18n="overviewExtraH2Share">overviewExtraH2Share</span><strong
                                 id="overview-extra-extra_h2_share">-</strong>
-                            <svg data-i18n-aria="overviewExtraH2Share" role="img" viewBox="0 0 300 60">
-                                <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
-                                <polyline class="diagnostic-line" id="overview-extra-extra_h2_share-line"
-                                    points="0,55 300,55"></polyline>
-                            </svg><small id="overview-extra-extra_h2_share-detail">-</small>
+                            <div class="overview-meter" id="overview-extra-extra_h2_share-meter" role="progressbar"
+                                data-i18n-aria="overviewExtraH2Share" aria-valuemin="0" aria-valuemax="100"
+                                aria-valuetext="-">
+                                <span class="overview-meter-fill" id="overview-extra-extra_h2_share-meter-fill"></span>
+                            </div><small id="overview-extra-extra_h2_share-detail">-</small>
                         </article>
                         <article class="stat stat-chart" data-dashboard-widget="extra_response_latency" hidden>
                             <span data-i18n="overviewExtraResponseLatency">overviewExtraResponseLatency</span><strong
@@ -502,24 +579,24 @@
                             </svg><small id="overview-extra-extra_active_exchanges-detail"
                                 data-i18n="overviewExtraRecentSamples">-</small>
                         </article>
-                        <article class="stat stat-chart" data-dashboard-widget="extra_h1_share" hidden>
+                        <article class="stat stat-meter" data-dashboard-widget="extra_h1_share" hidden>
                             <span data-i18n="overviewExtraH1Share">HTTP/1.1 share</span><strong
                                 id="overview-extra-extra_h1_share">-</strong>
-                            <svg viewBox="0 0 300 60" role="img" aria-label="HTTP/1.1 share">
-                                <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
-                                <polyline class="diagnostic-line" id="overview-extra-extra_h1_share-line"
-                                    points="0,55 300,55"></polyline>
-                            </svg><small id="overview-extra-extra_h1_share-detail"
+                            <div class="overview-meter" id="overview-extra-extra_h1_share-meter" role="progressbar"
+                                data-i18n-aria="overviewExtraH1Share" aria-valuemin="0" aria-valuemax="100"
+                                aria-valuetext="-">
+                                <span class="overview-meter-fill" id="overview-extra-extra_h1_share-meter-fill"></span>
+                            </div><small id="overview-extra-extra_h1_share-detail"
                                 data-i18n="overviewExtraRecentSamples">-</small>
                         </article>
-                        <article class="stat stat-chart" data-dashboard-widget="extra_h3_share" hidden>
+                        <article class="stat stat-meter" data-dashboard-widget="extra_h3_share" hidden>
                             <span data-i18n="overviewExtraH3Share">HTTP/3 share</span><strong
                                 id="overview-extra-extra_h3_share">-</strong>
-                            <svg viewBox="0 0 300 60" role="img" aria-label="HTTP/3 share">
-                                <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
-                                <polyline class="diagnostic-line" id="overview-extra-extra_h3_share-line"
-                                    points="0,55 300,55"></polyline>
-                            </svg><small id="overview-extra-extra_h3_share-detail"
+                            <div class="overview-meter" id="overview-extra-extra_h3_share-meter" role="progressbar"
+                                data-i18n-aria="overviewExtraH3Share" aria-valuemin="0" aria-valuemax="100"
+                                aria-valuetext="-">
+                                <span class="overview-meter-fill" id="overview-extra-extra_h3_share-meter-fill"></span>
+                            </div><small id="overview-extra-extra_h3_share-detail"
                                 data-i18n="overviewExtraRecentSamples">-</small>
                         </article>
                         <article class="stat stat-chart" data-dashboard-widget="extra_cache_miss_rate" hidden>
@@ -699,6 +776,286 @@
                                         data-i18n="overviewWideProbe">Probes</span><b
                                         id="overview-wide-wide_latency-probe-value">-</b></span>
                             </div>
+                        </article>
+                        <article class="card overview-wide-chart" data-dashboard-widget="wide_transform_activity">
+                            <div class="card-heading">
+                                <h2 data-i18n="overviewWideTransformActivity">Transformation activity</h2>
+                                <span class="overview-wide-summary"
+                                    id="overview-wide-wide_transform_activity-summary">-</span>
+                            </div>
+                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                                data-i18n-aria="overviewWideTransformActivity" aria-label="Transformation activity">
+                                <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
+                                <path class="overview-wide-series overview-wide-series-0"
+                                    id="overview-wide-wide_transform_activity-applied-line" d=""></path>
+                                <path class="overview-wide-series overview-wide-series-1"
+                                    id="overview-wide-wide_transform_activity-cache_hits-line" d=""></path>
+                                <path class="overview-wide-series overview-wide-series-2"
+                                    id="overview-wide-wide_transform_activity-skipped-line" d=""></path>
+                                <path class="overview-wide-series overview-wide-series-3"
+                                    id="overview-wide-wide_transform_activity-errors-line" d=""></path>
+                            </svg>
+                            <div class="overview-wide-legend">
+                                <span><i class="overview-wide-key-0"></i><span
+                                        data-i18n="overviewTransformApplied">Applied</span><b
+                                        id="overview-wide-wide_transform_activity-applied-value">-</b></span>
+                                <span><i class="overview-wide-key-1"></i><span
+                                        data-i18n="overviewTransformCacheHits">Cache HIT</span><b
+                                        id="overview-wide-wide_transform_activity-cache_hits-value">-</b></span>
+                                <span><i class="overview-wide-key-2"></i><span
+                                        data-i18n="overviewTransformSkipped">Skipped</span><b
+                                        id="overview-wide-wide_transform_activity-skipped-value">-</b></span>
+                                <span><i class="overview-wide-key-3"></i><span
+                                        data-i18n="overviewTransformErrors">Errors</span><b
+                                        id="overview-wide-wide_transform_activity-errors-value">-</b></span>
+                            </div>
+                        </article>
+                        <article class="card overview-wide-chart" data-dashboard-widget="wide_compression_activity">
+                            <div class="card-heading">
+                                <h2 data-i18n="overviewWideCompressionActivity">Compression activity</h2>
+                                <span class="overview-wide-summary"
+                                    id="overview-wide-wide_compression_activity-summary">-</span>
+                            </div>
+                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                                data-i18n-aria="overviewWideCompressionActivity" aria-label="Compression activity">
+                                <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
+                                <path class="overview-wide-series overview-wide-series-0"
+                                    id="overview-wide-wide_compression_activity-gzip-line" d=""></path>
+                                <path class="overview-wide-series overview-wide-series-1"
+                                    id="overview-wide-wide_compression_activity-br-line" d=""></path>
+                                <path class="overview-wide-series overview-wide-series-2"
+                                    id="overview-wide-wide_compression_activity-zstd-line" d=""></path>
+                                <path class="overview-wide-series overview-wide-series-3"
+                                    id="overview-wide-wide_compression_activity-deflate-line" d=""></path>
+                            </svg>
+                            <div class="overview-wide-legend">
+                                <span><i class="overview-wide-key-0"></i><span>gzip</span><b
+                                        id="overview-wide-wide_compression_activity-gzip-value">-</b></span>
+                                <span><i class="overview-wide-key-1"></i><span>Brotli</span><b
+                                        id="overview-wide-wide_compression_activity-br-value">-</b></span>
+                                <span><i class="overview-wide-key-2"></i><span>Zstd</span><b
+                                        id="overview-wide-wide_compression_activity-zstd-value">-</b></span>
+                                <span><i class="overview-wide-key-3"></i><span>deflate</span><b
+                                        id="overview-wide-wide_compression_activity-deflate-value">-</b></span>
+                            </div>
+                        </article>
+                        <article class="stat stat-donut" data-dashboard-widget="www_status" hidden>
+                            <span data-i18n="webMetricStatus">webMetricStatus</span>
+                            <div class="overview-donut-row">
+                                <svg class="overview-donut-svg" id="www_status-chart" role="img" viewBox="0 0 64 64"
+                                    aria-label="WWW status" data-i18n-aria="webMetricStatus">
+                                    <circle class="overview-donut-track" cx="32" cy="32" r="24"></circle>
+                                    <circle class="www-ring-arc www-ring-0" id="www_status-arc-0" cx="32" cy="32" r="24"
+                                        pathLength="100" stroke-dasharray="0 100" />
+                                    <circle class="www-ring-arc www-ring-1" id="www_status-arc-1" cx="32" cy="32" r="24"
+                                        pathLength="100" stroke-dasharray="0 100" />
+                                    <circle class="www-ring-arc www-ring-2" id="www_status-arc-2" cx="32" cy="32" r="24"
+                                        pathLength="100" stroke-dasharray="0 100" />
+                                    <circle class="www-ring-arc www-ring-3" id="www_status-arc-3" cx="32" cy="32" r="24"
+                                        pathLength="100" stroke-dasharray="0 100" />
+                                </svg>
+                                <div class="overview-donut-info"><strong id="www_status-value">-</strong><small
+                                        class="overview-donut-legend www-ring-legend"><span><i class="www-dot-0"></i>2xx
+                                            <b id="www_status-count-0">0</b></span>
+                                        <span><i class="www-dot-1"></i>3xx <b id="www_status-count-1">0</b></span>
+                                        <span><i class="www-dot-2"></i>4xx <b id="www_status-count-2">0</b></span>
+                                        <span><i class="www-dot-3"></i>5xx <b
+                                                id="www_status-count-3">0</b></span></small></div>
+                            </div>
+                        </article>
+                        <article class="stat stat-donut" data-dashboard-widget="www_kind" hidden>
+                            <span data-i18n="webMetricKind">webMetricKind</span>
+                            <div class="overview-donut-row">
+                                <svg class="overview-donut-svg" id="www_kind-chart" role="img" viewBox="0 0 64 64"
+                                    aria-label="Static / PHP" data-i18n-aria="webMetricKind">
+                                    <circle class="overview-donut-track" cx="32" cy="32" r="24"></circle>
+                                    <circle class="www-ring-arc www-ring-0" id="www_kind-arc-0" cx="32" cy="32" r="24"
+                                        pathLength="100" stroke-dasharray="0 100" />
+                                    <circle class="www-ring-arc www-ring-1" id="www_kind-arc-1" cx="32" cy="32" r="24"
+                                        pathLength="100" stroke-dasharray="0 100" />
+                                    <circle class="www-ring-arc www-ring-2" id="www_kind-arc-2" cx="32" cy="32" r="24"
+                                        pathLength="100" stroke-dasharray="0 100" />
+                                </svg>
+                                <div class="overview-donut-info"><strong id="www_kind-value">-</strong><small
+                                        class="overview-donut-legend www-ring-legend"><span><i
+                                                class="www-dot-0"></i>Static <b id="www_kind-count-0">0</b></span>
+                                        <span><i class="www-dot-1"></i>PHP <b id="www_kind-count-1">0</b></span>
+                                        <span><i class="www-dot-2"></i>Other <b
+                                                id="www_kind-count-2">0</b></span></small></div>
+                            </div>
+                        </article>
+                        <article class="stat stat-meter" data-dashboard-widget="www_capacity" hidden>
+                            <span data-i18n="webMetricCapacity">webMetricCapacity</span><strong
+                                id="www_capacity-value">-</strong>
+                            <div class="overview-meter" id="www_capacity-meter" role="progressbar" aria-valuemin="0"
+                                aria-valuemax="100" aria-valuetext="-">
+                                <span class="overview-meter-fill" id="www_capacity-meter-fill"></span>
+                            </div><small id="www_capacity-detail">-</small>
+                        </article>
+                        <article class="stat stat-meter" data-dashboard-widget="www_error_rate" hidden>
+                            <span data-i18n="webMetricErrorRate">webMetricErrorRate</span><strong
+                                id="www_error_rate-value">-</strong>
+                            <div class="overview-meter" id="www_error_rate-meter" role="progressbar" aria-valuemin="0"
+                                aria-valuemax="100" aria-valuetext="-">
+                                <span class="overview-meter-fill" id="www_error_rate-meter-fill"></span>
+                            </div><small id="www_error_rate-detail">-</small>
+                        </article>
+                        <article class="stat" data-dashboard-widget="www_methods" hidden>
+                            <span data-i18n="webMetricMethods">HTTP Methods</span><strong
+                                id="www_methods-value">-</strong>
+                            <div class="www-segmented" id="www_methods-bar" role="img" aria-label="HTTP method share"
+                                data-i18n-aria="webMetricMethods"><span class="www-segment-0"
+                                    id="www_methods-segment-0"></span><span class="www-segment-1"
+                                    id="www_methods-segment-1"></span><span class="www-segment-2"
+                                    id="www_methods-segment-2"></span><span class="www-segment-3"
+                                    id="www_methods-segment-3"></span><span class="www-segment-4"
+                                    id="www_methods-segment-4"></span></div>
+                            <small class="www-method-legend" id="www_methods-detail">-</small>
+                        </article>
+                        <article class="stat stat-chart" data-dashboard-widget="www_php_requests" hidden>
+                            <span data-i18n="webMetricPhpRequests">PHP requests/s</span><strong
+                                id="www_php_requests-value">-</strong>
+                            <svg role="img" viewBox="0 0 300 60" aria-label="PHP requests per second"
+                                data-i18n-aria="webMetricPhpRequests">
+                                <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+                                <polyline class="diagnostic-line proto-h2-line" id="www_php_requests-line"
+                                    points="0,55 300,55"></polyline>
+                            </svg>
+                            <small data-i18n="webMetricPerSecond">Requests per second</small>
+                        </article>
+                        <article class="card overview-wide-chart" data-dashboard-widget="www_requests" hidden>
+                            <div class="card-heading">
+                                <h2 data-i18n="webMetricRequests">webMetricRequests</h2><span
+                                    class="overview-wide-summary" id="www_requests-value">-</span>
+                            </div>
+                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                                aria-label="Web Server request rate" data-i18n-aria="webMetricRequests">
+                                <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
+                                <path class="overview-wide-series overview-wide-series-0" id="www_requests-all-line"
+                                    d=""></path>
+                                <path class="overview-wide-series overview-wide-series-1" id="www_requests-php-line"
+                                    d=""></path>
+                            </svg>
+                            <div class="overview-wide-legend"><span><i class="overview-wide-key-0"></i><span
+                                        data-i18n="webMetricSeriesAll">all</span><b
+                                        id="www_requests-all-value">-</b></span>
+                                <span><i class="overview-wide-key-1"></i><span
+                                        data-i18n="webMetricSeriesPhp">php</span><b
+                                        id="www_requests-php-value">-</b></span>
+                            </div>
+                        </article>
+                        <article class="card overview-wide-chart" data-dashboard-widget="www_latency" hidden>
+                            <div class="card-heading">
+                                <h2 data-i18n="webMetricLatency">webMetricLatency</h2><span
+                                    class="overview-wide-summary" id="www_latency-value">-</span>
+                            </div>
+                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                                aria-label="Web Server header latency" data-i18n-aria="webMetricLatency">
+                                <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
+                                <path class="overview-wide-series overview-wide-series-0" id="www_latency-web-line"
+                                    d=""></path>
+                                <path class="overview-wide-series overview-wide-series-1" id="www_latency-php-line"
+                                    d=""></path>
+                            </svg>
+                            <div class="overview-wide-legend"><span><i class="overview-wide-key-0"></i><span
+                                        data-i18n="webMetricSeriesWeb">web</span><b
+                                        id="www_latency-web-value">-</b></span>
+                                <span><i class="overview-wide-key-1"></i><span
+                                        data-i18n="webMetricSeriesPhp">php</span><b
+                                        id="www_latency-php-value">-</b></span>
+                            </div>
+                        </article>
+                        <article class="card overview-wide-chart" data-dashboard-widget="www_failures" hidden>
+                            <div class="card-heading">
+                                <h2 data-i18n="webMetricFailures">webMetricFailures</h2><span
+                                    class="overview-wide-summary" id="www_failures-value">-</span>
+                            </div>
+                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                                aria-label="PHP FastCGI failures" data-i18n-aria="webMetricFailures">
+                                <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
+                                <path class="overview-wide-series overview-wide-series-0" id="www_failures-timeout-line"
+                                    d=""></path>
+                                <path class="overview-wide-series overview-wide-series-1"
+                                    id="www_failures-connection-line" d=""></path>
+                                <path class="overview-wide-series overview-wide-series-2"
+                                    id="www_failures-protocol-line" d=""></path>
+                                <path class="overview-wide-series overview-wide-series-3"
+                                    id="www_failures-capacity-line" d=""></path>
+                            </svg>
+                            <div class="overview-wide-legend"><span><i class="overview-wide-key-0"></i><span
+                                        data-i18n="webMetricSeriesTimeout">timeout</span><b
+                                        id="www_failures-timeout-value">-</b></span>
+                                <span><i class="overview-wide-key-1"></i><span
+                                        data-i18n="webMetricSeriesConnection">connection</span><b
+                                        id="www_failures-connection-value">-</b></span>
+                                <span><i class="overview-wide-key-2"></i><span
+                                        data-i18n="webMetricSeriesProtocol">protocol</span><b
+                                        id="www_failures-protocol-value">-</b></span>
+                                <span><i class="overview-wide-key-3"></i><span
+                                        data-i18n="webMetricSeriesCapacity">capacity</span><b
+                                        id="www_failures-capacity-value">-</b></span>
+                            </div>
+                        </article>
+                        <article class="card overview-wide-chart" data-dashboard-widget="www_traffic" hidden>
+                            <div class="card-heading">
+                                <h2 data-i18n="webMetricTraffic">webMetricTraffic</h2><span
+                                    class="overview-wide-summary" id="www_traffic-value">-</span>
+                            </div>
+                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                                aria-label="Web Server body byte rate" data-i18n-aria="webMetricTraffic">
+                                <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
+                                <path class="overview-wide-series overview-wide-series-0" id="www_traffic-nonphp-line"
+                                    d=""></path>
+                                <path class="overview-wide-series overview-wide-series-1" id="www_traffic-php-line"
+                                    d=""></path>
+                            </svg>
+                            <div class="overview-wide-legend"><span><i class="overview-wide-key-0"></i><span
+                                        data-i18n="webMetricSeriesNonphp">nonphp</span><b
+                                        id="www_traffic-nonphp-value">-</b></span>
+                                <span><i class="overview-wide-key-1"></i><span
+                                        data-i18n="webMetricSeriesPhp">php</span><b
+                                        id="www_traffic-php-value">-</b></span>
+                            </div>
+                        </article>
+                        <article class="card overview-wide-chart" data-dashboard-widget="www_status_trend" hidden>
+                            <div class="card-heading">
+                                <h2 data-i18n="webMetricStatusTrend">webMetricStatusTrend</h2><span
+                                    class="overview-wide-summary" id="www_status_trend-value">-</span>
+                            </div>
+                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                                aria-label="Web Server HTTP statuses" data-i18n-aria="webMetricStatusTrend">
+                                <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
+                                <path class="overview-wide-series overview-wide-series-0" id="www_status_trend-2xx-line"
+                                    d=""></path>
+                                <path class="overview-wide-series overview-wide-series-1" id="www_status_trend-3xx-line"
+                                    d=""></path>
+                                <path class="overview-wide-series overview-wide-series-2" id="www_status_trend-4xx-line"
+                                    d=""></path>
+                                <path class="overview-wide-series overview-wide-series-3" id="www_status_trend-5xx-line"
+                                    d=""></path>
+                            </svg>
+                            <div class="overview-wide-legend"><span><i class="overview-wide-key-0"></i><span
+                                        data-i18n="webMetricSeriesTwoxx">2xx</span><b
+                                        id="www_status_trend-2xx-value">-</b></span>
+                                <span><i class="overview-wide-key-1"></i><span
+                                        data-i18n="webMetricSeriesThreexx">3xx</span><b
+                                        id="www_status_trend-3xx-value">-</b></span>
+                                <span><i class="overview-wide-key-2"></i><span
+                                        data-i18n="webMetricSeriesFourxx">4xx</span><b
+                                        id="www_status_trend-4xx-value">-</b></span>
+                                <span><i class="overview-wide-key-3"></i><span
+                                        data-i18n="webMetricSeriesFivexx">5xx</span><b
+                                        id="www_status_trend-5xx-value">-</b></span>
+                            </div>
+                        </article>
+                        <article class="card overview-wide-chart" data-dashboard-widget="www_top_services" hidden>
+                            <div class="card-heading">
+                                <h2 data-i18n="webMetricTopServices">Top Web Services</h2>
+                                <span class="overview-wide-summary" id="www_top_services-value">-</span>
+                            </div>
+                            <div id="www_top_services-bars" class="www-top-bars"></div>
+                            <small class="fine" data-i18n="webMetricTopServicesHelp">Requests per second by Web
+                                Service.</small>
                         </article>
                         <article class="card activity-card" data-dashboard-widget="traffic_chart">
                             <div class="card-heading">

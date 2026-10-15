@@ -142,6 +142,28 @@ fn old_widget_preferences_preserve_order_opt_in_and_survive_unknown_ids() {
         .dashboard_hidden_widgets
         .contains(&"extra_process_cpu".into()));
     assert!(prefs.dashboard_widgets.contains(&"backend_table".into()));
+    // 0.33.0 WWW cards stay opt-in when upgrading an old saved custom layout.
+    for id in [
+        "www_status",
+        "www_kind",
+        "www_capacity",
+        "www_methods",
+        "www_error_rate",
+        "www_php_requests",
+        "www_requests",
+        "www_latency",
+        "www_failures",
+        "www_traffic",
+        "www_top_services",
+        "www_status_trend",
+    ] {
+        assert!(prefs.dashboard_widgets.contains(&id.into()), "missing {id}");
+        assert!(
+            prefs.dashboard_hidden_widgets.contains(&id.into()),
+            "visible on upgrade: {id}"
+        );
+    }
+
     assert!(!prefs
         .dashboard_hidden_widgets
         .contains(&"backend_table".into()));

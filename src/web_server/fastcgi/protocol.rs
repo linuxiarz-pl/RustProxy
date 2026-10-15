@@ -338,6 +338,7 @@ async fn drain_fastcgi_body(
     initial: Vec<u8>,
     send_body: bool,
     stderr_log_bytes: usize,
+    metrics: std::sync::Arc<crate::web_server::metrics::PhpMetrics>,
     _permit: OwnedSemaphorePermit,
 ) {
     if send_body && !initial.is_empty() && tx.send(Ok(Bytes::from(initial))).await.is_err() {
@@ -361,6 +362,7 @@ async fn drain_fastcgi_body(
             Ok((FCGI_END_REQUEST, _)) => break,
             Ok(_) => {}
             Err(error) => {
+                metrics.failure(8);
                 if send_body {
                     let _ = tx.send(Err(error)).await;
                 }

@@ -425,7 +425,29 @@
     "data_source": "status_metrics",
     "no_data": "neutral_dash",
     "category": "performance",
-    "default_hidden": true,
+    "default_hidden": false,
+    "display_type": "value_chart"
+  },
+  {
+    "id": "extra_cold_queue_memory",
+    "label_key": "overviewExtraColdQueueMemory",
+    "description_key": "overviewExtraColdQueueMemoryDescription",
+    "element_selector": "[data-dashboard-widget=\"extra_cold_queue_memory\"]",
+    "data_source": "cache_status",
+    "no_data": "neutral_dash",
+    "category": "performance",
+    "default_hidden": false,
+    "display_type": "value_chart"
+  },
+  {
+    "id": "extra_cold_storage",
+    "label_key": "overviewExtraColdStorage",
+    "description_key": "overviewExtraColdStorageDescription",
+    "element_selector": "[data-dashboard-widget=\"extra_cold_storage\"]",
+    "data_source": "cache_status",
+    "no_data": "neutral_dash",
+    "category": "performance",
+    "default_hidden": false,
     "display_type": "value_chart"
   },
   {
@@ -605,6 +627,28 @@
     "display_type": "chart"
   },
   {
+    "id": "wide_transform_activity",
+    "label_key": "overviewWideTransformActivity",
+    "description_key": "overviewWideTransformActivityDescription",
+    "element_selector": "[data-dashboard-widget=\"wide_transform_activity\"]",
+    "data_source": "status_metrics",
+    "no_data": "neutral_dash",
+    "category": "panels",
+    "default_hidden": false,
+    "display_type": "chart"
+  },
+  {
+    "id": "wide_compression_activity",
+    "label_key": "overviewWideCompressionActivity",
+    "description_key": "overviewWideCompressionActivityDescription",
+    "element_selector": "[data-dashboard-widget=\"wide_compression_activity\"]",
+    "data_source": "status_metrics",
+    "no_data": "neutral_dash",
+    "category": "panels",
+    "default_hidden": false,
+    "display_type": "chart"
+  },
+  {
     "id": "traffic_chart",
     "label_key": "requestsPerSecond",
     "description_key": "overviewPanelTrafficDescription",
@@ -680,5 +724,137 @@
     "category": "panels",
     "default_hidden": false,
     "display_type": "table"
+  },
+  {
+    "id": "www_status",
+    "label_key": "webMetricStatus",
+    "description_key": "webMetricStatusHelp",
+    "element_selector": "[data-dashboard-widget=\"www_status\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "value"
+  },
+  {
+    "id": "www_kind",
+    "label_key": "webMetricKind",
+    "description_key": "webMetricKindHelp",
+    "element_selector": "[data-dashboard-widget=\"www_kind\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "value"
+  },
+  {
+    "id": "www_capacity",
+    "label_key": "webMetricCapacity",
+    "description_key": "webMetricCapacityHelp",
+    "element_selector": "[data-dashboard-widget=\"www_capacity\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "value"
+  },
+  {
+    "id": "www_methods",
+    "label_key": "webMetricMethods",
+    "description_key": "webMetricMethodsHelp",
+    "element_selector": "[data-dashboard-widget=\"www_methods\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "value"
+  },
+  {
+    "id": "www_error_rate",
+    "label_key": "webMetricErrorRate",
+    "description_key": "webMetricErrorRateHelp",
+    "element_selector": "[data-dashboard-widget=\"www_error_rate\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "value"
+  },
+  {
+    "id": "www_php_requests",
+    "label_key": "webMetricPhpRequests",
+    "description_key": "webMetricPhpRequestsHelp",
+    "element_selector": "[data-dashboard-widget=\"www_php_requests\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "value_chart"
+  },
+  {
+    "id": "www_requests",
+    "label_key": "webMetricRequests",
+    "description_key": "webMetricRequestsHelp",
+    "element_selector": "[data-dashboard-widget=\"www_requests\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "chart"
+  },
+  {
+    "id": "www_latency",
+    "label_key": "webMetricLatency",
+    "description_key": "webMetricLatencyHelp",
+    "element_selector": "[data-dashboard-widget=\"www_latency\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "chart"
+  },
+  {
+    "id": "www_failures",
+    "label_key": "webMetricFailures",
+    "description_key": "webMetricFailuresHelp",
+    "element_selector": "[data-dashboard-widget=\"www_failures\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "chart"
+  },
+  {
+    "id": "www_traffic",
+    "label_key": "webMetricTraffic",
+    "description_key": "webMetricTrafficHelp",
+    "element_selector": "[data-dashboard-widget=\"www_traffic\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "chart"
+  },
+  {
+    "id": "www_top_services",
+    "label_key": "webMetricTopServices",
+    "description_key": "webMetricTopServicesHelp",
+    "element_selector": "[data-dashboard-widget=\"www_top_services\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "chart"
+  },
+  {
+    "id": "www_status_trend",
+    "label_key": "webMetricStatusTrend",
+    "description_key": "webMetricStatusTrendHelp",
+    "element_selector": "[data-dashboard-widget=\"www_status_trend\"]",
+    "data_source": "web_server_status",
+    "no_data": "neutral_dash",
+    "category": "web_server",
+    "default_hidden": true,
+    "display_type": "chart"
   }
 ]

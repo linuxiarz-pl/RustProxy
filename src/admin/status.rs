@@ -211,6 +211,7 @@ fn status_payload(state: &App) -> Value {
         .map(|h| h.routes.iter().filter(|r| r.enabled).count())
         .sum::<usize>());
     payload["metrics"] = json!(state.metrics.view());
+    payload["web_server_metrics"] = web_server_metrics_payload(&snapshot);
     payload["transform_metrics"] = json!(state.transform_metrics.total());
     payload["logs_dropped"] = json!(state.logs.dropped.load(Ordering::Relaxed));
     payload["software_update"] = json!(state.software_update.snapshot());

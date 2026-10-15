@@ -6,6 +6,22 @@ pub(super) async fn file_response(
     headers: &HeaderMap,
     content_encoding: Option<&'static str>,
 ) -> Response {
+    let mut response =
+        file_response_inner(service, opened, path, method, headers, content_encoding).await;
+    response
+        .extensions_mut()
+        .insert(crate::web_server::metrics::ResponseKind::Static);
+    response
+}
+
+async fn file_response_inner(
+    service: &CompiledService,
+    opened: Opened,
+    path: &Path,
+    method: &Method,
+    headers: &HeaderMap,
+    content_encoding: Option<&'static str>,
+) -> Response {
     let length = opened.metadata.len();
     let (etag, modified) = metadata_validators(&opened.metadata);
     let mime = content_type(service, path);
@@ -65,9 +81,15 @@ pub(super) async fn file_response(
     };
 
     let multipart = ranges.as_ref().is_some_and(|ranges| ranges.len() > 1);
-    let single_range = ranges.as_ref().and_then(|ranges| (ranges.len() == 1).then_some(ranges[0]));
+    let single_range = ranges
+        .as_ref()
+        .and_then(|ranges| (ranges.len() == 1).then_some(ranges[0]));
     let (status, start, body_length) = match single_range {
-        Some(range) => (StatusCode::PARTIAL_CONTENT, range.start, range.end - range.start + 1),
+        Some(range) => (
+            StatusCode::PARTIAL_CONTENT,
+            range.start,
+            range.end - range.start + 1,
+        ),
         None if multipart => (StatusCode::PARTIAL_CONTENT, 0, 0),
         None => (StatusCode::OK, 0, length),
     };
@@ -131,7 +153,10 @@ pub(super) async fn file_response(
     let mut file = tokio::fs::File::from_std(opened.file);
     if let Some(boundary) = boundary {
         let ranges = ranges.expect("multipart ranges");
-        let mime_text = mime.to_str().unwrap_or("application/octet-stream").to_owned();
+        let mime_text = mime
+            .to_str()
+            .unwrap_or("application/octet-stream")
+            .to_owned();
         let (mut writer, reader) = tokio::io::duplex(64 * 1024);
         tokio::spawn(async move {
             use tokio::io::AsyncWriteExt;
@@ -141,7 +166,10 @@ pub(super) async fn file_response(
                     range.start, range.end
                 );
                 if writer.write_all(header.as_bytes()).await.is_err()
-                    || file.seek(std::io::SeekFrom::Start(range.start)).await.is_err()
+                    || file
+                        .seek(std::io::SeekFrom::Start(range.start))
+                        .await
+                        .is_err()
                 {
                     return;
                 }
@@ -152,7 +180,9 @@ pub(super) async fn file_response(
                     return;
                 }
             }
-            let _ = writer.write_all(format!("--{boundary}--\r\n").as_bytes()).await;
+            let _ = writer
+                .write_all(format!("--{boundary}--\r\n").as_bytes())
+                .await;
         });
         *response.body_mut() = Body::from_stream(ReaderStream::new(reader));
         return response;

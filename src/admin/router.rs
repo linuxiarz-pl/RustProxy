@@ -53,6 +53,10 @@ use std::{
 fn admin_app_javascript() -> &'static str {
     static ASSET: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         [
+            "\"use strict\";",
+            // The samples controller is needed by top-level listeners in core.js.
+            // Define it first; DOM initialization and translations happen later.
+            include_str!("web/app/overview-samples.js"),
             include_str!("web/app/core.js"),
             include_str!("web/app/session-resume.js"),
             include_str!("web/app/refresh.js"),
@@ -67,6 +71,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/app/backend-dashboard.js"),
             include_str!("web/app/overview-extra-metrics.js"),
             include_str!("web/app/overview-wide-metrics.js"),
+            include_str!("web/app/web-overview.js"),
             include_str!("web/app/overview-masonry.js"),
             include_str!("web/app/config-history.js"),
             include_str!("web/app/runtime.js"),

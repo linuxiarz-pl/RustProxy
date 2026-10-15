@@ -1,8 +1,8 @@
-use super::*;
 use super::fastcgi::{
     fastcgi_body_stream, fastcgi_params, parse_cgi_headers, read_fcgi_record, write_fcgi_record,
     FCGI_END_REQUEST, FCGI_PARAMS, FCGI_STDIN, FCGI_STDOUT,
 };
+use super::*;
 use axum::{body::Body, response::Response};
 use bytes::Bytes;
 use futures_util::StreamExt;
@@ -84,12 +84,21 @@ async fn get_head_index_and_directory_redirect_work() {
     let response = serve_request(&service, &request(Method::GET, "/"), "/").await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()[CONTENT_TYPE], "text/html; charset=utf-8");
-    assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), "root");
+    assert_eq!(
+        response.into_body().collect().await.unwrap().to_bytes(),
+        "root"
+    );
 
     let response = serve_request(&service, &request(Method::HEAD, "/"), "/").await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()[CONTENT_LENGTH], "4");
-    assert!(response.into_body().collect().await.unwrap().to_bytes().is_empty());
+    assert!(response
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .is_empty());
 
     let response = serve_request(&service, &request(Method::GET, "/dir?x=1"), "/dir").await;
     assert_eq!(response.status(), StatusCode::MOVED_PERMANENTLY);
@@ -102,22 +111,42 @@ async fn missing_files_and_disabled_directory_listing_return_normal_errors() {
     std::fs::create_dir(tmp.path().join("empty")).unwrap();
     let service = service(tmp.path(), false);
 
-    let missing = serve_request(&service, &request(Method::GET, "/missing.txt"), "/missing.txt").await;
+    let missing = serve_request(
+        &service,
+        &request(Method::GET, "/missing.txt"),
+        "/missing.txt",
+    )
+    .await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 
     let directory = serve_request(&service, &request(Method::GET, "/empty/"), "/empty/").await;
     assert_eq!(directory.status(), StatusCode::FORBIDDEN);
-    assert_eq!(directory.headers()[CONTENT_TYPE], "text/html; charset=utf-8");
+    assert_eq!(
+        directory.headers()[CONTENT_TYPE],
+        "text/html; charset=utf-8"
+    );
     let directory_body = directory.into_body().collect().await.unwrap().to_bytes();
     let directory_body = std::str::from_utf8(&directory_body).unwrap();
     assert!(directory_body.contains("403"));
     assert!(!directory_body.contains("directory listing is disabled"));
 
-    let directory_head = serve_request(&service, &request(Method::HEAD, "/empty/"), "/empty/").await;
+    let directory_head =
+        serve_request(&service, &request(Method::HEAD, "/empty/"), "/empty/").await;
     assert_eq!(directory_head.status(), StatusCode::FORBIDDEN);
-    assert!(directory_head.into_body().collect().await.unwrap().to_bytes().is_empty());
+    assert!(directory_head
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .is_empty());
 
-    let method = serve_request(&service, &request(Method::POST, "/missing.txt"), "/missing.txt").await;
+    let method = serve_request(
+        &service,
+        &request(Method::POST, "/missing.txt"),
+        "/missing.txt",
+    )
+    .await;
     assert_eq!(method.status(), StatusCode::METHOD_NOT_ALLOWED);
     assert_eq!(method.headers()[ALLOW], "GET, HEAD");
 }
@@ -153,32 +182,54 @@ async fn validators_and_single_ranges_work() {
     let mut conditional = request(Method::GET, "/file.txt");
     conditional.headers_mut().insert(IF_NONE_MATCH, etag);
     assert_eq!(
-        serve_request(&service, &conditional, "/file.txt").await.status(),
+        serve_request(&service, &conditional, "/file.txt")
+            .await
+            .status(),
         StatusCode::NOT_MODIFIED
     );
 
     let mut ranged = request(Method::GET, "/file.txt");
-    ranged.headers_mut().insert(RANGE, "bytes=2-5".parse().unwrap());
+    ranged
+        .headers_mut()
+        .insert(RANGE, "bytes=2-5".parse().unwrap());
     let response = serve_request(&service, &ranged, "/file.txt").await;
     assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
     assert_eq!(response.headers()[CONTENT_RANGE], "bytes 2-5/10");
     assert_eq!(response.headers()[CONTENT_LENGTH], "4");
-    assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), "2345");
+    assert_eq!(
+        response.into_body().collect().await.unwrap().to_bytes(),
+        "2345"
+    );
 
     let mut invalid = request(Method::GET, "/file.txt");
-    invalid.headers_mut().insert(RANGE, "bytes=99-100".parse().unwrap());
+    invalid
+        .headers_mut()
+        .insert(RANGE, "bytes=99-100".parse().unwrap());
     let response = serve_request(&service, &invalid, "/file.txt").await;
     assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
     assert_eq!(response.headers()[CONTENT_RANGE], "bytes */10");
 
     let mut if_range_match = request(Method::GET, "/file.txt");
-    if_range_match.headers_mut().insert(RANGE, "bytes=0-1".parse().unwrap());
-    if_range_match.headers_mut().insert(IF_RANGE, first.headers()[ETAG].clone());
-    assert_eq!(serve_request(&service, &if_range_match, "/file.txt").await.status(), StatusCode::PARTIAL_CONTENT);
+    if_range_match
+        .headers_mut()
+        .insert(RANGE, "bytes=0-1".parse().unwrap());
+    if_range_match
+        .headers_mut()
+        .insert(IF_RANGE, first.headers()[ETAG].clone());
+    assert_eq!(
+        serve_request(&service, &if_range_match, "/file.txt")
+            .await
+            .status(),
+        StatusCode::PARTIAL_CONTENT
+    );
 
     let mut if_range_miss = request(Method::GET, "/file.txt");
-    if_range_miss.headers_mut().insert(RANGE, "bytes=0-1".parse().unwrap());
-    if_range_miss.headers_mut().insert(IF_RANGE, "\"different\"".parse().unwrap());
+    if_range_miss
+        .headers_mut()
+        .insert(RANGE, "bytes=0-1".parse().unwrap());
+    if_range_miss
+        .headers_mut()
+        .insert(IF_RANGE, "\"different\"".parse().unwrap());
     let response = serve_request(&service, &if_range_miss, "/file.txt").await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()[CONTENT_LENGTH], "10");
@@ -195,7 +246,10 @@ async fn multipart_byte_ranges_stream_each_requested_part() {
         .insert(RANGE, "bytes=0-1,6-8".parse().unwrap());
     let response = serve_request(&service, &ranged, "/file.txt").await;
     assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
-    let content_type = response.headers()[CONTENT_TYPE].to_str().unwrap().to_owned();
+    let content_type = response.headers()[CONTENT_TYPE]
+        .to_str()
+        .unwrap()
+        .to_owned();
     assert!(content_type.starts_with("multipart/byteranges; boundary="));
     assert!(!response.headers().contains_key(CONTENT_RANGE));
     let body = response.into_body().collect().await.unwrap().to_bytes();
@@ -211,7 +265,10 @@ async fn too_many_byte_ranges_are_rejected() {
     let tmp = TempDir::new().unwrap();
     std::fs::write(tmp.path().join("file.txt"), b"0123456789").unwrap();
     let service = service(tmp.path(), false);
-    let ranges = std::iter::repeat("0-0").take(17).collect::<Vec<_>>().join(",");
+    let ranges = std::iter::repeat("0-0")
+        .take(17)
+        .collect::<Vec<_>>()
+        .join(",");
     let mut ranged = request(Method::GET, "/file.txt");
     ranged
         .headers_mut()
@@ -363,33 +420,18 @@ async fn try_files_rewrites_cache_rules_headers_and_downloads_work() {
     configured.validate().unwrap();
     let service = configured.compile().unwrap();
 
-    let spa = serve_request(
-        &service,
-        &request(Method::GET, "/missing?x=1"),
-        "/missing",
-    )
-    .await;
+    let spa = serve_request(&service, &request(Method::GET, "/missing?x=1"), "/missing").await;
     assert_eq!(spa.status(), StatusCode::OK);
     assert_eq!(spa.headers()[CACHE_CONTROL], "no-cache");
     assert_eq!(spa.headers()["x-static-service"], "yes");
     assert_eq!(spa.into_body().collect().await.unwrap().to_bytes(), "SPA");
 
-    let internal = serve_request(
-        &service,
-        &request(Method::GET, "/internal"),
-        "/internal",
-    )
-    .await;
+    let internal = serve_request(&service, &request(Method::GET, "/internal"), "/internal").await;
     assert_eq!(internal.status(), StatusCode::OK);
     assert_eq!(internal.headers()[CONTENT_TYPE], "text/css; charset=utf-8");
     assert_eq!(internal.headers()[CACHE_CONTROL], "public, max-age=3600");
 
-    let redirect = serve_request(
-        &service,
-        &request(Method::GET, "/old/path"),
-        "/old/path",
-    )
-    .await;
+    let redirect = serve_request(&service, &request(Method::GET, "/old/path"), "/old/path").await;
     assert_eq!(redirect.status(), StatusCode::MOVED_PERMANENTLY);
     assert_eq!(redirect.headers()[LOCATION], "/new/path");
 
@@ -430,9 +472,15 @@ async fn precompressed_sidecars_keep_mime_validators_and_range_semantics() {
         .insert(http::header::ACCEPT_ENCODING, "br".parse().unwrap());
     let response = serve_request(&service, &accepted, "/app.js").await;
     assert_eq!(response.headers()[CONTENT_ENCODING], "br");
-    assert_eq!(response.headers()[CONTENT_TYPE], "text/javascript; charset=utf-8");
+    assert_eq!(
+        response.headers()[CONTENT_TYPE],
+        "text/javascript; charset=utf-8"
+    );
     assert_eq!(response.headers()[VARY], "Accept-Encoding");
-    assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), "BROTLI");
+    assert_eq!(
+        response.into_body().collect().await.unwrap().to_bytes(),
+        "BROTLI"
+    );
 
     let mut ranged = request(Method::GET, "/app.js");
     ranged
@@ -444,11 +492,17 @@ async fn precompressed_sidecars_keep_mime_validators_and_range_semantics() {
     let response = serve_request(&service, &ranged, "/app.js").await;
     assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
     assert_eq!(response.headers()[CONTENT_RANGE], "bytes 0-2/6");
-    assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), "BRO");
+    assert_eq!(
+        response.into_body().collect().await.unwrap().to_bytes(),
+        "BRO"
+    );
 
     let plain = serve_request(&service, &request(Method::GET, "/app.js"), "/app.js").await;
     assert!(!plain.headers().contains_key(CONTENT_ENCODING));
-    assert_eq!(plain.into_body().collect().await.unwrap().to_bytes(), "ORIGINAL");
+    assert_eq!(
+        plain.into_body().collect().await.unwrap().to_bytes(),
+        "ORIGINAL"
+    );
 }
 
 async fn fastcgi_fixture(response_body: &'static [u8]) -> std::net::SocketAddr {
@@ -465,9 +519,15 @@ async fn fastcgi_fixture(response_body: &'static [u8]) -> std::net::SocketAddr {
         }
         let mut stdout = b"Status: 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nX-PHP-FPM: fixture\r\n\r\n".to_vec();
         stdout.extend_from_slice(response_body);
-        write_fcgi_record(&mut stream, FCGI_STDOUT, &stdout).await.unwrap();
-        write_fcgi_record(&mut stream, FCGI_STDOUT, &[]).await.unwrap();
-        write_fcgi_record(&mut stream, FCGI_END_REQUEST, &[0u8; 8]).await.unwrap();
+        write_fcgi_record(&mut stream, FCGI_STDOUT, &stdout)
+            .await
+            .unwrap();
+        write_fcgi_record(&mut stream, FCGI_STDOUT, &[])
+            .await
+            .unwrap();
+        write_fcgi_record(&mut stream, FCGI_END_REQUEST, &[0u8; 8])
+            .await
+            .unwrap();
         stream.flush().await.unwrap();
     });
     address
@@ -479,7 +539,10 @@ async fn fastcgi_stream_can_be_polled_repeatedly_after_eof() {
     tx.send(Ok(Bytes::from_static(b"data"))).await.unwrap();
     drop(tx);
     let mut body = Box::pin(fastcgi_body_stream(rx));
-    assert_eq!(body.next().await.unwrap().unwrap(), Bytes::from_static(b"data"));
+    assert_eq!(
+        body.next().await.unwrap().unwrap(),
+        Bytes::from_static(b"data")
+    );
     assert!(body.next().await.is_none());
     // Without `fuse` this panics inside futures-util::stream::unfold.
     assert!(body.next().await.is_none());
@@ -618,7 +681,8 @@ async fn php_request_body_limit_returns_413_before_fastcgi_connect() {
     configured.validate().unwrap();
     let service = configured.compile().unwrap();
     let mut req = request(Method::POST, "/index.php");
-    req.headers_mut().insert(CONTENT_LENGTH, HeaderValue::from_static("10"));
+    req.headers_mut()
+        .insert(CONTENT_LENGTH, HeaderValue::from_static("10"));
     let response = serve_body_request(&service, &req, "/index.php", Body::from("0123456789")).await;
     assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
 }
@@ -646,13 +710,11 @@ async fn php_fpm_failure_returns_gateway_error_instead_of_php_source() {
     };
     configured.validate().unwrap();
     let service = configured.compile().unwrap();
-    let response = serve_request(
-        &service,
-        &request(Method::GET, "/index.php"),
-        "/index.php",
-    )
-    .await;
-    assert!(matches!(response.status(), StatusCode::BAD_GATEWAY | StatusCode::GATEWAY_TIMEOUT));
+    let response = serve_request(&service, &request(Method::GET, "/index.php"), "/index.php").await;
+    assert!(matches!(
+        response.status(),
+        StatusCode::BAD_GATEWAY | StatusCode::GATEWAY_TIMEOUT
+    ));
     let body = response.into_body().collect().await.unwrap().to_bytes();
     assert!(!String::from_utf8_lossy(&body).contains("SECRET-PHP-SOURCE"));
 }
@@ -665,8 +727,16 @@ async fn inside_root_symlink_policy_allows_only_targets_beneath_root() {
     let outside = TempDir::new().unwrap();
     std::fs::write(tmp.path().join("inside.txt"), b"inside").unwrap();
     std::fs::write(outside.path().join("outside.txt"), b"outside").unwrap();
-    symlink(tmp.path().join("inside.txt"), tmp.path().join("inside-link.txt")).unwrap();
-    symlink(outside.path().join("outside.txt"), tmp.path().join("outside-link.txt")).unwrap();
+    symlink(
+        tmp.path().join("inside.txt"),
+        tmp.path().join("inside-link.txt"),
+    )
+    .unwrap();
+    symlink(
+        outside.path().join("outside.txt"),
+        tmp.path().join("outside-link.txt"),
+    )
+    .unwrap();
     let mut configured = Service {
         id: "links".into(),
         name: "Links".into(),
@@ -684,7 +754,10 @@ async fn inside_root_symlink_policy_allows_only_targets_beneath_root() {
     )
     .await;
     assert_eq!(inside.status(), StatusCode::OK);
-    assert_eq!(inside.into_body().collect().await.unwrap().to_bytes(), "inside");
+    assert_eq!(
+        inside.into_body().collect().await.unwrap().to_bytes(),
+        "inside"
+    );
 
     let outside = serve_request(
         &service,
@@ -735,7 +808,11 @@ async fn traversal_and_symlink_escape_are_not_served() {
         use std::os::unix::fs::symlink;
         let outside = TempDir::new().unwrap();
         std::fs::write(outside.path().join("secret.txt"), b"secret").unwrap();
-        symlink(outside.path().join("secret.txt"), tmp.path().join("escape.txt")).unwrap();
+        symlink(
+            outside.path().join("secret.txt"),
+            tmp.path().join("escape.txt"),
+        )
+        .unwrap();
         let response = serve_request(
             &service,
             &request(Method::GET, "/escape.txt"),
@@ -765,7 +842,10 @@ RewriteRule . /index.html [L]
         id: "htaccess-rewrite".into(),
         name: "htaccess rewrite".into(),
         document_root: tmp.path().to_path_buf(),
-        htaccess: htaccess::Config { enabled: true, ..Default::default() },
+        htaccess: htaccess::Config {
+            enabled: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
     configured.validate().unwrap();
@@ -773,13 +853,25 @@ RewriteRule . /index.html [L]
 
     let rewritten = serve_request(&service, &request(Method::GET, "/missing"), "/missing").await;
     assert_eq!(rewritten.status(), StatusCode::OK);
-    assert_eq!(rewritten.into_body().collect().await.unwrap().to_bytes(), "front-controller");
+    assert_eq!(
+        rewritten.into_body().collect().await.unwrap().to_bytes(),
+        "front-controller"
+    );
 
-    let existing = serve_request(&service, &request(Method::GET, "/existing.txt"), "/existing.txt").await;
+    let existing = serve_request(
+        &service,
+        &request(Method::GET, "/existing.txt"),
+        "/existing.txt",
+    )
+    .await;
     assert_eq!(existing.status(), StatusCode::OK);
-    assert_eq!(existing.into_body().collect().await.unwrap().to_bytes(), "existing");
+    assert_eq!(
+        existing.into_body().collect().await.unwrap().to_bytes(),
+        "existing"
+    );
 
-    let protected = serve_request(&service, &request(Method::GET, "/.htaccess"), "/.htaccess").await;
+    let protected =
+        serve_request(&service, &request(Method::GET, "/.htaccess"), "/.htaccess").await;
     assert_eq!(protected.status(), StatusCode::FORBIDDEN);
 }
 
@@ -805,7 +897,10 @@ ExpiresByType text/x-foo "access plus 1 hour"
         document_root: tmp.path().to_path_buf(),
         index: vec!["index.html".into()],
         directory_listing: true,
-        htaccess: htaccess::Config { enabled: true, ..Default::default() },
+        htaccess: htaccess::Config {
+            enabled: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
     configured.validate().unwrap();
@@ -816,7 +911,10 @@ ExpiresByType text/x-foo "access plus 1 hour"
     assert_eq!(response.headers()["x-htaccess"], "yes");
     assert_eq!(response.headers()[CACHE_CONTROL], "public, max-age=3600");
     assert!(response.headers().contains_key(http::header::EXPIRES));
-    assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), "nested");
+    assert_eq!(
+        response.into_body().collect().await.unwrap().to_bytes(),
+        "nested"
+    );
 }
 
 #[tokio::test]
@@ -834,16 +932,27 @@ async fn php_source_extensions_are_not_served_without_php_fpm() {
 fn htaccess_php_addhandler_requires_php_fpm() {
     let tmp = TempDir::new().unwrap();
     std::fs::write(tmp.path().join("index.phtml"), b"secret").unwrap();
-    std::fs::write(tmp.path().join(".htaccess"), b"AddHandler application/x-httpd-php .phtml\n").unwrap();
+    std::fs::write(
+        tmp.path().join(".htaccess"),
+        b"AddHandler application/x-httpd-php .phtml\n",
+    )
+    .unwrap();
     let mut configured = Service {
         id: "htaccess-handler".into(),
         name: "htaccess handler".into(),
         document_root: tmp.path().to_path_buf(),
-        htaccess: htaccess::Config { enabled: true, ..Default::default() },
+        htaccess: htaccess::Config {
+            enabled: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
     configured.validate().unwrap();
-    assert!(configured.compile().unwrap_err().to_string().contains("requires PHP-FPM"));
+    assert!(configured
+        .compile()
+        .unwrap_err()
+        .to_string()
+        .contains("requires PHP-FPM"));
 }
 
 #[test]
@@ -862,7 +971,11 @@ SetHandler application/x-httpd-php
         id: "htaccess-filesmatch".into(),
         name: "htaccess filesmatch".into(),
         document_root: tmp.path().to_path_buf(),
-        htaccess: htaccess::Config { enabled: true, strict: false, ..Default::default() },
+        htaccess: htaccess::Config {
+            enabled: true,
+            strict: false,
+            ..Default::default()
+        },
         ..Default::default()
     };
     configured.validate().unwrap();
@@ -874,16 +987,28 @@ SetHandler application/x-httpd-php
 fn htaccess_strict_mode_rejects_unsupported_directives() {
     let tmp = TempDir::new().unwrap();
     std::fs::write(tmp.path().join("index.html"), b"ok").unwrap();
-    std::fs::write(tmp.path().join(".htaccess"), b"ErrorDocument 404 /404.html\n").unwrap();
+    std::fs::write(
+        tmp.path().join(".htaccess"),
+        b"ErrorDocument 404 /404.html\n",
+    )
+    .unwrap();
     let mut configured = Service {
         id: "htaccess-strict".into(),
         name: "htaccess strict".into(),
         document_root: tmp.path().to_path_buf(),
-        htaccess: htaccess::Config { enabled: true, strict: true, ..Default::default() },
+        htaccess: htaccess::Config {
+            enabled: true,
+            strict: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
     configured.validate().unwrap();
-    assert!(configured.compile().unwrap_err().to_string().contains("ErrorDocument"));
+    assert!(configured
+        .compile()
+        .unwrap_err()
+        .to_string()
+        .contains("ErrorDocument"));
 }
 
 #[cfg(unix)]
@@ -893,12 +1018,19 @@ fn htaccess_configuration_file_cannot_be_a_symlink() {
     let tmp = TempDir::new().unwrap();
     let outside = TempDir::new().unwrap();
     std::fs::write(outside.path().join("outside.conf"), b"RewriteEngine On\n").unwrap();
-    symlink(outside.path().join("outside.conf"), tmp.path().join(".htaccess")).unwrap();
+    symlink(
+        outside.path().join("outside.conf"),
+        tmp.path().join(".htaccess"),
+    )
+    .unwrap();
     let mut configured = Service {
         id: "htaccess-symlink".into(),
         name: "htaccess symlink".into(),
         document_root: tmp.path().to_path_buf(),
-        htaccess: htaccess::Config { enabled: true, ..Default::default() },
+        htaccess: htaccess::Config {
+            enabled: true,
+            ..Default::default()
+        },
         ..Default::default()
     };
     configured.validate().unwrap();
@@ -913,14 +1045,21 @@ fn fastcgi_never_forwards_proxy_header_as_http_proxy() {
         id: "fastcgi-params".into(),
         name: "FastCGI params".into(),
         document_root: tmp.path().to_path_buf(),
-        php: Php { enabled: true, endpoint: "tcp:127.0.0.1:9000".into(), ..Default::default() },
+        php: Php {
+            enabled: true,
+            endpoint: "tcp:127.0.0.1:9000".into(),
+            ..Default::default()
+        },
         ..Default::default()
     };
     configured.validate().unwrap();
     let service = configured.compile().unwrap();
     let php = service.php.as_ref().unwrap();
     let mut headers = HeaderMap::new();
-    headers.insert("proxy", HeaderValue::from_static("http://attacker.invalid:8080"));
+    headers.insert(
+        "proxy",
+        HeaderValue::from_static("http://attacker.invalid:8080"),
+    );
     headers.insert("user-agent", HeaderValue::from_static("security-test"));
     let uri: Uri = "/index.php?q=1".parse().unwrap();
     let encoded = fastcgi_params(
@@ -942,8 +1081,12 @@ fn fastcgi_never_forwards_proxy_header_as_http_proxy() {
         },
     )
     .unwrap();
-    assert!(!encoded.windows(b"HTTP_PROXY".len()).any(|window| window == b"HTTP_PROXY"));
-    assert!(encoded.windows(b"HTTP_USER_AGENT".len()).any(|window| window == b"HTTP_USER_AGENT"));
+    assert!(!encoded
+        .windows(b"HTTP_PROXY".len())
+        .any(|window| window == b"HTTP_PROXY"));
+    assert!(encoded
+        .windows(b"HTTP_USER_AGENT".len())
+        .any(|window| window == b"HTTP_USER_AGENT"));
 }
 
 #[test]
@@ -989,11 +1132,21 @@ fn php_custom_fastcgi_params_and_php_values_are_validated() {
         },
     )
     .unwrap();
-    assert!(encoded.windows(b"APP_ENV".len()).any(|window| window == b"APP_ENV"));
-    assert!(encoded.windows(b"production".len()).any(|window| window == b"production"));
-    assert!(encoded.windows(b"PHP_VALUE".len()).any(|window| window == b"PHP_VALUE"));
-    assert!(encoded.windows(b"memory_limit=256M".len()).any(|window| window == b"memory_limit=256M"));
-    assert!(!encoded.windows(b"HTTP_AUTHORIZATION".len()).any(|window| window == b"HTTP_AUTHORIZATION"));
+    assert!(encoded
+        .windows(b"APP_ENV".len())
+        .any(|window| window == b"APP_ENV"));
+    assert!(encoded
+        .windows(b"production".len())
+        .any(|window| window == b"production"));
+    assert!(encoded
+        .windows(b"PHP_VALUE".len())
+        .any(|window| window == b"PHP_VALUE"));
+    assert!(encoded
+        .windows(b"memory_limit=256M".len())
+        .any(|window| window == b"memory_limit=256M"));
+    assert!(!encoded
+        .windows(b"HTTP_AUTHORIZATION".len())
+        .any(|window| window == b"HTTP_AUTHORIZATION"));
 }
 
 #[test]
@@ -1034,15 +1187,26 @@ fn fastcgi_path_info_keeps_script_filename_separate() {
         },
     )
     .unwrap();
-    assert!(encoded.windows(b"PATH_INFO".len()).any(|window| window == b"PATH_INFO"));
-    assert!(encoded.windows(b"/foo/bar".len()).any(|window| window == b"/foo/bar"));
-    assert!(encoded.windows(b"SCRIPT_FILENAME".len()).any(|window| window == b"SCRIPT_FILENAME"));
+    assert!(encoded
+        .windows(b"PATH_INFO".len())
+        .any(|window| window == b"PATH_INFO"));
+    assert!(encoded
+        .windows(b"/foo/bar".len())
+        .any(|window| window == b"/foo/bar"));
+    assert!(encoded
+        .windows(b"SCRIPT_FILENAME".len())
+        .any(|window| window == b"SCRIPT_FILENAME"));
 }
 
 #[test]
 fn php_custom_fastcgi_params_cannot_override_core_or_php_admin_values() {
     let tmp = TempDir::new().unwrap();
-    for name in ["SCRIPT_FILENAME", "HTTP_HOST", "PHP_VALUE", "PHP_ADMIN_VALUE"] {
+    for name in [
+        "SCRIPT_FILENAME",
+        "HTTP_HOST",
+        "PHP_VALUE",
+        "PHP_ADMIN_VALUE",
+    ] {
         let mut configured = Service {
             id: "php-reserved".into(),
             name: "PHP reserved".into(),
@@ -1053,7 +1217,11 @@ fn php_custom_fastcgi_params_cannot_override_core_or_php_admin_values() {
             },
             ..Default::default()
         };
-        assert!(configured.validate().unwrap_err().to_string().contains("reserved name"));
+        assert!(configured
+            .validate()
+            .unwrap_err()
+            .to_string()
+            .contains("reserved name"));
     }
 }
 
@@ -1067,7 +1235,10 @@ fn php_custom_fastcgi_data_has_a_combined_bound() {
         id: "php-custom-bound".into(),
         name: "PHP custom bound".into(),
         document_root: tmp.path().to_path_buf(),
-        php: Php { custom_params, ..Default::default() },
+        php: Php {
+            custom_params,
+            ..Default::default()
+        },
         ..Default::default()
     };
     assert!(configured
@@ -1093,15 +1264,19 @@ fn fastcgi_response_cannot_control_downstream_framing_or_hop_headers() {
         "proxy-authenticate",
         "proxy-authorization",
     ] {
-        assert!(!headers.contains_key(name), "unexpected FastCGI framing header: {name}");
+        assert!(
+            !headers.contains_key(name),
+            "unexpected FastCGI framing header: {name}"
+        );
     }
 }
 
 #[test]
 fn fastcgi_response_rejects_informational_status_codes() {
-    let error = parse_cgi_headers(b"Status: 101 Switching Protocols\r\nContent-Type: text/plain\r\n")
-        .unwrap_err()
-        .to_string();
+    let error =
+        parse_cgi_headers(b"Status: 101 Switching Protocols\r\nContent-Type: text/plain\r\n")
+            .unwrap_err()
+            .to_string();
     assert!(error.contains("unsupported informational/invalid status"));
 }
 
@@ -1118,23 +1293,37 @@ async fn hardening_blocks_common_probe_paths_and_trace() {
         document_root: tmp.path().to_path_buf(),
         index: vec![],
         directory_listing: true,
-        hardening: Hardening { block_common_attacks: true, strip_unnecessary_headers: false },
+        hardening: Hardening {
+            block_common_attacks: true,
+            strip_unnecessary_headers: false,
+        },
         ..Default::default()
     };
     configured.validate().unwrap();
     let service = configured.compile().unwrap();
-    for path in ["/.env", "/wp-config.php", "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php", "/backup.sql"] {
+    for path in [
+        "/.env",
+        "/wp-config.php",
+        "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+        "/backup.sql",
+    ] {
         let response = serve_request(&service, &request(Method::GET, path), path).await;
         assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
     }
     let trace = serve_request(&service, &request(Method::TRACE, "/"), "/").await;
     assert_eq!(trace.status(), StatusCode::FORBIDDEN);
     let listing = serve_request(&service, &request(Method::GET, "/"), "/").await;
-    let listing = String::from_utf8_lossy(&listing.into_body().collect().await.unwrap().to_bytes()).to_string();
+    let listing = String::from_utf8_lossy(&listing.into_body().collect().await.unwrap().to_bytes())
+        .to_string();
     assert!(listing.contains("public.txt"));
     assert!(!listing.contains(".env"));
     assert!(!listing.contains("backup.sql"));
-    let well_known = serve_request(&service, &request(Method::GET, "/.well-known/missing"), "/.well-known/missing").await;
+    let well_known = serve_request(
+        &service,
+        &request(Method::GET, "/.well-known/missing"),
+        "/.well-known/missing",
+    )
+    .await;
     assert_eq!(well_known.status(), StatusCode::NOT_FOUND);
 }
 
@@ -1151,12 +1340,20 @@ async fn hardening_strips_fingerprint_headers_after_source_rules() {
             ("x-powered-by".into(), "PHP/8.4".into()),
             ("x-custom".into(), "kept".into()),
         ]),
-        hardening: Hardening { block_common_attacks: false, strip_unnecessary_headers: true },
+        hardening: Hardening {
+            block_common_attacks: false,
+            strip_unnecessary_headers: true,
+        },
         ..Default::default()
     };
     configured.validate().unwrap();
     let service = configured.compile().unwrap();
-    let response = serve_request(&service, &request(Method::GET, "/index.html"), "/index.html").await;
+    let response = serve_request(
+        &service,
+        &request(Method::GET, "/index.html"),
+        "/index.html",
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     assert!(!response.headers().contains_key("server"));
     assert!(!response.headers().contains_key("x-powered-by"));
@@ -1167,30 +1364,57 @@ async fn hardening_strips_fingerprint_headers_after_source_rules() {
 fn php_admin_values_are_operator_only_and_serialized() {
     let tmp = TempDir::new().unwrap();
     let mut configured = Service {
-        id: "php-admin".into(), name: "PHP admin".into(),
+        id: "php-admin".into(),
+        name: "PHP admin".into(),
         document_root: tmp.path().to_path_buf(),
         php: Php {
-            enabled: true, endpoint: "tcp:127.0.0.1:9000".into(),
-            php_admin_values: BTreeMap::from([("open_basedir".into(), "/var/www/webmail/:/tmp/".into())]),
+            enabled: true,
+            endpoint: "tcp:127.0.0.1:9000".into(),
+            php_admin_values: BTreeMap::from([(
+                "open_basedir".into(),
+                "/var/www/webmail/:/tmp/".into(),
+            )]),
             ..Default::default()
-        }, ..Default::default()
+        },
+        ..Default::default()
     };
     configured.validate().unwrap();
     let service = configured.compile().unwrap();
     let encoded = fastcgi_params(
-        &service, service.php.as_ref().unwrap(), &Method::GET, &HeaderMap::new(),
-        &"/index.php".parse().unwrap(), "/index.php", None, None,
-        &RequestContext { client_ip: "127.0.0.1".parse().unwrap(), client_port: None,
-            server_name: "webmail.example.test".into(), server_port: 8589, tls: false,
-            version: Version::HTTP_11 },
-    ).unwrap();
-    assert!(encoded.windows(b"PHP_ADMIN_VALUE".len()).any(|w| w == b"PHP_ADMIN_VALUE"));
-    assert!(encoded.windows(b"open_basedir=/var/www/webmail/:/tmp/".len())
+        &service,
+        service.php.as_ref().unwrap(),
+        &Method::GET,
+        &HeaderMap::new(),
+        &"/index.php".parse().unwrap(),
+        "/index.php",
+        None,
+        None,
+        &RequestContext {
+            client_ip: "127.0.0.1".parse().unwrap(),
+            client_port: None,
+            server_name: "webmail.example.test".into(),
+            server_port: 8589,
+            tls: false,
+            version: Version::HTTP_11,
+        },
+    )
+    .unwrap();
+    assert!(encoded
+        .windows(b"PHP_ADMIN_VALUE".len())
+        .any(|w| w == b"PHP_ADMIN_VALUE"));
+    assert!(encoded
+        .windows(b"open_basedir=/var/www/webmail/:/tmp/".len())
         .any(|w| w == b"open_basedir=/var/www/webmail/:/tmp/"));
-    configured.php.php_values.insert("open_basedir".into(), "/".into());
+    configured
+        .php
+        .php_values
+        .insert("open_basedir".into(), "/".into());
     assert!(configured.validate().is_err());
     configured.php.php_values.clear();
-    configured.php.php_admin_values.insert("unsafe".into(), "value\nother=1".into());
+    configured
+        .php
+        .php_admin_values
+        .insert("unsafe".into(), "value\nother=1".into());
     assert!(configured.validate().is_err());
 }
 
@@ -1201,7 +1425,11 @@ fn fastcgi_always_sets_http_host_for_http2_http3_wordpress_requests() {
         id: "host-fallback".into(),
         name: "Host fallback".into(),
         document_root: tmp.path().to_path_buf(),
-        php: Php { enabled: true, endpoint: "tcp:127.0.0.1:9000".into(), ..Default::default() },
+        php: Php {
+            enabled: true,
+            endpoint: "tcp:127.0.0.1:9000".into(),
+            ..Default::default()
+        },
         ..Default::default()
     };
     configured.validate().unwrap();
@@ -1226,9 +1454,14 @@ fn fastcgi_always_sets_http_host_for_http2_http3_wordpress_requests() {
                 tls: true,
                 version,
             },
-        ).unwrap();
-        assert!(encoded.windows(b"HTTP_HOST".len()).any(|w| w == b"HTTP_HOST"));
-        assert!(encoded.windows(b"example.test".len()).any(|w| w == b"example.test"));
+        )
+        .unwrap();
+        assert!(encoded
+            .windows(b"HTTP_HOST".len())
+            .any(|w| w == b"HTTP_HOST"));
+        assert!(encoded
+            .windows(b"example.test".len())
+            .any(|w| w == b"example.test"));
     }
 }
 
@@ -1239,13 +1472,20 @@ fn fastcgi_http_host_keeps_explicit_host_and_port() {
         id: "host-port".into(),
         name: "Host port".into(),
         document_root: tmp.path().to_path_buf(),
-        php: Php { enabled: true, endpoint: "tcp:127.0.0.1:9000".into(), ..Default::default() },
+        php: Php {
+            enabled: true,
+            endpoint: "tcp:127.0.0.1:9000".into(),
+            ..Default::default()
+        },
         ..Default::default()
     };
     configured.validate().unwrap();
     let service = configured.compile().unwrap();
     let mut headers = HeaderMap::new();
-    headers.insert(http::header::HOST, HeaderValue::from_static("example.test:8443"));
+    headers.insert(
+        http::header::HOST,
+        HeaderValue::from_static("example.test:8443"),
+    );
     let encoded = fastcgi_params(
         &service,
         service.php.as_ref().unwrap(),
@@ -1263,9 +1503,14 @@ fn fastcgi_http_host_keeps_explicit_host_and_port() {
             tls: true,
             version: Version::HTTP_11,
         },
-    ).unwrap();
-    assert!(encoded.windows(b"HTTP_HOST".len()).any(|w| w == b"HTTP_HOST"));
-    assert!(encoded.windows(b"example.test:8443".len()).any(|w| w == b"example.test:8443"));
+    )
+    .unwrap();
+    assert!(encoded
+        .windows(b"HTTP_HOST".len())
+        .any(|w| w == b"HTTP_HOST"));
+    assert!(encoded
+        .windows(b"example.test:8443".len())
+        .any(|w| w == b"example.test:8443"));
 }
 
 // Decode the actual FastCGI PARAMS records received by a mock PHP-FPM peer.
@@ -1287,7 +1532,9 @@ fn decode_fastcgi_params(mut bytes: &[u8]) -> BTreeMap<String, String> {
         let name_len = read_len(&mut bytes);
         let value_len = read_len(&mut bytes);
         let name = std::str::from_utf8(&bytes[..name_len]).unwrap().to_owned();
-        let value = std::str::from_utf8(&bytes[name_len..name_len + value_len]).unwrap().to_owned();
+        let value = std::str::from_utf8(&bytes[name_len..name_len + value_len])
+            .unwrap()
+            .to_owned();
         bytes = &bytes[name_len + value_len..];
         result.insert(name, value);
     }
@@ -1315,10 +1562,19 @@ async fn fastcgi_fixture_record_params() -> (
             }
         }
         let _ = tx.send(decode_fastcgi_params(&params));
-        write_fcgi_record(&mut stream, FCGI_STDOUT,
-            b"Status: 200 OK\r\nContent-Type: text/css\r\n\r\nPHP-STATIC-OK").await.unwrap();
-        write_fcgi_record(&mut stream, FCGI_STDOUT, &[]).await.unwrap();
-        write_fcgi_record(&mut stream, FCGI_END_REQUEST, &[0u8; 8]).await.unwrap();
+        write_fcgi_record(
+            &mut stream,
+            FCGI_STDOUT,
+            b"Status: 200 OK\r\nContent-Type: text/css\r\n\r\nPHP-STATIC-OK",
+        )
+        .await
+        .unwrap();
+        write_fcgi_record(&mut stream, FCGI_STDOUT, &[])
+            .await
+            .unwrap();
+        write_fcgi_record(&mut stream, FCGI_END_REQUEST, &[0u8; 8])
+            .await
+            .unwrap();
         stream.flush().await.unwrap();
     });
     (address, rx)
@@ -1327,7 +1583,11 @@ async fn fastcgi_fixture_record_params() -> (
 #[tokio::test]
 async fn roundcube_static_php_path_info_runs_before_front_controller_try_files() {
     let tmp = TempDir::new().unwrap();
-    std::fs::write(tmp.path().join("static.php"), b"<?php // static asset handler").unwrap();
+    std::fs::write(
+        tmp.path().join("static.php"),
+        b"<?php // static asset handler",
+    )
+    .unwrap();
     std::fs::write(tmp.path().join("index.php"), b"<?php // front controller").unwrap();
     // This is the Roundcube v1.7 URL layout; /static.php/skins/... is
     // virtual PATH_INFO, not a readable directory on disk.
@@ -1338,7 +1598,11 @@ async fn roundcube_static_php_path_info_runs_before_front_controller_try_files()
         name: "Roundcube".into(),
         document_root: tmp.path().to_path_buf(),
         index: vec!["index.php".into()],
-        try_files: vec!["$uri".into(), "$uri/".into(), "/index.php?$query_string".into()],
+        try_files: vec![
+            "$uri".into(),
+            "$uri/".into(),
+            "/index.php?$query_string".into(),
+        ],
         php: Php {
             enabled: true,
             path_info: true,
@@ -1349,13 +1613,23 @@ async fn roundcube_static_php_path_info_runs_before_front_controller_try_files()
     };
     configured.validate().unwrap();
     let service = configured.compile().unwrap();
-    let response = serve_request(&service, &request(Method::GET, uri),
-        "/static.php/skins/elastic/images/favicon.ico").await;
+    let response = serve_request(
+        &service,
+        &request(Method::GET, uri),
+        "/static.php/skins/elastic/images/favicon.ico",
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()[CONTENT_TYPE], "text/css");
-    assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), "PHP-STATIC-OK");
+    assert_eq!(
+        response.into_body().collect().await.unwrap().to_bytes(),
+        "PHP-STATIC-OK"
+    );
     let params = received.await.unwrap();
-    assert_eq!(params["SCRIPT_FILENAME"].as_str(), tmp.path().join("static.php").to_string_lossy().as_ref());
+    assert_eq!(
+        params["SCRIPT_FILENAME"].as_str(),
+        tmp.path().join("static.php").to_string_lossy().as_ref()
+    );
     assert_eq!(params["SCRIPT_NAME"], "/static.php");
     assert_eq!(params["PATH_INFO"], "/skins/elastic/images/favicon.ico");
     assert_eq!(params["QUERY_STRING"], "s=1783249197");
@@ -1365,7 +1639,11 @@ async fn roundcube_static_php_path_info_runs_before_front_controller_try_files()
 #[tokio::test]
 async fn without_php_path_info_try_files_keeps_legacy_front_controller_fallback() {
     let tmp = TempDir::new().unwrap();
-    std::fs::write(tmp.path().join("static.php"), b"<?php // static asset handler").unwrap();
+    std::fs::write(
+        tmp.path().join("static.php"),
+        b"<?php // static asset handler",
+    )
+    .unwrap();
     std::fs::write(tmp.path().join("index.php"), b"<?php // front controller").unwrap();
     let (address, received) = fastcgi_fixture_record_params().await;
     let mut configured = Service {
@@ -1384,13 +1662,110 @@ async fn without_php_path_info_try_files_keeps_legacy_front_controller_fallback(
     configured.validate().unwrap();
     let service = configured.compile().unwrap();
     let uri = "/static.php/plugins/zipdownload/zipdownload.min.js?s=1783249197";
-    let response = serve_request(&service, &request(Method::GET, uri),
-        "/static.php/plugins/zipdownload/zipdownload.min.js").await;
+    let response = serve_request(
+        &service,
+        &request(Method::GET, uri),
+        "/static.php/plugins/zipdownload/zipdownload.min.js",
+    )
+    .await;
     assert_eq!(response.status(), StatusCode::OK);
     let _ = response.into_body().collect().await.unwrap().to_bytes();
     let params = received.await.unwrap();
-    assert_eq!(params["SCRIPT_FILENAME"].as_str(), tmp.path().join("index.php").to_string_lossy().as_ref());
+    assert_eq!(
+        params["SCRIPT_FILENAME"].as_str(),
+        tmp.path().join("index.php").to_string_lossy().as_ref()
+    );
     assert_eq!(params["SCRIPT_NAME"], "/index.php");
     assert!(!params.contains_key("PATH_INFO"));
 }
 
+#[tokio::test]
+async fn web_metrics_count_handler_status_method_and_consumed_body_bytes() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("asset.txt"), b"12345").unwrap();
+    let service = service(tmp.path(), false);
+    let get = serve_request(&service, &request(Method::GET, "/asset.txt"), "/asset.txt").await;
+    assert_eq!(get.status(), StatusCode::OK);
+    // Bytes are accounted when the body is actually consumed, not when headers arrive.
+    assert_eq!(service.web_metrics.view()["response_bytes"], 0);
+    assert_eq!(get.into_body().collect().await.unwrap().to_bytes(), "12345");
+    let head = serve_request(&service, &request(Method::HEAD, "/asset.txt"), "/asset.txt").await;
+    assert_eq!(head.status(), StatusCode::OK);
+    assert!(head
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .is_empty());
+    let missing = serve_request(&service, &request(Method::GET, "/missing"), "/missing").await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    let missing_bytes = missing
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .len();
+    let view = service.web_metrics.view();
+    assert_eq!(view["requests"], 3);
+    assert_eq!(view["status_2xx"], 2);
+    assert_eq!(view["status_4xx"], 1);
+    assert_eq!(view["static_requests"], 2);
+    assert_eq!(view["other_requests"], 1);
+    assert_eq!(view["methods"][0], 2); // GET
+    assert_eq!(view["methods"][4], 1); // HEAD -> other
+    assert_eq!(view["selected_status"][0], 2); // 200
+    assert_eq!(view["selected_status"][4], 1); // 404
+    assert_eq!(view["response_bytes"], 5 + missing_bytes as u64);
+    assert_eq!(view["active_headers"], 0);
+}
+
+#[test]
+fn web_header_gauge_is_released_when_request_scope_exits() {
+    let counter = std::sync::atomic::AtomicU64::new(0);
+    {
+        let _first = crate::web_server::metrics::HeadersInFlight::new(&counter);
+        let _second = crate::web_server::metrics::HeadersInFlight::new(&counter);
+        assert_eq!(counter.load(std::sync::atomic::Ordering::Relaxed), 2);
+    }
+    assert_eq!(counter.load(std::sync::atomic::Ordering::Relaxed), 0);
+}
+
+#[tokio::test]
+async fn php_metrics_are_separate_from_static_and_record_capacity() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("index.php"), b"<?php echo 'ok';").unwrap();
+    let (address, received) = fastcgi_fixture_record_params().await;
+    let service = Service {
+        id: "telemetry".into(),
+        name: "Telemetry".into(),
+        document_root: tmp.path().to_path_buf(),
+        php: Php {
+            enabled: true,
+            endpoint: format!("tcp:{address}"),
+            max_concurrent_requests: 2,
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+    .compile()
+    .unwrap();
+    let response = serve_request(&service, &request(Method::GET, "/index.php"), "/index.php").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.into_body().collect().await.unwrap().to_bytes(),
+        "PHP-STATIC-OK"
+    );
+    received.await.unwrap();
+    let web = service.web_metrics.view();
+    let php = service.php.as_ref().unwrap();
+    assert_eq!(web["requests"], 1);
+    assert_eq!(web["php_requests"], 1);
+    assert_eq!(web["static_requests"], 0);
+    assert_eq!(web["response_bytes"], 13);
+    assert_eq!(php.metrics.view()["requests"], 1);
+    assert_eq!(php.metrics.view()["response_bytes"], 13);
+    assert_eq!(php.max_concurrent, 2);
+    assert_eq!(php.permits.available_permits(), 2);
+}

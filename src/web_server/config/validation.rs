@@ -31,6 +31,7 @@ pub(crate) struct CompiledPhp {
     pub(super) connect_timeout: Duration,
     pub(super) request_timeout: Duration,
     pub(crate) permits: Arc<Semaphore>,
+    pub(crate) max_concurrent: usize,
     pub(super) pass_authorization: bool,
     pub(super) max_request_body_bytes: u64,
     pub(super) max_response_header_bytes: usize,

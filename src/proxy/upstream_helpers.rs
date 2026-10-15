@@ -327,6 +327,11 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
             .copied()
         {
             state.metrics.record_compression(encoding);
+            if let Some(route) = effective_route_context {
+                if let crate::config::CompiledSource::WebServer(service) = &route.source {
+                    service.web_metrics.record_encoding(encoding);
+                }
+            }
         }
         if response
             .extensions()
