@@ -154,7 +154,8 @@
                 </section>
                 <section class="panel" id="panel-overview">
                     <p class="fine overview-inline-hint" id="overview-inline-hint" role="status" aria-live="polite"
-                        hidden data-i18n="overviewLayoutInlineHint">Layout unlocked: reorder blocks within size groups,
+                        hidden data-i18n="overviewLayoutInlineHint">Layout unlocked: move cards freely, resize with − /
+                        +,
                         hide with × and save or cancel.</p>
                     <details class="overview-inline-hidden" id="overview-inline-hidden" hidden>
                         <summary><span data-i18n="overviewLayoutInlineHidden">Hidden blocks</span> <span
@@ -226,8 +227,9 @@
                         <article class="stat stat-chart" data-dashboard-widget="http_protocol"><span
                                 data-i18n="httpProtocolMix">HTTP protocol
                                 mix</span><strong id="metric-http-proto-total">0.0/s</strong><svg
-                                aria-label="HTTP protocol activity" data-i18n-aria="httpProtocolMix"
-                                id="http-protocol-chart" role="img" viewBox="0 0 300 60">
+                                preserveAspectRatio="none" aria-label="HTTP protocol activity"
+                                data-i18n-aria="httpProtocolMix" id="http-protocol-chart" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line proto-h1-line" id="http-protocol-h1"
                                     points="0,55 300,55"></polyline>
@@ -241,7 +243,7 @@
                                         id="metric-http-proto-h3">0.0/s</b></span></small></article>
                         <article class="stat stat-chart" data-dashboard-widget="websocket_protocol"><span
                                 data-i18n="wsProtocolMix">WebSocket protocol
-                                mix</span><strong id="metric-ws-proto-total">0</strong><svg
+                                mix</span><strong id="metric-ws-proto-total">0</strong><svg preserveAspectRatio="none"
                                 aria-label="WebSocket protocol activity" data-i18n-aria="wsProtocolMix"
                                 id="ws-protocol-chart" role="img" viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
@@ -264,8 +266,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="stream_traffic" hidden>
                             <span data-i18n="streamWidgetTraffic">Stream traffic</span><strong
                                 id="stream-dashboard-traffic">-</strong>
-                            <svg aria-label="Stream traffic RX/TX" data-i18n-aria="streamWidgetTraffic" role="img"
-                                viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" aria-label="Stream traffic RX/TX"
+                                data-i18n-aria="streamWidgetTraffic" role="img" viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line stream-chart-rx" id="stream-dashboard-rx"
                                     points="0,55 300,55"></polyline>
@@ -297,7 +299,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="backend_activity" hidden>
                             <span data-i18n="backendWidgetActivity">Active backend requests</span><strong
                                 id="backend-dashboard-activity">-</strong>
-                            <svg data-i18n-aria="backendWidgetActivity" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="backendWidgetActivity" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line proto-h1-line" id="backend-dashboard-active-line"
                                     points="0,55 300,55"></polyline>
@@ -306,7 +309,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="backend_errors" hidden>
                             <span data-i18n="backendWidgetErrors">Backend errors</span><strong
                                 id="backend-dashboard-errors">-</strong>
-                            <svg data-i18n-aria="backendWidgetErrors" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="backendWidgetErrors" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line proto-h3-line" id="backend-dashboard-error-line"
                                     points="0,55 300,55"></polyline>
@@ -315,7 +319,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="backend_latency" hidden>
                             <span data-i18n="backendWidgetLatency">Health probe RTT</span><strong
                                 id="backend-dashboard-latency">-</strong>
-                            <svg data-i18n-aria="backendWidgetLatency" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="backendWidgetLatency" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line proto-h2-line" id="backend-dashboard-latency-line"
                                     points="0,55 300,55"></polyline>
@@ -324,7 +329,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="backend_traffic" hidden>
                             <span data-i18n="backendWidgetTraffic">Backend traffic</span><strong
                                 id="backend-dashboard-traffic">-</strong>
-                            <svg data-i18n-aria="backendWidgetTraffic" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="backendWidgetTraffic" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line stream-chart-rx" id="backend-dashboard-in-line"
                                     points="0,55 300,55"></polyline>
@@ -348,7 +354,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="backend_requests" hidden>
                             <span data-i18n="backendWidgetRequests">Backend request rate</span><strong
                                 id="backend-dashboard-requests">-</strong>
-                            <svg data-i18n-aria="backendWidgetRequests" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="backendWidgetRequests" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line proto-h1-line" id="backend-dashboard-request-line"
                                     points="0,55 300,55"></polyline>
@@ -366,7 +373,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="backend_http5xx" hidden>
                             <span data-i18n="backendWidgetHttp5xx">backendWidgetHttp5xx</span><strong
                                 id="backend-dashboard-http5xx">-</strong>
-                            <svg data-i18n-aria="backendWidgetHttp5xx" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="backendWidgetHttp5xx" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line proto-h2-line" id="backend-dashboard-5xx-line"
                                     points="0,55 300,55"></polyline>
@@ -375,7 +383,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="backend_timeouts" hidden>
                             <span data-i18n="backendWidgetTimeouts">backendWidgetTimeouts</span><strong
                                 id="backend-dashboard-timeouts">-</strong>
-                            <svg data-i18n-aria="backendWidgetTimeouts" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="backendWidgetTimeouts" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line proto-h2-line" id="backend-dashboard-timeout-line"
                                     points="0,55 300,55"></polyline>
@@ -384,7 +393,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="backend_network" hidden>
                             <span data-i18n="backendWidgetNetwork">backendWidgetNetwork</span><strong
                                 id="backend-dashboard-network">-</strong>
-                            <svg data-i18n-aria="backendWidgetNetwork" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="backendWidgetNetwork" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line proto-h2-line" id="backend-dashboard-network-line"
                                     points="0,55 300,55"></polyline>
@@ -393,7 +403,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="backend_retries" hidden>
                             <span data-i18n="backendWidgetRetries">backendWidgetRetries</span><strong
                                 id="backend-dashboard-retries">-</strong>
-                            <svg data-i18n-aria="backendWidgetRetries" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="backendWidgetRetries" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line proto-h2-line" id="backend-dashboard-retry-line"
                                     points="0,55 300,55"></polyline>
@@ -402,7 +413,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="backend_queue" hidden>
                             <span data-i18n="backendWidgetQueue">backendWidgetQueue</span><strong
                                 id="backend-dashboard-queue">-</strong>
-                            <svg data-i18n-aria="backendWidgetQueue" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="backendWidgetQueue" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line proto-h2-line" id="backend-dashboard-queue-line"
                                     points="0,55 300,55"></polyline>
@@ -416,7 +428,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_process_cpu" hidden>
                             <span data-i18n="overviewExtraProcessCpu">overviewExtraProcessCpu</span><strong
                                 id="overview-extra-extra_process_cpu">-</strong>
-                            <svg data-i18n-aria="overviewExtraProcessCpu" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="overviewExtraProcessCpu" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_process_cpu-line"
                                     points="0,55 300,55"></polyline>
@@ -425,7 +438,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_process_rss" hidden>
                             <span data-i18n="overviewExtraProcessRss">overviewExtraProcessRss</span><strong
                                 id="overview-extra-extra_process_rss">-</strong>
-                            <svg data-i18n-aria="overviewExtraProcessRss" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="overviewExtraProcessRss" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_process_rss-line"
                                     points="0,55 300,55"></polyline>
@@ -444,7 +458,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_open_connections" hidden>
                             <span data-i18n="overviewExtraOpenConnections">overviewExtraOpenConnections</span><strong
                                 id="overview-extra-extra_open_connections">-</strong>
-                            <svg data-i18n-aria="overviewExtraOpenConnections" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="overviewExtraOpenConnections" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_open_connections-line"
                                     points="0,55 300,55"></polyline>
@@ -453,7 +468,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_websocket_active" hidden>
                             <span data-i18n="overviewExtraWebsocketActive">overviewExtraWebsocketActive</span><strong
                                 id="overview-extra-extra_websocket_active">-</strong>
-                            <svg data-i18n-aria="overviewExtraWebsocketActive" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="overviewExtraWebsocketActive" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_websocket_active-line"
                                     points="0,55 300,55"></polyline>
@@ -462,7 +478,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_tls_error_rate" hidden>
                             <span data-i18n="overviewExtraTlsErrorRate">overviewExtraTlsErrorRate</span><strong
                                 id="overview-extra-extra_tls_error_rate">-</strong>
-                            <svg data-i18n-aria="overviewExtraTlsErrorRate" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="overviewExtraTlsErrorRate" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_tls_error_rate-line"
                                     points="0,55 300,55"></polyline>
@@ -471,7 +488,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_request_error_rate" hidden>
                             <span data-i18n="overviewExtraRequestErrorRate">overviewExtraRequestErrorRate</span><strong
                                 id="overview-extra-extra_request_error_rate">-</strong>
-                            <svg data-i18n-aria="overviewExtraRequestErrorRate" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="overviewExtraRequestErrorRate" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_request_error_rate-line"
                                     points="0,55 300,55"></polyline>
@@ -544,7 +562,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_response_latency" hidden>
                             <span data-i18n="overviewExtraResponseLatency">overviewExtraResponseLatency</span><strong
                                 id="overview-extra-extra_response_latency">-</strong>
-                            <svg data-i18n-aria="overviewExtraResponseLatency" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="overviewExtraResponseLatency" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_response_latency-line"
                                     points="0,55 300,55"></polyline>
@@ -553,7 +572,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_backend_unhealthy" hidden>
                             <span data-i18n="overviewExtraBackendUnhealthy">overviewExtraBackendUnhealthy</span><strong
                                 id="overview-extra-extra_backend_unhealthy">-</strong>
-                            <svg data-i18n-aria="overviewExtraBackendUnhealthy" role="img" viewBox="0 0 300 60">
+                            <svg preserveAspectRatio="none" data-i18n-aria="overviewExtraBackendUnhealthy" role="img"
+                                viewBox="0 0 300 60">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_backend_unhealthy-line"
                                     points="0,55 300,55"></polyline>
@@ -562,7 +582,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_total_rps" hidden>
                             <span data-i18n="overviewExtraTotalRps">HTTP requests / s</span><strong
                                 id="overview-extra-extra_total_rps">-</strong>
-                            <svg viewBox="0 0 300 60" role="img" aria-label="HTTP requests / s">
+                            <svg preserveAspectRatio="none" viewBox="0 0 300 60" role="img"
+                                aria-label="HTTP requests / s">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_total_rps-line"
                                     points="0,55 300,55"></polyline>
@@ -572,7 +593,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_active_exchanges" hidden>
                             <span data-i18n="overviewExtraActiveExchanges">Active HTTP exchanges</span><strong
                                 id="overview-extra-extra_active_exchanges">-</strong>
-                            <svg viewBox="0 0 300 60" role="img" aria-label="Active HTTP exchanges">
+                            <svg preserveAspectRatio="none" viewBox="0 0 300 60" role="img"
+                                aria-label="Active HTTP exchanges">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_active_exchanges-line"
                                     points="0,55 300,55"></polyline>
@@ -602,7 +624,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_cache_miss_rate" hidden>
                             <span data-i18n="overviewExtraCacheMissRate">Cache misses / s</span><strong
                                 id="overview-extra-extra_cache_miss_rate">-</strong>
-                            <svg viewBox="0 0 300 60" role="img" aria-label="Cache misses / s">
+                            <svg preserveAspectRatio="none" viewBox="0 0 300 60" role="img"
+                                aria-label="Cache misses / s">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_cache_miss_rate-line"
                                     points="0,55 300,55"></polyline>
@@ -612,7 +635,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="extra_backend_active" hidden>
                             <span data-i18n="overviewExtraBackendActive">In-flight backend requests</span><strong
                                 id="overview-extra-extra_backend_active">-</strong>
-                            <svg viewBox="0 0 300 60" role="img" aria-label="In-flight backend requests">
+                            <svg preserveAspectRatio="none" viewBox="0 0 300 60" role="img"
+                                aria-label="In-flight backend requests">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line" id="overview-extra-extra_backend_active-line"
                                     points="0,55 300,55"></polyline>
@@ -625,7 +649,7 @@
                                 <span class="overview-wide-summary"
                                     id="overview-wide-wide_protocol_rates-summary">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="HTTP/1.1 · HTTP/2 · HTTP/3 traffic">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0"
@@ -649,7 +673,7 @@
                                 <h2 data-i18n="overviewWideCpu">System and process CPU</h2>
                                 <span class="overview-wide-summary" id="overview-wide-wide_cpu-summary">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="System and process CPU">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0"
@@ -671,7 +695,7 @@
                                 <h2 data-i18n="overviewWideMemory">Process RAM and cache memory</h2>
                                 <span class="overview-wide-summary" id="overview-wide-wide_memory-summary">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="Process RAM and cache memory">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0"
@@ -694,7 +718,7 @@
                                 <span class="overview-wide-summary"
                                     id="overview-wide-wide_cache_activity-summary">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="Cache hits / misses per second">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0"
@@ -715,7 +739,7 @@
                                 <h2 data-i18n="overviewWideConnections">Connections and WebSocket tunnels</h2>
                                 <span class="overview-wide-summary" id="overview-wide-wide_connections-summary">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="Connections and WebSocket tunnels">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0"
@@ -738,7 +762,7 @@
                                 <span class="overview-wide-summary"
                                     id="overview-wide-wide_backend_health-summary">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="Backend availability over time">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0"
@@ -760,7 +784,7 @@
                                 <h2 data-i18n="overviewWideLatency">Response and backend probe latency</h2>
                                 <span class="overview-wide-summary" id="overview-wide-wide_latency-summary">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="Response and backend probe latency">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0"
@@ -783,7 +807,7 @@
                                 <span class="overview-wide-summary"
                                     id="overview-wide-wide_transform_activity-summary">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 data-i18n-aria="overviewWideTransformActivity" aria-label="Transformation activity">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0"
@@ -816,7 +840,7 @@
                                 <span class="overview-wide-summary"
                                     id="overview-wide-wide_compression_activity-summary">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 data-i18n-aria="overviewWideCompressionActivity" aria-label="Compression activity">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0"
@@ -915,8 +939,8 @@
                         <article class="stat stat-chart" data-dashboard-widget="www_php_requests" hidden>
                             <span data-i18n="webMetricPhpRequests">PHP requests/s</span><strong
                                 id="www_php_requests-value">-</strong>
-                            <svg role="img" viewBox="0 0 300 60" aria-label="PHP requests per second"
-                                data-i18n-aria="webMetricPhpRequests">
+                            <svg preserveAspectRatio="none" role="img" viewBox="0 0 300 60"
+                                aria-label="PHP requests per second" data-i18n-aria="webMetricPhpRequests">
                                 <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                 <polyline class="diagnostic-line proto-h2-line" id="www_php_requests-line"
                                     points="0,55 300,55"></polyline>
@@ -928,7 +952,7 @@
                                 <h2 data-i18n="webMetricRequests">webMetricRequests</h2><span
                                     class="overview-wide-summary" id="www_requests-value">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="Web Server request rate" data-i18n-aria="webMetricRequests">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0" id="www_requests-all-line"
@@ -949,7 +973,7 @@
                                 <h2 data-i18n="webMetricLatency">webMetricLatency</h2><span
                                     class="overview-wide-summary" id="www_latency-value">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="Web Server header latency" data-i18n-aria="webMetricLatency">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0" id="www_latency-web-line"
@@ -970,7 +994,7 @@
                                 <h2 data-i18n="webMetricFailures">webMetricFailures</h2><span
                                     class="overview-wide-summary" id="www_failures-value">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="PHP FastCGI failures" data-i18n-aria="webMetricFailures">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0" id="www_failures-timeout-line"
@@ -1001,7 +1025,7 @@
                                 <h2 data-i18n="webMetricTraffic">webMetricTraffic</h2><span
                                     class="overview-wide-summary" id="www_traffic-value">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="Web Server body byte rate" data-i18n-aria="webMetricTraffic">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0" id="www_traffic-nonphp-line"
@@ -1022,7 +1046,7 @@
                                 <h2 data-i18n="webMetricStatusTrend">webMetricStatusTrend</h2><span
                                     class="overview-wide-summary" id="www_status_trend-value">-</span>
                             </div>
-                            <svg class="overview-wide-svg" viewBox="0 0 600 150" role="img"
+                            <svg preserveAspectRatio="none" class="overview-wide-svg" viewBox="0 0 600 150" role="img"
                                 aria-label="Web Server HTTP statuses" data-i18n-aria="webMetricStatusTrend">
                                 <path class="chart-grid" d="M0 37H600 M0 75H600 M0 113H600"></path>
                                 <path class="overview-wide-series overview-wide-series-0" id="www_status_trend-2xx-line"
@@ -1062,8 +1086,8 @@
                                 <div><span class="small-label" data-i18n="liveTraffic">LIVE TRAFFIC</span>
                                     <h2 data-i18n="requestsPerSecond">Requests per second</h2>
                                 </div><span class="pill live" data-i18n="live">LIVE</span>
-                            </div><svg aria-label="Recent request rate" id="traffic-chart" role="img"
-                                viewbox="0 0 600 130">
+                            </div><svg preserveAspectRatio="none" aria-label="Recent request rate" id="traffic-chart"
+                                role="img" viewbox="0 0 600 130">
                                 <path class="chart-grid" d="M0 25H600 M0 65H600 M0 105H600"></path>
                                 <polyline class="traffic-line traffic-line-total" id="sparkline" points="0,120 600,120">
                                 </polyline>
@@ -1095,8 +1119,8 @@
                                 <div><span class="small-label" data-i18n="systemLoad">SYSTEM LOAD</span>
                                     <h2><span id="system-cpu">-</span> <small>CPU</small></h2>
                                 </div><span class="meta" id="system-source">-</span>
-                            </div><svg aria-label="System CPU history" data-i18n-aria="systemChart" id="system-chart"
-                                role="img" viewbox="0 0 300 100">
+                            </div><svg preserveAspectRatio="none" aria-label="System CPU history"
+                                data-i18n-aria="systemChart" id="system-chart" role="img" viewbox="0 0 300 100">
                                 <path class="chart-grid" d="M0 25H300 M0 50H300 M0 75H300"></path>
                                 <polyline id="system-sparkline" points="0,95 300,95"></polyline>
                             </svg>
@@ -1121,8 +1145,9 @@
                                             connections</small></h2>
                                 </div><span class="pill live" data-i18n="live">LIVE</span>
                             </div>
-                            <svg aria-label="Connection activity history" data-i18n-aria="connectionActivity"
-                                id="connection-chart" role="img" viewbox="0 0 300 100">
+                            <svg preserveAspectRatio="none" aria-label="Connection activity history"
+                                data-i18n-aria="connectionActivity" id="connection-chart" role="img"
+                                viewbox="0 0 300 100">
                                 <path class="chart-grid" d="M0 25H300 M0 50H300 M0 75H300"></path>
                                 <polyline class="connection-open-line" id="connection-open-sparkline"
                                     points="0,95 300,95"></polyline>
@@ -1171,8 +1196,8 @@
                                 <div class="mini-live-chart">
                                     <div class="mini-live-chart-head"><span data-i18n="cacheOutcomeHistory">HIT / MISS /
                                             BYPASS activity</span><b id="cache-outcome-chart-value">-</b></div>
-                                    <svg aria-label="HIT MISS BYPASS activity" data-i18n-aria="cacheOutcomeHistory"
-                                        role="img" viewbox="0 0 300 60">
+                                    <svg preserveAspectRatio="none" aria-label="HIT MISS BYPASS activity"
+                                        data-i18n-aria="cacheOutcomeHistory" role="img" viewbox="0 0 300 60">
                                         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                         <polyline class="diagnostic-line cache-hit-line" id="cache-hit-sparkline"
                                             points="0,55 300,55"></polyline>
@@ -1189,8 +1214,8 @@
                                 <div class="mini-live-chart">
                                     <div class="mini-live-chart-head"><span data-i18n="cacheHotMemoryHistory">HOT RAM
                                             usage / limit</span><b id="cache-chart-value">-</b></div>
-                                    <svg aria-label="HOT cache RAM usage history" data-i18n-aria="cacheHotMemoryHistory"
-                                        role="img" viewbox="0 0 300 60">
+                                    <svg preserveAspectRatio="none" aria-label="HOT cache RAM usage history"
+                                        data-i18n-aria="cacheHotMemoryHistory" role="img" viewbox="0 0 300 60">
                                         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                         <polyline class="diagnostic-line cache-hot-line" id="cache-memory-sparkline"
                                             points="0,55 300,55"></polyline>
@@ -1200,7 +1225,7 @@
                                     <div class="mini-live-chart-head"><span
                                             data-i18n="cacheTransientMemoryHistory">Transient
                                             RAM usage / limit</span><b id="cache-transient-chart-value">-</b></div>
-                                    <svg aria-label="Transient cache RAM usage history"
+                                    <svg preserveAspectRatio="none" aria-label="Transient cache RAM usage history"
                                         data-i18n-aria="cacheTransientMemoryHistory" role="img" viewbox="0 0 300 60">
                                         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                         <polyline class="diagnostic-line cache-transient-total-line"
@@ -1223,7 +1248,7 @@
                                     <div class="mini-live-chart-head"><span data-i18n="cacheColdStorageHistory">COLD
                                             storage
                                             usage / limit</span><b id="cache-cold-chart-value">-</b></div>
-                                    <svg aria-label="COLD storage usage history"
+                                    <svg preserveAspectRatio="none" aria-label="COLD storage usage history"
                                         data-i18n-aria="cacheColdStorageHistory" role="img" viewbox="0 0 300 60">
                                         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                         <polyline class="diagnostic-line cache-cold-line" id="cache-cold-sparkline"
@@ -1325,8 +1350,8 @@
                                 <div class="mini-live-chart">
                                     <div class="mini-live-chart-head"><span data-i18n="processCpuHistory">Process CPU
                                             history</span><b id="process-cpu-chart-value">-</b></div>
-                                    <svg aria-label="Process CPU history" data-i18n-aria="processCpuHistory" role="img"
-                                        viewbox="0 0 300 60">
+                                    <svg preserveAspectRatio="none" aria-label="Process CPU history"
+                                        data-i18n-aria="processCpuHistory" role="img" viewbox="0 0 300 60">
                                         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                         <polyline class="diagnostic-line" id="process-cpu-sparkline"
                                             points="0,55 300,55"></polyline>
@@ -1335,8 +1360,8 @@
                                 <div class="mini-live-chart">
                                     <div class="mini-live-chart-head"><span data-i18n="processRssHistory">Process RSS
                                             history</span><b id="process-rss-chart-value">-</b></div>
-                                    <svg aria-label="Process RSS history" data-i18n-aria="processRssHistory" role="img"
-                                        viewbox="0 0 300 60">
+                                    <svg preserveAspectRatio="none" aria-label="Process RSS history"
+                                        data-i18n-aria="processRssHistory" role="img" viewbox="0 0 300 60">
                                         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                         <polyline class="diagnostic-line process-rss-line" id="process-rss-sparkline"
                                             points="0,55 300,55"></polyline>
@@ -1367,8 +1392,8 @@
                                 <div class="mini-live-chart">
                                     <div class="mini-live-chart-head"><span data-i18n="networkHistory">RX / TX
                                             history</span><b id="network-chart-value">-</b></div>
-                                    <svg aria-label="Network throughput history" data-i18n-aria="networkHistory"
-                                        role="img" viewbox="0 0 300 60">
+                                    <svg preserveAspectRatio="none" aria-label="Network throughput history"
+                                        data-i18n-aria="networkHistory" role="img" viewbox="0 0 300 60">
                                         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                         <polyline class="diagnostic-line network-rx-line" id="network-rx-sparkline"
                                             points="0,55 300,55"></polyline>
@@ -1395,7 +1420,7 @@
                                                 </div>
                                             </details><b id="latency-chart-value">-</b>
                                         </span></div>
-                                    <svg aria-label="Mean response latency history"
+                                    <svg preserveAspectRatio="none" aria-label="Mean response latency history"
                                         data-i18n-aria="responseLatencyHistory" role="img" viewbox="0 0 300 60">
                                         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                         <polyline class="diagnostic-line" id="latency-sparkline" points="0,55 300,55">

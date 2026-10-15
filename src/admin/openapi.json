@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.33.2",
+    "version": "0.33.3",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust."
   },
   "servers": [
@@ -3413,7 +3413,7 @@
           "dashboard_widgets": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 62,
+            "maxItems": 78,
             "uniqueItems": true,
             "items": {
               "type": "string",
@@ -3479,7 +3479,23 @@
                 "cache_diagnostics",
                 "process_diagnostics",
                 "network_diagnostics",
-                "backend_table"
+                "backend_table",
+                "extra_cold_queue_memory",
+                "extra_cold_storage",
+                "wide_transform_activity",
+                "wide_compression_activity",
+                "www_status",
+                "www_kind",
+                "www_capacity",
+                "www_methods",
+                "www_error_rate",
+                "www_php_requests",
+                "www_requests",
+                "www_latency",
+                "www_failures",
+                "www_traffic",
+                "www_top_services",
+                "www_status_trend"
               ]
             },
             "default": [
@@ -3548,9 +3564,19 @@
             ],
             "description": "Account-scoped order for configurable Overview telemetry cards."
           },
+          "dashboard_widget_sizes": {
+            "type": "object",
+            "nullable": true,
+            "maxProperties": 78,
+            "additionalProperties": {
+              "type": "integer",
+              "enum": [2, 3, 4, 6, 12]
+            },
+            "description": "Nullable account-scoped per-card widths (12-column grid). Null preserves the legacy grouped visual arrangement; an object, including an empty one, enables freely ordered cards. Key must be a registered Overview widget ID. Panels require width >= 4, charts >= 3 and backend table >= 6."
+          },
           "dashboard_hidden_widgets": {
             "type": "array",
-            "maxItems": 62,
+            "maxItems": 78,
             "uniqueItems": true,
             "items": {
               "type": "string",
@@ -3616,7 +3642,23 @@
                 "cache_diagnostics",
                 "process_diagnostics",
                 "network_diagnostics",
-                "backend_table"
+                "backend_table",
+                "extra_cold_queue_memory",
+                "extra_cold_storage",
+                "wide_transform_activity",
+                "wide_compression_activity",
+                "www_status",
+                "www_kind",
+                "www_capacity",
+                "www_methods",
+                "www_error_rate",
+                "www_php_requests",
+                "www_requests",
+                "www_latency",
+                "www_failures",
+                "www_traffic",
+                "www_top_services",
+                "www_status_trend"
               ]
             },
             "default": [

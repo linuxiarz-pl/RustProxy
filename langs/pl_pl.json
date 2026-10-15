@@ -2705,5 +2705,9 @@
     "webLiveKinds": "Statyczne / PHP / inne",
     "webLiveBytes": "Wysłana treść",
     "webLiveNoPhp": "PHP wyłączone"
-  }
+  },
+  "overviewLayoutNarrow": "Zmniejsz szerokość karty",
+  "overviewLayoutWiden": "Zwiększ szerokość karty",
+  "overviewLayoutWidth": "Szerokość karty w siatce 12 kolumn",
+  "overviewLayoutInlineHint": "Układ odblokowany: przenoś dowolne karty i zmieniaj ich szerokość przyciskami − / + (2, 3, 4, 6 lub 12 kolumn). Zapisz lub anuluj zmiany."
 }

@@ -9,16 +9,19 @@ window.rustProxyMasonry = (() => {
 
     function refresh() {
         const previous = widgets();
-        const ordered = previous.map((node, index) => ({ node, index }))
+        // Existing layouts (without a width map) retain their historical rows.
+        // Once a user moves/resizes a block, DOM order is the actual order.
+        const legacy = grid.dataset.overviewLayoutMode !== "custom";
+        const ordered = legacy ? previous.map((node, index) => ({ node, index }))
             .sort((a, b) => group(a.node) - group(b.node) || a.index - b.index)
-            .map(item => item.node);
+            .map(item => item.node) : previous;
         if (ordered.some((node, i) => node !== previous[i])) grid.append(...ordered);
         let lastGroup = -1;
         for (const node of ordered) {
             for (const key of ["position", "left", "top", "width", "minHeight", "gridColumnStart",
                 "gridColumnEnd", "gridRowStart", "gridRowEnd", "alignSelf"]) node.style[key] = "";
             node.classList.remove("overview-row-start");
-            if (node.hidden) continue;
+            if (node.hidden || !legacy) continue;
             const current = group(node);
             if (current !== lastGroup) node.classList.add("overview-row-start");
             lastGroup = current;

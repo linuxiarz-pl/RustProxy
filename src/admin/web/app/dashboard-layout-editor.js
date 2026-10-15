@@ -20,43 +20,60 @@ window.rustProxyDashboardLayout = (() => {
     function initialDraft() {
         const prefs = window.rustProxyPreferences?.current?.() || ADMIN_APPEARANCE_DEFAULTS;
         const order = normalizeDashboardWidgets(prefs.dashboard_widgets);
-        return { order, hidden: new Set(normalizeHiddenDashboardWidgets(prefs.dashboard_hidden_widgets, prefs.dashboard_widgets)) };
+        return { order, hidden: new Set(normalizeHiddenDashboardWidgets(prefs.dashboard_hidden_widgets, prefs.dashboard_widgets)),
+            sizes: normalizeDashboardWidgetSizes(prefs.dashboard_widget_sizes) };
     }
     function defaultDraft() {
         return {
             order: [...ADMIN_DASHBOARD_WIDGETS],
             hidden: new Set(ADMIN_DEFAULT_HIDDEN_WIDGETS),
+            sizes: null,
         };
     }
     function label(id) {
         const widget = ADMIN_DASHBOARD_BY_ID.get(id);
         return widget ? t(widget.label_key) : id;
     }
-    const groupFor = id => window.rustProxyMasonry?.groupFor?.(id) ?? 0;
     function visibleIds() {
-        return draft.order.filter(id => !draft.hidden.has(id))
-            .sort((a, b) => groupFor(a) - groupFor(b));
+        return dashboardVisualOrder(draft.order, draft.sizes)
+            .filter(id => !draft.hidden.has(id));
+    }
+    function enterFreeLayout() {
+        if (draft.sizes === null) {
+            draft.order = dashboardVisualOrder(draft.order, null);
+            draft.sizes = {};
+        }
     }
     function reorderVisible(nextVisible) {
+        enterFreeLayout();
         const iter = nextVisible.values();
         draft.order = draft.order.map(id => draft.hidden.has(id) ? id : iter.next().value);
         render();
     }
     function move(id, target, after = false) {
         const next = visibleIds();
-        if (id === target || !next.includes(id) || !next.includes(target) || groupFor(id) !== groupFor(target)) return;
+        if (id === target || !next.includes(id) || !next.includes(target)) return;
         next.splice(next.indexOf(id), 1);
         next.splice(next.indexOf(target) + (after ? 1 : 0), 0, id);
         reorderVisible(next);
     }
     function nudge(id, direction) {
         const next = visibleIds(), index = next.indexOf(id), other = index + direction;
-        if (index < 0 || other < 0 || other >= next.length || groupFor(id) !== groupFor(next[other])) return;
+        if (index < 0 || other < 0 || other >= next.length) return;
         [next[index], next[other]] = [next[other], next[index]];
         reorderVisible(next);
-        visibleRoot.querySelectorAll(".overview-layout-tile").forEach(node => {
-            if (node.dataset.previewWidget === id) node.querySelector(".overview-layout-up")?.focus();
-        });
+        visibleRoot.querySelector(`[data-preview-widget="${id}"] .overview-layout-up`)?.focus();
+    }
+    function resize(id, delta) {
+        if (!draft) return;
+        const widths = dashboardAllowedWidths(id);
+        const next = widths[widths.indexOf(dashboardWidgetWidth(id, draft.sizes)) + delta];
+        if (next === undefined) return;
+        enterFreeLayout();
+        if (next === dashboardDefaultWidth(id)) delete draft.sizes[id];
+        else draft.sizes[id] = next;
+        render();
+        visibleRoot.querySelector(`[data-preview-widget="${id}"] .${delta < 0 ? "overview-layout-narrow" : "overview-layout-widen"}`)?.focus();
     }
     function preview(id) {
         const original = document.querySelector(`#panel-overview [data-dashboard-widget="${id}"]`);
@@ -94,6 +111,7 @@ window.rustProxyDashboardLayout = (() => {
         const tiles = visible.map((id, index) => {
             const tile = el("div", undefined, "overview-layout-tile");
             tile.dataset.previewWidget = id;
+            tile.dataset.dashboardSpan = String(dashboardWidgetWidth(id, draft.sizes));
             if (ADMIN_DASHBOARD_BY_ID.get(id)?.category === "panels") tile.classList.add("is-panel");
             tile.draggable = true;
             tile.setAttribute("role", "listitem");
@@ -102,19 +120,39 @@ window.rustProxyDashboardLayout = (() => {
             const grip = el("span", "⠿", "overview-layout-grip");
             grip.setAttribute("aria-hidden", "true");
             const up = el("button", "←", "quiet overview-layout-up");
-            up.type = "button"; up.disabled = index === 0 || groupFor(id) !== groupFor(visible[index - 1]);
+            up.type = "button"; up.disabled = index === 0;
             up.setAttribute("aria-label", `${t("moveUp")}: ${label(id)}`);
             up.addEventListener("click", () => nudge(id, -1));
             const down = el("button", "→", "quiet overview-layout-down");
-            down.type = "button"; down.disabled = index === visible.length - 1 || groupFor(id) !== groupFor(visible[index + 1]);
+            down.type = "button"; down.disabled = index === visible.length - 1;
             down.setAttribute("aria-label", `${t("moveDown")}: ${label(id)}`);
             down.addEventListener("click", () => nudge(id, 1));
             const hide = el("button", t("overviewLayoutEditorHide"), "quiet overview-layout-hide");
             hide.type = "button";
             hide.setAttribute("aria-label", `${t("overviewLayoutEditorHide")}: ${label(id)}`);
             hide.addEventListener("click", () => { draft.hidden.add(id); render(); });
+            const widths = dashboardAllowedWidths(id);
+            const width = dashboardWidgetWidth(id, draft.sizes);
+            const at = widths.indexOf(width);
+            const narrow = el("button", "−", "quiet overview-layout-narrow");
+            narrow.type = "button"; narrow.disabled = at <= 0;
+            narrow.setAttribute("aria-label", `${t("overviewLayoutNarrow")}: ${label(id)}`);
+            narrow.addEventListener("click", () => resize(id, -1));
+            const widen = el("button", "+", "quiet overview-layout-widen");
+            widen.type = "button"; widen.disabled = at === widths.length - 1;
+            widen.setAttribute("aria-label", `${t("overviewLayoutWiden")}: ${label(id)}`);
+            widen.addEventListener("click", () => resize(id, 1));
+            const widthValue = el("span", `${width}/12`, "overview-layout-width-value");
+            widthValue.title = t("overviewLayoutWidth");
+            // The visual editor intentionally keeps uniformly sized previews.
+            // Group sizing separately from ordering/hiding so both sets wrap
+            // inside a narrow dialog rather than spilling into adjacent tiles.
+            const sizeActions = el("span", undefined, "overview-layout-size-actions");
+            sizeActions.append(narrow, widthValue, widen);
+            const orderActions = el("span", undefined, "overview-layout-order-actions");
+            orderActions.append(up, down, hide);
             const controls = el("span", undefined, "overview-layout-controls");
-            controls.append(up, down, hide);
+            controls.append(sizeActions, orderActions);
             toolbar.append(grip, dashboardWidgetTypeBadge(id), controls);
             tile.append(toolbar, preview(id));
             tile.addEventListener("dragstart", event => {
@@ -125,7 +163,7 @@ window.rustProxyDashboardLayout = (() => {
                 tile.classList.add("is-dragging");
             });
             tile.addEventListener("dragover", event => {
-                if (!dragging || dragging === id || groupFor(dragging) !== groupFor(id)) return;
+                if (!dragging || dragging === id) return;
                 event.preventDefault();
                 if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
                 tile.classList.add("is-drop-target");
@@ -201,6 +239,7 @@ window.rustProxyDashboardLayout = (() => {
         try {
             await window.rustProxyPreferences.update({
                 dashboard_widgets: [...defaults.order], dashboard_hidden_widgets: [...defaults.hidden],
+                dashboard_widget_sizes: null,
             });
             resetConfirm.close();
             dialog.close();
@@ -215,6 +254,7 @@ window.rustProxyDashboardLayout = (() => {
         try {
             await window.rustProxyPreferences.update({
                 dashboard_widgets: [...draft.order], dashboard_hidden_widgets: [...draft.hidden],
+                dashboard_widget_sizes: draft.sizes === null ? null : { ...draft.sizes },
             });
             dialog.close();
             toast(t("overviewLayoutEditorSaved"));

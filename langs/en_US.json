@@ -2705,5 +2705,9 @@
     "webLiveKinds": "Static / PHP / other",
     "webLiveBytes": "Body delivered",
     "webLiveNoPhp": "PHP disabled"
-  }
+  },
+  "overviewLayoutNarrow": "Decrease card width",
+  "overviewLayoutWiden": "Increase card width",
+  "overviewLayoutWidth": "Card width in 12-column grid",
+  "overviewLayoutInlineHint": "Layout unlocked: move any card anywhere; use − / + to resize (2, 3, 4, 6 or 12 columns). Save and lock or cancel to revert."
 }

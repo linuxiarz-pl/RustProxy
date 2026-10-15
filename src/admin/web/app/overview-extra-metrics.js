@@ -87,17 +87,13 @@ window.rustProxyExtraOverview = (() => {
         }
         if (id === "extra_backend_active") {
             const members = Array.isArray(status.backend_pools) ? status.backend_pools.flatMap(pool => pool.members || []) : null;
-            return {
-                value: members ? members.reduce((sum, member) => sum + (positive(member.active) ?? 0), 0) : null,
-                unit: "count", detail: ""
-            };
+            return { value: members ? members.reduce((sum, member) => sum + (positive(member.active) ?? 0), 0) : null,
+                unit: "count", detail: "" };
         }
         if (id === "extra_backend_unhealthy") {
-            return {
-                value: Array.isArray(status.backend_pools) ? status.backend_pools.reduce((sum, pool) =>
-                    sum + (pool.members || []).filter(member => member.status === "down").length, 0) : null,
-                unit: "count", detail: ""
-            };
+            return { value: Array.isArray(status.backend_pools) ? status.backend_pools.reduce((sum, pool) =>
+                sum + (pool.members || []).filter(member => member.status === "down").length, 0) : null,
+            unit: "count", detail: "" };
         }
         if (id === "extra_cache_memory") return ramBudget(c.resident_bytes, c.hot_limit_bytes);
         if (id === "extra_cold_queue_memory") return ramBudget(c.cold_queue_bytes, c.cold_queue_limit_bytes);
@@ -127,10 +123,8 @@ window.rustProxyExtraOverview = (() => {
         const { deltas, seconds } = result;
         if (unit === "rate") return { value: deltas[0] / seconds, unit, detail: "" };
         const sum = id === "extra_cache_hit_rate" ? deltas[0] + deltas[1] : deltas[1];
-        return {
-            value: sum > 0 ? Math.min(100, deltas[0] / sum * 100) : null, unit, detail: "",
-            slices: id === "extra_cache_hit_rate" ? [deltas[0], deltas[1]] : null
-        };
+        return { value: sum > 0 ? Math.min(100, deltas[0] / sum * 100) : null, unit, detail: "",
+            slices: id === "extra_cache_hit_rate" ? [deltas[0], deltas[1]] : null };
     }
     function format(value, unit) {
         if (value == null) return "-";

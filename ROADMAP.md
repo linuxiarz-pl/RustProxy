@@ -1,5 +1,27 @@
 # RustProxy roadmap
 
+## 0.33.3 - Adjustable Overview card widths and cross-type ordering
+
+- [x] Apply Appearance **theme** highlighting and corner radius to sidebar
+  navigation, including mobile layout and accessible contrast on light themes;
+  keep menu colors independent of the chart palette.
+- [x] Test navigation colors in Chromium across 4 themes and 8 chart palettes
+  (invariance within each theme), 5 corner settings, hover, mobile and RTL.
+
+
+- [x] Keep the visual layout editor readable at 320-1920px with stable
+  three/two/one-column previews, wrapping controls and no horizontal overflow;
+  leave actual dashboard widths and free ordering unchanged.
+- [x] Stretch plotted SVG history across the actual card width when resizing,
+  including dynamic network-interface plots, without stretching donut charts.
+- [x] Allow widths of 2, 3, 4, 6 and 12/12 columns in inline and visual editors;
+  keep the smallest text/sparkline cards expandable and add a 4-chart desktop row.
+- [x] Allow free card placement across former size groups, including at the
+  top of Overview, and reduce unused row gaps with CSS dense packing.
+- [x] Preserve legacy grouped layouts until edited, retain saved hidden/order
+  preferences, and support cancel, save, modal preview and reset.
+- [x] Add browser coverage for real move/size clicks and responsive layouts.
+
 ## 0.33.2 - Shared progressbar visual settings
 
 - [x] Apply Appearance corner rounding to native Cache progressbars and
@@ -60,7 +82,6 @@
   and match their corner radius while preserving observed protocol colors.
 - [x] On phone-size Overview, remove the nested Network interface chart scroll
   region, while retaining chart SVG/text nodes on ordinary live updates.
-
 
 ## 0.32.6
 
