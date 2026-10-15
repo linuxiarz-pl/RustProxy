@@ -1083,9 +1083,8 @@
                         </article>
                         <article class="card activity-card" data-dashboard-widget="traffic_chart">
                             <div class="card-heading">
-                                <div><span class="small-label" data-i18n="liveTraffic">LIVE TRAFFIC</span>
-                                    <h2 data-i18n="requestsPerSecond">Requests per second</h2>
-                                </div><span class="pill live" data-i18n="live">LIVE</span>
+                                <h2 data-i18n="requestsPerSecond">Requests per second</h2>
+                                <span id="chart-peak">max 0.0 req/s</span>
                             </div><svg preserveAspectRatio="none" aria-label="Recent request rate" id="traffic-chart"
                                 role="img" viewbox="0 0 600 130">
                                 <path class="chart-grid" d="M0 25H600 M0 65H600 M0 105H600"></path>
@@ -1112,7 +1111,7 @@
                                         id="rate-transform">0.0/s</b></span>
                             </div>
                             <div class="chart-footer"><span data-i18n="lastMinute">Recent samples / resets on
-                                    reload</span><span id="chart-peak">peak 0 req/s</span></div>
+                                    reload</span></div>
                         </article>
                         <article class="card system-card" data-dashboard-widget="system_chart">
                             <div class="card-heading">
@@ -1143,7 +1142,7 @@
                                 <div><span class="small-label" data-i18n="connectionActivity">CONNECTION ACTIVITY</span>
                                     <h2><span id="connection-current">0</span> <small data-i18n="connections">Open
                                             connections</small></h2>
-                                </div><span class="pill live" data-i18n="live">LIVE</span>
+                                </div>
                             </div>
                             <svg preserveAspectRatio="none" aria-label="Connection activity history"
                                 data-i18n-aria="connectionActivity" id="connection-chart" role="img"

@@ -770,6 +770,17 @@ h1 {
     display: block;
 }
 
+.activity-card .card-heading {
+    flex-wrap: wrap;
+}
+
+.activity-card #chart-peak {
+    margin-left: auto;
+    color: var(--muted);
+    font: 9px var(--mono);
+    white-space: nowrap;
+}
+
 .pill {
     padding: 4px 8px;
     border: 1px solid var(--pill-line);

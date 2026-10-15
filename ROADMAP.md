@@ -1,5 +1,19 @@
 # RustProxy roadmap
 
+## 0.33.5 - Adaptive Overview CPU chart scale
+
+- [x] Autoscale only the System and process CPU timeline using its measured
+  history; retain actual percentage labels and both plotted series.
+- [x] Give the CPU plot the standard wide-chart height; leave other chart
+  scales, Overview cards and dashboard sizing behavior unchanged.
+- [x] Add simulated real-browser checks for plot geometry and low/high CPU
+  samples across viewport widths and Dashboard densities.
+- [x] Replace the Overview Requests per second LIVE badge with its live maximum
+  rate, remove the LIVE TRAFFIC eyebrow and the duplicate peak footer entry.
+- [x] Remove Connection Activity's LIVE badge, preserving its metrics.
+- [x] Browser-test the two card headings, dynamic peak update and responsive
+  placement across viewport widths, dashboard densities and card spans.
+
 ## 0.33.4 - Web Server/Vhost live-metric visual parity
 
 - [x] Show per-Web-Service live metrics without expanding a section.
@@ -17,8 +31,6 @@
   keep menu colors independent of the chart palette.
 - [x] Test navigation colors in Chromium across 4 themes and 8 chart palettes
   (invariance within each theme), 5 corner settings, hover, mobile and RTL.
-
-
 - [x] Keep the visual layout editor readable at 320-1920px with stable
   three/two/one-column previews, wrapping controls and no horizontal overflow;
   leave actual dashboard widths and free ordering unchanged.

@@ -1,4 +1,18 @@
-# RustProxy 0.33.4
+# RustProxy 0.33.5
+
+## 0.33.5: adaptive CPU chart scaling on Overview
+
+- **System and process CPU** now uses the same adaptive vertical scale as other
+  Overview time-series charts, instead of forcing a 0–100% axis. Low CPU
+  readings are visible while the legend continues to show their actual values.
+- Keep the CPU chart at the same responsive height as other wide Overview
+  charts (including HTTP protocol mix); do not shrink it or change any other
+  charts, grid layout, sampling, APIs, databases or saved preferences.
+- Overview heading follow-up: **Requests per second** shows the existing
+  dynamic `max XX.X req/s` value in the upper-right instead of the LIVE badge;
+  remove the redundant LIVE TRAFFIC eyebrow and its former peak footer label.
+  Remove the LIVE badge from **Connection Activity**, without changing its
+  counter, history, legend or chart rendering.
 
 ## 0.33.4: unified Web Server live metrics
 
