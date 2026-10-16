@@ -6,6 +6,17 @@
 This is the source implementation contract. Rust compilation and runtime acceptance
 were not performed in the packaging environment; see TEST_REPORT.md.
 
+## Backend quick-view in Vhosts
+
+Click the **Backends** count or the **Status** tile of a Vhost to open its
+backend list. Each member displays the configured ID, origin host/IP and port,
+HTTP/HTTPS scheme and HTTP mode, current reported health and `last_status`.
+`last_status` is the most recent HTTP code from a proxied request; zero/no
+member means no known HTTP response, not a failed probe. DNS origins show the
+configured hostname, as the status API does not report the resolved IP.
+The panel updates from the existing status feed without initiating requests,
+and supports Escape and click-outside dismissal.
+
 ## One vhost, one backend pool
 
 A `vhosts` entry owns an `id`, `enabled`, `frontend`, `source`, `backends`, `load_balancing`,

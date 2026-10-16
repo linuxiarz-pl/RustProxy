@@ -1,3 +1,4 @@
+import { renderAdminIndex } from './panel_html.mjs';
 // Simulated DOM/status regression: no holes or artificial zeros after tab resume.
 // This intentionally does not exercise the running Rust server or real browser.
 import assert from 'node:assert/strict';
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const code = file => fs.readFileSync(path.join(root, 'src/admin/web', file), 'utf8');
-const html = code('index.html');
+const html = renderAdminIndex(root);
 
 class Element {
     constructor() { this.attributes = new Map(); this.style = {}; this.textContent = ''; this.children = []; this.hidden = false; }

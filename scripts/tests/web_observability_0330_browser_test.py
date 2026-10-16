@@ -1,4 +1,5 @@
 from pathlib import Path
+from panel_html import render_admin_index
 import re, json
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[2]
@@ -26,7 +27,7 @@ bundle=concatenate('admin_app_javascript')
 assert 'window.rustProxyOverviewSamples =' in bundle
 assert bundle.index('window.rustProxyOverviewSamples =') < bundle.index('window.rustProxyOverviewSamples.onChange(')
 css=(root/'src/admin/web/style.css').read_text()
-html=(root/'src/admin/web/index.html').read_text()
+html=render_admin_index(root)
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True, executable_path='/usr/bin/chromium',args=['--no-sandbox','--allow-file-access-from-files'])
     for width in [320,375,800,1440]:

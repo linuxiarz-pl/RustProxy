@@ -1,3 +1,4 @@
+import { renderAdminIndex } from './panel_html.mjs';
 // Simulated browser/status contract: this does not exercise the Rust server.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const html = read('src/admin/web/index.html');
+const html = renderAdminIndex(root);
 const controllerSource = read('src/admin/web/app/overview-samples.js');
 const store = new Map();
 

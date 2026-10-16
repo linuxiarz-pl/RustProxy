@@ -4,12 +4,13 @@
 Runs a simulated authenticated DOM rather than a live RustProxy service.
 """
 from pathlib import Path
+from panel_html import render_admin_index
 import json
 import re
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-HTML = (ROOT / 'src/admin/web/index.html').read_text(encoding='utf-8')
+HTML = render_admin_index(ROOT)
 CSS = (ROOT / 'src/admin/web/style.css').read_text(encoding='utf-8')
 ROUTER = (ROOT / 'src/admin/router.rs').read_text(encoding='utf-8')
 
@@ -76,7 +77,7 @@ with sync_playwright() as p:
                         noTrafficEyebrow: !traffic.querySelector('.small-label'),
                         noTrafficLiveBadge: !traffic.querySelector('.pill.live'),
                         noConnectionLiveBadge: !connection.querySelector('.pill.live'),
-                        connectionTitleIntact: !!connection.querySelector('.card-heading .small-label[data-i18n="connectionActivity"]'),
+                        connectionTitleIntact: !!connection.querySelector('.card-heading h3.overview-chart-heading[data-i18n="connectionActivity"]'),
                         peakInsideCard: peakRect.left >= cardRect.left - 1 && peakRect.right <= cardRect.right + 1,
                         peakInsideHeading: peakRect.top >= headingRect.top - 1 && peakRect.bottom <= headingRect.bottom + 1,
                         browserOverflow: document.documentElement.scrollWidth - innerWidth,

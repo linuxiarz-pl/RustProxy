@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from io import BytesIO
 from pathlib import Path
+from panel_html import render_admin_index
 import re
 
 from PIL import Image
@@ -14,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 CSS = (ROOT / 'src/admin/web/style.css').read_text(encoding='utf-8')
-APP_HTML = (ROOT / 'src/admin/web/index.html').read_text(encoding='utf-8')
+APP_HTML = render_admin_index(ROOT)
 assert re.search(r'<div class="overview-meter system-memory-meter" id="memory-meter"', APP_HTML)
 assert 'id="memory-meter-fill"' in APP_HTML
 CORNERS = {'default': '3px', 'square': '0px', 'subtle': '2px', 'rounded': '4px', 'extra': '999px'}

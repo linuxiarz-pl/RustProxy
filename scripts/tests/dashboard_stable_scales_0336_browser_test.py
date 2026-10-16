@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """0.33.6 plot size/scale checks in simulated Chromium, not a running RustProxy."""
 from pathlib import Path
+from panel_html import render_admin_index
 import re
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-HTML = (ROOT / 'src/admin/web/index.html').read_text(encoding='utf-8')
+HTML = render_admin_index(ROOT)
 CSS = (ROOT / 'src/admin/web/style.css').read_text(encoding='utf-8')
 SCALES = (ROOT / 'src/admin/web/app/chart-scales.js').read_text(encoding='utf-8')
 RATES = (ROOT / 'src/admin/web/app/rate-sampling.js').read_text(encoding='utf-8')

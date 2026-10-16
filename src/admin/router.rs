@@ -69,7 +69,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/dashboard-widgets.json"),
             ");",
             include_str!("web/app/preferences.js"),
-            include_str!("web/app/dashboard-layout-editor.js"),
+            include_str!("web/app/dashboard-presets.js"),
             include_str!("web/app/dashboard-inline-layout.js"),
             include_str!("web/app/stream-dashboard.js"),
             include_str!("web/app/backend-dashboard.js"),
@@ -249,6 +249,14 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/api/file-logs", get(file_logs))
         .route("/api/file-logs/query", get(file_logs_query))
         .route("/api/preferences", get(preferences).put(update_preferences))
+        .route("/api/dashboard-presets", get(dashboard_presets))
+        .route(
+            "/api/dashboard-presets/{name}",
+            put(save_dashboard_preset)
+                .patch(rename_dashboard_preset)
+                .delete(delete_dashboard_preset)
+                .layer(DefaultBodyLimit::max(10240)),
+        )
         .route("/api/audit", get(audit))
         .route("/api/events", get(events))
         .route("/metrics", get(metrics))

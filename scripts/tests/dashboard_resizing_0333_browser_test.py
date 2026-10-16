@@ -7,6 +7,7 @@ not a Rust server integration test.
 import json
 import re
 from pathlib import Path
+from panel_html import render_admin_index
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,7 +42,7 @@ assert set(PRESET['dashboard_hidden_widgets']).issubset(set(PRESET['dashboard_wi
 assert PRESET['dashboard_density'] == 'compact' and PRESET['overview_samples'] == 600
 assert sum(w['id'].startswith('www_') and w['id'] in PRESET['dashboard_hidden_widgets'] for w in REGISTRY) == 12
 
-HTML = (ROOT / 'src/admin/web/index.html').read_text()
+HTML = render_admin_index(ROOT)
 CSS = (ROOT / 'src/admin/web/style.css').read_text()
 BUNDLE = app_bundle()
 assert BUNDLE.index('const ADMIN_DASHBOARD_DEFAULTS =') < BUNDLE.index('window.rustProxyOverviewSamples =')
@@ -96,6 +97,8 @@ with sync_playwright() as p:
                 return window.__savedDashboard;
             };
             applyAdminPreferences(window.__savedDashboard);
+            api = async path => { if (path === '/api/dashboard-presets') return []; throw new Error('unexpected API ' + path); };
+            appConfirm = async () => true;
         }''')
         # Unchanged previous accounts preserve historic grouped rows.
         assert page.evaluate('''() => ({
@@ -142,27 +145,26 @@ with sync_playwright() as p:
         assert page.locator(selector).get_attribute('data-dashboard-span') == '2'
         assert page.locator('[data-dashboard-widget="wide_transform_activity"]').get_attribute('data-dashboard-span') == '6'
         assert page.evaluate('window.__savedDashboard.dashboard_widget_sizes') is None
-        # In a fresh draft, the modal editor also provides width controls.
-        page.locator('#overview-layout-open').click()
-        page.wait_for_function("document.getElementById('overview-layout-dialog').open")
-        tile = '#overview-layout-visible [data-preview-widget="wide_transform_activity"]'
-        page.locator(tile + ' .overview-layout-narrow').click()
+        # The actual unlocked dashboard remains the only layout editor.
+        page.locator('#overview-layout-unlock').click()
+        page.wait_for_function('window.rustProxyInlineLayout.isEditing()')
+        tile = '[data-dashboard-widget="wide_transform_activity"]'
+        page.locator(tile + ' .overview-inline-narrow').click()
         assert page.locator(tile).get_attribute('data-dashboard-span') == '4'
-        page.locator(tile + ' .overview-layout-narrow').click()
+        page.locator(tile + ' .overview-inline-narrow').click()
         assert page.locator(tile).get_attribute('data-dashboard-span') == '3'
-        # Modal drag-and-drop also works across former small/wide size groups.
         page.evaluate('''() => {
-            const from = document.querySelector('[data-preview-widget="wide_transform_activity"]');
-            const to = document.querySelector('[data-preview-widget="requests"]');
+            const from = document.querySelector('[data-dashboard-widget="wide_transform_activity"] .overview-inline-grip');
+            const to = document.querySelector('[data-dashboard-widget="requests"] .overview-inline-grip');
             const transfer = new DataTransfer();
             from.dispatchEvent(new DragEvent('dragstart', {bubbles:true,cancelable:true,dataTransfer:transfer}));
-            to.dispatchEvent(new DragEvent('drop', {bubbles:true,cancelable:true,dataTransfer:transfer}));
+            to.dispatchEvent(new DragEvent('drop', {bubbles:true,cancelable:true,dataTransfer:transfer,clientX:0}));
             from.dispatchEvent(new DragEvent('dragend', {bubbles:true}));
         }''')
-        page.locator('#overview-layout-save').click()
-        page.wait_for_function("!document.getElementById('overview-layout-dialog').open")
+        page.locator('#overview-inline-save').click()
+        page.wait_for_function('!window.rustProxyInlineLayout.isEditing()')
         assert page.evaluate('window.__savedDashboard.dashboard_widget_sizes.wide_transform_activity') == 3
-        assert page.evaluate('window.__savedDashboard.dashboard_widgets[0]') == 'wide_transform_activity' 
+        assert page.evaluate('window.__savedDashboard.dashboard_widgets[0]') == 'wide_transform_activity'
         # Reload account settings: new card width persists.
         page.evaluate('applyAdminPreferences(window.__savedDashboard)')
         assert page.locator('[data-dashboard-widget="wide_transform_activity"]').get_attribute('data-dashboard-span') == '3'
@@ -185,10 +187,9 @@ with sync_playwright() as p:
             assert all(b['w'] > 150 for b in data['boxes']), (width,data)
         assert page.evaluate('document.documentElement.scrollWidth - window.innerWidth') <= 2, (width, data)
         page.locator('#overview-layout-open').click()
-        page.wait_for_function("document.getElementById('overview-layout-dialog').open")
-        page.locator('#overview-layout-default').click()
-        page.locator('#overview-layout-save').click()
-        page.wait_for_function("!document.getElementById('overview-layout-dialog').open")
+        page.wait_for_function("document.getElementById('overview-presets-dialog').open")
+        page.locator('#overview-presets-factory').click()
+        page.wait_for_function("!document.getElementById('overview-presets-dialog').open")
         assert page.evaluate('window.__savedDashboard.dashboard_widget_sizes') is None
         assert page.evaluate('window.__savedDashboard.dashboard_widgets') == PRESET['dashboard_widgets']
         assert page.evaluate('document.getElementById("dashboard-overview-grid").dataset.overviewLayoutMode') == 'legacy'

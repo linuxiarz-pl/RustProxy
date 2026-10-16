@@ -7,6 +7,7 @@ Run: python3 scripts/tests/web_server_0330_ui_test.py
 from __future__ import annotations
 import json
 from pathlib import Path
+from panel_html import render_admin_index
 import re
 from playwright.sync_api import sync_playwright
 
@@ -58,7 +59,7 @@ with sync_playwright() as p:
         page = browser.new_page(viewport={'width': width, 'height': 900})
         errors = []
         page.on('pageerror', lambda err: errors.append(str(err)))
-        page.set_content((ROOT / 'src/admin/web/index.html').read_text())
+        page.set_content(render_admin_index(ROOT))
         page.add_style_tag(content=(ROOT / 'src/admin/web/style.css').read_text())
         page.add_script_tag(content=BUNDLE)
         page.evaluate("""() => {

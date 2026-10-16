@@ -1,3 +1,4 @@
+import { renderAdminIndex } from './panel_html.mjs';
 // Deterministic Overview widget regression; simulated DOM/status, no running API.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +7,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const html = fs.readFileSync(path.join(root, 'src/admin/web/index.html'), 'utf8');
+const html = renderAdminIndex(root);
 const registry = JSON.parse(fs.readFileSync(path.join(root, 'src/admin/web/dashboard-widgets.json'), 'utf8'));
 const lang = JSON.parse(fs.readFileSync(path.join(root, 'langs/en_US.json'), 'utf8')).translations;
 const code = file => fs.readFileSync(path.join(root, 'src/admin/web', file), 'utf8');

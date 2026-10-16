@@ -2,6 +2,7 @@
 //! No database call is made from the public HTTP forwarding path.
 use crate::config::{Config, Envelope};
 mod certificate_api;
+mod dashboard_presets;
 mod history;
 use anyhow::{ensure, Context, Result};
 pub use history::{ConfigurationHistoryDetail, ConfigurationRevision};
@@ -12,7 +13,7 @@ use sqlx::{
 };
 use std::{path::Path, time::Duration};
 
-pub const SCHEMA_VERSION: i64 = 9;
+pub const SCHEMA_VERSION: i64 = 10;
 pub const CERTIFICATE_API_CREDENTIAL_CAPACITY: i64 = 32;
 pub const AUDIT_CAPACITY: i64 = 10_000;
 
@@ -123,6 +124,9 @@ impl Store {
         ))
         .execute(&mut *tx)
         .await?;
+        sqlx::raw_sql(include_str!("../migrations/0010_dashboard_presets.sql"))
+            .execute(&mut *tx)
+            .await?;
         sqlx::query("INSERT OR IGNORE INTO configuration(id, revision, document) VALUES(1, 0, ?)")
             .bind(serde_json::to_string(initial)?)
             .execute(&mut *tx)
@@ -133,7 +137,7 @@ impl Store {
         .bind(crate::auth::now())
         .execute(&mut *tx)
         .await?;
-        sqlx::query("PRAGMA user_version = 9")
+        sqlx::query("PRAGMA user_version = 10")
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;

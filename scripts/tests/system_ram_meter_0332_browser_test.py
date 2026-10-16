@@ -4,6 +4,7 @@
 This is a simulated authenticated DOM/status test, not a Rust runtime integration test.
 """
 from pathlib import Path
+from panel_html import render_admin_index
 import json
 import re
 from playwright.sync_api import sync_playwright
@@ -29,7 +30,7 @@ def bundle_for(section):
             result.append(json.loads(line[:-1]))
     return '\n'.join(result)
 
-html = (ROOT / 'src/admin/web/index.html').read_text()
+html = render_admin_index(ROOT)
 css = (ROOT / 'src/admin/web/style.css').read_text()
 js = bundle_for('admin_app_javascript')
 with sync_playwright() as playwright:

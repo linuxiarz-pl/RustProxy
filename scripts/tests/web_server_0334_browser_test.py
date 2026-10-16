@@ -5,12 +5,13 @@ Chromium exercises the real assembled admin JS/CSS and responsive layouts.
 It does not establish Rust, SSE or PHP-FPM runtime acceptance.
 """
 from pathlib import Path
+from panel_html import render_admin_index
 import json
 import re
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-HTML = (ROOT / 'src/admin/web/index.html').read_text()
+HTML = render_admin_index(ROOT)
 CSS = (ROOT / 'src/admin/web/style.css').read_text()
 ROUTER = (ROOT / 'src/admin/router.rs').read_text()
 

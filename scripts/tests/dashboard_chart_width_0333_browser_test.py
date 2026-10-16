@@ -7,10 +7,11 @@ fake network-interface samples. This does not exercise Rust HTTP/SSE.
 import json
 import re
 from pathlib import Path
+from panel_html import render_admin_index
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-HTML = (ROOT / 'src/admin/web/index.html').read_text()
+HTML = render_admin_index(ROOT)
 CSS = (ROOT / 'src/admin/web/style.css').read_text()
 ROUTER = (ROOT / 'src/admin/router.rs').read_text()
 

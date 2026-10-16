@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static contracts for 0.33.0 WWW observability (not Rust compilation)."""
 from pathlib import Path
+from panel_html import render_admin_index
 import json
 import re
 import tomllib
@@ -18,7 +19,7 @@ widgets = [w for w in registry if w['id'].startswith('www_')]
 assert len(widgets) == 12
 assert all(w['default_hidden'] is True for w in widgets)
 assert len({w['id'] for w in registry}) == len(registry)
-html = read('src/admin/web/index.html')
+html = render_admin_index(ROOT)
 english = json.loads(read('langs/en_US.json'))['translations']
 polish = json.loads(read('langs/pl_pl.json'))['translations']
 for widget in widgets:

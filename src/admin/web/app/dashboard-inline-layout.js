@@ -162,7 +162,7 @@ window.rustProxyInlineLayout = (() => {
         draft = original = null;
     }
     async function begin() {
-        if (draft || opening || saving || $("overview-layout-dialog")?.open) return;
+        if (draft || opening || saving || $("overview-presets-dialog")?.open) return;
         opening = true;
         unlock.disabled = true;
         try {
