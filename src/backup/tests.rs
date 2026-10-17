@@ -7,11 +7,25 @@ mod tests {
         let input = dir.path().join("input");
         let encrypted = dir.path().join("backup.rpb");
         let output = dir.path().join("output");
+        let wrong_output = dir.path().join("wrong-password-output");
+        let tampered = dir.path().join("tampered.rpb");
+        let tampered_output = dir.path().join("tampered-output");
         fs::write(&input, b"private backup payload").unwrap();
         let crypto = new_crypto("correct horse battery staple").unwrap();
         encrypt_archive(&input, &encrypted, &crypto).unwrap();
-        assert!(decrypt_archive(&encrypted, &output, "wrong password").is_err());
+        let error = decrypt_archive(&encrypted, &wrong_output, "wrong password").unwrap_err();
+        assert!(error.to_string().contains("incorrect backup password or corrupted archive"));
         decrypt_archive(&encrypted, &output, "correct horse battery staple").unwrap();
+        assert_eq!(fs::read(&output).unwrap(), b"private backup payload");
+
+        let mut bytes = fs::read(&encrypted).unwrap();
+        // Corrupt the last authentication-tag byte, before the four-byte EOF marker.
+        let tag_byte = bytes.len() - 5;
+        bytes[tag_byte] ^= 1;
+        fs::write(&tampered, bytes).unwrap();
+        let error = decrypt_archive(&tampered, &tampered_output, "correct horse battery staple")
+            .unwrap_err();
+        assert!(error.to_string().contains("incorrect backup password or corrupted archive"));
         assert_eq!(fs::read(&output).unwrap(), b"private backup payload");
     }
 

@@ -205,6 +205,13 @@ impl Cache {
             _permit: permit,
             _fill_leader: fill_leader,
         };
+        // A genuinely finished body (including an empty local file) may never
+        // be polled by Hyper. EOS is the proof here, not Content-Length alone;
+        // finish still enforces expected length, privacy and ticket validity.
+        if body.is_end_stream() {
+            candidate.finish();
+            return Response::from_parts(parts, body);
+        }
         Response::from_parts(
             parts,
             Body::new(FillBody {

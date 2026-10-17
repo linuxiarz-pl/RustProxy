@@ -173,6 +173,19 @@ pub fn no_transform(headers: &HeaderMap) -> bool {
         })
 }
 
+/// Preserve exactly the request inputs used by encoding after forwarding has
+/// consumed the request. Repeated field values and opaque bytes stay intact;
+/// unrelated cookies, authorization and custom headers do not need a copy.
+pub(crate) fn request_headers(headers: &HeaderMap) -> HeaderMap {
+    let mut selected = HeaderMap::new();
+    for name in ["accept-encoding", "range", "cache-control"] {
+        for value in headers.get_all(name) {
+            selected.append(name, value.clone());
+        }
+    }
+    selected
+}
+
 fn eligible(
     response: &Response,
     request: &HeaderMap,

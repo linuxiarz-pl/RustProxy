@@ -2,7 +2,7 @@ use super::{
     fastcgi::{
         method_not_allowed_response, php_for_path, php_response, protected_script_without_handler,
     },
-    filesystem::{list_directory_sync, path_components},
+    filesystem::{list_directory_sync, path_components, FilesystemRoot},
     htaccess,
     response::{
         add_service_headers, builtin_error_response, directory_listing, directory_redirect,
@@ -345,10 +345,10 @@ async fn serve_inner(
     ) {
         return builtin_error_response(StatusCode::FORBIDDEN, &method);
     }
-    let service_for_list = service.clone();
+    let root = FilesystemRoot::for_service(service);
     let components_for_list = components.clone();
     let mut entries = match tokio::task::spawn_blocking(move || {
-        list_directory_sync(&service_for_list, &components_for_list)
+        list_directory_sync(&root, &components_for_list)
     })
     .await
     {

@@ -34,7 +34,9 @@ mod tests {
 
     #[test]
     fn application_style_hosts_require_a_bundled_template() {
-        assert!(host(crate::pages::Kind::Builtin, 404).validate().is_ok());
-        assert!(host(crate::pages::Kind::Builtin, 500).validate().is_err());
+        for status in crate::pages::BUILTIN_ERROR_CODES {
+            assert!(host(crate::pages::Kind::Builtin, status).validate().is_ok(), "{status}");
+        }
+        assert!(host(crate::pages::Kind::Builtin, 418).validate().is_err());
     }
 }

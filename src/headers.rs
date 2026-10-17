@@ -73,6 +73,7 @@ fn protected(name: &str) -> bool {
             | "forwarded"
             | "x-real-ip"
             | "x-request-id"
+            | "x-rustproxy-backend"
             | "x-rust-proxy-backend"
             | "x-rust-proxy-backend-time"
             | "x-rustproxy-backend-time"

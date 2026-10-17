@@ -218,6 +218,7 @@ mod authority_tests {
     #[test]
     fn generated_policy_and_gateway_errors_use_html_pages() {
         for status in [
+            StatusCode::BAD_GATEWAY,
             StatusCode::FORBIDDEN,
             StatusCode::TOO_MANY_REQUESTS,
             StatusCode::SERVICE_UNAVAILABLE,
@@ -231,11 +232,6 @@ mod authority_tests {
             );
             assert_eq!(response.headers().get("cache-control").unwrap(), "no-store");
         }
-        let response = error(StatusCode::BAD_GATEWAY, "internal detail\n");
-        assert_ne!(
-            response.headers().get("content-type").unwrap(),
-            "text/html; charset=utf-8"
-        );
     }
     #[test]
     fn locally_generated_pages_remove_cache_metadata() {
@@ -344,6 +340,7 @@ mod authority_tests {
     #[test]
     fn backend_diagnostics_are_opt_in_and_strip_spoofed_values() {
         let mut response = Response::new(Body::empty());
+        response.headers_mut().insert("x-rustproxy-backend", HeaderValue::from_static("canonical-spoof"));
         response
             .headers_mut()
             .insert("x-rust-proxy-backend", HeaderValue::from_static("spoofed"));
@@ -356,6 +353,7 @@ mod authority_tests {
             HeaderValue::from_static("999ms"),
         );
         apply_backend_diagnostic_values(&mut response, false, false);
+        assert!(response.headers().get("x-rustproxy-backend").is_none());
         assert!(response.headers().get("x-rust-proxy-backend").is_none());
         assert!(response
             .headers()
@@ -369,7 +367,9 @@ mod authority_tests {
         response
             .extensions_mut()
             .insert(OriginTiming(Duration::from_millis(12)));
+        response.headers_mut().insert("x-rustproxy-backend", HeaderValue::from_static("canonical-spoof"));
         apply_backend_diagnostic_values(&mut response, true, true);
+        assert!(response.headers().get("x-rustproxy-backend").is_none());
         assert_eq!(
             response.headers().get("x-rust-proxy-backend").unwrap(),
             "origin-a"

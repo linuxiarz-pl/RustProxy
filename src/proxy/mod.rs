@@ -1,6 +1,7 @@
 include!("types.rs");
 include!("error_fallback.rs");
 include!("cache_helpers.rs");
+mod cache_plan;
 mod web_cache_revalidation;
 include!("cache_http_invalidation.rs");
 include!("upstream_helpers.rs");
@@ -14,3 +15,5 @@ include!("tests/h3_navigation_tests.rs");
 
 #[cfg(test)]
 include!("tests/http_invalidation_tests.rs");
+#[cfg(test)]
+include!("tests/cache_fast_path_tests.rs");

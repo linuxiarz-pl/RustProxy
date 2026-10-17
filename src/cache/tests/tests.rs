@@ -23,10 +23,8 @@ mod tests {
         for control in [
             "private, max-age=60",
             "no-store, max-age=60",
-            "max-age=0",
             "max-age=invalid",
             "max-age=60,max-age=90",
-            "public",
             "must-understand, max-age=60",
             "max-age=\"60",
             "max-age=60\"",
@@ -53,13 +51,6 @@ mod tests {
         let mut validator_only = headers("no-cache");
         validator_only.insert("etag", HeaderValue::from_static("\"validator\""));
         assert!(plan(StatusCode::OK, &validator_only, &s, Duration::ZERO).is_some());
-        assert!(plan(
-            StatusCode::OK,
-            &headers("max-age=60,s-maxage=0"),
-            &s,
-            Duration::ZERO
-        )
-        .is_none());
         let shared = plan(
             StatusCode::OK,
             &headers("public, max-age=600, s-maxage=30"),
@@ -74,6 +65,24 @@ mod tests {
         h.remove("age");
         h.insert("set-cookie", "session=secret".parse().unwrap());
         assert!(plan(StatusCode::OK, &h, &s, Duration::ZERO).is_none());
+    }
+
+    #[tokio::test]
+    async fn zero_freshness_is_retained_but_never_served_as_an_unconditional_hit() {
+        for control in ["max-age=0", "public", "max-age=60,s-maxage=0"] {
+            let cache = Cache::new(1);
+            let settings = settings();
+            let ticket = ticket(&cache, &HeaderMap::new());
+            let mut response = Response::new(Body::from("zero-freshness"));
+            *response.headers_mut() = headers(control);
+            let plan = plan(StatusCode::OK, response.headers(), &settings, Duration::ZERO)
+                .expect("valid zero freshness is distinct from a no-store response");
+            assert_eq!(plan.ttl, 0, "{control}");
+            cache.wrap(response, ticket.clone(), plan, &settings)
+                .into_body().collect().await.unwrap();
+            assert_eq!(cache.view().entries, 1, "{control}");
+            assert!(cache.get(&ticket).is_none(), "zero-TTL {control} cannot be an unconditional HIT");
+        }
     }
     #[test]
     fn request_policy_uses_conditional_cache_and_revalidation() {
@@ -1362,21 +1371,23 @@ mod tests {
                 &a,
             )
             .unwrap();
-        let other_transport = cache
+        // Compare unrelated headers/member choice within the same frontend
+        // scheme. HTTP and HTTPS intentionally have distinct cache identities.
+        let other_member = cache
             .ticket(
                 1,
-                "https",
+                "http",
                 "example.test",
                 "pool/member-b",
                 "/asset.js?x=1",
                 &b,
             )
             .unwrap();
-        assert_eq!(base.key, other_transport.key);
+        assert_eq!(base.key, other_member.key);
         let other_url = cache
             .ticket(
                 1,
-                "https",
+                "http",
                 "example.test",
                 "pool/member-b",
                 "/asset.js?x=2",
@@ -1478,5 +1489,55 @@ mod tests {
             assert!(cache.get(&t).is_none());
             assert_eq!(cache.view().fills_active, 0);
         }
+    }
+
+    #[test]
+    fn empty_complete_body_is_cached_without_requiring_a_consumer_poll() {
+        let cache = Cache::new(1);
+        let settings = settings();
+        let ticket = ticket(&cache, &HeaderMap::new());
+        let mut response = Response::new(Body::empty());
+        *response.headers_mut() = headers("public, max-age=600");
+        response.headers_mut().insert("content-length", HeaderValue::from_static("0"));
+        let plan = plan(StatusCode::OK, response.headers(), &settings, Duration::ZERO).unwrap();
+        let response = cache.wrap(response, ticket.clone(), plan, &settings);
+        assert!(response.body().is_end_stream());
+        // HTTP/1.1 Content-Length: 0 does not ask the response body for frames.
+        drop(response);
+        assert!(cache.get(&ticket).is_some());
+        assert_eq!(cache.view().entries, 1);
+        assert_eq!(cache.view().fills_active, 0);
+        assert_eq!(cache.view().rejected_fills, 0);
+    }
+
+    #[test]
+    fn empty_body_with_nonzero_content_length_cannot_publish_a_fill() {
+        let cache = Cache::new(1);
+        let settings = settings();
+        let ticket = ticket(&cache, &HeaderMap::new());
+        let mut response = Response::new(Body::empty());
+        *response.headers_mut() = headers("public, max-age=600");
+        response.headers_mut().insert("content-length", HeaderValue::from_static("6"));
+        let plan = plan(StatusCode::OK, response.headers(), &settings, Duration::ZERO).unwrap();
+        drop(cache.wrap(response, ticket.clone(), plan, &settings));
+        assert!(cache.get(&ticket).is_none());
+        assert_eq!(cache.view().fills_active, 0);
+        assert_eq!(cache.view().rejected_fills, 1);
+    }
+
+    #[test]
+    fn empty_body_completion_still_obeys_purge_barrier() {
+        let cache = Cache::new(1);
+        let settings = settings();
+        let ticket = ticket(&cache, &HeaderMap::new());
+        let mut response = Response::new(Body::empty());
+        *response.headers_mut() = headers("public, max-age=600");
+        response.headers_mut().insert("content-length", HeaderValue::from_static("0"));
+        let plan = plan(StatusCode::OK, response.headers(), &settings, Duration::ZERO).unwrap();
+        cache.purge(None);
+        drop(cache.wrap(response, ticket.clone(), plan, &settings));
+        assert!(cache.get(&ticket).is_none());
+        assert_eq!(cache.view().entries, 0);
+        assert_eq!(cache.view().fills_active, 0);
     }
 }

@@ -142,6 +142,11 @@ fn missing_source_fields_remain_reverse_proxy_for_old_configs() {
 #[test]
 fn host_normalization() {
     assert_eq!(request_host("EXAMPLE.com.:8080").unwrap(), "example.com");
+    assert_eq!(request_host("example.com:65535").unwrap(), "example.com");
+    assert_eq!(request_host("[::1]").unwrap(), "::1");
+    assert_eq!(request_host("[::1]:8080").unwrap(), "::1");
+    assert_eq!(request_host("a:").unwrap(), "a");
+    assert_eq!(request_host("[::1]:").unwrap(), "::1");
     for invalid in [
         "",
         "a..b",
@@ -150,6 +155,12 @@ fn host_normalization() {
         "user@host",
         "-bad.test",
         "a:99999",
+        "a:0",
+        "a:abc",
+        "[::1]:99999",
+        "[::1]:0",
+        "[::1]suffix",
+        "[::1]suffix:80",
     ] {
         assert!(request_host(invalid).is_err(), "{invalid}");
     }
@@ -516,6 +527,7 @@ fn invalid_per_backend_health_policy_rejected_without_global_override() {
         mode: crate::balance::HealthMode::Http,
         interval_ms: 300,
         timeout_ms: 400,
+        slow_response_ms: 0,
         ..Default::default()
     });
     assert!(compile(c.clone(), 1, &policy()).is_err());
@@ -690,6 +702,9 @@ fn local_response_hosts_reserve_frontends_and_do_not_require_backends() {
 #[test]
 fn conflicts_are_rejected() {
     let mut c = demo_config("127.0.0.1:9000".parse().unwrap());
+    // Keep both entries as real Custom Locations; the untouched legacy root
+    // is intentionally normalized away before duplicate-matcher validation.
+    c.vhosts[0].routes[0].path_prefix = "/api".into();
     let mut duplicate = c.vhosts[0].routes[0].clone();
     duplicate.id = "other".into();
     c.vhosts[0].routes.push(duplicate);
@@ -800,6 +815,8 @@ fn http_health_check_defaults_host_to_first_exact_vhost_dns_name() {
 fn per_member_http_health_inherits_vhost_dns_even_when_global_health_is_tcp() {
     let mut c = demo_config("127.0.0.1:9000".parse().unwrap());
     c.vhosts[0].frontend.hosts = vec!["app.example.test".into()];
+    // demo_config explicitly disables probes; this case exercises TCP fallback.
+    c.vhosts[0].load_balancing.health_check.mode = crate::balance::HealthMode::Tcp;
     assert_eq!(c.vhosts[0].load_balancing.health_check.mode, crate::balance::HealthMode::Tcp);
     c.vhosts[0].backends[0].health_check = Some(crate::balance::HealthCheck {
         mode: crate::balance::HealthMode::Http, path: "/healthz".into(), ..Default::default()

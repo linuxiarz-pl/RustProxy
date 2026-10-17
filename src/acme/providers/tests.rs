@@ -7,6 +7,7 @@ mod challenge_tests {
     async fn fixture() -> (Arc<App>, tempfile::TempDir) {
         let directory = tempfile::tempdir().unwrap();
         let certs = directory.path().join("certs");
+        crate::tls::initialize_default(&certs).unwrap();
         let root = certs.join("acme-http01/.well-known/acme-challenge");
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("sample_token"), b"sample_token.thumbprint").unwrap();

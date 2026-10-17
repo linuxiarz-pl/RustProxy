@@ -1,5 +1,5 @@
 use super::{
-    filesystem::{path_components, secure_open_sync, Opened},
+    filesystem::{path_components, secure_open_sync, FilesystemRoot, Opened},
     response::accepts_content_encoding,
     CompiledService,
 };
@@ -9,8 +9,8 @@ use http::{header::LOCATION, HeaderMap, HeaderValue, StatusCode};
 use std::io;
 
 pub(super) async fn open_components(service: &CompiledService, components: Vec<String>) -> io::Result<Opened> {
-    let service = service.clone();
-    tokio::task::spawn_blocking(move || secure_open_sync(&service, &components))
+    let root = FilesystemRoot::for_service(service);
+    tokio::task::spawn_blocking(move || secure_open_sync(&root, &components))
         .await
         .map_err(|_| io::Error::other("Web Server filesystem task failed"))?
 }

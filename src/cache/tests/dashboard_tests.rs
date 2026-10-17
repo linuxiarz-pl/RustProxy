@@ -78,7 +78,7 @@ mod dashboard_tests {
     #[tokio::test]
     async fn dashboard_retains_expired_entries_for_client_max_stale() {
         let cache = Cache::new(7);
-        fill(&cache, "a", "a.example", "/").await;
+        let ticket = fill(&cache, "a", "a.example", "/").await;
         {
             let mut store = cache.store.lock().unwrap();
             for entry in store.entries.values_mut() {
@@ -86,9 +86,16 @@ mod dashboard_tests {
             }
             store.last_sweep = None;
         }
-        assert_eq!(cache.dashboard(None, 0, 50).matching_objects, 1);
+        let dashboard = cache.dashboard(None, 0, 50);
+        assert_eq!(dashboard.matching_objects, 1);
+        assert_eq!(dashboard.objects[0].remaining_ttl_seconds, 0);
+        assert!(dashboard.objects[0].age_seconds >= 2 * 60 * 60);
         assert_eq!(cache.view().entries, 1);
         assert_eq!(cache.view().expired, 0);
+        assert!(cache.get(&ticket).is_none(), "inventory visibility cannot permit unconditional stale delivery");
+        let mut stale = ticket;
+        stale.request_headers.insert("cache-control", HeaderValue::from_static("max-stale"));
+        assert!(cache.get(&stale).unwrap().stale);
     }
     #[test]
     fn bypass_reasons_are_fixed_and_private_inputs_are_not_echoed() {

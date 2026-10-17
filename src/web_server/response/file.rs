@@ -1,3 +1,12 @@
+// Tokio's file reads dispatch blocking work. Larger, bounded chunks avoid one
+// dispatch/copy/body-accounting pass per 4 KiB for ordinary static responses.
+// Size small files and ranges to their payload so they do not reserve 64 KiB.
+const FILE_STREAM_CAPACITY: usize = 64 * 1024;
+
+pub(super) fn file_stream_capacity(body_length: u64) -> usize {
+    body_length.clamp(1, FILE_STREAM_CAPACITY as u64) as usize
+}
+
 pub(super) async fn file_response(
     service: &CompiledService,
     opened: Opened,
@@ -96,7 +105,7 @@ async fn file_response_inner(
     let mut response = Response::new(Body::empty());
     *response.status_mut() = status;
     let boundary = multipart.then(|| format!("rustproxy-{:016x}", rand::random::<u64>()));
-    if let Some(boundary) = &boundary {
+    let response_length = if let Some(boundary) = &boundary {
         response.headers_mut().insert(
             CONTENT_TYPE,
             HeaderValue::from_str(&format!("multipart/byteranges; boundary={boundary}")).unwrap(),
@@ -118,13 +127,16 @@ async fn file_response_inner(
             CONTENT_LENGTH,
             HeaderValue::from_str(&total.to_string()).unwrap(),
         );
+        total
     } else {
         response.headers_mut().insert(CONTENT_TYPE, mime.clone());
         response.headers_mut().insert(
             CONTENT_LENGTH,
             HeaderValue::from_str(&body_length.to_string()).unwrap(),
         );
-    }
+        body_length
+    };
+    let stream_capacity = file_stream_capacity(response_length);
     response
         .headers_mut()
         .insert(ACCEPT_RANGES, HeaderValue::from_static("bytes"));
@@ -184,7 +196,9 @@ async fn file_response_inner(
                 .write_all(format!("--{boundary}--\r\n").as_bytes())
                 .await;
         });
-        *response.body_mut() = Body::from_stream(ReaderStream::new(reader));
+        *response.body_mut() = Body::new(file_body::FileBody::new(
+            ReaderStream::with_capacity(reader, stream_capacity), response_length,
+        ));
         return response;
     }
     if start != 0 {
@@ -195,8 +209,8 @@ async fn file_response_inner(
             );
         }
     }
-    let stream = ReaderStream::new(file.take(body_length));
-    *response.body_mut() = Body::from_stream(stream);
+    let stream = ReaderStream::with_capacity(file.take(body_length), stream_capacity);
+    *response.body_mut() = Body::new(file_body::FileBody::new(stream, body_length));
     response
 }
 

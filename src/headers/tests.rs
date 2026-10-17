@@ -22,6 +22,7 @@ mod tests {
             "x-forwarded-for",
             "Upgrade",
             "X-RustProxy-Backend",
+            "X-Rust-Proxy-Backend",
             "X-RustProxy-Backend-Time",
             "X-Rust-Proxy-Backend-Time",
         ] {
@@ -34,6 +35,8 @@ mod tests {
                 response: vec![],
             };
             assert!(rules.compile().is_err(), "{name}");
+            let response_rules = HeaderRules { request: vec![], response: rules.request };
+            assert!(response_rules.compile().is_err(), "response {name}");
         }
         let rules = HeaderRules {
             request: vec![Rule {
