@@ -174,6 +174,8 @@ pub struct CompiledBackend {
     pub origin: String,
     /// HTTP request origin. For HTTPS this may carry a separate verified TLS name.
     pub request_origin: String,
+    /// Parsed once at configuration publish; reused for every upstream request.
+    pub request_origin_uri: http::Uri,
     pub host_header: HeaderValue,
     pub preserve_host: bool,
     pub protocol: UpstreamProtocol,

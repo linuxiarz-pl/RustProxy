@@ -51,9 +51,6 @@ impl Cache {
             store.remove(&key);
         }
         store.remove(&storage_key);
-        self.counters
-            .expired
-            .fetch_add(store.sweep() as u64, Ordering::Relaxed);
         let revision = store.revision;
         let generation = store.generation;
         let mut released_hot = false;

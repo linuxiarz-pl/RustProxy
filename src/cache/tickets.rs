@@ -109,10 +109,6 @@ impl Cache {
     }
     pub fn revalidation(&self, ticket: &Ticket) -> Option<Revalidation> {
         let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        let expired = store.sweep();
-        self.counters
-            .expired
-            .fetch_add(expired as u64, Ordering::Relaxed);
         if store.revision != ticket.revision
             || store.generation != ticket.generation
             || store
@@ -142,7 +138,7 @@ impl Cache {
             .saturating_add(entry.received.elapsed())
             .as_secs();
         Some(Revalidation {
-            headers: entry.headers.clone(),
+            headers: entry.headers.as_ref().clone(),
             body: entry.body.clone(),
             body_allocated: entry.body_allocated,
             _transient_leases: Vec::new(),

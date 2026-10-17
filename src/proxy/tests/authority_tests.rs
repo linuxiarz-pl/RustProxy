@@ -595,4 +595,23 @@ mod graceful_h2_tests {
         assert!(!is_graceful_h2_goaway(&protocol));
         assert!(!is_graceful_h2_goaway(&local));
     }
+    #[test]
+    fn compiled_request_origin_matches_previous_uri_parser() {
+        let mut config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        config.vhosts[0].backends[0].url = "https://127.0.0.1:9000".into();
+        config.vhosts[0].backends[0].tls_server_name = Some("backend.example".into());
+        let snapshot = crate::config::compile(config, 1, &validation_policy()).unwrap();
+        let backend = &snapshot.pools[0].members[0].backend;
+        assert_eq!(backend.request_origin_uri.to_string(), backend.request_origin);
+        for suffix in [
+            "/", "/static/main.css", "/path?x=1&y=2", "/p%2Fq?url=https%3A//example.org/a",
+            "/?q=%C5%82&empty=", "/double//slash", "/item#frag",
+        ] {
+            let previous = format!("{}{suffix}", backend.request_origin).parse::<Uri>().ok();
+            assert_eq!(upstream_uri(backend, suffix), previous, "{suffix}");
+        }
+        assert!(upstream_uri(backend, "http://attacker.invalid/").is_none());
+        assert_eq!(backend.origin, "https://127.0.0.1:9000");
+    }
+
 }

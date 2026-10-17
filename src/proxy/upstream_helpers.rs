@@ -56,14 +56,11 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         || (request.version() == Version::HTTP_3
             && request.method() == Method::CONNECT
             && websocket::h3_protocol(&request) == Some("websocket"));
-    if request.version() == Version::HTTP_11 {
-        state.metrics.http1_requests.fetch_add(1, Ordering::Relaxed);
-    }
-    if request.version() == Version::HTTP_2 {
-        state.metrics.http2_requests.fetch_add(1, Ordering::Relaxed);
-    }
-    if request.version() == Version::HTTP_3 {
-        state.metrics.http3_requests.fetch_add(1, Ordering::Relaxed);
+    match request.version() {
+        Version::HTTP_11 => { state.metrics.http1_requests.fetch_add(1, Ordering::Relaxed); }
+        Version::HTTP_2 => { state.metrics.http2_requests.fetch_add(1, Ordering::Relaxed); }
+        Version::HTTP_3 => { state.metrics.http3_requests.fetch_add(1, Ordering::Relaxed); }
+        _ => {}
     }
     let id = state.metrics.requests.fetch_add(1, Ordering::Relaxed) + 1;
     let request_id = request_id_hash(id);

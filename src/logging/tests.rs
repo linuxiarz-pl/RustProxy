@@ -422,4 +422,40 @@ mod tests {
         assert_eq!(stats.sent, 1);
         assert_eq!(stats.errors, 0);
     }
+    #[test]
+    fn history_only_mode_preserves_exact_fields_without_any_live_or_sink_copies() {
+        let logs = Logs::default();
+        let item = entry();
+        let expected = serde_json::to_value(&item).unwrap();
+        logs.push(item);
+        let saved = logs.recent();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(serde_json::to_value(&saved[0]).unwrap(), expected);
+        assert_eq!(logs.stats().queue_dropped, 0);
+    }
+
+    #[test]
+    fn live_viewers_receive_same_event_as_persisted_history() {
+        let logs = Logs::default();
+        let mut live = logs.subscribe();
+        let item = entry();
+        let expected = serde_json::to_value(&item).unwrap();
+        logs.push(item);
+        assert_eq!(serde_json::to_value(live.try_recv().unwrap()).unwrap(), expected);
+        assert_eq!(serde_json::to_value(&logs.recent()[0]).unwrap(), expected);
+    }
+
+    #[test]
+    fn enabled_external_sink_retains_existing_queue_drop_accounting() {
+        // The default test Logs has a closed sink receiver. Delivering to a
+        // configured external sink must still account for its failure.
+        let logs = Logs::default();
+        let mut settings = Settings::default();
+        settings.file.enabled = true;
+        logs.configure(settings);
+        logs.push(entry());
+        assert_eq!(logs.recent().len(), 1);
+        assert_eq!(logs.stats().queue_dropped, 1);
+    }
+
 }

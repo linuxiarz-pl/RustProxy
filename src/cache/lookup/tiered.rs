@@ -77,7 +77,7 @@ impl Cache {
             target: ticket.target.clone(),
             tags,
             created_at: ticket.created_at,
-            headers: headers.clone(),
+            headers: Arc::new(headers.clone()),
             body: cached.body.clone(),
             body_allocated: cached.body_allocated,
             received: plan.received,

@@ -25,7 +25,7 @@ mod request_id_tests {
                 .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
             assert!(
                 seen.insert(id),
-                "fixed sequence must still use independent OS entropy"
+                "fixed sequence must still use independent CSPRNG output"
             );
         }
     }

@@ -84,7 +84,6 @@ mod dashboard_tests {
             for entry in store.entries.values_mut() {
                 entry.received = Instant::now() - Duration::from_secs(2 * 60 * 60);
             }
-            store.last_sweep = None;
         }
         let dashboard = cache.dashboard(None, 0, 50);
         assert_eq!(dashboard.matching_objects, 1);

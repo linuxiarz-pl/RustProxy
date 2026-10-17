@@ -94,11 +94,14 @@ pub(crate) fn compile_backend_with_timeout(
             connect_timeout,
         )?
     };
+    let request_origin = format!("{}://{request_authority}", url.scheme());
+    let request_origin_uri: http::Uri = request_origin.parse()?;
     Ok(CompiledBackend {
         address_policy,
         id: backend.id.clone(),
         origin: format!("{}://{authority}", url.scheme()),
-        request_origin: format!("{}://{request_authority}", url.scheme()),
+        request_origin,
+        request_origin_uri,
         host_header: authority.parse()?,
         preserve_host: backend.preserve_host,
         protocol: backend.protocol,
