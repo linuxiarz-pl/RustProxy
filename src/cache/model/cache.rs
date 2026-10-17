@@ -28,7 +28,10 @@ pub struct ObjectView {
     pub storage_bytes: u64,
     pub tier: &'static str,
     pub hits: u64,
+    /// RFC 9111 Age, including time before the object entered this cache.
     pub age_seconds: u64,
+    /// Total time held by RustProxy HOT/COLD; excludes any upstream CDN Age.
+    pub resident_age_seconds: u64,
     pub remaining_ttl_seconds: u64,
 }
 #[derive(Debug, Clone, Serialize)]

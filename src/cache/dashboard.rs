@@ -362,6 +362,7 @@ impl Cache {
                 tier: "hot",
                 hits: e.hits,
                 age_seconds: age,
+                resident_age_seconds: hot_resident_age(e).as_secs(),
                 remaining_ttl_seconds: e.ttl.saturating_sub(age),
             });
         }
@@ -408,6 +409,7 @@ impl Cache {
                 tier: "cold",
                 hits: e.hits,
                 age_seconds: age,
+                resident_age_seconds: cold_resident_age(e),
                 remaining_ttl_seconds: e.ttl.saturating_sub(age),
             });
         }

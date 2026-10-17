@@ -5,6 +5,12 @@
 
 ## 0.34.0
 
+- Cache regression fix: interpret local max TTL as a cap on remaining freshness at receipt, not on the upstream Age clock. Preserve RFC 9111 Age and transformed response validators; prohibit private/no-store caching.
+- HOT hit optimization: update LRU and hit counts in place, without removing/re-indexing the complete cache entry and its Vary variants on every hit.
+- Expose both total HTTP Age and time resident in RustProxy HOT/COLD in the cache dashboard, with Polish/English labels.
+- Add 100,000-case deterministic freshness simulation, executable loopback HTTP regression (including Brotli), and Rust HOT/COLD age/transform/persistence tests. Production compilation and post-change RPS measurement are still required.
+
+
 - Optimize reverse-proxy hot path with shared immutable compiled route handles,
   reusing the observer's host/location selection in forwarding without changing
   ACL, rate, canonical authority or protocol enforcement.
