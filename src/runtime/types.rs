@@ -78,25 +78,19 @@ impl IntoResponse for ApiError {
 enum CacheInvalidation {
     None,
     All(u64),
+    Scopes(Vec<String>),
 }
 
-/// Stable cache compatibility identity. Unlike the configuration revision, this
-/// changes only when a setting can alter an origin request or cached response.
-/// Keeping it stable across logging/TLS/admin saves lets the persistent cold
-/// tier survive a restart after unrelated control-plane edits.
+/// Global compatibility identity for HOT/COLD cache entries. Vhost-specific
+/// representation changes use individual scope generations and COLD fingerprints.
+/// Connection-pool/LB knobs do not enter either identity.
 fn cache_revision(config: &config::Config) -> u64 {
-    // Preset fields are UI intent metadata. Persist them, but do not rotate the
-    // cache compatibility identity (and purge HOT/COLD) when only the label
-    // changes while the effective cache limits stay identical.
     let mut cache = config.cache.clone();
     cache.memory_preset = None;
     cache.cold_preset = None;
-    // Request bypass switches and response-only diagnostic headers do not alter
-    // already cached representations. Keep cache objects across these policy
-    // edits; the new behavior applies immediately on the next request.
+    // These are request admission or response diagnostics, never stored objects.
     cache.bypass_query = false;
     cache.bypass_prefixes.clear();
-    // Remote maintenance permissions cannot change stored object representations.
     cache.http_invalidation_allowed_cidrs.clear();
     cache.expose_status = false;
     cache.expose_hits = false;
@@ -104,43 +98,105 @@ fn cache_revision(config: &config::Config) -> u64 {
     cache.expose_resident_age = false;
     cache.expose_only_hits = false;
     cache.via_header = None;
-    // Resource-only transform controls decide how much optimization work may
-    // happen concurrently, but do not change the transformed representation.
-    // Keep those out of the cache identity while including representation and
-    // eligibility controls such as enabled kinds, extensions and max body.
     let mut transform = config.transform.clone();
     transform.preset = None;
     transform.memory_budget_bytes = 0;
     transform.max_inflight = 0;
-    // A per-vhost diagnostics override is also presentation-only and must not
-    // invalidate cached objects when switched from inherited to HIT-only.
-    let mut vhosts = config.vhosts.clone();
-    for vhost in &mut vhosts {
-        vhost.cache.expose_only_hits = None;
-        // Frontend ALPN/QUIC switches decide how a client reaches a vhost,
-        // not which representation the origin returns. Hot and cold entries
-        // must survive HTTP/2 or HTTP/3 opt-in/out saves.
-        vhost.http2_enabled = true;
-        vhost.http3_enabled = true;
+    // Web services and FPM profiles can change the bytes served by a location.
+    // Until their dependency graph is split into scopes, invalidate globally.
+    let mut web_services = config.web_services.clone();
+    for service in &mut web_services {
+        // Kernel write strategy never changes the HTTP representation.
+        service.sendfile = crate::web_server::SendfileMode::Off;
     }
-    let encoded = serde_json::to_vec(&(
+    cache_digest(&(
         &cache,
         &transform,
         &config.headers,
         &config.forwarding,
-        &vhosts,
+        &web_services,
+        &config.php_fpm_profiles,
     ))
-    .expect("serializable cache compatibility view");
+}
+
+fn cache_digest<T: serde::Serialize>(value: &T) -> u64 {
+    let encoded = serde_json::to_vec(value).expect("serializable cache compatibility view");
     let digest = Sha256::digest(encoded);
     u64::from_be_bytes(digest[..8].try_into().expect("sha256 prefix"))
+}
+
+/// Only effective origin/content policies contribute to this scope identity.
+/// A vhost keepalive or load-balancer control save must retain both cache tiers.
+fn vhost_cache_revision(vhost: &crate::vhost::Vhost) -> u64 {
+    let mut view = vhost.clone();
+    view.websockets = false;
+    view.websocket_legacy_support = false;
+    view.websocket_rfc8441 = false;
+    view.websocket_rfc9220 = false;
+    view.http2_enabled = true;
+    view.http3_enabled = true;
+    view.enabled = true;
+    view.force_ssl = false;
+    view.www_redirect = false;
+    view.www_redirect_target = None;
+    view.timing_headers = false;
+    view.backend_header = false;
+    view.backend_timing_header = false;
+    view.certificate_id = None;
+    view.tls_policy = None;
+    view.server_header = None;
+    view.diagnostic_headers = None;
+    view.rate_limit = Default::default();
+    view.method_policy = Default::default();
+    view.basic_auth = Default::default();
+    view.tinyauth = Default::default();
+    view.acl = None;
+    view.acl_profile_id = None;
+    view.user_agent_blocking = Default::default();
+    view.proxy_timeouts = Default::default();
+    view.frontend.listener_ids.clear();
+    view.cache.expose_only_hits = None;
+    // The complete LB policy (keepalive, recycling, weights, retries, health,
+    // affinity and queues) governs connection selection, not cache identity.
+    // Sticky authentication checks and bypass still run before the cache lookup.
+    view.load_balancing = Default::default();
+    for member in &mut view.backends {
+        member.weight = 1;
+        member.backup = false;
+        member.drain = false;
+        member.health_check_enabled = true;
+        member.health_check = None;
+        member.max_concurrent_requests = 0;
+        member.queue_timeout_ms = 0;
+    }
+    cache_digest(&view)
+}
+
+fn vhost_cache_revisions(config: &config::Config) -> HashMap<String, u64> {
+    config.vhosts.iter().map(|vhost| (vhost.id.clone(), vhost_cache_revision(vhost))).collect()
 }
 
 fn cache_invalidation(previous: &config::Config, next: &config::Config) -> CacheInvalidation {
     let before = cache_revision(previous);
     let after = cache_revision(next);
-    if before == after {
+    if before != after {
+        return CacheInvalidation::All(after);
+    }
+    let old = vhost_cache_revisions(previous);
+    let new = vhost_cache_revisions(next);
+    let mut changed: Vec<_> = old
+        .iter()
+        .filter(|(id, revision)| new.get(*id) != Some(*revision))
+        .map(|(id, _)| id.clone())
+        .collect();
+    // New scopes do not have previous cache objects, but include the set for
+    // completeness if an ID is ever reused within a single config transaction.
+    changed.extend(new.keys().filter(|id| !old.contains_key(*id)).cloned());
+    changed.sort();
+    changed.dedup();
+    if changed.is_empty() {
         CacheInvalidation::None
     } else {
-        CacheInvalidation::All(after)
+        CacheInvalidation::Scopes(changed)
     }
 }

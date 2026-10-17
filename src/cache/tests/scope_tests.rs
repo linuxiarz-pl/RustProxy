@@ -55,6 +55,22 @@ mod scope_tests {
         assert_eq!(cache.scope_view("a").entries, 1);
     }
     #[test]
+    fn stale_snapshot_cannot_issue_cache_ticket_after_config_commit() {
+        let cache = Cache::new(1);
+        cache.set_control_revision(7);
+        let ticket = |revision| cache.ticket_scoped_for_config(
+            revision, 1, "vhost-a", "http", "same.test", "main", "/resource", &HeaderMap::new()
+        );
+        assert!(ticket(7).is_some(), "the current snapshot can cache");
+        // An operational save only advances the config publication barrier.
+        // It must not change the representation revision or clear any objects.
+        cache.set_control_revision(8);
+        assert_eq!(cache.revision(), 1);
+        assert!(ticket(7).is_none(), "late request from the previous snapshot must bypass");
+        assert!(ticket(8).is_some(), "the new snapshot can reuse the same cache identity");
+    }
+
+    #[test]
     fn per_vhost_settings_inherit_and_cannot_expand_shared_capacity() {
         let global = Settings::default();
         let effective = Overrides {

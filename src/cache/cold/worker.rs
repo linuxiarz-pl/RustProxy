@@ -121,6 +121,7 @@ impl Cache {
             base_key: key_hex(&draft.entry.base_key),
             vary: draft.entry.vary.clone(),
             revision: draft.revision,
+            scope_revision: draft.scope_revision,
             scope: draft.entry.scope.clone(),
             scheme: draft.entry.scheme.clone(),
             authority: draft.entry.authority.clone(),

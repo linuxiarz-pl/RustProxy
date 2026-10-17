@@ -10,6 +10,19 @@ fn policy() -> ValidationPolicy {
     }
 }
 #[test]
+fn route_handles_reuse_snapshot_ownership_without_cloning_compiled_routes() {
+    let snapshot = compile(demo_config("127.0.0.1:9000".parse().unwrap()), 1, &policy()).unwrap();
+    let local = "127.0.0.1:8080".parse().unwrap();
+    let first = snapshot.select_on_arc("localhost", "/", local, false).unwrap();
+    let second = snapshot.select_on_arc("localhost", "/child", local, false).unwrap();
+    // Both selectors point into one immutable compiled snapshot.
+    assert!(std::sync::Arc::ptr_eq(first, second));
+    let legacy = snapshot.select_on("localhost", "/", local, false).unwrap();
+    assert!(std::ptr::eq(first.as_ref(), legacy));
+    assert!(snapshot.select_on_arc("not-this-host", "/", local, false).is_none());
+}
+
+#[test]
 fn missing_http2_settings_use_release_defaults() {
     let config: Config = serde_json::from_value(serde_json::json!({})).unwrap();
     assert_eq!(config.http2, crate::settings::Http2Connections::default());

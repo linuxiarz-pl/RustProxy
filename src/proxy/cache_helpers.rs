@@ -159,7 +159,7 @@ fn response_context(
     request: &Request,
 ) -> (
     Option<Arc<crate::config::CompiledFrontend>>,
-    Option<crate::config::CompiledRoute>,
+    Option<Arc<crate::config::CompiledRoute>>,
 ) {
     let tls = request
         .extensions()
@@ -174,7 +174,7 @@ fn response_context(
         let frontend = snapshot.frontend(&host, local, tls).cloned();
         let route = crate::acl::routing_path(request.uri().path())
             .ok()
-            .and_then(|path| snapshot.select_on(&host, &path, local, tls).cloned());
+            .and_then(|path| snapshot.select_on_arc(&host, &path, local, tls).cloned());
         Some((frontend, route))
     })();
     context.unwrap_or((None, None))

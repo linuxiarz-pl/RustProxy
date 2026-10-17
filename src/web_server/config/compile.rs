@@ -426,6 +426,7 @@ impl Service {
             web_metrics: Arc::new(crate::web_server::metrics::PhpMetrics::default()),
             id: self.id.clone(),
             name: self.name.clone(),
+            sendfile: self.sendfile,
             root,
             index: self.index.clone(),
             directory_listing: self.directory_listing,

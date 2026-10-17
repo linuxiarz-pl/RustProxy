@@ -55,6 +55,8 @@ pub struct Cache {
     revision: AtomicU64,
     cold: Arc<Mutex<ColdStore>>,
     tier_settings: Mutex<Settings>,
+    /// Per-vhost content compatibility used by persisted COLD metadata.
+    scope_revisions: Mutex<HashMap<String, u64>>,
     data_root: Option<PathBuf>,
     cold_tx: Option<mpsc::Sender<ColdCommand>>,
     cold_delete_fallbacks: Arc<Semaphore>,

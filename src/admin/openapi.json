@@ -5415,6 +5415,12 @@
             "type": "boolean",
             "default": false
           },
+          "sendfile": {
+            "type": "string",
+            "enum": ["off", "auto"],
+            "default": "off",
+            "description": "Linux TCP HTTP/1.1 kernel sendfile for eligible unmodified static GET responses. Transport-only; off by default."
+          },
           "mime_types": {
             "type": "object",
             "maxProperties": 64,

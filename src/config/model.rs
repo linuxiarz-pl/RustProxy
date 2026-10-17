@@ -289,9 +289,9 @@ pub struct Snapshot {
     frontends: HashMap<String, Vec<Arc<CompiledFrontend>>>,
     pub tls: Option<Arc<rustls::ServerConfig>>,
     pub envelope: Envelope,
-    routes: HashMap<String, Vec<CompiledRoute>>,
+    routes: HashMap<String, Vec<Arc<CompiledRoute>>>,
     /// Main vhost backend fallback, kept separate from user Custom locations.
-    fallbacks: HashMap<String, Vec<CompiledRoute>>,
+    fallbacks: HashMap<String, Vec<Arc<CompiledRoute>>>,
     redirects: HashMap<String, Vec<Arc<crate::redirect::CompiledHost>>>,
     not_found_hosts: HashMap<String, Vec<Arc<crate::not_found::CompiledHost>>>,
     host_acls: HashMap<String, Arc<CompiledAcl>>,

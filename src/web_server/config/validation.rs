@@ -47,6 +47,7 @@ pub struct CompiledService {
     pub id: String,
     pub(crate) web_metrics: Arc<crate::web_server::metrics::PhpMetrics>,
     pub name: String,
+    pub sendfile: SendfileMode,
     pub(super) root: PathBuf,
     pub(super) index: Vec<String>,
     pub(super) directory_listing: bool,

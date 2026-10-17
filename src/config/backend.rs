@@ -207,8 +207,8 @@ fn compile_local_hosts(config: &Config) -> Result<LocalHostBuild> {
 }
 
 struct RoutingBuild {
-    routes: HashMap<String, Vec<CompiledRoute>>,
-    fallbacks: HashMap<String, Vec<CompiledRoute>>,
+    routes: HashMap<String, Vec<Arc<CompiledRoute>>>,
+    fallbacks: HashMap<String, Vec<Arc<CompiledRoute>>>,
     frontends: HashMap<String, Vec<Arc<CompiledFrontend>>>,
     redirects: HashMap<String, Vec<Arc<crate::redirect::CompiledHost>>>,
     not_found_hosts: HashMap<String, Vec<Arc<crate::not_found::CompiledHost>>>,

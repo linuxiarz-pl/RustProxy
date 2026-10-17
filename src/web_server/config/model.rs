@@ -216,6 +216,16 @@ pub enum SymlinkPolicy {
     InsideRoot,
 }
 
+/// Opt-in kernel zero-copy for suitable Linux plain HTTP/1.1 static GETs.
+/// Other requests continue through the original streaming implementation.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SendfileMode {
+    #[default]
+    Off,
+    Auto,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct RewriteRule {
@@ -338,6 +348,8 @@ pub struct Service {
     pub document_root: PathBuf,
     pub index: Vec<String>,
     pub directory_listing: bool,
+    /// Transport-only preference: it must not rotate cache identity.
+    pub sendfile: SendfileMode,
     /// Optional per-extension MIME overrides. Keys are extensions without a leading dot.
     pub mime_types: BTreeMap<String, String>,
     /// Fallback MIME type used when neither an override nor a built-in mapping exists.
@@ -382,6 +394,7 @@ impl Default for Service {
             document_root: PathBuf::new(),
             index: default_index(),
             directory_listing: false,
+            sendfile: SendfileMode::Off,
             mime_types: BTreeMap::new(),
             default_mime_type: "application/octet-stream".into(),
             cache_control: None,
