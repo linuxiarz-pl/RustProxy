@@ -6,6 +6,7 @@ impl Cache {
                 ..Default::default()
             })),
             revision: AtomicU64::new(revision),
+            domain_stats: DomainStatsStore::default(),
             cold: Arc::new(Mutex::new(ColdStore::default())),
             tier_settings: Mutex::new(Settings::default()),
             scope_revisions: Mutex::new(HashMap::new()),
@@ -57,6 +58,7 @@ impl Cache {
                 ..Default::default()
             })),
             revision: AtomicU64::new(revision),
+            domain_stats: DomainStatsStore::default(),
             cold: Arc::new(Mutex::new(ColdStore::default())),
             tier_settings: Mutex::new(settings),
             scope_revisions: Mutex::new(scope_revisions),

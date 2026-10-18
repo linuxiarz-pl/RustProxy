@@ -336,8 +336,6 @@ struct Store {
     control_revision: u64,
     scope_generations: HashMap<String, u64>,
     key_generations: HashMap<Key, u64>,
-    domains: BTreeMap<String, BTreeMap<String, DomainCounters>>,
-    domain_count: usize,
 }
 impl Store {
     fn index_variant(&mut self, base_key: Key, key: Key) {
@@ -361,26 +359,6 @@ impl Store {
             self.variants.remove(&entry.base_key);
         }
         Some(entry)
-    }
-    fn domain(&mut self, scope: &str, domain: &str) -> Option<&mut DomainCounters> {
-        // The common path is a borrowed lookup: no allocation of scope/domain
-        // strings for every cache hit or log-reason counter update.
-        if self.domains.get(scope).is_some_and(|d| d.contains_key(domain)) {
-            return self.domains.get_mut(scope)?.get_mut(domain);
-        }
-        if self.domain_count >= 4096 {
-            return None;
-        }
-        self.domain_count += 1;
-        Some(self.domains.entry(scope.to_owned()).or_default()
-            .entry(domain.to_owned()).or_default())
-    }
-    fn saved_body_hit(&mut self, scope: &str, domain: &str, bytes: usize) {
-        // Every admitted HOT insertion registered its domain. If the bounded
-        // stats table is full, skip accounting for an unregistered domain.
-        if let Some(c) = self.domains.get_mut(scope).and_then(|d| d.get_mut(domain)) {
-            c.saved_body_bytes = c.saved_body_bytes.saturating_add(bytes as u64);
-        }
     }
     fn next_sequence(&mut self) -> u64 {
         // No practical wrapping, but a wrap must not corrupt LRU bookkeeping.

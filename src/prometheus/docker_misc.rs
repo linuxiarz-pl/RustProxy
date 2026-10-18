@@ -240,16 +240,9 @@ fn render_histograms(
                 "rust_proxy_vhost_exchange_duration_seconds_sum{{{l}}} {:.6}",
                 m.duration_us.load(Ordering::Relaxed) as f64 / 1e6
             );
-            // Read the cumulative last bucket once for +Inf and count.
-            let count =
-                m.buckets[crate::metrics::DURATION_BUCKETS_US.len()].load(Ordering::Relaxed);
-            let mut previous = 0;
+            let (buckets, count) = m.duration_histogram();
             for (i, threshold) in crate::metrics::DURATION_BUCKETS_US.iter().enumerate() {
-                let value = m.buckets[i]
-                    .load(Ordering::Relaxed)
-                    .max(previous)
-                    .min(count);
-                previous = value;
+                let value = buckets[i];
                 let _ = writeln!(
                     out,
                     "rust_proxy_vhost_exchange_duration_seconds_bucket{{{l},le=\"{}\"}} {value}",
@@ -275,15 +268,9 @@ fn render_histograms(
                 "rust_proxy_docker_vhost_exchange_duration_seconds_sum{{{l}}} {:.6}",
                 m.duration_us.load(Ordering::Relaxed) as f64 / 1e6
             );
-            let count =
-                m.buckets[crate::metrics::DURATION_BUCKETS_US.len()].load(Ordering::Relaxed);
-            let mut previous = 0;
+            let (buckets, count) = m.duration_histogram();
             for (i, threshold) in crate::metrics::DURATION_BUCKETS_US.iter().enumerate() {
-                let value = m.buckets[i]
-                    .load(Ordering::Relaxed)
-                    .max(previous)
-                    .min(count);
-                previous = value;
+                let value = buckets[i];
                 let _ = writeln!(
                 out,
                 "rust_proxy_docker_vhost_exchange_duration_seconds_bucket{{{l},le=\"{}\"}} {value}",

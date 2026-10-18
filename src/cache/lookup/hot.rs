@@ -61,7 +61,6 @@ impl Cache {
                 store.lru.insert(sequence, storage_key);
                 // Preserve the exact LRU and domain-byte counters, without
                 // allocating a replacement variant index or String keys.
-                store.saved_body_hit(&ticket.scope, &ticket.domain, body_bytes);
                 self.counters.hits.fetch_add(1, Ordering::Relaxed);
                 drop(store);
 
@@ -77,6 +76,7 @@ impl Cache {
                     "age",
                     HeaderValue::from_str(&age.to_string()).expect("integer header"),
                 );
+                self.domain_stats.saved_body_hit(&ticket.scope, &ticket.domain, body_bytes);
                 return Some(Hit {
                     response,
                     body,
@@ -274,12 +274,7 @@ impl Cache {
             "age",
             HeaderValue::from_str(&age.to_string()).expect("integer header"),
         );
-        {
-            let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(c) = store.domain(&ticket.scope, &ticket.domain) {
-                c.saved_body_bytes = c.saved_body_bytes.saturating_add(entry.body_bytes as u64);
-            }
-        }
+        self.domain_stats.saved_body_hit(&ticket.scope, &ticket.domain, entry.body_bytes);
         self.counters.hits.fetch_add(1, Ordering::Relaxed);
         self.counters.cold_hits.fetch_add(1, Ordering::Relaxed);
         self.counters

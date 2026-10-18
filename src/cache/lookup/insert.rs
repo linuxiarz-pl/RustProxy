@@ -108,9 +108,7 @@ impl Cache {
             return false;
         }
         if count_stored {
-            if let Some(c) = store.domain(&entry.scope, &entry.domain) {
-                c.stored += 1;
-            }
+            self.domain_stats.stored(&entry.scope, &entry.domain);
         }
         entry.last_access = Instant::now();
         entry.sequence = store.next_sequence();

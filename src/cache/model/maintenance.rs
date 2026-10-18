@@ -52,6 +52,7 @@ impl Drop for TransientLeaseInner {
 
 pub struct Cache {
     store: Arc<Mutex<Store>>,
+    domain_stats: DomainStatsStore,
     revision: AtomicU64,
     cold: Arc<Mutex<ColdStore>>,
     tier_settings: Mutex<Settings>,

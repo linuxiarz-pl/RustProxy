@@ -218,9 +218,9 @@ impl Drop for Exchange {
         } else {
             "complete"
         };
-        if let Some(vhost) = self.vhost.clone() {
-            self.traffic.push(crate::traffic::Sample {
-                vhost,
+        if let Some(vhost) = self.vhost.as_ref() {
+            self.traffic.push_lazy(|| crate::traffic::Sample {
+                vhost: vhost.clone(),
                 route: route.clone(),
                 method: self.method.clone(),
                 path: self.path.clone(),

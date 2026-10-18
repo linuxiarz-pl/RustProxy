@@ -2,6 +2,16 @@
 
 ## 0.34.0 - Scoped cache correctness and proxy body hot path
 
+- [x] DEV 1 KiB: remove shared HOT store mutex from cache outcome/reason
+  accounting; preserve domain cap, exact quiescent totals and reset rules.
+- [x] Reserve bounded analytics queue capacity before allocating dropped samples;
+  preserve queue-drop accounting and every downstream feature.
+- [x] Move per-vhost histogram aggregation to scrape time; retain the same
+  cumulative Prometheus and Docker-vhost bucket semantics while one exclusive
+  atomic bin is updated per completed exchange.
+- [ ] Build/test revised counters source; repeat 1 KiB source A/B and pinned
+  nginx benchmark (100k RPS / 80% target still open).
+
 - [x] Share compiled route handles and reuse middleware routing in forwarding;
   avoid exact-host wildcard allocation and full-route cloning.
 - [x] Fast-path single-backend LB; share immutable member health settings
