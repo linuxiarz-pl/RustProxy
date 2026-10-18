@@ -1,4 +1,5 @@
 include!("types.rs");
+include!("identity.rs");
 include!("error_fallback.rs");
 include!("cache_helpers.rs");
 mod cache_plan;

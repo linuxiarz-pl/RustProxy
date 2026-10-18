@@ -21,13 +21,7 @@ use http::{
 };
 use http_body::Body as HttpBody;
 use http_body_util::BodyExt;
-/// A route resolved against the immutable snapshot in the observation layer.
-/// The internal error-fallback dispatcher must resolve its target independently.
-#[derive(Clone)]
-struct SelectedRouteContext {
-    frontend: Option<Arc<crate::config::CompiledFrontend>>,
-    route: Option<Arc<crate::config::CompiledRoute>>,
-}
+/// Mark responses whose configured outbound policies were already applied.
 #[derive(Clone)]
 struct ResponseRulesApplied;
 #[derive(Clone)]
