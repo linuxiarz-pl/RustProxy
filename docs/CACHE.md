@@ -232,7 +232,7 @@ separate from the administrator-only selective invalidation API. If an
 application changes a GET resource after POST/PUT/PATCH/DELETE, use origin
 freshness/validators or one of the explicit invalidation paths; RustProxy
 does not guess the affected URLs. For exposure review and test scenarios, see
-[0.31.0 security audit](SECURITY_AUDIT_0.31.0.md).
+[security audit](SECURITY_AUDIT.md).
 
 ## Eligibility and freshness
 

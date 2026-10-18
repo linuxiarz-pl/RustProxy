@@ -2370,7 +2370,7 @@ mod tests {
             .any(|document| document["path"] == "docs/PHP_FPM.md"));
         assert!(documents
             .iter()
-            .any(|document| document["path"] == "docs/SECURITY_AUDIT_0.31.0.md"));
+            .any(|document| document["path"] == "docs/SECURITY_AUDIT.md"));
         assert!(documents
             .iter()
             .any(|document| document["path"] == "docs/TEST_REPORT.md"));

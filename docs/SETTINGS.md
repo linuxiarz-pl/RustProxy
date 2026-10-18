@@ -350,7 +350,7 @@ The adjacent **info (`i`) popover** in Settings → Cache shows ready-to-copy
 `curl -X PURGE` and `curl -X BAN` examples in English and Polish, including
 the explicit `BAN /` confirmation. These public methods authorize by the
 source IP/CIDR only; they do not accept a browser admin session as a bypass.
-See [0.31.0 security audit](SECURITY_AUDIT_0.31.0.md) for reverse-proxy trust and tests.
+See [security audit](SECURITY_AUDIT.md) for reverse-proxy trust and tests.
 
 ## Static-response transformation
 

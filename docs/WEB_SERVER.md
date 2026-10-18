@@ -134,9 +134,7 @@ does not change the listener protocol configuration.
 tested against a running 0.34.0 RustProxy binary in the current environment.
 The included Rust unit/integration test and real-network test cases must pass
 on a Linux build worker before enabling in production. Sendfile cannot by
-itself close the small-response gap to nginx. See
-`docs/TEST_REPORT_0.34.0.md` and
-`scripts/performance/simulate_nginx_gap_034.py`.
+itself close the small-response gap to nginx. Live protocol and performance acceptance is still required.
 
 ### Intercept application HTTP errors (0.29.7)
 

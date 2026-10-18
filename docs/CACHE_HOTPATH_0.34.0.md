@@ -54,15 +54,12 @@ Native Rust test file: `src/cache/tests/hot_hit_034_tests.rs`.
 ./dev.sh check
 CARGO_INCREMENTAL=0 ./dev.sh test
 CARGO_INCREMENTAL=0 cargo build --release --locked
-python3 scripts/tests/cache_hot_034_static_test.py
 cargo test --release --locked --lib manual_hot_lookup_microbenchmark -- --ignored --nocapture
 ```
 
-For real HTTP RPS use the supplied process regression and same-host nginx
-benchmark (`scripts/performance/README.md`) with **identical** configs. The
-standard nginx comparator benchmark explicitly disables the cache; it cannot
-measure this HOT-specific improvement. Compare two compiled RustProxy 0.34.0
-binaries with the same cache-enabled, cache-warmed vhost and fixed no-query URL.
+For real HTTP RPS, compare two compiled RustProxy 0.34.0 binaries
+with the same cache-enabled, cache-warmed vhost and fixed no-query URL.
+A cache-disabled nginx comparison cannot measure this HOT-specific improvement.
 Check `X-Cache: HIT`, body SHA-256, exact `Cache-Status`, transform marker, Age,
 ETag, p95/p99, CPU/request, memory and warm-up/eviction counts while measuring.
 

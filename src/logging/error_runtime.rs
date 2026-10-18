@@ -48,53 +48,61 @@ fn redact_regex(pattern: &'static str) -> &'static regex::Regex {
 }
 
 fn is_secret_field(name: &str) -> bool {
-    matches!(
-        name.to_ascii_lowercase().as_str(),
-        "authorization"
-            | "proxy_authorization"
-            | "api_token"
-            | "access_token"
-            | "application_secret"
-            | "consumer_key"
-            | "key_secret"
-            | "backup_password"
-            | "password"
-            | "credential"
-            | "credentials"
-            | "secret"
-            | "token"
-            | "private_key"
-            | "master_key"
-    )
+    const FIELDS: &[&str] = &[
+        "authorization",
+        "proxy_authorization",
+        "api_token",
+        "access_token",
+        "application_secret",
+        "consumer_key",
+        "key_secret",
+        "backup_password",
+        "password",
+        "credential",
+        "credentials",
+        "secret",
+        "token",
+        "private_key",
+        "master_key",
+    ];
+    // ASCII-insensitive matching has the same semantics as to_ascii_lowercase,
+    // without allocating a new key for every field in every JSON access log.
+    FIELDS.iter().any(|field| name.eq_ignore_ascii_case(field))
+}
+
+fn redact_text_cow(input: &str) -> std::borrow::Cow<'_, str> {
+    let mut value = std::borrow::Cow::Borrowed(input);
+    // Keep the original order: a replacement can expose a pattern handled by
+    // the next rule. Ordinary, non-secret values stay borrowed (no six copies).
+    for (pattern, replacement) in [
+        ("pem", "[REDACTED PRIVATE KEY]"),
+        ("auth", "$1[REDACTED]"),
+        ("query", "$1[REDACTED]"),
+        ("escaped_json", "$1[REDACTED]$2"),
+        ("json", "$1[REDACTED]$2"),
+        ("kv", "$1[REDACTED]"),
+    ] {
+        let regex = redact_regex(pattern);
+        if regex.is_match(value.as_ref()) {
+            value = std::borrow::Cow::Owned(
+                regex.replace_all(value.as_ref(), replacement).into_owned(),
+            );
+        }
+    }
+    value
 }
 
 pub fn redact_text(input: &str) -> String {
-    let mut value = redact_regex("pem")
-        .replace_all(input, "[REDACTED PRIVATE KEY]")
-        .into_owned();
-    value = redact_regex("auth")
-        .replace_all(&value, "$1[REDACTED]")
-        .into_owned();
-    value = redact_regex("query")
-        .replace_all(&value, "$1[REDACTED]")
-        .into_owned();
-    // Debug-formatted fields can contain a JSON string with escaped quote
-    // delimiters. Redact that form before plain JSON, retaining quote escapes
-    // and consuming escaped quotes inside a secret instead of leaking its tail.
-    value = redact_regex("escaped_json")
-        .replace_all(&value, "$1[REDACTED]$2")
-        .into_owned();
-    value = redact_regex("json")
-        .replace_all(&value, "$1[REDACTED]$2")
-        .into_owned();
-    redact_regex("kv")
-        .replace_all(&value, "$1[REDACTED]")
-        .into_owned()
+    redact_text_cow(input).into_owned()
 }
 
 fn redact_value(value: &mut Value) {
     match value {
-        Value::String(text) => *text = redact_text(text),
+        Value::String(text) => {
+            if let std::borrow::Cow::Owned(redacted) = redact_text_cow(text) {
+                *text = redacted;
+            }
+        }
         Value::Array(items) => {
             for item in items {
                 redact_value(item);

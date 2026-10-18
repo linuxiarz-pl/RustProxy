@@ -10,7 +10,7 @@ Maintain English documentation and Markdown files. Keep translations in discover
 CHANGELOG.md uses version headings with no release dates. Patch increments may be
 bundled; substantial optional integrations raise the minor version. 0.7.0 adds managed renewal, server deployment helpers, Basic Auth and visual locations. The reported compression threshold type mismatch is removed without narrowing. Cloudflare Tunnel and Docker discovery are deferred.
 
-Deliver a complete archive with dev.sh, tests and an updated verification report.
+Deliver a complete archive with dev.sh and the existing tests. Keep verification results outside the repository; do not add iteration reports, standalone benchmark scripts, or micro-optimization notes to CHANGELOG.md.
 Do not include databases, credentials, real certificates/keys, target directories,
 node_modules or fabricated Cargo.lock content. Preserve an actually resolved
 lockfile when a compiler-enabled environment can produce it.
@@ -40,8 +40,8 @@ Keep production Rust source files within 500 lines. Rust unit and integration
 **test files are exempt** from this limit: do not create numbered `part_XX.rs`
 fragments to satisfy source-size checks. Consolidate coherent test suites in
 `tests.rs` and preserve the existing test cases.
-Run `./dev.sh check` and `./dev.sh test` when Rust is available. Run the SQL and upgrade
-scripts even when it is not. UI tests use a simulated API; the Python protocol-peer
+Run `./dev.sh check` and `./dev.sh test` when Rust is available. Run
+existing SQL and upgrade checks when available; do not restore removed auxiliary scripts. UI tests use a simulated API; the Python protocol-peer
 self-test is not a test of RustProxy. Record these distinctions accurately.
 Do not mark a stage accepted or production-ready on the basis of static inspection.
 Review real protocol behavior, restored data and resource bounds before expanding

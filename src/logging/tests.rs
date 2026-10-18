@@ -458,4 +458,67 @@ mod tests {
         assert_eq!(logs.stats().queue_dropped, 1);
     }
 
+    #[test]
+    fn redaction_leaves_ordinary_strings_borrowed_and_preserves_secret_matching() {
+        use std::borrow::Cow;
+        assert!(matches!(redact_text_cow("GET /index.html"), Cow::Borrowed(_)));
+        assert!(matches!(redact_text_cow("hello € world"), Cow::Borrowed(_)));
+        assert!(matches!(redact_text_cow("?api_token=topsecret"), Cow::Owned(_)));
+        let mut value = json!({
+            "ToKeN": "secret-value",
+            "ordinary": "hello € world",
+            "nested": {"AUTHORIZATION": "Bearer private"},
+            "path": "/index?password=topsecret"
+        });
+        redact_value(&mut value);
+        assert_eq!(value["ToKeN"], "[REDACTED]");
+        assert_eq!(value["ordinary"], "hello € world");
+        assert_eq!(value["nested"]["AUTHORIZATION"], "[REDACTED]");
+        assert_eq!(value["path"], "/index?password=[REDACTED]");
+    }
+
+    #[tokio::test]
+    async fn local_file_log_batch_keeps_every_jsonl_record_and_counters() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("access.jsonl");
+        let mut settings = Settings::default();
+        settings.file.enabled = true;
+        settings.file.path = path.to_string_lossy().into_owned();
+        settings.format.fields.insert("request_number".into(), "id".into());
+        settings.format.fields.insert("request_path".into(), "path".into());
+        settings.format.static_fields.insert("service".into(), "rustproxy".into());
+        let stop = CancellationToken::new();
+        let logs = Logs::start(settings, stop.clone());
+        const COUNT: usize = 180;
+        for id in 0..COUNT {
+            let mut item = entry();
+            item.id = id as u64;
+            item.path = format!("/test/{id}?token=secret");
+            logs.push(item);
+        }
+        let lines = tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                if logs.stats().sent == COUNT as u64 {
+                    if let Ok(text) = tokio::fs::read_to_string(&path).await {
+                        if text.lines().count() == COUNT {
+                            break text;
+                        }
+                    }
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }).await.expect("all accepted local file records must be written");
+        stop.cancel();
+        assert_eq!(logs.stats().queue_dropped, 0);
+        assert_eq!(logs.stats().errors, 0);
+        assert_eq!(logs.stats().sent, COUNT as u64);
+        for (id, line) in lines.lines().enumerate() {
+            let record: Value = serde_json::from_str(line).unwrap();
+            assert_eq!(record["request_number"], id as u64);
+            assert_eq!(record["request_path"], format!("/test/{id}?token=[REDACTED]"));
+            assert_eq!(record["service"], "rustproxy");
+            assert_eq!(record.as_object().unwrap().len(), 3);
+        }
+    }
+
 }

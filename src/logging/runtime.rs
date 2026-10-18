@@ -41,6 +41,10 @@ fn format_entry(entry: &LogEntry, format: &JsonFormat) -> Value {
     Value::Object(object)
 }
 
+// Bound both write size and event count; never wait for the batch to fill.
+const FILE_BATCH_EVENTS: u64 = 64;
+const FILE_BATCH_BYTES: usize = 128 * 1024;
+
 type LokiClient = Client<hyper_rustls::HttpsConnector<HttpConnector>, Body>;
 fn loki_client() -> Result<LokiClient> {
     let mut roots = RootCertStore::empty();
@@ -114,12 +118,74 @@ async fn sink_loop(
     let mut vhost_files: BTreeMap<PathBuf, File> = BTreeMap::new();
     let mut vhost_directory: Option<PathBuf> = None;
     let mut logstash: Option<LogstashState> = None;
+    let mut deferred_entry: Option<LogEntry> = None;
+    let mut file_batch = Vec::with_capacity(8 * 1024);
     loop {
-        let entry = tokio::select! {
-            _ = shutdown.cancelled() => break,
-            entry = rx.recv() => match entry { Some(entry) => entry, None => break },
+        let entry = if let Some(entry) = deferred_entry.take() {
+            entry
+        } else {
+            tokio::select! {
+                _ = shutdown.cancelled() => break,
+                entry = rx.recv() => match entry { Some(entry) => entry, None => break },
+            }
         };
         let config = settings.load_full();
+        // The common local-file-only sink has no per-event network or routing
+        // dependency. Coalesce consecutive JSONL records into one bounded write.
+        // Other sink combinations retain their original per-event semantics.
+        if config.file.enabled && !config.file.per_vhost
+            && !config.logstash.enabled && !config.loki.enabled
+        {
+            vhost_files.clear();
+            vhost_directory = None;
+            let path = PathBuf::from(&config.file.path);
+            if file.as_ref().is_none_or(|state| state.path != path) {
+                file = match open_access_file(path.clone()).await {
+                    Ok(opened) => Some(FileState { path: path.clone(), file: opened }),
+                    Err(error) => {
+                        tracing::warn!(%error, path=%path.display(), "access log file unavailable");
+                        None
+                    }
+                };
+            }
+            file_batch.clear();
+            let mut count = 0u64;
+            let mut next = Some(entry);
+            while let Some(item) = next.take() {
+                let mut payload = format_entry(&item, &config.format);
+                redact_value(&mut payload);
+                let mut line = serde_json::to_vec(&payload).unwrap_or_default();
+                line.push(b'\n');
+                file_batch.extend_from_slice(&line);
+                count += 1;
+                if count >= FILE_BATCH_EVENTS || file_batch.len() >= FILE_BATCH_BYTES {
+                    break;
+                }
+                match rx.try_recv() {
+                    Ok(item) if Arc::ptr_eq(&settings.load_full(), &config) => {
+                        next = Some(item);
+                    }
+                    Ok(item) => {
+                        // A pending entry must be handled with the new snapshot;
+                        // a batch never silently crosses a configuration change.
+                        deferred_entry = Some(item);
+                        break;
+                    }
+                    Err(_) => break,
+                }
+            }
+            let written = match file.as_mut() {
+                Some(state) => state.file.write_all(&file_batch).await.is_ok(),
+                None => false,
+            };
+            if written {
+                sent.fetch_add(count, Ordering::Relaxed);
+            } else {
+                errors.fetch_add(count, Ordering::Relaxed);
+                file = None;
+            }
+            continue;
+        }
         let mut payload = format_entry(&entry, &config.format);
         redact_value(&mut payload);
         // File and Logstash consume the same JSONL record. Serialize once and
