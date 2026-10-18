@@ -1,15 +1,5 @@
 use serde::Serialize;
 use std::sync::atomic::{AtomicU64, Ordering};
-/// Isolate a high-contention counter without spreading every request-level
-/// atomic across a separate cache line. Existing read/write API is unchanged.
-#[repr(align(64))]
-#[derive(Default, Debug)]
-pub struct CacheAlignedAtomicU64(AtomicU64);
-impl std::ops::Deref for CacheAlignedAtomicU64 {
-    type Target = AtomicU64;
-    fn deref(&self) -> &Self::Target { &self.0 }
-}
-
 #[derive(Default)]
 pub struct Metrics {
     pub admin_requests: AtomicU64,
@@ -45,7 +35,7 @@ pub struct Metrics {
     pub websocket_bytes_in: AtomicU64,
     pub websocket_bytes_out: AtomicU64,
     pub websocket_duration_us: AtomicU64,
-    pub requests: CacheAlignedAtomicU64,
+    pub requests: AtomicU64,
     pub completed: AtomicU64,
     pub active: AtomicU64,
     pub errors: AtomicU64,

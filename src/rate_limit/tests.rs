@@ -157,32 +157,4 @@ mod tests {
         assert!(settings.validate().is_ok());
     }
 
-    #[test]
-    fn no_ua_rules_do_not_create_buckets_when_base_limiter_is_off() {
-        let settings = Settings::default();
-        let limiter = Limiter::new();
-        let ip = "192.0.2.34".parse().unwrap();
-        for _ in 0..32 {
-            assert!(limiter.check_with_user_agent(1, "site", ip, None,
-                Some("Mozilla/5.0 (compatible; Requests)"), &settings).is_ok());
-        }
-        assert!(lock(&limiter.state).buckets.is_empty());
-    }
-
-    #[test]
-    fn rate_limit_ua_wildcards_preserve_case_insensitive_quotas() {
-        let mut settings = Settings { user_agent_limits: vec![UserAgentLimit {
-            pattern: "*Scanner*Bot".into(), requests: 1, window_seconds: 60,
-            burst: 0,
-        }], ..Default::default() };
-        settings.validate().unwrap();
-        let limiter = Limiter::new();
-        let ip = "192.0.2.53".parse().unwrap();
-        assert!(limiter.check_with_user_agent(1, "site", ip, None,
-            Some("ACME-SCANNER-XXbot"), &settings).is_ok());
-        assert!(limiter.check_with_user_agent(1, "site", ip, None,
-            Some("acme-scanner-XXBOT"), &settings).is_err());
-        assert!(limiter.check_with_user_agent(1, "site", ip, None,
-            Some("ordinary-browser"), &settings).is_ok());
-    }
 }

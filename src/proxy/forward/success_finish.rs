@@ -73,8 +73,12 @@ if response.status() == StatusCode::NOT_MODIFIED && revalidation_sent {
                 revalidated = crate::cache::make_not_modified(revalidated);
             }
             revalidated.extensions_mut().insert(ResponseRulesApplied);
-            attach_origin_diagnostics(&mut revalidated, route.frontend.as_deref(),
-                upstream_started.elapsed(), &active_backend.id);
+            revalidated
+                .extensions_mut()
+                .insert(OriginTiming(upstream_started.elapsed()));
+            revalidated
+                .extensions_mut()
+                .insert(OriginBackend(active_backend.id.clone()));
             if let Some(exchange) = &exchange {
                 exchange.cache_status.store(1, Ordering::Relaxed);
                 *exchange

@@ -953,4 +953,53 @@ fn shared_php_fpm_profile_reference_and_duplicate_ids_are_rejected() {
     let err = compile(config, 1, &policy()).unwrap_err().to_string();
     assert!(err.contains("duplicate PHP-FPM profile"), "{err}");
 }
+
+#[test]
+fn stack_host_lookup_keeps_exact_and_most_specific_wildcard_order() {
+    let mut checked = Vec::new();
+    let found = Snapshot::find_host_pattern("api.eu.example.test", |pattern| {
+        checked.push(pattern.to_owned());
+        (pattern == "*.example.test").then_some("parent")
+    });
+    assert_eq!(found, Some("parent"));
+    assert_eq!(checked, vec![
+        "api.eu.example.test", "*.eu.example.test", "*.example.test",
+    ]);
+
+    checked.clear();
+    let found = Snapshot::find_host_pattern("api.eu.example.test", |pattern| {
+        checked.push(pattern.to_owned());
+        (pattern == "*.eu.example.test").then_some("specific")
+    });
+    assert_eq!(found, Some("specific"));
+    assert_eq!(checked.len(), 2);
+
+    checked.clear();
+    let found = Snapshot::find_host_pattern("api.eu.example.test", |pattern| {
+        checked.push(pattern.to_owned());
+        (pattern == "api.eu.example.test").then_some("exact")
+    });
+    assert_eq!(found, Some("exact"));
+    assert_eq!(checked, vec!["api.eu.example.test"]);
+
+    let no_wildcard_for_tld = Snapshot::find_host_pattern("example.test", |pattern| {
+        (pattern == "*.test").then_some("incorrect")
+    });
+    assert_eq!(no_wildcard_for_tld, None);
+}
+
+#[test]
+fn stack_host_lookup_preserves_long_internal_host_fallback() {
+    // Normalized runtime hosts are <=253 bytes. Direct internal callers with
+    // longer strings still follow the previous pattern order without panics.
+    let long = format!("a.{}.sub.example.test", "x".repeat(260));
+    let mut patterns = Vec::new();
+    let found = Snapshot::find_host_pattern(&long, |pattern| {
+        patterns.push(pattern.to_owned());
+        (pattern == "*.sub.example.test").then_some(true)
+    });
+    assert_eq!(found, Some(true));
+    assert_eq!(patterns[1], format!("*.{}.sub.example.test", "x".repeat(260)));
+    assert_eq!(patterns[2], "*.sub.example.test");
+}
 }

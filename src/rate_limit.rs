@@ -211,18 +211,13 @@ impl Settings {
         self.country_access.allows(country)
     }
     fn effective(&self, country: Option<&str>, user_agent: Option<&str>) -> Option<(Limit, Option<usize>)> {
-        // With no UA overrides the common request never allocates a lowercase
-        // copy (and oversized headers still skip matching entirely).
-        if !self.user_agent_limits.is_empty() {
-            if let Some(agent) = user_agent.filter(|ua| ua.len() <= MAX_USER_AGENT_BYTES) {
-                if let Some((index, rule)) = self.user_agent_limits.iter().enumerate()
-                    .find(|(_, rule)| crate::user_agent::wildcard_match_case_insensitive(agent, &rule.pattern))
-                {
-                    return Some((Limit {
-                        requests: rule.requests, window_seconds: rule.window_seconds,
-                        burst: rule.burst,
-                    }, Some(index)));
-                }
+        // Matching only needs a bounded copy. Oversized headers cannot force
+        // unbounded work in the hot request path.
+        if let Some(agent) = user_agent.filter(|ua| ua.len() <= MAX_USER_AGENT_BYTES) {
+            let candidate = agent.to_ascii_lowercase();
+            if let Some((index, rule)) = self.user_agent_limits.iter().enumerate()
+                .find(|(_, rule)| crate::user_agent::wildcard_match(&candidate, &rule.pattern)) {
+                return Some((Limit { requests: rule.requests, window_seconds: rule.window_seconds, burst: rule.burst }, Some(index)));
             }
         }
         if let Some(country) = country {
