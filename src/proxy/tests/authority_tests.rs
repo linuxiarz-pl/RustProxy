@@ -20,19 +20,30 @@ mod authority_tests {
             ("/assets/%61pp.js?rev=5", Some("/assets/app.js")),
             ("/assets//app.js", Some("/assets/app.js")),
         ] {
-            let mut request = Request::builder().method(Method::GET).uri(raw)
-                .header(HOST, "localhost").body(Body::empty()).unwrap();
-            request.extensions_mut().insert(LocalAddr("127.0.0.1:8080".parse().unwrap()));
+            let mut request = Request::builder()
+                .method(Method::GET)
+                .uri(raw)
+                .header(HOST, "localhost")
+                .body(Body::empty())
+                .unwrap();
+            request
+                .extensions_mut()
+                .insert(LocalAddr("127.0.0.1:8080".parse().unwrap()));
             let context = response_context(&snapshot, &request);
             let validated = context.validated.unwrap();
             assert_eq!(validated.host, "localhost");
             assert_eq!(validated.original_host, "localhost");
             assert_eq!(validated.decoded_path.as_deref(), normalized);
         }
-        let mut invalid = Request::builder().uri("/ok")
-            .header(HOST, "localhost").header(HOST, "another.example")
-            .body(Body::empty()).unwrap();
-        invalid.extensions_mut().insert(LocalAddr("127.0.0.1:8080".parse().unwrap()));
+        let mut invalid = Request::builder()
+            .uri("/ok")
+            .header(HOST, "localhost")
+            .header(HOST, "another.example")
+            .body(Body::empty())
+            .unwrap();
+        invalid
+            .extensions_mut()
+            .insert(LocalAddr("127.0.0.1:8080".parse().unwrap()));
         assert!(response_context(&snapshot, &invalid).validated.is_none());
         assert!(crate::acl::routing_path_view("/encoded%2fslash").is_err());
     }

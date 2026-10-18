@@ -2370,10 +2370,10 @@ mod tests {
             .any(|document| document["path"] == "docs/PHP_FPM.md"));
         assert!(documents
             .iter()
-            .any(|document| document["path"] == "docs/SECURITY_AUDIT.md"));
+            .any(|document| document["path"] == "docs/SECURITY.md"));
         assert!(documents
             .iter()
-            .any(|document| document["path"] == "docs/TEST_REPORT.md"));
+            .any(|document| document["path"] == "docs/TROUBLESHOOTING.md"));
         store.close().await;
     }
     #[tokio::test]
