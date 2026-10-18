@@ -49,12 +49,28 @@ pub struct SinkStats {
     pub errors: u64,
 }
 
+// History owns entries only when there is no external sink.  With a sink,
+// both the queue and history share one immutable record instead of copying
+// every allocated string on each request.
+enum HistoryEntry {
+    Owned(LogEntry),
+    Shared(Arc<LogEntry>),
+}
+impl HistoryEntry {
+    fn entry(&self) -> &LogEntry {
+        match self {
+            Self::Owned(value) => value,
+            Self::Shared(value) => value.as_ref(),
+        }
+    }
+}
+
 pub struct Logs {
-    entries: Mutex<VecDeque<LogEntry>>,
+    entries: Mutex<VecDeque<HistoryEntry>>,
     pub dropped: AtomicU64,
     settings: Arc<ArcSwap<Settings>>,
     live: broadcast::Sender<LogEntry>,
-    sink: mpsc::Sender<LogEntry>,
+    sink: mpsc::Sender<Arc<LogEntry>>,
     sink_dropped: Arc<AtomicU64>,
     sink_sent: Arc<AtomicU64>,
     sink_errors: Arc<AtomicU64>,
@@ -135,12 +151,25 @@ impl Logs {
     pub fn capture_country(&self) -> bool {
         self.settings.load().capture_country
     }
+    fn retain(&self, entry: HistoryEntry) {
+        let evicted = if let Ok(mut entries) = self.entries.try_lock() {
+            let evicted = if entries.len() == HISTORY_CAPACITY {
+                entries.pop_front()
+            } else {
+                None
+            };
+            entries.push_back(entry);
+            evicted
+        } else {
+            self.dropped.fetch_add(1, Ordering::Relaxed);
+            None
+        };
+        // Evicted record destruction must happen outside the history mutex.
+        drop(evicted);
+    }
     pub fn push(&self, entry: LogEntry) {
         let has_viewers = self.live.receiver_count() != 0;
-        let has_sink = self.settings.load().enabled();
-        // Reserve the bounded sink slot BEFORE cloning a log entry. Under
-        // saturation, the failed enqueue must not copy 30+ owned fields.
-        let sink_permit = if has_sink {
+        let sink_permit = if self.settings.load().enabled() {
             match self.sink.try_reserve() {
                 Ok(permit) => Some(permit),
                 Err(_) => {
@@ -151,38 +180,31 @@ impl Logs {
         } else {
             None
         };
-        let mut external = Some(entry);
-        let history_entry = if has_viewers || sink_permit.is_some() {
-            external.as_ref().expect("entry").clone()
-        } else {
-            external.take().expect("entry")
-        };
-        let evicted = if let Ok(mut entries) = self.entries.try_lock() {
-            let evicted = if entries.len() == HISTORY_CAPACITY {
-                entries.pop_front()
-            } else {
-                None
-            };
-            entries.push_back(history_entry);
-            evicted
-        } else {
-            self.dropped.fetch_add(1, Ordering::Relaxed);
-            None
-        };
-        // Destroy evicted strings outside of the history lock.
-        drop(evicted);
-        if let Some(entry) = external {
-            if has_viewers {
-                let _ = self.live.send(entry.clone());
+        if let Some(permit) = sink_permit {
+            // One Arc allocation replaces a full LogEntry clone: no per-field
+            // String allocations for the active file/network logging path.
+            let shared = Arc::new(entry);
+            let live = has_viewers.then(|| shared.as_ref().clone());
+            self.retain(HistoryEntry::Shared(shared.clone()));
+            if let Some(live) = live {
+                let _ = self.live.send(live);
             }
-            if let Some(permit) = sink_permit {
-                permit.send(entry);
+            permit.send(shared);
+        } else {
+            // History-only operation retains the original no-Arc/no-copy path.
+            let live = has_viewers.then(|| entry.clone());
+            self.retain(HistoryEntry::Owned(entry));
+            if let Some(live) = live {
+                let _ = self.live.send(live);
             }
         }
     }
     fn push_sink(&self, entry: LogEntry) {
-        if self.settings.load().enabled() && self.sink.try_send(entry).is_err() {
-            self.sink_dropped.fetch_add(1, Ordering::Relaxed);
+        if self.settings.load().enabled() {
+            match self.sink.try_reserve() {
+                Ok(permit) => permit.send(Arc::new(entry)),
+                Err(_) => { self.sink_dropped.fetch_add(1, Ordering::Relaxed); }
+            }
         }
     }
     /// Persist transport/protocol failures without polluting the bounded Live Logs buffer.
@@ -281,7 +303,7 @@ impl Logs {
                     .iter()
                     .rev()
                     .take(limit.min(HISTORY_CAPACITY))
-                    .cloned()
+                    .map(|item| item.entry().clone())
                     .collect()
             })
             .unwrap_or_default()

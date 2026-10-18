@@ -378,7 +378,7 @@ mod tests {
         let mut sentinel = entry();
         sentinel.id = 6;
         let mut history = logs.entries.lock().unwrap();
-        history.push_back(sentinel.clone());
+        history.push_back(HistoryEntry::Owned(sentinel.clone()));
 
         let mut item = entry();
         item.path = "/contention/€\"quoted\"".into();
@@ -519,6 +519,74 @@ mod tests {
             assert_eq!(record["service"], "rustproxy");
             assert_eq!(record.as_object().unwrap().len(), 3);
         }
+    }
+
+    #[test]
+    fn jsonl_fast_serialization_preserves_values_and_redaction() {
+        let clean = entry();
+        assert!(!entry_requires_redaction(&clean));
+        let mut token = clean.clone();
+        token.path = "/download?access_token=private&language=pl".into();
+        token.user_agent = Some("Authorization: Bearer example".into());
+        assert!(entry_requires_redaction(&token));
+        let mut error = clean.clone();
+        error.event = "protocol_error";
+        error.error_detail = Some("-----BEGIN PRIVATE KEY-----abc-----END PRIVATE KEY-----".into());
+        error.error = Some("{\"password\":\"secret\"}".into());
+        assert!(entry_requires_redaction(&error));
+        let mut mapped = JsonFormat::default();
+        mapped.fields.insert("request_path".into(), "path".into());
+        mapped.fields.insert("http_status".into(), "status".into());
+        mapped.static_fields.insert("service".into(), "edge".into());
+        let mut nested = JsonFormat::default();
+        nested.static_fields.insert("token".into(), "secret-value".into());
+        let defaults = JsonFormat::default();
+        for (record, format) in [
+            (&clean, &defaults),
+            (&token, &defaults),
+            (&error, &defaults),
+            (&token, &mapped),
+            (&clean, &nested),
+        ] {
+            let mut previous = format_entry(record, format);
+            redact_value(&mut previous);
+            let mut jsonl = Vec::new();
+            append_jsonl(record, format, &mut jsonl);
+            assert_eq!(jsonl.last(), Some(&b'\n'));
+            let got: Value = serde_json::from_slice(&jsonl[..jsonl.len() - 1]).unwrap();
+            assert_eq!(got, previous);
+        }
+        assert!(may_require_redaction("?key_secret=value"));
+        assert!(may_require_redaction("\"PASSWORD\":\"value\""));
+        assert!(!may_require_redaction("/assets/home.html"));
+    }
+
+    #[tokio::test]
+    async fn active_sink_shares_immutable_record_with_history() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("access.jsonl");
+        let mut settings = Settings::default();
+        settings.file.enabled = true;
+        settings.file.path = path.to_string_lossy().into_owned();
+        let shutdown = CancellationToken::new();
+        let logs = Logs::start(settings, shutdown.clone());
+        let sample = entry();
+        logs.push(sample.clone());
+        {
+            let history = logs.entries.lock().unwrap();
+            assert!(matches!(history.back(), Some(HistoryEntry::Shared(_))));
+            assert_eq!(history.back().unwrap().entry().id, sample.id);
+        }
+        assert_eq!(serde_json::to_value(logs.recent()).unwrap(), json!([sample]));
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while logs.stats().sent == 0 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        }).await.unwrap();
+        shutdown.cancel();
+        assert_eq!(logs.stats().queue_dropped, 0);
+        let jsonl = tokio::fs::read_to_string(path).await.unwrap();
+        assert_eq!(jsonl.lines().count(), 1);
     }
 
 }

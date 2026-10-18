@@ -150,7 +150,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
                 .headers()
                 .get(USER_AGENT)
                 .and_then(|value| value.to_str().ok())
-                .map(|value| value.chars().take(512).collect::<String>())
+                .map(|value| log_prefix(value, 512))
         })
         .flatten();
     let (http_version, transport) = match request.version() {
