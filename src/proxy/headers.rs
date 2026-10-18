@@ -45,6 +45,9 @@ include!("headers/tests.rs");
 /// guarded self-admin reverse-proxy path may restore only those fragments after
 /// the actual backend has been selected and verified.
 pub fn strip_admin_cookie(headers: &mut HeaderMap) -> Vec<String> {
+    if !headers.contains_key(http::header::COOKIE) {
+        return Vec::new();
+    }
     let mut retained = Vec::new();
     let mut admin = Vec::new();
     for part in headers
@@ -91,6 +94,9 @@ pub fn restore_admin_cookie(headers: &mut HeaderMap, admin: &[String]) {
 }
 /// Upstreams cannot overwrite the reserved admin cookie through this proxy listener.
 pub fn strip_admin_set_cookie(headers: &mut HeaderMap) {
+    if !headers.contains_key(http::header::SET_COOKIE) {
+        return;
+    }
     let retained: Vec<_> = headers
         .get_all(http::header::SET_COOKIE)
         .iter()

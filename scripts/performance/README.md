@@ -6,6 +6,15 @@ controllable test **upstream**, used to verify streaming, non-replayable writes,
 headers, cache policy and WebSocket frames. Performance measurements use nginx
 as the shared upstream instead of Python.
 
+## DEV 1 KiB follow-up on 0.34.0 (newer source)
+
+See `docs/PROXY_1KB_HOTPATH_DEV_0.34.0.md`. The previous executable's 4-vs-64
+idle-connection tuning experiment is real loopback evidence, but the *edited*
+source has not been compiled. Its new default is 64 for new vhosts, whereas
+explicitly saved `4` remains `4`. Keep the idle limit equal between before/after
+*code* benchmarks; measure configuration tuning in a separate labelled series.
+The source release is not eligible for a claim of 100k RPS or 80% nginx yet.
+
 ## Reverse-proxy optimization revision 0.34.0
 
 After compiling the refreshed candidate, measure the same unmodified 0.33.8

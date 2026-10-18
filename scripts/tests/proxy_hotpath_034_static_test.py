@@ -42,6 +42,6 @@ for path in (ROOT / "src").rglob("*.rs"):
         continue
     assert len(path.read_text().splitlines()) <= 500, path
 assert 'version = "0.34.0"' in src("Cargo.toml")
-assert "max_idle_per_host: 4" in src("src/balance/model.rs")
+assert "max_idle_per_host: 64" in src("src/balance/model.rs")
 assert "pool_recycle_requests: 25_000" in src("src/balance/model.rs")
-print("PASS 0.34.0 proxy hot-path source wiring, observability, preserved defaults and source-size limits (STATIC ONLY)")
+print("PASS 0.34.0 proxy hot-path wiring, observability, bounded tuned defaults and source-size limits (STATIC ONLY)")

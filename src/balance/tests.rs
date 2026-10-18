@@ -102,6 +102,11 @@ mod tests {
         assert!(parsed.retry.retry_connect_errors);
         assert!(parsed.retry.retry_timeouts);
         assert_eq!(parsed.retry.retry_statuses, vec![502, 503, 504]);
+        assert_eq!(parsed.keepalive.max_idle_per_host, 64);
+        let explicit: Settings = serde_json::from_value(serde_json::json!({
+            "keepalive": { "max_idle_per_host": 4 }
+        })).unwrap();
+        assert_eq!(explicit.keepalive.max_idle_per_host, 4);
         assert_eq!(parsed.keepalive.pool_recycle_requests, 25_000);
         assert_eq!(parsed.keepalive.pool_recycle_seconds, 3_600);
         assert_eq!(parsed.keepalive.http1_max_buffer_bytes, 131_072);

@@ -5,6 +5,7 @@ These guards reject accidental removal of important branch/safety conditions.
 They must be paired with ``cargo test`` and live black-box HTTP acceptance.
 """
 from pathlib import Path
+import json
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -88,8 +89,22 @@ assert "upstream_uri(&backend, &origin_suffix)" in route
 assert "headers::strip_hop_by_hop" in route
 assert "pool.select_wait(context.client_ip" in route or ".select_wait(context.client_ip" in route
 assert "pool.select_member_wait(id)" in route
-assert "max_idle_per_host: 4" in source("src/balance/model.rs")
+assert "max_idle_per_host: 64" in source("src/balance/model.rs")
 assert "pool_recycle_requests: 25_000" in source("src/balance/model.rs")
+assert "(1..=64).contains(&k.max_idle_per_host)" in source("src/balance/model.rs")
+assert "keepalive.max_idle_per_host ?? 64" in source("src/admin/web/vhosts/editor.js")
+openapi = json.loads(source("src/admin/openapi.json"))
+api_keepalive = openapi["components"]["schemas"]
+assert any(isinstance(schema, dict) and "keepalive" in schema.get("properties", {})
+           and schema["properties"]["keepalive"].get("properties", {})
+               .get("max_idle_per_host", {}).get("default") == 64
+           for schema in api_keepalive.values())
+assert "| `max_idle_per_host` | 64 | 1..64 |" in source("docs/VHOSTS.md")
+assert '"keepalive": { "max_idle_per_host": 4 }' in source("src/balance/tests.rs")
+assert "self.route.get_mut()" in source("src/proxy/body.rs")
+assert "let client_ip = self" in source("src/proxy/body.rs")
+assert "if !headers.contains_key(http::header::COOKIE)" in source("src/proxy/headers.rs")
+assert "if !headers.contains_key(http::header::SET_COOKIE)" in source("src/proxy/headers.rs")
 assert 'version = "0.34.0"' in source("Cargo.toml")
 
 for file in (ROOT / "src").rglob("*.rs"):
