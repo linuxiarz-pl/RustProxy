@@ -20,6 +20,21 @@ mod tests {
         assert!(requests_upgrade(&h));
     }
     #[test]
+    fn common_connection_tokens_do_not_request_websocket_upgrade() {
+        for connection in [None, Some("keep-alive"), Some("KEEP-ALIVE"), Some("close")] {
+            let mut headers = HeaderMap::new();
+            if let Some(value) = connection { headers.insert("connection", value.parse().unwrap()); }
+            assert!(!requests_upgrade(&headers));
+        }
+        let mut headers = HeaderMap::new();
+        headers.insert("connection", "close, Upgrade".parse().unwrap());
+        assert!(requests_upgrade(&headers));
+        headers.insert("connection", "keep-alive".parse().unwrap());
+        headers.insert("upgrade", "websocket".parse().unwrap());
+        assert!(requests_upgrade(&headers));
+    }
+
+    #[test]
     fn absent_cookies_leave_headers_unchanged() {
         let mut headers = HeaderMap::new();
         headers.insert("x-pass", "yes".parse().unwrap());
@@ -68,6 +83,31 @@ mod tests {
             assert_eq!(headers["authorization"], "Bearer allowed");
         }
     }
+    #[test]
+    fn absent_and_close_connection_preserve_non_hop_headers() {
+        for value in [None, Some("close"), Some("CLOSE")] {
+            let mut headers = HeaderMap::new();
+            if let Some(value) = value { headers.insert("connection", value.parse().unwrap()); }
+            headers.insert("x-request-policy", "allowed".parse().unwrap());
+            headers.insert("transfer-encoding", "chunked".parse().unwrap());
+            strip_hop_by_hop(&mut headers);
+            assert!(!headers.contains_key("connection"));
+            assert!(!headers.contains_key("transfer-encoding"));
+            assert_eq!(headers["x-request-policy"], "allowed");
+        }
+    }
+
+    #[test]
+    fn connection_close_still_strips_a_close_field_if_present() {
+        let mut headers = HeaderMap::new();
+        headers.insert("connection", "close".parse().unwrap());
+        headers.insert("close", "private-hop-value".parse().unwrap());
+        headers.insert("x-public", "allowed".parse().unwrap());
+        strip_hop_by_hop(&mut headers);
+        assert!(!headers.contains_key("close"));
+        assert_eq!(headers["x-public"], "allowed");
+    }
+
     #[test]
     fn multiple_connection_fields_still_strip_all_nominated_headers() {
         let mut headers = HeaderMap::new();

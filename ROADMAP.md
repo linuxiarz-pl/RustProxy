@@ -2,6 +2,16 @@
 
 ## 0.34.0 - Scoped cache correctness and proxy body hot path
 
+- [x] OPT4 source candidate: borrow original no-rewrite public target,
+  bypass the request body adapter only for bodies reporting end-of-stream,
+  avoid redundant upstream URI refcount operations, and simplify common
+  forwarding/header/log branches without weakening validation.
+- [x] Add OPT4 regression tests for body accounting and permits, Unicode,
+  URI identity, and safe Connection header filtering.
+- [ ] Compile and run OPT4 Rust tests, re-test ACL/TLS/H2/H3/WebSocket/cache;
+  collect A/B-nginx RPS and profiling evidence before accepting a gain.
+
+
 - [x] DEV 1 KiB: remove shared HOT store mutex from cache outcome/reason
   accounting; preserve domain cap, exact quiescent totals and reset rules.
 - [x] Reserve bounded analytics queue capacity before allocating dropped samples;

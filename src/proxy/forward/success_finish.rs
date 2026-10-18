@@ -168,7 +168,7 @@ if let (Some(ticket), Some(plan), Some(transformed)) =
                 cache_settings: cache_settings.clone(),
                 transform: transform_settings.cloned(),
                 uri: active_uri.clone(),
-                public_suffix: public_suffix.clone(),
+                public_suffix: public_suffix.to_string(),
                 host: host.clone(),
                 path: path.as_ref().to_owned(),
                 scope: scope.to_owned(),

@@ -7,14 +7,17 @@ pub fn strip_hop_by_hop(headers: &mut HeaderMap) {
     // The common HTTP/1.1 "Connection: keep-alive" case has no dynamic
     // nominated headers to collect.  Keep the general multi-value/token
     // parser for all other requests (including maliciously repeated fields).
-    let only_keep_alive = {
+    let no_nominations = {
         let mut values = headers.get_all(CONNECTION).iter();
-        values.next().is_some_and(|value| {
-            value.as_bytes().eq_ignore_ascii_case(b"keep-alive")
-                && values.next().is_none()
-        })
+        match (values.next(), values.next()) {
+            (None, _) => true,
+            (Some(value), None) => value.as_bytes().eq_ignore_ascii_case(b"keep-alive")
+                || (value.as_bytes().eq_ignore_ascii_case(b"close")
+                    && !headers.contains_key("close")),
+            _ => false,
+        }
     };
-    if !only_keep_alive {
+    if !no_nominations {
         let nominated: Vec<HeaderName> = headers
             .get_all(CONNECTION)
             .iter()
@@ -41,13 +44,18 @@ pub fn strip_hop_by_hop(headers: &mut HeaderMap) {
     }
 }
 pub fn requests_upgrade(headers: &HeaderMap) -> bool {
-    headers.contains_key("upgrade")
-        || headers
-            .get_all(CONNECTION)
-            .iter()
-            .filter_map(|v| v.to_str().ok())
-            .flat_map(|v| v.split(','))
-            .any(|v| v.trim().eq_ignore_ascii_case("upgrade"))
+    if headers.contains_key("upgrade") { return true; }
+    let mut connection = headers.get_all(CONNECTION).iter();
+    match (connection.next(), connection.next()) {
+        (None, _) => return false,
+        (Some(value), None) if value.as_bytes().eq_ignore_ascii_case(b"keep-alive")
+            || value.as_bytes().eq_ignore_ascii_case(b"close") => return false,
+        _ => {}
+    }
+    headers.get_all(CONNECTION).iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(','))
+        .any(|v| v.trim().eq_ignore_ascii_case("upgrade"))
 }
 #[cfg(test)]
 include!("headers/tests.rs");

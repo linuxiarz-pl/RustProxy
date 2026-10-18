@@ -22,7 +22,7 @@ for name in ('src/proxy/forward/cache_lookup.rs', 'src/proxy/forward/success_fin
 assert 'if !trusted_peer' in read('src/forwarding.rs')
 assert 'let mut ips = chain(incoming).unwrap_or_default();' in read('src/forwarding.rs')
 headers = read('src/proxy/headers.rs')
-assert 'let only_keep_alive' in headers
+assert 'let no_nominations' in headers
 assert 'let nominated: Vec<HeaderName>' in headers
 assert 'headers.remove(name)' in headers
 assert 'String::from_utf8(encoded)' in read('src/proxy/request_id.rs')

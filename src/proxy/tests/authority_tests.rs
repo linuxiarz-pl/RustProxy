@@ -58,12 +58,33 @@ mod authority_tests {
             let uri = upstream_uri(backend, "/block_refresh/block/10").unwrap();
             let mut headers = HeaderMap::new();
             headers.insert(HOST, HeaderValue::from_static("unitraklub.pl"));
-            let target = upstream_request_target(&uri, &mut headers, backend, false, false).unwrap();
+            let target = upstream_request_target(uri, &mut headers, backend, false, false).unwrap();
             assert_eq!(target.authority().unwrap().as_str(), expected_authority, "{protocol:?}");
             assert_eq!(target.path(), "/block_refresh/block/10");
             assert_eq!(headers.contains_key(HOST), !remove_host);
             assert_eq!(backend.origin, format!("{scheme}://10.87.20.2:443"));
         }
+    }
+
+    #[test]
+    fn optimized_log_prefix_preserves_unicode_char_count_and_ascii_bytes() {
+        assert_eq!(log_prefix("/small.html", 256), "/small.html");
+        assert_eq!(log_prefix("abcdefghijklmnopqrstuvwxyz", 5), "abcde");
+        assert_eq!(log_prefix("za\u{17c}\u{f3}\u{142}\u{107}\u{1f525}", 4),
+                   "za\u{17c}\u{f3}");
+        assert_eq!(log_prefix("", 0), "");
+    }
+
+    #[test]
+    fn moved_uri_keeps_h1_origin_and_query() {
+        let config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        let snapshot = crate::config::compile(config, 1, &validation_policy()).unwrap();
+        let backend = &snapshot.pools[0].members[0].backend;
+        let uri = upstream_uri(backend, "/keep?key=hello%2Fworld").unwrap();
+        let mut headers = HeaderMap::new();
+        let target = upstream_request_target(uri, &mut headers, backend, false, false).unwrap();
+        assert_eq!(target.path_and_query().unwrap().as_str(), "/keep?key=hello%2Fworld");
+        assert_eq!(target.authority().unwrap(), backend.request_origin_uri.authority().unwrap());
     }
 
     #[test]
@@ -76,7 +97,7 @@ mod authority_tests {
         let uri = upstream_uri(backend, "/").unwrap();
         let mut headers = HeaderMap::new();
         headers.insert(HOST, HeaderValue::from_static("evil@example.invalid"));
-        assert!(upstream_request_target(&uri, &mut headers, backend, false, false).is_none());
+        assert!(upstream_request_target(uri, &mut headers, backend, false, false).is_none());
     }
 
     #[test]

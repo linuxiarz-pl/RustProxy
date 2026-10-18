@@ -92,7 +92,7 @@ let retry_host_follows_backend = replay_headers.as_ref()
     .and_then(|headers| headers.get(HOST))
     .is_some_and(|value| value == expected_backend_host);
 let Some(upstream_target) = upstream_request_target(
-    &uri, request.headers_mut(), &backend,
+    uri, request.headers_mut(), &backend,
     websocket_legacy_support && !websocket_upstream_h2, websocket_upstream_h2,
 ) else {
     return error(StatusCode::BAD_GATEWAY, "RustProxy: invalid upstream authority\n");
