@@ -9,8 +9,8 @@ fn compile_routing(
     effective_tls: &crate::tls::Settings,
     tls: &Option<Arc<rustls::ServerConfig>>,
 ) -> Result<RoutingBuild> {
-    let mut routes: HashMap<String, Vec<CompiledRoute>> = HashMap::new();
-    let mut fallbacks: HashMap<String, Vec<CompiledRoute>> = HashMap::new();
+    let mut routes: HashMap<String, Vec<Arc<CompiledRoute>>> = HashMap::new();
+    let mut fallbacks: HashMap<String, Vec<Arc<CompiledRoute>>> = HashMap::new();
     let mut frontends: HashMap<String, Vec<Arc<CompiledFrontend>>> = HashMap::new();
     let (redirects, not_found_hosts, mut claimed_hosts) = compile_local_hosts(config)?;
     let mut pools = Vec::new();
@@ -247,7 +247,7 @@ fn compile_routing(
                     None,
                 ),
             };
-            let fallback = CompiledRoute {
+            let fallback = Arc::new(CompiledRoute {
                 backend_id: None,
                 bindings: frontend.bindings.clone(),
                 frontend: Some(frontend.clone()),
@@ -273,7 +273,7 @@ fn compile_routing(
                 method_policy: crate::vhost::MethodPolicy::default(),
                 headers: crate::headers::CompiledHeaders::default(),
                 unavailable: host.transient_unavailable && host.source.is_reverse_proxy(),
-            };
+            });
             for name in &routing_hosts {
                 fallbacks
                     .entry(name.clone())
@@ -389,7 +389,7 @@ fn compile_routing(
                         ),
                     }
                 };
-                let compiled = CompiledRoute {
+                let compiled = Arc::new(CompiledRoute {
                     backend_id: route.backend_id.clone(),
                     bindings: frontend.bindings.clone(),
                     frontend: Some(frontend.clone()),
@@ -415,7 +415,7 @@ fn compile_routing(
                     method_policy: route.method_policy.clone(),
                     headers,
                     unavailable: false,
-                };
+                });
                 for name in &routing_hosts {
                     routes
                         .entry(name.clone())

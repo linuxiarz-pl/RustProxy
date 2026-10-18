@@ -166,6 +166,32 @@ pub fn validate_decoded_routing_path(path: &str) -> Result<()> {
     Ok(())
 }
 
+/// Validate a routing path without allocating for the common already-normalized
+/// form.  The slow path delegates to `routing_path` to preserve percent decode,
+/// UTF-8 validation, slash folding and ambiguity rejection exactly as before.
+/// Callers must not use this value as the upstream URL: the raw URI is forwarded.
+pub fn routing_path_view(raw: &str) -> Result<std::borrow::Cow<'_, str>> {
+    ensure!(
+        raw.starts_with('/') && raw.len() <= 8192,
+        "invalid path length or form"
+    );
+    let bytes = raw.as_bytes();
+    for (index, &byte) in bytes.iter().enumerate() {
+        if byte == b'%' || (byte == b'/' && index > 0 && bytes[index - 1] == b'/') {
+            return routing_path(raw).map(std::borrow::Cow::Owned);
+        }
+        ensure!(
+            byte > 32 && byte != 127 && !matches!(byte, b'\\' | b'?' | b'#' | b';'),
+            "invalid path character"
+        );
+    }
+    ensure!(
+        !raw.split('/').any(|segment| segment == "." || segment == ".."),
+        "ambiguous path segments"
+    );
+    Ok(std::borrow::Cow::Borrowed(raw))
+}
+
 /// Routing/ACL use one decoded representation; upstream still receives the original path.
 /// Reject encoded separators, percent (double decoding), controls, ambiguous dot segments,
 /// matrix parameters and malformed UTF-8. Repeated literal separators are

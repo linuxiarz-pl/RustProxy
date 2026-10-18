@@ -4,15 +4,30 @@ use http::{
 };
 /// Remove both standard hop-by-hop fields and fields named by Connection.
 pub fn strip_hop_by_hop(headers: &mut HeaderMap) {
-    let nominated: Vec<HeaderName> = headers
-        .get_all(CONNECTION)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(','))
-        .filter_map(|v| v.trim().parse().ok())
-        .collect();
-    for name in nominated {
-        headers.remove(name);
+    // The common HTTP/1.1 "Connection: keep-alive" case has no dynamic
+    // nominated headers to collect.  Keep the general multi-value/token
+    // parser for all other requests (including maliciously repeated fields).
+    let no_nominations = {
+        let mut values = headers.get_all(CONNECTION).iter();
+        match (values.next(), values.next()) {
+            (None, _) => true,
+            (Some(value), None) => value.as_bytes().eq_ignore_ascii_case(b"keep-alive")
+                || (value.as_bytes().eq_ignore_ascii_case(b"close")
+                    && !headers.contains_key("close")),
+            _ => false,
+        }
+    };
+    if !no_nominations {
+        let nominated: Vec<HeaderName> = headers
+            .get_all(CONNECTION)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|v| v.split(','))
+            .filter_map(|v| v.trim().parse().ok())
+            .collect();
+        for name in nominated {
+            headers.remove(name);
+        }
     }
     for name in [
         "connection",
@@ -29,13 +44,18 @@ pub fn strip_hop_by_hop(headers: &mut HeaderMap) {
     }
 }
 pub fn requests_upgrade(headers: &HeaderMap) -> bool {
-    headers.contains_key("upgrade")
-        || headers
-            .get_all(CONNECTION)
-            .iter()
-            .filter_map(|v| v.to_str().ok())
-            .flat_map(|v| v.split(','))
-            .any(|v| v.trim().eq_ignore_ascii_case("upgrade"))
+    if headers.contains_key("upgrade") { return true; }
+    let mut connection = headers.get_all(CONNECTION).iter();
+    match (connection.next(), connection.next()) {
+        (None, _) => return false,
+        (Some(value), None) if value.as_bytes().eq_ignore_ascii_case(b"keep-alive")
+            || value.as_bytes().eq_ignore_ascii_case(b"close") => return false,
+        _ => {}
+    }
+    headers.get_all(CONNECTION).iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(','))
+        .any(|v| v.trim().eq_ignore_ascii_case("upgrade"))
 }
 #[cfg(test)]
 include!("headers/tests.rs");
@@ -45,6 +65,9 @@ include!("headers/tests.rs");
 /// guarded self-admin reverse-proxy path may restore only those fragments after
 /// the actual backend has been selected and verified.
 pub fn strip_admin_cookie(headers: &mut HeaderMap) -> Vec<String> {
+    if !headers.contains_key(http::header::COOKIE) {
+        return Vec::new();
+    }
     let mut retained = Vec::new();
     let mut admin = Vec::new();
     for part in headers
@@ -91,6 +114,9 @@ pub fn restore_admin_cookie(headers: &mut HeaderMap, admin: &[String]) {
 }
 /// Upstreams cannot overwrite the reserved admin cookie through this proxy listener.
 pub fn strip_admin_set_cookie(headers: &mut HeaderMap) {
+    if !headers.contains_key(http::header::SET_COOKIE) {
+        return;
+    }
     let retained: Vec<_> = headers
         .get_all(http::header::SET_COOKIE)
         .iter()

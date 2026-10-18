@@ -1,27 +1,23 @@
 impl Cache {
     fn get_hot(&self, ticket: &Ticket, count_miss: bool) -> Option<Hit> {
+        // Only metadata, hit counters and exact LRU ordering require the store
+        // mutex. Materializing an HTTP response may allocate (headers, Body,
+        // Age formatting) and must be done *after* dropping that mutex.
         let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        let expired = store.sweep();
-        self.counters
-            .expired
-            .fetch_add(expired as u64, Ordering::Relaxed);
         if store.revision != ticket.revision
             || store.generation != ticket.generation
-            || store
-                .scope_generations
-                .get(&ticket.scope)
-                .copied()
-                .unwrap_or(0)
+            || store.scope_generations.get(&ticket.scope).copied().unwrap_or(0)
                 != ticket.scope_generation
-            || store.key_generations.get(&ticket.key).copied().unwrap_or(0) != ticket.key_generation
+            || store.key_generations.get(&ticket.key).copied().unwrap_or(0)
+                != ticket.key_generation
         {
             return None;
         }
         if let Some(storage_key) = matching_hot_key(&store, ticket) {
-            let Some(mut entry) = store.remove(&storage_key) else {
-                return None;
-            };
-            if self.hot_entry_banned(&storage_key, &entry) {
+            let banned = store.entries.get(&storage_key)
+                .is_some_and(|entry| self.hot_entry_banned(&storage_key, entry));
+            if banned {
+                store.remove(&storage_key);
                 if count_miss {
                     self.counters.misses.fetch_add(1, Ordering::Relaxed);
                 }
@@ -29,11 +25,9 @@ impl Cache {
                 release_allocator_memory();
                 return None;
             }
-            let resident_age_seconds = hot_resident_age(&entry).as_secs();
-            let age = entry
-                .initial_age
-                .saturating_add(entry.received.elapsed())
-                .as_secs();
+            let entry = store.entries.get(&storage_key)?;
+            let resident_age_seconds = hot_resident_age(entry).as_secs();
+            let age = entry.initial_age.saturating_add(entry.received.elapsed()).as_secs();
             let state = cache_state(
                 age,
                 entry.ttl,
@@ -44,49 +38,56 @@ impl Cache {
                 &ticket.request_headers,
             );
             if state.servable() {
-                entry.hits = entry.hits.saturating_add(1);
-                entry.last_access = Instant::now();
-                entry.sequence = store.next_sequence();
-                let mut response = Response::new(Body::from(entry.body.clone()));
-                *response.headers_mut() = entry.headers.clone();
-                if entry.transformed {
-                    response
-                        .extensions_mut()
-                        .insert(crate::transform::CachedTransformed);
+                let sequence = store.next_sequence();
+                let (old_sequence, headers, body, hits, transformed, skip_compression,
+                    remaining_ttl, body_bytes) = {
+                    let entry = store.entries.get_mut(&storage_key)?;
+                    let old_sequence = entry.sequence;
+                    entry.hits = entry.hits.saturating_add(1);
+                    entry.last_access = Instant::now();
+                    entry.sequence = sequence;
+                    (
+                        old_sequence,
+                        Arc::clone(&entry.headers),
+                        entry.body.clone(),
+                        entry.hits,
+                        entry.transformed,
+                        entry.skip_compression,
+                        entry.ttl.saturating_sub(age),
+                        entry.body.len(),
+                    )
+                };
+                store.lru.remove(&old_sequence);
+                store.lru.insert(sequence, storage_key);
+                // Preserve the exact LRU and domain-byte counters, without
+                // allocating a replacement variant index or String keys.
+                self.counters.hits.fetch_add(1, Ordering::Relaxed);
+                drop(store);
+
+                let mut response = Response::new(Body::from(body.clone()));
+                *response.headers_mut() = headers.as_ref().clone();
+                if transformed {
+                    response.extensions_mut().insert(crate::transform::CachedTransformed);
                 }
-                if entry.skip_compression {
+                if skip_compression {
                     response.extensions_mut().insert(crate::compression::Skip);
                 }
                 response.headers_mut().insert(
                     "age",
                     HeaderValue::from_str(&age.to_string()).expect("integer header"),
                 );
-                let result = Hit {
+                self.domain_stats.saved_body_hit(&ticket.scope, &ticket.domain, body_bytes);
+                return Some(Hit {
                     response,
-                    body: entry.body.clone(),
-                    hits: entry.hits,
-                    transformed: entry.transformed,
-                    remaining_ttl: entry.ttl.saturating_sub(age),
+                    body,
+                    hits,
+                    transformed,
+                    remaining_ttl,
                     resident_age_seconds,
                     stale: state.stale(),
                     background_revalidate: state.background_revalidate(),
-                };
-                if let Some(c) = store.domain(&entry.scope, &entry.domain) {
-                    c.saved_body_bytes = c.saved_body_bytes.saturating_add(entry.body.len() as u64);
-                }
-                store.bytes = store.bytes.saturating_add(entry.cost);
-                store.logical_bytes = store.logical_bytes.saturating_add(entry.body.len());
-                store.lru.insert(entry.sequence, storage_key);
-                store.index_variant(entry.base_key, storage_key);
-                store.entries.insert(storage_key, entry);
-                self.counters.hits.fetch_add(1, Ordering::Relaxed);
-                return Some(result);
+                });
             }
-            store.bytes = store.bytes.saturating_add(entry.cost);
-            store.logical_bytes = store.logical_bytes.saturating_add(entry.body.len());
-            store.lru.insert(entry.sequence, storage_key);
-            store.index_variant(entry.base_key, storage_key);
-            store.entries.insert(storage_key, entry);
         }
         if count_miss {
             self.counters.misses.fetch_add(1, Ordering::Relaxed);
@@ -234,7 +235,7 @@ impl Cache {
             target: entry.target.clone(),
             tags: entry.tags.clone(),
             created_at: entry.created_at,
-            headers: metadata.headers.clone(),
+            headers: Arc::new(metadata.headers.clone()),
             body: body.clone(),
             body_allocated,
             received: Instant::now(),
@@ -273,12 +274,7 @@ impl Cache {
             "age",
             HeaderValue::from_str(&age.to_string()).expect("integer header"),
         );
-        {
-            let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(c) = store.domain(&ticket.scope, &ticket.domain) {
-                c.saved_body_bytes = c.saved_body_bytes.saturating_add(entry.body_bytes as u64);
-            }
-        }
+        self.domain_stats.saved_body_hit(&ticket.scope, &ticket.domain, entry.body_bytes);
         self.counters.hits.fetch_add(1, Ordering::Relaxed);
         self.counters.cold_hits.fetch_add(1, Ordering::Relaxed);
         self.counters

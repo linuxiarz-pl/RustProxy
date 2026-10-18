@@ -51,11 +51,15 @@ impl Cache {
                 .fetch_add(1, Ordering::Relaxed);
             return false;
         };
+        let scope_revision = self.scope_revisions
+            .lock().unwrap_or_else(|e| e.into_inner())
+            .get(&entry.scope).copied().unwrap_or(0);
         self.cold_queue_items.fetch_add(1, Ordering::Relaxed);
         if tx
             .try_send(ColdCommand::Store(ColdDraft {
                 key,
                 revision,
+                scope_revision,
                 generation,
                 scope_generation,
                 key_generation,
@@ -186,9 +190,13 @@ impl Cache {
                                 }),
                             }
                         });
+                let scope_revision = self.scope_revisions
+                    .lock().unwrap_or_else(|e| e.into_inner())
+                    .get(&entry.scope).copied().unwrap_or(0);
                 ColdDraft {
                     key,
                     revision,
+                    scope_revision,
                     generation,
                     scope_generation,
                     key_generation,

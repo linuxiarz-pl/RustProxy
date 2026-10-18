@@ -40,24 +40,21 @@ impl Lease {
             "ok"
         };
         let before = self.member.state.healthy();
-        let failure_detail = if is_5xx {
-            format!("status={status}")
-        } else {
-            reason.into()
-        };
+        let failure_detail = is_5xx.then(|| format!("status={status}"));
+        let detail = failure_detail.as_deref().unwrap_or(reason);
         let ejected = self.member.state.observe_passive_with_detail(
             &self.health,
             &self.passive_health,
             reason,
             reason,
-            &failure_detail,
+            detail,
             elapsed,
         );
         if let Some((first, failures)) = ejected {
             tracing::warn!(backend = %self.member.definition.id, origin = %self.member.backend.origin, source = "passive",
                 reason, first_error_class = first.class,
                 first_error_at_ms = first.at_ms, first_error_detail = %first.detail,
-                trigger_error_detail = %failure_detail, failures,
+                trigger_error_detail = %detail, failures,
                 "backend excluded from traffic");
         }
         let after = self.member.state.healthy();
@@ -296,7 +293,7 @@ impl Pool {
         text
     }
 }
-async fn probe(member: Arc<Member>, settings: HealthCheck) {
+async fn probe(member: Arc<Member>, settings: Arc<HealthCheck>) {
     let start = Instant::now();
     let result = tokio::time::timeout(Duration::from_millis(settings.timeout_ms), async {
         match settings.mode {
@@ -388,8 +385,12 @@ pub async fn health_loop(app: Weak<crate::runtime::App>, shutdown: CancellationT
                 let snapshot = app.config.load_full();
                 // Own an Arc for each candidate. JoinSet tasks require an
                 // owned, 'static member rather than a reference into snapshot.
+                // Health settings were already compiled into each member.
+                // Reuse the immutable Arc instead of cloning each HealthCheck
+                // and recalculating per-member overrides on every 250ms tick.
                 let members: Vec<_> = snapshot.pools.iter().flat_map(|pool|
-                    pool.members.iter().map(move |member| (Arc::clone(member), pool.settings.health_for(&member.definition)))).collect();
+                    pool.members.iter().map(|member|
+                        (Arc::clone(member), Arc::clone(&member.health_settings)))).collect();
                 for (member, _) in &members {
                     member.state.sample_traffic();
                     // Time-based pool recycling must not depend on receiving a

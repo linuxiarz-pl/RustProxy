@@ -160,7 +160,7 @@ impl Candidate {
                 created_at,
                 body,
                 body_allocated: body_allocation,
-                headers: self.headers,
+                headers: Arc::new(self.headers),
                 received: self.plan.received,
                 last_access: Instant::now(),
                 resident_since: Instant::now(),

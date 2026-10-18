@@ -72,7 +72,13 @@ impl Cache {
                     continue;
                 };
                 let body_path = shard.join(&file.body_file);
-                if file.format != COLD_FORMAT_VERSION || file.revision != revision {
+                let expected_scope_revision = self.scope_revisions
+                    .lock().unwrap_or_else(|e| e.into_inner())
+                    .get(&file.scope).copied().unwrap_or(0);
+                if file.format != COLD_FORMAT_VERSION
+                    || file.revision != revision
+                    || file.scope_revision != expected_scope_revision
+                {
                     let _ = std::fs::remove_file(&path);
                     let _ = std::fs::remove_file(&body_path);
                     continue;

@@ -199,7 +199,7 @@
 
   function defaults() {
     return {
-      id: "", name: "", document_root: "", index: ["index.html", "index.htm"], directory_listing: false,
+      id: "", name: "", document_root: "", index: ["index.html", "index.htm"], directory_listing: false, sendfile: "off",
       mime_types: {}, default_mime_type: "application/octet-stream", cache_control: null, cache_rules: [], response_headers: {},
       try_files: [], rewrites: [], compression: { enabled: null, gzip: null, br: null, zstd: null, deflate: null }, precompressed: { enabled: false, brotli: true, gzip: true }, download_extensions: [],
       symlink_policy: "deny", php_profile_id: null, php: {
@@ -236,6 +236,7 @@
   function populateSettings(item) {
     $("web-service-index").value = (item.index || []).join("\n");
     $("web-service-listing").checked = item.directory_listing === true;
+    $("web-service-sendfile").value = item.sendfile === "auto" ? "auto" : "off";
     $("web-service-try-files").value = (item.try_files || []).join("\n");
     $("web-service-rewrites").value = rewriteLines(item.rewrites);
     $("web-service-mime-types").value = mimeLines(item.mime_types);
@@ -467,6 +468,7 @@
         document_root: $("web-service-root").value.trim(),
         index: lines($("web-service-index").value),
         directory_listing: $("web-service-listing").checked,
+        sendfile: $("web-service-sendfile").value,
         mime_types: parseMimeTypes($("web-service-mime-types").value),
         default_mime_type: $("web-service-default-mime").value.trim() || "application/octet-stream",
         cache_control: $("web-service-cache-control").value.trim() || null,

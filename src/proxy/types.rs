@@ -13,7 +13,7 @@ use axum::{
     response::{IntoResponse, Response},
     Extension, Router,
 };
-use body::{Direction, Exchange, MeteredBody};
+use body::{Direction, Exchange, ExchangeSource, MeteredBody};
 use bytes::Bytes;
 use http::{
     header::{HeaderValue, HOST, USER_AGENT},
@@ -21,6 +21,7 @@ use http::{
 };
 use http_body::Body as HttpBody;
 use http_body_util::BodyExt;
+/// Mark responses whose configured outbound policies were already applied.
 #[derive(Clone)]
 struct ResponseRulesApplied;
 #[derive(Clone)]
@@ -42,7 +43,7 @@ struct OriginBackend(String);
 
 use std::{
     sync::{
-        atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicU8, Ordering},
         Arc, Mutex,
     },
     time::{Duration, Instant},
@@ -145,7 +146,13 @@ fn retry_safe_method(method: &Method) -> bool {
 }
 
 fn upstream_uri(backend: &crate::config::CompiledBackend, suffix: &str) -> Option<Uri> {
-    format!("{}{suffix}", backend.request_origin).parse().ok()
+    // Reuse the validated scheme and authority from the immutable compiled
+    // backend. Only the untrusted path/query is parsed per request. This also
+    // prevents accidental authority changes from rewritten paths.
+    let path: http::uri::PathAndQuery = suffix.parse().ok()?;
+    let mut parts = backend.request_origin_uri.clone().into_parts();
+    parts.path_and_query = Some(path);
+    Uri::from_parts(parts).ok()
 }
 
 fn legacy_websocket_origin(
@@ -167,7 +174,7 @@ fn legacy_websocket_origin(
 /// mode must retain the Host field: Hyper's legacy H1-compatible request may
 /// be sent over an H2-negotiated connection, and H1 fallback needs Host.
 fn upstream_request_target(
-    uri: &Uri,
+    uri: Uri,
     headers: &mut HeaderMap,
     backend: &crate::config::CompiledBackend,
     websocket_h1: bool,
@@ -180,7 +187,7 @@ fn upstream_request_target(
             crate::config::UpstreamProtocol::Http2 | crate::config::UpstreamProtocol::H2 => true,
         };
     if !h2_capable {
-        return Some(uri.clone());
+        return Some(uri);
     }
     let selected = headers.get(HOST).unwrap_or(&backend.host_header);
     let authority: http::uri::Authority = selected.to_str().ok()?.parse().ok()?;
@@ -188,7 +195,7 @@ fn upstream_request_target(
     if authority.host().is_empty() || authority.as_str().contains('@') {
         return None;
     }
-    let mut parts = uri.clone().into_parts();
+    let mut parts = uri.into_parts();
     parts.authority = Some(authority);
     let target = Uri::from_parts(parts).ok()?;
     let strict_h2_request = websocket_h2
@@ -246,7 +253,7 @@ fn retry_request(
             },
         );
     }
-    let target = upstream_request_target(&uri, request.headers_mut(), backend, false, false)?;
+    let target = upstream_request_target(uri, request.headers_mut(), backend, false, false)?;
     *request.uri_mut() = target;
     Some(request)
 }

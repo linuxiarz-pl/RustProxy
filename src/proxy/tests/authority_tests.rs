@@ -12,6 +12,43 @@ mod authority_tests {
     }
 
     #[test]
+    fn observation_transfers_validated_host_and_decoded_path() {
+        let config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        let snapshot = crate::config::compile(config, 1, &validation_policy()).unwrap();
+        for (raw, normalized) in [
+            ("/assets/app.js?rev=5", None),
+            ("/assets/%61pp.js?rev=5", Some("/assets/app.js")),
+            ("/assets//app.js", Some("/assets/app.js")),
+        ] {
+            let mut request = Request::builder()
+                .method(Method::GET)
+                .uri(raw)
+                .header(HOST, "localhost")
+                .body(Body::empty())
+                .unwrap();
+            request
+                .extensions_mut()
+                .insert(LocalAddr("127.0.0.1:8080".parse().unwrap()));
+            let context = response_context(&snapshot, &request);
+            let validated = context.validated.unwrap();
+            assert_eq!(validated.host, "localhost");
+            assert_eq!(validated.original_host, "localhost");
+            assert_eq!(validated.decoded_path.as_deref(), normalized);
+        }
+        let mut invalid = Request::builder()
+            .uri("/ok")
+            .header(HOST, "localhost")
+            .header(HOST, "another.example")
+            .body(Body::empty())
+            .unwrap();
+        invalid
+            .extensions_mut()
+            .insert(LocalAddr("127.0.0.1:8080".parse().unwrap()));
+        assert!(response_context(&snapshot, &invalid).validated.is_none());
+        assert!(crate::acl::routing_path_view("/encoded%2fslash").is_err());
+    }
+
+    #[test]
     fn retry_is_limited_to_safe_methods() {
         for method in [Method::GET, Method::HEAD, Method::OPTIONS] {
             assert!(retry_safe_method(&method));
@@ -36,7 +73,12 @@ mod authority_tests {
     fn preserve_host_sets_http2_authority_without_changing_network_origin() {
         use crate::config::UpstreamProtocol;
         for (protocol, scheme, expected_authority, remove_host) in [
-            (UpstreamProtocol::Http1, "https", "backend.internal:443", false),
+            (
+                UpstreamProtocol::Http1,
+                "https",
+                "backend.internal:443",
+                false,
+            ),
             (UpstreamProtocol::Auto, "https", "unitraklub.pl", false),
             (UpstreamProtocol::Http2, "https", "unitraklub.pl", false),
             (UpstreamProtocol::H2, "https", "unitraklub.pl", true),
@@ -58,12 +100,45 @@ mod authority_tests {
             let uri = upstream_uri(backend, "/block_refresh/block/10").unwrap();
             let mut headers = HeaderMap::new();
             headers.insert(HOST, HeaderValue::from_static("unitraklub.pl"));
-            let target = upstream_request_target(&uri, &mut headers, backend, false, false).unwrap();
-            assert_eq!(target.authority().unwrap().as_str(), expected_authority, "{protocol:?}");
+            let target = upstream_request_target(uri, &mut headers, backend, false, false).unwrap();
+            assert_eq!(
+                target.authority().unwrap().as_str(),
+                expected_authority,
+                "{protocol:?}"
+            );
             assert_eq!(target.path(), "/block_refresh/block/10");
             assert_eq!(headers.contains_key(HOST), !remove_host);
             assert_eq!(backend.origin, format!("{scheme}://10.87.20.2:443"));
         }
+    }
+
+    #[test]
+    fn optimized_log_prefix_preserves_unicode_char_count_and_ascii_bytes() {
+        assert_eq!(log_prefix("/small.html", 256), "/small.html");
+        assert_eq!(log_prefix("abcdefghijklmnopqrstuvwxyz", 5), "abcde");
+        assert_eq!(
+            log_prefix("za\u{17c}\u{f3}\u{142}\u{107}\u{1f525}", 4),
+            "za\u{17c}\u{f3}"
+        );
+        assert_eq!(log_prefix("", 0), "");
+    }
+
+    #[test]
+    fn moved_uri_keeps_h1_origin_and_query() {
+        let config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        let snapshot = crate::config::compile(config, 1, &validation_policy()).unwrap();
+        let backend = &snapshot.pools[0].members[0].backend;
+        let uri = upstream_uri(backend, "/keep?key=hello%2Fworld").unwrap();
+        let mut headers = HeaderMap::new();
+        let target = upstream_request_target(uri, &mut headers, backend, false, false).unwrap();
+        assert_eq!(
+            target.path_and_query().unwrap().as_str(),
+            "/keep?key=hello%2Fworld"
+        );
+        assert_eq!(
+            target.authority().unwrap(),
+            backend.request_origin_uri.authority().unwrap()
+        );
     }
 
     #[test]
@@ -76,7 +151,7 @@ mod authority_tests {
         let uri = upstream_uri(backend, "/").unwrap();
         let mut headers = HeaderMap::new();
         headers.insert(HOST, HeaderValue::from_static("evil@example.invalid"));
-        assert!(upstream_request_target(&uri, &mut headers, backend, false, false).is_none());
+        assert!(upstream_request_target(uri, &mut headers, backend, false, false).is_none());
     }
 
     #[test]
@@ -88,8 +163,16 @@ mod authority_tests {
         let backend = &snapshot.pools[0].members[0].backend;
         let mut headers = HeaderMap::new();
         headers.insert(HOST, HeaderValue::from_static("public.example"));
-        let req = retry_request(&Method::GET, Version::HTTP_2, &headers, backend,
-            &HeaderValue::from_static("public.example"), "/retry", true).unwrap();
+        let req = retry_request(
+            &Method::GET,
+            Version::HTTP_2,
+            &headers,
+            backend,
+            &HeaderValue::from_static("public.example"),
+            "/retry",
+            true,
+        )
+        .unwrap();
         assert_eq!(req.uri().authority().unwrap().as_str(), "public.example");
         assert!(req.headers().get(HOST).is_none());
     }
@@ -340,7 +423,10 @@ mod authority_tests {
     #[test]
     fn backend_diagnostics_are_opt_in_and_strip_spoofed_values() {
         let mut response = Response::new(Body::empty());
-        response.headers_mut().insert("x-rustproxy-backend", HeaderValue::from_static("canonical-spoof"));
+        response.headers_mut().insert(
+            "x-rustproxy-backend",
+            HeaderValue::from_static("canonical-spoof"),
+        );
         response
             .headers_mut()
             .insert("x-rust-proxy-backend", HeaderValue::from_static("spoofed"));
@@ -367,7 +453,10 @@ mod authority_tests {
         response
             .extensions_mut()
             .insert(OriginTiming(Duration::from_millis(12)));
-        response.headers_mut().insert("x-rustproxy-backend", HeaderValue::from_static("canonical-spoof"));
+        response.headers_mut().insert(
+            "x-rustproxy-backend",
+            HeaderValue::from_static("canonical-spoof"),
+        );
         apply_backend_diagnostic_values(&mut response, true, true);
         assert!(response.headers().get("x-rustproxy-backend").is_none());
         assert_eq!(
@@ -594,5 +683,33 @@ mod graceful_h2_tests {
         assert!(is_graceful_h2_goaway(&valid));
         assert!(!is_graceful_h2_goaway(&protocol));
         assert!(!is_graceful_h2_goaway(&local));
+    }
+    #[test]
+    fn compiled_request_origin_matches_previous_uri_parser() {
+        let mut config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        config.vhosts[0].backends[0].url = "https://127.0.0.1:9000".into();
+        config.vhosts[0].backends[0].tls_server_name = Some("backend.example".into());
+        let snapshot = crate::config::compile(config, 1, &validation_policy()).unwrap();
+        let backend = &snapshot.pools[0].members[0].backend;
+        assert_eq!(
+            backend.request_origin_uri.to_string(),
+            backend.request_origin
+        );
+        for suffix in [
+            "/",
+            "/static/main.css",
+            "/path?x=1&y=2",
+            "/p%2Fq?url=https%3A//example.org/a",
+            "/?q=%C5%82&empty=",
+            "/double//slash",
+            "/item#frag",
+        ] {
+            let previous = format!("{}{suffix}", backend.request_origin)
+                .parse::<Uri>()
+                .ok();
+            assert_eq!(upstream_uri(backend, suffix), previous, "{suffix}");
+        }
+        assert!(upstream_uri(backend, "http://attacker.invalid/").is_none());
+        assert_eq!(backend.origin, "https://127.0.0.1:9000");
     }
 }

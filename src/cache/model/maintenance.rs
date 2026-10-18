@@ -52,9 +52,12 @@ impl Drop for TransientLeaseInner {
 
 pub struct Cache {
     store: Arc<Mutex<Store>>,
+    domain_stats: DomainStatsStore,
     revision: AtomicU64,
     cold: Arc<Mutex<ColdStore>>,
     tier_settings: Mutex<Settings>,
+    /// Per-vhost content compatibility used by persisted COLD metadata.
+    scope_revisions: Mutex<HashMap<String, u64>>,
     data_root: Option<PathBuf>,
     cold_tx: Option<mpsc::Sender<ColdCommand>>,
     cold_delete_fallbacks: Arc<Semaphore>,
@@ -71,6 +74,7 @@ pub struct Cache {
     fill_flight_sequence: AtomicU64,
     collapse_waiters: AtomicU64,
     bans: Mutex<Vec<BanRule>>,
+    ban_rule_count: AtomicU64,
     ban_sequence: AtomicU64,
     proactive_scheduled_keys: Mutex<HashSet<Key>>,
     proactive_inflight: AtomicU64,
@@ -345,6 +349,9 @@ fn hot_resident_age(entry: &Entry) -> Duration {
 }
 
 fn matching_hot_key(store: &Store, ticket: &Ticket) -> Option<Key> {
+    if store.entries.get(&ticket.key).is_some_and(|entry| entry.vary.is_empty()) {
+        return Some(ticket.key);
+    }
     store
         .variants
         .get(&ticket.key)?

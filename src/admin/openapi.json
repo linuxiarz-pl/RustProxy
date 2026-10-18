@@ -4193,7 +4193,7 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 64,
-                "default": 4
+                "default": 64
               },
               "tcp_keepalive_seconds": {
                 "type": "integer",
@@ -5414,6 +5414,12 @@
           "directory_listing": {
             "type": "boolean",
             "default": false
+          },
+          "sendfile": {
+            "type": "string",
+            "enum": ["off", "auto"],
+            "default": "off",
+            "description": "Linux TCP HTTP/1.1 kernel sendfile for eligible unmodified static GET responses. Transport-only; off by default."
           },
           "mime_types": {
             "type": "object",

@@ -27,20 +27,11 @@ async fn forward_request(
         .copied()
         .unwrap_or_default()
         .tls;
-    let Ok(original_host) = effective_host(&request, tls) else {
-        return error(
-            StatusCode::BAD_REQUEST,
-            "RustProxy: invalid or conflicting request authority\n",
-        );
-    };
-    let Ok(host) = original_host
-        .to_str()
-        .ok()
-        .and_then(|v| request_host(v).ok())
-        .ok_or(())
-    else {
-        return error(StatusCode::BAD_REQUEST, "RustProxy: invalid hostname\n");
-    };
+    let (selected_context, original_host, host, decoded_path, host_already_validated) =
+        match take_routing_identity(&mut request, tls) {
+            Ok(identity) => identity,
+            Err(response) => return response,
+        };
     let handshake = if request.method() == Method::CONNECT {
         let protocol = match request.version() {
             Version::HTTP_2 => websocket::h2_protocol(&request),
@@ -101,13 +92,29 @@ async fn forward_request(
         .extensions()
         .get::<InternalFallbackRoute>()
         .cloned();
-    let Ok(path) = crate::acl::routing_path(request.uri().path()) else {
-        return error(
-            StatusCode::BAD_REQUEST,
-            "RustProxy: ambiguous request path\n",
-        );
+    // Retain the original URI's shared backing bytes independently of `request`.
+    // A normalized, already-safe path can then be borrowed for the entire
+    // forwarding operation, even after the request URI/headers are rewritten.
+    // Encoded/slash-folded paths still allocate via the strict decoder.
+    let routing_uri = request.uri().clone();
+    let path = if let Some(path) = decoded_path.as_deref() {
+        std::borrow::Cow::Borrowed(path)
+    } else {
+        let Ok(path) = crate::acl::routing_path_view(routing_uri.path()) else {
+            return error(
+                StatusCode::BAD_REQUEST,
+                "RustProxy: ambiguous request path\n",
+            );
+        };
+        path
     };
-    let frontend = snapshot.frontend(&host, local.0, tls);
+    let frontend = if let Some(selection) = &selected_context {
+        selection.frontend.as_ref()
+    } else {
+        // Internal error fallback calls forward_request directly, without
+        // rerunning the observation middleware.
+        snapshot.frontend(&host, local.0, tls)
+    };
     if snapshot.user_agent_blocking.blocks(request.headers())
         || frontend.is_some_and(|frontend| frontend.user_agent_blocking.blocks(request.headers()))
     {
@@ -181,13 +188,17 @@ async fn forward_request(
             }
         }
     }
-    let mut context = match snapshot.forwarding.context(
+    let mut context = match snapshot.forwarding.context_with_peer(
         request.headers(),
         peer.0,
         local.0,
         tls,
         &original_host,
         request.uri(),
+        frontend.is_some_and(|frontend| frontend.tinyauth.is_some()),
+        request.extensions().get::<Arc<crate::forwarding::PeerFormatting>>()
+            .map(Arc::as_ref),
+        host_already_validated,
     ) {
         Ok(context) => context,
         Err(_) => {
@@ -209,9 +220,15 @@ async fn forward_request(
             cloudflare_country = crate::forwarding::cloudflare_country(request.headers(), peer.0);
         }
     }
-    if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
-        *exchange.client_ip.lock().unwrap_or_else(|e| e.into_inner()) =
-            Some(context.client_ip.to_string());
+    // `observe` already stored the actual transport peer.  Most requests
+    // don't use a trusted forwarding hop, so avoid formatting the same IP
+    // and taking the per-request mutex a second time.  IPv4-mapped peers
+    // still take this path so their canonical form is correctly logged.
+    if context.client_ip != peer.0.ip() {
+        if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
+            *exchange.client_ip.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some(context.client_ip.to_string());
+        }
     }
     // GeoIP stays off the normal request path. Resolve lazily for any vhost or
     // location policy that actually needs a country code, or for log capture.
@@ -307,6 +324,8 @@ async fn forward_request(
         } else {
             snapshot.select_internal_on(&host, &dispatch.vhost_id, &dispatch.target, local.0, tls)
         }
+    } else if let Some(selection) = &selected_context {
+        selection.route.as_deref()
     } else {
         snapshot.select_on(&host, &path, local.0, tls)
     };
@@ -343,7 +362,11 @@ async fn forward_request(
             );
         }
     }
-    let fallback_request = ErrorFallbackRequest::capture(&request, &snapshot);
+    // Normal routes almost never have an internal error fallback. Do not copy
+    // the complete HeaderMap and request metadata when no fallback exists.
+    let fallback_request = selected
+        .filter(|route| route.error_fallback.is_some())
+        .map(|_| ErrorFallbackRequest::capture(&request, &snapshot));
     // The admin cookie is never ordinary application state. Strip it BEFORE
     // auth/cache and keep only the removed fragment locally. A verified self-admin
     // backend may restore it after the actual upstream has been selected.

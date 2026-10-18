@@ -23,6 +23,39 @@ impl Cache {
         target: &str,
         headers: &HeaderMap,
     ) -> Option<Ticket> {
+        self.ticket_scoped_impl(None, revision, scope, scheme, authority, _route, target, headers)
+    }
+
+    /// Production requests bind the cache ticket to the immutable routing
+    /// configuration used to authorize/route the request. After a config save,
+    /// stale in-flight snapshots cannot re-fill a scope after its purge.
+    #[allow(clippy::too_many_arguments)]
+    pub fn ticket_scoped_for_config(
+        &self,
+        control_revision: u64,
+        revision: u64,
+        scope: &str,
+        scheme: &str,
+        authority: &str,
+        route: &str,
+        target: &str,
+        headers: &HeaderMap,
+    ) -> Option<Ticket> {
+        self.ticket_scoped_impl(Some(control_revision), revision, scope, scheme, authority, route, target, headers)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn ticket_scoped_impl(
+        &self,
+        expected_control_revision: Option<u64>,
+        revision: u64,
+        scope: &str,
+        scheme: &str,
+        authority: &str,
+        _route: &str,
+        target: &str,
+        headers: &HeaderMap,
+    ) -> Option<Ticket> {
         if target.len() > 8192 || scope.len() > 64 {
             return None;
         }
@@ -50,7 +83,9 @@ impl Cache {
         }
         let key: Key = digest.finalize().into();
         let store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        (store.revision == revision).then_some(Ticket {
+        (store.revision == revision
+            && expected_control_revision.is_none_or(|expected| expected == store.control_revision))
+            .then_some(Ticket {
             scheme: hash_scheme,
             authority: hash_authority,
             domain,
@@ -74,10 +109,6 @@ impl Cache {
     }
     pub fn revalidation(&self, ticket: &Ticket) -> Option<Revalidation> {
         let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        let expired = store.sweep();
-        self.counters
-            .expired
-            .fetch_add(expired as u64, Ordering::Relaxed);
         if store.revision != ticket.revision
             || store.generation != ticket.generation
             || store
@@ -107,7 +138,7 @@ impl Cache {
             .saturating_add(entry.received.elapsed())
             .as_secs();
         Some(Revalidation {
-            headers: entry.headers.clone(),
+            headers: entry.headers.as_ref().clone(),
             body: entry.body.clone(),
             body_allocated: entry.body_allocated,
             _transient_leases: Vec::new(),

@@ -5,10 +5,7 @@ impl Cache {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone();
-        let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        self.counters
-            .expired
-            .fetch_add(store.sweep() as u64, Ordering::Relaxed);
+        let store = self.store.lock().unwrap_or_else(|e| e.into_inner());
         let n = |value: &AtomicU64| value.load(Ordering::Relaxed);
         let hits = n(&self.counters.hits);
         let misses = n(&self.counters.misses);
@@ -179,7 +176,7 @@ impl Cache {
         if let Some(revision) = revision {
             store.revision = revision;
             self.revision.store(revision, Ordering::Relaxed);
-            store.domains.clear();
+            self.domain_stats.clear();
         }
         drop(store);
         self.cancel_all_fill_flights();
@@ -246,10 +243,7 @@ impl Cache {
         count
     }
     pub fn scope_view(&self, scope: &str) -> ScopeView {
-        let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        self.counters
-            .expired
-            .fetch_add(store.sweep() as u64, Ordering::Relaxed);
+        let store = self.store.lock().unwrap_or_else(|e| e.into_inner());
         let mut view = ScopeView {
             entries: 0,
             resident_bytes: 0,
@@ -269,38 +263,24 @@ impl Cache {
         view
     }
     pub fn record(&self, scope: &str, domain: &str, outcome: &str, reason: &'static str) {
-        let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(c) = store.domain(scope, domain) {
-            match outcome {
-                "HIT" => c.hits += 1,
-                "MISS" => c.misses += 1,
-                _ => c.bypasses += 1,
-            }
-            *c.reasons.entry(reason.into()).or_default() += 1;
-        }
+        self.domain_stats.record(scope, domain, outcome, reason);
     }
     pub fn record_reason(&self, scope: &str, domain: &str, reason: &'static str) {
-        let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(c) = store.domain(scope, domain) {
-            *c.reasons.entry(reason.into()).or_default() += 1;
-        }
+        self.domain_stats.record_reason(scope, domain, reason);
     }
     pub fn dashboard(&self, scope: Option<&str>, offset: usize, limit: usize) -> Dashboard {
-        let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
-        self.counters
-            .expired
-            .fetch_add(store.sweep() as u64, Ordering::Relaxed);
+        let store = self.store.lock().unwrap_or_else(|e| e.into_inner());
         let revision = store.revision;
-        let mut groups: BTreeMap<(String, String), DomainView> = store
-            .domains
-            .iter()
-            .filter(|((vhost, _), _)| scope.is_none_or(|s| s == vhost))
+        let mut groups: BTreeMap<(String, String), DomainView> = self
+            .domain_stats
+            .snapshot(scope)
+            .into_iter()
             .map(|((vhost, domain), counters)| {
                 (
                     (vhost.clone(), domain.clone()),
                     DomainView {
-                        vhost: vhost.clone(),
-                        domain: domain.clone(),
+                        vhost,
+                        domain,
                         entries: 0,
                         logical_bytes: 0,
                         resident_bytes: 0,
@@ -312,7 +292,7 @@ impl Cache {
                         } else {
                             0.0
                         },
-                        counters: counters.clone(),
+                        counters,
                     },
                 )
             })
@@ -362,6 +342,7 @@ impl Cache {
                 tier: "hot",
                 hits: e.hits,
                 age_seconds: age,
+                resident_age_seconds: hot_resident_age(e).as_secs(),
                 remaining_ttl_seconds: e.ttl.saturating_sub(age),
             });
         }
@@ -408,6 +389,7 @@ impl Cache {
                 tier: "cold",
                 hits: e.hits,
                 age_seconds: age,
+                resident_age_seconds: cold_resident_age(e),
                 remaining_ttl_seconds: e.ttl.saturating_sub(age),
             });
         }

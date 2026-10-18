@@ -5,6 +5,7 @@
 //! policy and streaming-fill code can be reviewed independently.
 
 include!("model.rs");
+include!("stats.rs");
 include!("lifecycle.rs");
 include!("cold.rs");
 include!("dashboard.rs");

@@ -51,9 +51,6 @@ impl Cache {
             store.remove(&key);
         }
         store.remove(&storage_key);
-        self.counters
-            .expired
-            .fetch_add(store.sweep() as u64, Ordering::Relaxed);
         let revision = store.revision;
         let generation = store.generation;
         let mut released_hot = false;
@@ -111,9 +108,7 @@ impl Cache {
             return false;
         }
         if count_stored {
-            if let Some(c) = store.domain(&entry.scope, &entry.domain) {
-                c.stored += 1;
-            }
+            self.domain_stats.stored(&entry.scope, &entry.domain);
         }
         entry.last_access = Instant::now();
         entry.sequence = store.next_sequence();

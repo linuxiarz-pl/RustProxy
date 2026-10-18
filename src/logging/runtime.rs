@@ -41,6 +41,67 @@ fn format_entry(entry: &LogEntry, format: &JsonFormat) -> Value {
     Value::Object(object)
 }
 
+// A request with ordinary values cannot match any redaction rule.  Every
+// supported rule (including private PEM and escaped JSON) contains one of
+// these case-insensitive ASCII markers.  If any marker is present, fall back
+// to the original full recursive redaction, even for a false positive.
+fn may_require_redaction(text: &str) -> bool {
+    let data = text.as_bytes();
+    for (i, byte) in data.iter().enumerate() {
+        let marker: &[u8] = match byte.to_ascii_lowercase() {
+            b'k' => b"key",
+            b'a' => b"auth",
+            b'p' => b"pass",
+            b't' => b"token",
+            b's' => b"secret",
+            b'c' => b"credential",
+            _ => continue,
+        };
+        if data.get(i..i + marker.len()).is_some_and(|value| value.eq_ignore_ascii_case(marker)) {
+            return true;
+        }
+    }
+    false
+}
+
+fn entry_requires_redaction(entry: &LogEntry) -> bool {
+    [
+        entry.event, entry.protocol_error.unwrap_or(""), entry.reason.unwrap_or(""),
+        entry.error_detail.as_deref().unwrap_or(""), entry.error.as_deref().unwrap_or(""),
+        entry.local_addr.as_deref().unwrap_or(""), entry.tls_sni.as_deref().unwrap_or(""),
+        entry.sni.as_deref().unwrap_or(""), entry.authority.as_deref().unwrap_or(""),
+        entry.matched_by.unwrap_or(""), entry.vhost.as_deref().unwrap_or(""),
+        entry.route.as_deref().unwrap_or(""), entry.backend.as_deref().unwrap_or(""),
+        &entry.request_id, &entry.method, &entry.host, &entry.path,
+        entry.http_version, entry.transport, entry.websocket_bootstrap.unwrap_or(""),
+        entry.websocket_phase.unwrap_or(""), entry.websocket_error.unwrap_or(""),
+        entry.h3_reset_code.unwrap_or(""), entry.upstream_error.as_deref().unwrap_or(""),
+        entry.client_ip.as_deref().unwrap_or(""), entry.user_agent.as_deref().unwrap_or(""),
+        entry.country.as_deref().unwrap_or(""), entry.outcome, entry.cache, entry.cache_reason,
+    ].iter().any(|value| may_require_redaction(value))
+}
+
+// Serialize into the existing batch buffer: no temporary Vec per record.
+// The ordinary default format also skips the intermediate serde_json::Value
+// tree and its many field allocations.  Sensitive/custom records retain the
+// exact previous formatting and recursive redaction behavior.
+fn append_jsonl(entry: &LogEntry, format: &JsonFormat, buffer: &mut Vec<u8>) {
+    if format.fields.is_empty() && format.static_fields.is_empty()
+        && !entry_requires_redaction(entry)
+    {
+        serde_json::to_writer(&mut *buffer, entry).expect("LogEntry JSON serialization");
+    } else {
+        let mut payload = format_entry(entry, format);
+        redact_value(&mut payload);
+        serde_json::to_writer(&mut *buffer, &payload).expect("log Value JSON serialization");
+    }
+    buffer.push(b'\n');
+}
+
+// Bound both write size and event count; never wait for the batch to fill.
+const FILE_BATCH_EVENTS: u64 = 64;
+const FILE_BATCH_BYTES: usize = 128 * 1024;
+
 type LokiClient = Client<hyper_rustls::HttpsConnector<HttpConnector>, Body>;
 fn loki_client() -> Result<LokiClient> {
     let mut roots = RootCertStore::empty();
@@ -103,7 +164,7 @@ async fn open_access_file(path: PathBuf) -> Result<File> {
     Ok(File::from_std(file))
 }
 async fn sink_loop(
-    mut rx: mpsc::Receiver<LogEntry>,
+    mut rx: mpsc::Receiver<Arc<LogEntry>>,
     settings: Arc<ArcSwap<Settings>>,
     sent: Arc<AtomicU64>,
     errors: Arc<AtomicU64>,
@@ -114,20 +175,75 @@ async fn sink_loop(
     let mut vhost_files: BTreeMap<PathBuf, File> = BTreeMap::new();
     let mut vhost_directory: Option<PathBuf> = None;
     let mut logstash: Option<LogstashState> = None;
+    let mut deferred_entry: Option<Arc<LogEntry>> = None;
+    let mut file_batch = Vec::with_capacity(8 * 1024);
     loop {
-        let entry = tokio::select! {
-            _ = shutdown.cancelled() => break,
-            entry = rx.recv() => match entry { Some(entry) => entry, None => break },
+        let entry = if let Some(entry) = deferred_entry.take() {
+            entry
+        } else {
+            tokio::select! {
+                _ = shutdown.cancelled() => break,
+                entry = rx.recv() => match entry { Some(entry) => entry, None => break },
+            }
         };
         let config = settings.load_full();
-        let mut payload = format_entry(&entry, &config.format);
-        redact_value(&mut payload);
-        // File and Logstash consume the same JSONL record. Serialize once and
-        // keep no JSONL buffer at all for Loki-only configurations.
+        // The common local-file-only sink has no per-event network or routing
+        // dependency. Coalesce consecutive JSONL records into one bounded write.
+        // Other sink combinations retain their original per-event semantics.
+        if config.file.enabled && !config.file.per_vhost
+            && !config.logstash.enabled && !config.loki.enabled
+        {
+            vhost_files.clear();
+            vhost_directory = None;
+            let path = PathBuf::from(&config.file.path);
+            if file.as_ref().is_none_or(|state| state.path != path) {
+                file = match open_access_file(path.clone()).await {
+                    Ok(opened) => Some(FileState { path: path.clone(), file: opened }),
+                    Err(error) => {
+                        tracing::warn!(%error, path=%path.display(), "access log file unavailable");
+                        None
+                    }
+                };
+            }
+            file_batch.clear();
+            let mut count = 0u64;
+            let mut next = Some(entry);
+            while let Some(item) = next.take() {
+                append_jsonl(&item, &config.format, &mut file_batch);
+                count += 1;
+                if count >= FILE_BATCH_EVENTS || file_batch.len() >= FILE_BATCH_BYTES {
+                    break;
+                }
+                match rx.try_recv() {
+                    Ok(item) if Arc::ptr_eq(&settings.load_full(), &config) => {
+                        next = Some(item);
+                    }
+                    Ok(item) => {
+                        // A pending entry must be handled with the new snapshot;
+                        // a batch never silently crosses a configuration change.
+                        deferred_entry = Some(item);
+                        break;
+                    }
+                    Err(_) => break,
+                }
+            }
+            let written = match file.as_mut() {
+                Some(state) => state.file.write_all(&file_batch).await.is_ok(),
+                None => false,
+            };
+            if written {
+                sent.fetch_add(count, Ordering::Relaxed);
+            } else {
+                errors.fetch_add(count, Ordering::Relaxed);
+                file = None;
+            }
+            continue;
+        }
+        // File/Logstash share one record; Loki-only needs a JSON object only
+        // when the HTTP request is actually built.
         let mut jsonl_line = Vec::new();
         if config.file.enabled || config.logstash.enabled {
-            jsonl_line = serde_json::to_vec(&payload).unwrap_or_default();
-            jsonl_line.push(b'\n');
+            append_jsonl(&entry, &config.format, &mut jsonl_line);
         }
         let mut attempted = false;
         let mut failed = false;
@@ -242,6 +358,8 @@ async fn sink_loop(
             // serialized record when another sink is active; avoid a second
             // full serde_json pass for every high-volume access event.
             let event_json = if jsonl_line.is_empty() {
+                let mut payload = format_entry(&entry, &config.format);
+                redact_value(&mut payload);
                 payload.to_string()
             } else {
                 String::from_utf8_lossy(&jsonl_line[..jsonl_line.len() - 1]).into_owned()

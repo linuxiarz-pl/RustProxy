@@ -606,7 +606,7 @@ mod tests {
             ..Default::default()
         };
         let body = br#"{ "a": 1 }"#;
-        let mut response = Response::new(Body::from(body.as_slice()));
+        let mut response = Response::new(Body::from(Bytes::from_static(body)));
         response
             .headers_mut()
             .insert("content-type", HeaderValue::from_static("application/json"));
@@ -1258,6 +1258,93 @@ mod tests {
         .unwrap();
         assert_eq!(fresh.initial_age.as_secs(), 0);
     }
+    #[test]
+    fn aged_upstream_freshness_caps_remaining_not_total_age() {
+        let settings = settings();
+        let mut headers = headers("public, max-age=2592000");
+        headers.insert("date", httpdate::fmt_http_date(SystemTime::now()).parse().unwrap());
+        headers.insert("age", HeaderValue::from_static("1553483"));
+        headers.insert("etag", HeaderValue::from_static("\"origin-etag\""));
+        let original = plan(StatusCode::OK, &headers, &settings, Duration::ZERO).unwrap();
+        assert_eq!(original.initial_age.as_secs(), 1553483);
+        assert_eq!(original.remaining_ttl(), settings.max_ttl_seconds);
+        assert_eq!(original.ttl, 1553483 + settings.max_ttl_seconds);
+
+        // Local cap never overrides the remaining origin lifetime.
+        headers.insert("age", HeaderValue::from_static("2591990"));
+        let almost_expired = plan(StatusCode::OK, &headers, &settings, Duration::ZERO).unwrap();
+        assert_eq!(almost_expired.remaining_ttl(), 10);
+        headers.insert("age", HeaderValue::from_static("2592010"));
+        assert_eq!(
+            plan(StatusCode::OK, &headers, &settings, Duration::ZERO)
+                .unwrap().remaining_ttl(), 0
+        );
+        // No-cache and private/no-store restrictions must not be relaxed.
+        headers.insert("cache-control", HeaderValue::from_static("public, no-cache, max-age=2592000"));
+        assert!(plan(StatusCode::OK, &headers, &settings, Duration::ZERO)
+            .unwrap().requires_revalidation);
+        headers.insert("cache-control", HeaderValue::from_static("private, max-age=2592000"));
+        assert!(plan(StatusCode::OK, &headers, &settings, Duration::ZERO).is_none());
+    }
+
+    #[test]
+    fn age_uses_rfc9111_max_of_apparent_and_corrected_age() {
+        let s = settings();
+        let mut h = headers("public, max-age=3600");
+        h.insert("date", httpdate::fmt_http_date(SystemTime::now()
+            - Duration::from_secs(10)).parse().unwrap());
+        h.insert("age", HeaderValue::from_static("3"));
+        let p = plan(StatusCode::OK, &h, &s, Duration::from_secs(2)).unwrap();
+        assert!(p.initial_age < Duration::from_secs(12));
+        assert!(p.initial_age >= Duration::from_secs(10));
+        h.insert("age", HeaderValue::from_static("40"));
+        let p = plan(StatusCode::OK, &h, &s, Duration::from_secs(2)).unwrap();
+        assert_eq!(p.initial_age.as_secs(), 42);
+    }
+
+    #[tokio::test]
+    async fn aged_transformed_css_remains_hot_and_visible_in_dashboard() {
+        let cache = Cache::new(1);
+        let settings = settings();
+        let ticket = ticket(&cache, &HeaderMap::new());
+        let original_body = b"body { color: red; margin: 0px; }";
+        let mut upstream = Response::new(Body::from(Bytes::from_static(original_body)));
+        *upstream.headers_mut() = headers("public, max-age=2592000");
+        upstream.headers_mut().insert("date", httpdate::fmt_http_date(SystemTime::now()).parse().unwrap());
+        upstream.headers_mut().insert("age", HeaderValue::from_static("1553483"));
+        upstream.headers_mut().insert("content-type", HeaderValue::from_static("text/css"));
+        upstream.headers_mut().insert("content-length",
+            HeaderValue::from_str(&original_body.len().to_string()).unwrap());
+        upstream.headers_mut().insert("etag", HeaderValue::from_static("\"upstream\""));
+        let origin_plan = plan(StatusCode::OK, upstream.headers(), &settings, Duration::ZERO).unwrap();
+        let transformed = crate::transform::apply(
+            upstream, "/theme.css", &crate::transform::Settings {
+                enabled: true, css: true, ..Default::default()
+            }, false
+        ).await.unwrap();
+        assert!(transformed.extensions().get::<crate::transform::Applied>().is_some());
+        assert_eq!(transformed.headers()["age"], "1553483");
+        let transformed_plan = plan(StatusCode::OK, transformed.headers(), &settings,
+            Duration::ZERO).unwrap();
+        let combined = origin_plan.restrict(transformed_plan);
+        assert!(combined.remaining_ttl() > 86_000);
+        let first = cache.wrap(transformed, ticket.clone(), combined, &settings)
+            .into_body().collect().await.unwrap().to_bytes();
+        let hit = cache.get(&ticket).expect("aged, fresh CSS should be cached after transform");
+        assert!(hit.transformed);
+        assert!(hit.remaining_ttl >= 86_000);
+        assert!(hit.response.headers()["age"].to_str().unwrap().parse::<u64>().unwrap() >= 1553483);
+        let second = hit.response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(first, second);
+        let dash = cache.dashboard(None, 0, 10);
+        assert_eq!(dash.matching_objects, 1);
+        assert!(dash.objects[0].transformed);
+        assert!(dash.objects[0].age_seconds >= 1_553_483);
+        assert!(dash.objects[0].resident_age_seconds < 10);
+        assert!(dash.objects[0].remaining_ttl_seconds >= 86_000);
+        assert_eq!(dash.objects[0].hits, 1);
+    }
+
     #[tokio::test]
     async fn purged_inflight_fill_cannot_repopulate() {
         let cache = Cache::new(1);
@@ -1288,6 +1375,25 @@ mod tests {
         assert!(cache
             .ticket(1, "http", "example.test", "app", "/", &h)
             .is_none());
+    }
+    #[tokio::test]
+    async fn hot_hit_updates_lru_without_replacing_the_entry_or_losing_hit_counter() {
+        let cache = Cache::new(1);
+        let settings = Settings { max_entries: 2, ..settings() };
+        let h = HeaderMap::new();
+        let a = cache.ticket(1, "http", "example.test", "app", "/a", &h).unwrap();
+        let b = cache.ticket(1, "http", "example.test", "app", "/b", &h).unwrap();
+        let c = cache.ticket(1, "http", "example.test", "app", "/c", &h).unwrap();
+        fill(&cache, a.clone(), "payload-a", &settings).await;
+        fill(&cache, b.clone(), "payload-b", &settings).await;
+        assert_eq!(cache.get(&a).unwrap().hits, 1);
+        assert_eq!(cache.get(&a).unwrap().hits, 2);
+        fill(&cache, c.clone(), "payload-c", &settings).await;
+        assert!(cache.get(&b).is_none(), "the least recently used object is evicted");
+        assert_eq!(cache.get(&a).unwrap().hits, 3, "HOT hits do not reset on LRU refresh");
+        assert_eq!(cache.get(&c).unwrap().hits, 1);
+        assert_eq!(cache.view().evictions, 1);
+        assert_eq!(cache.view().entries, 2);
     }
     #[tokio::test]
     async fn hot_byte_budget_evicts_before_another_fill_grows() {

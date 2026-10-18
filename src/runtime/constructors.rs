@@ -98,12 +98,14 @@ impl App {
             .as_ref()
             .and_then(|path| path.parent())
             .map(std::path::Path::to_path_buf);
-        let cache = crate::cache::Cache::start(
+        let cache = crate::cache::Cache::start_with_scope_revisions(
             cache_revision(&snapshot.envelope.config),
             cache_data_root,
             snapshot.envelope.config.cache.clone(),
             shutdown.clone(),
+            vhost_cache_revisions(&snapshot.envelope.config),
         );
+        cache.set_control_revision(snapshot.envelope.revision);
         let active_listeners = snapshot.listeners.clone();
         let active_streams = snapshot.envelope.config.streams.clone();
         let stream_metrics = active_streams

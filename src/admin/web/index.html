@@ -1413,6 +1413,7 @@
                                         <th data-i18n="cacheOverhead">Overhead</th>
                                         <th>HIT</th>
                                         <th data-i18n="cacheAge">Age</th>
+                                        <th data-i18n="cacheResidentAgeValue">Time in RustProxy</th>
                                         <th data-i18n="cacheTtlRemaining">Remaining TTL</th>
                                         <th data-i18n="actions">Actions</th>
                                     </tr>
@@ -3567,6 +3568,14 @@
                         responses are never stored.</p>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="delivery" hidden>
+                    <label class="vh-wide"><span data-i18n="webServiceSendfile">Linux sendfile (zero-copy)</span>
+                        <select id="web-service-sendfile">
+                            <option value="off" data-i18n="notEnabled">Disabled</option>
+                            <option value="auto" data-i18n="webServiceSendfileAuto">Auto (eligible plain HTTP/1.1)
+                            </option>
+                        </select><small class="fine" data-i18n="webServiceSendfileHelp">Opt-in for static GET files at
+                            least 64 KiB on Linux HTTP/1.1 without TLS, cache, compression or transform. Other requests
+                            use safe streaming; switching this setting never clears the cache.</small></label>
                     <label><span data-i18n="webServiceCompression">Dynamic compression</span><select
                             id="web-service-compression">
                             <option value="" data-i18n="inherit">Inherit</option>

@@ -4,16 +4,16 @@
 // allow-only country entries and explicit IP allows form one policy scope.
 if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
     *exchange.route.lock().unwrap_or_else(|e| e.into_inner()) = Some(route.id.clone());
-    *exchange.source.lock().unwrap_or_else(|e| e.into_inner()) = if route.response.is_some() {
-        "local_response"
+    exchange.set_source(if route.response.is_some() {
+        ExchangeSource::LocalResponse
     } else if route.redirect.is_some() {
-        "local_redirect"
+        ExchangeSource::LocalRedirect
     } else {
         match &route.source {
-            crate::config::CompiledSource::WebServer(_) => "web_server",
-            crate::config::CompiledSource::ReverseProxy => "reverse_proxy",
+            crate::config::CompiledSource::WebServer(_) => ExchangeSource::WebServer,
+            crate::config::CompiledSource::ReverseProxy => ExchangeSource::ReverseProxy,
         }
-    };
+    });
 }
 // Local location responses intentionally still pass host/profile/location ACLs
 // and the outer response-header/security pipeline, but never select/open an upstream.
@@ -125,11 +125,11 @@ let cache_settings = route
 let transform_settings = route.frontend.as_ref().map(|f| &f.transform);
 let scope = route.frontend.as_ref().map(|f| f.id.as_str()).unwrap_or("");
 if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
-    *exchange.route.lock().unwrap_or_else(|e| e.into_inner()) = Some(route.id.clone());
-    *exchange.cache_effective_enabled.lock().unwrap_or_else(|e| e.into_inner()) =
-        Some(cache_settings.active_for(route.cache));
-    *exchange.transform_effective_enabled.lock().unwrap_or_else(|e| e.into_inner()) =
-        Some(transform_settings.is_some_and(|settings| settings.enabled));
+    // The resolved route was already recorded before local response, LB and
+    // ACL decisions. Do not acquire the route mutex and copy its ID twice on
+    // every reverse-proxy request.
+    exchange.set_cache_enabled(cache_settings.active_for(route.cache));
+    exchange.set_transform_enabled(transform_settings.is_some_and(|settings| settings.enabled));
 }
 let policy_reason = if admin_control_plane {
     Some("admin_control_plane")
@@ -169,12 +169,11 @@ let body_empty = if cache_enabled
 } else {
     cache_enabled && request.body().is_end_stream()
 };
-let public_suffix = request
-    .uri()
-    .path_and_query()
-    .map(|v| v.as_str())
-    .unwrap_or("/")
-    .to_owned();
+// Keep the original URI alive through forwarding: ordinary targets can be
+// borrowed while route rewrites still allocate and are strictly validated.
+let public_suffix: std::borrow::Cow<'_, str> = std::borrow::Cow::Borrowed(
+    routing_uri.path_and_query().map(|v| v.as_str()).unwrap_or("/")
+);
 let cache_plan = cache_plan::CachePlan::new(policy_reason, cache_settings, &path, || {
     cache_settings.active_for(route.cache) && route
         .frontend
@@ -200,7 +199,7 @@ let origin_suffix = match route.rewritten_path(&path) {
             encoded.push('?');
             encoded.push_str(query);
         }
-        encoded
+        std::borrow::Cow::Owned(encoded)
     }
     Err(_) => return error(StatusCode::BAD_REQUEST, "RustProxy: invalid rewritten request target\n"),
 };
@@ -304,7 +303,8 @@ let key_headers = cache_key_headers
     .as_ref()
     .unwrap_or_else(|| request.headers());
 let cache_ticket = if effective_cacheable {
-    state.cache.ticket_scoped(
+    state.cache.ticket_scoped_for_config(
+        snapshot.envelope.revision,
         state.cache.revision(),
         route.frontend.as_ref().map(|f| f.id.as_str()).unwrap_or(""),
         context.scheme,

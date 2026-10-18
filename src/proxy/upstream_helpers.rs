@@ -1,5 +1,28 @@
 include!("request_id.rs");
 
+// Retain the exchange through the response, but do not allocate an additional
+// body adapter for a request whose body has no frames or trailers.
+fn wrap_observed_request(body: Body, exchange: &Arc<Exchange>, idle: Duration) -> Body {
+    if body.is_end_stream() {
+        body
+    } else {
+        Body::new(MeteredBody::new(
+            body,
+            exchange.clone(),
+            Direction::Request,
+            idle,
+        ))
+    }
+}
+
+fn log_prefix(input: &str, max_chars: usize) -> String {
+    if input.len() <= max_chars || input.is_ascii() {
+        input[..input.len().min(max_chars)].to_owned()
+    } else {
+        input.chars().take(max_chars).collect()
+    }
+}
+
 fn should_replace_error_page(response: &Response, minimal_welcome: bool) -> bool {
     !minimal_welcome
         && response
@@ -22,7 +45,12 @@ fn should_replace_error_page(response: &Response, minimal_welcome: bool) -> bool
 
 async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next) -> Response {
     let snapshot = state.config.load_full();
-    let (frontend_context, route_context) = response_context(&snapshot, &request);
+    let selected = response_context(&snapshot, &request);
+    let frontend_context = selected.frontend.clone();
+    let route_context = selected.route.clone();
+    // The same validated request identity and snapshot are transferred to
+    // forward(); no second hostname parsing or encoded-path decoding.
+    request.extensions_mut().insert(selected);
     let local = request.extensions().get::<LocalAddr>().map(|v| v.0);
     let transport_tls = request
         .extensions()
@@ -31,13 +59,12 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         .unwrap_or_default()
         .tls;
     request.extensions_mut().insert(snapshot.clone());
-    let original_headers = if snapshot.envelope.config.compression.enabled()
-        && request.method() != Method::HEAD
-    {
-        crate::compression::request_headers(request.headers())
-    } else {
-        HeaderMap::new()
-    };
+    let original_headers =
+        if snapshot.envelope.config.compression.enabled() && request.method() != Method::HEAD {
+            crate::compression::request_headers(request.headers())
+        } else {
+            HeaderMap::new()
+        };
     let method = request.method().clone();
     let is_head = method == Method::HEAD;
     let ws_attempt = request
@@ -50,14 +77,17 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         || (request.version() == Version::HTTP_3
             && request.method() == Method::CONNECT
             && websocket::h3_protocol(&request) == Some("websocket"));
-    if request.version() == Version::HTTP_11 {
-        state.metrics.http1_requests.fetch_add(1, Ordering::Relaxed);
-    }
-    if request.version() == Version::HTTP_2 {
-        state.metrics.http2_requests.fetch_add(1, Ordering::Relaxed);
-    }
-    if request.version() == Version::HTTP_3 {
-        state.metrics.http3_requests.fetch_add(1, Ordering::Relaxed);
+    match request.version() {
+        Version::HTTP_11 => {
+            state.metrics.http1_requests.fetch_add(1, Ordering::Relaxed);
+        }
+        Version::HTTP_2 => {
+            state.metrics.http2_requests.fetch_add(1, Ordering::Relaxed);
+        }
+        Version::HTTP_3 => {
+            state.metrics.http3_requests.fetch_add(1, Ordering::Relaxed);
+        }
+        _ => {}
     }
     let id = state.metrics.requests.fetch_add(1, Ordering::Relaxed) + 1;
     let request_id = request_id_hash(id);
@@ -90,7 +120,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
             response.headers_mut(),
             &snapshot,
             frontend_context.as_deref(),
-            route_context.as_ref(),
+            route_context.as_deref(),
             false,
         );
         finish_headers(
@@ -106,7 +136,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
             response.headers_mut(),
             &snapshot,
             frontend_context.as_deref(),
-            route_context.as_ref(),
+            route_context.as_deref(),
         );
         return response;
     };
@@ -114,14 +144,14 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
     if let Some(frontend) = &frontend_context {
         frontend.metrics.active.fetch_add(1, Ordering::Relaxed);
     }
-    let host = request
-        .headers()
-        .get(HOST)
-        .and_then(|h| h.to_str().ok())
-        .unwrap_or_else(|| request.uri().authority().map(|v| v.as_str()).unwrap_or(""))
-        .chars()
-        .take(253)
-        .collect();
+    let host = log_prefix(
+        request
+            .headers()
+            .get(HOST)
+            .and_then(|h| h.to_str().ok())
+            .unwrap_or_else(|| request.uri().authority().map(|v| v.as_str()).unwrap_or("")),
+        253,
+    );
     let initial_client_ip = request
         .extensions()
         .get::<PeerAddr>()
@@ -134,7 +164,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
                 .headers()
                 .get(USER_AGENT)
                 .and_then(|value| value.to_str().ok())
-                .map(|value| value.chars().take(512).collect::<String>())
+                .map(|value| log_prefix(value, 512))
         })
         .flatten();
     let (http_version, transport) = match request.version() {
@@ -153,15 +183,15 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         vhost_metrics: frontend_context.as_ref().map(|f| f.metrics.clone()),
         vhost: frontend_context.as_ref().map(|f| f.id.clone()),
         route: Mutex::new(None),
-        source: Mutex::new("unresolved"),
-        cache_effective_enabled: Mutex::new(None),
-        transform_effective_enabled: Mutex::new(None),
+        source: AtomicU8::new(ExchangeSource::Unresolved as u8),
+        cache_effective_enabled: AtomicU8::new(0),
+        transform_effective_enabled: AtomicU8::new(0),
         backend: Mutex::new(None),
         id,
         request_id: request_id.clone(),
         method: request.method().to_string(),
         host,
-        path: request.uri().path().chars().take(256).collect(),
+        path: log_prefix(request.uri().path(), 256),
         http_version,
         transport,
         websocket_bootstrap,
@@ -197,20 +227,15 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         .as_ref()
         .and_then(|frontend| frontend.proxy_timeouts.send_timeout())
         .unwrap_or(state.body_idle_timeout);
-    let request = request.map(|body| {
-        Body::new(MeteredBody::new(
-            body,
-            exchange.clone(),
-            Direction::Request,
-            request_send_timeout,
-        ))
-    });
+    let request = request.map(|body| wrap_observed_request(body, &exchange, request_send_timeout));
     let mut response = next.run(request).await;
     let final_route_context = response
         .extensions()
         .get::<FinalRouteContext>()
         .map(|context| context.0.clone());
-    let effective_route_context = final_route_context.as_ref().or(route_context.as_ref());
+    let effective_route_context = final_route_context
+        .as_deref()
+        .or_else(|| route_context.as_deref());
     let minimal_welcome = response
         .extensions()
         .get::<crate::pages::MinimalWelcome>()
@@ -301,21 +326,30 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
             response.headers_mut().remove("alt-svc");
         }
         let global_compression = &snapshot.envelope.config.compression;
-        let mut compression = global_compression.clone();
-        if let Some(frontend) = frontend_context.as_ref() {
-            compression = frontend
-                .compression
-                .resolve(global_compression, &compression);
-        }
-        if let Some(route) = effective_route_context {
-            if let crate::config::CompiledSource::WebServer(service) = &route.source {
-                compression = service
+        // All scoped policies have the global codec ceiling. With no accepted
+        // global encoding (e.g. Accept-Encoding: identity), encode is a no-op:
+        // avoid even constructing/resolving the per-request settings.
+        if method != Method::HEAD
+            && crate::compression::preferred_encoding(&original_headers, global_compression)
+                .is_some()
+        {
+            let mut compression = global_compression.clone();
+            if let Some(frontend) = frontend_context.as_ref() {
+                compression = frontend
                     .compression
                     .resolve(global_compression, &compression);
             }
+            if let Some(route) = effective_route_context {
+                if let crate::config::CompiledSource::WebServer(service) = &route.source {
+                    compression = service
+                        .compression
+                        .resolve(global_compression, &compression);
+                }
+            }
+            response =
+                crate::compression::encode(response, &original_headers, &method, &compression)
+                    .await;
         }
-        response =
-            crate::compression::encode(response, &original_headers, &method, &compression).await;
         if let Some(encoding) = response
             .extensions()
             .get::<crate::compression::AppliedEncoding>()

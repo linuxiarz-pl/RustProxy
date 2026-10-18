@@ -11,9 +11,9 @@ mod tests {
             vhost_metrics: None,
             vhost: None,
             route: Mutex::new(None),
-            source: Mutex::new("unresolved"),
-            cache_effective_enabled: Mutex::new(None),
-            transform_effective_enabled: Mutex::new(None),
+            source: AtomicU8::new(ExchangeSource::Unresolved as u8),
+            cache_effective_enabled: AtomicU8::new(0),
+            transform_effective_enabled: AtomicU8::new(0),
             backend: Mutex::new(None),
             id: 1,
             request_id: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into(),
@@ -46,6 +46,36 @@ mod tests {
         });
         (exchange, slots)
     }
+    #[tokio::test]
+    async fn optimized_empty_request_keeps_exchange_until_response() {
+        let (exchange, slots) = observation().await;
+        let metrics = exchange.metrics.clone();
+        let body = super::super::wrap_observed_request(
+            Body::empty(), &exchange, Duration::from_secs(1),
+        );
+        assert!(body.is_end_stream());
+        drop(body);
+        assert_eq!(slots.available_permits(), 0);
+        drop(exchange);
+        assert_eq!(slots.available_permits(), 1);
+        assert_eq!(metrics.completed.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn optimized_nonempty_request_still_meters_data_and_holds_capacity() {
+        let (exchange, slots) = observation().await;
+        let metrics = exchange.metrics.clone();
+        let body = super::super::wrap_observed_request(
+            Body::from("payload"), &exchange, Duration::from_secs(1),
+        );
+        assert!(!body.is_end_stream());
+        drop(exchange);
+        assert_eq!(slots.available_permits(), 0);
+        assert_eq!(body.collect().await.unwrap().to_bytes().len(), 7);
+        assert_eq!(slots.available_permits(), 1);
+        assert_eq!(metrics.bytes_in.load(Ordering::Relaxed), 7);
+    }
+
     #[tokio::test]
     async fn permit_and_metrics_cover_both_bodies() {
         let (exchange, slots) = observation().await;
@@ -224,5 +254,53 @@ mod tests {
                 if cancel { "cancelled" } else { "body_error" }
             );
         }
+    }
+
+    #[tokio::test]
+    async fn completion_moves_owned_fields_but_preserves_log_identity() {
+        let (exchange, slots) = observation().await;
+        let logs = exchange.logs.clone();
+        *exchange.route.lock().unwrap() = Some("route-1".into());
+        *exchange.client_ip.lock().unwrap() = Some("198.51.100.9".into());
+        *exchange.country.lock().unwrap() = Some("DE".into());
+        *exchange.upstream_error.lock().unwrap() = Some("upstream closed".into());
+        *exchange.cache_reason.lock().unwrap() = "cache_disabled";
+        *exchange.websocket_error.lock().unwrap() = Some("upstream_http_error");
+        *exchange.h3_reset_code.lock().unwrap() = Some("h3_general_protocol_error");
+        drop(exchange);
+        assert_eq!(slots.available_permits(), 1);
+        let entries = logs.recent();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].route.as_deref(), Some("route-1"));
+        assert_eq!(entries[0].client_ip.as_deref(), Some("198.51.100.9"));
+        assert_eq!(entries[0].country.as_deref(), Some("DE"));
+        assert_eq!(entries[0].upstream_error.as_deref(), Some("upstream closed"));
+        assert_eq!(entries[0].cache_reason, "cache_disabled");
+        assert_eq!(entries[0].websocket_error, Some("upstream_http_error"));
+        assert_eq!(entries[0].h3_reset_code, Some("h3_general_protocol_error"));
+    }
+
+    #[tokio::test]
+    async fn atomic_exchange_tags_keep_original_observability_fields() {
+        let (exchange, slots) = observation().await;
+        let logs = exchange.logs.clone();
+        exchange.set_source(ExchangeSource::ReverseProxy);
+        exchange.set_cache_enabled(false);
+        exchange.set_transform_enabled(true);
+        drop(exchange);
+        assert_eq!(slots.available_permits(), 1);
+        let entries = logs.recent();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].cache_effective_enabled, Some(false));
+        assert_eq!(entries[0].transform_effective_enabled, Some(true));
+        assert_eq!(entries[0].cache_reason, "not_proxy_response");
+        assert_eq!(entries[0].method, "POST");
+        assert_eq!(entries[0].host, "localhost");
+        assert_eq!(entries[0].path, "/echo");
+        assert_eq!(entries[0].request_id.len(), 64);
+        assert_eq!(ExchangeSource::name(ExchangeSource::ReverseProxy as u8), "reverse_proxy");
+        assert_eq!(read_effective(0), None);
+        assert_eq!(read_effective(1), Some(false));
+        assert_eq!(read_effective(2), Some(true));
     }
 }

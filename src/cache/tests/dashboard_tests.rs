@@ -84,7 +84,6 @@ mod dashboard_tests {
             for entry in store.entries.values_mut() {
                 entry.received = Instant::now() - Duration::from_secs(2 * 60 * 60);
             }
-            store.last_sweep = None;
         }
         let dashboard = cache.dashboard(None, 0, 50);
         assert_eq!(dashboard.matching_objects, 1);
@@ -214,6 +213,57 @@ mod dashboard_tests {
         ] {
             assert!(!headers.contains_key(name), "{name}");
         }
+    }
+
+    #[test]
+    fn cache_domain_metrics_do_not_lock_hot_store_and_preserve_reasons() {
+        let cache = Cache::new(7);
+        // A BYPASS must be recordable even while the HOT/LRU mutex is held.
+        let store = cache.store.lock().unwrap();
+        cache.record("alpha", "a.example", "BYPASS", "cache_disabled");
+        cache.record_reason("alpha", "a.example", "background_refresh_failure");
+        drop(store);
+        let workers = 8;
+        let each = 2000;
+        let mut tasks = Vec::new();
+        for _ in 0..workers {
+            let cache = Arc::clone(&cache);
+            tasks.push(std::thread::spawn(move || {
+                for _ in 0..each {
+                    cache.record("alpha", "a.example", "BYPASS", "cache_disabled");
+                    cache.record("alpha", "a.example", "HIT", "cache_hit");
+                }
+            }));
+        }
+        for task in tasks {
+            task.join().expect("domain counter worker");
+        }
+        let scoped = cache.dashboard(Some("alpha"), 0, 1);
+        assert_eq!(scoped.domains.len(), 1);
+        let counters = &scoped.domains[0].counters;
+        assert_eq!(counters.bypasses, 1 + workers * each);
+        assert_eq!(counters.hits, workers * each);
+        assert_eq!(counters.reasons["cache_disabled"], 1 + workers * each);
+        assert_eq!(counters.reasons["cache_hit"], workers * each);
+        assert_eq!(counters.reasons["background_refresh_failure"], 1);
+        assert_eq!(cache.purge_scope("alpha"), 0);
+        assert_eq!(cache.dashboard(Some("alpha"), 0, 1).domains[0].counters.hits, workers * each);
+        cache.purge(Some(8));
+        assert!(cache.dashboard(None, 0, 1).domains.is_empty());
+        cache.record("alpha", "a.example", "MISS", "cache_miss");
+        let after_reset = cache.dashboard(Some("alpha"), 0, 1);
+        assert_eq!(after_reset.domains[0].counters.misses, 1);
+        assert_eq!(after_reset.domains[0].counters.hits, 0);
+        assert_eq!(after_reset.statistics_revision, 8);
+    }
+
+    #[test]
+    fn first_hit_saved_bytes_registers_domain_even_without_prior_record() {
+        let cache = Cache::new(7);
+        cache.domain_stats.saved_body_hit("cold", "restored.example", 1040);
+        let result = cache.dashboard(Some("cold"), 0, 1);
+        assert_eq!(result.domains.len(), 1);
+        assert_eq!(result.domains[0].counters.saved_body_bytes, 1040);
     }
 
     #[test]

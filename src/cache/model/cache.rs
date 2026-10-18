@@ -28,7 +28,10 @@ pub struct ObjectView {
     pub storage_bytes: u64,
     pub tier: &'static str,
     pub hits: u64,
+    /// RFC 9111 Age, including time before the object entered this cache.
     pub age_seconds: u64,
+    /// Total time held by RustProxy HOT/COLD; excludes any upstream CDN Age.
+    pub resident_age_seconds: u64,
     pub remaining_ttl_seconds: u64,
 }
 #[derive(Debug, Clone, Serialize)]
@@ -108,7 +111,7 @@ struct Entry {
     target: String,
     tags: Vec<String>,
     created_at: SystemTime,
-    headers: HeaderMap,
+    headers: Arc<HeaderMap>,
     body: Bytes,
     /// Backing allocation retained by `body`; can exceed `body.len()`.
     body_allocated: usize,
@@ -178,6 +181,9 @@ fn hot_entry_cost(
         .sum::<usize>();
     body_allocated
         .saturating_add(std::mem::size_of::<Entry>())
+        // Arc<HeaderMap> owns the actual map on a separate allocation.
+        .saturating_add(std::mem::size_of::<HeaderMap>())
+        .saturating_add(2 * std::mem::size_of::<usize>())
         .saturating_add(index_heap)
         .saturating_add(header_heap)
         .saturating_add(string_vec_heap(vary))
@@ -201,6 +207,9 @@ struct ColdFile {
     #[serde(default)]
     vary: Vec<String>,
     revision: u64,
+    /// 0 denotes legacy/unscoped entries; production vhosts require an exact match.
+    #[serde(default)]
+    scope_revision: u64,
     scope: String,
     #[serde(default = "default_cache_scheme")]
     scheme: String,
@@ -296,6 +305,7 @@ struct ColdStore {
 struct ColdDraft {
     key: Key,
     revision: u64,
+    scope_revision: u64,
     generation: u64,
     scope_generation: u64,
     key_generation: u64,
@@ -321,10 +331,11 @@ struct Store {
     sequence: u64,
     generation: u64,
     revision: u64,
+    /// Current persisted administrative config revision. Distinct from cache
+    /// representation revision: operational saves do not evict data.
+    control_revision: u64,
     scope_generations: HashMap<String, u64>,
     key_generations: HashMap<Key, u64>,
-    domains: BTreeMap<(String, String), DomainCounters>,
-    last_sweep: Option<Instant>,
 }
 impl Store {
     fn index_variant(&mut self, base_key: Key, key: Key) {
@@ -348,41 +359,6 @@ impl Store {
             self.variants.remove(&entry.base_key);
         }
         Some(entry)
-    }
-    fn domain(&mut self, scope: &str, domain: &str) -> Option<&mut DomainCounters> {
-        let key = (scope.to_owned(), domain.to_owned());
-        // Cardinality is bounded independently of resident cache capacity.
-        if self.domains.len() >= 4096 && !self.domains.contains_key(&key) {
-            return None;
-        }
-        Some(self.domains.entry(key).or_default())
-    }
-    fn sweep(&mut self) -> usize {
-        if self
-            .last_sweep
-            .is_some_and(|v| v.elapsed() < Duration::from_secs(1))
-        {
-            return 0;
-        }
-        self.last_sweep = Some(Instant::now());
-        let stale: Vec<_> = self
-            .entries
-            .iter()
-            .filter(|(_, e)| {
-                let age = e.initial_age.saturating_add(e.received.elapsed()).as_secs();
-                age >= retention_deadline(
-                    e.ttl,
-                    e.stale_while_revalidate,
-                    e.stale_if_error,
-                    e.origin_etag.is_some() || e.origin_last_modified.is_some(),
-                )
-            })
-            .map(|(k, _)| *k)
-            .collect();
-        for key in &stale {
-            self.remove(key);
-        }
-        stale.len()
     }
     fn next_sequence(&mut self) -> u64 {
         // No practical wrapping, but a wrap must not corrupt LRU bookkeeping.

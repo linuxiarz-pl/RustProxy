@@ -90,6 +90,51 @@ async fn selective_purge_removes_matching_cold_object() {
 }
 
 #[tokio::test]
+async fn aged_transformed_css_remains_fresh_when_demoted_to_cold() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings = cold_settings();
+    let shutdown = CancellationToken::new();
+    let cache = Cache::start(11, Some(dir.path().to_path_buf()), settings.clone(), shutdown.clone());
+    let ticket = cache.ticket_scoped(
+        11, "cold-test", "http", "cold.example", "origin@127.0.0.1:8080",
+        "/aged-theme.css", &HeaderMap::new(),
+    ).unwrap();
+    let body = b"body { color: red; margin: 0px; }";
+    let mut origin = Response::new(Body::from(Bytes::from_static(body)));
+    origin.headers_mut().insert("cache-control", HeaderValue::from_static("public, max-age=2592000"));
+    origin.headers_mut().insert("age", HeaderValue::from_static("1553483"));
+    origin.headers_mut().insert("date", httpdate::fmt_http_date(SystemTime::now()).parse().unwrap());
+    origin.headers_mut().insert("content-type", HeaderValue::from_static("text/css"));
+    origin.headers_mut().insert("content-length", HeaderValue::from_str(&body.len().to_string()).unwrap());
+    origin.headers_mut().insert("etag", HeaderValue::from_static("\"origin\""));
+    let origin_plan = plan(StatusCode::OK, origin.headers(), &settings, Duration::ZERO).unwrap();
+    let transformed = crate::transform::apply(origin, "/aged-theme.css",
+        &crate::transform::Settings { enabled: true, css: true, ..Default::default() }, false
+    ).await.unwrap();
+    let transformed_plan = plan(StatusCode::OK, transformed.headers(), &settings, Duration::ZERO).unwrap();
+    cache.wrap(transformed, ticket.clone(), origin_plan.restrict(transformed_plan), &settings)
+        .into_body().collect().await.unwrap();
+    assert_eq!(cache.view().entries, 1);
+    let _another = fill(&cache, &settings, "/another", "another-payload").await;
+    wait_for_cold(&cache, 1).await;
+    let row = cache.dashboard(Some("cold-test"), 0, 20).objects
+        .into_iter().find(|v| v.path == "/aged-theme.css").unwrap();
+    assert_eq!(row.tier, "cold");
+    assert!(row.transformed);
+    assert!(row.remaining_ttl_seconds >= 86_000);
+    shutdown.cancel();
+    drop(cache);
+    let shutdown = CancellationToken::new();
+    let cache = Cache::start(11, Some(dir.path().to_path_buf()), settings.clone(), shutdown.clone());
+    let hit = cache.get_tiered(&ticket, &settings).await.expect("aged transformed COLD should HIT after restart");
+    assert!(hit.transformed);
+    assert!(hit.remaining_ttl >= 86_000);
+    let transformed_body = hit.response.into_body().collect().await.unwrap().to_bytes();
+    assert_ne!(transformed_body.as_ref(), &body[..]);
+    shutdown.cancel();
+}
+
+#[tokio::test]
 async fn lru_demotion_persists_and_survives_restart() {
     let dir = tempfile::tempdir().unwrap();
     let settings = cold_settings();
@@ -773,5 +818,40 @@ fn cold_path_cannot_escape_data_directory() {
     assert!(settings.validate().is_err());
     settings.cold_path = "cache/cold".into();
     assert!(settings.validate().is_ok());
+}
+
+#[tokio::test]
+async fn cold_scope_fingerprint_preserves_unmodified_vhost_and_rejects_stale_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings = cold_settings();
+    let shutdown = CancellationToken::new();
+    let mut fingerprints = HashMap::new();
+    fingerprints.insert("cold-test".to_owned(), 77);
+    let cache = Cache::start_with_scope_revisions(
+        11, Some(dir.path().to_path_buf()), settings.clone(), shutdown.clone(),
+        fingerprints.clone(),
+    );
+    fill(&cache, &settings, "/one", "stable-contents").await;
+    fill(&cache, &settings, "/two", "second-contents").await;
+    wait_for_cold(&cache, 1).await;
+    shutdown.cancel();
+    drop(cache);
+
+    let restart = CancellationToken::new();
+    let same = Cache::start_with_scope_revisions(
+        11, Some(dir.path().to_path_buf()), settings.clone(), restart.clone(),
+        fingerprints.clone(),
+    );
+    assert_eq!(same.view().cold_entries, 1, "operational saves retain COLD");
+    restart.cancel();
+    drop(same);
+
+    fingerprints.insert("cold-test".to_owned(), 78);
+    let restart = CancellationToken::new();
+    let changed = Cache::start_with_scope_revisions(
+        11, Some(dir.path().to_path_buf()), settings.clone(), restart.clone(), fingerprints,
+    );
+    assert_eq!(changed.view().cold_entries, 0, "old COLD must never survive a content revision");
+    restart.cancel();
 }
 }

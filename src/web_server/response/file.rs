@@ -162,6 +162,18 @@ async fn file_response_inner(
         return response;
     }
 
+    // Clone the already confined, validated file descriptor. Never reopen
+    // the user-controlled path for kernel sendfile (TOCTOU/symlink escape).
+    // When no HTTP/1 TCP bridge accepts it, the regular reader remains used.
+    #[cfg(target_os = "linux")]
+    let sendfile_candidate = if service.sendfile == super::SendfileMode::Auto
+        && !multipart && single_range.is_none() && content_encoding.is_none()
+        && body_length >= 64 * 1024
+    {
+        opened.file.try_clone().ok().map(|file| crate::server::sendfile::SendfileCandidate {
+            file: std::sync::Arc::new(file), length: body_length,
+        })
+    } else { None };
     let mut file = tokio::fs::File::from_std(opened.file);
     if let Some(boundary) = boundary {
         let ranges = ranges.expect("multipart ranges");
@@ -211,6 +223,10 @@ async fn file_response_inner(
     }
     let stream = ReaderStream::with_capacity(file.take(body_length), stream_capacity);
     *response.body_mut() = Body::new(file_body::FileBody::new(stream, body_length));
+    #[cfg(target_os = "linux")]
+    if let Some(candidate) = sendfile_candidate {
+        response.extensions_mut().insert(candidate);
+    }
     response
 }
 

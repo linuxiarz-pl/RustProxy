@@ -1,4 +1,5 @@
-//! Embedded Markdown documents for the authenticated Reader.
+//! Embedded current-version Markdown guides for the authenticated documentation Reader.
+//! Keep this list in sync with docs/README.md. The embedded files must exist at build time.
 
 macro_rules! reader_doc {
     ($path:literal, $category:literal) => {
@@ -11,275 +12,32 @@ macro_rules! reader_doc {
 }
 
 pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
-    (
-        "README.md",
-        "project",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md")),
-    ),
-    (
-        "ROADMAP.md",
-        "project",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/ROADMAP.md")),
-    ),
-    (
-        "CHANGELOG.md",
-        "project",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/CHANGELOG.md")),
-    ),
-    (
-        "docs/ACME_PROVIDERS.md",
-        "guides",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/ACME_PROVIDERS.md"
-        )),
-    ),
-    (
-        "docs/ACME_RFC2136.md",
-        "historical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/ACME_RFC2136.md")),
-    ),
-    (
-        "docs/API.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/API.md")),
-    ),
-    (
-        "docs/API_ACCESS.md",
-        "technical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/API_ACCESS.md")),
-    ),
-    (
-        "docs/ARCHITECTURE.md",
-        "technical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/ARCHITECTURE.md")),
-    ),
-    (
-        "docs/CACHE.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/CACHE.md")),
-    ),
-    (
-        "docs/CACHE_DIAGNOSTICS.md",
-        "technical",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/CACHE_DIAGNOSTICS.md"
-        )),
-    ),
-    (
-        "docs/CHANGELOG_TECHNICAL_ARCHIVE.md",
-        "historical",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/CHANGELOG_TECHNICAL_ARCHIVE.md"
-        )),
-    ),
-    (
-        "docs/CONTAINER.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/CONTAINER.md")),
-    ),
-    (
-        "docs/CUSTOM_LOCATIONS.md",
-        "guides",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/CUSTOM_LOCATIONS.md"
-        )),
-    ),
-    (
-        "docs/DOCKER_DISCOVERY.md",
-        "guides",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/DOCKER_DISCOVERY.md"
-        )),
-    ),
-    (
-        "docs/ERROR_LOGGING.md",
-        "technical",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/ERROR_LOGGING.md"
-        )),
-    ),
-    (
-        "docs/FILE_LOGS.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/FILE_LOGS.md")),
-    ),
-    (
-        "docs/HTTP3.md",
-        "technical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/HTTP3.md")),
-    ),
-    (
-        "docs/INSTALL.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/INSTALL.md")),
-    ),
-    (
-        "docs/INTEGRATIONS_040.md",
-        "historical",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/INTEGRATIONS_040.md"
-        )),
-    ),
-    (
-        "docs/LIVE_LOGS.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/LIVE_LOGS.md")),
-    ),
-    (
-        "docs/MANAGEMENT.md",
-        "historical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/MANAGEMENT.md")),
-    ),
-    reader_doc!("docs/MEMORY_STRESS.md", "technical"),
-    (
-        "docs/MIGRATION.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/MIGRATION.md")),
-    ),
-    (
-        "docs/MOCK_AUTH.md",
-        "technical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/MOCK_AUTH.md")),
-    ),
-    (
-        "docs/MOCK_SERVER.md",
-        "technical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/MOCK_SERVER.md")),
-    ),
-    (
-        "docs/NOT_FOUND_HOSTS.md",
-        "guides",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/NOT_FOUND_HOSTS.md"
-        )),
-    ),
-    (
-        "docs/NPM_MIGRATION.md",
-        "guides",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/NPM_MIGRATION.md"
-        )),
-    ),
-    (
-        "docs/PHP_FPM.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/PHP_FPM.md")),
-    ),
-    (
-        "docs/PHP_FPM_ISOLATION.md",
-        "guides",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/PHP_FPM_ISOLATION.md"
-        )),
-    ),
-    (
-        "docs/PROMETHEUS.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/PROMETHEUS.md")),
-    ),
-    (
-        "docs/README.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/README.md")),
-    ),
-    (
-        "docs/REDIRECTS.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/REDIRECTS.md")),
-    ),
-    (
-        "docs/REFERENCES.md",
-        "technical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/REFERENCES.md")),
-    ),
-    (
-        "docs/RENEWAL.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/RENEWAL.md")),
-    ),
-    (
-        "docs/ROADMAP_HISTORY.md",
-        "historical",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/ROADMAP_HISTORY.md"
-        )),
-    ),
-    (
-        "docs/SECRET_STORE_BACKUP.md",
-        "guides",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/SECRET_STORE_BACKUP.md"
-        )),
-    ),
-    (
-        "docs/SECURITY.md",
-        "technical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/SECURITY.md")),
-    ),
-    (
-        "docs/SECURITY_AUDIT.md",
-        "audits",
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/docs/SECURITY_AUDIT.md"
-        )),
-    ),
-    reader_doc!("docs/SECURITY_AUDIT_0.31.0.md", "audits"),
-    (
-        "docs/SETTINGS.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/SETTINGS.md")),
-    ),
-    (
-        "docs/STREAMS.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/STREAMS.md")),
-    ),
-    (
-        "docs/TEST_REPORT.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/TEST_REPORT.md")),
-    ),
-    (
-        "docs/TODO.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/TODO.md")),
-    ),
-    (
-        "docs/TRANSFORM.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/TRANSFORM.md")),
-    ),
-    (
-        "docs/TRANSPORT.md",
-        "technical",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/TRANSPORT.md")),
-    ),
-    (
-        "docs/VHOSTS.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/VHOSTS.md")),
-    ),
-    (
-        "docs/VHOST_ACCESS.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/VHOST_ACCESS.md")),
-    ),
-    (
-        "docs/WEB_SERVER.md",
-        "guides",
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/docs/WEB_SERVER.md")),
-    ),
+    reader_doc!("README.md", "project"),
+    reader_doc!("CHANGELOG.md", "project"),
+    reader_doc!("ROADMAP.md", "project"),
+    reader_doc!("docs/README.md", "guides"),
+    reader_doc!("docs/INSTALL.md", "guides"),
+    reader_doc!("docs/CONTAINER.md", "guides"),
+    reader_doc!("docs/CONFIGURATION.md", "guides"),
+    reader_doc!("docs/VHOSTS.md", "guides"),
+    reader_doc!("docs/CUSTOM_LOCATIONS.md", "guides"),
+    reader_doc!("docs/ACCESS.md", "guides"),
+    reader_doc!("docs/WEB_SERVER.md", "guides"),
+    reader_doc!("docs/PHP_FPM.md", "guides"),
+    reader_doc!("docs/CACHE.md", "guides"),
+    reader_doc!("docs/RESPONSE_DELIVERY.md", "guides"),
+    reader_doc!("docs/TRANSPORT.md", "guides"),
+    reader_doc!("docs/STREAMS.md", "guides"),
+    reader_doc!("docs/ACME_PROVIDERS.md", "guides"),
+    reader_doc!("docs/DOCKER_DISCOVERY.md", "guides"),
+    reader_doc!("docs/INTEGRATIONS.md", "guides"),
+    reader_doc!("docs/DASHBOARD.md", "guides"),
+    reader_doc!("docs/MONITORING.md", "guides"),
+    reader_doc!("docs/LOGS.md", "guides"),
+    reader_doc!("docs/BACKUP.md", "guides"),
+    reader_doc!("docs/MIGRATION.md", "guides"),
+    reader_doc!("docs/SECURITY.md", "guides"),
+    reader_doc!("docs/API.md", "guides"),
+    reader_doc!("docs/API_ACCESS.md", "guides"),
+    reader_doc!("docs/TROUBLESHOOTING.md", "guides"),
 ];
