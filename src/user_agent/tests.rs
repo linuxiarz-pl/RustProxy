@@ -51,3 +51,24 @@
         .unwrap();
         assert!(!enabled.blocks(&headers(None)));
     }
+
+    #[test]
+    fn allocation_free_ascii_matcher_matches_original_policy() {
+        for candidate in ["", "Mozilla/5.0", "CURL/8.4.0", "AcmeScanner/1",
+                          "abc-DEF-ghi", "aBcXDeFz", "Content:Token", "żółw TOKEN"] {
+            for pattern in ["*", "curl/*", "*scanner*", "abc*ghi", "abc*def*", "*def",
+                            "token", "missing", "mozilla", "*x*d*f*", "żółw*"] {
+                let normalized = pattern.to_ascii_lowercase();
+                assert_eq!(
+                    wildcard_match_case_insensitive(candidate, &normalized),
+                    wildcard_match(&candidate.to_ascii_lowercase(), &normalized),
+                    "{candidate:?} vs {pattern:?}",
+                );
+            }
+        }
+        let policy = Policy { enabled: true,
+            patterns: vec!["*bot*".into(), "curl/*".into()] }.compile().unwrap();
+        assert!(policy.blocks(&headers(Some("GOOD-BOT/1.0"))));
+        assert!(policy.blocks(&headers(Some("CURL/9.0"))));
+        assert!(!policy.blocks(&headers(Some("Mozilla/5.0"))));
+    }

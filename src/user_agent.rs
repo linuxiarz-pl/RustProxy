@@ -76,24 +76,47 @@ pub(crate) fn wildcard_match(candidate: &str, pattern: &str) -> bool {
     }
     let starts_wild = pattern.starts_with('*');
     let ends_wild = pattern.ends_with('*');
-    let parts = pattern
-        .split('*')
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>();
-    if parts.is_empty() {
-        return true;
-    }
     let mut cursor = 0usize;
-    for (index, part) in parts.iter().enumerate() {
+    let mut found_any = false;
+    for part in pattern.split('*').filter(|part| !part.is_empty()) {
         let Some(found) = candidate[cursor..].find(part) else {
             return false;
         };
-        if index == 0 && !starts_wild && found != 0 {
+        if !found_any && !starts_wild && found != 0 {
             return false;
         }
+        found_any = true;
         cursor += found + part.len();
     }
-    ends_wild || cursor == candidate.len()
+    !found_any || ends_wild || cursor == candidate.len()
+}
+
+/// Match normalized policy patterns against ASCII agents without allocating
+/// a lowercased request value. Non-ASCII inputs retain the original matcher.
+pub(crate) fn wildcard_match_case_insensitive(candidate: &str, pattern: &str) -> bool {
+    if !candidate.is_ascii() || !pattern.is_ascii() {
+        return wildcard_match(&candidate.to_ascii_lowercase(), pattern);
+    }
+    let text = candidate.as_bytes();
+    let pattern_bytes = pattern.as_bytes();
+    if pattern_bytes.is_empty() { return true; }
+    let find_part = |from: usize, part: &[u8]| -> Option<usize> {
+        text[from..].windows(part.len()).position(|window| window.eq_ignore_ascii_case(part))
+    };
+    if !pattern_bytes.contains(&b'*') {
+        return find_part(0, pattern_bytes).is_some();
+    }
+    let starts_wild = pattern_bytes.first() == Some(&b'*');
+    let ends_wild = pattern_bytes.last() == Some(&b'*');
+    let mut cursor = 0usize;
+    let mut found_any = false;
+    for part in pattern_bytes.split(|byte| *byte == b'*').filter(|part| !part.is_empty()) {
+        let Some(found) = find_part(cursor, part) else { return false; };
+        if !found_any && !starts_wild && found != 0 { return false; }
+        found_any = true;
+        cursor += found + part.len();
+    }
+    !found_any || ends_wild || cursor == text.len()
 }
 
 impl CompiledPolicy {
@@ -104,10 +127,10 @@ impl CompiledPolicy {
         let Some(value) = headers.get(USER_AGENT) else {
             return false;
         };
-        let candidate = String::from_utf8_lossy(value.as_bytes()).to_ascii_lowercase();
+        let candidate = String::from_utf8_lossy(value.as_bytes());
         self.patterns
             .iter()
-            .any(|pattern| wildcard_match(&candidate, pattern))
+            .any(|pattern| wildcard_match_case_insensitive(&candidate, pattern))
     }
 }
 

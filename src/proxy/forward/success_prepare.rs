@@ -366,12 +366,8 @@ if intercept_origin_error {
     );
 }
 response.extensions_mut().insert(ResponseRulesApplied);
-response
-    .extensions_mut()
-    .insert(OriginTiming(upstream_started.elapsed()));
-response
-    .extensions_mut()
-    .insert(OriginBackend(active_backend.id.clone()));
+attach_origin_diagnostics(&mut response, route.frontend.as_deref(),
+    upstream_started.elapsed(), &active_backend.id);
 if !range_requested && handshake.is_none() {
     if let Some(settings) = transform_settings.filter(|settings| settings.enabled) {
     let transform_started = Instant::now();

@@ -410,6 +410,34 @@ mod authority_tests {
     }
 
     #[test]
+    fn origin_diagnostics_are_created_only_for_enabled_frontend_features() {
+        let mut response = Response::new(Body::empty());
+        attach_origin_diagnostics(&mut response, None, Duration::from_millis(5), "origin-a");
+        assert!(response.extensions().get::<OriginTiming>().is_none());
+        assert!(response.extensions().get::<OriginBackend>().is_none());
+        for (timing, backend, backend_timing) in [
+            (false, false, false),
+            (true, false, false),
+            (false, true, false),
+            (false, false, true),
+            (true, true, true),
+        ] {
+            let mut config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+            config.vhosts[0].timing_headers = timing;
+            config.vhosts[0].backend_header = backend;
+            config.vhosts[0].backend_timing_header = backend_timing;
+            let snapshot = crate::config::compile(config, 1, &validation_policy()).unwrap();
+            let route = snapshot.select("localhost", "/").unwrap();
+            let mut response = Response::new(Body::empty());
+            attach_origin_diagnostics(&mut response, route.frontend.as_deref(),
+                Duration::from_millis(5), "origin-a");
+            assert_eq!(response.extensions().get::<OriginTiming>().is_some(),
+                timing || backend_timing);
+            assert_eq!(response.extensions().get::<OriginBackend>().is_some(), backend);
+        }
+    }
+
+    #[test]
     fn backend_diagnostics_are_opt_in_and_strip_spoofed_values() {
         let mut response = Response::new(Body::empty());
         response.headers_mut().insert(

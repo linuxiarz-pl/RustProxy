@@ -179,10 +179,7 @@ let serve_stale = |reason: &'static str, elapsed: Duration, origin_backend: &str
         hit.resident_age_seconds,
     );
     hit.response.extensions_mut().insert(ResponseRulesApplied);
-    hit.response.extensions_mut().insert(OriginTiming(elapsed));
-    hit.response
-        .extensions_mut()
-        .insert(OriginBackend(origin_backend.to_owned()));
+    attach_origin_diagnostics(&mut hit.response, route.frontend.as_deref(), elapsed, origin_backend);
     state.cache.record(scope, &host, "HIT", reason);
     if let Some(exchange) = &exchange {
         exchange.cache_status.store(1, Ordering::Relaxed);

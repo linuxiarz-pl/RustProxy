@@ -8,7 +8,7 @@ pub struct VhostMetrics {
     pub bytes_in: AtomicU64,
     pub bytes_out: AtomicU64,
     pub duration_us: AtomicU64,
-    pub ewma_duration_us: AtomicU64,
+    pub ewma_duration_us: CacheAlignedAtomicU64,
     pub status: [AtomicU64; 5],
     pub buckets: [AtomicU64; 11],
 }
