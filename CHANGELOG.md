@@ -5,6 +5,20 @@
 
 ## 0.34.0
 
+- DEV 1 KiB throughput follow-up (OPT3): keep normalized safe routing
+  paths borrowed from an independently retained URI instead of allocating
+  during observation and forwarding; use the original strict percent/decode
+  validator for noncanonical paths. Build untrusted-peer Forwarded headers
+  without intermediate per-hop vectors, avoid rewriting an unchanged client
+  address into per-request log state, fast-path plain `Connection: keep-alive`,
+  encode request-ID hex in a single buffer and update the cache-disabled
+  reason counter directly. ACL, trusted-proxy validation, IPv6 formatting,
+  body streaming, analytics, metrics and defaults remain unchanged.
+- Add regressions for path validator equivalence, multi-valued hop-by-hop
+  fields and untrusted IPv6 forwarding. User-supplied OPT2-FIX1 binary passed
+  89 targeted live checks. **This newest source has not been compiled or
+  RPS-tested**; see `docs/PROXY_1KB_OPT3_DEV_0.34.0.md`.
+
 - DEV 1 KiB accounting follow-up: move per-domain HIT/MISS/BYPASS, reason,
   stored-entry and saved-body statistics outside the HOT cache's shared mutex.
   Publish bounded domain/reason indexes and update counters atomically while

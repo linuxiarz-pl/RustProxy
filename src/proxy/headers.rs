@@ -4,15 +4,27 @@ use http::{
 };
 /// Remove both standard hop-by-hop fields and fields named by Connection.
 pub fn strip_hop_by_hop(headers: &mut HeaderMap) {
-    let nominated: Vec<HeaderName> = headers
-        .get_all(CONNECTION)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(','))
-        .filter_map(|v| v.trim().parse().ok())
-        .collect();
-    for name in nominated {
-        headers.remove(name);
+    // The common HTTP/1.1 "Connection: keep-alive" case has no dynamic
+    // nominated headers to collect.  Keep the general multi-value/token
+    // parser for all other requests (including maliciously repeated fields).
+    let only_keep_alive = {
+        let mut values = headers.get_all(CONNECTION).iter();
+        values.next().is_some_and(|value| {
+            value.as_bytes().eq_ignore_ascii_case(b"keep-alive")
+                && values.next().is_none()
+        })
+    };
+    if !only_keep_alive {
+        let nominated: Vec<HeaderName> = headers
+            .get_all(CONNECTION)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|v| v.split(','))
+            .filter_map(|v| v.trim().parse().ok())
+            .collect();
+        for name in nominated {
+            headers.remove(name);
+        }
     }
     for name in [
         "connection",

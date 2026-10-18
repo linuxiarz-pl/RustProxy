@@ -58,6 +58,10 @@ impl DomainStats {
     fn record_reason(&self, reason: &'static str) {
         // Cache OFF is the highest-volume case; avoid reason map lookup and
         // any shared lock/allocator activity for its dashboard reason.
+        if reason == "cache_disabled" {
+            self.fast_reasons[0].fetch_add(1, Ordering::Relaxed);
+            return;
+        }
         if let Some(index) = FAST_REASONS.iter().position(|label| *label == reason) {
             self.fast_reasons[index].fetch_add(1, Ordering::Relaxed);
             return;

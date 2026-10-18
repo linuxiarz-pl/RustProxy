@@ -1,5 +1,12 @@
 # Live performance and regression harness
 
+## DEV OPT3 / 1 KiB response: uncompiled source
+
+`docs/PROXY_1KB_OPT3_DEV_0.34.0.md` describes 7 optimized hot-path sites
+and how to benchmark their **newly rebuilt** executable. Baseline
+`rust-proxy(2)` passed 89 real proxy/policy/cache checks. This runtime result
+is not evidence that uncompiled OPT3 changes work, nor a measured OPT3 RPS gain.
+
 These scripts exercise actual RustProxy executables through loopback sockets.
 They do not simulate Rust request handling. The Python server in `peer.py` is a
 controllable test **upstream**, used to verify streaming, non-replayable writes,

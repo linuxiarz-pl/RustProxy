@@ -7,7 +7,7 @@
     }
     let service_path = match route.rewritten_path(&path) {
         Ok(Some(value)) => value,
-        Ok(None) => path.clone(),
+        Ok(None) => path.as_ref().to_owned(),
         Err(_) => return error(StatusCode::BAD_REQUEST,
             "RustProxy: invalid Web Server rewrite path\n"),
     };
