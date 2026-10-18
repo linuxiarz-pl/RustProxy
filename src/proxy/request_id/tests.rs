@@ -31,6 +31,15 @@ mod request_id_tests {
     }
 
     #[test]
+    fn independent_sequential_ids_keep_full_length_and_unique_values() {
+        let ids: std::collections::HashSet<_> = (0..4096u64)
+            .map(request_id_hash)
+            .collect();
+        assert_eq!(ids.len(), 4096);
+        assert!(ids.iter().all(|id| id.len() == 64));
+    }
+
+    #[test]
     #[ignore = "explicit release-mode microbenchmark; not an acceptance threshold"]
     fn benchmark_request_id_formatting() {
         use std::hint::black_box;

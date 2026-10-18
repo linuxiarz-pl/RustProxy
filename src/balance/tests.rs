@@ -807,4 +807,19 @@ mod tests {
         state.observe_passive(&active, &passive, "ok", Duration::from_millis(2));
         assert!(state.healthy());
     }
+
+    #[test]
+    fn successful_lease_response_keeps_passive_observability_and_failure_detail() {
+        let pool = capacity_pool(0, 0);
+        let selection = select(&pool);
+        selection.lease.response(200, Duration::from_millis(5), true);
+        let state = &selection.lease.member.state;
+        assert_eq!(state.last_status.load(Ordering::Relaxed), 200);
+        assert_eq!(lock(&state.health).passive_result, "ok");
+        assert!(lock(&state.health).latency_us > 0);
+        selection.lease.response(503, Duration::from_millis(5), true);
+        assert_eq!(state.last_status.load(Ordering::Relaxed), 503);
+        assert_eq!(lock(&state.last_failure).detail, "status=503");
+    }
+
 } // mod tests

@@ -122,7 +122,16 @@ impl Counters {
         self.methods.add(&sample.method, 1);
         self.method_families.add(method_family(&sample.method), 1);
         self.sources.add(sample.source, 1);
-        self.statuses.add(&format!("{}xx", sample.status / 100), 1);
+        // Standard HTTP status families are static; the unusual 6xx-9xx
+        // extension codes still keep their exact original dashboard label.
+        match sample.status / 100 {
+            1 => self.statuses.add("1xx", 1),
+            2 => self.statuses.add("2xx", 1),
+            3 => self.statuses.add("3xx", 1),
+            4 => self.statuses.add("4xx", 1),
+            5 => self.statuses.add("5xx", 1),
+            family => self.statuses.add(&format!("{family}xx"), 1),
+        }
         self.routes.add(sample.route.as_deref().unwrap_or("(main)"), 1);
         self.paths.add(&sample.path, 1);
         self.cache.add(sample.cache, 1);
@@ -225,16 +234,27 @@ impl Analytics {
         let (tx, mut rx) = mpsc::channel::<Sample>(QUEUE_CAPACITY);
         let worker_state = state.clone();
         tokio::spawn(async move {
+            // One bounded receiver and one ordered aggregator as before.
+            // Batch up to 64 ready messages under one dashboard-state lock;
+            // never hold the lock while waiting for new messages.
+            let mut batch = Vec::with_capacity(64);
             loop {
                 tokio::select! {
                     _ = shutdown.cancelled() => break,
-                    sample = rx.recv() => {
-                        let Some(sample) = sample else { break; };
+                    count = rx.recv_many(&mut batch, 64) => {
+                        if count == 0 { break; }
                         let mut state = worker_state.lock().unwrap_or_else(|e| e.into_inner());
-                        if !state.vhosts.contains_key(&sample.vhost) && state.vhosts.len() >= MAX_VHOSTS {
-                            continue;
+                        for sample in batch.drain(..) {
+                            if let Some(counters) = state.vhosts.get_mut(sample.vhost.as_str()) {
+                                counters.record(sample);
+                            } else if state.vhosts.len() < MAX_VHOSTS {
+                                // Allocate the map key only for a previously unseen vhost.
+                                let name = sample.vhost.clone();
+                                let mut counters = Counters::default();
+                                counters.record(sample);
+                                state.vhosts.insert(name, counters);
+                            }
                         }
-                        state.vhosts.entry(sample.vhost.clone()).or_default().record(sample);
                     }
                 }
             }
@@ -268,7 +288,9 @@ impl Analytics {
             }
             total.view()
         } else {
-            state.vhosts.get(selected).cloned().unwrap_or_default().view()
+            // No need to copy a dozen bounded top lists just to render one
+            // vhost's read-only dashboard view while holding the state lock.
+            state.vhosts.get(selected).map(Counters::view).unwrap_or_else(|| Counters::default().view())
         };
         View {
             scope: selected.to_owned(),
@@ -320,30 +342,33 @@ fn method_family(method: &str) -> &'static str {
 }
 
 fn user_agent_family(value: &str) -> &'static str {
-    let lower = value.to_ascii_lowercase();
-    if lower.contains("bot") || lower.contains("spider") || lower.contains("crawler") || lower.contains("slurp") {
+    // ASCII-insensitive classification without copying and lowercasing a
+    // potentially 512-character User-Agent for every sampled request.
+    let has = |needle: &str| value.as_bytes().windows(needle.len())
+        .any(|candidate| candidate.eq_ignore_ascii_case(needle.as_bytes()));
+    if has("bot") || has("spider") || has("crawler") || has("slurp") {
         "bot"
-    } else if lower.contains("curl/") {
+    } else if has("curl/") {
         "curl"
-    } else if lower.contains("wget/") {
+    } else if has("wget/") {
         "wget"
-    } else if lower.contains("python-requests") || lower.contains("python/") || lower.contains("aiohttp/") {
+    } else if has("python-requests") || has("python/") || has("aiohttp/") {
         "python"
-    } else if lower.contains("go-http-client") {
+    } else if has("go-http-client") {
         "go"
-    } else if lower.contains("java/") || lower.contains("okhttp/") {
+    } else if has("java/") || has("okhttp/") {
         "java"
-    } else if lower.contains("postmanruntime/") {
+    } else if has("postmanruntime/") {
         "postman"
-    } else if lower.contains("edg/") || lower.contains("edge/") {
+    } else if has("edg/") || has("edge/") {
         "edge"
-    } else if lower.contains("opr/") || lower.contains("opera") {
+    } else if has("opr/") || has("opera") {
         "opera"
-    } else if lower.contains("chrome/") || lower.contains("crios/") {
+    } else if has("chrome/") || has("crios/") {
         "chrome"
-    } else if lower.contains("firefox/") || lower.contains("fxios/") {
+    } else if has("firefox/") || has("fxios/") {
         "firefox"
-    } else if lower.contains("safari/") {
+    } else if has("safari/") {
         "safari"
     } else {
         "other"

@@ -193,13 +193,14 @@ async fn forward_request(
             }
         }
     }
-    let mut context = match snapshot.forwarding.context(
+    let mut context = match snapshot.forwarding.context_with_original_url(
         request.headers(),
         peer.0,
         local.0,
         tls,
         &original_host,
         request.uri(),
+        frontend.is_some_and(|frontend| frontend.tinyauth.is_some()),
     ) {
         Ok(context) => context,
         Err(_) => {
