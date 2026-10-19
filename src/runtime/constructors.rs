@@ -158,6 +158,7 @@ impl App {
             basic_workers: Arc::new(Semaphore::new(2)),
             basic_limits: Default::default(),
             active_prometheus,
+            prometheus_token_hash: arc_swap::ArcSwapOption::from(None),
             active_administration,
             active_administration_tls_policy,
             active_administration_certificate_files,
@@ -193,6 +194,7 @@ impl App {
             started: Instant::now(),
             header_timeout,
             body_idle_timeout,
+            config_file: Mutex::new(None),
             update_lock: Mutex::new(()),
             update_slots: Arc::new(Semaphore::new(8)),
         });

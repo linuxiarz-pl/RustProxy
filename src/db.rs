@@ -4,6 +4,8 @@ use crate::config::{Config, Envelope};
 mod certificate_api;
 mod dashboard_presets;
 mod history;
+mod api_tokens;
+pub use api_tokens::{ApiTokenGrant, ApiTokenMetadata, API_TOKEN_CAPACITY};
 use anyhow::{ensure, Context, Result};
 pub use history::{ConfigurationHistoryDetail, ConfigurationRevision};
 use serde::Serialize;
@@ -13,7 +15,7 @@ use sqlx::{
 };
 use std::{path::Path, time::Duration};
 
-pub const SCHEMA_VERSION: i64 = 10;
+pub const SCHEMA_VERSION: i64 = 11;
 pub const CERTIFICATE_API_CREDENTIAL_CAPACITY: i64 = 32;
 pub const AUDIT_CAPACITY: i64 = 10_000;
 
@@ -127,6 +129,9 @@ impl Store {
         sqlx::raw_sql(include_str!("../migrations/0010_dashboard_presets.sql"))
             .execute(&mut *tx)
             .await?;
+        sqlx::raw_sql(include_str!("../migrations/0011_tokens.sql"))
+            .execute(&mut *tx)
+            .await?;
         sqlx::query("INSERT OR IGNORE INTO configuration(id, revision, document) VALUES(1, 0, ?)")
             .bind(serde_json::to_string(initial)?)
             .execute(&mut *tx)
@@ -137,7 +142,7 @@ impl Store {
         .bind(crate::auth::now())
         .execute(&mut *tx)
         .await?;
-        sqlx::query("PRAGMA user_version = 10")
+        sqlx::query("PRAGMA user_version = 11")
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;

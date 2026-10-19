@@ -138,6 +138,7 @@ window.rustProxyInlineLayout = (() => {
         unlock.setAttribute("aria-pressed", "true");
         unlock.dataset.i18n = "overviewLayoutLock";
         unlock.textContent = t("overviewLayoutLock");
+        unlock.hidden = true; // Save and lock is the only save action while unlocked.
         actions.hidden = false;
         hint.hidden = false;
         hint.textContent = t("overviewLayoutInlineHint");
@@ -153,6 +154,7 @@ window.rustProxyInlineLayout = (() => {
         unlock.setAttribute("aria-pressed", "false");
         unlock.dataset.i18n = "overviewLayoutUnlock";
         unlock.textContent = t("overviewLayoutUnlock");
+        unlock.hidden = false;
         actions.hidden = true;
         hint.hidden = true;
         if (hiddenShelf) { hiddenShelf.open = false; hiddenShelf.hidden = true; }

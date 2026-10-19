@@ -1,3 +1,4 @@
+pub mod external_config;
 include!("runtime/types.rs");
 include!("runtime/constructors.rs");
 include!("runtime/updates.rs");

@@ -151,7 +151,7 @@ function setPanel(name, navigate = true) {
     currentPanel = name;
     $("overview-refresh").hidden = name !== "overview";
     $("overview-samples-toolbar").hidden = name !== "overview";
-    for (const id of ["overview-layout-open", "overview-layout-unlock"]) if ($(id)) $(id).hidden = name !== "overview";
+    for (const id of ["overview-layout-open", "overview-layout-unlock"]) if ($(id)) $(id).hidden = name !== "overview" || (id === "overview-layout-unlock" && !!window.rustProxyInlineLayout?.isEditing?.());
     document.querySelectorAll(".nav").forEach(e => e.classList.toggle("active", e.dataset.panel === name));
     document.querySelectorAll(".panel").forEach(e => e.hidden = e.id !== `panel-${name}`);
     $("page-label").textContent = t(name); $("page-title").textContent = t(`${name}Title`); $("page-description").textContent = t(`${name}Description`);
@@ -414,6 +414,10 @@ async function activate(info) {
         }
     }
     if (!authenticated || epoch !== authEpoch) return false;
+    if (window.rustProxySettings?.current?.() === "security") {
+        void window.rustProxyApiTokens?.refresh?.();
+        window.rustProxySettings?.scrollToApiTokens?.();
+    }
     void refresh(true).catch(error => {
         if (authenticated && epoch === authEpoch && error?.status !== 401) toast(error.message, true);
     });

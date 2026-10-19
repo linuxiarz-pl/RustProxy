@@ -12159,3 +12159,21 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
 .vhost-chart-head>span:first-child {
     color: var(--muted);
 }
+
+.certificate-bulk-assign {
+    margin-top: 12px;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+}
+
+.certificate-bulk-list {
+    display: grid;
+    gap: 8px;
+    max-height: 250px;
+    overflow-y: auto;
+    margin: 10px 0;
+}
+
+.certificate-bulk-list .check {
+    overflow-wrap: anywhere;
+}

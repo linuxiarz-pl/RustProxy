@@ -2,6 +2,13 @@
 
 This file records **work still requiring acceptance or planned future consideration**, rather than repeating completed release history. Implemented functionality is described in the [documentation](docs/README.md), and operator-visible changes by release are in the [changelog](CHANGELOG.md).
 
+## 0.34.1 — outstanding development acceptance
+
+- Build with the project's required Rust toolchain and run the full unit and integration test suite.
+- Verify `--config` concurrent edit rejection, file permissions, atomic writes, migration and restore, plus systemd reload on a running install.
+- Exercise RO/RW API token allowlists and IP/HTTPS enforcement, token revocation, Prometheus rotation/revocation (including legacy environment-token fallback), and unauthorized requests.
+- Verify certificate bulk assignment, Dashboard layout save/lock behavior, and all existing HTTP/TLS proxy test cases.
+
 ## 0.34.0 — outstanding release verification
 
 - Compile the exact 0.34.0 source candidate on the supported target environments and run the current Rust regression suite.

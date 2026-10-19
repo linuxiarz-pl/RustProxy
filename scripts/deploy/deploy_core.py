@@ -385,6 +385,7 @@ Environment=MALLOC_ARENA_MAX=2
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 EnvironmentFile=-/etc/rustproxy/environment
 ExecStart={args}
+ExecReload={prefix}/current/rust-proxy --data-dir {data} --admin-listen {record["admin"]} reload
 Restart=on-failure
 RestartSec=3
 KillSignal=SIGINT

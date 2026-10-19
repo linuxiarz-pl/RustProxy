@@ -8,7 +8,9 @@ mod tests {
         settings.validate().unwrap();
         settings.enabled = true;
         settings.listen = "0.0.0.0:9191".parse().unwrap();
-        assert!(settings.validate().is_err());
+        // With generated tokens validation permits remote binds; without a
+        // configured credential the exporter itself returns 401, never 200.
+        assert!(settings.validate().is_ok());
         settings.bearer_token_env = Some("RUST_PROXY_METRICS_TOKEN".into());
         settings.validate().unwrap();
         settings.bearer_token_env = None;

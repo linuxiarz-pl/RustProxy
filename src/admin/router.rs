@@ -96,6 +96,8 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/acme.js"),
             include_str!("web/settings.js"),
             include_str!("web/certificate-api.js"),
+            include_str!("web/api-tokens.js"),
+            include_str!("web/prometheus-token.js"),
             include_str!("web/file-logs.js"),
         ]
         .join("\n")
@@ -198,6 +200,9 @@ pub fn router(state: Arc<App>) -> Router {
             "/api/certificates/{certificate_id}/reload",
             post(certificate_reload_one).layer(DefaultBodyLimit::max(4096)),
         )
+        .route("/api/api-tokens", get(list_api_tokens).post(create_api_token))
+        .route("/api/api-tokens/{id}", delete(revoke_api_token))
+        .route("/api/prometheus-token", get(prometheus_token_status).post(rotate_prometheus_token).delete(revoke_prometheus_token))
         .route(
             "/api/certificate-api",
             get(certificate_api_status)
@@ -238,6 +243,7 @@ pub fn router(state: Arc<App>) -> Router {
         )
         .route("/api/cache/cold/cleanup/{id}", get(cache_cold_cleanup_job))
         .route("/api/config", get(configuration).merge(put(update)))
+        .route("/api/config/reload", post(reload_configuration))
         .route("/api/config/history", get(config_history))
         .route(
             "/api/config/history/restore",

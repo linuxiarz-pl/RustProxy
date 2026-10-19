@@ -86,8 +86,8 @@ async fn config_command(dir: PathBuf, addr: SocketAddr, action: ConfigCommand) -
             match action {
                 ConfigCommand::Get => println!("{}", serde_json::to_string_pretty(&current.config)?),
                 ConfigCommand::Reload => {
-                    let body = serde_json::json!({"expected_revision":current.revision,"config":current.config}).to_string();
-                    let updated: Envelope = serde_json::from_str(&api(&admin, &session, Method::PUT, "/api/config", Some(body)).await?)?;
+                    let body = serde_json::json!({"expected_revision":current.revision}).to_string();
+                    let updated: Envelope = serde_json::from_str(&api(&admin, &session, Method::POST, "/api/config/reload", Some(body)).await?)?;
                     println!("Reloaded configuration and certificates at revision {}.", updated.revision);
                 },
                 ConfigCommand::Apply { file } => {

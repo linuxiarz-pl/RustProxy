@@ -1,7 +1,57 @@
 impl App {
+    pub async fn set_config_file(
+        &self,
+        path: std::path::PathBuf,
+        hash: external_config::Fingerprint,
+    ) {
+        *self.config_file.lock().await = Some((path, hash));
+    }
+
+    /// Reads an operator-edited JSON file and publishes it through the same
+    /// validation, history and hot-apply path as a panel save.
+    pub async fn reload_from_file(
+        self: &Arc<Self>,
+        expected_revision: u64,
+    ) -> Result<config::Envelope, ApiError> {
+        let file = self
+            .config_file
+            .lock()
+            .await
+            .as_ref()
+            .map(|(path, _)| path.clone());
+        let Some(file) = file else {
+            let config = self.config.load().envelope.config.clone();
+            return self
+                .update_as(
+                    Update {
+                        expected_revision,
+                        config,
+                    },
+                    "reload".into(),
+                )
+                .await;
+        };
+        let (config, fingerprint) =
+            tokio::task::spawn_blocking(move || external_config::read(&file))
+                .await
+                .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+                .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")))?;
+        self.update_as_action(
+            Update {
+                expected_revision,
+                config,
+            },
+            "file-reload".into(),
+            None,
+            Some(fingerprint),
+        )
+        .await
+    }
+
     pub fn start_dns_acl_updates(self: &Arc<Self>) {
         self.tunnels.spawn(crate::acl::dynamic::poll_loop(
-            Arc::downgrade(self), self.shutdown.clone(),
+            Arc::downgrade(self),
+            self.shutdown.clone(),
         ));
     }
 
@@ -34,7 +84,7 @@ impl App {
         update: Update,
         actor: String,
     ) -> Result<config::Envelope, ApiError> {
-        self.update_as_action(update, actor, None).await
+        self.update_as_action(update, actor, None, None).await
     }
     pub async fn restore_as(
         self: &Arc<Self>,
@@ -42,7 +92,7 @@ impl App {
         actor: String,
         source_revision: u64,
     ) -> Result<config::Envelope, ApiError> {
-        self.update_as_action(update, actor, Some(source_revision))
+        self.update_as_action(update, actor, Some(source_revision), None)
             .await
     }
     async fn update_as_action(
@@ -50,6 +100,7 @@ impl App {
         update: Update,
         actor: String,
         source_revision: Option<u64>,
+        reload_hash: Option<external_config::Fingerprint>,
     ) -> Result<config::Envelope, ApiError> {
         let slot = self.update_slots.clone().try_acquire_owned().map_err(|_| {
             ApiError(
@@ -110,6 +161,39 @@ impl App {
                     "configuration changed; reload before saving".into(),
                 ));
             }
+            // Explicit --config is the source of truth. A panel save writes the
+            // JSON file before recording its revision in SQLite, while a manual
+            // reload imports the operator-edited file without overwriting it.
+            let file_updated_hash =
+                if let Some((path, last_hash)) = this.config_file.lock().await.as_ref().cloned() {
+                    let config = prepared.envelope.config.clone();
+                    let target = path.clone();
+                    let result = tokio::task::spawn_blocking(move || {
+                        if let Some(reloaded) = reload_hash {
+                            if external_config::read(&target)?.1 != reloaded {
+                                anyhow::bail!("configuration file changed during reload");
+                            }
+                            Ok(reloaded)
+                        } else {
+                            external_config::save(&target, last_hash, &config)
+                        }
+                    })
+                    .await;
+                    match result {
+                        Ok(Ok(hash)) => Some((path, last_hash, hash)),
+                        Ok(Err(error)) => {
+                            return Err(ApiError(StatusCode::CONFLICT, format!("{error:#}")))
+                        }
+                        Err(_) => {
+                            return Err(ApiError(
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                "configuration file writer failed".into(),
+                            ))
+                        }
+                    }
+                } else {
+                    None
+                };
             let persisted = match source_revision {
                 Some(source) => {
                     this.store
@@ -127,21 +211,48 @@ impl App {
                         .await
                 }
             };
-            match persisted {
-                Ok(true) => {}
-                Ok(false) => {
-                    return Err(ApiError(
+            if !matches!(&persisted, Ok(true)) {
+                // The database commit failed. Best-effort file rollback only
+                // for saves (never for an operator-authored manual reload).
+                if reload_hash.is_none() {
+                    if let Some((path, _, new_hash)) = &file_updated_hash {
+                        let path = path.clone();
+                        let rollback_path = path.clone();
+                        let old_config = this.config.load().envelope.config.clone();
+                        let new_hash = *new_hash;
+                        match tokio::task::spawn_blocking(move || {
+                            external_config::save(&rollback_path, new_hash, &old_config)
+                        })
+                        .await
+                        {
+                            Ok(Ok(restored_hash)) => {
+                                // The old document may be reformatted, so use its new fingerprint.
+                                *this.config_file.lock().await = Some((path, restored_hash));
+                            }
+                            result => tracing::error!(
+                                ?result,
+                                "configuration file rollback failed; investigate before continuing"
+                            ),
+                        }
+                    }
+                }
+                return match persisted {
+                    Ok(false) => Err(ApiError(
                         StatusCode::CONFLICT,
                         "stored revision differs; external SQLite writes are unsupported".into(),
-                    ))
-                }
-                Err(error) => {
-                    tracing::error!(%error, "configuration persistence failed");
-                    return Err(ApiError(
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        "configuration was not saved".into(),
-                    ));
-                }
+                    )),
+                    Err(error) => {
+                        tracing::error!(%error, "configuration persistence failed");
+                        Err(ApiError(
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            "configuration was not saved".into(),
+                        ))
+                    }
+                    Ok(true) => unreachable!(),
+                };
+            }
+            if let Some((path, _, new_hash)) = file_updated_hash.as_ref() {
+                *this.config_file.lock().await = Some((path.clone(), *new_hash));
             }
             // No await between successful commit and publication. Cache identity is
             // intentionally decoupled from the configuration revision, so unrelated
@@ -164,7 +275,8 @@ impl App {
             // A COLD entry is usable after restart only if its scope still has
             // the same origin/content policy. Publish the fingerprints after
             // the cache generation barriers but before the routing snapshot.
-            this.cache.replace_scope_revisions(vhost_cache_revisions(&envelope.config));
+            this.cache
+                .replace_scope_revisions(vhost_cache_revisions(&envelope.config));
             this.cache.configure(envelope.config.cache.clone());
             this.rate_limiter.reset();
             this.logs.configure(envelope.config.logging.clone());
