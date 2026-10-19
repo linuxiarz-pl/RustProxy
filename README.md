@@ -37,6 +37,7 @@ Use the maintained packages where available:
 
 - Linux DEB/RPM: https://rustproxy.linuxiarz.pl/
 - OPNsense: https://rustproxy-opn.linuxiarz.pl/
+- Docker hosts (optional agent, Linux DEB/RPM): install `rustproxy-docker-agent` independently; see [Docker discovery](docs/DOCKER_DISCOVERY.md).
 
 For Debian 13+ source installation, manual compilation, managed updates or Docker, see [Installation and updates](docs/INSTALL.md).
 

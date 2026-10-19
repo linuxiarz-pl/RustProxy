@@ -6,13 +6,14 @@ Use maintained packages whenever possible. For custom installations, use the scr
 
 | Installation | Recommended starting point |
 |---|---|
-| Linux DEB/RPM | https://rustproxy.linuxiarz.pl/ |
+| Linux DEB/RPM (RustProxy server) | https://rustproxy.linuxiarz.pl/ |
+| Docker host discovery agent (independent DEB/RPM) | `sudo apt install rustproxy-docker-agent` or `sudo dnf install rustproxy-docker-agent`; see [Docker discovery](DOCKER_DISCOVERY.md) |
 | OPNsense plugin | https://rustproxy-opn.linuxiarz.pl/ |
 | Debian 13+ source bootstrap | `install-debian13.sh` from the project repository |
 | Manual Linux/systemd install | Compile the application; use `install.sh` and `update.sh` |
 | OCI container | Included `Dockerfile`; see [Container](CONTAINER.md) |
 
-Package/plugin instructions and maintenance policies are maintained separately from the source archive.
+Package/plugin instructions and maintenance policies are maintained separately from the source archive. The optional Docker agent is packaged independently of RustProxy's main service for **Linux amd64/x86_64 only**, not FreeBSD pkg. On a Docker host, the agent can also be installed manually from `docker-agent/install.sh`; the installer and packages preserve existing tokens and TLS keys. See [Docker discovery](DOCKER_DISCOVERY.md) and [agent operations](../docker-agent/README.md).
 
 ## Debian 13+ source bootstrap
 
