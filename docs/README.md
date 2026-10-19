@@ -1,12 +1,12 @@
 # RustProxy documentation
 
-Practical guides for **RustProxy 0.34.1**. This index and the listed pages are also available in the authenticated panel at **`/docs → Reader`**. The adjacent **API** tab provides the embedded OpenAPI reference. Paths below are links to actual files in the source archive.
+Practical guides for **RustProxy 0.34.2**. This index and the listed pages are also available in the authenticated panel at **`/docs → Reader`**. The adjacent **API** tab provides the embedded OpenAPI reference. Paths below are links to actual files in the source archive.
 
 ## Getting started
 
-- [Installation and updates](INSTALL.md) — packages, build, first administrator, systemd and updates.
+- [Installation and updates](INSTALL.md) — packages, build, first administrator, optional JSON/systemd permissions and updates.
 - [Container deployment](CONTAINER.md) — image, persistent state, ports and isolation.
-- [Settings and configuration](CONFIGURATION.md) — what to configure and which changes need restart.
+- [Settings and configuration](CONFIGURATION.md) — active SQLite/file storage source and which changes need restart.
 - [Troubleshooting](TROUBLESHOOTING.md) — symptom-based checks and release validation.
 
 ## Publishing services

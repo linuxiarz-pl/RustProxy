@@ -1033,6 +1033,23 @@ button.is-saving {
     margin-top: 20px
 }
 
+.manual-config-source {
+    padding: 12px 16px;
+    margin-top: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius, 8px);
+    overflow-wrap: anywhere;
+}
+
+.manual-config-source p {
+    margin: 6px 0 0;
+}
+
+.manual-config-path {
+    font: 12px/1.6 var(--mono);
+    user-select: text;
+}
+
 .page-footer {
     display: flex;
     justify-content: space-between;

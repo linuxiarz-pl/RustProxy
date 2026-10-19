@@ -713,3 +713,31 @@ mod graceful_h2_tests {
         assert_eq!(backend.origin, "https://127.0.0.1:9000");
     }
 }
+
+#[tokio::test]
+async fn proxy_generated_error_responses_use_generic_statuses() {
+    use http_body_util::BodyExt;
+    let unsupported = error(
+        StatusCode::NOT_IMPLEMENTED,
+        "RustProxy: internal CONNECT implementation detail\n",
+    );
+    assert_eq!(unsupported.status(), StatusCode::NOT_IMPLEMENTED);
+    assert_eq!(unsupported.headers()["cache-control"], "no-store");
+    assert_eq!(
+        unsupported.into_body().collect().await.unwrap().to_bytes(),
+        "501 Not Implemented\n"
+    );
+    let not_found = error(
+        StatusCode::NOT_FOUND,
+        "RustProxy: internal routing detail\n",
+    );
+    assert_eq!(not_found.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        not_found.headers()["content-type"],
+        "text/html; charset=utf-8"
+    );
+    let bytes = not_found.into_body().collect().await.unwrap().to_bytes();
+    let page = std::str::from_utf8(&bytes).unwrap();
+    assert!(page.contains("404"));
+    assert!(!page.contains("RustProxy: internal"));
+}

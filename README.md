@@ -1,4 +1,4 @@
-# RustProxy 0.34.1
+# RustProxy 0.34.2
 
 RustProxy combines a reverse proxy, static/PHP web server, certificate management and traffic monitoring in one service with a browser administration panel. It supports several domains and backends without requiring a separate proxy configuration language.
 
@@ -15,6 +15,12 @@ RustProxy combines a reverse proxy, static/PHP web server, certificate managemen
 | Operations | Dashboard presets, traffic analytics, live/stored logs, configuration history, encrypted backups and certificate reloads |
 
 Features and default settings vary by component; configure only the capabilities you need. The [documentation index](docs/README.md) covers each workflow, including prerequisites, security boundaries, troubleshooting and API access.
+
+## 0.34.2
+
+- **Settings → Manual config** displays the active configuration storage mode, its path and the SQLite history location for file-backed mode.
+- Documented optional systemd `--config /etc/rustproxy/config.json` deployment with file/directory ACLs, write access for atomic panel saves and reload instructions.
+- Public Web Server and proxy-generated errors use standard HTTP status pages/text instead of internal `RustProxy:` descriptions. Origin error bodies and custom error pages remain configurable.
 
 ## 0.34.1
 
@@ -53,3 +59,5 @@ Typical managed Linux defaults: HTTP on `:80`, HTTPS on `:443`, local administra
 The authenticated **`/docs`** page includes the guides and a separate interactive **OpenAPI/Swagger** tab.
 
 ## Status of this source archive
+
+Version **0.34.2** is delivered as a **source package**. This archive includes regression tests for the configuration and public HTTP changes, but native compilation, full Rust tests and target-system acceptance are required before production use. See [Installation](docs/INSTALL.md) and [Roadmap](ROADMAP.md).

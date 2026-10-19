@@ -137,7 +137,12 @@ impl Limits {
     }
 }
 fn denied(status: StatusCode, challenge: Option<&HeaderValue>) -> Response {
-    let mut response = (status, "RustProxy: authentication required\n").into_response();
+    let body = format!(
+        "{} {}\n",
+        status.as_u16(),
+        status.canonical_reason().unwrap_or("Error")
+    );
+    let mut response = (status, body).into_response();
     response.headers_mut().insert(
         "cache-control",
         HeaderValue::from_static("private, no-store"),

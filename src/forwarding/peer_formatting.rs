@@ -39,10 +39,6 @@ impl PeerFormatting {
             untrusted_headers: std::sync::Mutex::new(None),
         }
     }
-    fn peer_header(&self) -> &HeaderValue {
-        &self.peer_header
-    }
-
     fn cached_untrusted(&self, authority: &HeaderValue, tls: bool) -> Option<HeaderMap> {
         self.untrusted_headers
             .lock()

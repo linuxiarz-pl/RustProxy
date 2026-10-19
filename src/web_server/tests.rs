@@ -118,6 +118,28 @@ async fn missing_files_and_disabled_directory_listing_return_normal_errors() {
     )
     .await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    assert_eq!(missing.headers()[CACHE_CONTROL], "no-store");
+    assert_eq!(missing.headers()[CONTENT_TYPE], "text/plain; charset=utf-8");
+    assert_eq!(
+        missing.into_body().collect().await.unwrap().to_bytes(),
+        "404 Not Found\n"
+    );
+
+    let missing_head = serve_request(
+        &service,
+        &request(Method::HEAD, "/missing.txt"),
+        "/missing.txt",
+    )
+    .await;
+    assert_eq!(missing_head.status(), StatusCode::NOT_FOUND);
+    assert_eq!(missing_head.headers()[CONTENT_LENGTH], "14");
+    assert!(missing_head
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .is_empty());
 
     let directory = serve_request(&service, &request(Method::GET, "/empty/"), "/empty/").await;
     assert_eq!(directory.status(), StatusCode::FORBIDDEN);
@@ -149,6 +171,40 @@ async fn missing_files_and_disabled_directory_listing_return_normal_errors() {
     .await;
     assert_eq!(method.status(), StatusCode::METHOD_NOT_ALLOWED);
     assert_eq!(method.headers()[ALLOW], "GET, HEAD");
+    assert_eq!(
+        method.into_body().collect().await.unwrap().to_bytes(),
+        "405 Method Not Allowed\n"
+    );
+}
+
+#[tokio::test]
+async fn internal_filesystem_diagnostics_never_appear_in_public_error_responses() {
+    use std::io::ErrorKind;
+    for (kind, expected_status, expected_text) in [
+        (
+            ErrorKind::NotFound,
+            StatusCode::NOT_FOUND,
+            "404 Not Found\n",
+        ),
+        (
+            ErrorKind::PermissionDenied,
+            StatusCode::FORBIDDEN,
+            "403 Forbidden\n",
+        ),
+        (
+            ErrorKind::Other,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "500 Internal Server Error\n",
+        ),
+    ] {
+        let error = std::io::Error::from(kind);
+        let response = super::response::io_response(&error);
+        assert_eq!(response.status(), expected_status);
+        assert_eq!(response.headers()[CACHE_CONTROL], "no-store");
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(body.as_ref(), expected_text.as_bytes());
+        assert!(!body.starts_with(b"RustProxy:"));
+    }
 }
 
 #[tokio::test]
@@ -2238,41 +2294,87 @@ async fn sendfile_auto_without_tcp_bridge_preserves_full_head_range_and_validato
         document_root: tmp.path().to_path_buf(),
         sendfile: SendfileMode::Auto,
         ..Default::default()
-    }.compile().unwrap();
+    }
+    .compile()
+    .unwrap();
 
     let get = serve_request(&service, &request(Method::GET, "/large.bin"), "/large.bin").await;
     assert_eq!(get.status(), StatusCode::OK);
-    assert_eq!(get.headers()[CONTENT_LENGTH].to_str().unwrap(), original.len().to_string());
+    assert_eq!(
+        get.headers()[CONTENT_LENGTH].to_str().unwrap(),
+        original.len().to_string()
+    );
     // No transport adapter here. Even if a candidate extension was produced,
     // its fallback Body must still stream the exact original representation.
     let etag = get.headers()[ETAG].clone();
-    assert_eq!(get.into_body().collect().await.unwrap().to_bytes().to_vec(), original);
+    assert_eq!(
+        get.into_body().collect().await.unwrap().to_bytes().to_vec(),
+        original
+    );
 
     let head = serve_request(&service, &request(Method::HEAD, "/large.bin"), "/large.bin").await;
     assert_eq!(head.status(), StatusCode::OK);
-    assert_eq!(head.headers()[CONTENT_LENGTH].to_str().unwrap(), original.len().to_string());
-    assert!(head.into_body().collect().await.unwrap().to_bytes().is_empty());
+    assert_eq!(
+        head.headers()[CONTENT_LENGTH].to_str().unwrap(),
+        original.len().to_string()
+    );
+    assert!(head
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .is_empty());
 
     let mut range = request(Method::GET, "/large.bin");
-    range.headers_mut().insert(RANGE, HeaderValue::from_static("bytes=100-199"));
+    range
+        .headers_mut()
+        .insert(RANGE, HeaderValue::from_static("bytes=100-199"));
     let ranged = serve_request(&service, &range, "/large.bin").await;
     assert_eq!(ranged.status(), StatusCode::PARTIAL_CONTENT);
-    assert_eq!(ranged.headers()[CONTENT_RANGE].to_str().unwrap(), format!("bytes 100-199/{}", original.len()));
-    assert_eq!(ranged.into_body().collect().await.unwrap().to_bytes().to_vec(), original[100..200]);
+    assert_eq!(
+        ranged.headers()[CONTENT_RANGE].to_str().unwrap(),
+        format!("bytes 100-199/{}", original.len())
+    );
+    assert_eq!(
+        ranged
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .to_vec(),
+        original[100..200]
+    );
 
     let mut conditional = request(Method::GET, "/large.bin");
     conditional.headers_mut().insert(IF_NONE_MATCH, etag);
     let unchanged = serve_request(&service, &conditional, "/large.bin").await;
     assert_eq!(unchanged.status(), StatusCode::NOT_MODIFIED);
-    assert!(unchanged.into_body().collect().await.unwrap().to_bytes().is_empty());
+    assert!(unchanged
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .is_empty());
 }
 
 #[test]
 fn sendfile_mode_is_backward_compatible_and_rejects_unknown_values() {
     assert_eq!(SendfileMode::default(), SendfileMode::Off);
-    assert_eq!(serde_json::from_str::<SendfileMode>("\"auto\"").unwrap(), SendfileMode::Auto);
-    assert_eq!(serde_json::from_str::<SendfileMode>("\"off\"").unwrap(), SendfileMode::Off);
+    assert_eq!(
+        serde_json::from_str::<SendfileMode>("\"auto\"").unwrap(),
+        SendfileMode::Auto
+    );
+    assert_eq!(
+        serde_json::from_str::<SendfileMode>("\"off\"").unwrap(),
+        SendfileMode::Off
+    );
     assert!(serde_json::from_str::<SendfileMode>("\"unsafe\"").is_err());
     let legacy = serde_json::json!({"id":"legacy", "name":"Legacy", "document_root":"/tmp"});
-    assert_eq!(serde_json::from_value::<Service>(legacy).unwrap().sendfile, SendfileMode::Off);
+    assert_eq!(
+        serde_json::from_value::<Service>(legacy).unwrap().sendfile,
+        SendfileMode::Off
+    );
 }
