@@ -14,7 +14,7 @@ Practical guides for **RustProxy 0.34.2**. This index and the listed pages are a
 - [Vhosts and backends](VHOSTS.md) — domains, listener bindings, balancing, health and redirects.
 - [Custom locations](CUSTOM_LOCATIONS.md) — path routing, rewrites, local responses and error fallbacks.
 - [Access and authentication](ACCESS.md) — ACL, country/DDNS, Basic Auth, Tinyauth and rate limits.
-- [Static Web Server](WEB_SERVER.md) — document roots, downloads, rules and file delivery.
+- [Static Web Server](WEB_SERVER.md) — document roots, downloads, rules, built-in error pages and file delivery.
 - [PHP-FPM](PHP_FPM.md) — PHP service profiles, security and application examples.
 - [Cache](CACHE.md) — HOT/COLD storage, privacy, TTL and invalidation.
 - [Response delivery](RESPONSE_DELIVERY.md) — compression, static transformations and response headers.
@@ -27,7 +27,7 @@ Practical guides for **RustProxy 0.34.2**. This index and the listed pages are a
 - [Docker discovery](DOCKER_DISCOVERY.md) — agent installation, networking and generated Vhosts.
 - [Other integrations](INTEGRATIONS.md) — Tinyauth, NPM migration, OPNsense and monitoring tools.
 - [Dashboard](DASHBOARD.md) — metrics panels, presets and configuration history.
-- [Monitoring](MONITORING.md) — Prometheus, traffic, backend and cache observations.
+- [Monitoring](MONITORING.md) — Prometheus, full JSON and compact `summary` API, traffic, backend and cache observations.
 - [Logs](LOGS.md) — live logs, stored logs, error logs and searches.
 - [Backups and recovery](BACKUP.md) — encrypted backups, restore and Secret Store.
 - [Migration](MIGRATION.md) — managed upgrades and Nginx Proxy Manager import.

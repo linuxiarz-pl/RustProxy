@@ -8,7 +8,8 @@ use std::collections::BTreeMap;
 
 pub const MAX_HTML_BYTES: usize = 32 * 1024;
 pub const ERROR_CODES: [u16; 11] = [400, 401, 403, 404, 408, 413, 429, 500, 502, 503, 504];
-pub const BUILTIN_ERROR_CODES: [u16; 12] = [400, 401, 403, 404, 408, 410, 413, 429, 500, 502, 503, 504];
+pub const BUILTIN_ERROR_CODES: [u16; 12] =
+    [400, 401, 403, 404, 408, 410, 413, 429, 500, 502, 503, 504];
 
 /// Built-in operational gateway pages. They are deliberately not marked as
 /// `PageServed`, so an administrator-configured vhost/global error page can
@@ -30,7 +31,7 @@ pub fn builtin_gateway_error(status: StatusCode) -> Option<&'static str> {
         _ => None,
     }
 }
-fn builtin_application_page(status: StatusCode) -> String {
+pub(crate) fn builtin_application_page(status: StatusCode) -> String {
     if status == StatusCode::OK {
         return include_str!("admin/web/status_200.html").to_owned();
     }
@@ -41,7 +42,8 @@ fn builtin_application_page(status: StatusCode) -> String {
     // as the packaged pages, rather than the former bright bare 200/4xx page.
     // Code and canonical reason originate from http::StatusCode, never a request.
     let reason = status.canonical_reason().unwrap_or("Response");
-    format!(r#"<!doctype html>
+    format!(
+        r#"<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -59,7 +61,10 @@ fn builtin_application_page(status: StatusCode) -> String {
         <p>RustProxy generated this response.</p>
     </main>
 </body>
-</html>"#, code = status.as_u16(), reason = reason)
+</html>"#,
+        code = status.as_u16(),
+        reason = reason
+    )
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
@@ -184,8 +189,15 @@ impl Page {
             .status
             .and_then(|v| StatusCode::from_u16(v).ok())
             .unwrap_or(default_status);
-        let bodyless = matches!(status, StatusCode::NO_CONTENT | StatusCode::RESET_CONTENT | StatusCode::NOT_MODIFIED);
-        let body = if bodyless { String::new() } else { self.body(status) };
+        let bodyless = matches!(
+            status,
+            StatusCode::NO_CONTENT | StatusCode::RESET_CONTENT | StatusCode::NOT_MODIFIED
+        );
+        let body = if bodyless {
+            String::new()
+        } else {
+            self.body(status)
+        };
         let length = body.len();
         let mut response = Response::new(Body::from(body));
         *response.status_mut() = status;
@@ -259,9 +271,13 @@ impl VhostPages {
         validate_errors(&self.errors)?;
         ensure!(
             self.intercept_statuses.len() <= ERROR_CODES.len()
-                && self.intercept_statuses.iter().all(|status| ERROR_CODES.contains(status))
+                && self
+                    .intercept_statuses
+                    .iter()
+                    .all(|status| ERROR_CODES.contains(status))
                 && {
-                    let distinct: std::collections::HashSet<_> = self.intercept_statuses.iter().collect();
+                    let distinct: std::collections::HashSet<_> =
+                        self.intercept_statuses.iter().collect();
                     distinct.len() == self.intercept_statuses.len()
                 },
             "intercepted application status codes must be unique supported HTTP error codes"
@@ -312,7 +328,9 @@ pub fn intercept_application_error(
         status: None,
         html: String::new(),
     };
-    let selected = vhost_pages.errors.get(&code)
+    let selected = vhost_pages
+        .errors
+        .get(&code)
         .or_else(|| global_pages.errors.get(&code))
         .unwrap_or(&default_page);
     let mut body_only = selected.clone();

@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::sync::atomic::{AtomicU64, Ordering};
 #[derive(Default)]
 pub struct Metrics {
+    pub summary_rate_sampler: RateSampler,
     pub admin_requests: AtomicU64,
     pub admin_response_headers: AtomicU64,
     pub admin_header_duration_us: AtomicU64,

@@ -140,10 +140,15 @@ pub fn router(app: Arc<App>, token: Option<Zeroizing<String>>) -> Router {
 async fn scrape(State(exporter): State<Arc<Exporter>>, request: Request) -> Response {
     let config = exporter.app.config.load_full();
     let settings = &config.envelope.config.prometheus;
+    // JSON is a sibling of the configured path, with identical transport auth.
+    let json_path = format!("{}.json", settings.path);
+    let wants_json = request.uri().path() == json_path.as_str();
+    let summary_path = format!("{}.summary.json", settings.path);
+    let wants_summary = request.uri().path() == summary_path.as_str();
     // Revocation is immediate even when changing bind/credentials needs restart.
     if !settings.enabled
         || settings.restart_differs(&exporter.app.active_prometheus)
-        || request.uri().path() != settings.path
+        || (request.uri().path() != settings.path && !wants_json && !wants_summary)
         || request.uri().query().is_some()
     {
         return StatusCode::NOT_FOUND.into_response();
@@ -201,7 +206,13 @@ async fn scrape(State(exporter): State<Arc<Exporter>>, request: Request) -> Resp
     let Ok(_permit) = exporter.slots.try_acquire() else {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
-    response(&exporter.app)
+    if wants_json {
+        json_response(&exporter.app)
+    } else if wants_summary {
+        summary_response(&exporter.app)
+    } else {
+        response(&exporter.app)
+    }
 }
 pub fn response(app: &App) -> Response {
     (

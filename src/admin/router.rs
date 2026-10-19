@@ -200,9 +200,17 @@ pub fn router(state: Arc<App>) -> Router {
             "/api/certificates/{certificate_id}/reload",
             post(certificate_reload_one).layer(DefaultBodyLimit::max(4096)),
         )
-        .route("/api/api-tokens", get(list_api_tokens).post(create_api_token))
+        .route(
+            "/api/api-tokens",
+            get(list_api_tokens).post(create_api_token),
+        )
         .route("/api/api-tokens/{id}", delete(revoke_api_token))
-        .route("/api/prometheus-token", get(prometheus_token_status).post(rotate_prometheus_token).delete(revoke_prometheus_token))
+        .route(
+            "/api/prometheus-token",
+            get(prometheus_token_status)
+                .post(rotate_prometheus_token)
+                .delete(revoke_prometheus_token),
+        )
         .route(
             "/api/certificate-api",
             get(certificate_api_status)
@@ -267,6 +275,8 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/api/events", get(events))
         .route("/metrics", get(metrics))
         .route("/api/metrics", get(metrics))
+        .route("/api/metrics/json", get(metrics_json))
+        .route("/api/metrics/summary", get(metrics_summary))
         .fallback(|| async { reject(StatusCode::NOT_FOUND, "not_found") })
         .layer(DefaultBodyLimit::max(
             crate::config::MAX_CONFIG_BYTES + 1024,

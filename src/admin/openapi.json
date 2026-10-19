@@ -6801,6 +6801,557 @@
           "database_path"
         ],
         "additionalProperties": false
+      },
+      "MonitoringMetricSample": {
+        "type": "object",
+        "description": "Single metric sample. Values are JSON numbers; non-finite Prometheus values are null. Unlabelled samples use an empty labels object.",
+        "properties": {
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "labels",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "MonitoringMetricFamilies": {
+        "type": "object",
+        "description": "All numeric samples returned by the same collectors as the Prometheus exporter, including histogram buckets, counts and sums.",
+        "properties": {
+          "types": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Metric-family name to Prometheus TYPE."
+          },
+          "samples": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/MonitoringMetricSample"
+              }
+            }
+          }
+        },
+        "required": [
+          "types",
+          "samples"
+        ],
+        "additionalProperties": false
+      },
+      "MonitoringSnapshot": {
+        "type": "object",
+        "description": "Pull-only operational snapshot with a precomputed summary and all Prometheus samples. Summary per-second rates are computed over bounded polling intervals; the first sample has null rates. OS gauges may be null until the background collector samples.",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "collected_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uptime_seconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vhosts": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "enabled": {
+                "type": "integer"
+              },
+              "disabled": {
+                "type": "integer"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "total",
+              "enabled",
+              "disabled",
+              "items"
+            ]
+          },
+          "redirect_hosts": {
+            "type": "object"
+          },
+          "not_found_hosts": {
+            "type": "object"
+          },
+          "requests": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "active": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "errors_total": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "status": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            },
+            "required": [
+              "total",
+              "active",
+              "errors_total",
+              "status"
+            ]
+          },
+          "system": {
+            "type": "object"
+          },
+          "cache": {
+            "type": "object"
+          },
+          "backends": {
+            "type": "object"
+          },
+          "web_server": {
+            "type": "object"
+          },
+          "streams": {
+            "type": "object"
+          },
+          "docker": {
+            "type": "object"
+          },
+          "traffic": {
+            "type": "object"
+          },
+          "transform": {
+            "type": "object"
+          },
+          "logging": {
+            "type": "object"
+          },
+          "capacity": {
+            "type": "object"
+          },
+          "prometheus": {
+            "$ref": "#/components/schemas/MonitoringMetricFamilies"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/MonitoringSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "version",
+          "collected_at_ms",
+          "uptime_seconds",
+          "revision",
+          "vhosts",
+          "requests",
+          "system",
+          "cache",
+          "backends",
+          "web_server",
+          "streams",
+          "docker",
+          "traffic",
+          "transform",
+          "logging",
+          "capacity",
+          "prometheus"
+        ]
+      },
+      "MonitoringSummary": {
+        "type": "object",
+        "description": "Compact read-only pull snapshot with computed counts, health states, bytes, percentages and rates. No Prometheus samples, paths, client addresses or secrets. Counters reset on process restart.",
+        "properties": {
+          "collected_at_ms": {
+            "type": "integer"
+          },
+          "uptime_seconds": {
+            "type": "integer"
+          },
+          "vhosts": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "enabled": {
+                "type": "integer"
+              },
+              "disabled": {
+                "type": "integer"
+              },
+              "serving_estimate": {
+                "type": "integer",
+                "description": "Enabled primary Web Server or ready backend pool; not an HTTP end-to-end health check."
+              },
+              "backend_ready": {
+                "type": "integer"
+              },
+              "backend_not_ready": {
+                "type": "integer"
+              },
+              "docker_enabled": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total",
+              "enabled",
+              "disabled",
+              "serving_estimate",
+              "backend_ready",
+              "backend_not_ready",
+              "docker_enabled"
+            ],
+            "additionalProperties": false
+          },
+          "backends": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "description": "All currently compiled backend pool members, including Docker-generated pools."
+              },
+              "configured_static": {
+                "type": "integer"
+              },
+              "up": {
+                "type": "integer"
+              },
+              "down": {
+                "type": "integer"
+              },
+              "checking": {
+                "type": "integer"
+              },
+              "draining": {
+                "type": "integer"
+              },
+              "disabled": {
+                "type": "integer"
+              },
+              "unknown": {
+                "type": "integer"
+              },
+              "pools_total": {
+                "type": "integer"
+              },
+              "pools_ready": {
+                "type": "integer"
+              },
+              "active_exchanges": {
+                "type": "integer"
+              },
+              "traffic_bytes_per_second": {
+                "type": "number",
+                "nullable": true,
+                "description": "Sum of backend moving rates; excludes static/Web Server and local responses."
+              }
+            },
+            "required": [
+              "total",
+              "configured_static",
+              "up",
+              "down",
+              "checking",
+              "draining",
+              "disabled",
+              "unknown",
+              "pools_total",
+              "pools_ready",
+              "active_exchanges",
+              "traffic_bytes_per_second"
+            ],
+            "additionalProperties": false
+          },
+          "traffic": {
+            "type": "object",
+            "properties": {
+              "requests_total": {
+                "type": "integer"
+              },
+              "requests_completed_total": {
+                "type": "integer"
+              },
+              "requests_active": {
+                "type": "integer"
+              },
+              "requests_per_second": {
+                "type": "number",
+                "nullable": true,
+                "description": "Rate between server-side polling snapshots; null until at least 1 second has elapsed or after a gap/reset."
+              },
+              "requests_per_second_average": {
+                "type": "number",
+                "nullable": true
+              },
+              "errors_total": {
+                "type": "integer"
+              },
+              "errors_per_second": {
+                "type": "number",
+                "nullable": true
+              },
+              "error_percent": {
+                "type": "number",
+                "nullable": true,
+                "description": "errors_total / completed_total * 100; lifetime ratio."
+              },
+              "status_2xx_total": {
+                "type": "integer"
+              },
+              "status_4xx_total": {
+                "type": "integer"
+              },
+              "status_5xx_total": {
+                "type": "integer"
+              },
+              "bytes_in_total": {
+                "type": "integer"
+              },
+              "bytes_out_total": {
+                "type": "integer"
+              },
+              "bytes_total": {
+                "type": "integer"
+              },
+              "megabytes_total": {
+                "type": "number",
+                "description": "Decimal MB = (bytes_in + bytes_out)/1,000,000."
+              },
+              "bytes_in_per_second": {
+                "type": "number",
+                "nullable": true
+              },
+              "bytes_out_per_second": {
+                "type": "number",
+                "nullable": true
+              },
+              "bytes_per_second": {
+                "type": "number",
+                "nullable": true
+              },
+              "sample_interval_seconds": {
+                "type": "number",
+                "nullable": true
+              },
+              "network_rx_bytes_per_second": {
+                "type": "number",
+                "nullable": true,
+                "description": "Host network rate, not RustProxy-only."
+              },
+              "network_tx_bytes_per_second": {
+                "type": "number",
+                "nullable": true,
+                "description": "Host network rate, not RustProxy-only."
+              }
+            },
+            "required": [
+              "requests_total",
+              "requests_completed_total",
+              "requests_active",
+              "requests_per_second",
+              "requests_per_second_average",
+              "errors_total",
+              "errors_per_second",
+              "error_percent",
+              "status_2xx_total",
+              "status_4xx_total",
+              "status_5xx_total",
+              "bytes_in_total",
+              "bytes_out_total",
+              "bytes_total",
+              "megabytes_total",
+              "bytes_in_per_second",
+              "bytes_out_per_second",
+              "bytes_per_second",
+              "sample_interval_seconds",
+              "network_rx_bytes_per_second",
+              "network_tx_bytes_per_second"
+            ],
+            "additionalProperties": false
+          },
+          "system": {
+            "type": "object",
+            "properties": {
+              "cpu_percent": {
+                "type": "number",
+                "nullable": true
+              },
+              "process_cpu_percent": {
+                "type": "number",
+                "nullable": true
+              },
+              "memory_percent": {
+                "type": "number",
+                "nullable": true
+              },
+              "memory_used_bytes": {
+                "type": "integer",
+                "nullable": true
+              },
+              "memory_total_bytes": {
+                "type": "integer",
+                "nullable": true
+              },
+              "process_rss_bytes": {
+                "type": "integer",
+                "nullable": true
+              },
+              "sampled_at_ms": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "cpu_percent",
+              "process_cpu_percent",
+              "memory_percent",
+              "memory_used_bytes",
+              "memory_total_bytes",
+              "process_rss_bytes",
+              "sampled_at_ms"
+            ],
+            "additionalProperties": false
+          },
+          "cache": {
+            "type": "object",
+            "properties": {
+              "hits_total": {
+                "type": "integer"
+              },
+              "misses_total": {
+                "type": "integer"
+              },
+              "hit_percent": {
+                "type": "number",
+                "nullable": true
+              },
+              "hot_entries": {
+                "type": "integer"
+              },
+              "cold_entries": {
+                "type": "integer"
+              },
+              "hot_bytes": {
+                "type": "integer"
+              },
+              "cold_bytes": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "hits_total",
+              "misses_total",
+              "hit_percent",
+              "hot_entries",
+              "cold_entries",
+              "hot_bytes",
+              "cold_bytes"
+            ],
+            "additionalProperties": false
+          },
+          "web_server": {
+            "type": "object",
+            "properties": {
+              "services_total": {
+                "type": "integer"
+              },
+              "requests_total": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "services_total",
+              "requests_total"
+            ],
+            "additionalProperties": false
+          },
+          "streams": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "enabled": {
+                "type": "integer"
+              },
+              "active_sessions": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "total",
+              "enabled",
+              "active_sessions"
+            ],
+            "additionalProperties": false
+          },
+          "capacity": {
+            "type": "object",
+            "properties": {
+              "requests_limit": {
+                "type": "integer"
+              },
+              "requests_used": {
+                "type": "integer"
+              },
+              "requests_used_percent": {
+                "type": "number",
+                "nullable": true
+              }
+            },
+            "required": [
+              "requests_limit",
+              "requests_used",
+              "requests_used_percent"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "collected_at_ms",
+          "uptime_seconds",
+          "vhosts",
+          "backends",
+          "traffic",
+          "system",
+          "cache",
+          "web_server",
+          "streams",
+          "capacity"
+        ],
+        "additionalProperties": false
       }
     }
   },
@@ -9482,6 +10033,76 @@
           }
         },
         "description": "Requires the admin session on THIS listener. The optional dedicated exporter uses independent CIDR/bearer policy; it is disabled by default.",
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "GeneralApiBearer": []
+          }
+        ]
+      }
+    },
+    "/api/metrics/json": {
+      "get": {
+        "summary": "Read-only JSON metrics snapshot for dashboards and integrations",
+        "tags": [
+          "Monitoring"
+        ],
+        "operationId": "get_metrics_json",
+        "responses": {
+          "200": {
+            "description": "Bounded operational JSON snapshot, not a streaming feed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringSnapshot"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host, origin or CSRF validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Bounded worker/session/rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Control-plane storage/worker unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Single GET JSON snapshot with summary (aggregated counts, percentages and bounded rates), Overview counters/gauges and every sample from the Prometheus exporter (under prometheus.types/samples). Same admin session or CIDR-scoped general RO/RW API token as /api/metrics. No SSE, request paths, IPs or raw User-Agent values. Prometheus exporter sibling: {configured metrics path}.json; the same exporter credentials/CIDRs apply.",
         "security": [
           {
             "AdminSession": []
@@ -12840,6 +13461,76 @@
             "description": "Internal failure"
           }
         }
+      }
+    },
+    "/api/metrics/summary": {
+      "get": {
+        "summary": "Compact computed live metrics summary for external dashboards",
+        "tags": [
+          "Monitoring"
+        ],
+        "operationId": "get_metrics_summary",
+        "responses": {
+          "200": {
+            "description": "Small JSON-only computed metrics summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonitoringSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host, origin or CSRF validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Bounded worker/session/rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Control-plane storage/worker unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Read-only compact JSON summary of vhosts, backend pools, total HTTP traffic, rolling per-second request and byte rates, CPU, RAM, cache, Web Server and streams. A first read or gap/reset produces null rolling rates; repeat GET at 2-5 second intervals. No SSE, no detailed Prometheus samples. Auth: admin session or CIDR-scoped General API Bearer (ro/rw). The separate enabled exporter offers {configured metrics path}.summary.json, protected by its own bearer/CIDR policy.",
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "GeneralApiBearer": []
+          }
+        ]
       }
     }
   },

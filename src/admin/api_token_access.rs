@@ -20,6 +20,8 @@ fn general_api_token_allowed(method: &Method, path: &str, permission: &str) -> b
                 | "/api/file-logs"
                 | "/api/file-logs/query"
                 | "/api/metrics"
+                | "/api/metrics/json"
+                | "/api/metrics/summary"
                 | "/api/cache/bans"
         );
     let write = permission == "rw"
