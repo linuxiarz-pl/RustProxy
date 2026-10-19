@@ -1037,7 +1037,7 @@ button.is-saving {
     padding: 12px 16px;
     margin-top: 14px;
     border: 1px solid var(--line);
-    border-radius: var(--radius, 8px);
+    border-radius: var(--rp-radius-surface, 8px);
     overflow-wrap: anywhere;
 }
 
