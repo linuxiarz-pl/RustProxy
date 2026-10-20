@@ -291,11 +291,14 @@ fn finish_headers(
             HeaderValue::from_static("private, no-store"),
         );
     }
-    if frontend.is_some_and(|frontend| !frontend.http3_enabled) {
-        response.headers_mut().remove("alt-svc");
-    } else {
-        crate::http3::advertise(response.headers_mut(), local, tls, active);
-    }
+    crate::http3::advertise(
+        response.headers_mut(),
+        local,
+        tls,
+        active,
+        &snapshot.listeners,
+        !frontend.is_some_and(|frontend| !frontend.http3_enabled),
+    );
 }
 fn apply_timing_headers(
     response: &mut Response,

@@ -1881,7 +1881,7 @@ dependencies = [
 
 [[package]]
 name = "rust-proxy"
-version = "0.34.2"
+version = "0.34.3"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -1917,6 +1917,7 @@ dependencies = [
  "serde_json",
  "sha1",
  "sha2",
+ "socket2",
  "sqlx",
  "subtle",
  "sysinfo",

@@ -2028,10 +2028,11 @@
                                     <form class="edit-form embedded-settings-form" id="http3-form">
                                         <div class="card-heading">
                                             <h3 data-i18n="http3Settings">HTTP/3 / QUIC</h3><span class="pill"
-                                                data-i18n="restartLabel">RESTART</span>
+                                                data-i18n="http3ApplyPolicy">LIVE / RESTART</span>
                                         </div>
                                         <p class="fine" data-i18n="http3SettingsHelp">HTTP/3 enablement is controlled in
-                                            Listeners. Tune advertisement, connection and stream limits here.</p>
+                                            Listeners. Tune live advertisement/stream limits and startup UDP socket
+                                            buffers here.</p>
                                         <p class="pending-note" hidden="" id="http3-listeners-dirty"
                                             data-i18n="http3ListenersDirty">Save pending listener changes before editing
                                             HTTP/3 settings.</p>
@@ -3053,7 +3054,8 @@
                             role="tabpanel">
                             <article class="card edit-form">
                                 <div class="card-heading">
-                                    <div><span class="small-label" data-i18n="configStorageLabel">CONFIGURATION SOURCE</span>
+                                    <div><span class="small-label" data-i18n="configStorageLabel">CONFIGURATION
+                                            SOURCE</span>
                                         <h2 data-i18n="manualConfig">Manual config</h2>
                                     </div>
                                     <div class="manual-config-tools"><button class="quiet" data-i18n="configHistory"
@@ -3062,7 +3064,8 @@
                                             JSON</button></div>
                                 </div>
                                 <div class="manual-config-source" role="status" aria-live="polite">
-                                    <strong id="config-storage-mode" data-i18n="configStorageLoading">Checking storage...</strong>
+                                    <strong id="config-storage-mode" data-i18n="configStorageLoading">Checking
+                                        storage...</strong>
                                     <p id="config-storage-location" class="manual-config-path"></p>
                                     <p id="config-storage-description" class="fine"></p>
                                     <p id="config-storage-history" class="fine"></p>

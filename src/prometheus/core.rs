@@ -172,10 +172,10 @@ fn render_core(app: &App, snapshot: &crate::config::Snapshot, out: &mut String, 
     f.add(
         "rust_proxy_restart_required",
         "gauge",
-        "Listener/exporter intent differs from startup state.",
+        "Listener/exporter changes requiring a restart.",
         "",
         u8::from(
-            snapshot.listeners != app.active_listeners
+            crate::http3::listeners_require_restart(&app.active_listeners, &snapshot.listeners)
                 || settings.restart_differs(&app.active_prometheus),
         ),
     );
@@ -428,7 +428,6 @@ fn render_vhosts(snapshot: &crate::config::Snapshot, f: &mut Families) {
                     counter.load(Ordering::Relaxed),
                 );
             }
-
         }
     }
 }

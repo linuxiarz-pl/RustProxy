@@ -1,6 +1,6 @@
 [package]
 name = "rust-proxy"
-version = "0.34.2"
+version = "0.34.3"
 edition = "2021"
 rust-version = "1.99"
 description = "RustProxy - independent reverse proxy with local administration"
@@ -56,6 +56,7 @@ zstd = "0.14"
 
 h3 = { package = "hpx-h3", version = "=2.5.20", features = ["quinn"] }
 quinn = { version = "0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+socket2 = "0.6.5"
 
 metrics-process = { version = "=2.4.3", default-features = false, features = ["dummy"] }
 sysinfo = { version = "0.39", default-features = false, features = ["network", "system"] }

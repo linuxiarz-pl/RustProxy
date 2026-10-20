@@ -55,6 +55,17 @@
     "display_type": "value"
   },
   {
+    "id": "cache_outcomes",
+    "label_key": "cacheMixTitle",
+    "description_key": "cacheMixHelp",
+    "element_selector": "[data-dashboard-widget=\"cache_outcomes\"]",
+    "data_source": "status_metrics",
+    "no_data": "neutral_dash",
+    "category": "overview",
+    "default_hidden": true,
+    "display_type": "value_chart"
+  },
+  {
     "id": "memory",
     "label_key": "processMemory",
     "description_key": null,

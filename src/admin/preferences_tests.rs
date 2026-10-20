@@ -31,6 +31,7 @@ fn overview_factory_preset_matches_registry_and_operator_visibility() {
         "extra_process_cpu",
         "stream_traffic",
         "wide_cache_activity",
+        "cache_outcomes",
         "www_status",
         "www_requests",
         "www_top_services",
@@ -189,6 +190,9 @@ fn saved_dashboard_order_and_visibility_survive_new_factory_preset() {
     assert!(prefs
         .dashboard_hidden_widgets
         .contains(&"www_status".to_owned()));
+    assert!(prefs
+        .dashboard_hidden_widgets
+        .contains(&"cache_outcomes".to_owned()));
     assert!(validate_admin_preferences(&prefs).is_ok());
 }
 
@@ -199,6 +203,7 @@ fn explicit_visible_stream_opt_in_is_not_reset_when_normalizing_saved_order() {
     prefs.dashboard_hidden_widgets.clear();
     reconcile_dashboard_widgets(&mut prefs);
     assert!(prefs.dashboard_hidden_widgets.is_empty());
+    assert!(prefs.dashboard_widgets.contains(&"cache_outcomes".into()));
     assert_eq!(prefs.dashboard_widgets, default_admin_dashboard_widgets());
     assert!(validate_admin_preferences(&prefs).is_ok());
 }

@@ -54,7 +54,7 @@ fn live_status_payload(state: &App) -> Value {
         "listeners": {
             "active_endpoints": state.active_listeners,
             "desired_endpoints": snapshot.listeners,
-            "restart_required": snapshot.listeners != state.active_listeners
+            "restart_required": crate::http3::listeners_require_restart(&state.active_listeners, &snapshot.listeners)
         },
         "metrics": state.metrics.view(),
         "web_server_metrics": web_server_metrics_payload(&snapshot),

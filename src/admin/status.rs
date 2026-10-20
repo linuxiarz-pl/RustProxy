@@ -10,7 +10,7 @@ fn status_payload(state: &App) -> Value {
         "active_endpoints":state.active_listeners,
         "desired_endpoints":snapshot.listeners,
         "named_endpoints":snapshot.envelope.config.listeners.endpoints,
-        "restart_required":snapshot.listeners != state.active_listeners
+        "restart_required":crate::http3::listeners_require_restart(&state.active_listeners, &snapshot.listeners)
     });
     let mut features = serde_json::Map::new();
     for name in [

@@ -7,6 +7,10 @@ pub struct Settings {
     pub max_concurrent_unistream: u32,
     /// QUIC idle timeout in seconds; zero disables the transport idle timeout.
     pub max_idle_timeout: u64,
+    /// Desired effective UDP socket receive buffer (bytes). 0 = OS default.
+    pub udp_receive_buffer_bytes: u32,
+    /// Desired effective UDP socket send buffer (bytes). 0 = OS default.
+    pub udp_send_buffer_bytes: u32,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -16,6 +20,8 @@ impl Default for Settings {
             max_concurrent_bidistream: 100,
             max_concurrent_unistream: 100,
             max_idle_timeout: 10,
+            udp_receive_buffer_bytes: 4 * 1024 * 1024,
+            udp_send_buffer_bytes: 4 * 1024 * 1024,
         }
     }
 }
@@ -38,6 +44,15 @@ impl Settings {
             self.max_idle_timeout <= 86400,
             "HTTP/3 idle timeout must be 0..86400 seconds"
         );
+        for (name, value) in [
+            ("receive", self.udp_receive_buffer_bytes),
+            ("send", self.udp_send_buffer_bytes),
+        ] {
+            ensure!(
+                value == 0 || (64 * 1024..=16 * 1024 * 1024).contains(&value),
+                "HTTP/3 UDP {name} buffer must be 0 or 65536..16777216 bytes"
+            );
+        }
         Ok(())
     }
     pub fn transport(&self) -> Result<quinn::TransportConfig> {
