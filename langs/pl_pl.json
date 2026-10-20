@@ -2771,7 +2771,7 @@
     "h3_udp_receive_buffer_mib": "Bufor odbiorczy UDP (MiB; 0 = domyślny systemowy)",
     "h3_udp_send_buffer_mib": "Bufor nadawczy UDP (MiB; 0 = domyślny systemowy)",
     "http3ApplyPolicy": "NA ŻYWO / RESTART",
-    "cacheMixTitle": "Wyniki cache (łącznie)",
+    "cacheMixTitle": "Wyniki cache",
     "cacheMixHelp": "Udział HIT/MISS/BYPASS i INNE we wszystkich żądaniach HTTP od startu usługi. INNE oznacza brak decyzji cache. Każda kategoria pokazuje liczbę i procent.",
     "cacheMixOther": "INNE",
     "cacheMixSample": "Od startu usługi · {count} żądań HTTP",

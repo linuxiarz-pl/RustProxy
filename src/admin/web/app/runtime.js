@@ -352,9 +352,15 @@ function renderCacheMix(mix, totalRequests) {
         $(`cache-mix-${name}-percent`).textContent = mix ? `${fmt(pct, 1)}%` : "-";
     });
     $("cache-mix-headline").textContent = mix ? `${fmt(mix.percentages[0], 1)}% HIT` : "-";
-    $("cache-mix-caption").textContent = mix
-        ? t("cacheMixSample").replace("{count}", fmt(mix.requests))
-        : unavailable;
+    const caption = $("cache-mix-caption");
+    const validTotal = Number.isSafeInteger(totalRequests) && totalRequests >= 0;
+    const total = validTotal ? fmt(totalRequests) : "-";
+    const totalLabel = validTotal
+        ? t("cacheMixSample").replace("{count}", total)
+        : t("cacheMixInvalid");
+    caption.textContent = total;
+    caption.setAttribute("title", totalLabel);
+    caption.setAttribute("aria-label", totalLabel);
     $("cache-mix-bar").setAttribute("aria-label", mix
         ? t("cacheMixAria").replace("{hit}", fmt(mix.counts[0]))
             .replace("{miss}", fmt(mix.counts[1]))

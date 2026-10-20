@@ -12195,6 +12195,39 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
     overflow-wrap: anywhere;
 }
 
+#panel-overview .stat-cache-outcomes .cache-mix-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+}
+
+#panel-overview .stat-cache-outcomes .cache-mix-header>span {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+#panel-overview .stat-cache-outcomes .cache-mix-caption {
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: var(--muted);
+    font: 500 10px/1.35 var(--mono);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+html[data-dashboard-density=ultra] #panel-overview .stat-cache-outcomes .cache-mix-header>span {
+    font-size: 9px;
+}
+
+html[data-dashboard-density=ultra] #panel-overview .stat-cache-outcomes .cache-mix-caption {
+    font-size: 9px;
+}
+
 #panel-overview .stat-cache-outcomes .cache-mix-bar {
     display: flex;
     width: 100%;
@@ -12280,10 +12313,4 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
 #panel-overview .cache-mix-legend .cache-mix-percent {
     color: var(--muted);
     font: 400 10px var(--mono);
-}
-
-#panel-overview .stat-cache-outcomes .cache-mix-caption {
-    display: block;
-    margin-top: 8px;
-    color: var(--muted);
 }
