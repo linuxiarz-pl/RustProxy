@@ -67,7 +67,11 @@ pub fn effective_config(
         // last successful inventory.
         let inventory = agent
             .enabled
-            .then(|| observed.get(&agent.id).and_then(|item| item.inventory.as_ref()))
+            .then(|| {
+                observed
+                    .get(&agent.id)
+                    .and_then(|item| item.inventory.as_ref())
+            })
             .flatten();
         for assignment in agent
             .assignments
@@ -81,9 +85,7 @@ pub fn effective_config(
                         .services
                         .iter()
                         .find(|service| service.key == assignment.service_key)
-                        .and_then(|service| {
-                            route_target(agent, assignment, inventory, service)
-                        })
+                        .and_then(|service| route_target(agent, assignment, inventory, service))
                 })
                 .map(|(ip, port)| -> Result<_> {
                     usable_target_ip(ip)?;
@@ -111,6 +113,15 @@ pub fn effective_config(
                     })]
                 })
                 .unwrap_or_default();
+            // A per-publication selection overrides the agent default; an empty
+            // selection inherits it, preserving legacy configuration behavior.
+            let override_profiles =
+                assignment.acl_profile_id.is_some() || !assignment.acl_profile_ids.is_empty();
+            let (acl_profile_id, acl_profile_ids) = if override_profiles {
+                (&assignment.acl_profile_id, &assignment.acl_profile_ids)
+            } else {
+                (&agent.acl_profile_id, &agent.acl_profile_ids)
+            };
             let value = serde_json::json!({
                 "id": generated_id(&agent.id, &assignment.service_key),
                 "frontend": {"hosts": hosts, "listener_ids": agent.listener_ids},
@@ -123,7 +134,9 @@ pub fn effective_config(
                 "compression": {"enabled": assignment.compression_enabled},
                 "cache": {"enabled": assignment.cache_enabled},
                 "transform": {"enabled": assignment.transform_enabled},
-                "acl_profile_id": assignment.acl_profile_id.clone().or_else(|| agent.acl_profile_id.clone()),
+                "acl_profile_id": acl_profile_id,
+                "acl_profile_ids": acl_profile_ids,
+                "allow_certificate_mismatch": assignment.allow_certificate_mismatch,
                 "acl": assignment.acl.clone(),
                 "proxy_timeouts": assignment.proxy_timeouts.clone(),
                 "load_balancing": {

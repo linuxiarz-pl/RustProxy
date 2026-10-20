@@ -59,13 +59,17 @@ impl Acl {
             ensure!(rule.network.len() <= 254, "ACL network is too long");
             let target = if let Ok(network) = parse_network(&rule.network) {
                 if let IpNet::V6(net) = network {
-                    ensure!(net.addr().to_ipv4_mapped().is_none(),
-                        "use IPv4 CIDR instead of IPv4-mapped IPv6 in ACL rules");
+                    ensure!(
+                        net.addr().to_ipv4_mapped().is_none(),
+                        "use IPv4 CIDR instead of IPv4-mapped IPv6 in ACL rules"
+                    );
                 }
                 RuleMatch::Ip(network)
             } else {
-                ensure!(rule.action == Action::Allow,
-                    "dynamic DNS ACL rules only support allow; use a static IP/CIDR for deny");
+                ensure!(
+                    rule.action == Action::Allow,
+                    "dynamic DNS ACL rules only support allow; use a static IP/CIDR for deny"
+                );
                 RuleMatch::Dns(dynamic::hostname(&rule.network)?)
             };
             rules.push((target, rule.action));
@@ -76,6 +80,84 @@ impl Acl {
         })
     }
 }
+/// One reusable profile. Only the set of profiles attached to the same Vhost
+/// is combined; local Vhost ACLs, locations and global host rules remain
+/// independent restrictions.
+#[derive(Debug, Clone)]
+pub struct ProfileAccess {
+    pub acl: Option<CompiledAcl>,
+    pub countries: crate::rate_limit::CountryAccess,
+}
+
+/// Keep the single-profile rules unchanged. With multiple profiles, explicit
+/// IP or country denies prevail across all profiles, explicit allows are a
+/// union, and unmatched defaults allow only when every profile allows by
+/// default. This avoids interpreting an unmatched default-deny as a veto of
+/// another profile's explicit exception.
+pub fn allows_profiles_with_country(
+    profiles: &[ProfileAccess],
+    peer: IpAddr,
+    country: Option<&str>,
+) -> bool {
+    if profiles.len() <= 1 {
+        return profiles.first().is_none_or(|profile| {
+            allows_with_country(profile.acl.as_ref(), &profile.countries, peer, country)
+        });
+    }
+    let mut explicit_allow = false;
+    let mut defaults_allow = true;
+    for profile in profiles {
+        let ip_action = profile
+            .acl
+            .as_ref()
+            .and_then(|acl| acl.explicit_action(peer));
+        let country_listed = country.is_some_and(|code| {
+            profile
+                .countries
+                .countries
+                .iter()
+                .any(|value| value.eq_ignore_ascii_case(code))
+        });
+        if ip_action == Some(Action::Deny)
+            || (profile.countries.mode == crate::rate_limit::CountryMode::Block && country_listed)
+        {
+            return false;
+        }
+        explicit_allow |= ip_action == Some(Action::Allow)
+            || (profile.countries.mode == crate::rate_limit::CountryMode::Allow && country_listed);
+        defaults_allow &= profile.countries.mode != crate::rate_limit::CountryMode::Allow
+            && profile
+                .acl
+                .as_ref()
+                .is_none_or(|acl| acl.default == Action::Allow);
+    }
+    explicit_allow || defaults_allow
+}
+
+/// The legacy singular reference remains supported. Modern clients write the
+/// array only; if both exist we require both policies to avoid silent bypass.
+pub fn profile_ids<'a>(
+    legacy: Option<&'a str>,
+    ids: &'a [String],
+) -> impl Iterator<Item = &'a str> {
+    legacy.into_iter().chain(ids.iter().map(String::as_str))
+}
+
+pub fn validate_profile_ids(legacy: Option<&str>, ids: &[String]) -> Result<()> {
+    ensure!(
+        ids.len() + (if legacy.is_some() { 1 } else { 0 }) <= 8,
+        "at most 8 ACL profiles may be assigned"
+    );
+    let mut seen = std::collections::HashSet::new();
+    for id in profile_ids(legacy, ids) {
+        ensure!(
+            crate::config::valid_id(id) && seen.insert(id),
+            "invalid or duplicate ACL profile id"
+        );
+    }
+    Ok(())
+}
+
 impl CompiledAcl {
     fn explicit_action(&self, peer: IpAddr) -> Option<Action> {
         let peer = match peer {
@@ -139,9 +221,7 @@ pub fn allows_with_country(
                 && (ip_action == Some(Action::Allow)
                     || acl.is_none_or(|value| value.default == Action::Allow))
         }
-        crate::rate_limit::CountryMode::Allow => {
-            ip_action == Some(Action::Allow) || country_listed
-        }
+        crate::rate_limit::CountryMode::Allow => ip_action == Some(Action::Allow) || country_listed,
     }
 }
 /// Validate the already-decoded routing representation used internally after
@@ -186,7 +266,8 @@ pub fn routing_path_view(raw: &str) -> Result<std::borrow::Cow<'_, str>> {
         );
     }
     ensure!(
-        !raw.split('/').any(|segment| segment == "." || segment == ".."),
+        !raw.split('/')
+            .any(|segment| segment == "." || segment == ".."),
         "ambiguous path segments"
     );
     Ok(std::borrow::Cow::Borrowed(raw))

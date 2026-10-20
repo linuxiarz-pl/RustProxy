@@ -431,4 +431,46 @@ mod tests {
         );
         assert!(certificate_covered_hosts(dir.path(), "../legacy.pem").is_err());
     }
+    #[test]
+    fn mismatched_named_certificate_requires_explicit_per_vhost_consent() {
+        let dir = tempfile::tempdir().unwrap();
+        initialize_default(dir.path()).unwrap();
+        generate(dir.path(), "named", vec!["right.example.test".into()]).unwrap();
+        let settings = Settings {
+            certificates: vec![Certificate {
+                id: "named".into(),
+                issuer: None,
+                covered_hosts: vec!["right.example.test".into()],
+                hosts: vec![],
+                cert_file: "named.pem".into(),
+                key_file: "named.key".into(),
+            }],
+            ..Default::default()
+        };
+        let mut config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        let vhost = &mut config.vhosts[0];
+        vhost.certificate_id = Some("named".into());
+        vhost.frontend.hosts = vec!["other.example.test".into()];
+        let blocked = for_vhosts(&settings, &config.vhosts).unwrap();
+        assert!(compile(&blocked, Some(dir.path())).is_err());
+        assert!(blocked.forced_mismatches.is_empty());
+        vhost.allow_certificate_mismatch = true;
+        let forced = for_vhosts(&settings, &config.vhosts).unwrap();
+        assert!(forced.forced_mismatches.contains(&("named".into(), "other.example.test".into())));
+        assert!(compile(&forced, Some(dir.path())).is_ok());
+        let saved = serde_json::to_value(&forced).unwrap();
+        assert!(saved.get("forced_mismatches").is_none());
+        let restored: Settings = serde_json::from_value(saved).unwrap();
+        assert!(restored.forced_mismatches.is_empty());
+        assert!(compile(&restored, Some(dir.path())).is_err());
+
+        let mut other = config.vhosts[0].clone();
+        other.id = "another".into();
+        other.frontend.hosts = vec!["third.example.test".into()];
+        other.allow_certificate_mismatch = false;
+        config.vhosts.push(other);
+        let partial = for_vhosts(&settings, &config.vhosts).unwrap();
+        assert!(compile(&partial, Some(dir.path())).is_err());
+    }
+
 }

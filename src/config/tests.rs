@@ -1054,4 +1054,42 @@ fn stack_host_lookup_preserves_long_internal_host_fallback() {
     assert_eq!(patterns[1], format!("*.{}.sub.example.test", "x".repeat(260)));
     assert_eq!(patterns[2], "*.sub.example.test");
 }
+#[test]
+fn multiple_profile_bindings_compile_and_do_not_weaken_inline_acl() {
+    let mut c = demo_config("127.0.0.1:9000".parse().unwrap());
+    c.acl_profiles = serde_json::from_value(serde_json::json!([
+        {"id":"office","name":"Office","acl":{"default":"deny","rules":[{"network":"10.0.0.0/8","action":"allow"}]}},
+        {"id":"home","name":"Home","acl":{"default":"deny","rules":[{"network":"192.0.2.0/24","action":"allow"}]}}
+    ])).unwrap();
+    c.vhosts[0].acl_profile_ids = vec!["office".into(), "home".into()];
+    c.vhosts[0].acl = Some(crate::acl::Acl {
+        default: crate::acl::Action::Deny,
+        rules: vec![crate::acl::Rule { network: "10.0.0.0/8".into(), action: crate::acl::Action::Allow }],
+    });
+    let snapshot = compile(c.clone(), 1, &policy()).unwrap();
+    let frontend = snapshot.frontend("localhost", "127.0.0.1:8080".parse().unwrap(), false).unwrap();
+    assert_eq!(frontend.profile_policies.len(), 2);
+    assert!(crate::acl::allows_profiles_with_country(&frontend.profile_policies, "192.0.2.5".parse().unwrap(), None));
+    assert!(!frontend.acl.as_ref().unwrap().allows("192.0.2.5".parse().unwrap()));
+
+    c.vhosts[0].acl_profile_ids = vec!["office".into(), "unknown".into()];
+    assert!(compile(c.clone(), 2, &policy()).is_err());
+    c.vhosts[0].acl_profile_ids = vec!["office".into(), "office".into()];
+    assert!(compile(c, 3, &policy()).is_err());
+}
+
+#[test]
+fn old_vhost_profile_field_survives_json_roundtrip() {
+    let mut c = demo_config("127.0.0.1:9000".parse().unwrap());
+    c.acl_profiles = serde_json::from_value(serde_json::json!([{"id":"office","name":"Office"}])).unwrap();
+    c.vhosts[0].acl_profile_id = Some("office".into());
+    let json = serde_json::to_string(&c).unwrap();
+    let decoded: Config = serde_json::from_str(&json).unwrap();
+    assert!(decoded.vhosts[0].acl_profile_ids.is_empty());
+    let snapshot = compile(decoded, 1, &policy()).unwrap();
+    let frontend = snapshot.frontend("localhost", "127.0.0.1:8080".parse().unwrap(), false).unwrap();
+    assert_eq!(frontend.profile_policies.len(), 1);
+    assert_eq!(frontend.acl_profile_id.as_deref(), Some("office"));
+}
+
 }

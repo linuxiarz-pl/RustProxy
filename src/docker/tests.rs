@@ -58,6 +58,7 @@ mod tests {
             poll_interval_seconds: 30,
             certificate_id: Some("docker-cert".into()),
             acl_profile_id: None,
+            acl_profile_ids: Vec::new(),
             default_target_ip: None,
             listener_ids: vec!["http".into()],
             assignments: vec![Assignment {
@@ -227,7 +228,14 @@ mod tests {
             ..Default::default()
         });
         let mut observed = observation(service(), vec![]);
-        observed.get_mut("node1").unwrap().inventory.as_mut().unwrap().services.clear();
+        observed
+            .get_mut("node1")
+            .unwrap()
+            .inventory
+            .as_mut()
+            .unwrap()
+            .services
+            .clear();
         let effective = effective_config(desired, &observed).unwrap();
         assert_eq!(effective.vhosts.len(), 1);
         assert!(effective.vhosts[0].backends.is_empty());
@@ -490,5 +498,55 @@ mod tests {
             crate::config::valid_id(&id),
             "generated Docker vhost id is invalid: {id}"
         );
+    }
+    #[test]
+    fn docker_assignments_inherit_or_override_acl_sets_and_force_tls_only_on_consent() {
+        let mut desired = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        desired.vhosts.clear();
+        desired.docker_agents.agents.push(Agent {
+            id: "node1".into(),
+            name: "Node 1".into(),
+            base_domain: "docker1.lab.local".into(),
+            listener_ids: vec!["http".into()],
+            certificate_id: Some("selected-cert".into()),
+            acl_profile_id: Some("legacy".into()),
+            acl_profile_ids: vec!["work".into(), "vpn".into()],
+            assignments: vec![Assignment {
+                service_key: "container:app:8080/tcp".into(),
+                hostname: "app".into(),
+                allow_certificate_mismatch: true,
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        let observed = observation(service(), vec![]);
+        let inherited = effective_config(desired.clone(), &observed).unwrap();
+        assert_eq!(
+            inherited.vhosts[0].acl_profile_id.as_deref(),
+            Some("legacy")
+        );
+        assert_eq!(inherited.vhosts[0].acl_profile_ids, vec!["work", "vpn"]);
+        assert!(inherited.vhosts[0].allow_certificate_mismatch);
+        desired.docker_agents.agents[0].assignments[0].acl_profile_ids =
+            vec!["guest".into(), "branch".into()];
+        desired.docker_agents.agents[0].assignments[0].allow_certificate_mismatch = false;
+        let overridden = effective_config(desired, &observed).unwrap();
+        assert_eq!(overridden.vhosts[0].acl_profile_id, None);
+        assert_eq!(
+            overridden.vhosts[0].acl_profile_ids,
+            vec!["guest", "branch"]
+        );
+        assert!(!overridden.vhosts[0].allow_certificate_mismatch);
+    }
+
+    #[test]
+    fn older_docker_assignment_json_has_safe_defaults() {
+        let assignment: Assignment = serde_json::from_value(serde_json::json!({
+            "service_key": "container:app:8080/tcp", "hostname": "app", "acl_profile_id": "legacy"
+        }))
+        .unwrap();
+        assert_eq!(assignment.acl_profile_id.as_deref(), Some("legacy"));
+        assert!(assignment.acl_profile_ids.is_empty());
+        assert!(!assignment.allow_certificate_mismatch);
     }
 }

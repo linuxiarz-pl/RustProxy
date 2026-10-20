@@ -173,12 +173,17 @@ fn compile_routing(
             .as_ref()
             .map(|base| crate::tls::variant(base, &tls_policy, false))
             .transpose()?;
-        let (profile_acl, profile_country_access) = match host.acl_profile_id.as_deref() {
-            Some(id) => acl_profiles.get(id).cloned().ok_or_else(|| {
+        let profile_policies: Vec<crate::acl::ProfileAccess> = crate::acl::profile_ids(
+            host.acl_profile_id.as_deref(), &host.acl_profile_ids,
+        ).map(|id| {
+            let (acl, countries) = acl_profiles.get(id).cloned().ok_or_else(|| {
                 anyhow::anyhow!("vhost {} references unknown ACL profile {}", host.id, id)
-            })?,
-            None => (None, crate::rate_limit::CountryAccess::default()),
-        };
+            })?;
+            Ok(crate::acl::ProfileAccess { acl, countries })
+        }).collect::<Result<_>>()?;
+        let (profile_acl, profile_country_access) = profile_policies.first()
+            .map(|entry| (entry.acl.clone(), entry.countries.clone()))
+            .unwrap_or_else(|| (None, crate::rate_limit::CountryAccess::default()));
         let frontend = Arc::new(CompiledFrontend {
             metrics,
             websockets: host.websockets,
@@ -215,6 +220,7 @@ fn compile_routing(
             acl_profile_id: host.acl_profile_id.clone(),
             profile_acl,
             profile_country_access,
+            profile_policies,
             acl: host.acl.as_ref().map(Acl::compile).transpose()?,
             headers: host.headers.compile()?,
             security: host.security_headers.compile()?,

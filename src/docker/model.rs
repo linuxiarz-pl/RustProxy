@@ -54,6 +54,8 @@ pub struct Agent {
     pub poll_interval_seconds: u64,
     pub certificate_id: Option<String>,
     pub acl_profile_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acl_profile_ids: Vec<String>,
     #[serde(alias = "target_ip_override")]
     pub default_target_ip: Option<IpAddr>,
     pub listener_ids: Vec<String>,
@@ -72,6 +74,7 @@ impl Default for Agent {
             poll_interval_seconds: 30,
             certificate_id: None,
             acl_profile_id: None,
+            acl_profile_ids: Vec::new(),
             default_target_ip: None,
             listener_ids: Vec::new(),
             assignments: Vec::new(),
@@ -121,6 +124,10 @@ pub struct Assignment {
     pub cache_enabled: bool,
     pub transform_enabled: bool,
     pub acl_profile_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acl_profile_ids: Vec<String>,
+    /// Opt in to a deliberately mismatched public certificate for this hostname.
+    pub allow_certificate_mismatch: bool,
     pub acl: Option<crate::acl::Acl>,
     pub proxy_timeouts: crate::vhost::ProxyTimeouts,
     pub health_check: crate::balance::HealthCheck,
@@ -146,6 +153,8 @@ impl Default for Assignment {
             cache_enabled: false,
             transform_enabled: false,
             acl_profile_id: None,
+            acl_profile_ids: Vec::new(),
+            allow_certificate_mismatch: false,
             acl: None,
             proxy_timeouts: crate::vhost::ProxyTimeouts::default(),
             health_check: crate::balance::HealthCheck::default(),
@@ -283,12 +292,11 @@ impl Settings {
             if let Some(ip) = agent.default_target_ip {
                 usable_target_ip(ip).context("invalid Docker agent default target IP")?;
             }
-            if let Some(profile_id) = agent.acl_profile_id.as_deref() {
-                ensure!(
-                    crate::config::valid_id(profile_id),
-                    "invalid Docker agent ACL profile id"
-                );
-            }
+            crate::acl::validate_profile_ids(
+                agent.acl_profile_id.as_deref(),
+                &agent.acl_profile_ids,
+            )
+            .context("invalid Docker agent ACL profiles")?;
             ensure!(
                 agent.listener_ids.len() <= 16,
                 "Docker agent allows at most 16 listener references"
@@ -324,12 +332,15 @@ impl Settings {
                 if let Some(ip) = assignment.target_ip {
                     usable_target_ip(ip).context("invalid Docker assignment target IP")?;
                 }
-                if let Some(profile_id) = assignment.acl_profile_id.as_deref() {
-                    ensure!(
-                        crate::config::valid_id(profile_id),
-                        "invalid Docker assignment ACL profile id"
-                    );
-                }
+                crate::acl::validate_profile_ids(
+                    assignment.acl_profile_id.as_deref(),
+                    &assignment.acl_profile_ids,
+                )
+                .context("invalid Docker assignment ACL profiles")?;
+                ensure!(
+                    !assignment.allow_certificate_mismatch || agent.certificate_id.is_some(),
+                    "Docker certificate mismatch override requires a selected agent certificate"
+                );
                 if assignment.force_ssl == Some(true) {
                     let mut has_http = false;
                     let mut tls_ports = HashSet::new();

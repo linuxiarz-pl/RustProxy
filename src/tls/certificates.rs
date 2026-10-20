@@ -285,6 +285,11 @@ pub fn for_all_frontends(
         if let Some(id) = &vhost.certificate_id {
             let hosts = vhost.routing_hosts()?;
             assign(&hosts, id, "vhost")?;
+            if vhost.allow_certificate_mismatch {
+                for host in hosts {
+                    result.forced_mismatches.insert((id.clone(), host));
+                }
+            }
         }
     }
     for redirect in redirects {

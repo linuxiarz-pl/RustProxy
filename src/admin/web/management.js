@@ -406,10 +406,11 @@
       const box = el("div", undefined, "entity acl-profile-card");
       const top = el("div", undefined, "entity-top"); top.append(el("span", profile.name || profile.id, "entity-title"), el("small", profile.id)); box.append(top);
       const pieces = friendlySummary(profile);
-      const users = (envelope.config.vhosts || []).filter(v => v.acl_profile_id === profile.id).map(v => v.id);
+      const usesProfile = value => value.acl_profile_id === profile.id || (value.acl_profile_ids || []).includes(profile.id);
+      const users = (envelope.config.vhosts || []).filter(usesProfile).map(v => v.id);
       for (const agent of envelope.config.docker_agents?.agents || []) {
-        if (agent.acl_profile_id === profile.id) users.push(`docker-agent:${agent.id}`);
-        for (const assignment of agent.assignments || []) if (assignment.acl_profile_id === profile.id) users.push(`docker:${agent.id}/${assignment.hostname || assignment.service_key}`);
+        if (usesProfile(agent)) users.push(`docker-agent:${agent.id}`);
+        for (const assignment of agent.assignments || []) if (usesProfile(assignment)) users.push(`docker:${agent.id}/${assignment.hostname || assignment.service_key}`);
       }
       box.append(el("p", pieces.filter(Boolean).join("\n"), "entity-details"));
       if (users.length) {

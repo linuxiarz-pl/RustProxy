@@ -58,7 +58,10 @@ pub struct MethodPolicy {
 }
 impl MethodPolicy {
     pub fn validate(&mut self) -> Result<()> {
-        ensure!(self.methods.len() <= 32, "method policy allows at most 32 methods");
+        ensure!(
+            self.methods.len() <= 32,
+            "method policy allows at most 32 methods"
+        );
         let mut seen = std::collections::HashSet::new();
         for method in &mut self.methods {
             *method = method.trim().to_ascii_uppercase();
@@ -66,7 +69,10 @@ impl MethodPolicy {
                 !method.is_empty() && method.len() <= 32 && method.parse::<http::Method>().is_ok(),
                 "invalid HTTP method in method policy"
             );
-            ensure!(seen.insert(method.clone()), "duplicate HTTP method in method policy");
+            ensure!(
+                seen.insert(method.clone()),
+                "duplicate HTTP method in method policy"
+            );
         }
         ensure!(
             self.mode == MethodPolicyMode::Off || !self.methods.is_empty(),
@@ -276,6 +282,10 @@ pub struct Vhost {
     pub tinyauth: crate::tinyauth::Settings,
     #[serde(default)]
     pub certificate_id: Option<String>,
+    /// Explicitly accept serving an SNI name with a certificate that does not
+    /// contain it in DNS SAN. Clients will still report a TLS name mismatch.
+    #[serde(default)]
+    pub allow_certificate_mismatch: bool,
     /// Optional protocol/cipher override. None inherits the global TLS policy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tls_policy: Option<crate::tls::ProtocolPolicy>,
@@ -302,13 +312,18 @@ pub struct Vhost {
     /// Optional reusable ACL profile. The profile and the inline ACL are both enforced.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub acl_profile_id: Option<String>,
+    /// Additional reusable profiles. Explicit denies outrank all allows across
+    /// selected profiles. Inline ACL remains an independent restriction.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acl_profile_ids: Vec<String>,
     #[serde(default)]
     pub acl: Option<Acl>,
     #[serde(default)]
     pub headers: HeaderRules,
     #[serde(default)]
     pub security_headers: SecurityHeaders,
-    #[serde(default)] pub user_agent_blocking: crate::user_agent::Policy,
+    #[serde(default)]
+    pub user_agent_blocking: crate::user_agent::Policy,
     /// Nginx-style upstream timeout controls. Empty values inherit process defaults.
     #[serde(default)]
     pub proxy_timeouts: ProxyTimeouts,
