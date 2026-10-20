@@ -45,6 +45,61 @@ mod tests {
     }
 
     #[test]
+    fn docker_protocol_flags_default_on_but_can_be_disabled_and_round_trip() {
+        let legacy: Assignment = serde_json::from_value(serde_json::json!({
+            "service_key": "container:app:8080/tcp", "hostname": "app"
+        })).unwrap();
+        assert!(legacy.http2_enabled && legacy.http3_enabled);
+        let mut configured = legacy;
+        configured.http2_enabled = false;
+        configured.http3_enabled = false;
+        let serialized = serde_json::to_value(&configured).unwrap();
+        assert_eq!(serialized["http2_enabled"], false);
+        assert_eq!(serialized["http3_enabled"], false);
+        let restored: Assignment = serde_json::from_value(serialized).unwrap();
+        assert!(!restored.http2_enabled && !restored.http3_enabled);
+    }
+
+    #[test]
+    fn docker_frontend_protocols_are_per_publication_and_do_not_change_acl() {
+        let mut desired = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        desired.vhosts.clear();
+        desired.docker_agents.agents.push(Agent {
+            id: "node1".into(),
+            name: "Node 1".into(),
+            endpoint: "http://10.0.0.2:9876".into(),
+            token: "012345678901234567890123".into(),
+            base_domain: "docker1.lab.local".into(),
+            listener_ids: vec!["http".into()],
+            acl_profile_id: Some("office".into()),
+            assignments: vec![
+                Assignment {
+                    service_key: "container:app:8080/tcp".into(),
+                    hostname: "app".into(),
+                    http2_enabled: false,
+                    http3_enabled: false,
+                    ..Default::default()
+                },
+                Assignment {
+                    service_key: "container:second:8080/tcp".into(),
+                    hostname: "second".into(),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        });
+        let result = effective_config(desired, &observation(service(), vec![])).unwrap();
+        assert_eq!(result.vhosts.len(), 2);
+        let first = &result.vhosts[0];
+        assert!(!first.http2_enabled && !first.http3_enabled);
+        assert!(first.websockets);
+        assert_eq!(first.acl_profile_id.as_deref(), Some("office"));
+        let other = &result.vhosts[1];
+        assert!(other.http2_enabled && other.http3_enabled);
+        assert_eq!(other.acl_profile_id.as_deref(), Some("office"));
+    }
+
+    #[test]
     fn generated_vhost_supports_base_domain_custom_domain_aliases_and_selected_ip() {
         let mut desired = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
         desired.vhosts.clear();
@@ -198,6 +253,8 @@ mod tests {
         .unwrap();
         assert_eq!(assignment.force_ssl, None);
         assert!(assignment.websockets);
+        assert!(assignment.http2_enabled);
+        assert!(assignment.http3_enabled);
         assert!(!assignment.cache_enabled);
         assert_eq!(assignment.compression_enabled, None);
         assert_eq!(assignment.compression_zstd, None);
@@ -228,14 +285,7 @@ mod tests {
             ..Default::default()
         });
         let mut observed = observation(service(), vec![]);
-        observed
-            .get_mut("node1")
-            .unwrap()
-            .inventory
-            .as_mut()
-            .unwrap()
-            .services
-            .clear();
+        observed.get_mut("node1").unwrap().inventory.as_mut().unwrap().services.clear();
         let effective = effective_config(desired, &observed).unwrap();
         assert_eq!(effective.vhosts.len(), 1);
         assert!(effective.vhosts[0].backends.is_empty());
@@ -521,21 +571,14 @@ mod tests {
         });
         let observed = observation(service(), vec![]);
         let inherited = effective_config(desired.clone(), &observed).unwrap();
-        assert_eq!(
-            inherited.vhosts[0].acl_profile_id.as_deref(),
-            Some("legacy")
-        );
+        assert_eq!(inherited.vhosts[0].acl_profile_id.as_deref(), Some("legacy"));
         assert_eq!(inherited.vhosts[0].acl_profile_ids, vec!["work", "vpn"]);
         assert!(inherited.vhosts[0].allow_certificate_mismatch);
-        desired.docker_agents.agents[0].assignments[0].acl_profile_ids =
-            vec!["guest".into(), "branch".into()];
+        desired.docker_agents.agents[0].assignments[0].acl_profile_ids = vec!["guest".into(), "branch".into()];
         desired.docker_agents.agents[0].assignments[0].allow_certificate_mismatch = false;
         let overridden = effective_config(desired, &observed).unwrap();
         assert_eq!(overridden.vhosts[0].acl_profile_id, None);
-        assert_eq!(
-            overridden.vhosts[0].acl_profile_ids,
-            vec!["guest", "branch"]
-        );
+        assert_eq!(overridden.vhosts[0].acl_profile_ids, vec!["guest", "branch"]);
         assert!(!overridden.vhosts[0].allow_certificate_mismatch);
     }
 
@@ -543,10 +586,10 @@ mod tests {
     fn older_docker_assignment_json_has_safe_defaults() {
         let assignment: Assignment = serde_json::from_value(serde_json::json!({
             "service_key": "container:app:8080/tcp", "hostname": "app", "acl_profile_id": "legacy"
-        }))
-        .unwrap();
+        })).unwrap();
         assert_eq!(assignment.acl_profile_id.as_deref(), Some("legacy"));
         assert!(assignment.acl_profile_ids.is_empty());
         assert!(!assignment.allow_certificate_mismatch);
     }
+
 }

@@ -2832,6 +2832,16 @@
             "default": true,
             "description": "Enable classic HTTP/1.1 WebSocket Upgrade forwarding for this generated Docker vhost."
           },
+          "http2_enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Allow frontend HTTP/2 (h2) for this Docker publication when the selected TLS listener supports it. false disables H2 for this generated vhost only; it does not change the backend protocol. Missing fields in existing assignments default to true."
+          },
+          "http3_enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Allow frontend HTTP/3 (QUIC) and Alt-Svc advertisement when configured on the selected listener. false disables H3 for this generated vhost only. Missing fields in existing assignments default to true. HTTP/1.1 remains available."
+          },
           "cache_enabled": {
             "type": "boolean",
             "default": false,

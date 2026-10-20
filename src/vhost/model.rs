@@ -58,10 +58,7 @@ pub struct MethodPolicy {
 }
 impl MethodPolicy {
     pub fn validate(&mut self) -> Result<()> {
-        ensure!(
-            self.methods.len() <= 32,
-            "method policy allows at most 32 methods"
-        );
+        ensure!(self.methods.len() <= 32, "method policy allows at most 32 methods");
         let mut seen = std::collections::HashSet::new();
         for method in &mut self.methods {
             *method = method.trim().to_ascii_uppercase();
@@ -69,10 +66,7 @@ impl MethodPolicy {
                 !method.is_empty() && method.len() <= 32 && method.parse::<http::Method>().is_ok(),
                 "invalid HTTP method in method policy"
             );
-            ensure!(
-                seen.insert(method.clone()),
-                "duplicate HTTP method in method policy"
-            );
+            ensure!(seen.insert(method.clone()), "duplicate HTTP method in method policy");
         }
         ensure!(
             self.mode == MethodPolicyMode::Off || !self.methods.is_empty(),
@@ -322,8 +316,7 @@ pub struct Vhost {
     pub headers: HeaderRules,
     #[serde(default)]
     pub security_headers: SecurityHeaders,
-    #[serde(default)]
-    pub user_agent_blocking: crate::user_agent::Policy,
+    #[serde(default)] pub user_agent_blocking: crate::user_agent::Policy,
     /// Nginx-style upstream timeout controls. Empty values inherit process defaults.
     #[serde(default)]
     pub proxy_timeouts: ProxyTimeouts,

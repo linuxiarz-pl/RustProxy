@@ -35,6 +35,8 @@ const MAX_SERVICES: usize = 512;
 const MAX_ADDRESSES: usize = 64;
 const MAX_BINDINGS: usize = 32;
 
+fn yes() -> bool { true }
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
@@ -113,6 +115,12 @@ pub struct Assignment {
     /// the per-app redirect switch existed. New UI assignments persist true.
     pub force_ssl: Option<bool>,
     pub websockets: bool,
+    /// Frontend HTTP/2 opt-out. Old assignments inherit the enabled default.
+    #[serde(default = "yes")]
+    pub http2_enabled: bool,
+    /// Frontend HTTP/3 opt-out. Requires a configured QUIC listener to be offered.
+    #[serde(default = "yes")]
+    pub http3_enabled: bool,
     /// Single Docker-vhost dynamic-compression switch. None inherits the global policy.
     pub compression_enabled: Option<bool>,
     /// Legacy pre-release 0.27.0 fields kept for saved-config compatibility. Docker
@@ -145,6 +153,8 @@ impl Default for Assignment {
             preserve_host: true,
             force_ssl: None,
             websockets: true,
+            http2_enabled: true,
+            http3_enabled: true,
             compression_enabled: None,
             compression_gzip: None,
             compression_br: None,
@@ -292,11 +302,8 @@ impl Settings {
             if let Some(ip) = agent.default_target_ip {
                 usable_target_ip(ip).context("invalid Docker agent default target IP")?;
             }
-            crate::acl::validate_profile_ids(
-                agent.acl_profile_id.as_deref(),
-                &agent.acl_profile_ids,
-            )
-            .context("invalid Docker agent ACL profiles")?;
+            crate::acl::validate_profile_ids(agent.acl_profile_id.as_deref(), &agent.acl_profile_ids)
+                .context("invalid Docker agent ACL profiles")?;
             ensure!(
                 agent.listener_ids.len() <= 16,
                 "Docker agent allows at most 16 listener references"
@@ -333,10 +340,8 @@ impl Settings {
                     usable_target_ip(ip).context("invalid Docker assignment target IP")?;
                 }
                 crate::acl::validate_profile_ids(
-                    assignment.acl_profile_id.as_deref(),
-                    &assignment.acl_profile_ids,
-                )
-                .context("invalid Docker assignment ACL profiles")?;
+                    assignment.acl_profile_id.as_deref(), &assignment.acl_profile_ids,
+                ).context("invalid Docker assignment ACL profiles")?;
                 ensure!(
                     !assignment.allow_certificate_mismatch || agent.certificate_id.is_some(),
                     "Docker certificate mismatch override requires a selected agent certificate"

@@ -67,11 +67,7 @@ pub fn effective_config(
         // last successful inventory.
         let inventory = agent
             .enabled
-            .then(|| {
-                observed
-                    .get(&agent.id)
-                    .and_then(|item| item.inventory.as_ref())
-            })
+            .then(|| observed.get(&agent.id).and_then(|item| item.inventory.as_ref()))
             .flatten();
         for assignment in agent
             .assignments
@@ -85,7 +81,9 @@ pub fn effective_config(
                         .services
                         .iter()
                         .find(|service| service.key == assignment.service_key)
-                        .and_then(|service| route_target(agent, assignment, inventory, service))
+                        .and_then(|service| {
+                            route_target(agent, assignment, inventory, service)
+                        })
                 })
                 .map(|(ip, port)| -> Result<_> {
                     usable_target_ip(ip)?;
@@ -115,8 +113,7 @@ pub fn effective_config(
                 .unwrap_or_default();
             // A per-publication selection overrides the agent default; an empty
             // selection inherits it, preserving legacy configuration behavior.
-            let override_profiles =
-                assignment.acl_profile_id.is_some() || !assignment.acl_profile_ids.is_empty();
+            let override_profiles = assignment.acl_profile_id.is_some() || !assignment.acl_profile_ids.is_empty();
             let (acl_profile_id, acl_profile_ids) = if override_profiles {
                 (&assignment.acl_profile_id, &assignment.acl_profile_ids)
             } else {
@@ -128,6 +125,8 @@ pub fn effective_config(
                 "certificate_id": agent.certificate_id.clone(),
                 "force_ssl": assignment.force_ssl.unwrap_or(false),
                 "websockets": assignment.websockets,
+                "http2_enabled": assignment.http2_enabled,
+                "http3_enabled": assignment.http3_enabled,
                 "backends": backends,
                 // Docker publications intentionally use one compression switch. The enabled
                 // codec set is inherited from global Response settings.
