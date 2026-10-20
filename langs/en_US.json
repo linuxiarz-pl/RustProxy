@@ -2771,12 +2771,13 @@
     "h3_udp_receive_buffer_mib": "UDP receive buffer (MiB; 0 = system default)",
     "h3_udp_send_buffer_mib": "UDP send buffer (MiB; 0 = system default)",
     "http3ApplyPolicy": "LIVE / RESTART",
-    "cacheMixTitle": "Cache outcomes (recent)",
-    "cacheMixHelp": "HIT/MISS/BYPASS and other HTTP requests in the last sample; non-cache routes count as OTHER.",
+    "cacheMixTitle": "Cache outcomes",
+    "cacheMixHelp": "Cumulative HIT/MISS/BYPASS and OTHER HTTP request mix since service start; OTHER means no cache decision. Each category shows count and share.",
     "cacheMixOther": "OTHER",
-    "cacheMixSample": "Last interval · {count} HTTP requests",
-    "cacheMixWaiting": "Waiting for comparable traffic samples",
-    "cacheMixAria": "Recent HTTP requests: {hit} HIT, {miss} MISS, {bypass} BYPASS, {other} OTHER"
+    "cacheMixSample": "Since service start · {count} HTTP requests",
+    "cacheMixWaiting": "No HTTP requests since service start",
+    "cacheMixAria": "Since service start: {hit} HIT, {miss} MISS, {bypass} BYPASS, {other} OTHER",
+    "cacheMixInvalid": "Totals unavailable: request and cache counters disagree"
   },
   "overviewLayoutNarrow": "Decrease card width",
   "overviewLayoutWiden": "Increase card width",

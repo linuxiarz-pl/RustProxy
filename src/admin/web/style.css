@@ -12267,9 +12267,19 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
 }
 
 #panel-overview .cache-mix-legend b {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
     margin-left: auto;
     color: var(--text);
     font: 500 10px var(--mono);
+    overflow-wrap: anywhere;
+    text-align: right;
+}
+
+#panel-overview .cache-mix-legend .cache-mix-percent {
+    color: var(--muted);
+    font: 400 10px var(--mono);
 }
 
 #panel-overview .stat-cache-outcomes .cache-mix-caption {
