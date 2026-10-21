@@ -2176,7 +2176,7 @@
     "aboutTitle": "About RustProxy",
     "aboutAuthor": "Author",
     "aboutLicense": "License",
-    "aboutLicenseValue": "Open Source",
+    "aboutLicenseValue": "GNU AGPL v3",
     "aboutOpenSourceText": "RustProxy is an open-source project. Its source code is publicly available for inspection, development and community contribution.",
     "aboutRepository": "Official source repository",
     "aboutPackagesRepository": "Official package repository",

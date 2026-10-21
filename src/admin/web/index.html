@@ -4060,10 +4060,14 @@ log_errors = On</code></pre>
                             id="redirect-certificate"></select></label>
                 </div>
                 <div class="redirect-listeners" id="redirect-listeners"></div>
-                <div class="protocol-toggle-row"><label class="check"><input id="redirect-http2" type="checkbox" /><span
-                            data-i18n="vhHttp2Enabled">Enable HTTP/2 for this host</span></label><label
-                        class="check"><input id="redirect-http3" type="checkbox" /><span
-                            data-i18n="vhHttp3Enabled">Enable HTTP/3 for this host</span></label></div>
+                <div class="frontend-protocol-controls">
+                    <span class="small-label" data-i18n="vhProtocols">Protocols</span>
+                    <div class="protocol-toggle-row"><label class="check"><input id="redirect-http2"
+                                type="checkbox" /><span data-i18n="vhHttp2Enabled">Enable HTTP/2 for this
+                                host</span></label><label class="check"><input id="redirect-http3"
+                                type="checkbox" /><span data-i18n="vhHttp3Enabled">Enable HTTP/3 for this
+                                host</span></label></div>
+                </div>
             </section>
             <section class="vh-group">
                 <div class="card-heading">
@@ -4114,10 +4118,14 @@ log_errors = On</code></pre>
                             id="notfound-certificate"></select></label>
                 </div>
                 <div id="notfound-listeners"></div>
-                <div class="protocol-toggle-row"><label class="check"><input id="notfound-http2" type="checkbox" /><span
-                            data-i18n="vhHttp2Enabled">Enable HTTP/2 for this host</span></label><label
-                        class="check"><input id="notfound-http3" type="checkbox" /><span
-                            data-i18n="vhHttp3Enabled">Enable HTTP/3 for this host</span></label></div>
+                <div class="frontend-protocol-controls">
+                    <span class="small-label" data-i18n="vhProtocols">Protocols</span>
+                    <div class="protocol-toggle-row"><label class="check"><input id="notfound-http2"
+                                type="checkbox" /><span data-i18n="vhHttp2Enabled">Enable HTTP/2 for this
+                                host</span></label><label class="check"><input id="notfound-http3"
+                                type="checkbox" /><span data-i18n="vhHttp3Enabled">Enable HTTP/3 for this
+                                host</span></label></div>
+                </div>
             </section>
             <section class="vh-group">
                 <div class="card-heading">
@@ -4182,7 +4190,7 @@ log_errors = On</code></pre>
                 </div>
                 <div>
                     <dt data-i18n="aboutLicense">License</dt>
-                    <dd data-i18n="aboutLicenseValue">Open Source</dd>
+                    <dd data-i18n="aboutLicenseValue">GNU AGPL v3</dd>
                 </div>
             </dl>
             <p data-i18n="aboutOpenSourceText">RustProxy is an open-source project. Its source code is publicly

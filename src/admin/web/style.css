@@ -2924,6 +2924,11 @@ html[data-button-style=compact] body {
     font-size: 16px
 }
 
+.window-heading>button[data-i18n="close"] {
+    margin-inline-start: auto;
+    flex: 0 0 auto;
+}
+
 .window-tools {
     margin-inline-start: auto;
     display: flex;
@@ -5000,6 +5005,17 @@ dialog .window-heading {
 
 .vh-tabs button {
     white-space: nowrap
+}
+
+.frontend-protocol-controls {
+    margin-block-start: 16px;
+    padding-block-start: 12px;
+    border-top: 1px solid var(--line);
+}
+
+.frontend-protocol-controls>.small-label {
+    display: block;
+    margin-block-end: 10px;
 }
 
 .protocol-toggle-row {
