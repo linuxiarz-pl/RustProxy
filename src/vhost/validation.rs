@@ -99,6 +99,7 @@ impl Vhost {
             "certificate mismatch override requires an explicitly selected certificate"
         );
         self.method_policy.validate()?;
+        self.content_type_policy.validate()?;
         ensure!(
             !self.frontend.listener_ids.is_empty(),
             "vhost requires at least one named listener"

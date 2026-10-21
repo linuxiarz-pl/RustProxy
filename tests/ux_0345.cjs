@@ -64,7 +64,8 @@ for (const locale of ["en_US", "pl_pl"]) {
     assert.ok(pack[key]?.trim(), `${locale} missing ${key}`);
   }
 }
-assert.match(source("Cargo.toml"), /version = "0\.34\.5"/);
-assert.equal(JSON.parse(source("src/admin/openapi.json")).info.version, "0.34.5");
+const currentVersion = source("Cargo.toml").match(/^version = "([^"]+)"/m)?.[1];
+assert.ok(currentVersion, "Cargo.toml must declare a release version");
+assert.equal(JSON.parse(source("src/admin/openapi.json")).info.version, currentVersion);
 assert.match(source("CHANGELOG.md"), /## 0\.34\.5 — Administration UX improvements/);
-console.log("0.34.5 UI layout, inactive probe controls, localization and version: PASS");
+console.log("0.34.5 UI layout, inactive probe controls, localization and synchronized API version: PASS");

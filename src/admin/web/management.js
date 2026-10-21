@@ -165,6 +165,7 @@
     if (data) mergeExpanded(data);
     if (!dialog.open) return;
     const selector = $("log-vhost"), selected = selector.value, ids = new Set([...(envelope?.config.vhosts || []).map(v => v.id), ...source().entries.map(e => e.vhost).filter(Boolean)]);
+    if (selected) ids.add(selected);
     const all = el("option", t("logAllVhosts")); all.value = ""; selector.replaceChildren(all, ...[...ids].sort().map(id => { const o = el("option", id); o.value = id; return o; })); if (ids.has(selected)) selector.value = selected;
     const entries = filtered(), rows = entries.map(e => {
       const row = el("tr"); const hints = [];
@@ -209,9 +210,6 @@
   window.rustProxyLogs = { render, open, loadPreferences, applyPreferences, reset() { dialog.close(); paused = null; expanded = null; preferencesLoaded = false; preferencesLoading = null; preferenceSaveQueued = false; visibleColumns = defaultColumns(); syncColumnPicker(); syncHeaders(); for (const id of filters) $(id).value = id === "log-outcome" ? "all" : ""; syncExpandedButton(); } };
 })();
 
-// Reusable ACL profiles. One profile is one access policy: the guided modes
-// make country and IP/CIDR exceptions read as a single OR expression, while
-// custom mode retains the full backend model for mixed allow/deny policies.
 (() => {
   let editing = null, dirty = false;
   const form = $("acl-profile-form");

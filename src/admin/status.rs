@@ -63,6 +63,7 @@ fn status_payload(state: &App) -> Value {
         "rate_limit",
         "country_access",
         "method_policy",
+        "content_type_policy",
         "location_access_policy",
         "configuration_history",
         "cloudflare_client_ip",

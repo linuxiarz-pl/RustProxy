@@ -150,6 +150,7 @@ fn vhost_cache_revision(vhost: &crate::vhost::Vhost) -> u64 {
     view.diagnostic_headers = None;
     view.rate_limit = Default::default();
     view.method_policy = Default::default();
+    view.content_type_policy = Default::default();
     view.basic_auth = Default::default();
     view.tinyauth = Default::default();
     view.acl = None;

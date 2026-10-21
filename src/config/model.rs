@@ -253,6 +253,7 @@ pub struct CompiledFrontend {
     pub backend_timing_header: bool,
     pub rate_limit: crate::rate_limit::Settings,
     pub method_policy: crate::vhost::MethodPolicy,
+    pub content_type_policy: crate::vhost::ContentTypePolicy,
     pub basic_auth: Option<crate::basic_auth::Compiled>,
     pub metrics: Arc<crate::metrics::VhostMetrics>,
     pub server_header: crate::settings::ServerHeader,
