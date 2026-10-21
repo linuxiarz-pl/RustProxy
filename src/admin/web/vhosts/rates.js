@@ -1,6 +1,6 @@
 "use strict";
-function userAgentRateEditor(parent, values = []) {
-  parent.append(text("h3", "vhUaRateTitle", "subheading vh-wide"));
+function userAgentRateEditor(parent, values = [], showHeading = true) {
+  if (showHeading) parent.append(text("h3", "vhUaRateTitle", "subheading vh-wide"));
   const rows = el("div", undefined, "vh-wide vh-ua-rates"); parent.append(rows);
   const add = (value = {}) => {
     if (rows.children.length >= 64) { toast(t("vhUaRateMax"), true); return; }

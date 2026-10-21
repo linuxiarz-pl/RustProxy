@@ -456,7 +456,9 @@ mod tests {
         assert!(blocked.forced_mismatches.is_empty());
         vhost.allow_certificate_mismatch = true;
         let forced = for_vhosts(&settings, &config.vhosts).unwrap();
-        assert!(forced.forced_mismatches.contains(&("named".into(), "other.example.test".into())));
+        assert!(forced
+            .forced_mismatches
+            .contains(&("named".into(), "other.example.test".into())));
         assert!(compile(&forced, Some(dir.path())).is_ok());
         let saved = serde_json::to_value(&forced).unwrap();
         assert!(saved.get("forced_mismatches").is_none());
@@ -472,5 +474,4 @@ mod tests {
         let partial = for_vhosts(&settings, &config.vhosts).unwrap();
         assert!(compile(&partial, Some(dir.path())).is_err());
     }
-
 }

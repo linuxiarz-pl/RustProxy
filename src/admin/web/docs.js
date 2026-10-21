@@ -1,6 +1,11 @@
 "use strict";
 (() => {
   const element = id => document.getElementById(id);
+  const corners = new Set(["default", "square", "subtle", "rounded", "extra"]);
+  try {
+    const savedCorner = localStorage.getItem("rp-corner-style");
+    document.documentElement.dataset.cornerStyle = corners.has(savedCorner) ? savedCorner : "default";
+  } catch { document.documentElement.dataset.cornerStyle = "default"; }
   let session = null, spec = null, ui = null, translations = {}, fallback = {}, epoch = 0;
   let documents = [], docsByPath = new Map(), currentDocument = null, activeTab = "reader";
   let channel = null; try { channel = new BroadcastChannel("rustproxy-admin-session"); } catch { }

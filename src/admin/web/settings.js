@@ -3,8 +3,6 @@
   const buttons = [...document.querySelectorAll("[data-settings-tab]")];
   const search = $("settings-search"), searchStatus = $("settings-search-status");
   const legacyTab = (typeof location !== "undefined" && location.pathname === "/configuration") ? "manual-config" : "appearance";
-  // Explicit URL tabs win. Otherwise reopen the last chosen Settings tab,
-  // falling back to Appearance for new browsers and invalid stored values.
   let rememberedTab = null;
   try { rememberedTab = localStorage.getItem("rp-settings-last-tab"); } catch { }
   const defaultTab = legacyTab === "manual-config" ? legacyTab : (rememberedTab || "appearance");
@@ -72,8 +70,6 @@
     const target = $("api-tokens-card");
     if (target) { target.scrollIntoView({ block: "start" }); target.focus({ preventScroll: true }); }
   }
-  // Preserve a real deep link (including opening in a new tab), while switching
-  // tabs without reloading the panel for ordinary left-click navigation.
   $("api-tokens-security-link")?.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -222,7 +218,6 @@
     const ram = hasMetric(system.memory_used_bytes) || hasMetric(system.memory_total_bytes)
       ? `${humanBytes(system.memory_used_bytes)} / ${humanBytes(system.memory_total_bytes)}` : t("unavailable");
     for (const [id, value] of [
-      ["runtime-version", latestStatus?.version],
       ["runtime-platform", runtime.platform],
       ["runtime-operating-system", runtime.operating_system],
       ["runtime-kernel-version", runtime.kernel_version],
@@ -231,10 +226,6 @@
       ["runtime-cpu-usage", percent(system.cpu_percent)],
       ["runtime-system-memory", ram],
       ["runtime-system-uptime", humanUptime(system.system_uptime_seconds)],
-      ["runtime-process-uptime", humanUptime(latestStatus?.uptime_seconds)],
-      ["runtime-process-memory", humanBytes(system.process_rss_bytes)],
-      ["runtime-process-threads", humanCount(system.process_threads)],
-      ["runtime-open-fds", humanCount(system.open_fds)],
       ["runtime-statistics-source", runtime.statistics_source],
       ["runtime-data-directory", runtime.data_directory],
       ["runtime-database-path", runtime.database_path]
