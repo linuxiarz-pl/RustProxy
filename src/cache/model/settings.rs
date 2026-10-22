@@ -89,6 +89,8 @@ pub struct Settings {
     pub enabled: bool,
     /// Ignore client freshness directives on cache lookups, like Varnish builtin VCL.
     pub varnish_compatible: bool,
+    /// Implicit grace in seconds for eligible fresh-at-storage cached responses.
+    pub varnish_grace_seconds: u64,
     pub memory_preset: Option<MemoryPreset>,
     pub max_bytes: usize,
     pub max_object_bytes: usize,
@@ -143,6 +145,7 @@ impl Default for Settings {
         Self {
             enabled: true,
             varnish_compatible: true,
+            varnish_grace_seconds: 60,
             memory_preset: None,
             max_bytes: 256 * 1024 * 1024,
             max_object_bytes: 16 * 1024 * 1024,

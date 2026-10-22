@@ -26,7 +26,9 @@ if let Some(ticket) = &cache_ticket {
             } else {
                 "cache_hit"
             };
-            if hit.background_revalidate {
+            // only-if-cached forbids any origin communication, including
+            // asynchronous grace validation and proactive refresh.
+            if hit.background_revalidate && !only_cached {
                 if let (Some(cached), Some(guard)) = (
                     cached_revalidation.clone(),
                     cached_revalidation
@@ -66,6 +68,7 @@ if let Some(ticket) = &cache_ticket {
                 }
             }
             if cache_settings.proactive_refresh_enabled
+                && !only_cached
                 && !hit.stale
                 && hit.remaining_ttl > 0
             {

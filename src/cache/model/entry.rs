@@ -62,6 +62,10 @@ impl Settings {
             "cache.cold_path must be a simple relative path inside the data directory"
         );
         ensure!(
+            self.varnish_grace_seconds <= 604_800,
+            "cache.varnish_grace_seconds must be 0..604800"
+        );
+        ensure!(
             (1..=604_800).contains(&self.max_ttl_seconds)
                 && self.default_ttl_seconds <= self.max_ttl_seconds,
             "cache TTL must be at most seven days; default TTL cannot exceed maximum"

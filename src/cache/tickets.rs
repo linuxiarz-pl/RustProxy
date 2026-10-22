@@ -395,16 +395,12 @@ impl Cache {
 }
 
 impl Ticket {
-    /// In Varnish compatibility mode, request cache directives do not constrain
-    /// freshness. Keep original headers for Vary and downstream conditionals.
+    /// Ignore only browser forced reload for freshness; keep min-fresh,
+    /// max-stale and other client constraints, plus original Vary headers.
     pub fn with_varnish_compatible(mut self, compatible: bool) -> Self {
-        if compatible
-            && (self.request_headers.contains_key("cache-control")
-                || self.request_headers.contains_key("pragma"))
+        if let std::borrow::Cow::Owned(freshness) =
+            compatible_freshness_headers(&self.request_headers, compatible)
         {
-            let mut freshness = self.request_headers.clone();
-            freshness.remove("cache-control");
-            freshness.remove("pragma");
             self.freshness_headers = Some(freshness);
         }
         self

@@ -44,19 +44,89 @@ fn directives(headers: &HeaderMap) -> Option<HashMap<String, Option<String>>> {
     }
     Some(result)
 }
+/// Keep all client cache restrictions except the hard-reload directives that
+/// Varnish normally disregards for a fresh shared object. Never mutate the
+/// actual request (it is still forwarded to the origin and used for Vary).
+fn compatible_freshness_headers<'a>(
+    headers: &'a HeaderMap,
+    compatible: bool,
+) -> std::borrow::Cow<'a, HeaderMap> {
+    if !compatible || (!headers.contains_key("cache-control") && !headers.contains_key("pragma")) {
+        return std::borrow::Cow::Borrowed(headers);
+    }
+    // An invalid cache-control header cannot be made valid by filtering it.
+    // Also avoid cloning the full map for ordinary requests with no reload
+    // directives, including min-fresh, max-stale and only-if-cached.
+    let Some(control) = directives(headers) else {
+        return std::borrow::Cow::Borrowed(headers);
+    };
+    let remove_reload = control.contains_key("no-cache")
+        || control.get("max-age").and_then(|value| value.as_deref())
+            .and_then(|value| value.parse::<u64>().ok()) == Some(0);
+    if !remove_reload && !pragma_no_cache(headers) {
+        return std::borrow::Cow::Borrowed(headers);
+    }
+    let mut freshness = headers.clone();
+    let mut changed = false;
+    if pragma_no_cache(headers) {
+        // Pragma only affects freshness through its `no-cache` token in this
+        // implementation. Preserve other tokens, if any.
+        freshness.remove("pragma");
+        for header in headers.get_all("pragma") {
+            let Ok(text) = header.to_str() else {
+                return std::borrow::Cow::Borrowed(headers);
+            };
+            let retained = text.split(',')
+                .map(str::trim)
+                .filter(|token| !token.eq_ignore_ascii_case("no-cache"))
+                .collect::<Vec<_>>();
+            if !retained.is_empty() {
+                let Ok(value) = HeaderValue::from_str(&retained.join(", ")) else {
+                    return std::borrow::Cow::Borrowed(headers);
+                };
+                freshness.append("pragma", value);
+            }
+        }
+        changed = true;
+    }
+    if headers.contains_key("cache-control") {
+        let mut retained_values = Vec::new();
+        for header in headers.get_all("cache-control") {
+            let Ok(text) = header.to_str() else {
+                return std::borrow::Cow::Borrowed(headers);
+            };
+            let retained = text.split(',').map(str::trim).filter(|token| {
+                let (name, value) = token.split_once('=').unwrap_or((token, ""));
+                let name = name.trim();
+                let skip = name.eq_ignore_ascii_case("no-cache")
+                    || (name.eq_ignore_ascii_case("max-age")
+                        && value.trim().trim_matches('"').parse::<u64>() == Ok(0));
+                if skip { changed = true; }
+                !skip
+            }).collect::<Vec<_>>();
+            if !retained.is_empty() {
+                let Ok(value) = HeaderValue::from_str(&retained.join(", ")) else {
+                    return std::borrow::Cow::Borrowed(headers);
+                };
+                retained_values.push(value);
+            }
+        }
+        if changed {
+            freshness.remove("cache-control");
+            for value in retained_values {
+                freshness.append("cache-control", value);
+            }
+        }
+    }
+    if changed { std::borrow::Cow::Owned(freshness) }
+    else { std::borrow::Cow::Borrowed(headers) }
+}
+
 pub fn request_freshness_headers<'a>(
     headers: &'a HeaderMap,
     settings: &Settings,
 ) -> std::borrow::Cow<'a, HeaderMap> {
-    if !settings.varnish_compatible
-        || (!headers.contains_key("cache-control") && !headers.contains_key("pragma"))
-    {
-        return std::borrow::Cow::Borrowed(headers);
-    }
-    let mut freshness = headers.clone();
-    freshness.remove("cache-control");
-    freshness.remove("pragma");
-    std::borrow::Cow::Owned(freshness)
+    compatible_freshness_headers(headers, settings.varnish_compatible)
 }
 
 pub fn only_if_cached(headers: &HeaderMap) -> bool {
@@ -173,25 +243,22 @@ pub fn request_policy(
             return RequestPolicy::Bypass(reason);
         }
     }
-    // Varnish builtin.vcl performs a cache lookup without interpreting
-    // client Cache-Control or Pragma. Security bypasses above still apply.
-    if settings.varnish_compatible {
-        return RequestPolicy::Use;
-    }
+    // Compatibility only relaxes browser hard-reload freshness requests.
+    // Retain no-store, only-if-cached, min-fresh and max-stale semantics.
     let Some(control) = directives(headers) else {
         return RequestPolicy::Bypass("request_cache_control_invalid");
     };
     if control.contains_key("no-store") {
         return RequestPolicy::Bypass("request_no_store");
     }
-    if control.contains_key("no-cache") {
+    if !settings.varnish_compatible && control.contains_key("no-cache") {
         return RequestPolicy::Revalidate("request_no_cache");
     }
     if let Some(value) = control.get("max-age") {
         let Some(value) = value.as_deref().and_then(|value| value.parse::<u64>().ok()) else {
             return RequestPolicy::Bypass("request_cache_control_invalid");
         };
-        if value == 0 {
+        if value == 0 && !settings.varnish_compatible {
             return RequestPolicy::Revalidate("request_max_age");
         }
     }
@@ -209,7 +276,10 @@ pub fn request_policy(
             return RequestPolicy::Bypass("request_cache_control_invalid");
         }
     }
-    if !headers.contains_key("cache-control") && pragma_no_cache(headers) {
+    if !settings.varnish_compatible
+        && !headers.contains_key("cache-control")
+        && pragma_no_cache(headers)
+    {
         return RequestPolicy::Revalidate("request_pragma_no_cache");
     }
     RequestPolicy::Use
@@ -404,13 +474,8 @@ pub fn response_reason(
             return "response_cache_control";
         }
     }
-    if settings.varnish_compatible {
-        if control.contains_key("no-cache") {
-            return "response_cache_control";
-        }
-        if surrogate_no_store(headers) {
-            return "response_surrogate_control";
-        }
+    if settings.varnish_compatible && surrogate_no_store(headers) {
+        return "response_surrogate_control";
     }
     for value in headers.get_all("vary") {
         if value.to_str().ok().is_none_or(|value| {

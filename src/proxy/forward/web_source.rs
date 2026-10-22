@@ -113,8 +113,7 @@
             }
         }
     }
-    if cache_ticket.is_some() && !cache_settings.varnish_compatible
-        && crate::cache::only_if_cached(&request_headers) {
+    if enabled && crate::cache::only_if_cached(&request_headers) {
         return error(StatusCode::GATEWAY_TIMEOUT,
             "RustProxy: only-if-cached request has no usable Web Server representation\n");
     }

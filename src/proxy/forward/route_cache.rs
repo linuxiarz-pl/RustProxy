@@ -177,9 +177,8 @@ let original_policy = cache_plan.request_policy(
     request.uri().query().is_some(), cache_settings,
 );
 
-let only_cached =
-    cache_settings.active_for(route.cache) && !cache_settings.varnish_compatible
-        && crate::cache::only_if_cached(request.headers());
+let only_cached = cache_settings.active_for(route.cache)
+    && crate::cache::only_if_cached(request.headers());
 let origin_suffix = match route.rewritten_path(&path) {
     Ok(None) => public_suffix.clone(),
     Ok(Some(rewritten)) => {
