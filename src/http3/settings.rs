@@ -5,11 +5,8 @@ pub struct Settings {
     pub max_concurrent_connections: u32,
     pub max_concurrent_bidistream: u32,
     pub max_concurrent_unistream: u32,
-    /// QUIC idle timeout in seconds; zero disables the transport idle timeout.
     pub max_idle_timeout: u64,
-    /// Desired effective UDP socket receive buffer (bytes). 0 = OS default.
     pub udp_receive_buffer_bytes: u32,
-    /// Desired effective UDP socket send buffer (bytes). 0 = OS default.
     pub udp_send_buffer_bytes: u32,
 }
 impl Default for Settings {

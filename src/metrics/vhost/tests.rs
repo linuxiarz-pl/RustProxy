@@ -5,7 +5,13 @@ mod vhost_tests {
         let m = VhostMetrics::default();
         m.active.store(5, Ordering::Relaxed);
         for micros in [1, 5_000, 5_001, 25_000, 5_000_001] {
-            m.complete(200, false, std::time::Duration::from_micros(micros), 0, 1040);
+            m.complete(
+                200,
+                false,
+                std::time::Duration::from_micros(micros),
+                0,
+                1040,
+            );
         }
         let (cumulative, total) = m.duration_histogram();
         assert_eq!(total, 5);
@@ -28,7 +34,7 @@ mod vhost_tests {
         assert_eq!(n(&m.status[4]), 1);
         assert_eq!(n(&m.buckets[1]), 0);
         assert_eq!(n(&m.buckets[2]), 1);
-        assert_eq!(n(&m.buckets[10]), 0); // exclusive +Inf bin
+        assert_eq!(n(&m.buckets[10]), 0);
         let (buckets, count) = m.duration_histogram();
         assert_eq!(buckets[1], 0);
         assert_eq!(buckets[2], 1);

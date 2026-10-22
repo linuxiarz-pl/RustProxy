@@ -214,9 +214,6 @@ impl App {
             Arc::downgrade(&app),
             app.shutdown.clone(),
         ));
-        // High request rates create short-lived allocations in Hyper/Tokio and
-        // cache fill paths. glibc may retain already-free arenas as RSS. Trim
-        // them periodically without evicting live cache objects or connections.
         let trim_shutdown = app.shutdown.clone();
         let trim_app = Arc::downgrade(&app);
         app.tunnels.spawn(async move {

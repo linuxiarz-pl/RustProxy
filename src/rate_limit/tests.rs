@@ -129,7 +129,6 @@ mod tests {
             assert!(limiter.check_with_user_agent(7, "a", ip, None, Some("Browser"), &settings).is_ok());
         }
         assert!(limiter.check_with_user_agent(7, "a", ip, None, Some("Browser"), &settings).is_err());
-        // The same IP and UA on a different vhost gets a separate quota.
         assert!(limiter.check_with_user_agent(7, "b", ip, None, Some("BadBot"), &settings).is_ok());
     }
     #[test]

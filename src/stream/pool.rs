@@ -1,4 +1,3 @@
-// Bounded Layer-4 backend pools. No async locks on the traffic hot path.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BalanceAlgorithm {
@@ -26,9 +25,7 @@ pub struct HealthCheck {
     pub timeout_ms: u64,
     pub rise: u32,
     pub fall: u32,
-    /// Hexadecimal payload sent only to the configured backend when response matching is set.
     pub payload_hex: String,
-    /// Exact hex response. Without this, UDP remains unverified and no probes are sent.
     pub expect_hex: Option<String>,
 }
 impl Default for HealthCheck {
@@ -159,8 +156,6 @@ impl Host {
     }
 }
 
-// health states are distinct from eligibility: an unverified UDP backend may receive
-// traffic, but must never be labeled "healthy" by a local UDP connect().
 const HEALTH_UNVERIFIED: u8 = 0;
 const HEALTH_CHECKING: u8 = 1;
 const HEALTH_HEALTHY: u8 = 2;
@@ -343,7 +338,6 @@ impl Pool {
         if !backend.eligible() || !backend.reserve() {
             return None;
         }
-        // A health result may have arrived after the first eligibility read.
         if !backend.eligible() {
             backend.active.fetch_sub(1, Ordering::AcqRel);
             return None;
@@ -363,8 +357,6 @@ impl Pool {
         let offset = self.cursor.fetch_add(1, Ordering::Relaxed) as usize;
         match self.algorithm {
             BalanceAlgorithm::RoundRobin => {
-                // Recompute the bounded eligible weight on each assignment:
-                // unhealthy/draining/capacity-full peers do not skew the ratio.
                 let available = |b: &Arc<RuntimeBackend>| {
                     b.eligible()
                         && b.max_sessions
@@ -391,8 +383,6 @@ impl Pool {
                     }
                     ticket -= backend.weight as usize;
                 }
-                // A concurrent session or health transition may invalidate the
-                // preferred peer after the snapshot: try each other peer once.
                 for delta in 0..self.backends.len() {
                     let index = (preferred + delta) % self.backends.len();
                     if let Some(lease) = self.assign(index) {

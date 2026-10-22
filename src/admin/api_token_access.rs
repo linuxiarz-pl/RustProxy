@@ -1,5 +1,3 @@
-// Narrow method/path allowlist: tokens never inherit browser-only administration
-// routes (password/session, credentials, backups, docs, preferences or SSE).
 fn general_api_token_allowed(method: &Method, path: &str, permission: &str) -> bool {
     let read = method == Method::GET
         && matches!(

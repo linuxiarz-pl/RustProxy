@@ -1,4 +1,3 @@
-//! Explicit network ACLs. Peer IP is default; only the central explicit trusted-proxy policy may resolve a forwarded client IP.
 use anyhow::{ensure, Context, Result};
 use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
@@ -76,20 +75,12 @@ impl Acl {
         })
     }
 }
-/// One reusable profile. Only the set of profiles attached to the same Vhost
-/// is combined; local Vhost ACLs, locations and global host rules remain
-/// independent restrictions.
 #[derive(Debug, Clone)]
 pub struct ProfileAccess {
     pub acl: Option<CompiledAcl>,
     pub countries: crate::rate_limit::CountryAccess,
 }
 
-/// Keep the single-profile rules unchanged. With multiple profiles, explicit
-/// IP or country denies prevail across all profiles, explicit allows are a
-/// union, and unmatched defaults allow only when every profile allows by
-/// default. This avoids interpreting an unmatched default-deny as a veto of
-/// another profile's explicit exception.
 pub fn allows_profiles_with_country(
     profiles: &[ProfileAccess],
     peer: IpAddr,
@@ -120,8 +111,6 @@ pub fn allows_profiles_with_country(
     explicit_allow || defaults_allow
 }
 
-/// The legacy singular reference remains supported. Modern clients write the
-/// array only; if both exist we require both policies to avoid silent bypass.
 pub fn profile_ids<'a>(legacy: Option<&'a str>, ids: &'a [String]) -> impl Iterator<Item = &'a str> {
     legacy.into_iter().chain(ids.iter().map(String::as_str))
 }
@@ -157,8 +146,6 @@ impl CompiledAcl {
         allowed.then_some(Action::Allow)
     }
 
-    /// Explicit deny beats all matching allow rules. Otherwise, allow or the default applies.
-    /// Host policy and route policy are both evaluated, so route allow cannot override host deny.
     pub fn allows(&self, peer: IpAddr) -> bool {
         match self.explicit_action(peer) {
             Some(Action::Deny) => false,
@@ -168,10 +155,6 @@ impl CompiledAcl {
     }
 }
 
-/// Evaluate the IP and country controls that belong to one access-policy scope.
-/// Explicit IP denies and blocked countries always deny. In allow-only country mode,
-/// a listed country or an explicit IP allow is sufficient; this lets a default-deny
-/// policy express e.g. "private networks OR PL/DE" without weakening other scopes.
 pub fn allows_with_country(
     acl: Option<&CompiledAcl>,
     countries: &crate::rate_limit::CountryAccess,
@@ -203,10 +186,6 @@ pub fn allows_with_country(
         }
     }
 }
-/// Validate the already-decoded routing representation used internally after
-/// matching/rewriting. Encoded spaces from a valid request are literal spaces
-/// at this stage; reserved separators, percent and dot-segment ambiguity stay
-/// forbidden.
 pub fn validate_decoded_routing_path(path: &str) -> Result<()> {
     ensure!(
         path.starts_with('/') && path.len() <= 8192,
@@ -225,10 +204,6 @@ pub fn validate_decoded_routing_path(path: &str) -> Result<()> {
     Ok(())
 }
 
-/// Validate a routing path without allocating for the common already-normalized
-/// form.  The slow path delegates to `routing_path` to preserve percent decode,
-/// UTF-8 validation, slash folding and ambiguity rejection exactly as before.
-/// Callers must not use this value as the upstream URL: the raw URI is forwarded.
 pub fn routing_path_view(raw: &str) -> Result<std::borrow::Cow<'_, str>> {
     ensure!(
         raw.starts_with('/') && raw.len() <= 8192,
@@ -251,12 +226,6 @@ pub fn routing_path_view(raw: &str) -> Result<std::borrow::Cow<'_, str>> {
     Ok(std::borrow::Cow::Borrowed(raw))
 }
 
-/// Routing/ACL use one decoded representation; upstream still receives the original path.
-/// Reject encoded separators, percent (double decoding), controls, ambiguous dot segments,
-/// matrix parameters and malformed UTF-8. Repeated literal separators are
-/// collapsed for routing/ACL decisions (matching nginx's default merge_slashes
-/// behavior), while the upstream request still retains its original target.
-/// No silent fallback to a less-restrictive route.
 pub fn routing_path(raw: &str) -> Result<String> {
     ensure!(
         raw.starts_with('/') && raw.len() <= 8192,

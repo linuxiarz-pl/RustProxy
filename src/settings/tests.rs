@@ -287,8 +287,6 @@ mod tests {
         assert_eq!(old_pin.allowed_hosts, vec!["other.example.test".to_owned()]);
         assert!(old_pin.explicitly_allowed_panel_host("panel.example.test"));
         assert!(old_pin.explicitly_allowed_panel_host("other.example.test"));
-        // Additional hosts are independent: editing/removing the pinned origin
-        // must not leave its former hostname in the saved strict list.
         let mut changed = admin.clone();
         changed.public_origin = Some("https://other.example.test".into());
         changed.validate(&tls).unwrap();

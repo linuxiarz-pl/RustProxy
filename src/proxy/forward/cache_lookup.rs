@@ -133,7 +133,6 @@ if let Some(ticket) = &cache_ticket {
                 .unwrap_or_else(|e| e.into_inner()) = "cache_miss";
         }
     } else if cached_revalidation.is_none() {
-        // Account a true cache miss even when the client requested validation.
         let _ = state.cache.get_tiered(ticket, cache_settings).await;
         state.cache.record(scope, &host, "MISS", "cache_miss");
         miss_recorded = true;
@@ -199,10 +198,6 @@ if only_cached {
     return response;
 }
 
-// Foreground fills are single-flight per base cache key. Range responses are
-// never fill leaders because a 206 is not stored as a separate cache object.
-// A follower can wake after a different Vary representation was published; in
-// that case it competes for the next flight instead of stampeding the origin.
 let mut fill_leader = None;
 if handshake.is_none()
     && matches!(range_selection, crate::cache::RangeSelection::None)

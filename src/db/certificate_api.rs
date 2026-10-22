@@ -5,7 +5,10 @@ use super::{
 use anyhow::{ensure, Context, Result};
 use sqlx::Row;
 
-fn normalized_certificate_api_ids(comment: &str, certificate_ids: &[String]) -> Result<Vec<String>> {
+fn normalized_certificate_api_ids(
+    comment: &str,
+    certificate_ids: &[String],
+) -> Result<Vec<String>> {
     ensure!(
         comment.len() <= 256 && !comment.chars().any(char::is_control),
         "invalid certificate API comment"
@@ -18,7 +21,9 @@ fn normalized_certificate_api_ids(comment: &str, certificate_ids: &[String]) -> 
     normalized.sort();
     normalized.dedup();
     ensure!(
-        normalized.iter().all(|value| value != "*" && crate::config::valid_id(value)),
+        normalized
+            .iter()
+            .all(|value| value != "*" && crate::config::valid_id(value)),
         "invalid certificate API certificate id"
     );
     ensure!(
@@ -36,7 +41,8 @@ fn credential_from_row(row: sqlx::sqlite::SqliteRow) -> Result<CertificateApiCre
         created_at: row.try_get("created_at")?,
         last_used_at: row.try_get("last_used_at")?,
         allow_deploy: row.try_get::<i64, _>("allow_deploy")? != 0,
-        certificate_ids: serde_json::from_str(&raw_ids).context("invalid certificate API grant ids")?,
+        certificate_ids: serde_json::from_str(&raw_ids)
+            .context("invalid certificate API grant ids")?,
     })
 }
 
@@ -135,7 +141,6 @@ impl Store {
         })
     }
 
-    // Metadata access never selects token_hash, including for a single credential.
     pub async fn certificate_api_credential(
         &self,
         key_id: &str,
@@ -154,7 +159,6 @@ impl Store {
         row.map(credential_from_row).transpose()
     }
 
-    // Do not touch token_hash, created_at, or last_used_at while editing settings.
     pub async fn edit_certificate_api_credential(
         &self,
         key_id: &str,
@@ -170,11 +174,12 @@ impl Store {
         let normalized_ids = normalized_certificate_api_ids(comment, certificate_ids)?;
         let ids_json = serde_json::to_string(&normalized_ids)?;
         let mut tx = self.pool.begin().await?;
-        let changed = sqlx::query("UPDATE certificate_api_credentials SET comment = ? WHERE key_id = ?")
-            .bind(comment)
-            .bind(key_id)
-            .execute(&mut *tx)
-            .await?;
+        let changed =
+            sqlx::query("UPDATE certificate_api_credentials SET comment = ? WHERE key_id = ?")
+                .bind(comment)
+                .bind(key_id)
+                .execute(&mut *tx)
+                .await?;
         if changed.rows_affected() == 0 {
             return Ok(None);
         }
@@ -193,7 +198,11 @@ impl Store {
             "certificate_api.edit",
             &format!(
                 "key_id={key_id}; scope={}; certificate_ids={}",
-                if allow_deploy { "deploy+reload" } else { "reload" },
+                if allow_deploy {
+                    "deploy+reload"
+                } else {
+                    "reload"
+                },
                 normalized_ids.join(",")
             ),
         )
@@ -202,7 +211,6 @@ impl Store {
         self.certificate_api_credential(key_id).await
     }
 
-    // Hash-only rotation preserves comment/grants and invalidates the old token at commit.
     pub async fn regenerate_certificate_api_token(
         &self,
         key_id: &str,
@@ -231,8 +239,13 @@ impl Store {
         if changed.rows_affected() == 0 {
             return Ok(None);
         }
-        audit_tx(&mut tx, actor, "certificate_api.regenerate", &format!("key_id={key_id}"))
-            .await?;
+        audit_tx(
+            &mut tx,
+            actor,
+            "certificate_api.regenerate",
+            &format!("key_id={key_id}"),
+        )
+        .await?;
         tx.commit().await?;
         self.certificate_api_credential(key_id).await
     }

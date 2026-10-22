@@ -264,10 +264,6 @@ async fn live_logs_command(dir: PathBuf, addr: SocketAddr) -> Result<()> {
                 Ok(Err(error)) => { eprintln!("live-log stream unavailable: {error}; reconnecting"); tokio::time::sleep(Duration::from_secs(1)).await; continue; }
                 Err(_) => { eprintln!("live-log stream connect timeout; reconnecting"); tokio::time::sleep(Duration::from_secs(1)).await; continue; }
             };
-            // The server subscribes before the SSE response is returned. Read the
-            // retained history only after that point, so requests cannot disappear
-            // between the initial snapshot and the live subscription. Buffered live
-            // duplicates are ignored by request id below.
             let history_limit = if last_id == 0 { 25 } else { 1024 };
             if let Ok(snapshot) = api(
                 &admin,
@@ -404,7 +400,6 @@ async fn read_config_file(file: PathBuf) -> Result<Config> {
         tokio::fs::metadata(&file).await?.len() <= config::MAX_CONFIG_BYTES as u64,
         "config file exceeds 256 KiB"
     );
-    // Bound actual reads as well as metadata; replacement/append races cannot grow memory.
     let data = tokio::task::spawn_blocking(move || {
         let file = std::fs::File::open(file)?;
         let mut bytes = Vec::new();

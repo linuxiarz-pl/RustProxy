@@ -77,7 +77,6 @@ fn compile_routing(
                 || host_bindings.iter().all(|l| l.tls),
             "prefixed affinity cookies require TLS on every resolved frontend"
         );
-        // Disabled vhosts also reserve their name, preventing fallback exposure.
         for name in &routing_hosts {
             let claimed = claimed_hosts.entry(name.clone()).or_default();
             for a in claimed.iter() {
@@ -91,8 +90,6 @@ fn compile_routing(
             }
             claimed.extend(host_bindings.iter().copied());
         }
-        // Backend definitions are irrelevant to a Web Server main source unless
-        // an enabled Custom Location explicitly uses Reverse Proxy.
         let needs_proxy_pool = host.source.is_reverse_proxy()
             || host.routes.iter().any(|route| {
                 route.enabled
@@ -119,8 +116,6 @@ fn compile_routing(
             None
         } else {
             let mut pool_settings = host.load_balancing.clone();
-            // Blank health-check Host means the first exact DNS name of the vhost.
-            // This is important when the backend URL is an IP shared by several vhosts.
             if pool_settings.health_check.host.is_none()
                 && (pool_settings.health_check.mode == crate::balance::HealthMode::Http
                     || host.backends.iter().any(|member| {
@@ -369,7 +364,6 @@ fn compile_routing(
             if host.enabled && route.enabled {
                 let (source, route_pool, backend) =
                     if route.response.is_some() || route.redirect.is_some() {
-                        // Local return/redirect is handled before source dispatch and needs no origin.
                         (CompiledSource::ReverseProxy, None, None)
                     } else {
                         match &route.source {

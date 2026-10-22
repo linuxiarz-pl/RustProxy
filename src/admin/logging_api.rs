@@ -52,8 +52,6 @@ async fn update_section(
                 config.logging = part.logging;
                 config.error_log = part.error_log;
             } else {
-                // Backward compatibility for clients that still send only the
-                // historical access-logging object to /api/config/logging.
                 config.logging =
                     serde_json::from_value(value).map_err(|e| invalid_section(&section, e))?;
             }
@@ -334,8 +332,6 @@ async fn events(
                 "events.too_many_viewers".into(),
             )
         })?;
-    // One bounded snapshot, produced only when the consumer polls. No per-client queue.
-    // Absolute expiry/revocation is rechecked on every snapshot; no immortal SSE sessions.
     let stream = futures_util::stream::unfold(
         (state, secret, permit, false, interval),
         |(state, secret, permit, delayed, interval)| async move {

@@ -168,8 +168,6 @@ mod tests {
             Direction::Request,
             Duration::from_secs(1),
         );
-        // Move the saved initial deadline into the past without wall-clock
-        // sleeps: the first Pending must create an already-expired timer.
         body.deadline = tokio::time::Instant::now() - Duration::from_secs(1);
         assert!(body.timer.is_none());
         let result = tokio::time::timeout(Duration::from_millis(200), body.frame()).await;

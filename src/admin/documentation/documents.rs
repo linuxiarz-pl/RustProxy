@@ -1,6 +1,3 @@
-//! Embedded current-version Markdown guides for the authenticated documentation Reader.
-//! Keep this list in sync with docs/README.md. The embedded files must exist at build time.
-
 macro_rules! reader_doc {
     ($path:literal, $category:literal) => {
         (

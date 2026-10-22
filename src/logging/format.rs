@@ -49,9 +49,6 @@ pub struct SinkStats {
     pub errors: u64,
 }
 
-// History owns entries only when there is no external sink.  With a sink,
-// both the queue and history share one immutable record instead of copying
-// every allocated string on each request.
 enum HistoryEntry {
     Owned(LogEntry),
     Shared(Arc<LogEntry>),
@@ -164,7 +161,6 @@ impl Logs {
             self.dropped.fetch_add(1, Ordering::Relaxed);
             None
         };
-        // Evicted record destruction must happen outside the history mutex.
         drop(evicted);
     }
     pub fn push(&self, entry: LogEntry) {
@@ -181,8 +177,6 @@ impl Logs {
             None
         };
         if let Some(permit) = sink_permit {
-            // One Arc allocation replaces a full LogEntry clone: no per-field
-            // String allocations for the active file/network logging path.
             let shared = Arc::new(entry);
             let live = has_viewers.then(|| shared.as_ref().clone());
             self.retain(HistoryEntry::Shared(shared.clone()));
@@ -191,7 +185,6 @@ impl Logs {
             }
             permit.send(shared);
         } else {
-            // History-only operation retains the original no-Arc/no-copy path.
             let live = has_viewers.then(|| entry.clone());
             self.retain(HistoryEntry::Owned(entry));
             if let Some(live) = live {
@@ -203,11 +196,12 @@ impl Logs {
         if self.settings.load().enabled() {
             match self.sink.try_reserve() {
                 Ok(permit) => permit.send(Arc::new(entry)),
-                Err(_) => { self.sink_dropped.fetch_add(1, Ordering::Relaxed); }
+                Err(_) => {
+                    self.sink_dropped.fetch_add(1, Ordering::Relaxed);
+                }
             }
         }
     }
-    /// Persist transport/protocol failures without polluting the bounded Live Logs buffer.
     pub fn push_protocol_error(
         &self,
         kind: &'static str,
@@ -220,7 +214,16 @@ impl Logs {
         tls_sni: Option<String>,
     ) {
         self.push_protocol_error_attributed(
-            kind, detail, client, local, transport, http_version, status, tls_sni, None, None,
+            kind,
+            detail,
+            client,
+            local,
+            transport,
+            http_version,
+            status,
+            tls_sni,
+            None,
+            None,
             "none",
         );
     }
@@ -349,11 +352,7 @@ fn value_for(entry: &LogEntry, name: &str) -> Value {
             .clone()
             .map(Value::String)
             .unwrap_or(Value::Null),
-        "sni" => entry
-            .sni
-            .clone()
-            .map(Value::String)
-            .unwrap_or(Value::Null),
+        "sni" => entry.sni.clone().map(Value::String).unwrap_or(Value::Null),
         "authority" => entry
             .authority
             .clone()

@@ -139,8 +139,6 @@ mod tests {
                     assert_eq!(direct_headers, cached_headers);
                 }
             }
-            // When the peer becomes trusted after a config swap, the single-entry
-            // untrusted cache must never override the incoming proxy chain.
             if peer.is_ipv4() {
                 let trusted = Settings {
                     trusted_proxies: vec!["192.0.2.0/24".to_owned()],

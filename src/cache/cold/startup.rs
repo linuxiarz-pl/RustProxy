@@ -27,8 +27,6 @@ impl Cache {
             return;
         };
 
-        // v0.21 intentionally does not migrate the legacy flat cold-cache layout.
-        // Remove only known cache artifacts from the old root and rebuild naturally.
         let mut shard_dirs = Vec::new();
         for item in read_dir.flatten() {
             let path = item.path();

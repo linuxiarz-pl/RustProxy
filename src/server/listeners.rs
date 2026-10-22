@@ -83,13 +83,11 @@ fn hpack_integer(out: &mut Vec<u8>, value: usize, prefix_bits: u8, first: u8) {
 }
 
 fn hpack_string(out: &mut Vec<u8>, value: &[u8]) {
-    // Huffman bit stays clear; the bootstrap encoder is deliberately simple.
     hpack_integer(out, value.len(), 7, 0);
     out.extend_from_slice(value);
 }
 
 fn hpack_literal(out: &mut Vec<u8>, name: &str, value: &str) {
-    // Literal Header Field without Indexing, new name (RFC 7541 section 6.2.2).
     out.push(0);
     hpack_string(out, name.as_bytes());
     hpack_string(out, value.as_bytes());
@@ -203,22 +201,17 @@ fn h2_headers_frame<B>(request: &Request<B>) -> std::result::Result<Bytes, &'sta
         ((length >> 16) & 0xff) as u8,
         ((length >> 8) & 0xff) as u8,
         (length & 0xff) as u8,
-        0x1, // HEADERS
-        0x5, // END_STREAM | END_HEADERS
+        0x1, 
+        0x5, 
         0,
         0,
         0,
-        1, // stream 1 is the HTTP/1.1 upgrade request
+        1, 
     ]);
     frame.extend_from_slice(&block);
     Ok(Bytes::from(frame))
 }
 
-/// After a successful 101 response the client sends the normal HTTP/2 client
-/// connection preface. Hyper still needs to observe the upgrade request as
-/// stream 1, so this adapter injects one synthetic HEADERS frame immediately
-/// after the client's mandatory initial SETTINGS frame. All later streams are
-/// handled by Hyper's normal HTTP/2 state machine.
 struct H2cUpgradeIo<I> {
     inner: I,
     injected_headers: Bytes,
@@ -344,9 +337,6 @@ impl<I: AsyncWrite + Unpin> AsyncWrite for H2cUpgradeIo<I> {
     }
 }
 
-/// Shared HTTP/2 activity state. Idle shutdown is allowed only when there are
-/// no active streams and no recent frame traffic. Lifetime shutdown ignores idle
-/// state but still uses the same GOAWAY -> drain -> TCP close sequence.
 struct H2ConnectionState {
     started: std::time::Instant,
     last_activity_ms: AtomicU64,

@@ -42,11 +42,8 @@ const SINK_TIMEOUT: Duration = Duration::from_secs(5);
 pub struct FileSink {
     pub enabled: bool,
     pub path: String,
-    /// Write one JSONL file per resolved vhost instead of one combined file.
     #[serde(default)]
     pub per_vhost: bool,
-    /// Directory used by per-vhost mode. Files are named `<vhost>.jsonl`;
-    /// unmatched requests are written to `_unmatched.jsonl`.
     #[serde(default = "default_vhost_log_directory")]
     pub directory: String,
 }
@@ -101,7 +98,6 @@ impl Default for LokiSink {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct JsonFormat {
-    /// output field -> LogEntry field. Empty means the complete standard entry.
     pub fields: BTreeMap<String, String>,
     pub static_fields: BTreeMap<String, String>,
 }
@@ -109,10 +105,7 @@ pub struct JsonFormat {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
-    /// Capture a bounded User-Agent value in access logs and traffic analytics.
     pub capture_user_agent: bool,
-    /// Resolve the effective client IP through the loaded GeoIP database.
-    /// Disabled by default because this adds per-request lookup work.
     pub capture_country: bool,
     pub file: FileSink,
     pub logstash: LogstashSink,
@@ -370,9 +363,6 @@ impl ErrorLogController {
         self.settings.store(Arc::new(settings));
         self.settings_changed.send_replace(());
     }
-    /// All diagnostics go to stderr when file logging is disabled. With a file
-    /// configured, warnings/errors go only to that file (unless the sink fails).
-    /// Informational startup messages remain on the console.
     pub fn console_enabled_for(&self, level: &Level) -> bool {
         !matches!(*level, Level::WARN | Level::ERROR) || !self.settings.load().enabled
     }
@@ -383,9 +373,6 @@ impl ErrorLogController {
         }
         if let Err(error) = self.sender.try_send(event) {
             self.dropped.fetch_add(1, Ordering::Relaxed);
-            // An overloaded/closed sink must not silently swallow a diagnostic
-            // suppressed by the console filter. This emergency path is bounded
-            // to one event and only runs on a failed non-blocking enqueue.
             write_error_fallback(&error.into_inner(), config.format);
         }
     }

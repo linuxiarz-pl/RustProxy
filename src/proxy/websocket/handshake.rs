@@ -153,9 +153,6 @@ pub fn validate(request: &Request) -> Result<Handshake> {
     })
 }
 
-/// Validate the RFC 8441 bootstrap used by RFC 9220 on HTTP/3. The
-/// Sec-WebSocket-Key/Accept proof belongs only to the HTTP/1.1 hop, so a fresh
-/// key is synthesized later for the backend Upgrade request.
 pub fn validate_h3(request: &Request) -> Result<Handshake> {
     ensure!(
         request.method() == Method::CONNECT && request.version() == Version::HTTP_3,
@@ -196,9 +193,6 @@ pub fn validate_h3(request: &Request) -> Result<Handshake> {
     })
 }
 
-/// Validate RFC 8441 Extended CONNECT on HTTP/2. The downstream hop does not
-/// use Sec-WebSocket-Key/Accept; a fresh RFC 6455 key is generated only when
-/// RustProxy has to bridge the stream to an HTTP/1.1 backend.
 pub fn validate_h2(request: &Request) -> Result<Handshake> {
     ensure!(
         request.method() == Method::CONNECT && request.version() == Version::HTTP_2,
@@ -258,12 +252,6 @@ pub fn validate_response(
     legacy_support: bool,
 ) -> Result<()> {
     if legacy_support {
-        // Some older embedded servers return a valid 101 + Sec-WebSocket-Accept
-        // while omitting Connection: Upgrade, duplicating Upgrade, or attaching
-        // zero/meaningless HTTP body-framing headers. The connection is dedicated
-        // to the upgraded tunnel and those framing headers are stripped before the
-        // downstream response, so keep the cryptographic accept proof strict while
-        // tolerating the legacy response syntax.
         ensure!(
             has_token(headers, "upgrade", "websocket"),
             "invalid legacy upstream upgrade"

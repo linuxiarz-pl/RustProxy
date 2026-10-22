@@ -123,7 +123,6 @@ fn old_widget_preferences_preserve_order_opt_in_and_survive_unknown_ids() {
         .dashboard_hidden_widgets
         .contains(&"extra_process_cpu".into()));
     assert!(prefs.dashboard_widgets.contains(&"backend_table".into()));
-    // 0.33.0 WWW cards stay opt-in when upgrading an old saved custom layout.
     for id in [
         "www_status",
         "www_kind",
@@ -186,7 +185,6 @@ fn saved_dashboard_order_and_visibility_survive_new_factory_preset() {
     assert!(prefs
         .dashboard_hidden_widgets
         .contains(&"backend_traffic".to_owned()));
-    // WWW was absent from the saved document and is introduced only as opt-in.
     assert!(prefs
         .dashboard_hidden_widgets
         .contains(&"www_status".to_owned()));

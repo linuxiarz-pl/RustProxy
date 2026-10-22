@@ -37,11 +37,6 @@ pub enum Preset {
     Uber,
 }
 
-/// Large transformable responses can temporarily own the collected origin body,
-/// a decoded buffer and the transformed output at the same time. On glibc, freed
-/// pages may remain in malloc arenas for a long time. The systemd unit also caps
-/// arena proliferation with `MALLOC_ARENA_MAX=2`; this low-frequency trim handles
-/// the large transient buffers without adding a trim syscall to every request.
 fn trim_allocator_after_large_transform(released_bytes: usize) {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
@@ -78,27 +73,16 @@ fn trim_allocator_after_large_transform(released_bytes: usize) {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
-    /// Global kill switch. Per-vhost opt-in is still required.
     pub enabled: bool,
-    /// Last resource profile explicitly selected in the administrator UI. The
-    /// numeric limits below are authoritative; this field only preserves UI
-    /// intent across reloads.
     pub preset: Option<Preset>,
     pub javascript: bool,
     pub css: bool,
     pub html: bool,
     pub svg: bool,
     pub json: bool,
-    /// Optional extension allow-list. Content-Type recognition remains available,
-    /// but an extension outside this list is never transformed by extension alone.
     pub extensions: Vec<String>,
-    /// Hard aggregation/decode ceiling for transformable static responses.
     pub max_body_bytes: usize,
-    /// Process-wide ceiling for estimated temporary response buffers owned by
-    /// active transformations. This is a limit, not a pre-allocation.
     pub memory_budget_bytes: usize,
-    /// Process-wide number of transformation attempts allowed to own an active
-    /// transform slot at the same time. Excess work fails open unchanged.
     pub max_inflight: usize,
 }
 impl Default for Settings {
@@ -156,8 +140,6 @@ impl Settings {
     }
 }
 
-/// Per-vhost transformation policy. Unlike cache overrides, transformation is
-/// deliberately opt-in per vhost even when the global engine is enabled.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Overrides {
@@ -231,8 +213,6 @@ impl Kind {
     }
 }
 
-/// Origin validators are retained separately because transformed bytes receive
-/// a RustProxy validator that must never be sent back to the origin.
 #[derive(Debug, Clone)]
 pub struct OriginValidators {
     pub etag: Option<HeaderValue>,
@@ -246,18 +226,12 @@ pub struct Applied {
     pub transformed_bytes: usize,
 }
 
-/// Internal observability marker for a response which was examined by the
-/// transform stage but intentionally left unchanged. Reasons are fixed tokens
-/// and never contain request or response data.
 #[derive(Debug, Clone, Copy)]
 pub struct Skipped {
     pub kind: Option<Kind>,
     pub reason: &'static str,
 }
 
-/// Marker restored on responses served from a cached transformed
-/// representation. It lets diagnostics distinguish a transformed HIT from an
-/// ordinary cached object without re-running the transformer.
 #[derive(Debug, Clone, Copy)]
 pub struct CachedTransformed;
 
@@ -338,7 +312,6 @@ pub struct MetricsView {
 
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct ResourceUsage {
-    /// Estimated temporary transform bytes currently reserved by active work.
     pub memory_reserved_bytes: usize,
     pub memory_budget_bytes: usize,
     pub inflight: usize,
@@ -422,9 +395,5 @@ impl Metrics {
     }
 }
 
-/// Marks a response whose upstream content-negotiation dimension has been
-/// normalized to the identity representation. The shared cache can therefore
-/// ignore origin `Vary: Accept-Encoding`; downstream compression recreates the
-/// client-specific encoding after the cache lookup.
 #[derive(Debug, Clone, Copy)]
 pub struct CanonicalIdentity;

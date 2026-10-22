@@ -75,8 +75,6 @@ const STREAM_LIST_SORT_COLUMNS: &[&str] = &[
     "maxConnections",
     "idleTimeout",
 ];
-// The same JSON registry is embedded into the authenticated admin JS bundle.
-// No independent allowlist is maintained by the browser or backend.
 #[derive(serde::Deserialize)]
 struct DashboardWidgetDefinition {
     id: String,
@@ -89,9 +87,6 @@ static DASHBOARD_WIDGETS: std::sync::LazyLock<Vec<DashboardWidgetDefinition>> =
             .expect("invalid bundled Overview Cards registry")
     });
 
-// A single operator-curated factory preset feeds both the Rust API defaults
-// and the authenticated dashboard. New registry widgets remain opt-in unless
-// explicitly added to the preset; saved user preferences are never rewritten.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DashboardDefaultPreset {
@@ -147,8 +142,6 @@ static DASHBOARD_DEFAULT_PRESET: std::sync::LazyLock<DashboardDefaultPreset> =
         preset
     });
 
-// None denotes the legacy grouped layout. Some({}) switches to freely
-// ordered 12-column CSS Grid while retaining every historical card width.
 fn valid_dashboard_span(display_type: &str, span: u8) -> bool {
     match display_type {
         "table" => matches!(span, 6 | 12),

@@ -211,16 +211,23 @@ mod tests {
 
     #[test]
     fn error_redaction_preserves_json_and_debug_escaping_without_leaking_secret_suffixes() {
-        for secret in ["pem-data", "left\"right", "left\\right", "ending\\", "left\\\"right", "first\nsecond"] {
+        for secret in [
+            "pem-data",
+            "left\"right",
+            "left\\right",
+            "ending\\",
+            "left\\\"right",
+            "first\nsecond",
+        ] {
             let plain = serde_json::to_string(&serde_json::json!({
                 "private_key": secret, "visible": "keep"
-            })).unwrap();
+            }))
+            .unwrap();
             let redacted = redact_text(&plain);
             let value: Value = serde_json::from_str(&redacted).unwrap();
             assert_eq!(value["private_key"], "[REDACTED]");
             assert_eq!(value["visible"], "keep");
 
-            // EventVisitor::record_debug uses this exact formatting operation.
             let debug = format!("{plain:?}");
             let debug_redacted = redact_text(&debug);
             let decoded: String = serde_json::from_str(&debug_redacted).unwrap();
@@ -236,8 +243,15 @@ mod tests {
 
     #[test]
     fn error_redaction_removes_private_pem_and_preserves_public_diagnostics() {
-        for label in ["PRIVATE KEY", "RSA PRIVATE KEY", "EC PRIVATE KEY", "ENCRYPTED PRIVATE KEY"] {
-            let input = format!("before -----BEGIN {label}-----\nsynthetic-secret\n-----END {label}----- after");
+        for label in [
+            "PRIVATE KEY",
+            "RSA PRIVATE KEY",
+            "EC PRIVATE KEY",
+            "ENCRYPTED PRIVATE KEY",
+        ] {
+            let input = format!(
+                "before -----BEGIN {label}-----\nsynthetic-secret\n-----END {label}----- after"
+            );
             assert_eq!(redact_text(&input), "before [REDACTED PRIVATE KEY] after");
         }
         let public = "-----BEGIN CERTIFICATE-----\npublic-test-data\n-----END CERTIFICATE-----";
@@ -281,7 +295,8 @@ mod tests {
         assert!(!controller.console_enabled_for(&Level::ERROR));
         assert!(controller.console_enabled_for(&Level::INFO));
 
-        let subscriber = tracing_subscriber::registry().with(ErrorLogLayer::new(controller.clone()));
+        let subscriber =
+            tracing_subscriber::registry().with(ErrorLogLayer::new(controller.clone()));
         tracing::subscriber::with_default(subscriber, || {
             tracing::warn!(target: "rust_proxy::tests", "PHP-FPM FastCGI stderr");
             tracing::error!(target: "rust_proxy::tests", "RustProxy worker panicked");
@@ -347,9 +362,16 @@ mod tests {
         assert_eq!(retained.len(), HISTORY_CAPACITY);
         assert_eq!(
             retained.iter().map(|item| item.id).collect::<Vec<_>>(),
-            (3..HISTORY_CAPACITY + 3).rev().map(|id| id as u64).collect::<Vec<_>>()
+            (3..HISTORY_CAPACITY + 3)
+                .rev()
+                .map(|id| id as u64)
+                .collect::<Vec<_>>()
         );
-        for item in [&retained[0], &retained[HISTORY_CAPACITY / 2], retained.last().unwrap()] {
+        for item in [
+            &retained[0],
+            &retained[HISTORY_CAPACITY / 2],
+            retained.last().unwrap(),
+        ] {
             assert_eq!(
                 serde_json::to_value(item).unwrap(),
                 serde_json::to_value(history_entry(item.id as usize)).unwrap()
@@ -391,17 +413,24 @@ mod tests {
             producer.push(item);
             finished.send(()).unwrap();
         });
-        // Release the guard before joining even on failure, so an accidental
-        // blocking-lock regression fails this test instead of hanging the suite.
         let completed = completion.recv_timeout(Duration::from_secs(2));
         drop(history);
         worker.join().unwrap();
         completed.expect("history contention must not block live/sink delivery");
 
         assert_eq!(logs.dropped.load(Ordering::Relaxed), 1);
-        assert_eq!(serde_json::to_value(logs.recent()).unwrap(), json!([sentinel]));
-        assert_eq!(serde_json::to_value(live.try_recv().unwrap()).unwrap(), expected);
-        assert!(matches!(live.try_recv(), Err(broadcast::error::TryRecvError::Empty)));
+        assert_eq!(
+            serde_json::to_value(logs.recent()).unwrap(),
+            json!([sentinel])
+        );
+        assert_eq!(
+            serde_json::to_value(live.try_recv().unwrap()).unwrap(),
+            expected
+        );
+        assert!(matches!(
+            live.try_recv(),
+            Err(broadcast::error::TryRecvError::Empty)
+        ));
 
         let persisted = tokio::time::timeout(Duration::from_secs(5), async {
             loop {
@@ -412,10 +441,15 @@ mod tests {
                 }
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
-        }).await.expect("contended history entry must still reach the configured file sink");
+        })
+        .await
+        .expect("contended history entry must still reach the configured file sink");
         shutdown.cancel();
         assert_eq!(persisted.lines().count(), 1);
-        assert_eq!(serde_json::from_str::<Value>(persisted.trim_end()).unwrap(), expected);
+        assert_eq!(
+            serde_json::from_str::<Value>(persisted.trim_end()).unwrap(),
+            expected
+        );
         let stats = logs.stats();
         assert_eq!(stats.queue_capacity, SINK_QUEUE);
         assert_eq!(stats.queue_dropped, 0);
@@ -441,14 +475,15 @@ mod tests {
         let item = entry();
         let expected = serde_json::to_value(&item).unwrap();
         logs.push(item);
-        assert_eq!(serde_json::to_value(live.try_recv().unwrap()).unwrap(), expected);
+        assert_eq!(
+            serde_json::to_value(live.try_recv().unwrap()).unwrap(),
+            expected
+        );
         assert_eq!(serde_json::to_value(&logs.recent()[0]).unwrap(), expected);
     }
 
     #[test]
     fn enabled_external_sink_retains_existing_queue_drop_accounting() {
-        // The default test Logs has a closed sink receiver. Delivering to a
-        // configured external sink must still account for its failure.
         let logs = Logs::default();
         let mut settings = Settings::default();
         settings.file.enabled = true;
@@ -461,9 +496,15 @@ mod tests {
     #[test]
     fn redaction_leaves_ordinary_strings_borrowed_and_preserves_secret_matching() {
         use std::borrow::Cow;
-        assert!(matches!(redact_text_cow("GET /index.html"), Cow::Borrowed(_)));
+        assert!(matches!(
+            redact_text_cow("GET /index.html"),
+            Cow::Borrowed(_)
+        ));
         assert!(matches!(redact_text_cow("hello € world"), Cow::Borrowed(_)));
-        assert!(matches!(redact_text_cow("?api_token=topsecret"), Cow::Owned(_)));
+        assert!(matches!(
+            redact_text_cow("?api_token=topsecret"),
+            Cow::Owned(_)
+        ));
         let mut value = json!({
             "ToKeN": "secret-value",
             "ordinary": "hello € world",
@@ -484,9 +525,18 @@ mod tests {
         let mut settings = Settings::default();
         settings.file.enabled = true;
         settings.file.path = path.to_string_lossy().into_owned();
-        settings.format.fields.insert("request_number".into(), "id".into());
-        settings.format.fields.insert("request_path".into(), "path".into());
-        settings.format.static_fields.insert("service".into(), "rustproxy".into());
+        settings
+            .format
+            .fields
+            .insert("request_number".into(), "id".into());
+        settings
+            .format
+            .fields
+            .insert("request_path".into(), "path".into());
+        settings
+            .format
+            .static_fields
+            .insert("service".into(), "rustproxy".into());
         let stop = CancellationToken::new();
         let logs = Logs::start(settings, stop.clone());
         const COUNT: usize = 180;
@@ -507,7 +557,9 @@ mod tests {
                 }
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
-        }).await.expect("all accepted local file records must be written");
+        })
+        .await
+        .expect("all accepted local file records must be written");
         stop.cancel();
         assert_eq!(logs.stats().queue_dropped, 0);
         assert_eq!(logs.stats().errors, 0);
@@ -515,7 +567,10 @@ mod tests {
         for (id, line) in lines.lines().enumerate() {
             let record: Value = serde_json::from_str(line).unwrap();
             assert_eq!(record["request_number"], id as u64);
-            assert_eq!(record["request_path"], format!("/test/{id}?token=[REDACTED]"));
+            assert_eq!(
+                record["request_path"],
+                format!("/test/{id}?token=[REDACTED]")
+            );
             assert_eq!(record["service"], "rustproxy");
             assert_eq!(record.as_object().unwrap().len(), 3);
         }
@@ -539,7 +594,9 @@ mod tests {
         mapped.fields.insert("http_status".into(), "status".into());
         mapped.static_fields.insert("service".into(), "edge".into());
         let mut nested = JsonFormat::default();
-        nested.static_fields.insert("token".into(), "secret-value".into());
+        nested
+            .static_fields
+            .insert("token".into(), "secret-value".into());
         let defaults = JsonFormat::default();
         for (record, format) in [
             (&clean, &defaults),
@@ -577,16 +634,20 @@ mod tests {
             assert!(matches!(history.back(), Some(HistoryEntry::Shared(_))));
             assert_eq!(history.back().unwrap().entry().id, sample.id);
         }
-        assert_eq!(serde_json::to_value(logs.recent()).unwrap(), json!([sample]));
+        assert_eq!(
+            serde_json::to_value(logs.recent()).unwrap(),
+            json!([sample])
+        );
         tokio::time::timeout(Duration::from_secs(10), async {
             while logs.stats().sent == 0 {
                 tokio::time::sleep(Duration::from_millis(5)).await;
             }
-        }).await.unwrap();
+        })
+        .await
+        .unwrap();
         shutdown.cancel();
         assert_eq!(logs.stats().queue_dropped, 0);
         let jsonl = tokio::fs::read_to_string(path).await.unwrap();
         assert_eq!(jsonl.lines().count(), 1);
     }
-
 }

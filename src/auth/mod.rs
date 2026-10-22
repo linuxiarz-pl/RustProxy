@@ -1,5 +1,3 @@
-//! Password authentication is confined to the control plane.
-//! Expensive Argon2 work runs on bounded blocking workers, not Tokio network workers.
 mod files;
 mod store;
 use crate::{db::Store, runtime::ApiError};
@@ -151,7 +149,6 @@ impl Auth {
         } else {
             None
         };
-        // Generate valid dummy work for unknown usernames. This happens only at startup.
         let dummy_hash = hash_password_offline(random_secret()).await?;
         Ok(Arc::new(Self {
             store,

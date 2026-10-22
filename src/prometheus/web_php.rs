@@ -1,4 +1,3 @@
-// Only configured Web Service IDs and bounded enumerated classes/reasons are labels.
 fn render_web_php(snapshot: &crate::config::Snapshot, f: &mut Families) {
     use crate::web_server::metrics::PHP_FAILURE_NAMES;
     let config = &snapshot.envelope.config;

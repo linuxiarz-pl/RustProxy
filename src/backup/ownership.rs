@@ -37,11 +37,11 @@ fn set_tree_owner(path: &Path, owner: TreeOwner) -> Result<()> {
         }
         let raw = CString::new(path.as_os_str().as_bytes())
             .context("restore path contains an embedded NUL")?;
-        // lchown changes the link itself instead of following a restored symlink.
         let rc = unsafe { libc::lchown(raw.as_ptr(), owner.uid, owner.gid) };
         if rc != 0 {
-            return Err(std::io::Error::last_os_error())
-                .with_context(|| format!("restore ownership update failed for {}", path.display()));
+            return Err(std::io::Error::last_os_error()).with_context(|| {
+                format!("restore ownership update failed for {}", path.display())
+            });
         }
         Ok(())
     }
@@ -53,4 +53,3 @@ fn set_tree_owner(path: &Path, owner: TreeOwner) -> Result<()> {
 fn set_tree_owner(_path: &Path, _owner: TreeOwner) -> Result<()> {
     Ok(())
 }
-

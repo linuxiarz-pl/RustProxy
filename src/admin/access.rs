@@ -46,8 +46,6 @@ fn single_header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     }
 }
 fn unauthorized(request: &Request) -> Response {
-    // Only top-level documentation navigation gets a fixed, same-origin login
-    // redirect. API/spec/assets ALWAYS return a small 401, never a login HTML body.
     if (request.method() == Method::GET || request.method() == Method::HEAD)
         && matches!(request.uri().path(), "/docs" | "/docs/")
     {
@@ -65,9 +63,6 @@ fn admin_request_authority(request: &Request, tls: bool) -> Result<String, ()> {
     };
 
     if matches!(request.version(), Version::HTTP_2 | Version::HTTP_3) {
-        // Hyper exposes :authority through the request URI for H2/H3. Browsers do
-        // not have to send a legacy Host field, so requiring one here rejects
-        // perfectly valid administration requests negotiated over ALPN h2.
         let authority = request.uri().authority().ok_or(())?.as_str();
         if let Some(scheme) = request.uri().scheme_str() {
             if scheme != if tls { "https" } else { "http" } {
@@ -86,9 +81,6 @@ fn admin_request_authority(request: &Request, tls: bool) -> Result<String, ()> {
         return Ok(authority.to_owned());
     }
 
-    // The administration listener is an origin server, never a forward proxy.
-    // HTTP/1.x therefore keeps the existing exact single-Host requirement and
-    // rejects absolute-form targets.
     if request.uri().scheme().is_some() || request.uri().authority().is_some() {
         return Err(());
     }
@@ -131,14 +123,7 @@ fn admin_host_allowed(
 
             !a.as_str().contains('@')
                 && ((direct_host && port == configured_addr.port())
-                    // An explicit DNS allow-list describes the browser-facing
-                    // authority. A reverse proxy is therefore free to terminate
-                    // on 80/443 (or another external port) while forwarding to
-                    // the private administration socket on its configured port.
                     || explicit_allowed
-                    // Preserve the historical direct-TLS convenience when no
-                    // strict DNS allow-list exists; unlike the explicit list it
-                    // remains bound to the actual administration listener port.
                     || (dns_without_allowlist && port == configured_addr.port()))
         })
 }
@@ -229,21 +214,19 @@ fn external_admin_authority(
     }
 }
 
-// In pinned-origin mode accept only bounded, consistent proxy-hop metadata:
-// the first hop must report browser HTTPS, later internal hops may use HTTP.
-// We still do NOT pick a trusted scheme from these values; the explicit pin
-// defines the panel origin. A clear public HTTP or unknown value fails closed.
 fn pinned_admin_proto_compatible(headers: &HeaderMap) -> bool {
     let mut hops = 0;
     for value in headers.get_all("x-forwarded-proto").iter() {
-        let Ok(value) = value.to_str() else { return false; };
+        let Ok(value) = value.to_str() else {
+            return false;
+        };
         for part in value.split(',') {
             hops += 1;
-            if hops > 8 { return false; }
+            if hops > 8 {
+                return false;
+            }
             let scheme = part.trim();
-            if (hops == 1 && scheme != "https")
-                || !matches!(scheme, "http" | "https")
-            {
+            if (hops == 1 && scheme != "https") || !matches!(scheme, "http" | "https") {
                 return false;
             }
         }
@@ -251,11 +234,6 @@ fn pinned_admin_proto_compatible(headers: &HeaderMap) -> bool {
     true
 }
 
-/// A configured panel URL is authoritative only for an explicitly trusted
-/// direct reverse-proxy peer. In this mode X-Forwarded-Proto is deliberately
-/// ignored: conflicting hop values such as "https, http" are not evidence of
-/// the browser scheme. The public URL comes from administrator configuration,
-/// not from a user-controlled header.
 fn configured_admin_public_authority(
     state: &App,
     headers: &HeaderMap,
@@ -267,7 +245,6 @@ fn configured_admin_public_authority(
         return Ok(None);
     };
     if !trusted_admin_proxy(state, peer) {
-        // Never apply the pin to arbitrary direct/untrusted connections.
         return Ok(None);
     }
     if !admin_host_allowed(
@@ -314,10 +291,6 @@ fn external_admin_scheme(
     }
 }
 
-/// Plain HTTP requests accepted on an HTTPS administration socket are redirected
-/// to the same authority/path. The TLS server only selects this router after it
-/// has positively identified a non-TLS first byte, so admin content is never
-/// served over this path.
 pub fn https_redirect_router() -> Router {
     Router::new().fallback(|request: Request| async move {
         let raw_host = request

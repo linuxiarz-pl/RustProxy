@@ -46,8 +46,6 @@ mod tests {
     async fn saturated_analytics_queue_does_not_build_discarded_samples() {
         let analytics = Analytics::start(CancellationToken::new());
         let made = AtomicU64::new(0);
-        // No .await until the queue is filled: on this current-thread test
-        // runtime the consumer has not removed a sample in the background.
         for _ in 0..(QUEUE_CAPACITY + 5) {
             analytics.push_lazy(|| {
                 made.fetch_add(1, Ordering::Relaxed);

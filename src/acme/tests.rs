@@ -111,7 +111,6 @@ mod renewal_regressions {
             "acme.configuration_changed"
         );
         assert_eq!(app.config.load().envelope.revision, 0);
-        // Explicit Check now remains allowed when scheduled checks are disabled.
         deploy_renewal(&app, &original, &output, false)
             .await
             .unwrap();
@@ -147,7 +146,6 @@ mod renewal_regressions {
     }
 }
 
-
 mod runtime_metadata_tests {
     use super::*;
 
@@ -166,13 +164,22 @@ mod runtime_metadata_tests {
         std::fs::create_dir_all(venv_bin(root)).unwrap();
         std::fs::write(&python, "").unwrap();
         std::fs::write(&certbot, "").unwrap();
-        std::fs::write(root.join("pyvenv.cfg"), "home = /usr/bin\nversion = 3.13.5\n").unwrap();
+        std::fs::write(
+            root.join("pyvenv.cfg"),
+            "home = /usr/bin\nversion = 3.13.5\n",
+        )
+        .unwrap();
         let site = if cfg!(windows) {
             root.join("Lib/site-packages")
         } else {
             root.join("lib/python3.13/site-packages")
         };
-        write_package(&site, "pip", "25.2", "Metadata-Version: 2.3\nName: pip\nVersion: 25.2\n");
+        write_package(
+            &site,
+            "pip",
+            "25.2",
+            "Metadata-Version: 2.3\nName: pip\nVersion: 25.2\n",
+        );
         write_package(&site, "certbot", "5.8.0", "Name: certbot\nVersion: 5.8.0\n");
         let versions = runtime_versions(&python, true, Some(&certbot));
         assert_eq!(versions.python.as_deref(), Some("3.13.5"));
@@ -202,9 +209,18 @@ mod runtime_metadata_tests {
         let executable = root.join("bin/python3");
         std::fs::create_dir_all(root.join("bin")).unwrap();
         std::fs::write(&executable, "").unwrap();
-        write_package(&root.join("lib/python3/dist-packages"), "pip", "23.0", "Name: pip\nVersion: 23.0\n");
-        write_package(&root.join("lib/python3.13/site-packages"), "pip", "25.0", "Name: pip\nVersion: 25.0\n");
+        write_package(
+            &root.join("lib/python3/dist-packages"),
+            "pip",
+            "23.0",
+            "Name: pip\nVersion: 23.0\n",
+        );
+        write_package(
+            &root.join("lib/python3.13/site-packages"),
+            "pip",
+            "25.0",
+            "Name: pip\nVersion: 25.0\n",
+        );
         assert!(runtime_versions(&executable, true, None).pip.is_none());
     }
 }
-

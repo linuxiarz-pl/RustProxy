@@ -90,7 +90,6 @@ async fn fully_delivered_file_fills_cache_before_consumer_drops_without_polling_
     let plan = cache::plan(StatusCode::OK, response.headers(), &settings, Duration::ZERO).unwrap();
     let mut body = cache.wrap(response, ticket.clone(), plan, &settings).into_body();
     assert_eq!(body.frame().await.unwrap().unwrap().into_data().unwrap(), "abcdef");
-    // Reproduce HTTP/1 Content-Length completion: do not ask for another frame.
     drop(body);
     assert_eq!(cache.view().entries, 1);
     assert_eq!(cache.view().rejected_fills, 0);

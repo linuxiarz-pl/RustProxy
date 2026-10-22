@@ -1,4 +1,3 @@
-/// Account-scoped snapshots of Overview order, visibility, widths and display.
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -63,8 +62,6 @@ async fn dashboard_presets(
             tracing::warn!("skipped invalid saved Overview preset");
             continue;
         };
-        // Compatibility with future/retired widgets: use the same registry
-        // reconciliation logic as ordinary saved administrator preferences.
         let mut prefs = AdminPreferences::default();
         prefs.dashboard_widgets = layout.dashboard_widgets;
         prefs.dashboard_hidden_widgets = layout.dashboard_hidden_widgets;

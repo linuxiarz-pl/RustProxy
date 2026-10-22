@@ -1,5 +1,3 @@
-//! Explicit JSON configuration backing file. SQLite remains the revision/audit journal.
-//! File replacement is atomic on the containing filesystem and refuses symlink targets.
 use crate::config::{Config, MAX_CONFIG_BYTES};
 use anyhow::{bail, ensure, Context, Result};
 use sha2::{Digest, Sha256};
@@ -39,8 +37,6 @@ pub fn read(path: &Path) -> Result<(Config, Fingerprint)> {
     Ok((config, Sha256::digest(&contents).into()))
 }
 
-// Only compare fingerprints of bytes, never raw secrets in logs. Caller serializes
-// saves under App::update_lock; conflicts with out-of-band file edits fail closed.
 pub fn save(path: &Path, expected: Fingerprint, config: &Config) -> Result<Fingerprint> {
     let (_, actual) = read(path)?;
     if actual != expected {
@@ -73,7 +69,6 @@ pub fn save(path: &Path, expected: Fingerprint, config: &Config) -> Result<Finge
         let mut file = options.open(&temp)?;
         file.write_all(&bytes)?;
         file.sync_all()?;
-        // An external writer may have changed the source while the temp was prepared.
         if read(path)?.1 != expected {
             bail!("configuration file changed during save");
         }

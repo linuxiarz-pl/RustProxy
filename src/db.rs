@@ -1,5 +1,3 @@
-//! SQLite stores desired configuration, administrator state and bounded audit history.
-//! No database call is made from the public HTTP forwarding path.
 use crate::config::{Config, Envelope};
 mod certificate_api;
 mod dashboard_presets;
@@ -61,7 +59,6 @@ pub(crate) async fn audit_tx(
     action: &str,
     detail: &str,
 ) -> Result<()> {
-    // Callers only supply allowlisted actions and non-secret, bounded metadata.
     sqlx::query("INSERT INTO admin_audit(time, actor, action, detail) VALUES(?, ?, ?, ?)")
         .bind(crate::auth::now())
         .bind(actor)
@@ -212,7 +209,6 @@ impl Store {
     pub async fn replace(&self, expected: u64, config: &Config) -> Result<bool> {
         self.replace_as(expected, config, "local").await
     }
-    /// Compare-and-swap and audit are one transaction. Publication is handled by App.
     pub async fn replace_as(&self, expected: u64, config: &Config, actor: &str) -> Result<bool> {
         self.replace_as_action(expected, config, actor, "config.apply", None)
             .await

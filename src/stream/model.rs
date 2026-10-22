@@ -36,19 +36,14 @@ pub struct Host {
     pub protocol: Protocol,
     pub listen: SocketAddr,
     pub upstream: SocketAddr,
-    /// Empty keeps the legacy upstream as one backend named primary.
     #[serde(default)]
     pub backends: Vec<Backend>,
     #[serde(default)]
     pub balance: BalanceAlgorithm,
-    /// Default for optional backend telemetry; basic stream counters remain.
     #[serde(default)]
     pub metrics_enabled: Option<bool>,
-    /// TCP connect timeout. Kept in the common schema so TCP/UDP rows stay simple.
     pub connect_timeout_seconds: u64,
-    /// Inactivity timeout for a TCP relay or a per-client UDP session.
     pub idle_timeout_seconds: u64,
-    /// Maximum concurrent TCP connections or UDP client sessions.
     pub max_connections: usize,
 }
 impl Default for Host {
@@ -70,9 +65,6 @@ impl Default for Host {
     }
 }
 
-/// Fixed-cardinality telemetry for one configured L4 stream. The registry is
-/// created from the active startup configuration, so stream IDs cannot be
-/// attacker-controlled or grow without a configuration/restart boundary.
 #[derive(Default, Debug)]
 pub struct Metrics {
     pub sessions_total: AtomicU64,
@@ -225,7 +217,6 @@ pub fn validate(
             );
             backend.health.validate(host.protocol)?;
         }
-        // Retain upstream as a representative address for older clients.
         if let Some(first) = host.backends.first() {
             host.upstream = first.address;
         }
@@ -282,7 +273,6 @@ pub fn validate(
         }
     }
 
-    // Reject direct loops for every backend (including disabled/draining entries).
     for host in hosts.iter().filter(|item| item.enabled) {
         for backend in host.effective_backends() {
             let target = backend.address;

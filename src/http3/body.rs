@@ -93,8 +93,6 @@ impl HttpBody for ReceiveBody {
         self.done
     }
     fn size_hint(&self) -> SizeHint {
-        // A declared zero is not proof that the peer ended its stream. Unknown
-        // lengths are verified by the cache's bounded empty-body probe.
         let mut hint = SizeHint::new();
         if self.done {
             hint.set_exact(0);
@@ -109,9 +107,5 @@ impl HttpBody for ReceiveBody {
     }
 }
 impl Drop for ReceiveBody {
-    fn drop(&mut self) {
-        // Do not call stop_sending here: h3/quinn can still have a pending
-        // receive read and has previously panicked on that cancellation path.
-        // Protocol framing violations explicitly stop only from poll_frame.
-    }
+    fn drop(&mut self) {}
 }

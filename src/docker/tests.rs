@@ -48,7 +48,8 @@ mod tests {
     fn docker_protocol_flags_default_on_but_can_be_disabled_and_round_trip() {
         let legacy: Assignment = serde_json::from_value(serde_json::json!({
             "service_key": "container:app:8080/tcp", "hostname": "app"
-        })).unwrap();
+        }))
+        .unwrap();
         assert!(legacy.http2_enabled && legacy.http3_enabled);
         let mut configured = legacy;
         configured.http2_enabled = false;
@@ -285,7 +286,14 @@ mod tests {
             ..Default::default()
         });
         let mut observed = observation(service(), vec![]);
-        observed.get_mut("node1").unwrap().inventory.as_mut().unwrap().services.clear();
+        observed
+            .get_mut("node1")
+            .unwrap()
+            .inventory
+            .as_mut()
+            .unwrap()
+            .services
+            .clear();
         let effective = effective_config(desired, &observed).unwrap();
         assert_eq!(effective.vhosts.len(), 1);
         assert!(effective.vhosts[0].backends.is_empty());
@@ -329,7 +337,6 @@ mod tests {
                 service_key: "container:app:8080/tcp".into(),
                 hostname: "app".into(),
                 compression_enabled: Some(true),
-                // Legacy per-codec values must not affect Docker vhosts.
                 compression_gzip: Some(false),
                 compression_br: Some(true),
                 ..Default::default()
@@ -571,14 +578,21 @@ mod tests {
         });
         let observed = observation(service(), vec![]);
         let inherited = effective_config(desired.clone(), &observed).unwrap();
-        assert_eq!(inherited.vhosts[0].acl_profile_id.as_deref(), Some("legacy"));
+        assert_eq!(
+            inherited.vhosts[0].acl_profile_id.as_deref(),
+            Some("legacy")
+        );
         assert_eq!(inherited.vhosts[0].acl_profile_ids, vec!["work", "vpn"]);
         assert!(inherited.vhosts[0].allow_certificate_mismatch);
-        desired.docker_agents.agents[0].assignments[0].acl_profile_ids = vec!["guest".into(), "branch".into()];
+        desired.docker_agents.agents[0].assignments[0].acl_profile_ids =
+            vec!["guest".into(), "branch".into()];
         desired.docker_agents.agents[0].assignments[0].allow_certificate_mismatch = false;
         let overridden = effective_config(desired, &observed).unwrap();
         assert_eq!(overridden.vhosts[0].acl_profile_id, None);
-        assert_eq!(overridden.vhosts[0].acl_profile_ids, vec!["guest", "branch"]);
+        assert_eq!(
+            overridden.vhosts[0].acl_profile_ids,
+            vec!["guest", "branch"]
+        );
         assert!(!overridden.vhosts[0].allow_certificate_mismatch);
     }
 
@@ -586,10 +600,10 @@ mod tests {
     fn older_docker_assignment_json_has_safe_defaults() {
         let assignment: Assignment = serde_json::from_value(serde_json::json!({
             "service_key": "container:app:8080/tcp", "hostname": "app", "acl_profile_id": "legacy"
-        })).unwrap();
+        }))
+        .unwrap();
         assert_eq!(assignment.acl_profile_id.as_deref(), Some("legacy"));
         assert!(assignment.acl_profile_ids.is_empty());
         assert!(!assignment.allow_certificate_mismatch);
     }
-
 }

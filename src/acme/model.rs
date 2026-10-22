@@ -394,7 +394,6 @@ impl Manager {
                     finished.message = message;
                 }
             }
-            // Never write provider stderr, request JSON or TSIG material to audit.
             let _ = state
                 .store
                 .audit(

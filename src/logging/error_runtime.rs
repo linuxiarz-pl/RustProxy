@@ -65,15 +65,11 @@ fn is_secret_field(name: &str) -> bool {
         "private_key",
         "master_key",
     ];
-    // ASCII-insensitive matching has the same semantics as to_ascii_lowercase,
-    // without allocating a new key for every field in every JSON access log.
     FIELDS.iter().any(|field| name.eq_ignore_ascii_case(field))
 }
 
 fn redact_text_cow(input: &str) -> std::borrow::Cow<'_, str> {
     let mut value = std::borrow::Cow::Borrowed(input);
-    // Keep the original order: a replacement can expose a pattern handled by
-    // the next rule. Ordinary, non-secret values stay borrowed (no six copies).
     for (pattern, replacement) in [
         ("pem", "[REDACTED PRIVATE KEY]"),
         ("auth", "$1[REDACTED]"),
@@ -211,8 +207,6 @@ fn format_error_event(event: &ErrorEvent, format: ErrorLogFormat) -> Vec<u8> {
 }
 
 fn write_error_fallback(event: &ErrorEvent, format: ErrorLogFormat) {
-    // File unavailable or the bounded queue is full: preserve the redacted
-    // diagnostic on stderr rather than dropping it into a black hole.
     let line = format_error_event(event, format);
     let mut stderr = io::stderr().lock();
     let _ = stderr.write_all(&line);
@@ -222,7 +216,10 @@ fn warn_error_sink_failure(path: &std::path::Path, error: &dyn std::fmt::Display
     let path = redact_text(&path.display().to_string());
     let error = redact_text(&error.to_string());
     let mut stderr = io::stderr().lock();
-    let _ = writeln!(stderr, "RustProxy error log {action} ({path}): {error}; using stderr fallback");
+    let _ = writeln!(
+        stderr,
+        "RustProxy error log {action} ({path}): {error}; using stderr fallback"
+    );
 }
 
 async fn error_log_loop(
@@ -249,8 +246,6 @@ async fn error_log_loop(
                 let config = settings.load_full();
                 let path = PathBuf::from(&config.path);
                 if !config.enabled || open_path.as_ref() != Some(&path) {
-                    // Dropping Tokio's File closes the descriptor without blocking
-                    // the request path. A changed path is reopened on the next event.
                     file = None;
                     open_path = None;
                     retry_after = None;
@@ -264,8 +259,6 @@ async fn error_log_loop(
             file = None;
             open_path = None;
             retry_after = None;
-            // A queued event may outlive a live settings change. It was
-            // suppressed on the console when queued; do not lose it now.
             write_error_fallback(&event, config.format);
             continue;
         }
@@ -296,8 +289,6 @@ async fn error_log_loop(
             continue;
         };
         let line = format_error_event(&event, config.format);
-        // Tokio's File buffers writes; flush so diagnostics are visible to
-        // log readers promptly and a later shutdown cannot strand a record.
         let write = async {
             opened.write_all(&line).await?;
             opened.flush().await
@@ -317,4 +308,3 @@ async fn error_log_loop(
         }
     }
 }
-

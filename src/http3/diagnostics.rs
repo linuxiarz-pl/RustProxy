@@ -50,8 +50,6 @@ fn log_protocol_error(
     );
 }
 
-/// Service-level breadcrumbs for a full HTTP/3 GET / navigation. User-provided
-/// query strings, headers and error details must not reach this diagnostic.
 #[allow(clippy::too_many_arguments)]
 fn log_root_navigation(
     stage: &'static str,
@@ -83,7 +81,12 @@ fn log_root_navigation(
     }
 }
 
-fn log_h3_response_complete(peer: SocketAddr, stream_id: &str, response_status: u16, body_bytes_sent: u64) {
+fn log_h3_response_complete(
+    peer: SocketAddr,
+    stream_id: &str,
+    response_status: u16,
+    body_bytes_sent: u64,
+) {
     tracing::debug!(
         peer=%peer, stream_id=%stream_id, response_status, body_bytes_sent,
         "HTTP/3 response completed"

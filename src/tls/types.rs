@@ -25,7 +25,6 @@ pub struct Settings {
     #[serde(default)]
     pub certificates: Vec<Certificate>,
     pub policy: ProtocolPolicy,
-    /// Derived from explicitly confirmed Vhosts; never accepted from TLS JSON.
     #[serde(skip)]
     pub forced_mismatches: HashSet<(String, String)>,
 }
@@ -52,7 +51,6 @@ impl Settings {
 pub struct ProtocolPolicy {
     pub tls12: bool,
     pub tls13: bool,
-    /// Rustls cipher-suite names. Empty keeps the ring provider defaults.
     pub cipher_suites: Vec<String>,
 }
 impl Default for ProtocolPolicy {
@@ -119,9 +117,6 @@ impl ProtocolPolicy {
                     .iter()
                     .any(|suite| suite.starts_with("TLS13_")))
     }
-    /// Per-vhost policy may only remove protocols/suites from the global policy.
-    /// This keeps the global setting a real security ceiling rather than a default
-    /// that an individual vhost can silently widen.
     pub fn validate_narrower_than(&self, global: &Self) -> Result<()> {
         self.validate()?;
         global.validate()?;
@@ -223,11 +218,8 @@ pub struct Certificate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issuer: Option<Issuer>,
     pub id: String,
-    /// DNS SubjectAltName values extracted from the leaf certificate during
-    /// upload or ACME import. This is certificate coverage, not active SNI binding.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub covered_hosts: Vec<String>,
-    /// Active/configured SNI bindings. `for_vhosts` may rewrite this list.
     pub hosts: Vec<String>,
     pub cert_file: String,
     pub key_file: String,
@@ -330,10 +322,6 @@ pub fn safe_name(name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Validate how a configured certificate pair is addressed. Legacy/simple names
-/// remain private to `<data-dir>/certs`; an explicitly selected external pair uses
-/// two absolute paths. Mixing the two modes is rejected so the source is never
-/// ambiguous.
 fn der_tlv<'a>(input: &'a [u8], offset: &mut usize) -> Result<(u8, &'a [u8])> {
     ensure!(*offset < input.len(), "truncated DER object");
     let tag = input[*offset];

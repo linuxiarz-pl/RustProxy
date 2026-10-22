@@ -6,7 +6,8 @@ impl Cache {
         let now = SystemTime::now();
         let mut bans = self.bans.lock().unwrap_or_else(|e| e.into_inner());
         bans.retain(|rule| !rule.expired(now));
-        self.ban_rule_count.store(bans.len() as u64, Ordering::Release);
+        self.ban_rule_count
+            .store(bans.len() as u64, Ordering::Release);
         bans.clone()
     }
 
@@ -17,7 +18,8 @@ impl Cache {
         let now = SystemTime::now();
         let mut bans = self.bans.lock().unwrap_or_else(|e| e.into_inner());
         bans.retain(|rule| !rule.expired(now));
-        self.ban_rule_count.store(bans.len() as u64, Ordering::Release);
+        self.ban_rule_count
+            .store(bans.len() as u64, Ordering::Release);
         let banned = bans.iter().any(|rule| rule.matches_hot(key, entry, now));
         if banned {
             self.counters.ban_matches.fetch_add(1, Ordering::Relaxed);
@@ -32,7 +34,8 @@ impl Cache {
         let now = SystemTime::now();
         let mut bans = self.bans.lock().unwrap_or_else(|e| e.into_inner());
         bans.retain(|rule| !rule.expired(now));
-        self.ban_rule_count.store(bans.len() as u64, Ordering::Release);
+        self.ban_rule_count
+            .store(bans.len() as u64, Ordering::Release);
         let banned = bans.iter().any(|rule| rule.matches_cold(key, entry, now));
         if banned {
             self.counters.ban_matches.fetch_add(1, Ordering::Relaxed);
@@ -47,7 +50,8 @@ impl Cache {
         let now = SystemTime::now();
         let mut bans = self.bans.lock().unwrap_or_else(|e| e.into_inner());
         bans.retain(|rule| !rule.expired(now));
-        self.ban_rule_count.store(bans.len() as u64, Ordering::Release);
+        self.ban_rule_count
+            .store(bans.len() as u64, Ordering::Release);
         bans.iter().any(|rule| rule.matches_hot(key, entry, now))
     }
 
@@ -60,7 +64,8 @@ impl Cache {
         let before = bans.len();
         bans.retain(|rule| rule.id != id);
         let removed = bans.len() != before;
-        self.ban_rule_count.store(bans.len() as u64, Ordering::Release);
+        self.ban_rule_count
+            .store(bans.len() as u64, Ordering::Release);
         if removed {
             self.counters.bans_removed.fetch_add(1, Ordering::Relaxed);
         }
@@ -97,7 +102,8 @@ impl Cache {
                     created_at: now,
                     expires_at: now.checked_add(Duration::from_secs(ttl)).unwrap_or(now),
                 });
-                self.ban_rule_count.store(bans.len() as u64, Ordering::Release);
+                self.ban_rule_count
+                    .store(bans.len() as u64, Ordering::Release);
                 self.counters.bans_created.fetch_add(1, Ordering::Relaxed);
                 Ok(InvalidationResult {
                     operation: request.operation,
@@ -112,22 +118,9 @@ impl Cache {
                 })
             }
             InvalidationOperation::Purge => {
-                // A selective purge is also a publication barrier for every fill that
-                // started before this operation. Existing unrelated objects remain
-                // reusable, but an old in-flight response cannot repopulate a target
-                // that was not yet identifiable (for example Cache-Tag before headers).
                 {
                     let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
                     store.generation = store.generation.wrapping_add(1);
-                    // This global publication barrier invalidates every older
-                    // ticket and pending COLD demotion. Per-key generations only
-                    // need to cover the current purge, not every key ever
-                    // purged over the lifetime of the process. Without clearing
-                    // them, repeated PURGEs of distinct URLs grow this map
-                    // indefinitely even after the objects have been evicted.
-                    // Release an unusually large index's backing allocation
-                    // after mass invalidations instead of retaining its peak
-                    // bucket capacity for the rest of the process lifetime.
                     if store.key_generations.capacity() > 256 {
                         store.key_generations = Default::default();
                     } else {

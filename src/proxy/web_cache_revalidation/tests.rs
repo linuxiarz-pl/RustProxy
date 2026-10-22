@@ -135,8 +135,6 @@ async fn range_and_head_requests_use_validated_cached_body() {
 #[tokio::test]
 async fn changed_local_file_is_not_falsely_revalidated() {
     let (dir, service, cache, ticket, settings) = fixture().await;
-    // A size change guarantees different ETag even on filesystems with
-    // coarse modification-time resolution.
     std::fs::write(dir.path().join("shCore.js"), b"new file content").unwrap();
     let cached = cache.revalidation_tiered(&ticket).await.unwrap();
     let (headers, sent) = web_origin_request_headers(&HeaderMap::new(), Some(&cached));

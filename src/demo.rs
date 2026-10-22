@@ -1,4 +1,3 @@
-//! Separate opt-in HTTP backend, not a shortcut inside the proxy handler.
 use axum::{
     body::Body,
     extract::Request,
@@ -90,7 +89,6 @@ async fn websocket(ws: axum::extract::ws::WebSocketUpgrade) -> Response {
         })
 }
 
-/// Explicitly public demo object for manual cache/compression checks; no request secrets.
 async fn cache_demo() -> Response {
     let now = crate::logging::now_ms();
     let text = format!(

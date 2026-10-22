@@ -1,5 +1,3 @@
-//! Authenticated documentation Reader and OpenAPI/Swagger UI on the admin listener.
-//! Documentation and vendor assets are embedded at compile time; no runtime filesystem or CDN access.
 use axum::{
     response::{Html, IntoResponse, Response},
     Json,
@@ -8,9 +6,6 @@ use http::StatusCode;
 use serde_json::{json, Value};
 use std::sync::OnceLock;
 
-// Keep Reader input independent from build-script output. `include_str!` makes every
-// document a direct compiler input, so a clean or partially removed target directory
-// cannot leave the crate pointing at a missing OUT_DIR artifact.
 mod documents;
 use documents::READER_DOCUMENTS;
 
@@ -18,7 +13,9 @@ pub(super) async fn index() -> impl IntoResponse {
     Html(include_str!("web/docs.html").replace("__RUSTPROXY_ASSET_ID__", super::asset_build_id()))
 }
 
-pub(super) async fn fingerprinted(axum::extract::Path(name): axum::extract::Path<String>) -> Response {
+pub(super) async fn fingerprinted(
+    axum::extract::Path(name): axum::extract::Path<String>,
+) -> Response {
     let full = format!("/docs/{name}");
     match super::fingerprinted_path(&full, "/docs/").as_deref() {
         Some("/docs/init.js") => script().await.into_response(),
@@ -93,8 +90,6 @@ pub(super) async fn schema() -> Json<Value> {
 }
 
 pub(super) fn asset(name: &'static str) -> Response {
-    // Bytes are embedded for debug AND release, and always served through the
-    // authenticated router. Never read a file or fetch a CDN on an HTTP request.
     let (content_type, bytes): (&'static str, &'static [u8]) = match name {
         "swagger-ui-bundle.js" => (
             "text/javascript; charset=utf-8",

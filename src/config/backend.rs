@@ -60,14 +60,8 @@ pub(crate) fn compile_backend_with_timeout(
         Host::Ipv6(ip) => {
             crate::vhost::socket_overlap(SocketAddr::new(IpAddr::V6(ip), port), policy.admin_addr)
         }
-        // DNS destinations remain subject to the normal self-target guard, but
-        // are never trusted for administration-cookie passthrough. The special
-        // control-plane path must point at the listener explicitly by IP.
         Host::Domain(_) => false,
     };
-    // Exact local listener targets are rejected by AddressPolicy by default, including DNS
-    // answers. An explicit per-backend risk acceptance can override only that self-target
-    // guard; remote origins on any valid backend port, including 9090, remain valid.
     let authority = match url.host().context("backend host missing")? {
         Host::Ipv6(ip) => format!("[{ip}]:{port}"),
         host => format!("{host}:{port}"),
@@ -120,7 +114,6 @@ pub fn compile(config: Config, revision: u64, policy: &ValidationPolicy) -> Resu
         (policy.proxy_addr, policy.tls_addr),
     )
 }
-/// Validate both active sockets and the sockets that will be used after restart.
 pub fn compile_with_defaults(
     config: Config,
     revision: u64,
@@ -129,8 +122,6 @@ pub fn compile_with_defaults(
 ) -> Result<Snapshot> {
     compile_reusing(config, revision, policy, defaults, None)
 }
-/// Rebuild route policies and retain compatible backend clients, health observations,
-/// full-exchange counters and affinity tokens through unrelated config edits.
 pub fn compile_reusing(
     config: Config,
     revision: u64,
@@ -154,8 +145,6 @@ fn compile_local_hosts(config: &Config) -> Result<LocalHostBuild> {
     let mut claimed_hosts: HashMap<String, Vec<crate::vhost::Listener>> = HashMap::new();
     for redirect in &config.redirects {
         let bindings = redirect.frontend.resolved(&config.listeners)?;
-        // Disabled redirect hosts reserve their names as vhosts do, preventing
-        // an overlapping fallback from unexpectedly taking traffic.
         for name in &redirect.frontend.hosts {
             let claimed = claimed_hosts.entry(name.clone()).or_default();
             for a in claimed.iter() {
@@ -181,8 +170,6 @@ fn compile_local_hosts(config: &Config) -> Result<LocalHostBuild> {
     }
     for host in &config.not_found_hosts {
         let bindings = host.frontend.resolved(&config.listeners)?;
-        // Disabled local-response hosts reserve names too, avoiding accidental
-        // exposure through a broader wildcard vhost.
         for name in &host.frontend.hosts {
             let claimed = claimed_hosts.entry(name.clone()).or_default();
             for a in claimed.iter() {

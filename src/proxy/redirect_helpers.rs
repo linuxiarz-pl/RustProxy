@@ -1,5 +1,3 @@
-// Frontend redirect helpers.
-/// Build a same-host HTTPS redirect while preserving the request path and query.
 fn force_ssl_location(host: &str, uri: &Uri, port: u16) -> Option<HeaderValue> {
     let path = uri
         .path_and_query()
@@ -57,7 +55,6 @@ fn force_ssl_redirect(
     response
         .headers_mut()
         .insert(http::header::LOCATION, location);
-    // Do not pin a redirect in a browser after an operator later disables Force SSL.
     response
         .headers_mut()
         .insert("cache-control", HeaderValue::from_static("no-store"));

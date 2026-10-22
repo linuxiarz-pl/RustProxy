@@ -216,8 +216,6 @@ pub enum SymlinkPolicy {
     InsideRoot,
 }
 
-/// Opt-in kernel zero-copy for suitable Linux plain HTTP/1.1 static GETs.
-/// Other requests continue through the original streaming implementation.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum SendfileMode {
@@ -231,14 +229,12 @@ pub enum SendfileMode {
 pub struct RewriteRule {
     pub pattern: String,
     pub replacement: String,
-    /// `None` means an internal rewrite. Redirects are limited to 301/302/307/308.
     pub status: Option<u16>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct CacheRule {
-    /// `ext:<extension>` or `mime:<prefix>`.
     pub matcher: String,
     pub cache_control: String,
 }
@@ -267,12 +263,9 @@ impl Default for Precompressed {
 #[serde(default, deny_unknown_fields)]
 pub struct Php {
     pub enabled: bool,
-    /// Safely split `/script.php/extra/path` into SCRIPT_FILENAME + PATH_INFO.
-    /// Disabled by default because it changes URL-to-script resolution semantics.
     pub path_info: bool,
     #[serde(default = "default_php_extensions")]
     pub extensions: Vec<String>,
-    /// `unix:/run/php/php-fpm.sock` or `tcp:127.0.0.1:9000`.
     pub endpoint: String,
     #[serde(default = "default_php_connect_timeout_ms")]
     pub connect_timeout_ms: u64,
@@ -280,20 +273,14 @@ pub struct Php {
     pub request_timeout_ms: u64,
     #[serde(default = "default_php_max_concurrent_requests")]
     pub max_concurrent_requests: usize,
-    /// Forward the inbound Authorization header as HTTP_AUTHORIZATION.
     #[serde(default = "default_php_pass_authorization")]
     pub pass_authorization: bool,
-    /// Optional RustProxy-side request-body limit for PHP. 0 keeps the body unlimited here.
     pub max_request_body_bytes: u64,
-    /// Maximum bytes accepted before the CGI response-header terminator.
     #[serde(default = "default_php_max_response_header_bytes")]
     pub max_response_header_bytes: usize,
-    /// Maximum PHP-FPM stderr bytes retained for one request diagnostic log entry.
     #[serde(default = "default_php_stderr_log_bytes")]
     pub stderr_log_bytes: usize,
-    /// Trusted operator-defined static FastCGI parameters. Core CGI/HTTP/PHP_* names are reserved.
     pub custom_params: BTreeMap<String, String>,
-    /// Trusted operator-defined PHP INI overrides encoded through a single PHP_VALUE parameter.
     pub php_values: BTreeMap<String, String>,
     pub php_admin_values: BTreeMap<String, String>,
 }
@@ -319,8 +306,6 @@ impl Default for Php {
     }
 }
 
-/// Reusable PHP-FPM configuration. A Web Service can reference one profile or
-/// keep its local `php` settings. Profiles are part of the revisioned Config.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct PhpFpmProfile {
@@ -332,57 +317,34 @@ pub struct PhpFpmProfile {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Hardening {
-    /// Reject high-confidence exploit probes and sensitive control/backup paths.
     pub block_common_attacks: bool,
-    /// Remove implementation/fingerprint response headers from Web Server/PHP responses.
     pub strip_unnecessary_headers: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Service {
-    /// Stable configuration identifier referenced by vhosts/locations.
     pub id: String,
-    /// Human-readable service name shown in the administration UI.
     pub name: String,
     pub document_root: PathBuf,
     pub index: Vec<String>,
     pub directory_listing: bool,
-    /// Transport-only preference: it must not rotate cache identity.
     pub sendfile: SendfileMode,
-    /// Optional per-extension MIME overrides. Keys are extensions without a leading dot.
     pub mime_types: BTreeMap<String, String>,
-    /// Fallback MIME type used when neither an override nor a built-in mapping exists.
     pub default_mime_type: String,
-    /// Browser/proxy cache policy emitted for static file responses. Location/vhost
-    /// response-header rules run later and can intentionally override this value.
     pub cache_control: Option<String>,
-    /// More specific cache policy rules evaluated before `cache_control`.
     pub cache_rules: Vec<CacheRule>,
-    /// Fixed response headers emitted by this Web Service. Vhost/location response
-    /// headers still run later and remain authoritative.
     pub response_headers: BTreeMap<String, String>,
-    /// Nginx-style file candidates, e.g. `$uri`, `$uri/`, `/index.html`.
     pub try_files: Vec<String>,
-    /// Regex rewrite/redirect rules evaluated before `try_files`.
     pub rewrites: Vec<RewriteRule>,
-    /// Serve pre-generated `.br`/`.gz` sidecars when accepted by the client.
     pub precompressed: Precompressed,
-    /// Optional downstream dynamic-compression override. Codecs remain global.
     pub compression: crate::compression::Overrides,
-    /// Extensions that should be downloaded as attachments.
     pub download_extensions: Vec<String>,
-    /// Symlink handling. The conservative default is `deny`.
     pub symlink_policy: SymlinkPolicy,
-    /// Optional reference to a shared FPM profile; `php` stays the standalone
-    /// configuration and is preserved when attaching/detaching a profile.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub php_profile_id: Option<String>,
-    /// Optional FastCGI/PHP-FPM execution for configured script extensions.
     pub php: Php,
-    /// Optional bounded Apache .htaccess compatibility layer compiled at Web Service apply time.
     pub htaccess: HtaccessConfig,
-    /// Optional Web Service hardening. This is intentionally narrower than a generic WAF.
     pub hardening: Hardening,
 }
 

@@ -51,9 +51,13 @@ impl Cache {
                 .fetch_add(1, Ordering::Relaxed);
             return false;
         };
-        let scope_revision = self.scope_revisions
-            .lock().unwrap_or_else(|e| e.into_inner())
-            .get(&entry.scope).copied().unwrap_or(0);
+        let scope_revision = self
+            .scope_revisions
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&entry.scope)
+            .copied()
+            .unwrap_or(0);
         self.cold_queue_items.fetch_add(1, Ordering::Relaxed);
         if tx
             .try_send(ColdCommand::Store(ColdDraft {
@@ -138,9 +142,6 @@ impl Cache {
         drop(store);
         release_allocator_memory();
     }
-    /// Best-effort graceful shutdown handoff from RAM to the persistent cold
-    /// tier. The cold worker shares the process shutdown token, so this path
-    /// writes directly instead of depending on the background queue.
     async fn flush_hot_to_cold_inner(&self, force_shutdown_policy: bool) -> usize {
         let settings = self
             .tier_settings
@@ -190,9 +191,13 @@ impl Cache {
                                 }),
                             }
                         });
-                let scope_revision = self.scope_revisions
-                    .lock().unwrap_or_else(|e| e.into_inner())
-                    .get(&entry.scope).copied().unwrap_or(0);
+                let scope_revision = self
+                    .scope_revisions
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .get(&entry.scope)
+                    .copied()
+                    .unwrap_or(0);
                 ColdDraft {
                     key,
                     revision,
@@ -215,9 +220,6 @@ impl Cache {
     pub async fn flush_hot_to_cold(&self) -> usize {
         self.flush_hot_to_cold_inner(false).await
     }
-    /// Managed software updates explicitly request a hot-to-cold handoff. The
-    /// cold tier must still be enabled, but the ordinary cold_on_shutdown toggle
-    /// does not disable update preservation.
     pub async fn flush_hot_to_cold_for_update(&self) -> usize {
         self.flush_hot_to_cold_inner(true).await
     }

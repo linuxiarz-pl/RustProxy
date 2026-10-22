@@ -198,9 +198,6 @@ async fn php_response_inner(
     response
 }
 
-// tower-http's compression encoder may poll a body again after observing EOF.
-// An unfused `stream::unfold` panics on that second poll, aborting the response
-// before the encoder can emit its final gzip/br/zstd bytes.
 pub(super) fn fastcgi_body_stream(
     rx: mpsc::Receiver<io::Result<Bytes>>,
 ) -> impl futures_util::Stream<Item = io::Result<Bytes>> {

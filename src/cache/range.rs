@@ -16,13 +16,9 @@ pub fn request_range(method: &Method, headers: &HeaderMap) -> RangeSelection {
     let Some(value) = values.next() else {
         return RangeSelection::None;
     };
-    // Multiple field lines are equivalent to a combined range-set; RustProxy
-    // intentionally delegates those to the origin with multipart ranges.
     if values.next().is_some() || headers.get_all("if-range").iter().count() > 1 {
         return RangeSelection::Unsupported;
     }
-    // RustProxy serves one byte range itself. HEAD, unknown units, malformed
-    // syntax and multipart requests remain transparent origin pass-through.
     if method != Method::GET {
         return RangeSelection::Unsupported;
     }
@@ -132,7 +128,9 @@ impl Hit {
         self.response
             .headers_mut()
             .insert("accept-ranges", HeaderValue::from_static("bytes"));
-        self.response.extensions_mut().insert(crate::compression::Skip);
+        self.response
+            .extensions_mut()
+            .insert(crate::compression::Skip);
         let Some((start, end)) = resolve_byte_range(range, full_len) else {
             *self.response.status_mut() = StatusCode::RANGE_NOT_SATISFIABLE;
             *self.response.body_mut() = Body::empty();

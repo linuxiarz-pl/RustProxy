@@ -17,8 +17,6 @@ mod tests {
         let client = client(&backend, AddressPolicy::new(&backend).unwrap(), false).unwrap();
         assert_eq!(client.protocol_stats().last_version, None);
         let shared = client.clone();
-        // Exercise the response-version recorder independently of the network;
-        // a live TLS ALPN acceptance test must still run on staging.
         shared.inner.observe_protocol(Version::HTTP_11);
         shared.inner.observe_protocol(Version::HTTP_2);
         let observed = client.protocol_stats();

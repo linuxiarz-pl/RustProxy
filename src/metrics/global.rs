@@ -411,8 +411,6 @@ impl Metrics {
     }
 }
 
-/// Fixed-cardinality per-vhost counters. Retained across config updates by ID,
-/// released when a vhost is removed, and finalized after complete body lifetime.
 pub const DURATION_BUCKETS_US: [u64; 10] = [
     5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_500_000, 5_000_000,
 ];

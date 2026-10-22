@@ -1,9 +1,6 @@
-//! Build extensible language packs and pinned, authenticated Swagger UI assets.
 use serde_json::{json, Value};
 use std::{collections::HashSet, env, fs, path::PathBuf, process::Command};
 
-// Prepare the actual embedded bytes here, not in a dependency's earlier build.
-// Cargo config discovery is deliberately irrelevant to the pinned default.
 fn swagger_assets(
     root: &std::path::Path,
     out: &std::path::Path,

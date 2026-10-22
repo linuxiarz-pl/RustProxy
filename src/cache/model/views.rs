@@ -73,11 +73,6 @@ fn retention_deadline(
     _stale_if_error: u64,
     _has_validator: bool,
 ) -> u64 {
-    // Freshness and storage retention are deliberately separate. Expiry only
-    // changes whether an object can be served without validation; it must not
-    // physically evict the representation because a later request may carry
-    // Cache-Control: max-stale. Capacity/LRU and Cold Cache GC remain the
-    // mechanisms that decide how long an otherwise valid object is retained.
     u64::MAX
 }
 

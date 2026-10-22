@@ -1,4 +1,3 @@
-//! Low-frequency OS sampling, off the request path. Unknown values stay null.
 use crate::system_stats::{self, Counters, View};
 use std::{
     sync::{Arc, RwLock},
@@ -148,9 +147,6 @@ impl Diagnostics {
     }
 }
 
-/// Return free glibc allocator arenas/pages to the OS. This does not evict live
-/// RustProxy objects; it only asks the allocator to release already-free pages.
-/// On non-glibc platforms this is a no-op.
 pub fn trim_allocator() -> bool {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     unsafe {

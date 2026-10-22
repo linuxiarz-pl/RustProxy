@@ -1,5 +1,3 @@
-/// Socket formatting shared by all HTTP/1 requests on one accepted socket.
-/// No routing or trust decision is cached: those follow the current snapshot.
 #[derive(Debug)]
 pub(crate) struct PeerFormatting {
     peer: SocketAddr,
@@ -9,14 +7,12 @@ pub(crate) struct PeerFormatting {
     peer_node: String,
     by_node: String,
     port_header: HeaderValue,
-    // One-entry, per-accepted-socket cache. No policy or client identity is cached.
     untrusted_headers: std::sync::Mutex<Option<UntrustedHeaders>>,
 }
 #[derive(Debug)]
 struct UntrustedHeaders {
     authority: HeaderValue,
     tls: bool,
-    // The URI is intentionally excluded: it can change on every request.
     base: HeaderMap,
 }
 impl PeerFormatting {

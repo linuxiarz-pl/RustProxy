@@ -1,6 +1,3 @@
-// The OS collector already samples in the background. Expose just the
-// chart inputs in compact SSE/fallback snapshots; the full, slower System
-// information document remains behind /api/system-info.
 fn live_chart_system_payload(state: &App) -> Value {
     let view = state.diagnostics.view();
     json!({
@@ -14,8 +11,6 @@ fn live_chart_system_payload(state: &App) -> Value {
     })
 }
 
-// Snapshot already holds bounded, configured Web Service IDs. Do not expose
-// paths, FastCGI addresses or PHP INI parameters in a status poll.
 fn web_server_metrics_payload(snapshot: &crate::config::Snapshot) -> Value {
     let mut services = serde_json::Map::new();
     for service in &snapshot.envelope.config.web_services {

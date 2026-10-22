@@ -10,11 +10,11 @@ include!("redirect_helpers.rs");
 include!("forward_entry.rs");
 
 #[cfg(test)]
-include!("tests/authority_tests.rs");
+include!("headers/authority_tests.rs");
 #[cfg(test)]
-include!("tests/h3_navigation_tests.rs");
+include!("forward/h3_navigation_tests.rs");
 
 #[cfg(test)]
-include!("tests/http_invalidation_tests.rs");
+include!("cache_http_invalidation_tests.rs");
 #[cfg(test)]
-include!("tests/cache_fast_path_tests.rs");
+include!("forward/cache_fast_path_tests.rs");

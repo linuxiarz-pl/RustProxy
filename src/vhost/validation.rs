@@ -22,10 +22,6 @@ impl Default for PathRoute {
     }
 }
 impl PathRoute {
-    /// Older documents persisted the main vhost fallback as a synthetic `root`
-    /// custom location. 0.16 keeps that fallback separate from user locations;
-    /// only the untouched synthetic shape is normalized away. A deliberate `/`
-    /// location with any custom behavior remains a real override.
     pub fn is_legacy_main_fallback(&self) -> bool {
         self.id == "root"
             && self.path_prefix == "/"
@@ -143,9 +139,6 @@ impl Vhost {
                 "backend queue_timeout_ms must be 0..60000"
             );
         }
-        // The main vhost backend is an unconditional internal fallback in 0.16.
-        // Normalize the untouched pre-0.16 synthetic root route out of the custom
-        // location list so adding/removing Custom locations cannot delete fallback.
         self.routes.retain(|route| !route.is_legacy_main_fallback());
         if let Some(fallback) = &mut self.error_fallback {
             fallback.validate()?;
@@ -197,8 +190,6 @@ impl Vhost {
                 );
             }
         }
-        // Reject cycles at configuration time; a runtime depth guard remains as a
-        // second line of defense for hot-reload/state inconsistencies.
         let mut starts = vec![None];
         starts.extend(self.routes.iter().filter(|route| route.enabled).map(|route| Some(route.id.as_str())));
         for start in starts {
@@ -230,9 +221,6 @@ impl Vhost {
         self.proxy_timeouts.validate()?;
         self.rate_limit.validate()?;
         if let Some(policy) = &self.tls_policy {
-            // Listener-aware HTTP/3 compatibility is checked during full config
-            // compilation. A vhost may keep the H3 feature flag enabled while it
-            // is currently attached only to TCP listeners.
             policy.validate()?;
         }
         if let Some(server) = &self.server_header {
@@ -316,8 +304,6 @@ pub fn validate_listener(listener: Listener) -> Result<()> {
     );
     Ok(())
 }
-/// Return the other side of a www/non-www redirect pair. The target and its
-/// counterpart must both be routable, even if only one was configured.
 fn www_partner(host: &str) -> Result<String> {
     if let Some(bare) = host.strip_prefix("www.") {
         ensure!(!bare.is_empty() && bare.parse::<std::net::IpAddr>().is_err(),
@@ -340,8 +326,6 @@ impl Vhost {
         Ok(canonical)
     }
 
-    /// Hostnames owned by the vhost at runtime. Both the selected canonical
-    /// host and its www/non-www partner are claimed, even if one is implicit.
     pub fn routing_hosts(&self) -> Result<Vec<String>> {
         let mut hosts = self.frontend.hosts.clone();
         if !self.www_redirect {
@@ -389,8 +373,6 @@ impl Frontend {
         Ok(result)
     }
 }
-/// Consolidate identical / same-family wildcard sockets, but never widen routing
-/// permissions. Vhost selection still checks its own unmerged bindings.
 pub fn listener_plan(config: &Config, policy: &ValidationPolicy) -> Result<Vec<Listener>> {
     let mut candidates: Vec<Listener> = config
         .listeners

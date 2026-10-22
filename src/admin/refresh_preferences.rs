@@ -1,4 +1,3 @@
-// Stored inside the existing per-account administration preferences document.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 struct RefreshPreferences {
@@ -36,6 +35,8 @@ fn validate_refresh_preferences(refresh: &RefreshPreferences) -> Result<(), ApiE
 }
 
 fn default_live_log_columns() -> Vec<String> {
-    LIVE_LOG_COLUMNS.iter().map(|column| (*column).to_owned()).collect()
+    LIVE_LOG_COLUMNS
+        .iter()
+        .map(|column| (*column).to_owned())
+        .collect()
 }
-

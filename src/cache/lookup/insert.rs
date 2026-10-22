@@ -44,9 +44,6 @@ impl Cache {
         {
             return false;
         }
-        // Do not keep objects for incompatible Vary schemas under the same
-        // Varnish-style host+URL hash. A newer representation policy replaces
-        // the older schema while preserving sibling values of the same Vary set.
         for key in incompatible_hot_variants(&store, &ticket.key, &vary_schema) {
             store.remove(&key);
         }

@@ -1,6 +1,3 @@
-// Pull-friendly JSON telemetry: a compact chart snapshot plus every numeric
-// sample that the Prometheus text exporter currently emits. Both formats use
-// the same collector switches and security boundaries.
 use super::App;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
@@ -13,8 +10,6 @@ use std::{
 
 #[derive(Default, Serialize)]
 struct MetricSamples {
-    // Metadata is stored separately because histogram/summary samples have
-    // suffixes (_bucket/_sum/_count) that share one Prometheus TYPE family.
     types: BTreeMap<String, String>,
     samples: BTreeMap<String, Vec<Sample>>,
 }
@@ -25,9 +20,6 @@ struct Sample {
     value: Value,
 }
 
-// Read only our own Prometheus exposition, never an untrusted remote payload.
-// Preserve large u64 counters exactly; JSON cannot represent NaN or infinity,
-// so these values become null rather than breaking the whole API response.
 fn sample_value(raw: &str) -> Value {
     if let Ok(value) = raw.parse::<u64>() {
         return json!(value);
@@ -41,8 +33,6 @@ fn sample_value(raw: &str) -> Value {
         .map_or(Value::Null, |value| json!(value))
 }
 
-// Prometheus label escaping: \\, \", \n. Scan the quoted value rather than
-// splitting on commas (a configured label may contain commas or quotes).
 fn parse_labels(raw: &str) -> Option<BTreeMap<String, String>> {
     let bytes = raw.as_bytes();
     let mut pos = 0;
@@ -145,8 +135,6 @@ fn counts(total: usize, enabled: usize) -> Value {
     json!({"total": total, "enabled": enabled, "disabled": total - enabled})
 }
 
-// A small, field-stable projection that an external dashboard can consume
-// without parsing metric families or knowing RustProxy's widget layout.
 fn percentage(part: u64, total: u64) -> Option<f64> {
     (total > 0).then(|| part as f64 * 100.0 / total as f64)
 }
@@ -399,9 +387,6 @@ fn snapshot(app: &App) -> Value {
         .map(|stream| {
             let live = app.stream_metrics.get(&stream.id).map(|m| {
                 let view = m.view();
-                // The dashboard's full stream view includes configured backend
-                // socket addresses and health internals. Metrics consumers only
-                // need counters/status, never infrastructure addresses.
                 let backends = view
                     .backends
                     .iter()
@@ -494,8 +479,6 @@ fn snapshot(app: &App) -> Value {
         .unwrap_or_default()
         .as_millis() as u64;
 
-    // Split the JSON builders: a single giant json! macro would exceed the
-    // default macro recursion depth on supported stable Rust toolchains.
     let requests = json!({
         "total": metrics.requests, "completed_total": metrics.completed,
         "active": metrics.active, "errors_total": metrics.errors,
@@ -599,7 +582,6 @@ fn snapshot(app: &App) -> Value {
             "listeners_active": app.active_listeners.len()
         }
     });
-    // Share the exact same computed summary between the full and small APIs.
     detail["summary"] = summary_from_snapshot(&detail, app.metrics.summary_rates());
     detail
 }
@@ -621,8 +603,6 @@ pub fn summary_response(app: &App) -> Response {
 
 pub fn payload(app: &App) -> Value {
     let mut result = snapshot(app);
-    // Use one exporter implementation, so new Prometheus families automatically
-    // appear here without implementing the same counters a second time.
     result["prometheus"] = json!(parse_exposition(&super::render(app)));
     result
 }

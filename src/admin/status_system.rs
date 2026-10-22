@@ -1,6 +1,3 @@
-// Reuse sysinfo's native OS APIs on Linux, BSD, macOS and Windows. The
-// diagnostics endpoint must never spawn system commands or parse platform files.
-// Host identification is cached because it changes only after a reboot.
 fn valid_host_text(value: String) -> Option<String> {
     let value = value.trim();
     (!value.is_empty() && value.len() <= 128 && !value.chars().any(char::is_control))
@@ -9,30 +6,32 @@ fn valid_host_text(value: String) -> Option<String> {
 
 fn os_release() -> Option<&'static str> {
     static VALUE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    VALUE.get_or_init(|| {
-        sysinfo::System::long_os_version()
-            .or_else(|| {
-                let name = sysinfo::System::name()?;
-                Some(match sysinfo::System::os_version() {
-                    Some(version) if !version.is_empty() => format!("{name} {version}"),
-                    _ => name,
+    VALUE
+        .get_or_init(|| {
+            sysinfo::System::long_os_version()
+                .or_else(|| {
+                    let name = sysinfo::System::name()?;
+                    Some(match sysinfo::System::os_version() {
+                        Some(version) if !version.is_empty() => format!("{name} {version}"),
+                        _ => name,
+                    })
                 })
-            })
-            .and_then(valid_host_text)
-    }).as_deref()
+                .and_then(valid_host_text)
+        })
+        .as_deref()
 }
 
 fn kernel_release() -> Option<&'static str> {
     static VALUE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    VALUE.get_or_init(|| sysinfo::System::kernel_version().and_then(valid_host_text))
+    VALUE
+        .get_or_init(|| sysinfo::System::kernel_version().and_then(valid_host_text))
         .as_deref()
 }
 
-// Cached diagnostics and ACME metadata are requested separately from high-rate SSE.
-// Preserve the legacy full /api/status shape for existing API clients.
 fn system_info_payload(state: &App) -> Value {
     let cache_view = state.cache.view();
-    let transform_resources = crate::transform::resource_usage(&state.config.load().envelope.config.transform);
+    let transform_resources =
+        crate::transform::resource_usage(&state.config.load().envelope.config.transform);
     let mut payload = json!({});
     let system = state.diagnostics.view();
     let cache_ram_bytes =

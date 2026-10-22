@@ -55,7 +55,6 @@ fn render_misc(app: &App, snapshot: &crate::config::Snapshot, f: &mut Families) 
                 &l,
                 host.max_connections,
             );
-            // Backend labels are bounded by configured stream/backend IDs; never client addresses.
             for backend in &view.backends {
                 let lb = labels(&[
                     ("stream", &host.id),
@@ -90,7 +89,6 @@ fn render_misc(app: &App, snapshot: &crate::config::Snapshot, f: &mut Families) 
                     &lb,
                     u8::from(backend.drain),
                 );
-                // A disabled detailed-metrics flag does not affect routing counters or probes.
                 if !backend.detail_enabled {
                     continue;
                 }
@@ -161,8 +159,6 @@ fn render_misc(app: &App, snapshot: &crate::config::Snapshot, f: &mut Families) 
         );
     }
     if settings.include_cache_domains {
-        // Bounded resident inspector. Counter families are gauges deliberately:
-        // these per-domain values reset on config publication, unlike globals.
         let dashboard = app.cache.dashboard(None, 0, 1);
         f.add(
             "rust_proxy_cache_statistics_revision",
@@ -172,7 +168,6 @@ fn render_misc(app: &App, snapshot: &crate::config::Snapshot, f: &mut Families) 
             dashboard.statistics_revision,
         );
         for domain in dashboard.domains {
-            // Only configured names, never arbitrary Host input or unknown scope.
             if !config
                 .vhosts
                 .iter()

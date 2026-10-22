@@ -1,5 +1,3 @@
-//! Dedicated read-only scrape endpoint, independent of administrator sessions.
-//! Configured labels only: never export request URLs, queries, users or secrets.
 include!("prometheus/model.rs");
 include!("prometheus/core.rs");
 include!("prometheus/traffic.rs");

@@ -41,10 +41,6 @@ fn format_entry(entry: &LogEntry, format: &JsonFormat) -> Value {
     Value::Object(object)
 }
 
-// A request with ordinary values cannot match any redaction rule.  Every
-// supported rule (including private PEM and escaped JSON) contains one of
-// these case-insensitive ASCII markers.  If any marker is present, fall back
-// to the original full recursive redaction, even for a false positive.
 fn may_require_redaction(text: &str) -> bool {
     let data = text.as_bytes();
     for (i, byte) in data.iter().enumerate() {
@@ -57,7 +53,10 @@ fn may_require_redaction(text: &str) -> bool {
             b'c' => b"credential",
             _ => continue,
         };
-        if data.get(i..i + marker.len()).is_some_and(|value| value.eq_ignore_ascii_case(marker)) {
+        if data
+            .get(i..i + marker.len())
+            .is_some_and(|value| value.eq_ignore_ascii_case(marker))
+        {
             return true;
         }
     }
@@ -66,27 +65,44 @@ fn may_require_redaction(text: &str) -> bool {
 
 fn entry_requires_redaction(entry: &LogEntry) -> bool {
     [
-        entry.event, entry.protocol_error.unwrap_or(""), entry.reason.unwrap_or(""),
-        entry.error_detail.as_deref().unwrap_or(""), entry.error.as_deref().unwrap_or(""),
-        entry.local_addr.as_deref().unwrap_or(""), entry.tls_sni.as_deref().unwrap_or(""),
-        entry.sni.as_deref().unwrap_or(""), entry.authority.as_deref().unwrap_or(""),
-        entry.matched_by.unwrap_or(""), entry.vhost.as_deref().unwrap_or(""),
-        entry.route.as_deref().unwrap_or(""), entry.backend.as_deref().unwrap_or(""),
-        &entry.request_id, &entry.method, &entry.host, &entry.path,
-        entry.http_version, entry.transport, entry.websocket_bootstrap.unwrap_or(""),
-        entry.websocket_phase.unwrap_or(""), entry.websocket_error.unwrap_or(""),
-        entry.h3_reset_code.unwrap_or(""), entry.upstream_error.as_deref().unwrap_or(""),
-        entry.client_ip.as_deref().unwrap_or(""), entry.user_agent.as_deref().unwrap_or(""),
-        entry.country.as_deref().unwrap_or(""), entry.outcome, entry.cache, entry.cache_reason,
-    ].iter().any(|value| may_require_redaction(value))
+        entry.event,
+        entry.protocol_error.unwrap_or(""),
+        entry.reason.unwrap_or(""),
+        entry.error_detail.as_deref().unwrap_or(""),
+        entry.error.as_deref().unwrap_or(""),
+        entry.local_addr.as_deref().unwrap_or(""),
+        entry.tls_sni.as_deref().unwrap_or(""),
+        entry.sni.as_deref().unwrap_or(""),
+        entry.authority.as_deref().unwrap_or(""),
+        entry.matched_by.unwrap_or(""),
+        entry.vhost.as_deref().unwrap_or(""),
+        entry.route.as_deref().unwrap_or(""),
+        entry.backend.as_deref().unwrap_or(""),
+        &entry.request_id,
+        &entry.method,
+        &entry.host,
+        &entry.path,
+        entry.http_version,
+        entry.transport,
+        entry.websocket_bootstrap.unwrap_or(""),
+        entry.websocket_phase.unwrap_or(""),
+        entry.websocket_error.unwrap_or(""),
+        entry.h3_reset_code.unwrap_or(""),
+        entry.upstream_error.as_deref().unwrap_or(""),
+        entry.client_ip.as_deref().unwrap_or(""),
+        entry.user_agent.as_deref().unwrap_or(""),
+        entry.country.as_deref().unwrap_or(""),
+        entry.outcome,
+        entry.cache,
+        entry.cache_reason,
+    ]
+    .iter()
+    .any(|value| may_require_redaction(value))
 }
 
-// Serialize into the existing batch buffer: no temporary Vec per record.
-// The ordinary default format also skips the intermediate serde_json::Value
-// tree and its many field allocations.  Sensitive/custom records retain the
-// exact previous formatting and recursive redaction behavior.
 fn append_jsonl(entry: &LogEntry, format: &JsonFormat, buffer: &mut Vec<u8>) {
-    if format.fields.is_empty() && format.static_fields.is_empty()
+    if format.fields.is_empty()
+        && format.static_fields.is_empty()
         && !entry_requires_redaction(entry)
     {
         serde_json::to_writer(&mut *buffer, entry).expect("LogEntry JSON serialization");
@@ -98,7 +114,6 @@ fn append_jsonl(entry: &LogEntry, format: &JsonFormat, buffer: &mut Vec<u8>) {
     buffer.push(b'\n');
 }
 
-// Bound both write size and event count; never wait for the batch to fill.
 const FILE_BATCH_EVENTS: u64 = 64;
 const FILE_BATCH_BYTES: usize = 128 * 1024;
 
@@ -187,18 +202,20 @@ async fn sink_loop(
             }
         };
         let config = settings.load_full();
-        // The common local-file-only sink has no per-event network or routing
-        // dependency. Coalesce consecutive JSONL records into one bounded write.
-        // Other sink combinations retain their original per-event semantics.
-        if config.file.enabled && !config.file.per_vhost
-            && !config.logstash.enabled && !config.loki.enabled
+        if config.file.enabled
+            && !config.file.per_vhost
+            && !config.logstash.enabled
+            && !config.loki.enabled
         {
             vhost_files.clear();
             vhost_directory = None;
             let path = PathBuf::from(&config.file.path);
             if file.as_ref().is_none_or(|state| state.path != path) {
                 file = match open_access_file(path.clone()).await {
-                    Ok(opened) => Some(FileState { path: path.clone(), file: opened }),
+                    Ok(opened) => Some(FileState {
+                        path: path.clone(),
+                        file: opened,
+                    }),
                     Err(error) => {
                         tracing::warn!(%error, path=%path.display(), "access log file unavailable");
                         None
@@ -219,8 +236,6 @@ async fn sink_loop(
                         next = Some(item);
                     }
                     Ok(item) => {
-                        // A pending entry must be handled with the new snapshot;
-                        // a batch never silently crosses a configuration change.
                         deferred_entry = Some(item);
                         break;
                     }
@@ -239,8 +254,6 @@ async fn sink_loop(
             }
             continue;
         }
-        // File/Logstash share one record; Loki-only needs a JSON object only
-        // when the HTTP request is actually built.
         let mut jsonl_line = Vec::new();
         if config.file.enabled || config.logstash.enabled {
             append_jsonl(&entry, &config.format, &mut jsonl_line);
@@ -353,10 +366,6 @@ async fn sink_loop(
             } else {
                 config.loki.labels.clone()
             };
-            // Loki needs the same redacted JSON event as the file/Logstash
-            // sinks, only without the JSONL terminator. Reuse the already
-            // serialized record when another sink is active; avoid a second
-            // full serde_json pass for every high-volume access event.
             let event_json = if jsonl_line.is_empty() {
                 let mut payload = format_entry(&entry, &config.format);
                 redact_value(&mut payload);

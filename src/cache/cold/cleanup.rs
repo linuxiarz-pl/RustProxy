@@ -14,10 +14,6 @@ impl Cache {
                 }
             }
         }
-        // Do not create an unbounded number of detached delete tasks when the
-        // writer queue is saturated. A tiny fallback pool absorbs short bursts;
-        // sustained saturation falls back to synchronous removal so stale files
-        // cannot be resurrected on restart at the cost of bounded backpressure.
         if let Ok(permit) = self.cold_delete_fallbacks.clone().try_acquire_owned() {
             tokio::spawn(async move {
                 let _permit = permit;
@@ -51,8 +47,6 @@ impl Cache {
         let mut candidates = BinaryHeap::with_capacity(requested_limit.saturating_add(1));
         let mut after_sequence = 0u64;
 
-        // Copy candidate metadata in bounded chunks. Request-path lookups only
-        // contend with this mutex for a small snapshot, never for sorting or I/O.
         loop {
             let batch: Vec<_> = {
                 let cold = self.cold.lock().unwrap_or_else(|e| e.into_inner());
@@ -152,8 +146,6 @@ impl Cache {
                     }
                 }
             }
-            // Keep pending deletion metadata bounded to one selection batch; a
-            // 10k-entry manual cleanup must not build one large Vec<PathBuf>.
             self.enqueue_cold_delete(std::mem::take(&mut delete));
             tokio::task::yield_now().await;
         }

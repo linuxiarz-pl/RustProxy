@@ -1,5 +1,3 @@
-// Observation has already validated routing identity. Transfer it to the
-// forward handler instead of repeating hostname parsing and percent decoding.
 #[derive(Clone)]
 struct ValidatedRoutingIdentity {
     original_host: HeaderValue,
@@ -12,8 +10,6 @@ struct SelectedRouteContext {
     route: Option<Arc<crate::config::CompiledRoute>>,
     validated: Option<ValidatedRoutingIdentity>,
 }
-/// Transfer middleware-validated identity without cloning strings. Internal
-/// fallback dispatches still use the complete authority validation path.
 fn take_routing_identity(
     request: &mut Request,
     tls: bool,

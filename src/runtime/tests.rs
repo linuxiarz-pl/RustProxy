@@ -87,8 +87,6 @@ mod cache_revision_tests {
             } else {
                 protocol_only.vhosts[0].http3_enabled = !base.vhosts[0].http3_enabled;
             }
-            // The effective configuration really changes, but the cache key
-            // does not. This must hold for both toggling directions.
             assert_ne!(
                 (protocol_only.vhosts[0].http2_enabled, protocol_only.vhosts[0].http3_enabled),
                 (base.vhosts[0].http2_enabled, base.vhosts[0].http3_enabled),
@@ -144,7 +142,6 @@ mod cache_revision_tests {
         let affected_id = base.vhosts[0].id.clone();
         assert!(matches!(cache_invalidation(&base, &vhost), CacheInvalidation::Scopes(ids) if ids == vec![affected_id]));
 
-        // A content change must not invalidate another independent vhost.
         let mut multiple = base.clone();
         let mut another = multiple.vhosts[0].clone();
         another.id = "other-scope".into();

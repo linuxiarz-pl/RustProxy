@@ -24,7 +24,6 @@ pub struct RuntimeStatus {
     pub python: bool,
     pub pip: bool,
     pub certbot: bool,
-    /// Versions of the executables actually selected for ACME, never a guessed system default.
     pub python_version: Option<String>,
     pub pip_version: Option<String>,
     pub certbot_version: Option<String>,
@@ -75,13 +74,14 @@ fn find_on_path(name: &str) -> Option<PathBuf> {
     if candidate.components().count() > 1 {
         return candidate.is_file().then(|| candidate.to_owned());
     }
-    for directory in env::var_os("PATH").into_iter().flat_map(|paths| env::split_paths(&paths).collect::<Vec<_>>()) {
+    for directory in env::var_os("PATH")
+        .into_iter()
+        .flat_map(|paths| env::split_paths(&paths).collect::<Vec<_>>())
+    {
         let path = directory.join(name);
         if path.is_file() {
             return Some(path);
         }
-        // Windows PATH lookup uses PATHEXT; Path::is_file alone does not.
-        // Python and Certbot are installed as .exe launchers on Windows.
         #[cfg(windows)]
         if path.extension().is_none() {
             let executable = path.with_extension("exe");
@@ -230,7 +230,8 @@ async fn ensure_runtime(state: &App) -> Result<RuntimeLaunch, String> {
     let managed = data_dir.join("acme-python");
     let managed_directory = Some(managed.to_string_lossy().into_owned());
     if managed_environment_valid(&managed, &state.shutdown).await {
-        let versions = runtime_versions(&venv_python(&managed), true, Some(&venv_certbot(&managed)));
+        let versions =
+            runtime_versions(&venv_python(&managed), true, Some(&venv_certbot(&managed)));
         state.acme.set_runtime(RuntimeStatus {
             status: "ready",
             mode: "managed",
@@ -274,7 +275,9 @@ async fn ensure_runtime(state: &App) -> Result<RuntimeLaunch, String> {
     let system_versions = runtime_versions(
         &python,
         system_pip,
-        distro_certbot.as_deref().filter(|_| distro_certbot_available),
+        distro_certbot
+            .as_deref()
+            .filter(|_| distro_certbot_available),
     );
     state.acme.set_runtime(RuntimeStatus {
         status: "initializing",
@@ -291,7 +294,8 @@ async fn ensure_runtime(state: &App) -> Result<RuntimeLaunch, String> {
     let build = build_managed_environment(&python, &managed, system_pip, &state.shutdown).await;
     if build.is_ok() {
         tracing::info!(path = %managed.display(), "managed ACME runtime ready");
-        let versions = runtime_versions(&venv_python(&managed), true, Some(&venv_certbot(&managed)));
+        let versions =
+            runtime_versions(&venv_python(&managed), true, Some(&venv_certbot(&managed)));
         state.acme.set_runtime(RuntimeStatus {
             status: "ready",
             mode: "managed",
@@ -383,7 +387,6 @@ impl Drop for ProcessGroup {
     fn drop(&mut self) {
         #[cfg(unix)]
         if let Some(id) = self.0 {
-            // SAFETY: this process group belongs only to the managed child.
             unsafe {
                 libc::kill(-(id as i32), libc::SIGKILL);
             }

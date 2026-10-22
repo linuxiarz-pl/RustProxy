@@ -1,5 +1,3 @@
-//! Local control plane. Never mounted on the public proxy listener.
-
 include!("router.rs");
 include!("access.rs");
 include!("api_token_access.rs");

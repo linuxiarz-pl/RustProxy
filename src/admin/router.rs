@@ -3,8 +3,6 @@ mod panel_assets;
 mod panel_content;
 mod public;
 
-// Embedded asset URLs change with every build, independent of Cargo package version.
-// Only an exact identifier from this binary is accepted; arbitrary suffixes are 404.
 fn asset_build_id() -> &'static str {
     include_str!(concat!(env!("OUT_DIR"), "/asset-build-id.txt"))
 }
@@ -57,8 +55,6 @@ fn admin_app_javascript() -> &'static str {
             "const ADMIN_DASHBOARD_DEFAULTS = Object.freeze(",
             include_str!("web/dashboard-defaults.json"),
             ");",
-            // The samples controller is needed by top-level listeners in core.js.
-            // Define it first; DOM initialization and translations happen later.
             include_str!("web/app/overview-samples.js"),
             include_str!("web/app/core.js"),
             include_str!("web/app/session-resume.js"),
@@ -286,8 +282,6 @@ pub fn router(state: Arc<App>) -> Router {
         .layer(middleware::from_fn_with_state(state.clone(), observe_admin))
         .with_state(state)
 }
-// Separate from proxy exchanges: measure only time to admin response headers,
-// including access denials. SSE stream lifetime is intentionally not included.
 async fn observe_admin(State(state): State<Arc<App>>, request: Request, next: Next) -> Response {
     use std::sync::atomic::Ordering;
     state.metrics.admin_requests.fetch_add(1, Ordering::Relaxed);
@@ -325,14 +319,10 @@ fn secure(mut response: Response) -> Response {
         "permissions-policy",
         HeaderValue::from_static("camera=(), microphone=(), geolocation=()"),
     );
-    // Do not let downstream middleware add implementation/version fingerprints.
     h.remove("server");
     h.remove("x-powered-by");
     response
 }
-// This is a method-and-path allowlist, NOT a path prefix. Everything else,
-// including unknown routes, schema, metrics, assets and method mismatches,
-// requires an active administrator session before extractors read a body.
 fn panel_document_path(path: &str) -> bool {
     matches!(
         path,

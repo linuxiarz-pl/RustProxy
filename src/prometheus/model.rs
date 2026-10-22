@@ -22,10 +22,7 @@ pub struct Settings {
     pub listen: SocketAddr,
     pub path: String,
     pub allowed_cidrs: Vec<String>,
-    /// Only a variable NAME is persisted; its value is never in config/API.
     pub bearer_token_env: Option<String>,
-    /// Allow clients already matched by `allowed_cidrs` to scrape without a bearer token.
-    /// Intended only for private/trusted monitoring networks.
     pub allow_trusted_network_without_token: bool,
     pub include_system: bool,
     pub include_vhosts: bool,
@@ -99,9 +96,6 @@ impl Settings {
                 "metrics: token environment variable must use A-Z, 0-9, underscore"
             );
         }
-        // Runtime checks a generated credential (stored in SQLite) or the
-        // legacy environment variable. Without either, scrapes fail closed.
-        // Non-loopback HTTP still needs a private network/TLS tunnel.
         Ok(())
     }
     pub fn restart_differs(&self, other: &Self) -> bool {
@@ -140,12 +134,10 @@ pub fn router(app: Arc<App>, token: Option<Zeroizing<String>>) -> Router {
 async fn scrape(State(exporter): State<Arc<Exporter>>, request: Request) -> Response {
     let config = exporter.app.config.load_full();
     let settings = &config.envelope.config.prometheus;
-    // JSON is a sibling of the configured path, with identical transport auth.
     let json_path = format!("{}.json", settings.path);
     let wants_json = request.uri().path() == json_path.as_str();
     let summary_path = format!("{}.summary.json", settings.path);
     let wants_summary = request.uri().path() == summary_path.as_str();
-    // Revocation is immediate even when changing bind/credentials needs restart.
     if !settings.enabled
         || settings.restart_differs(&exporter.app.active_prometheus)
         || (request.uri().path() != settings.path && !wants_json && !wants_summary)

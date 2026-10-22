@@ -24,7 +24,6 @@ async fn certificate_deploy(
             ));
         }
     }
-    // Check the credential scope before disclosing certificate storage state.
     let directory = state.policy.cert_dir.clone().ok_or_else(|| {
         ApiError(
             StatusCode::CONFLICT,
@@ -106,8 +105,6 @@ async fn certificate_deploy(
             let key_file = config.tls.certificates[index].key_file.clone();
 
             if config.tls.certificates[index].covered_hosts == covered_hosts {
-                // A no-op does not pass through update_as(), so explicitly retain
-                // the same optimistic-concurrency guarantee as a real publish.
                 if state.config.load().envelope.revision != expected_revision {
                     return Err(ApiError(
                         StatusCode::CONFLICT,
@@ -423,7 +420,6 @@ async fn basic_hash(
 ) -> Result<Json<Value>, ApiError> {
     crate::basic_auth::validate_username(&input.username)
         .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "basic.invalid_username".into()))?;
-    // The semaphore is held by the blocking worker even if the HTTP client disconnects.
     let permit = state
         .basic_workers
         .clone()

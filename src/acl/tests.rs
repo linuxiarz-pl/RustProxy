@@ -360,4 +360,12 @@ mod tests {
         assert!(validate_profile_ids(Some("old"), &(0..8).map(|v| format!("profile{v}")).collect::<Vec<_>>()).is_err());
     }
 
+    #[test]
+    fn percent_encoded_spaces_are_valid_request_paths() {
+        assert_eq!(
+            routing_path("/Ubuntu%2014.04%20LTS/").unwrap(),
+            "/Ubuntu 14.04 LTS/"
+        );
+    }
+
 }

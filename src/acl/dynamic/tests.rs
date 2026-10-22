@@ -13,19 +13,16 @@ mod tests {
         let ip: IpAddr = "198.51.100.4".parse().unwrap();
         let entry = Addresses { ips: vec![ip], valid_until: Instant::now() + Duration::from_secs(1) };
         assert!(entry.valid_until > Instant::now());
-        // The request path accepts only cached exact addresses, never a subnet.
         let mut cache = HashMap::new(); cache.insert(name.to_owned(), entry);
         CACHE.store(Arc::new(cache));
         assert!(matches(name, ip));
         assert!(!matches(name, "198.51.100.5".parse().unwrap()));
-        // A formerly resolved IP cannot remain permitted after expiration.
         let mut expired = HashMap::new();
         expired.insert(name.to_owned(), Addresses {
             ips: vec![ip], valid_until: Instant::now() - Duration::from_secs(1),
         });
         CACHE.store(Arc::new(expired));
         assert!(!matches(name, ip));
-        // IPv6 addresses have the same exact-match and rotation semantics.
         let new_ip: IpAddr = "2001:db8::8".parse().unwrap();
         let mut rotated = HashMap::new();
         rotated.insert(name.to_owned(), Addresses {

@@ -7,8 +7,6 @@ impl ColdStore {
     }
     fn next_sequence(&mut self) -> u64 {
         if self.sequence == u64::MAX {
-            // Practically unreachable. Prefer dropping the in-memory index over
-            // risking ambiguous LRU ordering after wrap.
             self.lru.clear();
             self.entries.clear();
             self.variants.clear();
@@ -56,7 +54,6 @@ pub struct Cache {
     revision: AtomicU64,
     cold: Arc<Mutex<ColdStore>>,
     tier_settings: Mutex<Settings>,
-    /// Per-vhost content compatibility used by persisted COLD metadata.
     scope_revisions: Mutex<HashMap<String, u64>>,
     data_root: Option<PathBuf>,
     cold_tx: Option<mpsc::Sender<ColdCommand>>,
@@ -143,8 +140,6 @@ pub struct Revalidation {
     headers: HeaderMap,
     body: Bytes,
     body_allocated: usize,
-    // COLD revalidation bodies remain charged to transient RAM until every
-    // cloned revalidation handle is dropped or promoted. HOT revalidations use none.
     _transient_leases: Vec<TransientLease>,
     hits: u64,
     transformed: bool,
@@ -171,9 +166,6 @@ impl Revalidation {
         &self.headers
     }
     pub fn apply_validators(&self, headers: &mut HeaderMap) -> bool {
-        // Client validators refer to the representation RustProxy served. If that
-        // representation was transformed, translate a matching validator back to
-        // the origin validator rather than leaking the generated proxy ETag upstream.
         if headers.contains_key("if-none-match") {
             let Some(public_etag) = self.headers.get("etag").and_then(|v| v.to_str().ok()) else {
                 return false;
@@ -349,7 +341,11 @@ fn hot_resident_age(entry: &Entry) -> Duration {
 }
 
 fn matching_hot_key(store: &Store, ticket: &Ticket) -> Option<Key> {
-    if store.entries.get(&ticket.key).is_some_and(|entry| entry.vary.is_empty()) {
+    if store
+        .entries
+        .get(&ticket.key)
+        .is_some_and(|entry| entry.vary.is_empty())
+    {
         return Some(ticket.key);
     }
     store

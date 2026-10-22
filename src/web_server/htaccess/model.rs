@@ -46,7 +46,6 @@ pub struct Config {
     pub filename: String,
     #[serde(default = "default_scan_subdirectories")]
     pub scan_subdirectories: bool,
-    /// Unsupported directives are warnings by default. Strict mode rejects them.
     pub strict: bool,
 }
 
@@ -228,7 +227,6 @@ fn supported_response_header(name: &HeaderName) -> bool {
 
 fn parse_duration(value: &str) -> Result<Duration> {
     let value = value.trim().trim_matches('"').trim();
-    // The long form also starts with 'a'; only numeric suffixes use A<seconds>.
     if let Some(seconds) = value.strip_prefix('A').or_else(|| value.strip_prefix('a'))
         .filter(|seconds| !seconds.is_empty() && seconds.bytes().all(|byte| byte.is_ascii_digit()))
     {

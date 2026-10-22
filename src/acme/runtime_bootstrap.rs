@@ -13,7 +13,6 @@ async fn create_virtual_environment(
         return false;
     }
     let _ = tokio::fs::remove_dir_all(staging).await;
-    // Fall back to an application-local virtualenv bootstrap.
     let bootstrap = staging.with_extension("virtualenv-bootstrap");
     let _ = tokio::fs::remove_dir_all(&bootstrap).await;
     let install_bootstrap = |break_system_packages: bool| {
@@ -30,30 +29,20 @@ async fn create_virtual_environment(
             "--timeout",
             "30",
         ]);
-        // Some distro pip builds enforce PEP 668 even for --target. Retrying with
-        // --break-system-packages is safe here because the destination is the
-        // private bootstrap directory; distribution site-packages are untouched.
         if break_system_packages {
             install.arg("--break-system-packages");
         }
-        install.arg("--target").arg(&bootstrap).arg("virtualenv>=20,<21");
+        install
+            .arg("--target")
+            .arg(&bootstrap)
+            .arg("virtualenv>=20,<21");
         install
     };
-    let installed = command_success(
-        install_bootstrap(false),
-        Duration::from_secs(300),
-        shutdown,
-    )
-    .await;
+    let installed =
+        command_success(install_bootstrap(false), Duration::from_secs(300), shutdown).await;
     if !installed {
         let _ = tokio::fs::remove_dir_all(&bootstrap).await;
-        if !command_success(
-            install_bootstrap(true),
-            Duration::from_secs(300),
-            shutdown,
-        )
-        .await
-        {
+        if !command_success(install_bootstrap(true), Duration::from_secs(300), shutdown).await {
             let _ = tokio::fs::remove_dir_all(&bootstrap).await;
             return false;
         }

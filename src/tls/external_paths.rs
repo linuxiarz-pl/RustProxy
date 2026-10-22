@@ -52,9 +52,6 @@ fn validate_external_parent_chain(path: &Path) -> Result<()> {
             directory.display()
         );
         if mode & 0o022 != 0 {
-            // Root-owned sticky directories such as /tmp and /var/tmp cannot have
-            // entries renamed/unlinked by arbitrary users, so they are safe as an
-            // ancestor of a private service-owned test/custom directory.
             ensure!(
                 owner == 0 && mode & 0o1000 != 0,
                 "external certificate parent directory must not be group/world-writable unless it is a root-owned sticky directory: {}",
@@ -77,16 +74,9 @@ fn configured_certificate_path(directory: &Path, value: &str) -> Result<PathBuf>
             "external certificate path must be an absolute path up to 4096 bytes"
         );
         let configured = Path::new(value);
-        // The configured path itself may be Certbot's final live/*.pem symlink, but
-        // every parent directory must be a stable, non-writable directory. This
-        // prevents a writable parent from redirecting canonicalize() to attacker-
-        // controlled material between validation and open.
         validate_external_parent_chain(configured)?;
         let resolved = fs::canonicalize(configured)
             .with_context(|| format!("cannot resolve external certificate path {value}"))?;
-        // Validate the resolved archive/custom path as well. Certbot's final file
-        // symlink is intentionally followed on each reload; intermediate symlinks
-        // and group/world-writable parent directories are rejected.
         validate_external_parent_chain(&resolved)?;
         return Ok(resolved);
     }
@@ -136,12 +126,6 @@ fn read_pem_with_policy(
                 "external certificate/key must be owned by root or the RustProxy service user: {}",
                 path.display()
             );
-            // POSIX ACL masks are reflected in the traditional group mode bits.
-            // Therefore do not require an exact chmod such as 0600/0640 and do
-            // not reject harmless execute-mask bits. What matters here is that
-            // an untrusted group/other identity cannot modify the material and
-            // that the private key is never readable by "other". A named ACL
-            // such as `u:rustproxy:r--` is intentionally supported.
             ensure!(
                 mode & 0o022 == 0,
                 "external certificate/key must not be group/world-writable: {}",

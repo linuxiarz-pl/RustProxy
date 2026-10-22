@@ -1,9 +1,3 @@
-//! Static Web Server source integrated with the normal RustProxy vhost/location pipeline.
-//! Web services are reusable configuration resources. Vhosts and locations only reference them.
-//!
-//! Keep this module as the stable public facade. Configuration, filesystem confinement,
-//! HTTP responses, routing, FastCGI/PHP-FPM and request dispatch live in dedicated files.
-
 mod config;
 mod fastcgi;
 mod filesystem;

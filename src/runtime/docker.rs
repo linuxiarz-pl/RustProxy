@@ -1,6 +1,4 @@
 impl App {
-    /// Rebuild only the effective routing snapshot from the latest Docker observations.
-    /// Desired configuration and its SQLite revision remain unchanged.
     pub async fn reconcile_docker(self: &Arc<Self>) -> Result<(), ApiError> {
         let _lock = self.update_lock.lock().await;
         let previous = self.config.load_full();

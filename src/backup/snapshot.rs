@@ -263,9 +263,6 @@ fn validate_snapshot_config(
             &certificate.cert_file,
             &certificate.key_file,
         )? {
-            // External certificate material is intentionally outside the RustProxy
-            // data tree and is therefore referenced by configuration, not copied
-            // into a RustProxy backup. The operator must restore/mount it separately.
             continue;
         }
         for name in [&certificate.cert_file, &certificate.key_file] {

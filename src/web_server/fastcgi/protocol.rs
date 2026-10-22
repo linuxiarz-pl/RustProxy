@@ -178,8 +178,6 @@ pub(super) fn fastcgi_params(
         params.insert("CONTENT_LENGTH".into(), value.into());
     }
     for (name, value) in headers {
-        // HTTP_PROXY is a well-known CGI/FastCGI injection vector (httpoxy).
-        // This must never depend on the optional Web Service hardening switch.
         if name.as_str() == "proxy" || (!php.pass_authorization && name.as_str() == "authorization")
         {
             continue;
@@ -201,10 +199,7 @@ pub(super) fn fastcgi_params(
             })
             .or_insert_with(|| value.to_owned());
     }
-    // HTTP/2 and HTTP/3 use :authority and may not carry a literal Host
-    // header. WordPress and other CGI applications require HTTP_HOST.
     params.entry("HTTP_HOST".into()).or_insert_with(|| context.server_name.clone());
-    // Trusted operator-defined parameters cannot override request-derived/core CGI names.
     for (name, value) in &php.custom_params {
         params.insert(name.clone(), value.clone());
     }
@@ -224,8 +219,6 @@ pub(super) fn fastcgi_params(
         let value = php.php_admin_values.iter().map(|(name, item)| format!("{name}={item}")).collect::<Vec<_>>().join("\n");
         params.insert("PHP_ADMIN_VALUE".into(), value);
     }
-    // Request headers cannot synthesize PHP_VALUE/PHP_ADMIN_VALUE because only HTTP_*
-    // names are derived above. PHP_VALUE comes exclusively from validated operator config.
     let mut encoded = Vec::with_capacity(4096);
     for (name, value) in params {
         encode_fcgi_param(&mut encoded, &name, &value)?;

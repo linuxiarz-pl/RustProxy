@@ -7,8 +7,6 @@ impl App {
         *self.config_file.lock().await = Some((path, hash));
     }
 
-    /// Reads an operator-edited JSON file and publishes it through the same
-    /// validation, history and hot-apply path as a panel save.
     pub async fn reload_from_file(
         self: &Arc<Self>,
         expected_revision: u64,
@@ -71,11 +69,9 @@ impl App {
         ));
     }
 
-    /// Drain detached writers after the listeners and their handlers have stopped.
     pub async fn drain_updates(&self) {
         let _all_slots = self.update_slots.clone().acquire_many_owned(8).await;
     }
-    /// The detached task completes persistence + publication even if the HTTP caller disconnects.
     pub async fn update(self: &Arc<Self>, update: Update) -> Result<config::Envelope, ApiError> {
         self.update_as(update, "local".into()).await
     }
@@ -161,9 +157,6 @@ impl App {
                     "configuration changed; reload before saving".into(),
                 ));
             }
-            // Explicit --config is the source of truth. A panel save writes the
-            // JSON file before recording its revision in SQLite, while a manual
-            // reload imports the operator-edited file without overwriting it.
             let file_updated_hash =
                 if let Some((path, last_hash)) = this.config_file.lock().await.as_ref().cloned() {
                     let config = prepared.envelope.config.clone();
@@ -212,8 +205,6 @@ impl App {
                 }
             };
             if !matches!(&persisted, Ok(true)) {
-                // The database commit failed. Best-effort file rollback only
-                // for saves (never for an operator-authored manual reload).
                 if reload_hash.is_none() {
                     if let Some((path, _, new_hash)) = &file_updated_hash {
                         let path = path.clone();
@@ -226,7 +217,6 @@ impl App {
                         .await
                         {
                             Ok(Ok(restored_hash)) => {
-                                // The old document may be reformatted, so use its new fingerprint.
                                 *this.config_file.lock().await = Some((path, restored_hash));
                             }
                             result => tracing::error!(
@@ -254,12 +244,7 @@ impl App {
             if let Some((path, _, new_hash)) = file_updated_hash.as_ref() {
                 *this.config_file.lock().await = Some((path.clone(), *new_hash));
             }
-            // No await between successful commit and publication. Cache identity is
-            // intentionally decoupled from the configuration revision, so unrelated
-            // control-plane saves do not invalidate hot/cold objects.
             let envelope = prepared.envelope.clone();
-            // After commit, reject late cache tickets from the old routing
-            // snapshot before any scope purge. Existing unaffected objects stay.
             this.cache.set_control_revision(envelope.revision);
             match invalidation {
                 CacheInvalidation::All(cache_revision) => {
@@ -272,9 +257,6 @@ impl App {
                 }
                 CacheInvalidation::None => {}
             }
-            // A COLD entry is usable after restart only if its scope still has
-            // the same origin/content policy. Publish the fingerprints after
-            // the cache generation barriers but before the routing snapshot.
             this.cache
                 .replace_scope_revisions(vhost_cache_revisions(&envelope.config));
             this.cache.configure(envelope.config.cache.clone());

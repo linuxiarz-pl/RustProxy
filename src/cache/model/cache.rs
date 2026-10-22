@@ -28,9 +28,7 @@ pub struct ObjectView {
     pub storage_bytes: u64,
     pub tier: &'static str,
     pub hits: u64,
-    /// RFC 9111 Age, including time before the object entered this cache.
     pub age_seconds: u64,
-    /// Total time held by RustProxy HOT/COLD; excludes any upstream CDN Age.
     pub resident_age_seconds: u64,
     pub remaining_ttl_seconds: u64,
 }
@@ -50,11 +48,8 @@ pub struct Dashboard {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ColdCleanupRequest {
-    /// Remove objects not used for at least this many seconds.
     pub unused_for_seconds: Option<u64>,
-    /// Additionally remove up to N oldest matching objects.
     pub oldest: Option<usize>,
-    /// Limit the selection to objects which were never served.
     pub hits_zero: bool,
 }
 impl Default for ColdCleanupRequest {
@@ -113,7 +108,6 @@ struct Entry {
     created_at: SystemTime,
     headers: Arc<HeaderMap>,
     body: Bytes,
-    /// Backing allocation retained by `body`; can exceed `body.len()`.
     body_allocated: usize,
     received: Instant,
     last_access: Instant,
@@ -135,7 +129,7 @@ struct Entry {
     requires_revalidation: bool,
 }
 
-#[allow(clippy::ptr_arg)] // String/Vec capacity is intentionally part of HOT accounting.
+#[allow(clippy::ptr_arg)]
 fn hot_entry_cost(
     body_allocated: usize,
     headers: &HeaderMap,
@@ -150,11 +144,6 @@ fn hot_entry_cost(
     origin_etag: Option<&HeaderValue>,
     origin_last_modified: Option<&HeaderValue>,
 ) -> usize {
-    // The public containers do not expose an exact per-entry allocator charge.
-    // Account their retained index memory conservatively: HOT HashMap key/control,
-    // the LRU BTreeMap item/node share and the variants index (including spare
-    // Vec<Key> capacity). This keeps `max_bytes` closer to the real retained
-    // allocation instead of pretending Entry/body are the only HOT owners.
     let index_heap = std::mem::size_of::<Key>()
         .saturating_add(std::mem::size_of::<(u64, Key)>())
         .saturating_add(32)
@@ -171,8 +160,6 @@ fn hot_entry_cost(
     let header_heap = headers
         .iter()
         .map(|(name, value)| {
-            // HeaderMap does not expose its bucket capacity. Charge a conservative
-            // per-field bucket/node allowance in addition to visible name/value bytes.
             name.as_str()
                 .len()
                 .saturating_add(value.as_bytes().len())
@@ -181,7 +168,6 @@ fn hot_entry_cost(
         .sum::<usize>();
     body_allocated
         .saturating_add(std::mem::size_of::<Entry>())
-        // Arc<HeaderMap> owns the actual map on a separate allocation.
         .saturating_add(std::mem::size_of::<HeaderMap>())
         .saturating_add(2 * std::mem::size_of::<usize>())
         .saturating_add(index_heap)
@@ -207,7 +193,6 @@ struct ColdFile {
     #[serde(default)]
     vary: Vec<String>,
     revision: u64,
-    /// 0 denotes legacy/unscoped entries; production vhosts require an exact match.
     #[serde(default)]
     scope_revision: u64,
     scope: String,
@@ -284,9 +269,6 @@ struct ColdEntry {
     hits: u64,
     transformed: bool,
     sequence: u64,
-    // Stable identity of this in-memory cold entry. Unlike `sequence`, this
-    // never changes on access, so an old async reader cannot unpin a newer
-    // replacement stored under the same cache key.
     generation: u64,
     skip_compression: bool,
     requires_revalidation: bool,
@@ -311,8 +293,6 @@ struct ColdDraft {
     key_generation: u64,
     entry: Entry,
     root: PathBuf,
-    /// Keeps this full in-memory object charged to the bounded transient pool
-    /// until the COLD write completes and the payload is dropped.
     _memory_lease: TransientLease,
 }
 
@@ -331,8 +311,6 @@ struct Store {
     sequence: u64,
     generation: u64,
     revision: u64,
-    /// Current persisted administrative config revision. Distinct from cache
-    /// representation revision: operational saves do not evict data.
     control_revision: u64,
     scope_generations: HashMap<String, u64>,
     key_generations: HashMap<Key, u64>,
@@ -361,7 +339,6 @@ impl Store {
         Some(entry)
     }
     fn next_sequence(&mut self) -> u64 {
-        // No practical wrapping, but a wrap must not corrupt LRU bookkeeping.
         if self.sequence == u64::MAX {
             self.entries.clear();
             self.variants.clear();

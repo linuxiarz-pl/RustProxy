@@ -29,9 +29,6 @@ impl Cache {
         loop {
             let command = tokio::select! {
                 _ = shutdown.cancelled() => {
-                    // The listener shutdown token is shared with the cache. Drain
-                    // already accepted demotions before exiting so a restart does
-                    // not discard buffers that were already handed to cold storage.
                     rx.close();
                     while let Ok(command) = rx.try_recv() {
                         let Some(cache) = weak.upgrade() else { return; };
@@ -58,8 +55,6 @@ impl Cache {
         self.cold_write_bytes_active
             .fetch_sub(bytes, Ordering::Relaxed);
         self.cold_gc_pass().await;
-        // The draft body is out of scope before trimming. `Bytes` has released its
-        // reference and glibc is explicitly asked to return releasable pages.
         release_allocator_memory();
     }
     async fn persist_cold_inner(&self, draft: ColdDraft) -> bool {

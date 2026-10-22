@@ -80,8 +80,6 @@ mod tests {
 
     #[tokio::test]
     async fn explicit_h2c_backend_uses_http2_prior_knowledge() {
-        // The persisted HTTP/2 value and the new strict H2 value both retain
-        // plaintext HTTP/2 prior knowledge, with no HTTP/1.1 probe.
         for mode in ["http2", "h2"] {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let address = listener.local_addr().unwrap();

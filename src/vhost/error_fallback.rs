@@ -7,9 +7,7 @@ fn default_error_fallback_statuses() -> Vec<u16> {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct ErrorFallback {
-    /// Stable ID of an internal Custom Location within the same vhost.
     pub target: String,
-    /// HTTP statuses intercepted before normal response finalization/cache publication.
     #[serde(default = "default_error_fallback_statuses")]
     pub statuses: Vec<u16>,
 }

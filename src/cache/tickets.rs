@@ -1,7 +1,4 @@
 impl Cache {
-    /// Varnish-style primary hash: public URL/host identity first, with response
-    /// `Vary` handled as a secondary variant key. Irrelevant request headers and
-    /// load-balanced backend members therefore do not fragment the cache.
     pub fn ticket(
         &self,
         revision: u64,
@@ -23,12 +20,11 @@ impl Cache {
         target: &str,
         headers: &HeaderMap,
     ) -> Option<Ticket> {
-        self.ticket_scoped_impl(None, revision, scope, scheme, authority, _route, target, headers)
+        self.ticket_scoped_impl(
+            None, revision, scope, scheme, authority, _route, target, headers,
+        )
     }
 
-    /// Production requests bind the cache ticket to the immutable routing
-    /// configuration used to authorize/route the request. After a config save,
-    /// stale in-flight snapshots cannot re-fill a scope after its purge.
     #[allow(clippy::too_many_arguments)]
     pub fn ticket_scoped_for_config(
         &self,
@@ -41,7 +37,16 @@ impl Cache {
         target: &str,
         headers: &HeaderMap,
     ) -> Option<Ticket> {
-        self.ticket_scoped_impl(Some(control_revision), revision, scope, scheme, authority, route, target, headers)
+        self.ticket_scoped_impl(
+            Some(control_revision),
+            revision,
+            scope,
+            scheme,
+            authority,
+            route,
+            target,
+            headers,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -61,9 +66,6 @@ impl Cache {
         }
         let domain = crate::config::request_host(authority)
             .unwrap_or_else(|_| authority.chars().take(253).collect());
-        // Varnish built-in hashing lowercases Host before hashing, but otherwise
-        // keeps the authority (including an explicit port) distinct. RustProxy has
-        // already validated the authority before this point.
         let hash_scheme = scheme.to_ascii_lowercase();
         let hash_authority = authority.to_ascii_lowercase();
         let mut digest = Sha256::new();
@@ -85,7 +87,7 @@ impl Cache {
         let store = self.store.lock().unwrap_or_else(|e| e.into_inner());
         (store.revision == revision
             && expected_control_revision.is_none_or(|expected| expected == store.control_revision))
-            .then_some(Ticket {
+        .then_some(Ticket {
             scheme: hash_scheme,
             authority: hash_authority,
             domain,
@@ -336,8 +338,6 @@ impl Cache {
         self: &Arc<Self>,
         cached: &Revalidation,
     ) -> Option<BackgroundRevalidationGuard> {
-        // Vary variants share a base Ticket key. Deduplicate only the exact cached
-        // representation so an SWR refresh for one variant cannot suppress another.
         let key = cached.storage_key;
         let mut active = self.revalidating.lock().unwrap_or_else(|e| e.into_inner());
         if active.len() >= BACKGROUND_REVALIDATION_LIMIT && !active.contains(&key) {

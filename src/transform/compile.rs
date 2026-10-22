@@ -164,8 +164,6 @@ fn decode<'a>(body: &'a [u8], encoding: Option<&str>, limit: usize) -> Result<Co
                 body.len() <= limit,
                 "transform body exceeds configured limit"
             );
-            // Identity bodies are already owned by `Bytes` after collection.
-            // Borrow them instead of creating a second full-size allocation.
             Ok(Cow::Borrowed(body))
         }
         Some("gzip") => {
@@ -205,8 +203,6 @@ fn drop_vary_accept_encoding(headers: &mut HeaderMap) {
             .filter(|token| !token.is_empty())
         {
             if token == "*" {
-                // `Vary: *` has special semantics and is rejected by the shared
-                // cache. Do not rewrite it into a different policy.
                 return;
             }
             if token.eq_ignore_ascii_case("accept-encoding") {

@@ -1,4 +1,3 @@
-// Real Hyper + Rustls upstream peers, independent of the Python mock.
 async fn tls_origin(
     offer_h2: bool,
 ) -> (
@@ -26,8 +25,6 @@ async fn tls_origin(
     let (observed_tx, observed_rx) = tokio::sync::oneshot::channel();
     let server = tokio::spawn(async move {
         let (tcp, _) = listener.accept().await.unwrap();
-        // For an H2-only client and H1-only server, negotiation can fail
-        // before any HTTP request is delivered. That is the desired error.
         let Ok(tls) = acceptor.accept(tcp).await else {
             return;
         };
@@ -222,8 +219,6 @@ fn default_protocol_and_serialization_are_backward_compatible() {
     }
 }
 
-// Exercise real TLS ALPN and the actual Hyper connector rather than only the
-// local authority helper. The public Host must never become a DNS/TCP target.
 async fn tls_authority_origin(
     offer_h2: bool,
 ) -> (
@@ -334,8 +329,6 @@ async fn auto_h2_alpn_retains_same_public_host_and_pinned_tls_origin() {
     assert_eq!(response.version(), Version::HTTP_2);
     let (version, authority, host, sni) = seen.await.unwrap();
     assert_eq!(version, Version::HTTP_2);
-    // Legacy Hyper may preserve H1-compatible Host on ALPN H2; neither value
-    // may select a different origin or differ from the intended public name.
     assert_eq!(authority.or(host).as_deref(), Some("unitraklub.pl"));
     assert_eq!(sni.as_deref(), Some("localhost"));
     server.abort();

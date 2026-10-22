@@ -1,0 +1,134 @@
+use anyhow::{ensure, Context, Result};
+use fs2::FileExt;
+use rand::{rngs::SysRng, TryRng};
+use std::{
+    fs::{self, File, OpenOptions},
+    io::Write,
+    path::Path,
+};
+
+fn private_options() -> OpenOptions {
+    let mut options = OpenOptions::new();
+    options.write(true).read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    }
+    options
+}
+pub fn prepare_directory(path: &Path) -> Result<()> {
+    if !path.exists() {
+        fs::create_dir_all(path).context("cannot create data directory")?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(path, fs::Permissions::from_mode(0o700))?;
+        }
+    }
+    let meta = fs::symlink_metadata(path)?;
+    ensure!(
+        meta.is_dir() && !meta.file_type().is_symlink(),
+        "data directory must not be a symlink"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        ensure!(
+            meta.permissions().mode() & 0o077 == 0,
+            "data directory must be private: chmod 700 {}",
+            path.display()
+        );
+    }
+    Ok(())
+}
+pub fn try_lock_directory(path: &Path) -> Result<Option<File>> {
+    let file = private_options()
+        .create(true)
+        .truncate(false)
+        .open(path.join("process.lock"))?;
+    match file.try_lock_exclusive() {
+        Ok(()) => Ok(Some(file)),
+        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
+        Err(error) => Err(error).context("could not lock RustProxy data directory"),
+    }
+}
+pub fn lock_directory(path: &Path) -> Result<File> {
+    try_lock_directory(path)?.context("another RustProxy process already owns this data directory")
+}
+pub fn load_setup_token(dir: &Path) -> Result<String> {
+    let path = dir.join("setup-token");
+    let meta = fs::symlink_metadata(&path).context("setup token does not exist")?;
+    ensure!(
+        meta.is_file() && !meta.file_type().is_symlink(),
+        "token must be a regular file"
+    );
+    ensure!(meta.len() <= 128, "invalid setup token file");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        ensure!(
+            meta.permissions().mode() & 0o077 == 0,
+            "token permissions must be 600"
+        );
+    }
+    let token = fs::read_to_string(path)?.trim().to_owned();
+    ensure!(
+        token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()),
+        "invalid setup token"
+    );
+    Ok(token)
+}
+pub fn load_or_create_setup_token(dir: &Path) -> Result<String> {
+    let path = dir.join("setup-token");
+    if path.try_exists()? {
+        return load_setup_token(dir);
+    }
+    let mut bytes = [0u8; 32];
+    SysRng
+        .try_fill_bytes(&mut bytes)
+        .expect("secure operating system random source unavailable");
+    let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    let mut file = match private_options().create_new(true).open(&path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            return load_setup_token(dir);
+        }
+        Err(error) => return Err(error.into()),
+    };
+    writeln!(file, "{token}")?;
+    file.sync_all()?;
+    Ok(token)
+}
+
+pub fn prepare_database(path: &Path) -> Result<()> {
+    if !path.try_exists()? {
+        private_options().create_new(true).open(path)?.sync_all()?;
+    }
+    for suffix in ["", "-wal", "-shm"] {
+        let mut name = path.as_os_str().to_os_string();
+        name.push(suffix);
+        let candidate = std::path::PathBuf::from(name);
+        match fs::symlink_metadata(&candidate) {
+            Ok(meta) => {
+                ensure!(
+                    meta.is_file() && !meta.file_type().is_symlink(),
+                    "database files must be regular files"
+                );
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    ensure!(
+                        meta.permissions().mode() & 0o077 == 0,
+                        "database files must be private (chmod 600)"
+                    );
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(())
+}
+#[cfg(test)]
+include!("tests.rs");

@@ -1,4 +1,3 @@
-// HTTP/1 dispatcher and upgrade flow; split from TLS listener runtime.
 #[allow(clippy::too_many_arguments)]
 async fn connection<I>(
     stream: I,
@@ -49,8 +48,6 @@ async fn connection<I>(
         #[cfg(target_os = "linux")]
         let sendfile_slots = sendfile_slots.clone();
         async move {
-            // Reuse immutable per-socket formatting and insert extensions in
-            // one pass. Configuration and trust policies are still per-request.
             let extensions = request.extensions_mut();
             extensions.insert(PeerAddr(peer));
             extensions.insert(LocalAddr(local));
@@ -179,8 +176,6 @@ async fn connection<I>(
                 );
             }
 
-            // Axum Router is always ready; avoid the per-request Oneshot
-            // readiness adapter while retaining the same middleware stack.
             router.call(request.map(Body::new)).await
         }
     });

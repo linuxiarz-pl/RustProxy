@@ -1,4 +1,3 @@
-//! SQLite persistence for user-named Overview snapshots (control plane only).
 use super::Store;
 use anyhow::{ensure, Result};
 use sqlx::Row;
@@ -31,8 +30,6 @@ impl Store {
             document.len() >= 2 && document.len() <= 8192,
             "invalid dashboard preset size"
         );
-        // Limit to 16 user-named presets. The cap and upsert are checked in one
-        // SQLite statement, including under concurrent requests.
         let result = sqlx::query(
             "INSERT INTO dashboard_presets(administrator_id, name, document, updated_at) \
              SELECT a.id, ?, ?, ? FROM administrator a WHERE a.id = 1 AND a.username = ? \
@@ -65,7 +62,6 @@ impl Store {
         old: &str,
         new: &str,
     ) -> Result<bool> {
-        // UPDATE OR IGNORE ensures an existing target name is never overwritten.
         let result = sqlx::query(
             "UPDATE OR IGNORE dashboard_presets SET name = ?, updated_at = ? \
              WHERE administrator_id = (SELECT id FROM administrator WHERE id = 1 AND username = ?) \

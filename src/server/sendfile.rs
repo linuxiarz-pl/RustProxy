@@ -1,13 +1,3 @@
-//! Linux HTTP/1 kernel sendfile bridge.
-//!
-//! Hyper's Body uses Bytes, not file descriptors. This opt-in bridge conveys a
-//! uniquely tagged, exact-length placeholder through the ordinary metering
-//! pipeline; a TCP-only AsyncWrite adapter replaces those bytes with the
-//! original, already-validated file via Linux sendfile(2). An unmatched marker
-//! or short file is a hard I/O error, never silently returned as user content.
-//! Never register a placeholder for cached, compressed, transformed, TLS, H2,
-//! H3, ranged or non-GET responses.
-
 use bytes::Bytes;
 use http_body::{Body as HttpBody, Frame, SizeHint};
 use std::{
@@ -54,8 +44,6 @@ pub(crate) struct SendfileBody {
     web_metrics: Arc<crate::web_server::metrics::PhpMetrics>,
 }
 
-// Web Server counters count emitted body frames before any downstream encoder.
-// Atomic reference is supplied by the Web Server that originally opened the file.
 impl SendfileSlots {
     pub fn create_body(
         &self,
@@ -68,7 +56,7 @@ impl SendfileSlots {
         let mut registry = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if registry.slots.len() >= MAX_PENDING { return None; }
         let mut tag = [0u8; TAG_LEN];
-        tag[0] = 0; // A valid HTTP/1 response header never contains NUL.
+        tag[0] = 0; 
         tag[1..].copy_from_slice(&rand::random::<[u8; TAG_LEN - 1]>());
         if registry.slots.iter().any(|slot| slot.tag == tag) { return None; }
         let mut data = vec![0u8; FRAME_LEN];
@@ -83,8 +71,6 @@ impl SendfileSlots {
 
     fn plan(&self, buf: &[u8]) -> WritePlan {
         let registry = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        // Critical for mixed reverse-proxy traffic: almost all socket writes
-        // have no pending static file; do not inspect their payload at all.
         if registry.slots.is_empty() { return WritePlan::Plain(buf.len()); }
         if let Some(tag) = registry.active {
             if let Some(slot) = registry.slots.iter().find(|s| s.tag == tag) {
@@ -92,9 +78,6 @@ impl SendfileSlots {
             }
             return WritePlan::Invalid;
         }
-        // A marker is an opaque 32-byte random tag, searched only on a
-        // connection that has a registered response. Headers preceding a
-        // marker are written intact; each subsequent body byte is validated.
         for start in 0..buf.len() {
             if buf[start] != 0 { continue; }
             for slot in &registry.slots {
@@ -211,8 +194,6 @@ impl AsyncWrite for SendfileIo {
     }
     fn is_write_vectored(&self) -> bool { self.stream.is_write_vectored() }
     fn poll_write_vectored(mut self: Pin<&mut Self>, cx: &mut Context<'_>, bufs: &[io::IoSlice<'_>]) -> Poll<io::Result<usize>> {
-        // Preserve zero-extra-syscall vectored I/O whenever no sendfile body
-        // has been prepared on this connection.
         if self.slots.0.lock().unwrap_or_else(|e| e.into_inner()).slots.is_empty() {
             return Pin::new(&mut self.stream).poll_write_vectored(cx, bufs);
         }
@@ -273,8 +254,6 @@ mod tests {
                     file: Arc::new(file), length: expected.len() as u64,
                 }, web.clone()).unwrap();
                 let first = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", expected.len());
-                // Combine header and first marker into one socket write: the
-                // bridge must send the header before enabling kernel transfer.
                 let mut body = body;
                 let first_frame = http_body_util::BodyExt::frame(&mut body).await.unwrap().unwrap().into_data().unwrap();
                 let mut joined = first.into_bytes();

@@ -1,5 +1,3 @@
-// Active checks are only started for explicit verification modes. Probes are
-// bounded globally and use the serving task's cancellation token.
 fn probe_permits() -> &'static Arc<Semaphore> {
     static PERMITS: std::sync::OnceLock<Arc<Semaphore>> = std::sync::OnceLock::new();
     PERMITS.get_or_init(|| Arc::new(Semaphore::new(16)))
@@ -51,7 +49,6 @@ async fn check_backend(backend: &RuntimeBackend) -> std::result::Result<u64, Str
                 decode_probe_hex(&backend.health.payload_hex).map_err(|e| e.to_string())?;
             let expected = decode_probe_hex(backend.health.expect_hex.as_deref().unwrap_or(""))
                 .map_err(|e| e.to_string())?;
-            // Socket connect alone can succeed even when the remote UDP service is absent.
             let local = match backend.address {
                 SocketAddr::V4(_) => "0.0.0.0:0",
                 SocketAddr::V6(_) => "[::]:0",

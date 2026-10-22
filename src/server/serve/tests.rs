@@ -162,7 +162,6 @@ mod h2c_tests {
             .write_all(HTTP2_PRIOR_KNOWLEDGE_PREFACE)
             .await
             .unwrap();
-        // Client connection preface must begin with a non-ACK SETTINGS frame.
         client
             .write_all(&[0, 0, 0, 0x4, 0, 0, 0, 0, 0])
             .await

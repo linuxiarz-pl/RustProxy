@@ -1,5 +1,3 @@
-// General-purpose API credentials are independent of browser sessions,
-// certificate deployment credentials, and the Prometheus scrape credential.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CreateApiToken {

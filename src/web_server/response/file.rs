@@ -1,6 +1,3 @@
-// Tokio's file reads dispatch blocking work. Larger, bounded chunks avoid one
-// dispatch/copy/body-accounting pass per 4 KiB for ordinary static responses.
-// Size small files and ranges to their payload so they do not reserve 64 KiB.
 const FILE_STREAM_CAPACITY: usize = 64 * 1024;
 
 pub(super) fn file_stream_capacity(body_length: u64) -> usize {
@@ -162,9 +159,6 @@ async fn file_response_inner(
         return response;
     }
 
-    // Clone the already confined, validated file descriptor. Never reopen
-    // the user-controlled path for kernel sendfile (TOCTOU/symlink escape).
-    // When no HTTP/1 TCP bridge accepts it, the regular reader remains used.
     #[cfg(target_os = "linux")]
     let sendfile_candidate = if service.sendfile == super::SendfileMode::Auto
         && !multipart && single_range.is_none() && content_encoding.is_none()

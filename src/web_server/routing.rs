@@ -126,9 +126,6 @@ pub(super) async fn select_precompressed(
     if !service.precompressed.enabled || components.is_empty() {
         return None;
     }
-    // Multipart byte ranges mix MIME boundaries with representation bytes. Keep
-    // those responses on the identity representation so Content-Encoding never
-    // describes only the individual file fragments.
     if headers
         .get("range")
         .and_then(|value| value.to_str().ok())

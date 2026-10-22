@@ -1,5 +1,3 @@
-/// Bridge an HTTP/2 Extended CONNECT stream to an already upgraded HTTP/1.1
-/// backend WebSocket. DATA bytes remain byte-transparent in both directions.
 pub fn bridge_h2_to_h1(
     state: Arc<App>,
     mut downstream: Body,
@@ -102,9 +100,6 @@ struct H3TunnelState {
     stop: Option<ServerShutdown>,
 }
 
-/// Response extension consumed by the HTTP/3 transport after it has sent the
-/// successful 200 response. The upstream connection is already upgraded before
-/// this extension is created, so downstream success never races backend takeover.
 #[derive(Clone)]
 pub struct H3Tunnel(Arc<Mutex<Option<H3TunnelState>>>);
 
@@ -192,10 +187,6 @@ where
     }
 }
 
-/// Bridge one RFC 9220 HTTP/3 stream to the already validated HTTP/1.1
-/// WebSocket upgrade at the selected backend. DATA payload bytes are copied
-/// unchanged; FIN remains a half-close and abnormal termination maps to
-/// H3_REQUEST_CANCELLED.
 pub async fn run_h3(
     state: Arc<App>,
     send: &mut h3::server::RequestStream<h3::quinn::SendStream<Bytes>, Bytes>,
@@ -350,9 +341,6 @@ pub fn spawn(
         )
         .await
         {
-            // Browsers and upstreams commonly close upgraded TCP streams without
-            // a WebSocket close frame. Reset/EOF/broken-pipe are normal tunnel
-            // termination signals, not malformed HTTP requests or proxy errors.
             if !benign_tunnel_close(&error) {
                 exchange.failed.store(true, Ordering::Relaxed);
                 exchange.websocket_error("tunnel_error", "bridge_error");
@@ -380,7 +368,6 @@ where
     A: AsyncRead + AsyncWrite + Unpin,
     B: AsyncRead + AsyncWrite + Unpin,
 {
-    // Tokio uses fixed-size buffers in both directions. Writes apply backpressure.
     let copying = tokio::io::copy_bidirectional(a, b);
     tokio::pin!(copying);
     let mut remaining = idle;

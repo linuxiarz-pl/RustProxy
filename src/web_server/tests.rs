@@ -218,7 +218,6 @@ async fn internal_filesystem_diagnostics_never_appear_in_public_error_responses(
 async fn web_server_validation_and_unmapped_error_statuses_are_styled() {
     let tmp = TempDir::new().unwrap();
     let service = service(tmp.path(), false);
-    // Path validation follows the same existing built-in page as other 400s.
     let invalid = serve_request(&service, &request(Method::GET, "/"), "/../secret").await;
     assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
     assert_eq!(invalid.headers()[CONTENT_TYPE], "text/html; charset=utf-8");
@@ -229,8 +228,6 @@ async fn web_server_validation_and_unmapped_error_statuses_are_styled() {
             .as_bytes()
     );
 
-    // 405 has no dedicated packaged HTML file: reuse the embedded styled
-    // fallback, while preserving Allow and the actual HTTP status.
     let method = serve_request(&service, &request(Method::PUT, "/"), "/").await;
     assert_eq!(method.status(), StatusCode::METHOD_NOT_ALLOWED);
     assert_eq!(method.headers()[ALLOW], "GET, HEAD");
@@ -240,8 +237,6 @@ async fn web_server_validation_and_unmapped_error_statuses_are_styled() {
         .unwrap()
         .contains("405 - Method Not Allowed"));
 
-    // An operator-configured status without a dedicated HTML template still
-    // uses the common styled fallback, including for HEAD requests.
     let fallback_service = Service {
         id: "teapot".into(),
         name: "Teapot".into(),
@@ -673,7 +668,6 @@ async fn fastcgi_stream_can_be_polled_repeatedly_after_eof() {
         Bytes::from_static(b"data")
     );
     assert!(body.next().await.is_none());
-    // Without `fuse` this panics inside futures-util::stream::unfold.
     assert!(body.next().await.is_none());
 }
 
@@ -1642,8 +1636,6 @@ fn fastcgi_http_host_keeps_explicit_host_and_port() {
         .any(|w| w == b"example.test:8443"));
 }
 
-// Decode the actual FastCGI PARAMS records received by a mock PHP-FPM peer.
-// This tests the Web Service dispatch and parameter generation together.
 fn decode_fastcgi_params(mut bytes: &[u8]) -> BTreeMap<String, String> {
     fn read_len(bytes: &mut &[u8]) -> usize {
         let prefix = bytes[0];
@@ -1718,8 +1710,6 @@ async fn roundcube_static_php_path_info_runs_before_front_controller_try_files()
     )
     .unwrap();
     std::fs::write(tmp.path().join("index.php"), b"<?php // front controller").unwrap();
-    // This is the Roundcube v1.7 URL layout; /static.php/skins/... is
-    // virtual PATH_INFO, not a readable directory on disk.
     let uri = "/static.php/skins/elastic/images/favicon.ico?s=1783249197";
     let (address, received) = fastcgi_fixture_record_params().await;
     let mut configured = Service {
@@ -1815,7 +1805,6 @@ async fn web_metrics_count_handler_status_method_and_consumed_body_bytes() {
     let service = service(tmp.path(), false);
     let get = serve_request(&service, &request(Method::GET, "/asset.txt"), "/asset.txt").await;
     assert_eq!(get.status(), StatusCode::OK);
-    // Bytes are accounted when the body is actually consumed, not when headers arrive.
     assert_eq!(service.web_metrics.view()["response_bytes"], 0);
     assert_eq!(get.into_body().collect().await.unwrap().to_bytes(), "12345");
     let head = serve_request(&service, &request(Method::HEAD, "/asset.txt"), "/asset.txt").await;
@@ -1842,10 +1831,10 @@ async fn web_metrics_count_handler_status_method_and_consumed_body_bytes() {
     assert_eq!(view["status_4xx"], 1);
     assert_eq!(view["static_requests"], 2);
     assert_eq!(view["other_requests"], 1);
-    assert_eq!(view["methods"][0], 2); // GET
-    assert_eq!(view["methods"][4], 1); // HEAD -> other
-    assert_eq!(view["selected_status"][0], 2); // 200
-    assert_eq!(view["selected_status"][4], 1); // 404
+    assert_eq!(view["methods"][0], 2); 
+    assert_eq!(view["methods"][4], 1); 
+    assert_eq!(view["selected_status"][0], 2); 
+    assert_eq!(view["selected_status"][4], 1); 
     assert_eq!(view["response_bytes"], 5 + missing_bytes as u64);
     assert_eq!(view["active_headers"], 0);
 }
@@ -1933,8 +1922,6 @@ async fn static_streaming_keeps_large_payloads_intact_in_bounded_frames() {
         }
         assert_eq!(received, expected);
         if length >= 64 * 1024 {
-            // A normal regular file must not regress to one dispatched read and
-            // body-accounting pass for every 4 KiB of its representation.
             assert!(frames < length.div_ceil(4 * 1024));
         }
         accounted += length as u64;
@@ -2345,8 +2332,6 @@ async fn cancelled_static_and_multipart_bodies_release_files_and_count_only_emit
         assert!(first.len() <= 64 * 1024);
         accounted += first.len() as u64;
         assert_eq!(service.web_metrics.view()["response_bytes"], accounted);
-        // The multipart writer may fill its bounded duplex buffer in the
-        // background. Neither it nor a pending file read counts unsent bytes.
         tokio::task::yield_now().await;
         assert_eq!(service.web_metrics.view()["response_bytes"], accounted);
         drop(body);
@@ -2377,8 +2362,6 @@ async fn sendfile_auto_without_tcp_bridge_preserves_full_head_range_and_validato
         get.headers()[CONTENT_LENGTH].to_str().unwrap(),
         original.len().to_string()
     );
-    // No transport adapter here. Even if a candidate extension was produced,
-    // its fallback Body must still stream the exact original representation.
     let etag = get.headers()[ETAG].clone();
     assert_eq!(
         get.into_body().collect().await.unwrap().to_bytes().to_vec(),

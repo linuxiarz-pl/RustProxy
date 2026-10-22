@@ -162,7 +162,7 @@ mod tests {
         assert!(certificate_files_are_external("app.pem", "/etc/tls/app.key").is_err());
     }
 
-    include!("tests/external_paths.rs");
+    include!("external_paths_tests.rs");
 
     #[test]
     fn default_is_persistent_and_tls_advertises_both_protocols() {

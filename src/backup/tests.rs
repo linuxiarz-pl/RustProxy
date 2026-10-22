@@ -19,7 +19,6 @@ mod tests {
         assert_eq!(fs::read(&output).unwrap(), b"private backup payload");
 
         let mut bytes = fs::read(&encrypted).unwrap();
-        // Corrupt the last authentication-tag byte, before the four-byte EOF marker.
         let tag_byte = bytes.len() - 5;
         bytes[tag_byte] ^= 1;
         fs::write(&tampered, bytes).unwrap();

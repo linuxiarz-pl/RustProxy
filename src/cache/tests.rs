@@ -1,24 +1,20 @@
 #[cfg(test)]
-include!("tests/tests.rs");
+include!("cache_regression_tests.rs");
 
 #[cfg(test)]
-include!("tests/scope_tests.rs");
-
-
-#[cfg(test)]
-include!("tests/dashboard_tests.rs");
-
+include!("policy/scope_tests.rs");
 
 #[cfg(test)]
-include!("tests/v022_cache_tests.rs");
-
-
-#[cfg(test)]
-include!("tests/cold_tier_tests.rs");
-
+include!("dashboard_tests.rs");
 
 #[cfg(test)]
-include!("tests/http_invalidation_tests.rs");
+include!("v022_cache_tests.rs");
 
 #[cfg(test)]
-include!("tests/hot_hit_034_tests.rs");
+include!("cold/cold_tier_tests.rs");
+
+#[cfg(test)]
+include!("invalidation/http_invalidation_tests.rs");
+
+#[cfg(test)]
+include!("lookup/hot_hit_034_tests.rs");

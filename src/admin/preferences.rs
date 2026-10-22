@@ -27,9 +27,6 @@ fn default_admin_table_density() -> String {
 fn default_admin_dashboard_density() -> String {
     DASHBOARD_DEFAULT_PRESET.dashboard_density.clone()
 }
-// Preserve the user's saved order/visibility, drop identifiers unknown to this
-// binary, and append new registry widgets according to their opt-in policy.
-// Stored preferences from older/newer releases are normalized on read.
 fn reconcile_dashboard_widgets(prefs: &mut AdminPreferences) {
     let mut seen = std::collections::HashSet::new();
     prefs.dashboard_widgets.retain(|id| {
@@ -131,8 +128,6 @@ struct AdminPreferences {
     dashboard_widgets: Vec<String>,
     #[serde(default = "default_hidden_dashboard_widgets")]
     dashboard_hidden_widgets: Vec<String>,
-    // Null/absent: retain legacy visual grouping for existing installations.
-    // A map (including {}) means that order is fully user-controlled.
     #[serde(default)]
     dashboard_widget_sizes: Option<std::collections::BTreeMap<String, u8>>,
     #[serde(default = "default_file_log_columns")]
@@ -473,8 +468,6 @@ async fn update_preferences(
     input: Result<Json<AdminPreferences>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Json<AdminPreferences>, ApiError> {
     let Json(mut preferences) = input.map_err(public::invalid_json)?;
-    // Do not rewrite the caller's saved order on PUT; drop only stale IDs.
-    // Legacy partial lists are expanded on the next GET, as before.
     preferences
         .dashboard_widgets
         .retain(|id| DASHBOARD_WIDGETS.iter().any(|widget| widget.id == *id));
