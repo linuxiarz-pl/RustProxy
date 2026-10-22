@@ -1,6 +1,4 @@
 "use strict";
-// Credential management is separated from generic Settings to keep UI modules bounded.
-// Only non-secret metadata is retained in client state.
 (() => {
   let certificateApiState = null, certificateApiLoading = false;
   let certificateApiEditingKey = null, certificateApiDetailsKey = null;
