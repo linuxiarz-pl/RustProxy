@@ -55,6 +55,50 @@ pub(crate) fn generated_id(agent_id: &str, service_key: &str) -> String {
     format!("docker-{readable}-{suffix}")
 }
 
+fn legacy_docker_name(service: &Service) -> Option<String> {
+    let (base, port) = if let Some(rest) = service.key.strip_prefix("compose:") {
+        let (path, port) = rest.rsplit_once(':')?;
+        let mut parts = path.split('/');
+        let project = parts.next()?;
+        let app = parts.next()?;
+        let replica = parts.next()?;
+        if parts.next().is_some() { return None; }
+        let mut base = format!("{project}-{app}");
+        if replica != "1" { base.push('-'); base.push_str(replica); }
+        (base, port)
+    } else {
+        let rest = service.key.strip_prefix("container:")?;
+        let (name, port) = rest.rsplit_once(':')?;
+        (name.to_owned(), port)
+    };
+    let (port, protocol) = port.split_once('/')?;
+    if protocol != "tcp" { return None; }
+    let source = format!("{base}-{port}").to_ascii_lowercase();
+    let mut name = String::new();
+    let mut dash = false;
+    for ch in source.chars() {
+        if ch.is_ascii_lowercase() || ch.is_ascii_digit() {
+            name.push(ch);
+            dash = false;
+        } else if !name.is_empty() && !dash {
+            name.push('-');
+            dash = true;
+        }
+    }
+    let name = name.trim_matches('-');
+    Some(name.chars().take(48).collect::<String>().trim_matches('-').to_owned())
+}
+
+fn effective_assignment(assignment: &Assignment, inventory: Option<&Inventory>) -> Assignment {
+    let mut result = assignment.clone();
+    if let Some(service) = inventory.and_then(|inventory| inventory.services.iter().find(|service| service.key == assignment.service_key)) {
+        if legacy_docker_name(service).as_deref() == Some(assignment.hostname.as_str()) {
+            result.hostname = service.technical_name.clone();
+        }
+    }
+    result
+}
+
 pub fn effective_config(
     mut desired: crate::config::Config,
     observed: &BTreeMap<String, Observation>,
@@ -73,14 +117,15 @@ pub fn effective_config(
             .iter()
             .filter(|assignment| assignment.enabled)
         {
-            let hosts = assignment_hosts(assignment, &agent.base_domain)?;
+            let assignment = effective_assignment(assignment, inventory);
+            let hosts = assignment_hosts(&assignment, &agent.base_domain)?;
             let target = inventory
                 .and_then(|inventory| {
                     inventory
                         .services
                         .iter()
                         .find(|service| service.key == assignment.service_key)
-                        .and_then(|service| route_target(agent, assignment, inventory, service))
+                        .and_then(|service| route_target(agent, &assignment, inventory, service))
                 })
                 .map(|(ip, port)| -> Result<_> {
                     usable_target_ip(ip)?;
