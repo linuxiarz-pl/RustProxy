@@ -52,6 +52,12 @@ pub struct ProtocolPolicy {
     pub tls12: bool,
     pub tls13: bool,
     pub cipher_suites: Vec<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub post_quantum: bool,
+}
+
+fn is_false(enabled: &bool) -> bool {
+    !*enabled
 }
 impl Default for ProtocolPolicy {
     fn default() -> Self {
@@ -59,6 +65,7 @@ impl Default for ProtocolPolicy {
             tls12: true,
             tls13: true,
             cipher_suites: Vec::new(),
+            post_quantum: false,
         }
     }
 }
@@ -69,10 +76,14 @@ impl ProtocolPolicy {
             "at least one TLS protocol version must be enabled"
         );
         ensure!(
+            !self.post_quantum || self.tls13,
+            "post-quantum key exchange requires TLS 1.3"
+        );
+        ensure!(
             self.cipher_suites.len() <= 16,
             "at most 16 TLS cipher suites may be selected"
         );
-        let available = cipher_suite_names();
+        let available = cipher_suite_names_for(self.post_quantum);
         let mut seen = HashSet::new();
         for suite in &self.cipher_suites {
             ensure!(
@@ -97,7 +108,7 @@ impl ProtocolPolicy {
     }
     pub fn effective_cipher_suites(&self) -> Vec<String> {
         let selected = if self.cipher_suites.is_empty() {
-            cipher_suite_names()
+            cipher_suite_names_for(self.post_quantum)
         } else {
             self.cipher_suites.clone()
         };
@@ -120,6 +131,10 @@ impl ProtocolPolicy {
     pub fn validate_narrower_than(&self, global: &Self) -> Result<()> {
         self.validate()?;
         global.validate()?;
+        ensure!(
+            !self.post_quantum || global.post_quantum,
+            "per-vhost post-quantum key exchange must be enabled globally"
+        );
         ensure!(
             !self.tls12 || global.tls12,
             "per-vhost TLS policy cannot enable TLS 1.2 when it is disabled globally"
@@ -144,17 +159,51 @@ impl ProtocolPolicy {
     }
 }
 
+fn base_provider(post_quantum: bool) -> rustls::crypto::CryptoProvider {
+    if !post_quantum {
+        return rustls::crypto::ring::default_provider();
+    }
+    let mut provider = rustls::crypto::aws_lc_rs::default_provider();
+    let hybrid = rustls::crypto::aws_lc_rs::kx_group::X25519MLKEM768;
+    provider
+        .kx_groups
+        .retain(|group| group.name() != hybrid.name());
+    provider.kx_groups.insert(0, hybrid);
+    provider
+}
+
 pub fn cipher_suite_names() -> Vec<String> {
-    rustls::crypto::ring::default_provider()
+    base_provider(false)
         .cipher_suites
         .iter()
         .map(|suite| format!("{:?}", suite.suite()))
         .collect()
 }
 
-fn provider_for(policy: &ProtocolPolicy) -> Result<rustls::crypto::CryptoProvider> {
+pub fn cipher_suite_names_for(post_quantum: bool) -> Vec<String> {
+    if !post_quantum {
+        return cipher_suite_names();
+    }
+    base_provider(post_quantum)
+        .cipher_suites
+        .iter()
+        .map(|suite| format!("{:?}", suite.suite()))
+        .collect()
+}
+
+impl ProtocolPolicy {
+    pub fn key_exchange_groups(&self) -> Vec<String> {
+        base_provider(self.post_quantum)
+            .kx_groups
+            .iter()
+            .map(|group| format!("{:?}", group.name()))
+            .collect()
+    }
+}
+
+pub(crate) fn provider_for(policy: &ProtocolPolicy) -> Result<rustls::crypto::CryptoProvider> {
     policy.validate()?;
-    let mut provider = rustls::crypto::ring::default_provider();
+    let mut provider = base_provider(policy.post_quantum);
     if !policy.cipher_suites.is_empty() {
         provider.cipher_suites.retain(|suite| {
             let name = format!("{:?}", suite.suite());

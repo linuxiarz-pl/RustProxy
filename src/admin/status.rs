@@ -223,8 +223,9 @@ fn status_payload(state: &App) -> Value {
     });
     payload["tls"] = json!({
         "policy": &snapshot.envelope.config.tls.policy,
-        "cipher_suites": crate::tls::cipher_suite_names(),
-        "effective_cipher_suites": snapshot.envelope.config.tls.policy.effective_cipher_suites()
+        "cipher_suites": crate::tls::cipher_suite_names_for(snapshot.envelope.config.tls.policy.post_quantum),
+        "effective_cipher_suites": snapshot.envelope.config.tls.policy.effective_cipher_suites(),
+        "key_exchange_groups": snapshot.envelope.config.tls.policy.key_exchange_groups()
     });
     payload
 }

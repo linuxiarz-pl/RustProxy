@@ -186,6 +186,7 @@ mod tests {
                 tls12: true,
                 tls13: false,
                 cipher_suites: Vec::new(),
+                post_quantum: false,
             },
             ..Settings::default()
         };
@@ -199,6 +200,7 @@ mod tests {
             tls12: false,
             tls13: false,
             cipher_suites: vec![],
+            post_quantum: false,
         }
         .validate()
         .is_err());
@@ -214,6 +216,7 @@ mod tests {
                 tls12: true,
                 tls13: false,
                 cipher_suites: vec![tls13.clone()],
+                post_quantum: false,
             }
             .validate()
             .is_err());
@@ -223,6 +226,7 @@ mod tests {
                 tls12: false,
                 tls13: true,
                 cipher_suites: vec![tls12.clone()],
+                post_quantum: false,
             }
             .validate()
             .is_err());
@@ -231,11 +235,13 @@ mod tests {
             tls12: true,
             tls13: false,
             cipher_suites: vec![],
+            post_quantum: false,
         };
         assert!(ProtocolPolicy {
             tls12: true,
             tls13: false,
-            cipher_suites: vec![]
+            cipher_suites: vec![],
+            post_quantum: false,
         }
         .validate_narrower_than(&global)
         .is_ok());
@@ -243,6 +249,63 @@ mod tests {
             .validate_narrower_than(&global)
             .is_err());
     }
+    #[test]
+    fn pqc_is_opt_in_and_not_a_cipher_suite() {
+        let legacy: ProtocolPolicy = serde_json::from_value(serde_json::json!({
+            "tls12": true, "tls13": true, "cipher_suites": []
+        }))
+        .unwrap();
+        assert!(!legacy.post_quantum);
+        assert!(serde_json::to_value(&legacy)
+            .unwrap()
+            .get("post_quantum")
+            .is_none());
+        let mut pqc = legacy.clone();
+        pqc.post_quantum = true;
+        assert!(pqc.validate().is_ok());
+        let groups = pqc.key_exchange_groups();
+        assert_eq!(groups.first().map(String::as_str), Some("X25519MLKEM768"));
+        assert!(groups.iter().any(|name| name == "X25519"));
+        assert!(!legacy
+            .key_exchange_groups()
+            .contains(&"X25519MLKEM768".into()));
+        assert!(!pqc
+            .effective_cipher_suites()
+            .iter()
+            .any(|suite| suite.contains("MLKEM")));
+        assert!(provider_for(&pqc).unwrap().kx_groups.len() > 1);
+        assert!(serde_json::to_value(&pqc).unwrap()["post_quantum"] == true);
+    }
+
+    #[test]
+    fn pqc_policy_requires_tls13_and_global_permission() {
+        let legacy = ProtocolPolicy::default();
+        let mut pqc = legacy.clone();
+        pqc.post_quantum = true;
+        assert!(pqc.validate_narrower_than(&legacy).is_err());
+        assert!(legacy.validate_narrower_than(&pqc).is_ok());
+        pqc.tls13 = false;
+        assert!(pqc.validate().is_err());
+        pqc.tls13 = true;
+        pqc.cipher_suites = vec!["X25519MLKEM768".into()];
+        assert!(pqc.validate().is_err()); // KEX name is not a cipher suite
+    }
+
+    #[test]
+    fn pqc_builds_both_tcp_tls_and_quic_configs() {
+        let dir = tempfile::tempdir().unwrap();
+        initialize_default(dir.path()).unwrap();
+        let mut settings = Settings::default();
+        settings.policy.post_quantum = true;
+        let tls = compile(&settings, Some(dir.path())).unwrap().unwrap();
+        assert!(tls.alpn_protocols.contains(&b"h2".to_vec()));
+        let h3 = crate::http3::crypto(&tls, &settings.policy);
+        assert!(h3.is_ok(), "hybrid HTTP/3 TLS config must build");
+        let mut tls12_only = settings.policy.clone();
+        tls12_only.tls13 = false;
+        assert!(crate::http3::crypto(&tls, &tls12_only).is_err());
+    }
+
     #[test]
     fn administration_tls_supports_default_and_selected_certificate() {
         let dir = tempfile::tempdir().unwrap();

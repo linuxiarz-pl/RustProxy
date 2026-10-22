@@ -6,13 +6,22 @@ mod tests {
         let value: Value = serde_json::from_slice(reader_bundle()).unwrap();
         let documents = value["documents"].as_array().unwrap();
         assert!(documents.iter().any(|doc| doc["path"] == "README.md"));
-        assert!(documents.iter().any(|doc| doc["path"] == "docs/WEB_SERVER.md"));
+        assert!(documents
+            .iter()
+            .any(|doc| doc["path"] == "docs/WEB_SERVER.md"));
         assert!(documents.iter().any(|doc| doc["path"] == "docs/PHP_FPM.md"));
+        assert!(documents
+            .iter()
+            .any(|doc| doc["path"] == "docs/TLS_POST_QUANTUM.md"));
         assert!(documents.iter().all(|doc| {
             doc["path"].as_str().is_some_and(|value| !value.is_empty())
                 && doc["title"].as_str().is_some_and(|value| !value.is_empty())
-                && doc["category"].as_str().is_some_and(|value| !value.is_empty())
-                && doc["content"].as_str().is_some_and(|value| !value.is_empty())
+                && doc["category"]
+                    .as_str()
+                    .is_some_and(|value| !value.is_empty())
+                && doc["content"]
+                    .as_str()
+                    .is_some_and(|value| !value.is_empty())
         }));
     }
 
