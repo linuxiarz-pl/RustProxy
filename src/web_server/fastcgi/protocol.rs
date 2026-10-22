@@ -163,7 +163,10 @@ pub(super) fn fastcgi_params(
         if context.tls { "on" } else { "off" }.into(),
     );
     params.insert("GATEWAY_INTERFACE".into(), "CGI/1.1".into());
-    params.insert("SERVER_SOFTWARE".into(), concat!("RustProxy/", env!("CARGO_PKG_VERSION")).into());
+    params.insert(
+        "SERVER_SOFTWARE".into(),
+        concat!("RustProxy/", env!("CARGO_PKG_VERSION")).into(),
+    );
     params.insert("REDIRECT_STATUS".into(), "200".into());
     if let Some(value) = headers
         .get(CONTENT_TYPE)
@@ -199,7 +202,9 @@ pub(super) fn fastcgi_params(
             })
             .or_insert_with(|| value.to_owned());
     }
-    params.entry("HTTP_HOST".into()).or_insert_with(|| context.server_name.clone());
+    params
+        .entry("HTTP_HOST".into())
+        .or_insert_with(|| context.server_name.clone());
     for (name, value) in &php.custom_params {
         params.insert(name.clone(), value.clone());
     }
@@ -216,7 +221,12 @@ pub(super) fn fastcgi_params(
         params.insert("PHP_VALUE".into(), value);
     }
     if !php.php_admin_values.is_empty() {
-        let value = php.php_admin_values.iter().map(|(name, item)| format!("{name}={item}")).collect::<Vec<_>>().join("\n");
+        let value = php
+            .php_admin_values
+            .iter()
+            .map(|(name, item)| format!("{name}={item}"))
+            .collect::<Vec<_>>()
+            .join("\n");
         params.insert("PHP_ADMIN_VALUE".into(), value);
     }
     let mut encoded = Vec::with_capacity(4096);
