@@ -10,7 +10,7 @@ Release history focused on **features, settings, default behavior, compatibility
 
 ## 0.34.8
 
-- Docker vhosts now use container names by default instead of image/port names. Existing automatic hostnames are updated; manual hostnames and aliases stay unchanged. Docker Agent updated to 1.0.1.
+- Docker vhosts now use container names by default instead of image/port names. Existing saved hostnames and manually configured aliases remain unchanged. Docker Agent updated to 1.0.1.
 
 ## 0.34.7
 
