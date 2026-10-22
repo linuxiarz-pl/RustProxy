@@ -289,6 +289,8 @@
     "saveResponse": "Apply response settings",
     "cacheSettings": "Cache",
     "enableCache": "Enable cache",
+    "cacheVarnishCompatible": "Varnish-compatible cache policy (recommended; enabled by default)",
+    "cacheVarnishCompatibleHelp": "On: ignore client Cache-Control/Pragma when looking up cached objects. Shift+F5, no-cache, max-age=0 and only-if-cached cannot force an origin fetch while a fresh HIT exists. Respect origin private/no-store/no-cache and Surrogate-Control no-store; do not cache responses with zero remaining TTL; permit up to 10 s grace for eligible stale entries. Keep RustProxy static-cookie exceptions, Authorization, Vary, explicit TTL, invalidation, transforms and HOT/COLD unchanged. Off: original strict client cache directives. Changing modes invalidates existing cached objects. This is not full Varnish VCL emulation.",
     "cacheSafety": "Complete public-safe GET responses are cached. Authorization, cookies and private/no-store responses still bypass. One byte range can be served from a complete cached object; multipart/unsupported ranges pass through.",
     "cacheMemory": "HOT allocated budget (MiB)",
     "cacheObject": "Maximum object (KiB)",

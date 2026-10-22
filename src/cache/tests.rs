@@ -18,3 +18,6 @@ include!("invalidation/http_invalidation_tests.rs");
 
 #[cfg(test)]
 include!("lookup/hot_hit_034_tests.rs");
+
+#[cfg(test)]
+include!("varnish_compatible_tests.rs");

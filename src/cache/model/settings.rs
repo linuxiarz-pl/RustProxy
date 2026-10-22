@@ -87,6 +87,8 @@ pub enum ColdPreset {
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     pub enabled: bool,
+    /// Ignore client freshness directives on cache lookups, like Varnish builtin VCL.
+    pub varnish_compatible: bool,
     pub memory_preset: Option<MemoryPreset>,
     pub max_bytes: usize,
     pub max_object_bytes: usize,
@@ -140,6 +142,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             enabled: true,
+            varnish_compatible: true,
             memory_preset: None,
             max_bytes: 256 * 1024 * 1024,
             max_object_bytes: 16 * 1024 * 1024,

@@ -101,6 +101,7 @@ impl Cache {
             target: target.to_owned(),
             key,
             request_headers: headers.clone(),
+            freshness_headers: None,
             generation: store.generation,
             revision,
             scope: scope.to_owned(),
@@ -390,5 +391,26 @@ impl Cache {
         if let Some(key) = cold_key {
             self.discard_storage_key(&key);
         }
+    }
+}
+
+impl Ticket {
+    /// In Varnish compatibility mode, request cache directives do not constrain
+    /// freshness. Keep original headers for Vary and downstream conditionals.
+    pub fn with_varnish_compatible(mut self, compatible: bool) -> Self {
+        if compatible
+            && (self.request_headers.contains_key("cache-control")
+                || self.request_headers.contains_key("pragma"))
+        {
+            let mut freshness = self.request_headers.clone();
+            freshness.remove("cache-control");
+            freshness.remove("pragma");
+            self.freshness_headers = Some(freshness);
+        }
+        self
+    }
+
+    fn freshness_headers(&self) -> &HeaderMap {
+        self.freshness_headers.as_ref().unwrap_or(&self.request_headers)
     }
 }

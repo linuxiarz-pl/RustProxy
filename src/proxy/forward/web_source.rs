@@ -64,6 +64,7 @@
             state.cache.revision(), scope, context.scheme,
             original_host.to_str().unwrap_or(""), &route.id, &public_suffix,
             key_headers.as_ref().unwrap_or(&request_headers))
+            .map(|ticket| ticket.with_varnish_compatible(cache_settings.varnish_compatible))
     } else { None };
     let range = cache_plan::range_selection(eligible, &request_method, &request_headers);
     let if_range = if eligible { request_headers.get("if-range").cloned() } else { None };
@@ -71,9 +72,12 @@
     let cached_revalidation = if let Some(ticket) = cache_ticket.as_ref() {
         state.cache.revalidation_tiered(ticket).await
     } else { None };
+    let freshness_headers = crate::cache::request_freshness_headers(
+        &request_headers, cache_settings,
+    );
     let needs_validation = policy.revalidation_reason().is_some()
         || cached_revalidation.as_ref().is_some_and(|cached|
-            !cached.reusable_for_request(&request_headers));
+            !cached.reusable_for_request(&freshness_headers));
     if let Some(ticket) = &cache_ticket {
         if !needs_validation {
             if let Some(mut hit) = state.cache.get_tiered(ticket, cache_settings).await {
@@ -109,7 +113,8 @@
             }
         }
     }
-    if cache_ticket.is_some() && crate::cache::only_if_cached(&request_headers) {
+    if cache_ticket.is_some() && !cache_settings.varnish_compatible
+        && crate::cache::only_if_cached(&request_headers) {
         return error(StatusCode::GATEWAY_TIMEOUT,
             "RustProxy: only-if-cached request has no usable Web Server representation\n");
     }

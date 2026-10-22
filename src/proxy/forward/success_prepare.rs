@@ -130,7 +130,7 @@ let origin_reason = (cache_ticket.is_some() && origin_plan.is_none()).then(|| {
     if ignore_static_cookie && crate::cache::varies_on(response.headers(), "cookie") {
         "response_vary_cookie"
     } else {
-        crate::cache::response_reason(response.status(), response.headers())
+        crate::cache::response_reason(response.status(), response.headers(), cache_settings)
     }
 });
 let origin_no_transform = crate::transform::no_transform(response.headers());

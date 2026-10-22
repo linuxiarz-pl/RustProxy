@@ -40,7 +40,7 @@ impl Cache {
                 entry.must_revalidate,
                 entry.proxy_revalidate,
                 entry.requires_revalidation,
-                &ticket.request_headers,
+                ticket.freshness_headers(),
             );
             if state.servable() {
                 let sequence = store.next_sequence();
@@ -144,7 +144,7 @@ impl Cache {
                     entry.must_revalidate,
                     entry.proxy_revalidate,
                     entry.requires_revalidation,
-                    &ticket.request_headers,
+                    ticket.freshness_headers(),
                 );
                 if !state.servable() {
                     return None;
@@ -217,7 +217,7 @@ impl Cache {
             entry.must_revalidate,
             entry.proxy_revalidate,
             entry.requires_revalidation,
-            &ticket.request_headers,
+            ticket.freshness_headers(),
         );
         if !state.servable() {
             return None;

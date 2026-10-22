@@ -88,6 +88,7 @@ pub struct Ticket {
     target: String,
     key: Key,
     request_headers: HeaderMap,
+    freshness_headers: Option<HeaderMap>,
     generation: u64,
     revision: u64,
     scope: String,
