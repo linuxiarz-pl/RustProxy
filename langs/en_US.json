@@ -2853,6 +2853,8 @@
     "cacheMixAria": "Since service start: {hit} HIT, {miss} MISS, {bypass} BYPASS, {other} OTHER",
     "cacheMixInvalid": "Totals unavailable: request and cache counters disagree",
     "pathPermissionsTitle": "Permission commands",
+    "pathPermissionsWebDescription": "Commands to grant the RustProxy service user read access to website files (r) and read/traverse access to directories (r+x). They do not grant write (w) or file execution permissions.",
+    "pathPermissionsCertificateDescription": "Commands to grant the RustProxy service user read access to the certificate and private key (r) and traversal of parent directories (x). They do not grant write (w) permissions.",
     "pathPermissionsUser": "Service user",
     "pathPermissionsCopy": "Copy commands",
     "pathPermissionsCopied": "Commands copied.",

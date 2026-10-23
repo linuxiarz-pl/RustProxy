@@ -2853,6 +2853,8 @@
     "cacheMixAria": "Od startu usługi: {hit} HIT, {miss} MISS, {bypass} BYPASS, {other} INNE",
     "cacheMixInvalid": "Suma niedostępna: niespójne liczniki żądań i cache",
     "pathPermissionsTitle": "Polecenia nadania uprawnień",
+    "pathPermissionsWebDescription": "Polecenia do nadania użytkownikowi usługi RustProxy uprawnień do odczytu plików WWW (r) oraz odczytu i przechodzenia przez katalogi (r+x). Nie nadają prawa zapisu (w) ani wykonywania plików.",
+    "pathPermissionsCertificateDescription": "Polecenia do nadania użytkownikowi usługi RustProxy uprawnień do odczytu certyfikatu i klucza prywatnego (r) oraz przechodzenia przez katalogi (x). Nie nadają prawa zapisu (w).",
     "pathPermissionsUser": "Użytkownik usługi",
     "pathPermissionsCopy": "Kopiuj polecenia",
     "pathPermissionsCopied": "Skopiowano polecenia.",
