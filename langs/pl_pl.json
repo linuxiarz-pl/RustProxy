@@ -1149,6 +1149,8 @@
     "vhLifetimeChart": "Przebieg ruchu od otwarcia panelu",
     "vhReqPerSecond": "żąd./s",
     "vhPeak": "max",
+    "vhChartAdaptiveScale": "Adaptacyjna skala Y",
+    "vhChartClippedPeak": "Piki poza zakresem wykresu są ucinane",
     "listenerAddresses": "Adresy nasłuchu",
     "listenerAddressesInvalid": "Podaj 1–16 unikalnych adresów nasłuchu.",
     "listenerAddressesExplicit": "Przy wielu adresach wybierz konkretne IP; 0.0.0.0 i :: nie są dozwolone.",

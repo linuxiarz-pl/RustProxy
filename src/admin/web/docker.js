@@ -278,12 +278,18 @@
       view.fields.vhErrors.textContent = metrics ? fmt(metrics.errors) : "-";
       view.fields.vhLatency.textContent = Number(metrics?.ewma_latency_ms) > 0 ? `${fmt(metrics.ewma_latency_ms, 1)} ms` : "-";
       view.fields.vhTraffic.textContent = !history || history.paused ? "-" : `${rateBytes(history.traffic)}/s`;
-      if (!history) { view.chartValue.textContent = "-"; view.line.setAttribute("points", ""); continue; }
+      if (!history) {
+        view.chartValue.textContent = "-"; view.chartValue.removeAttribute("title");
+        view.line.setAttribute("points", ""); view.line.parentNode?.setAttribute("aria-label", t("vhLifetimeChart"));
+        continue;
+      }
       const data = history.pendingCount ? [...history.points, history.pendingSum / history.pendingCount] : history.points;
-      const peak = Math.max(0, ...data), scale = Math.max(1, peak);
-      const points = data.map((value, index) => `${index * 320 / Math.max(1, data.length - 1)},${50 - value / scale * 44}`).join(" ");
-      view.line.setAttribute("points", points);
-      view.chartValue.textContent = `${history.paused ? "-" : history.rate.toFixed(1)} ${t("vhReqPerSecond")} · ${t("vhPeak")} ${peak.toFixed(1)}`;
+      const plot = window.rustProxyChartScale.liveRate(data);
+      view.line.setAttribute("points", plot.points);
+      const scaleHint = `${t("vhChartAdaptiveScale")}: 0–${plot.scale.toFixed(1)} ${t("vhReqPerSecond")}${plot.clipped ? ` · ${t("vhChartClippedPeak")}` : ""}`;
+      view.line.parentNode?.setAttribute("aria-label", `${t("vhLifetimeChart")} · ${scaleHint}`);
+      view.chartValue.textContent = `${history.paused ? "-" : history.rate.toFixed(1)} ${t("vhReqPerSecond")} · ${t("vhPeak")} ${plot.peak.toFixed(1)}`;
+      view.chartValue.title = scaleHint;
     }
   }
   function selectHealthMode(value) { const control = el("select", undefined, "docker-health-mode"); for (const [name, key] of [["http", "dockerHealthHttp"], ["tcp", "dockerHealthTcp"], ["off", "dockerHealthOff"]]) { const option = el("option", t(key)); option.value = name; control.append(option); } control.value = value; return control; }
