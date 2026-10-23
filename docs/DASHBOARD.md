@@ -2,6 +2,14 @@
 
 The authenticated panel is the primary way to manage RustProxy. Pages cover **Overview**, **Vhosts**, **Web Server**, **Certificates**, **Docker vhosts**, **Streams**, **Traffic**, **Cache**, **Logs**, **Settings** and **Documentation**. Availability of individual cards depends on enabled features and the account's display preferences.
 
+## Stylesheet updates
+
+The panel and login page load one versioned stylesheet embedded in the Rust
+binary. Source styles are split into eight modules and assembled during the
+build. Rebuild the binary to apply CSS changes; copying individual CSS files to
+an installed server does not update the panel. The authenticated documentation
+page has its own stylesheet.
+
 ## Overview cards and layouts
 
 The Overview contains live counters, charts and optional backend, cache, PHP, Docker and Stream cards. Under **Settings → Appearance → Dashboard layout** or the Overview editor, configure visibility, order, card width, density and the number of history samples. A hidden card stops consuming its optional browser-side visualization work but does not turn off its underlying proxy feature.

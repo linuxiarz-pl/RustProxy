@@ -423,7 +423,7 @@ mod tests {
 
     #[test]
     fn css_minifier_preserves_dashboard_corner_selector() {
-        let input = include_str!("../admin/web/style.css");
+        let input = include_str!(concat!(env!("OUT_DIR"), "/panel-style.css"));
         let result = css::minify(input.as_bytes()).expect("minify panel stylesheet");
         let output = std::str::from_utf8(&result).expect("UTF-8 CSS");
         assert!(output.contains("html:is([data-corner-style=square],[data-corner-style=subtle],[data-corner-style=rounded],[data-corner-style=extra]) :is("), "lost descendant pseudo-class combinator");

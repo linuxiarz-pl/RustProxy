@@ -79,7 +79,11 @@ static ASSETS: LazyLock<HashMap<&'static str, Asset>> = LazyLock::new(|| {
         ("/assets/streams.js", JS, include_str!("web/streams.js")),
         ("/assets/redirects.js", JS, include_str!("web/redirects.js")),
         ("/assets/host404.js", JS, include_str!("web/host404.js")),
-        ("/assets/style.css", CSS, include_str!("web/style.css")),
+        (
+            "/assets/style.css",
+            CSS,
+            include_str!(concat!(env!("OUT_DIR"), "/panel-style.css")),
+        ),
         ("/favicon.svg", SVG, include_str!("web/favicon.svg")),
     ];
     entries

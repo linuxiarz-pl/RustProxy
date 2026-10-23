@@ -1,0 +1,518 @@
+/* Theme palettes and appearance tokens. Runtime preference variables remain writable by JavaScript.
+ * Order is defined in manifest.json; responsive rules are centralized in 70-responsive.css.
+ */
+
+:root {
+  color-scheme: dark;
+  --bg: #131615;
+  --panel: #1b1f1d;
+  --panel2: #202622;
+  --line: #323a34;
+  --muted: #a0aaa0;
+  --text: #edf0e9;
+  --accent: #f69b74;
+  --green: #bdd293;
+  --red: #ffaaa2;
+  --sidebar-bg: #101310;
+  --brand-secondary: #cfe0ac;
+  --nav-active-bg: #242b23;
+  --nav-hover-bg: #20251f;
+  --text-subtle: #879082;
+  --separator: #596454;
+  --border-hover: #89917c;
+  --field-bg: #131813;
+  --field-line: #47523f;
+  --placeholder: #778070;
+  --row-line: #2b332c;
+  --outline-line: #717b67;
+  --chart-grid: #333c33;
+  --code-bg: #101810;
+  --code-alt-bg: #101922;
+  --code-alt-text: #d3e4ec;
+  --nav-selected-bg: #34412a;
+  --accent-ink: #221810;
+  --accent-hover: #ffb090;
+  --selected-ink: #10251e;
+  --notice-text: #c9b99c;
+  --notice-line: #554833;
+  --notice-bg: #29251c;
+  --pill-line: #6d5a45;
+  --pill-live-line: #576847;
+  --toast-bg: #d0dfb4;
+  --toast-text: #1c2818;
+  --toast-line: #ebf2de;
+  --toast-error-bg: #ffd2bd;
+  --toast-error-line: #ff9f7a;
+  --toast-error-text: #42241b;
+  --danger-line: #644a47;
+  --danger-line-strong: #79514e;
+  --warn-line: #786647;
+  --blue: #8ebcff;
+  --transform-chart: #d7adff;
+  --backdrop: rgba(0, 0, 0, .68);
+  --shadow-mid: #0006;
+  --shadow-strong: #0009;
+  --neutral-soft: hsla(0, 0%, 49.8%, .05);
+  --scrollbar-track: #151a16;
+  --scrollbar-thumb: #4f5d50;
+  --scrollbar-thumb-hover: #6b7b69;
+  --chart-accent: var(--accent);
+  --chart-secondary: var(--green);
+  --chart-tertiary: var(--blue);
+  --chart-quaternary: var(--transform-chart);
+  --chart-quinary: var(--red);
+  --chart-senary: var(--notice-text);
+  --chart-septenary: var(--border-hover);
+  --chart-octonary: var(--separator);
+  --chart-surface: var(--panel2);
+  --chart-surface-alt: var(--panel);
+  --chart-line-width: 2;
+  --chart-linecap: round;
+  --chart-linejoin: round;
+  --chart-grid-opacity: .28;
+  --chart-grid-dash: none;
+  --chart-svg-filter: none;
+  --rp-progress-fill: var(--chart-accent);
+  --rp-progress-track: var(--line);
+  --rp-progress-radius: 3px;
+  --rp-nav-active-color: var(--brand-secondary);
+  --rp-nav-active-bg: var(--nav-active-bg);
+  --rp-nav-hover-bg: var(--nav-hover-bg);
+  --traffic-h1: var(--chart-accent);
+  --traffic-h2: var(--chart-secondary);
+  --traffic-h3: var(--chart-tertiary);
+  --ui-scale: 1;
+  --ui-field-font-size: 12px;
+  --ui-field-pad-y: 6px;
+  --ui-field-pad-x: 8px;
+  --ui-field-min-height: 27px;
+  --ui-check-size: 15px;
+  --ui-range-height: 18px;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html[data-theme=light] {
+  color-scheme: light;
+  --bg: #f4f6f2;
+  --panel: #fff;
+  --panel2: #edf1eb;
+  --line: #cbd3c7;
+  --muted: #5e685f;
+  --text: #1d241f;
+  --accent: #b85b38;
+  --green: #5f783f;
+  --red: #b64a43;
+  --sidebar-bg: #eef2ec;
+  --brand-secondary: #6b8249;
+  --nav-active-bg: #e1e8dc;
+  --nav-hover-bg: #e8ede6;
+  --text-subtle: #687369;
+  --separator: #9ba69b;
+  --border-hover: #839083;
+  --field-bg: #fff;
+  --field-line: #b7c1b5;
+  --placeholder: #7a867b;
+  --row-line: #e0e5dd;
+  --outline-line: #98a497;
+  --chart-grid: #d4dbd1;
+  --code-bg: #edf3e9;
+  --code-alt-bg: #eef3f6;
+  --code-alt-text: #2d4049;
+  --nav-selected-bg: #e1e9db;
+  --accent-ink: #fff;
+  --accent-hover: #a84f30;
+  --selected-ink: #fff;
+  --notice-text: #685b45;
+  --notice-line: #d4c2a5;
+  --notice-bg: #fff9ef;
+  --pill-line: #cbb28f;
+  --pill-live-line: #a8ba8d;
+  --danger-line: #d7a29d;
+  --danger-line-strong: #c98f89;
+  --warn-line: #c6b27e;
+  --blue: #4f77a9;
+  --transform-chart: #7d4fa3;
+  --shadow-mid: rgba(31, 39, 33, .16);
+  --shadow-strong: rgba(31, 39, 33, .26);
+  --neutral-soft: rgba(70, 78, 72, .05);
+  --scrollbar-track: #e7ece4;
+  --scrollbar-thumb: #a9b5a6;
+  --scrollbar-thumb-hover: #879684;
+}
+
+html:is([data-theme=light], [data-theme=cream]) {
+  --rp-nav-active-color: color-mix(in srgb, var(--brand-secondary) 45%, var(--text) 55%);
+}
+
+html[data-theme=ultra_dark] {
+  color-scheme: dark;
+  --bg: #030404;
+  --panel: #0b0d0e;
+  --panel2: #121516;
+  --line: #292f30;
+  --muted: #a4afb0;
+  --text: #f1f4f2;
+  --accent: #93dfc8;
+  --logo-accent: #f69b74;
+  --logo-secondary: #cfe0ac;
+  --green: #b1dcb0;
+  --red: #ff9899;
+  --sidebar-bg: #000;
+  --brand-secondary: #a9cfb5;
+  --nav-active-bg: #172422;
+  --nav-hover-bg: #121819;
+  --text-subtle: #879695;
+  --separator: #526261;
+  --border-hover: #7c9f96;
+  --field-bg: #090b0c;
+  --field-line: #445352;
+  --placeholder: #879593;
+  --row-line: #202627;
+  --outline-line: #79968f;
+  --chart-grid: #303839;
+  --code-bg: #0e1313;
+  --code-alt-bg: #101a1d;
+  --code-alt-text: #d5eae9;
+  --nav-selected-bg: #213730;
+  --accent-ink: #071814;
+  --accent-hover: #b6f2dd;
+  --selected-ink: #071814;
+  --notice-text: #e6c99c;
+  --notice-line: #66533a;
+  --notice-bg: #201a11;
+  --pill-line: #625544;
+  --pill-live-line: #506c59;
+  --toast-bg: #bcf3da;
+  --toast-text: #10221a;
+  --toast-line: #d8ffe8;
+  --toast-error-bg: #ffd5d0;
+  --toast-error-line: #ff9c96;
+  --toast-error-text: #472625;
+  --danger-line: #754245;
+  --danger-line-strong: #965257;
+  --warn-line: #89754c;
+  --blue: #8bbdfb;
+  --transform-chart: #cfaeff;
+  --backdrop: rgba(0, 0, 0, .86);
+  --shadow-mid: rgba(0, 0, 0, .64);
+  --shadow-strong: rgba(0, 0, 0, .84);
+  --neutral-soft: rgba(132, 171, 158, .045);
+  --scrollbar-track: #060808;
+  --scrollbar-thumb: #364243;
+  --scrollbar-thumb-hover: #617373;
+}
+
+html[data-theme=cream] {
+  color-scheme: light;
+  --bg: #f2ede3;
+  --panel: #fcf9f2;
+  --panel2: #eae3d6;
+  --line: #d5cabb;
+  --muted: #6b6257;
+  --text: #302c27;
+  --accent: #8c5942;
+  --green: #5e7655;
+  --red: #a54645;
+  --sidebar-bg: #eae2d5;
+  --brand-secondary: #668367;
+  --nav-active-bg: #e0d3c0;
+  --nav-hover-bg: #e6dccc;
+  --text-subtle: #786e61;
+  --separator: #afa494;
+  --border-hover: #968776;
+  --field-bg: #fffcf7;
+  --field-line: #baad9a;
+  --placeholder: #807466;
+  --row-line: #e2d9cb;
+  --outline-line: #9c8d7c;
+  --chart-grid: #ddd3c4;
+  --code-bg: #f0e8da;
+  --code-alt-bg: #e7ebe9;
+  --code-alt-text: #364f4e;
+  --nav-selected-bg: #d9cbb7;
+  --accent-ink: #fff;
+  --accent-hover: #774632;
+  --selected-ink: #fff;
+  --notice-text: #765e40;
+  --notice-line: #d9c3a1;
+  --notice-bg: #f8efdf;
+  --pill-line: #c2a78d;
+  --pill-live-line: #b0bd9d;
+  --toast-bg: #d6ead2;
+  --toast-text: #263d29;
+  --toast-line: #b8d5b6;
+  --toast-error-bg: #f8ded7;
+  --toast-error-line: #dca99c;
+  --toast-error-text: #60352f;
+  --danger-line: #d2a29a;
+  --danger-line-strong: #b97870;
+  --warn-line: #b49c6b;
+  --blue: #4d7292;
+  --transform-chart: #83659a;
+  --backdrop: rgba(37, 27, 16, .44);
+  --shadow-mid: rgba(64, 49, 34, .13);
+  --shadow-strong: rgba(64, 49, 34, .24);
+  --neutral-soft: rgba(104, 91, 69, .045);
+  --scrollbar-track: #ece4d7;
+  --scrollbar-thumb: #b5a997;
+  --scrollbar-thumb-hover: #978a76;
+}
+
+body[data-density=dense] {
+  --ui-gap: 4px;
+  --ui-card: 7px;
+  --ui-font: 11.5px;
+  --ui-control: 25px;
+}
+
+body[data-density=comfortable] {
+  --ui-gap: 13px;
+  --ui-card: 17px;
+  --ui-font: 14px;
+  --ui-control: 36px;
+}
+
+html[data-button-style=compact] body {
+  --button-padding: 3px 7px;
+  --button-font-size: 10px;
+  --button-min-height: 22px;
+}
+
+.chart-style-choice[data-chart-preset=default] {
+  --sw1: var(--accent);
+  --sw2: var(--green);
+  --sw3: var(--blue);
+  --sw4: var(--transform-chart);
+}
+
+.chart-style-choice[data-chart-preset=soft] {
+  --sw1: #e8a998;
+  --sw2: #95c293;
+  --sw3: #8daef6;
+  --sw4: #b49de6;
+}
+
+.chart-style-choice[data-chart-preset=technical] {
+  --sw1: #79c9ff;
+  --sw2: #9adf90;
+  --sw3: #ffd56e;
+  --sw4: #c39cff;
+}
+
+.chart-style-choice[data-chart-preset=high_contrast] {
+  --sw1: #ffd54f;
+  --sw2: #8dff80;
+  --sw3: #6fd9ff;
+  --sw4: #ff78d7;
+}
+
+.chart-style-choice[data-chart-preset=neon] {
+  --sw1: #2cf6ff;
+  --sw2: #7eff85;
+  --sw3: #ff5cd0;
+  --sw4: #8b7cff;
+}
+
+.chart-style-choice[data-chart-preset=monochrome] {
+  --sw1: #f2f2f2;
+  --sw2: #b8b8b8;
+  --sw3: #858585;
+  --sw4: #595959;
+}
+
+.chart-style-choice[data-chart-preset=warm] {
+  --sw1: #ff9c5c;
+  --sw2: #f4c46b;
+  --sw3: #ff7b72;
+  --sw4: #f4a261;
+}
+
+.chart-style-choice[data-chart-preset=cool] {
+  --sw1: #5fb9ff;
+  --sw2: #45d3c3;
+  --sw3: #7d8fff;
+  --sw4: #70d7ff;
+}
+
+html[data-chart-style=default] {
+  --chart-accent: var(--accent);
+  --chart-secondary: var(--green);
+  --chart-tertiary: var(--blue);
+  --chart-quaternary: var(--transform-chart);
+  --chart-quinary: var(--red);
+  --chart-senary: var(--notice-text);
+  --chart-septenary: var(--border-hover);
+  --chart-octonary: var(--separator);
+  --chart-surface: var(--panel2);
+  --chart-surface-alt: var(--panel);
+  --chart-line-width: 2;
+  --chart-linecap: round;
+  --chart-linejoin: round;
+  --chart-grid-opacity: .28;
+  --chart-grid-dash: 2 5;
+  --chart-svg-filter: none;
+}
+
+html[data-chart-style=soft] {
+  --chart-accent: #e8a998;
+  --chart-secondary: #95c293;
+  --chart-tertiary: #8daef6;
+  --chart-quaternary: #b49de6;
+  --chart-quinary: #d99490;
+  --chart-senary: #d0b78e;
+  --chart-septenary: #99a790;
+  --chart-octonary: #728070;
+  --chart-surface: color-mix(in srgb, var(--panel2) 88%, #fff 12%);
+  --chart-surface-alt: color-mix(in srgb, var(--panel) 92%, #fff 8%);
+  --chart-line-width: 2.8;
+  --chart-linecap: round;
+  --chart-linejoin: round;
+  --chart-grid-opacity: .42;
+  --chart-grid-dash: 1 0;
+  --chart-svg-filter: saturate(.88) brightness(1.04);
+}
+
+html[data-chart-style=technical] {
+  --chart-accent: #79c9ff;
+  --chart-secondary: #9adf90;
+  --chart-tertiary: #ffd56e;
+  --chart-quaternary: #c39cff;
+  --chart-quinary: #ff8c7b;
+  --chart-senary: #b8d0d7;
+  --chart-septenary: #7e9aac;
+  --chart-octonary: #6a7884;
+  --chart-surface: color-mix(in srgb, var(--panel2) 90%, #0b1a27 10%);
+  --chart-surface-alt: color-mix(in srgb, var(--panel) 90%, #09151f 10%);
+  --chart-line-width: 1.35;
+  --chart-linecap: square;
+  --chart-linejoin: miter;
+  --chart-grid-opacity: .82;
+  --chart-grid-dash: 3 4;
+  --chart-svg-filter: saturate(.76) contrast(1.08);
+}
+
+html[data-chart-style=high_contrast] {
+  --chart-accent: #ffd54f;
+  --chart-secondary: #8dff80;
+  --chart-tertiary: #6fd9ff;
+  --chart-quaternary: #ff78d7;
+  --chart-quinary: #ff8b6f;
+  --chart-senary: #f2e48f;
+  --chart-septenary: #d7f0d9;
+  --chart-octonary: #cfcfcf;
+  --chart-surface: color-mix(in srgb, var(--panel2) 94%, #000 6%);
+  --chart-surface-alt: color-mix(in srgb, var(--panel) 94%, #000 6%);
+  --chart-line-width: 3;
+  --chart-grid-opacity: .95;
+  --chart-grid-dash: 1 0;
+  --chart-svg-filter: saturate(1.6) contrast(1.22) brightness(1.08);
+  --chart-linecap: round;
+  --chart-linejoin: round;
+}
+
+html[data-chart-style=cool] {
+  --chart-linecap: round;
+  --chart-linejoin: round;
+  --chart-accent: #5fb9ff;
+  --chart-secondary: #45d3c3;
+  --chart-tertiary: #7d8fff;
+  --chart-quaternary: #70d7ff;
+  --chart-quinary: #54a0ff;
+  --chart-senary: #8bcbe0;
+  --chart-septenary: #6ea6bf;
+  --chart-octonary: #7d91a9;
+  --chart-surface: color-mix(in srgb, var(--panel2) 88%, #0d2740 12%);
+  --chart-surface-alt: color-mix(in srgb, var(--panel) 90%, #0d2033 10%);
+  --chart-line-width: 2.2;
+  --chart-grid-opacity: .46;
+  --chart-grid-dash: 2 4;
+  --chart-svg-filter: saturate(1.08) brightness(1.03);
+}
+
+html[data-chart-style=monochrome] {
+  --chart-linecap: round;
+  --chart-linejoin: round;
+  --chart-accent: color-mix(in srgb, var(--text) 92%, #fff 8%);
+  --chart-secondary: color-mix(in srgb, var(--muted) 80%, var(--text) 20%);
+  --chart-tertiary: color-mix(in srgb, var(--separator) 72%, var(--text) 28%);
+  --chart-quaternary: color-mix(in srgb, var(--line) 45%, var(--text) 55%);
+  --chart-quinary: color-mix(in srgb, var(--muted) 55%, #fff 45%);
+  --chart-senary: color-mix(in srgb, var(--outline-line) 58%, var(--text) 42%);
+  --chart-septenary: color-mix(in srgb, var(--field-line) 70%, var(--text) 30%);
+  --chart-octonary: color-mix(in srgb, var(--scrollbar-thumb) 75%, var(--text) 25%);
+  --chart-surface: color-mix(in srgb, var(--panel2) 96%, var(--text) 4%);
+  --chart-surface-alt: color-mix(in srgb, var(--panel) 96%, var(--text) 4%);
+  --chart-line-width: 2.1;
+  --chart-grid-opacity: .4;
+  --chart-grid-dash: 2 3;
+  --chart-svg-filter: saturate(0) contrast(1.05);
+}
+
+html[data-chart-style=neon] {
+  --chart-linecap: round;
+  --chart-linejoin: round;
+  --chart-accent: #2cf6ff;
+  --chart-secondary: #7eff85;
+  --chart-tertiary: #ff5cd0;
+  --chart-quaternary: #8b7cff;
+  --chart-quinary: #ffb454;
+  --chart-senary: #ffe66b;
+  --chart-septenary: #7edcff;
+  --chart-octonary: #d8b3ff;
+  --chart-surface: #0b1117;
+  --chart-surface-alt: #101720;
+  --chart-line-width: 2.45;
+  --chart-grid-opacity: .62;
+  --chart-grid-dash: 2 4;
+  --chart-svg-filter: saturate(1.25) brightness(1.12);
+}
+
+html[data-chart-style=warm] {
+  --chart-linecap: round;
+  --chart-linejoin: round;
+  --chart-accent: #ff9c5c;
+  --chart-secondary: #f4c46b;
+  --chart-tertiary: #ff7b72;
+  --chart-quaternary: #f4a261;
+  --chart-quinary: #e76f51;
+  --chart-senary: #d9a15e;
+  --chart-septenary: #c9895c;
+  --chart-octonary: #b37258;
+  --chart-surface: color-mix(in srgb, var(--panel2) 88%, #3d1f10 12%);
+  --chart-surface-alt: color-mix(in srgb, var(--panel) 90%, #32180d 10%);
+  --chart-line-width: 2.4;
+  --chart-grid-opacity: .36;
+  --chart-grid-dash: 1 0;
+  --chart-svg-filter: saturate(1.1) brightness(1.04);
+}
+
+html[data-chart-style] {
+  --traffic-h1: var(--chart-accent);
+  --traffic-h2: var(--chart-secondary);
+  --traffic-h3: var(--chart-tertiary);
+}
+
+html[data-corner-style=square] {
+  --rp-radius-surface: 0px;
+  --rp-radius-control: 0px;
+  --rp-progress-radius: 0px;
+}
+
+html[data-corner-style=subtle] {
+  --rp-radius-surface: 5px;
+  --rp-radius-control: 4px;
+  --rp-progress-radius: 2px;
+}
+
+html[data-corner-style=rounded] {
+  --rp-radius-surface: 12px;
+  --rp-radius-control: 8px;
+  --rp-progress-radius: 4px;
+}
+
+html[data-corner-style=extra] {
+  --rp-radius-surface: 18px;
+  --rp-radius-control: 12px;
+  --rp-progress-radius: 999px;
+}
