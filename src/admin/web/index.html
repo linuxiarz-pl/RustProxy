@@ -1093,14 +1093,16 @@
                                             </select>
                                             <p class="fine" id="certificate-file-source-help"
                                                 data-i18n="certificateSourceManagedHelp"></p>
-                                            <pre class="metrics-example" data-i18n="certificateExternalAclExample"
-                                                hidden id="certificate-external-acl-example"></pre>
                                             <label data-i18n="certificateFile" for="certificate-file"></label><input
                                                 id="certificate-file" maxlength="96" pattern="[A-Za-z0-9_.-]+"
                                                 placeholder="app.pem" required="" />
                                             <label data-i18n="privateKeyFile" for="certificate-key"></label><input
                                                 id="certificate-key" maxlength="96" pattern="[A-Za-z0-9_.-]+"
                                                 placeholder="app.key" required="" />
+                                            <div hidden id="certificate-external-acl-example"></div>
+                                            <div class="form-actions"><button type="button" class="quiet"
+                                                    id="certificate-inspect" data-i18n="certificateReadNames"></button></div>
+                                            <p class="fine" id="certificate-inspect-status" role="status" aria-live="polite"></p>
                                             <label class="check"><input id="certificate-default" type="checkbox" /><span
                                                     data-i18n="defaultCertificate"></span></label>
                                             <div class="form-actions"><button class="primary"
@@ -3609,6 +3611,7 @@
                             required="" /></label>
                     <label class="vh-wide"><span data-i18n="webServiceRoot">Document root</span><input
                             id="web-service-root" maxlength="4096" placeholder="/var/www/main" required="" /></label>
+                    <div class="vh-wide" hidden id="web-service-permissions"></div>
                     <label class="vh-wide"><span data-i18n="webServiceIndex">Index files</span><textarea
                             id="web-service-index" maxlength="4096" rows="5" spellcheck="false"></textarea><small
                             class="fine" data-i18n="webServiceIndexHelp">Optional ordered index list. index.php may be

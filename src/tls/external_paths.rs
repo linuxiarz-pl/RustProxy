@@ -104,7 +104,9 @@ fn read_pem_with_policy(
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(libc::O_NOFOLLOW);
+        // Reject special files below without blocking while opening a FIFO.
+        // O_NONBLOCK has no effect on ordinary certificate/key files.
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
     }
     let file = options
         .open(path)

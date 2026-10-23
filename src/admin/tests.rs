@@ -981,6 +981,10 @@ mod tests {
                 r#"{"cert_pem":"test","key_pem":"test","hosts":["app.localhost"]}"#,
             ),
             (
+                "/api/certificates/inspect",
+                r#"{"cert_file":"example.pem"}"#,
+            ),
+            (
                 "/api/certificates/deploy",
                 r#"{"certificate_id":"shared","cert_pem":"test","key_pem":"test"}"#,
             ),
@@ -2298,6 +2302,7 @@ mod tests {
             ("/api/cache/cold/cleanup", "POST"),
             ("/api/cache/cold/cleanup/1", "GET"),
             ("/api/certificates/upload", "POST"),
+            ("/api/certificates/inspect", "POST"),
             ("/api/certificates/deploy", "POST"),
             ("/api/certificates/reload", "POST"),
             ("/api/certificates/manual-file/reload", "POST"),
@@ -2985,7 +2990,10 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(response.status(), StatusCode::OK);
-            assert_eq!(response.headers()["content-type"], "text/css; charset=utf-8");
+            assert_eq!(
+                response.headers()["content-type"],
+                "text/css; charset=utf-8"
+            );
             assert_eq!(response.headers()["vary"], "Accept-Encoding");
             let bytes = axum::body::to_bytes(response.into_body(), css.len() + 1)
                 .await
@@ -3874,5 +3882,6 @@ mod tests {
         ));
     }
 
+    include!("certificate_inspection_tests.rs");
     include!("preferences_tests.rs");
 }

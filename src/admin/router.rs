@@ -57,6 +57,7 @@ fn admin_app_javascript() -> &'static str {
             ");",
             include_str!("web/app/overview-samples.js"),
             include_str!("web/app/core.js"),
+            include_str!("web/app/path-permissions.js"),
             include_str!("web/app/session-resume.js"),
             include_str!("web/app/refresh.js"),
             include_str!("web/app/rate-sampling.js"),
@@ -74,6 +75,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/app/web-overview.js"),
             include_str!("web/app/overview-masonry.js"),
             include_str!("web/app/config-history.js"),
+            include_str!("web/app/certificate-inspection.js"),
             include_str!("web/app/runtime.js"),
             include_str!("web/app/settings.js"),
             include_str!("web/management.js"),
@@ -168,6 +170,10 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/api/docker", get(docker_status))
         .route("/api/docker/refresh", post(docker_refresh))
         .route("/api/certificates", get(certificate_inventory))
+        .route(
+            "/api/certificates/inspect",
+            post(certificate_inspect).layer(DefaultBodyLimit::max(32 * 1024)),
+        )
         .route(
             "/api/basic-auth/hash",
             post(basic_hash).layer(DefaultBodyLimit::max(4096)),

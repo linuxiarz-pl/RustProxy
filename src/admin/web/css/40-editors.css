@@ -553,7 +553,8 @@ p,
 .cache-operation-dialog .card,
 .file-log-search-help-popover p,
 .file-logs-table-toolbar .fine,
-.cache-maintenance-help .subheading {
+.cache-maintenance-help .subheading,
+.path-permissions p {
   margin: 0;
 }
 

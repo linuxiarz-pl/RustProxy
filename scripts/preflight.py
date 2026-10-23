@@ -139,6 +139,9 @@ def check(root: Path, repair_known: bool = False) -> list[str]:
         if not (root / path).is_file():
             raise ValueError(f"Incomplete modular panel CSS source tree: missing {path}")
     validate_panel_css_build(root)
+    for path in ("src/admin/web/app/path-permissions.js", "src/admin/web/app/certificate-inspection.js"):
+        if not (root / path).is_file():
+            raise ValueError(f"Incomplete RustProxy 0.34.10 path-permissions source tree: missing {path}")
     if __package__:
         from .build.panel_css import bundle
     else:

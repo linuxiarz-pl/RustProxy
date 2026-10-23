@@ -1478,3 +1478,30 @@ html[data-table-density=ultra] :is(table th, table td) {
   min-height: var(--button-min-height);
   align-items: center;
 }
+
+/* Keep generated ACL instructions in the original metrics-example code style. */
+.path-permissions {
+  min-width: 0;
+}
+
+.path-permissions-commands {
+  max-height: 180px;
+}
+
+.path-permissions-actions {
+  margin-top: 0;
+}
+
+.path-permissions-options>summary {
+  cursor: pointer;
+}
+
+.path-permissions-options[open] {
+  flex-basis: 100%;
+}
+
+.path-permissions-account {
+  display: grid;
+  gap: 6px;
+  max-width: 260px;
+}
