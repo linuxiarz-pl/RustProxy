@@ -448,7 +448,7 @@ mod cache_fast_path_tests {
         let app = Router::new().fallback(move |request: Request| {
             let count = count.clone();
             async move {
-                count.fetch_add(1, Ordering::Relaxed);
+                let request_number = count.fetch_add(1, Ordering::Relaxed) + 1;
                 let (parts, body) = request.into_parts();
                 if parts.uri.path() == "/slow" {
                     tokio::time::sleep(Duration::from_millis(25)).await;
@@ -475,8 +475,10 @@ mod cache_fast_path_tests {
                         "/backend-no-cache" | "/cache-headers-revalidate" => {
                             "public, no-cache, max-age=600"
                         }
-                        "/backend-zero-stale" => "public, max-age=0, stale-if-error=120",
-                        "/grace" => "public, max-age=1",
+                        "/backend-zero-stale" | "/stale-then-503" => {
+                            "public, max-age=0, stale-if-error=120"
+                        }
+                        "/grace" | "/stale-no-validator" => "public, max-age=1",
                         _ => "public, max-age=600",
                     }),
                 );
@@ -521,7 +523,13 @@ mod cache_fast_path_tests {
                         response.headers_mut().insert(echoed, value.clone());
                     }
                 }
-                if parts
+                if parts.uri.path() == "/stale-no-validator" {
+                    response.headers_mut().remove("etag");
+                }
+                if parts.uri.path() == "/stale-then-503" && request_number > 1 {
+                    *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+                    *response.body_mut() = Body::from("origin failed");
+                } else if parts
                     .headers
                     .get("if-none-match")
                     .is_some_and(|v| v == "\"origin-v1\"")
@@ -720,6 +728,69 @@ mod cache_fast_path_tests {
     }
 
     #[tokio::test]
+    async fn rfc9211_fresh_forced_validation_is_request_not_stale() {
+        let origin = origin().await;
+        let mut config = config_for(origin.addr, true);
+        config.cache.varnish_compatible = false;
+        let fixture = Fixture::new(config).await;
+        let first = fixture.get("/vary", &[]).await;
+        assert_eq!(first.headers["x-cache"], "MISS");
+        assert!(cache_chain(&first.headers).last().unwrap().starts_with("RustProxy; fwd=miss"));
+        let revalidated = fixture.get("/vary", &[("cache-control", "no-cache")]).await;
+        assert_eq!(revalidated.status, StatusCode::OK);
+        assert_eq!(revalidated.headers["x-cache"], "HIT");
+        assert_eq!(
+            cache_chain(&revalidated.headers).last().copied(),
+            Some("RustProxy; fwd=request; fwd-status=304; detail=\"cache_revalidated\""),
+        );
+        let posted = fixture.send(Method::POST, "/echo", &[], Body::from("posted")).await;
+        assert_eq!(posted.status, StatusCode::OK);
+        assert_eq!(posted.body, "posted");
+        assert_eq!(
+            cache_chain(&posted.headers).last().copied(),
+            Some("RustProxy; fwd=method; detail=\"request_method\""),
+        );
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
+    async fn rfc9211_upstream_503_stale_if_error_reports_forwarded_status() {
+        let origin = origin().await;
+        let fixture = Fixture::new(config_for(origin.addr, true)).await;
+        let first = fixture.get("/stale-then-503", &[]).await;
+        assert_eq!(first.status, StatusCode::OK);
+        assert_eq!(first.headers["x-cache"], "MISS");
+        let stale = fixture.get("/stale-then-503", &[]).await;
+        assert_eq!(stale.status, StatusCode::OK);
+        assert_eq!(stale.headers["x-cache"], "HIT");
+        assert_eq!(
+            cache_chain(&stale.headers).last().copied(),
+            Some("RustProxy; fwd=stale; fwd-status=503; detail=\"cache_stale_if_error\""),
+        );
+        assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
+    async fn rfc9211_stale_origin_200_is_fwd_stale_not_fwd_miss() {
+        let origin = origin().await;
+        let mut config = config_for(origin.addr, true);
+        config.cache.varnish_grace_seconds = 0;
+        let fixture = Fixture::new(config).await;
+        let first = fixture.get("/stale-no-validator", &[]).await;
+        assert_eq!(first.headers["x-cache"], "MISS");
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        let stale = fixture.get("/stale-no-validator", &[]).await;
+        assert_eq!(stale.status, StatusCode::OK);
+        assert_eq!(stale.headers["x-cache"], "MISS");
+        assert!(
+            cache_chain(&stale.headers).last().unwrap().starts_with("RustProxy; fwd=stale"),
+        );
+        assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
     async fn proxy_cache_on_preserves_vary_private_revalidation_and_ranges() {
         let origin = origin().await;
         let fixture = Fixture::new(config_for(origin.addr, true)).await;
@@ -869,6 +940,12 @@ mod cache_fast_path_tests {
             stale.headers["x-cache-reason"],
             "cache_stale_while_revalidate"
         );
+        let cache_status = cache_chain(&stale.headers);
+        let last = cache_status.last().unwrap();
+        let freshness = last.strip_prefix("RustProxy; hit; ttl=").unwrap()
+            .split(';').next().unwrap().parse::<i64>().unwrap();
+        assert!(freshness <= 0, "expired response must not claim positive freshness");
+        assert!(last.ends_with("; detail=\"cache_stale_while_revalidate\""));
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert_eq!(
             origin.requests.load(Ordering::Relaxed),

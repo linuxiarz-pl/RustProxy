@@ -126,12 +126,18 @@ impl Drop for ColdReadGuard<'_> {
         }
     }
 }
+fn cache_status_ttl(ttl: u64, age: u64) -> i64 {
+    const MAX: i128 = 999_999_999_999_999;
+    (i128::from(ttl) - i128::from(age)).clamp(-MAX, MAX) as i64
+}
+
 pub struct Hit {
     pub response: Response,
     body: Bytes,
     pub hits: u64,
     pub transformed: bool,
     pub remaining_ttl: u64,
+    pub cache_status_ttl: i64,
     pub resident_age_seconds: u64,
     pub stale: bool,
     pub background_revalidate: bool,
@@ -162,6 +168,15 @@ impl Revalidation {
     }
     pub fn reusable_without_validation(&self) -> bool {
         self.reusable_without_validation
+    }
+    pub fn cache_status_forward_reason(&self, request_forces_validation: bool) -> &'static str {
+        if self.age >= self.ttl {
+            "stale"
+        } else if request_forces_validation && self.reusable_without_validation {
+            "request"
+        } else {
+            "miss"
+        }
     }
     pub fn headers(&self) -> &HeaderMap {
         &self.headers

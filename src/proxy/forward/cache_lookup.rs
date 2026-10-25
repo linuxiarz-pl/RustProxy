@@ -107,11 +107,11 @@ if let Some(ticket) = &cache_ticket {
                     .lock()
                     .unwrap_or_else(|e| e.into_inner()) = reason;
             }
-            cache_settings.annotate_reason_transformed(
+            cache_settings.annotate_reason_transformed_freshness(
                 hit.response.headers_mut(),
                 "HIT",
                 hit.hits,
-                hit.remaining_ttl,
+                hit.cache_status_ttl,
                 reason,
                 hit.transformed,
             );
@@ -158,20 +158,30 @@ if let Some(ticket) = &cache_ticket {
             .unwrap_or_else(|e| e.into_inner()) = reason;
     }
 }
-let serve_stale = |reason: &'static str, elapsed: Duration, origin_backend: &str| -> Option<Response> {
+let serve_stale = |reason: &'static str, elapsed: Duration, origin_backend: &str,
+                   upstream_status: Option<StatusCode>| -> Option<Response> {
     let cached = cached_revalidation.as_ref()?;
     let mut hit = state.cache.stale_if_error_hit(cached)?;
     if let crate::cache::RangeSelection::Single(range) = range_selection {
         hit = hit.apply_range(range, if_range.as_ref());
     }
-    cache_settings.annotate_reason_transformed(
-        hit.response.headers_mut(),
-        "HIT",
-        hit.hits,
-        0,
-        reason,
-        hit.transformed,
-    );
+    if reason == "cache_stale_if_error" {
+        cache_settings.annotate_reason_transformed_forwarded(
+            hit.response.headers_mut(),
+            "HIT",
+            hit.hits,
+            0,
+            reason,
+            hit.transformed,
+            "stale",
+            upstream_status,
+        );
+    } else {
+        cache_settings.annotate_reason_transformed_freshness(
+            hit.response.headers_mut(), "HIT", hit.hits, hit.cache_status_ttl,
+            reason, hit.transformed,
+        );
+    }
     if hit.transformed {
         state.transform_metrics.record_cache_hit(scope);
     }
@@ -254,11 +264,11 @@ if handshake.is_none()
                         if conditional {
                             hit.response = crate::cache::make_not_modified(hit.response);
                         }
-                        cache_settings.annotate_reason_transformed(
+                        cache_settings.annotate_reason_transformed_freshness(
                             hit.response.headers_mut(),
                             "HIT",
                             hit.hits,
-                            hit.remaining_ttl,
+                            hit.cache_status_ttl,
                             reason,
                             hit.transformed,
                         );
@@ -296,7 +306,7 @@ if handshake.is_none()
                         crate::cache::CollapseTimeoutFallback::StaleIfAvailable
                     ) {
                         if let Some(stale) =
-                            serve_stale("cache_collapse_timeout_stale", Duration::ZERO, &backend.id)
+                            serve_stale("cache_collapse_timeout_stale", Duration::ZERO, &backend.id, None)
                         {
                             return stale;
                         }

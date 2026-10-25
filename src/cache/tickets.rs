@@ -329,6 +329,7 @@ impl Cache {
             hits,
             transformed: cached.transformed,
             remaining_ttl: 0,
+            cache_status_ttl: cache_status_ttl(cached.ttl, cached.age),
             resident_age_seconds: cached.resident_age_at_lookup.as_secs(),
             stale: true,
             background_revalidate: false,

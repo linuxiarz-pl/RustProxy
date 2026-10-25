@@ -110,6 +110,7 @@ impl Cache {
             hits,
             transformed: cached.transformed,
             remaining_ttl,
+            cache_status_ttl: cache_status_ttl(plan.ttl, age),
             resident_age_seconds: resident_age.as_secs(),
             stale: false,
             background_revalidate: false,

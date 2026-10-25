@@ -173,6 +173,7 @@ impl Revalidation {
             hits: self.hits,
             transformed: self.transformed,
             remaining_ttl: self.ttl.saturating_sub(self.age),
+            cache_status_ttl: cache_status_ttl(self.ttl, self.age),
             stale: false,
             background_revalidate: false,
             resident_age_seconds: self.resident_age_at_lookup.as_secs(),

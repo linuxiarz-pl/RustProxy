@@ -148,6 +148,22 @@ async fn browser_refresh_304_preserves_web_server_hit_counter() {
 }
 
 #[tokio::test]
+async fn strict_browser_refresh_uses_request_forward_reason() {
+    let (_dir, service, cache, ticket, mut settings) = fixture().await;
+    settings.varnish_compatible = false;
+    let mut client = HeaderMap::new();
+    client.insert("cache-control", HeaderValue::from_static("no-cache"));
+    let response = validate(&service, &cache, &ticket, &settings, Method::GET, client)
+        .await.unwrap().response;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["x-cache"], "HIT");
+    assert_eq!(
+        response.headers()["cache-status"],
+        "RustProxy; fwd=request; fwd-status=304; detail=\"cache_revalidated\"",
+    );
+}
+
+#[tokio::test]
 async fn browser_conditional_refresh_returns_304_without_resetting_hits() {
     let (_dir, service, cache, ticket, settings) = fixture().await;
     let etag = cache.revalidation_tiered(&ticket).await.unwrap().headers()["etag"].clone();

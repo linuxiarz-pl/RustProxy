@@ -65,7 +65,7 @@
             };
             let stale_class = classify_stale_error(&cause);
             if cache_settings.allows_stale_error_class(stale_class) {
-                if let Some(stale) = serve_stale("cache_stale_if_error", elapsed, &active_backend.id) {
+                if let Some(stale) = serve_stale("cache_stale_if_error", elapsed, &active_backend.id, None) {
                     return stale;
                 }
             }
@@ -112,7 +112,7 @@
                 .allows_stale_error_class(crate::cache::StaleErrorClass::Timeout)
             {
                 if let Some(stale) =
-                    serve_stale("cache_stale_if_error", upstream_started.elapsed(), &active_backend.id)
+                    serve_stale("cache_stale_if_error", upstream_started.elapsed(), &active_backend.id, None)
                 {
                     return stale;
                 }
