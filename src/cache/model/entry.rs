@@ -252,6 +252,7 @@ impl Settings {
                 "RustProxy; fwd=stale; fwd-status=304".to_owned()
             } else {
                 match outcome {
+                    "HIT" => format!("RustProxy; hit; ttl={ttl}"),
                     "MISS" => "RustProxy; fwd=miss".to_owned(),
                     _ => "RustProxy; fwd=bypass".to_owned(),
                 }
