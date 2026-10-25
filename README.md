@@ -1,4 +1,4 @@
-# RustProxy 0.34.12
+# RustProxy 0.34.13
 
 RustProxy combines a reverse proxy, static/PHP web server, certificate management and traffic monitoring in one service with a browser administration panel. It supports several domains and backends without requiring a separate proxy configuration language.
 
@@ -15,6 +15,11 @@ RustProxy combines a reverse proxy, static/PHP web server, certificate managemen
 | Operations | Dashboard presets, traffic analytics, live/stored logs, configuration history, encrypted backups and certificate reloads |
 
 Features and default settings vary by component; configure only the capabilities you need. The [documentation index](docs/README.md) covers each workflow, including prerequisites, security boundaries, troubleshooting and API access.
+
+## 0.34.12 — upstream cache diagnostics and RFC 9211
+
+- **Web Admin** cleanups and 
+- **API** refactor
 
 ## 0.34.12 — upstream cache diagnostics and RFC 9211
 

@@ -267,6 +267,8 @@ fn finish_headers(
     request_id: &str,
     active: &[crate::vhost::Listener],
 ) {
+    // Global security headers form a baseline; explicitly set vhost values take precedence.
+    snapshot.global_security.headers.apply(response.headers_mut(), tls);
     if let Some(frontend) = frontend {
         frontend.security.apply(response.headers_mut(), tls);
     }

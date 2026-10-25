@@ -1184,4 +1184,131 @@ mod tests {
         assert_eq!(frontend.profile_policies.len(), 1);
         assert_eq!(frontend.acl_profile_id.as_deref(), Some("office"));
     }
+
+    #[test]
+    fn old_configuration_retains_user_agent_policy_and_global_security_defaults_off() {
+        let config: Config = serde_json::from_value(serde_json::json!({
+            "user_agent_blocking": {"enabled":true,"patterns":["bad-bot"]}
+        })).unwrap();
+        assert_eq!(config.global_security.country_access.mode, crate::rate_limit::CountryMode::Off);
+        assert!(config.global_security.acl.is_none());
+        assert_eq!(config.global_security.method_policy.mode, crate::vhost::MethodPolicyMode::Off);
+        assert!(!config.global_security.content_type_policy.enabled);
+        assert!(!config.global_security.rate_limit.enabled);
+        assert!(!config.global_security.security_headers.hsts.enabled);
+        let snapshot = compile(config, 1, &policy()).unwrap();
+        let mut headers = http::HeaderMap::new();
+        headers.insert(http::header::USER_AGENT, http::HeaderValue::from_static("BAD-BOT/2"));
+        assert!(snapshot.global_security.user_agent_blocking.blocks(&headers));
+        assert!(snapshot.envelope.config.legacy_user_agent_blocking.is_none());
+        let canonical = serde_json::to_value(&snapshot.envelope.config).unwrap();
+        assert!(canonical.get("user_agent_blocking").is_none());
+        assert_eq!(canonical["global_security"]["user_agent_blocking"]["patterns"][0], "bad-bot");
+        assert!(snapshot.global_security.country_access.allows(None));
+    }
+
+    #[test]
+    fn legacy_user_agent_migration_rejects_conflicting_dual_configuration() {
+        let old_and_new: Config = serde_json::from_value(serde_json::json!({
+            "user_agent_blocking": { "enabled":true,"patterns":["old-crawler"] },
+            "global_security": {
+                "user_agent_blocking": { "enabled":false,"patterns":[] }
+            }
+        })).unwrap();
+        let err = compile(old_and_new, 1, &policy()).unwrap_err().to_string();
+        assert!(err.contains("conflicting legacy"), "{err}");
+    }
+
+    #[test]
+    fn nested_global_user_agent_policy_survives_json_roundtrip() {
+        let mut config = Config::default();
+        config.global_security.user_agent_blocking = Some(crate::user_agent::Policy {
+            enabled: true,
+            patterns: vec!["trusted-test-bot".into()],
+        });
+        let json = serde_json::to_value(&config).unwrap();
+        assert!(json.get("user_agent_blocking").is_none());
+        assert!(json["global_security"]["user_agent_blocking"]["enabled"].as_bool().unwrap());
+        let restored: Config = serde_json::from_value(json).unwrap();
+        let snapshot = compile(restored, 1, &policy()).unwrap();
+        let mut headers = http::HeaderMap::new();
+        headers.insert(http::header::USER_AGENT, http::HeaderValue::from_static("trusted-test-bot/1"));
+        assert!(snapshot.global_security.user_agent_blocking.blocks(&headers));
+    }
+
+    #[test]
+    fn global_security_compiles_country_ip_method_mime_rate_and_https_headers() {
+        let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        let global = &mut config.global_security;
+        global.country_access.mode = crate::rate_limit::CountryMode::Block;
+        global.country_access.countries = vec!["ru".into()];
+        global.acl = Some(crate::acl::Acl {
+            default: crate::acl::Action::Allow,
+            rules: vec![crate::acl::Rule {
+                network: "192.0.2.0/24".into(),
+                action: crate::acl::Action::Deny,
+            }],
+        });
+        global.method_policy.mode = crate::vhost::MethodPolicyMode::Block;
+        global.method_policy.methods = vec!["trace".into()];
+        global.content_type_policy.enabled = true;
+        global.content_type_policy.blocked = vec!["application/x-danger".into()];
+        global.rate_limit.enabled = true;
+        global.security_headers.nosniff = true;
+        global.security_headers.hsts.enabled = true;
+        global.security_headers.frame_options = crate::security::FrameOptions::Deny;
+
+        let snapshot = compile(config, 2, &policy()).unwrap();
+        let rules = &snapshot.global_security;
+        assert_eq!(snapshot.envelope.config.global_security.country_access.countries, vec!["RU"]);
+        assert!(!rules.country_access.allows(Some("RU")));
+        assert!(rules.country_access.allows(None));
+        assert!(!rules.acl.as_ref().unwrap().allows("192.0.2.2".parse().unwrap()));
+        assert!(rules.acl.as_ref().unwrap().allows("198.51.100.1".parse().unwrap()));
+        assert!(!rules.method_policy.allows(&http::Method::TRACE));
+        assert!(rules.method_policy.allows(&http::Method::GET));
+        assert!(rules.rate_limit.enabled);
+        let mut headers = http::HeaderMap::new();
+        headers.insert(http::header::CONTENT_TYPE, http::HeaderValue::from_static("application/x-danger; charset=utf-8"));
+        assert!(rules.content_type_policy.blocks(&headers));
+        headers.clear();
+        rules.headers.apply(&mut headers, true);
+        assert_eq!(headers.get("x-content-type-options").unwrap(), "nosniff");
+        assert_eq!(headers.get("x-frame-options").unwrap(), "DENY");
+        assert!(headers.contains_key("strict-transport-security"));
+        rules.headers.apply(&mut headers, false);
+        assert!(!headers.contains_key("strict-transport-security"));
+    }
+
+    #[test]
+    fn global_security_rejects_invalid_country_method_and_hsts() {
+        let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        config.global_security.country_access.mode = crate::rate_limit::CountryMode::Allow;
+        assert!(compile(config.clone(), 1, &policy()).is_err());
+        config.global_security.country_access.countries = vec!["PL".into()];
+        config.global_security.method_policy.mode = crate::vhost::MethodPolicyMode::Allow;
+        assert!(compile(config.clone(), 1, &policy()).is_err());
+        config.global_security.method_policy.methods = vec!["GET".into()];
+        config.global_security.security_headers.hsts.preload = true;
+        assert!(compile(config.clone(), 1, &policy()).is_err());
+        config.global_security.security_headers.hsts.enabled = true;
+        config.global_security.security_headers.hsts.include_subdomains = true;
+        assert!(compile(config, 1, &policy()).is_ok());
+    }
+
+    #[test]
+    fn global_acl_dns_hosts_join_dynamic_resolver_inventory() {
+        let mut config = Config::default();
+        config.global_security.acl = Some(crate::acl::Acl {
+            default: crate::acl::Action::Deny,
+            rules: vec![crate::acl::Rule {
+                network: "external.example.test".into(),
+                action: crate::acl::Action::Allow,
+            }],
+        });
+        assert_eq!(
+            crate::acl::dynamic::configured_hostnames(&config).unwrap(),
+            vec!["external.example.test".to_string()]
+        );
+    }
 }

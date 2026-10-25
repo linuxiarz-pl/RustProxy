@@ -235,7 +235,6 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/api/traffic", get(traffic_status))
         .route("/api/cache", get(cache_status))
         .route("/api/transform", get(transform_status))
-        .route("/api/geoip/update", post(geoip_update))
         .route("/api/cache/purge", post(cache_purge))
         .route(
             "/api/cache/invalidate",
@@ -260,7 +259,8 @@ pub fn router(state: Arc<App>) -> Router {
             "/api/config/history/restore",
             post(restore_config_history).layer(DefaultBodyLimit::max(4096)),
         )
-        .route("/api/config/{section}", put(update_section))
+        .route("/api/config/geoip/update", post(geoip_update))
+        .route("/api/config/{section}", get(configuration_section).put(update_section))
         .route("/api/logs", get(logs))
         .route("/api/live-logs", get(live_logs_stream))
         .route("/api/file-logs", get(file_logs))

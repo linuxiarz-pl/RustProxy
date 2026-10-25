@@ -108,6 +108,7 @@
         output.textContent = target.hidden ? "" : commands({ ...options, user: account.value });
         output.hidden = !output.textContent;
         description.hidden = output.hidden;
+        copy.hidden = !output.textContent;
         copy.disabled = !output.textContent;
         empty.hidden = !!output.textContent;
         empty.textContent = t(options.kind === "web" ? "pathPermissionsWebPrompt" : "pathPermissionsCertificatePrompt");
@@ -133,7 +134,7 @@
             const empty = el("p", undefined, "fine");
             details.append(summary, label, help);
             actions.append(copy, details);
-            target.replaceChildren(description, output, empty, actions);
+            target.replaceChildren(output, description, empty, actions);
             view = { target, options, description, summary, help, accountLabel, account, output, empty, copy };
             views.set(target, view);
             account.addEventListener("input", () => update(view));

@@ -67,6 +67,7 @@ pub(crate) fn configured_hostnames(config: &Config) -> Result<Vec<String>> {
         }
         Ok(())
     };
+    inspect(config.global_security.acl.as_ref())?;
     for policy in &config.host_policies { inspect(Some(&policy.acl))?; }
     for profile in &config.acl_profiles { inspect(profile.acl.as_ref())?; }
     for vhost in &config.vhosts {

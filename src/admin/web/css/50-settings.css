@@ -1205,3 +1205,27 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   width: 100%;
   min-width: 0;
 }
+/* 0.34.13: global security policy forms, grouped with clear control boundaries. */
+.global-policy-form .global-policy-section {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 17px;
+  min-width: 0;
+}
+.global-policy-form .global-policy-section h3 { margin: 0; font-size: 14px; }
+.global-policy-heading { display: grid; gap: 5px; }
+.global-policy-heading p { margin: 0; max-width: 85ch; }
+.global-policy-fields { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(260px, 2fr); gap: 14px; align-items: start; }
+.global-rate-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: end; }
+.global-policy-fields label, .global-rate-fields label, .global-policy-section > label:not(.check) { display: grid; gap: 6px; min-width: 0; }
+.global-policy-section textarea { width: 100%; box-sizing: border-box; }
+.global-policy-form .form-actions { margin-top: 20px; }
+.cache-static-guidance { margin: 9px 0 0; max-width: 88ch; }
+.cache-header-settings-heading { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 24px; margin-bottom: 13px; }
+.transform-operations-title { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 22px; margin-bottom: 14px; }
+.transform-operations-grid { margin-top: 3px; row-gap: 12px; }
+@media (max-width: 760px) {
+  .global-policy-fields, .global-rate-fields { grid-template-columns: 1fr; }
+}

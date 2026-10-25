@@ -6,7 +6,7 @@ const MAX_PATTERNS: usize = 128;
 const MAX_PATTERN_BYTES: usize = 256;
 const MAX_TOTAL_BYTES: usize = 16 * 1024;
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Policy {
     pub enabled: bool,
