@@ -472,7 +472,9 @@ mod cache_fast_path_tests {
                     "cache-control",
                     HeaderValue::from_static(match parts.uri.path() {
                         "/private" => "private, max-age=600",
-                        "/backend-no-cache" => "public, no-cache, max-age=600",
+                        "/backend-no-cache" | "/cache-headers-revalidate" => {
+                            "public, no-cache, max-age=600"
+                        }
                         "/backend-zero-stale" => "public, max-age=0, stale-if-error=120",
                         "/grace" => "public, max-age=1",
                         _ => "public, max-age=600",
@@ -484,6 +486,28 @@ mod cache_fast_path_tests {
                 response
                     .headers_mut()
                     .insert("content-type", HeaderValue::from_static("text/plain"));
+                if matches!(
+                    parts.uri.path(),
+                    "/cache-headers" | "/cache-headers-revalidate"
+                ) {
+                    for (name, value) in [
+                        ("x-cache", "backend-MISS"),
+                        ("x-cache-hits", "14"),
+                        ("x-cache-status", "origin-status"),
+                        ("x-cache-reason", "origin_reason"),
+                        ("x-cache-resident-age", "16"),
+                    ] {
+                        response.headers_mut().insert(name, value.parse().unwrap());
+                    }
+                    response.headers_mut().append(
+                        "cache-status",
+                        HeaderValue::from_static("InnerCache; hit; ttl=120"),
+                    );
+                    response.headers_mut().append(
+                        "cache-status",
+                        HeaderValue::from_static("OriginCache; fwd=miss"),
+                    );
+                }
                 for name in [
                     "range",
                     "if-range",
@@ -577,6 +601,124 @@ mod cache_fast_path_tests {
         fixture.stop().await;
     }
 
+    fn cache_chain(headers: &HeaderMap) -> Vec<&str> {
+        headers
+            .get_all("cache-status")
+            .iter()
+            .map(|value| value.to_str().unwrap())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn origin_cache_headers_survive_bypass_and_hot_storage_when_rustproxy_debug_is_off() {
+        for cache_enabled in [false, true] {
+            let origin = origin().await;
+            let mut config = config_for(origin.addr, cache_enabled);
+            config.cache.expose_status = false;
+            config.cache.expose_hits = false;
+            config.cache.expose_cache_status = false;
+            config.cache.expose_resident_age = false;
+            let fixture = Fixture::new(config).await;
+            for _ in 0..2 {
+                let response = fixture.get("/cache-headers", &[]).await;
+                assert_eq!(response.status, StatusCode::OK);
+                assert_eq!(response.headers["x-cache"], "backend-MISS");
+                assert_eq!(response.headers["x-cache-hits"], "14");
+                assert_eq!(response.headers["x-cache-status"], "origin-status");
+                assert_eq!(response.headers["x-cache-reason"], "origin_reason");
+                assert_eq!(response.headers["x-cache-resident-age"], "16");
+                assert_eq!(
+                    cache_chain(&response.headers),
+                    vec!["InnerCache; hit; ttl=120", "OriginCache; fwd=miss",]
+                );
+            }
+            assert_eq!(
+                origin.requests.load(Ordering::Relaxed),
+                if cache_enabled { 1 } else { 2 }
+            );
+            fixture.stop().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn origin_and_rustproxy_diagnostics_coexist_on_miss_hit_and_hit_only() {
+        for hit_only in [false, true] {
+            let origin = origin().await;
+            let mut config = config_for(origin.addr, true);
+            config.cache.expose_only_hits = hit_only;
+            config.cache.expose_resident_age = true;
+            let fixture = Fixture::new(config).await;
+            let miss = fixture.get("/cache-headers", &[]).await;
+            assert_eq!(miss.status, StatusCode::OK);
+            assert_eq!(
+                miss.headers["x-cache"],
+                if hit_only { "backend-MISS" } else { "MISS" }
+            );
+            assert_eq!(miss.headers["x-cache-status"], "origin-status");
+            let miss_chain = cache_chain(&miss.headers);
+            assert_eq!(
+                &miss_chain[..2],
+                &["InnerCache; hit; ttl=120", "OriginCache; fwd=miss"][..]
+            );
+            if hit_only {
+                assert_eq!(miss_chain.len(), 2);
+                assert!(!miss.headers.contains_key("x-upstream-cache"));
+            } else {
+                assert_eq!(miss.headers["x-upstream-cache"], "backend-MISS");
+                assert_eq!(miss.headers["x-upstream-cache-hits"], "14");
+                assert!(miss_chain[2].starts_with("RustProxy; fwd=miss; detail="));
+            }
+            let hit = fixture.get("/cache-headers", &[]).await;
+            assert_eq!(hit.status, StatusCode::OK);
+            assert_eq!(hit.headers["x-cache"], "HIT");
+            assert_eq!(hit.headers["x-upstream-cache"], "backend-MISS");
+            assert_eq!(hit.headers["x-upstream-cache-hits"], "14");
+            assert_eq!(hit.headers["x-upstream-cache-reason"], "origin_reason");
+            assert_eq!(hit.headers["x-upstream-cache-resident-age"], "16");
+            assert_eq!(hit.headers["x-cache-status"], "origin-status");
+            let hit_chain = cache_chain(&hit.headers);
+            assert_eq!(
+                &hit_chain[..2],
+                &["InnerCache; hit; ttl=120", "OriginCache; fwd=miss"][..]
+            );
+            assert_eq!(hit_chain.len(), 3);
+            assert!(hit_chain[2].starts_with("RustProxy; hit; ttl="));
+            assert!(hit_chain[2].ends_with("; detail=\"cache_hit\""));
+            assert_eq!(origin.requests.load(Ordering::Relaxed), 1);
+            fixture.stop().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn origin_cache_status_survives_conditional_304_and_hot_refresh() {
+        let origin = origin().await;
+        let mut config = config_for(origin.addr, true);
+        config.cache.default_ttl_seconds = 0;
+        let fixture = Fixture::new(config).await;
+        let first = fixture.get("/cache-headers-revalidate", &[]).await;
+        assert_eq!(first.headers["x-cache"], "MISS");
+        assert_eq!(first.headers["x-upstream-cache"], "backend-MISS");
+        assert_eq!(cache_chain(&first.headers).len(), 3);
+        let validated = fixture.get("/cache-headers-revalidate", &[]).await;
+        assert_eq!(validated.status, StatusCode::OK);
+        assert_eq!(validated.headers["x-cache"], "HIT");
+        assert_eq!(validated.headers["x-cache-reason"], "cache_revalidated");
+        assert_eq!(validated.headers["x-upstream-cache"], "backend-MISS");
+        assert_eq!(validated.headers["x-cache-status"], "origin-status");
+        let chain = cache_chain(&validated.headers);
+        assert_eq!(
+            &chain[..2],
+            &["InnerCache; hit; ttl=120", "OriginCache; fwd=miss"][..]
+        );
+        assert_eq!(chain.len(), 3);
+        assert_eq!(
+            chain[2],
+            "RustProxy; fwd=stale; fwd-status=304; detail=\"cache_revalidated\""
+        );
+        assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
+        fixture.stop().await;
+    }
+
     #[tokio::test]
     async fn proxy_cache_on_preserves_vary_private_revalidation_and_ranges() {
         let origin = origin().await;
@@ -648,6 +790,7 @@ mod cache_fast_path_tests {
             .get("/missing", &[("cache-control", "no-cache, only-if-cached")])
             .await;
         assert_eq!(miss.status, StatusCode::GATEWAY_TIMEOUT);
+        assert!(!miss.headers.contains_key("cache-status"));
         assert_eq!(
             origin.requests.load(Ordering::Relaxed),
             0,

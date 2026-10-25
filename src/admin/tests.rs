@@ -1820,6 +1820,7 @@ mod tests {
         assert_eq!(initial["ui_scale"], 100);
         assert_eq!(initial["time_format"], "24h");
         assert_eq!(initial["chart_style"], "default");
+        assert_eq!(initial["chart_axes"], false);
         assert_eq!(initial["button_style"], "normal");
         assert_eq!(initial["corner_style"], "default");
         assert_eq!(
@@ -1856,6 +1857,7 @@ mod tests {
         assert_eq!(legacy["ui_scale"], 100);
         assert_eq!(legacy["time_format"], "24h");
         assert_eq!(legacy["chart_style"], "default");
+        assert_eq!(legacy["chart_axes"], false);
         assert_eq!(legacy["button_style"], "normal");
         assert_eq!(legacy["corner_style"], "default");
         assert_eq!(
@@ -1877,6 +1879,7 @@ mod tests {
             "ui_scale":70,
             "time_format":"12h",
             "chart_style":"neon",
+            "chart_axes":true,
             "button_style":"compact",
             "corner_style":"rounded",
             "table_density":"ultra",

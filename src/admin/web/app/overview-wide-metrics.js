@@ -72,7 +72,6 @@ window.rustProxyWideOverview = (() => {
             const value = values[i];
             if (value === null) { drawing = false; continue; }
             const x = Math.round(600 * i / Math.max(1, count - 1));
-            // Fixed-range charts stop at the upper bound; the legend keeps the real reading.
             const y = Math.round(137 - 120 * Math.min(value, peak) / peak);
             result += `${drawing ? " L" : " M"}${x} ${y}`;
             drawing = true;
@@ -106,6 +105,8 @@ window.rustProxyWideOverview = (() => {
                 if (field) field.textContent = format(value, config.unit);
                 $(`overview-wide-${id}-${key}-line`)?.setAttribute("d", path(series[i], peak));
             });
+            window.rustProxyChartScale.axes(`overview-wide-${id}-${config.names[0]}-line`,
+                peak, config.unit, series[0].length, { top: 17 / 150, bottom: 137 / 150 });
             const summary = $(`overview-wide-${id}-summary`);
             if (summary) summary.textContent = config.total
                 ? format(values.every(value => value !== null) ? values.reduce((sum, value) => sum + value, 0) : null, config.unit)

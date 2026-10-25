@@ -129,8 +129,14 @@ pub(super) fn finish_web_revalidation(
     if *method == Method::HEAD {
         *response.body_mut() = Body::empty();
     }
-    settings.annotate_reason(response.headers_mut(), "HIT", hits, ttl, reason);
-    settings.annotate_transformed(response.headers_mut(), transformed);
+    settings.annotate_reason_transformed(
+        response.headers_mut(),
+        "HIT",
+        hits,
+        ttl,
+        reason,
+        transformed,
+    );
     settings.annotate_resident_age(response.headers_mut(), resident_age);
     Some(WebRevalidated {
         response,

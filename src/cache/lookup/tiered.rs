@@ -27,14 +27,7 @@ impl Cache {
                 headers.insert("date", value);
             }
         }
-        for name in [
-            "x-request-id",
-            "x-cache",
-            "x-cache-hits",
-            "x-cache-status",
-            "x-cache-reason",
-            "cache-status",
-        ] {
+        for name in ["x-request-id"] {
             headers.remove(name);
         }
         let hits = cached.hits.saturating_add(1);

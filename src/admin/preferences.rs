@@ -116,6 +116,8 @@ struct AdminPreferences {
     time_format: String,
     #[serde(default = "default_admin_chart_style")]
     chart_style: String,
+    #[serde(default)]
+    chart_axes: bool,
     #[serde(default = "default_admin_button_style")]
     button_style: String,
     #[serde(default = "default_admin_corner_style")]
@@ -177,6 +179,7 @@ impl Default for AdminPreferences {
             ui_scale: default_admin_ui_scale(),
             time_format: default_admin_time_format(),
             chart_style: default_admin_chart_style(),
+            chart_axes: false,
             button_style: default_admin_button_style(),
             corner_style: default_admin_corner_style(),
             table_density: default_admin_table_density(),

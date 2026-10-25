@@ -1,6 +1,6 @@
 [package]
 name = "rust-proxy"
-version = "0.34.11"
+version = "0.34.12"
 edition = "2021"
 rust-version = "1.99"
 description = "RustProxy - independent reverse proxy with local administration"

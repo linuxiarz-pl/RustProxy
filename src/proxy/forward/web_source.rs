@@ -96,9 +96,8 @@
                 if request_method == Method::HEAD {
                     *response.body_mut() = Body::empty();
                 }
-                cache_settings.annotate_reason(response.headers_mut(), "HIT", hit.hits,
-                    hit.remaining_ttl, "cache_hit");
-                cache_settings.annotate_transformed(response.headers_mut(), hit.transformed);
+                cache_settings.annotate_reason_transformed(response.headers_mut(), "HIT", hit.hits,
+                    hit.remaining_ttl, "cache_hit", hit.transformed);
                 cache_settings.annotate_resident_age(response.headers_mut(), hit.resident_age_seconds);
                 state.cache.record(scope, &host, "HIT", "cache_hit");
                 if hit.transformed { state.transform_metrics.record_cache_hit(scope); }
@@ -257,9 +256,10 @@
         *exchange.cache_reason.lock().unwrap_or_else(|e| e.into_inner()) = reason;
     }
     state.cache.record(scope, &host, outcome, reason);
-    cache_settings.annotate_reason(response.headers_mut(), outcome, 0, 0, reason);
     let transformed = response.extensions().get::<crate::transform::Applied>().is_some();
-    cache_settings.annotate_transformed(response.headers_mut(), transformed);
+    cache_settings.annotate_reason_transformed(
+        response.headers_mut(), outcome, 0, 0, reason, transformed,
+    );
     #[cfg(target_os = "linux")]
     if !enabled && identity_request && request_method == Method::GET
         && !transform_settings.is_some_and(|settings| settings.enabled)

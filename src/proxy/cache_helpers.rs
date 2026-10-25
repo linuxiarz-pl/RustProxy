@@ -87,6 +87,10 @@ fn enforce_local_page_no_cache(response: &mut Response) {
         "x-cache-status",
         "x-cache-resident-age",
         "x-cache-reason",
+        "x-upstream-cache",
+        "x-upstream-cache-hits",
+        "x-upstream-cache-reason",
+        "x-upstream-cache-resident-age",
         "cache-status",
     ] {
         response.headers_mut().remove(name);

@@ -201,6 +201,8 @@ function redrawOverviewHistoryCharts() {
     const connectionPoints = values => values.map((value, index) => `${index * 300 / Math.max(1, values.length - 1)},${95 - value / connectionPeak * 85}`).join(" ");
     $("connection-open-sparkline").setAttribute("points", connectionPoints(connectionOpenSamples));
     $("connection-exchange-sparkline").setAttribute("points", connectionPoints(connectionExchangeSamples));
+    window.rustProxyChartScale.axes("connection-chart", connectionPeak, "count", connectionOpenSamples.length,
+        { top: 10 / 100, bottom: 95 / 100 });
     const peak = Math.max(1, ...samples, ...transformSamples);
     const points = values => values.map((n, i) => `${i * 600 / Math.max(1, values.length - 1)},${120 - n / peak * 105}`).join(" ");
     $("sparkline").setAttribute("points", points(samples));
@@ -208,10 +210,19 @@ function redrawOverviewHistoryCharts() {
     $("sparkline-h2").setAttribute("points", points(protocolSamples.h2));
     $("sparkline-h3").setAttribute("points", points(protocolSamples.h3));
     $("sparkline-transform").setAttribute("points", points(transformSamples));
+    window.rustProxyChartScale.axes("traffic-chart", peak, "rate", samples.length,
+        { top: 15 / 130, bottom: 120 / 130 });
     for (const key of ["h1", "h2", "h3"]) {
         $("http-protocol-" + key).setAttribute("points", sparklinePoints(protocolSamples[key], 300, 60, 5));
         $("ws-protocol-" + key).setAttribute("points", sparklinePoints(websocketProtocolSamples[key], 300, 60, 5));
     }
+    const httpValues = Object.values(protocolSamples), websocketValues = Object.values(websocketProtocolSamples);
+    window.rustProxyChartScale.axes("http-protocol-chart", Math.max(1, ...httpValues.flat()), "rate",
+        protocolSamples.h1.length, { seriesScales: Object.entries(protocolSamples).map(([name, values]) =>
+            [name.toUpperCase(), Math.max(1, ...values)]) });
+    window.rustProxyChartScale.axes("ws-protocol-chart", Math.max(1, ...websocketValues.flat()), "count",
+        websocketProtocolSamples.h1.length, { seriesScales: Object.entries(websocketProtocolSamples).map(([name, values]) =>
+            [name.toUpperCase(), Math.max(1, ...values)]) });
     $("chart-peak").textContent = `max ${Math.max(0, ...samples).toFixed(1)} req/s`;
 }
 window.rustProxyOverviewSamples.onChange(() => {

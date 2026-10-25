@@ -83,6 +83,27 @@
   max-width: none;
 }
 
+.appearance-chart-axes-setting {
+  align-self: center;
+  min-width: 0;
+}
+
+.appearance-chart-axes-setting>span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.appearance-chart-axes-setting>span b {
+  font-weight: 600;
+}
+
+.appearance-chart-axes-setting>span small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
 .settings-page>.edit-form+.edit-form {
   margin-top: var(--ui-gap);
 }

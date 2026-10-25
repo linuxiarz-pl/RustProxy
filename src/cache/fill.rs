@@ -97,14 +97,7 @@ impl Candidate {
                 self.headers.insert("date", value);
             }
         }
-        for name in [
-            "x-request-id",
-            "x-cache",
-            "x-cache-hits",
-            "x-cache-status",
-            "x-cache-reason",
-            "cache-status",
-        ] {
+        for name in ["x-request-id"] {
             self.headers.remove(name);
         }
         let vary = std::mem::take(&mut self.plan.vary);

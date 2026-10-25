@@ -322,13 +322,22 @@ mod authority_tests {
             ("etag", "\"old\""),
             ("x-cache", "HIT"),
             ("x-cache-reason", "origin"),
+            ("x-upstream-cache", "origin-MISS"),
+            ("x-upstream-cache-hits", "3"),
             ("cache-status", "Origin; hit"),
         ] {
             response.headers_mut().insert(name, value.parse().unwrap());
         }
         enforce_local_page_no_cache(&mut response);
         assert_eq!(response.headers().get("cache-control").unwrap(), "no-store");
-        for name in ["etag", "x-cache", "x-cache-reason", "cache-status"] {
+        for name in [
+            "etag",
+            "x-cache",
+            "x-cache-reason",
+            "x-upstream-cache",
+            "x-upstream-cache-hits",
+            "cache-status",
+        ] {
             assert!(!response.headers().contains_key(name), "{name}");
         }
         assert!(response

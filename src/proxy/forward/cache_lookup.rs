@@ -26,8 +26,7 @@ if let Some(ticket) = &cache_ticket {
             } else {
                 "cache_hit"
             };
-            // only-if-cached forbids any origin communication, including
-            // asynchronous grace validation and proactive refresh.
+
             if hit.background_revalidate && !only_cached {
                 if let (Some(cached), Some(guard)) = (
                     cached_revalidation.clone(),
@@ -108,14 +107,14 @@ if let Some(ticket) = &cache_ticket {
                     .lock()
                     .unwrap_or_else(|e| e.into_inner()) = reason;
             }
-            cache_settings.annotate_reason(
+            cache_settings.annotate_reason_transformed(
                 hit.response.headers_mut(),
                 "HIT",
                 hit.hits,
                 hit.remaining_ttl,
                 reason,
+                hit.transformed,
             );
-            cache_settings.annotate_transformed(hit.response.headers_mut(), hit.transformed);
             if hit.transformed {
                 state.transform_metrics.record_cache_hit(scope);
             }
@@ -165,14 +164,14 @@ let serve_stale = |reason: &'static str, elapsed: Duration, origin_backend: &str
     if let crate::cache::RangeSelection::Single(range) = range_selection {
         hit = hit.apply_range(range, if_range.as_ref());
     }
-    cache_settings.annotate_reason(
+    cache_settings.annotate_reason_transformed(
         hit.response.headers_mut(),
         "HIT",
         hit.hits,
         0,
         reason,
+        hit.transformed,
     );
-    cache_settings.annotate_transformed(hit.response.headers_mut(), hit.transformed);
     if hit.transformed {
         state.transform_metrics.record_cache_hit(scope);
     }
@@ -198,6 +197,7 @@ if only_cached {
         "RustProxy: no reusable cached response\n",
     );
     cache_settings.annotate(response.headers_mut(), "MISS", 0, 0);
+    response.headers_mut().remove("cache-status"); 
     return response;
 }
 
@@ -254,15 +254,14 @@ if handshake.is_none()
                         if conditional {
                             hit.response = crate::cache::make_not_modified(hit.response);
                         }
-                        cache_settings.annotate_reason(
+                        cache_settings.annotate_reason_transformed(
                             hit.response.headers_mut(),
                             "HIT",
                             hit.hits,
                             hit.remaining_ttl,
                             reason,
+                            hit.transformed,
                         );
-                        cache_settings
-                            .annotate_transformed(hit.response.headers_mut(), hit.transformed);
                         if hit.transformed {
                             state.transform_metrics.record_cache_hit(scope);
                         }

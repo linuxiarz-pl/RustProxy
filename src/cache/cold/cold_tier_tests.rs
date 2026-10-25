@@ -63,6 +63,90 @@ mod cold_tier_tests {
     }
 
     #[tokio::test]
+    async fn upstream_cache_headers_survive_cold_demotion_and_hit_annotation() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = cold_settings();
+        let shutdown = CancellationToken::new();
+        let cache = Cache::start(
+            11,
+            Some(dir.path().to_path_buf()),
+            settings.clone(),
+            shutdown.clone(),
+        );
+        let ticket = cache
+            .ticket_scoped(
+                11,
+                "cold-test",
+                "http",
+                "cold.example",
+                "origin@127.0.0.1:8080",
+                "/origin-cache",
+                &HeaderMap::new(),
+            )
+            .unwrap();
+        let mut response = Response::new(Body::from("cached-origin-body"));
+        response.headers_mut().insert(
+            "cache-control",
+            HeaderValue::from_static("public, max-age=120"),
+        );
+        response.headers_mut().append(
+            "cache-status",
+            HeaderValue::from_static("OriginCache; hit; ttl=300"),
+        );
+        response
+            .headers_mut()
+            .insert("x-cache", HeaderValue::from_static("Origin-HIT"));
+        let plan = plan(
+            StatusCode::OK,
+            response.headers(),
+            &settings,
+            Duration::ZERO,
+        )
+        .unwrap();
+        cache
+            .wrap(response, ticket.clone(), plan, &settings)
+            .into_body()
+            .collect()
+            .await
+            .unwrap();
+        fill(&cache, &settings, "/second", "other-cached-body").await;
+        wait_for_cold(&cache, 1).await;
+        let mut hit = cache
+            .get_tiered(&ticket, &settings)
+            .await
+            .expect("COLD hit");
+        assert_eq!(hit.response.headers()["x-cache"], "Origin-HIT");
+        assert_eq!(
+            hit.response.headers()["cache-status"],
+            "OriginCache; hit; ttl=300"
+        );
+        let display = Settings {
+            expose_status: true,
+            expose_cache_status: true,
+            ..settings.clone()
+        };
+        display.annotate_reason_transformed(
+            hit.response.headers_mut(),
+            "HIT",
+            hit.hits,
+            hit.remaining_ttl,
+            "cache_hit",
+            false,
+        );
+        assert_eq!(hit.response.headers()["x-cache"], "HIT");
+        assert_eq!(hit.response.headers()["x-upstream-cache"], "Origin-HIT");
+        assert_eq!(
+            hit.response
+                .headers()
+                .get_all("cache-status")
+                .iter()
+                .count(),
+            2
+        );
+        shutdown.cancel();
+    }
+
+    #[tokio::test]
     async fn selective_purge_removes_matching_cold_object() {
         let dir = tempfile::tempdir().unwrap();
         let settings = cold_settings();

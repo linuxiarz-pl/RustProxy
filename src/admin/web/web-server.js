@@ -449,6 +449,8 @@
       const points = previous.length === 1 ? `0,${y(previous[0])} 320,${y(previous[0])}` :
         previous.map((value, i) => `${320 * i / Math.max(1, previous.length - 1)},${y(value)}`).join(" ");
       panel.querySelector("polyline")?.setAttribute("points", points || "0,50 320,50");
+      window.rustProxyChartScale.axes(panel.querySelector(".vhost-chart svg"), peak, "rate", previous.length,
+        { top: 4 / 54, bottom: 50 / 54 });
       set("requests", fmt(total)); set("rate", rate == null ? "-" : `${fmt(rate, 1)}/s`);
       set("errors", fmt(n(web.status_5xx)));
       set("latency", deltas?.[0] > 0 ? `${fmt(deltas[1] / deltas[0] / 1000, 1)} ms` : "-");
