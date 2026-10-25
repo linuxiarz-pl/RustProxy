@@ -124,13 +124,3 @@ checks. See [Linux filesystem access](docs/INSTALL.md#linux-debrpm-read-only-acc
 
 The authenticated **`/docs`** page includes the guides and a separate interactive **OpenAPI/Swagger** tab.
 
-## Dashboard source maintenance
-
-The panel stylesheet is maintained in eight ordered modules under
-[`src/admin/web/css`](src/admin/web/css/README.md). The build embeds one compact,
-fingerprinted stylesheet for login and the dashboard. See the module guide for
-ownership, cascade rules, duplicate checks and browser regression commands.
-
-## Status of this source archive
-
-Version **0.34.12** is provided as a **source-only release candidate**. It retains the experimental PQC implementation introduced in 0.34.9, whose dependencies were provisionally locked using published crate metadata. Native build and protocol acceptance remain required. Run `cargo metadata --locked`, `cargo check --locked --all-targets`, `cargo test --locked --all-targets` and protocol compatibility checks on your target system before production deployment. See [Installation](docs/INSTALL.md) and [Roadmap](ROADMAP.md).
