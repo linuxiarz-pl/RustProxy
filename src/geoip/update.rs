@@ -94,9 +94,12 @@ impl UpdateSettings {
                 }
             }
         }
-        self.ipv4_checksum_url = validate_optional_url("GeoIP IPv4 checksum URL", self.ipv4_checksum_url.take())?;
-        self.ipv6_checksum_url = validate_optional_url("GeoIP IPv6 checksum URL", self.ipv6_checksum_url.take())?;
-        self.mmdb_checksum_url = validate_optional_url("GeoIP MMDB checksum URL", self.mmdb_checksum_url.take())?;
+        self.ipv4_checksum_url =
+            validate_optional_url("GeoIP IPv4 checksum URL", self.ipv4_checksum_url.take())?;
+        self.ipv6_checksum_url =
+            validate_optional_url("GeoIP IPv6 checksum URL", self.ipv6_checksum_url.take())?;
+        self.mmdb_checksum_url =
+            validate_optional_url("GeoIP MMDB checksum URL", self.mmdb_checksum_url.take())?;
         ensure!(
             (1024 * 1024..=MAX_CONFIGURED_BYTES).contains(&self.max_bytes),
             "GeoIP maximum file size must be between 1 MiB and 256 MiB"
@@ -166,8 +169,14 @@ fn validate_direct_url(label: &str, value: &str) -> Result<String> {
     let parsed = Url::parse(value).with_context(|| format!("invalid {label}"))?;
     ensure!(parsed.scheme() == "https", "{label} must use https://");
     ensure!(parsed.host_str().is_some(), "{label} must contain a host");
-    ensure!(parsed.username().is_empty() && parsed.password().is_none(), "{label} must not contain URL credentials");
-    ensure!(parsed.fragment().is_none(), "{label} must not contain a fragment");
+    ensure!(
+        parsed.username().is_empty() && parsed.password().is_none(),
+        "{label} must not contain URL credentials"
+    );
+    ensure!(
+        parsed.fragment().is_none(),
+        "{label} must not contain a fragment"
+    );
     Ok(parsed.to_string())
 }
 
@@ -183,9 +192,18 @@ fn validate_optional_url(label: &str, value: Option<String>) -> Result<Option<St
 
 fn validate_legacy_base(label: &str, value: &str) -> Result<String> {
     let mut parsed = Url::parse(value).with_context(|| format!("invalid {label}"))?;
-    ensure!(parsed.scheme() == "https" && parsed.host_str().is_some(), "{label} must be an HTTPS URL");
-    ensure!(parsed.username().is_empty() && parsed.password().is_none(), "{label} must not contain credentials");
-    ensure!(parsed.query().is_none() && parsed.fragment().is_none(), "{label} must not contain a query or fragment");
+    ensure!(
+        parsed.scheme() == "https" && parsed.host_str().is_some(),
+        "{label} must be an HTTPS URL"
+    );
+    ensure!(
+        parsed.username().is_empty() && parsed.password().is_none(),
+        "{label} must not contain credentials"
+    );
+    ensure!(
+        parsed.query().is_none() && parsed.fragment().is_none(),
+        "{label} must not contain a query or fragment"
+    );
     if !parsed.path().ends_with('/') {
         parsed.set_path(&format!("{}/", parsed.path()));
     }
@@ -208,7 +226,9 @@ fn try_update_lock(data_dir: &Path) -> Result<Option<UpdateLock>> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
     }
-    let file = options.open(&path).with_context(|| format!("open GeoIP update lock {}", path.display()))?;
+    let file = options
+        .open(&path)
+        .with_context(|| format!("open GeoIP update lock {}", path.display()))?;
     match file.try_lock_exclusive() {
         Ok(()) => Ok(Some(UpdateLock(file))),
         Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
@@ -220,8 +240,12 @@ pub async fn poll_loop(app: Weak<crate::runtime::App>, shutdown: CancellationTok
     let mut observed: Option<UpdateSettings> = None;
     let mut next_attempt = tokio::time::Instant::now();
     loop {
-        if shutdown.is_cancelled() { return; }
-        let Some(app) = app.upgrade() else { return; };
+        if shutdown.is_cancelled() {
+            return;
+        }
+        let Some(app) = app.upgrade() else {
+            return;
+        };
         let settings = app.config.load().envelope.config.geoip_updates.clone();
         if observed.as_ref() != Some(&settings) {
             next_attempt = tokio::time::Instant::now();
@@ -235,7 +259,9 @@ pub async fn poll_loop(app: Weak<crate::runtime::App>, shutdown: CancellationTok
                     Duration::from_secs(settings.interval_seconds)
                 }
                 Ok(UpdateOutcome::Current) => Duration::from_secs(settings.interval_seconds),
-                Ok(UpdateOutcome::Busy) => RETRY_INTERVAL.min(Duration::from_secs(settings.interval_seconds)),
+                Ok(UpdateOutcome::Busy) => {
+                    RETRY_INTERVAL.min(Duration::from_secs(settings.interval_seconds))
+                }
                 Err(error) => {
                     tracing::warn!(error = %format!("{error:#}"), "GeoIP update failed; proxy traffic is unaffected");
                     RETRY_INTERVAL.min(Duration::from_secs(settings.interval_seconds))
@@ -244,7 +270,9 @@ pub async fn poll_loop(app: Weak<crate::runtime::App>, shutdown: CancellationTok
             next_attempt = tokio::time::Instant::now() + interval;
         }
         let wait = if settings.enabled {
-            next_attempt.saturating_duration_since(tokio::time::Instant::now()).min(CONFIG_POLL_INTERVAL)
+            next_attempt
+                .saturating_duration_since(tokio::time::Instant::now())
+                .min(CONFIG_POLL_INTERVAL)
         } else {
             CONFIG_POLL_INTERVAL
         };
@@ -256,7 +284,11 @@ pub async fn poll_loop(app: Weak<crate::runtime::App>, shutdown: CancellationTok
     }
 }
 
-enum UpdateOutcome { Updated(Vec<String>), Current, Busy }
+enum UpdateOutcome {
+    Updated(Vec<String>),
+    Current,
+    Busy,
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct UpdateResult {
@@ -273,12 +305,25 @@ pub async fn update_now(app: &Arc<crate::runtime::App>) -> Result<UpdateResult> 
         UpdateOutcome::Current => ("current", Vec::new()),
         UpdateOutcome::Busy => ("busy", Vec::new()),
     };
-    Ok(UpdateResult { outcome, updated_files, database: app.geoip.load().view() })
+    Ok(UpdateResult {
+        outcome,
+        updated_files,
+        database: app.geoip.load().view(),
+    })
 }
 
-async fn update_once(app: &Arc<crate::runtime::App>, settings: &UpdateSettings) -> Result<UpdateOutcome> {
-    let data_dir = app.policy.data_dir.as_deref().context("GeoIP updater requires a data directory")?;
-    let Some(_lock) = try_update_lock(data_dir)? else { return Ok(UpdateOutcome::Busy); };
+async fn update_once(
+    app: &Arc<crate::runtime::App>,
+    settings: &UpdateSettings,
+) -> Result<UpdateOutcome> {
+    let data_dir = app
+        .policy
+        .data_dir
+        .as_deref()
+        .context("GeoIP updater requires a data directory")?;
+    let Some(_lock) = try_update_lock(data_dir)? else {
+        return Ok(UpdateOutcome::Busy);
+    };
     let directory = data_dir.join("geoip");
     ensure_safe_directory(&directory)?;
     if settings.format == super::DatabaseFormat::Mmdb && settings.mmdb_url.trim().is_empty() {
@@ -295,9 +340,16 @@ async fn update_once(app: &Arc<crate::runtime::App>, settings: &UpdateSettings) 
     }
     let mut current = Vec::with_capacity(assets.len());
     for asset in &assets {
-        current.push(file_digest(&directory.join(asset.name), settings.max_bytes)?);
+        current.push(file_digest(
+            &directory.join(asset.name),
+            settings.max_bytes,
+        )?);
     }
-    if assets.iter().enumerate().all(|(index, _)| expected[index].as_ref().is_some_and(|digest| current[index].as_deref() == Some(digest))) {
+    if assets.iter().enumerate().all(|(index, _)| {
+        expected[index]
+            .as_ref()
+            .is_some_and(|digest| current[index].as_deref() == Some(digest))
+    }) {
         reload_if_needed(app, directory, settings.format).await?;
         return Ok(UpdateOutcome::Current);
     }
@@ -307,35 +359,64 @@ async fn update_once(app: &Arc<crate::runtime::App>, settings: &UpdateSettings) 
     let result = async {
         for (index, asset) in assets.iter().enumerate() {
             let target = stage.join(asset.name);
-            if expected[index].as_ref().is_some_and(|digest| current[index].as_deref() == Some(digest)) {
+            if expected[index]
+                .as_ref()
+                .is_some_and(|digest| current[index].as_deref() == Some(digest))
+            {
                 copy_private(&directory.join(asset.name), &target, settings.max_bytes)?;
             } else {
-                super::update_http::download(&asset.url, &target, settings.max_bytes, expected[index].as_deref()).await?;
+                super::update_http::download(
+                    &asset.url,
+                    &target,
+                    settings.max_bytes,
+                    expected[index].as_deref(),
+                )
+                .await?;
             }
         }
         let validation_stage = stage.clone();
         let format = settings.format;
-        tokio::task::spawn_blocking(move || super::validate_directory_format(&validation_stage, format))
-            .await.context("GeoIP validation worker failed")??;
+        tokio::task::spawn_blocking(move || {
+            super::validate_directory_format(&validation_stage, format)
+        })
+        .await
+        .context("GeoIP validation worker failed")??;
 
         let mut changed = Vec::new();
         for (index, asset) in assets.iter().enumerate() {
-            let staged = file_digest(&stage.join(asset.name), settings.max_bytes)?.context("staged GeoIP file disappeared")?;
+            let staged = file_digest(&stage.join(asset.name), settings.max_bytes)?
+                .context("staged GeoIP file disappeared")?;
             if current[index].as_deref() != Some(staged.as_str()) {
-                publish_private(&stage.join(asset.name), &directory.join(asset.name), settings.max_bytes)?;
+                publish_private(
+                    &stage.join(asset.name),
+                    &directory.join(asset.name),
+                    settings.max_bytes,
+                )?;
                 changed.push(asset.name.to_string());
             }
         }
         reload(app, directory.clone(), settings.format).await?;
         Ok::<Vec<String>, anyhow::Error>(changed)
-    }.await;
+    }
+    .await;
     let _ = fs::remove_dir_all(&stage);
     let changed = result?;
-    if changed.is_empty() { Ok(UpdateOutcome::Current) } else { Ok(UpdateOutcome::Updated(changed)) }
+    if changed.is_empty() {
+        Ok(UpdateOutcome::Current)
+    } else {
+        Ok(UpdateOutcome::Updated(changed))
+    }
 }
 
-async fn reload_if_needed(app: &Arc<crate::runtime::App>, directory: PathBuf, format: super::DatabaseFormat) -> Result<()> {
-    let expected = match format { super::DatabaseFormat::CsvPair => "csv_pair", super::DatabaseFormat::Mmdb => "mmdb" };
+async fn reload_if_needed(
+    app: &Arc<crate::runtime::App>,
+    directory: PathBuf,
+    format: super::DatabaseFormat,
+) -> Result<()> {
+    let expected = match format {
+        super::DatabaseFormat::CsvPair => "csv_pair",
+        super::DatabaseFormat::Mmdb => "mmdb",
+    };
     let view = app.geoip.load().view();
     if !view.loaded || view.format != expected {
         reload(app, directory, format).await?;
@@ -343,9 +424,15 @@ async fn reload_if_needed(app: &Arc<crate::runtime::App>, directory: PathBuf, fo
     Ok(())
 }
 
-async fn reload(app: &Arc<crate::runtime::App>, directory: PathBuf, format: super::DatabaseFormat) -> Result<()> {
-    let database = tokio::task::spawn_blocking(move || super::Database::load_format(&directory, format))
-        .await.context("GeoIP reload worker failed")??;
+async fn reload(
+    app: &Arc<crate::runtime::App>,
+    directory: PathBuf,
+    format: super::DatabaseFormat,
+) -> Result<()> {
+    let database =
+        tokio::task::spawn_blocking(move || super::Database::load_format(&directory, format))
+            .await
+            .context("GeoIP reload worker failed")??;
     publish_database(&app.geoip, database);
     Ok(())
 }
@@ -365,7 +452,10 @@ async fn publisher_checksum(url: &str) -> Result<String> {
 
 fn ensure_safe_directory(directory: &Path) -> Result<()> {
     match fs::symlink_metadata(directory) {
-        Ok(metadata) => ensure!(metadata.is_dir() && !metadata.file_type().is_symlink(), "GeoIP directory must be a real directory"),
+        Ok(metadata) => ensure!(
+            metadata.is_dir() && !metadata.file_type().is_symlink(),
+            "GeoIP directory must be a real directory"
+        ),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => private_directory(directory)?,
         Err(error) => return Err(error.into()),
     }
@@ -375,7 +465,10 @@ fn ensure_safe_directory(directory: &Path) -> Result<()> {
 fn private_directory(path: &Path) -> Result<()> {
     fs::create_dir_all(path)?;
     let metadata = fs::symlink_metadata(path)?;
-    ensure!(metadata.is_dir() && !metadata.file_type().is_symlink(), "GeoIP directory must not be a symlink");
+    ensure!(
+        metadata.is_dir() && !metadata.file_type().is_symlink(),
+        "GeoIP directory must not be a symlink"
+    );
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -390,15 +483,24 @@ fn file_digest(path: &Path, max_bytes: u64) -> Result<Option<String>> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
     };
-    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > max_bytes { return Ok(None); }
-    let mut options = OpenOptions::new(); options.read(true);
-    #[cfg(unix)] { use std::os::unix::fs::OpenOptionsExt; options.custom_flags(libc::O_NOFOLLOW); }
+    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > max_bytes {
+        return Ok(None);
+    }
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW);
+    }
     let mut file = options.open(path)?;
     let mut digest = Sha256::new();
     let mut buffer = [0u8; 1024 * 1024];
     loop {
         let read = file.read(&mut buffer)?;
-        if read == 0 { break; }
+        if read == 0 {
+            break;
+        }
         digest.update(&buffer[..read]);
     }
     Ok(Some(format!("{:x}", digest.finalize())))
@@ -406,11 +508,20 @@ fn file_digest(path: &Path, max_bytes: u64) -> Result<Option<String>> {
 
 fn copy_private(source: &Path, target: &Path, max_bytes: u64) -> Result<()> {
     let metadata = fs::symlink_metadata(source)?;
-    ensure!(metadata.is_file() && !metadata.file_type().is_symlink(), "GeoIP source must be a regular file");
-    ensure!(metadata.len() <= max_bytes, "GeoIP source exceeds configured maximum size");
-    let mut source_options = OpenOptions::new(); source_options.read(true);
-    let mut target_options = OpenOptions::new(); target_options.write(true).create_new(true);
-    #[cfg(unix)] {
+    ensure!(
+        metadata.is_file() && !metadata.file_type().is_symlink(),
+        "GeoIP source must be a regular file"
+    );
+    ensure!(
+        metadata.len() <= max_bytes,
+        "GeoIP source exceeds configured maximum size"
+    );
+    let mut source_options = OpenOptions::new();
+    source_options.read(true);
+    let mut target_options = OpenOptions::new();
+    target_options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
         use std::os::unix::fs::OpenOptionsExt;
         source_options.custom_flags(libc::O_NOFOLLOW);
         target_options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
@@ -419,7 +530,10 @@ fn copy_private(source: &Path, target: &Path, max_bytes: u64) -> Result<()> {
     let mut input = source.take(max_bytes.saturating_add(1));
     let mut output = target_options.open(target)?;
     let copied = std::io::copy(&mut input, &mut output)?;
-    ensure!(copied <= max_bytes, "GeoIP source exceeds configured maximum size");
+    ensure!(
+        copied <= max_bytes,
+        "GeoIP source exceeds configured maximum size"
+    );
     output.sync_all()?;
     Ok(())
 }
@@ -427,12 +541,26 @@ fn copy_private(source: &Path, target: &Path, max_bytes: u64) -> Result<()> {
 fn publish_private(source: &Path, target: &Path, max_bytes: u64) -> Result<()> {
     let parent = target.parent().context("GeoIP target has no parent")?;
     ensure_safe_directory(parent)?;
-    let temporary = parent.join(format!(".{}.tmp-{:016x}", target.file_name().unwrap_or_default().to_string_lossy(), rand::random::<u64>()));
-    if let Err(error) = copy_private(source, &temporary, max_bytes) { let _ = fs::remove_file(&temporary); return Err(error); }
-    if let Err(error) = fs::rename(&temporary, target) { let _ = fs::remove_file(&temporary); return Err(error.into()); }
-    #[cfg(unix)] {
+    let temporary = parent.join(format!(
+        ".{}.tmp-{:016x}",
+        target.file_name().unwrap_or_default().to_string_lossy(),
+        rand::random::<u64>()
+    ));
+    if let Err(error) = copy_private(source, &temporary, max_bytes) {
+        let _ = fs::remove_file(&temporary);
+        return Err(error);
+    }
+    if let Err(error) = fs::rename(&temporary, target) {
+        let _ = fs::remove_file(&temporary);
+        return Err(error.into());
+    }
+    #[cfg(unix)]
+    {
         use std::os::unix::fs::OpenOptionsExt;
-        let directory = OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY).open(parent)?;
+        let directory = OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_DIRECTORY)
+            .open(parent)?;
         directory.sync_all()?;
     }
     Ok(())

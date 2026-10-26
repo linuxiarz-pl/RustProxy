@@ -426,6 +426,8 @@ pub async fn restore(archive: &Path, data_dir: &Path, password: &str) -> Result<
 
 pub fn generated_password() -> String {
     let mut bytes = [0u8; 32];
-    SysRng.try_fill_bytes(&mut bytes).expect("secure operating system random source unavailable");
+    SysRng
+        .try_fill_bytes(&mut bytes)
+        .expect("secure operating system random source unavailable");
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
 }

@@ -154,7 +154,9 @@ async fn strict_browser_refresh_uses_request_forward_reason() {
     let mut client = HeaderMap::new();
     client.insert("cache-control", HeaderValue::from_static("no-cache"));
     let response = validate(&service, &cache, &ticket, &settings, Method::GET, client)
-        .await.unwrap().response;
+        .await
+        .unwrap()
+        .response;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()["x-cache"], "HIT");
     assert_eq!(

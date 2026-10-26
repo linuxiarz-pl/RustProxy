@@ -35,7 +35,10 @@ mod tests {
                 response: vec![],
             };
             assert!(rules.compile().is_err(), "{name}");
-            let response_rules = HeaderRules { request: vec![], response: rules.request };
+            let response_rules = HeaderRules {
+                request: vec![],
+                response: rules.request,
+            };
             assert!(response_rules.compile().is_err(), "response {name}");
         }
         let rules = HeaderRules {

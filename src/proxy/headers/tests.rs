@@ -23,7 +23,9 @@ mod tests {
     fn common_connection_tokens_do_not_request_websocket_upgrade() {
         for connection in [None, Some("keep-alive"), Some("KEEP-ALIVE"), Some("close")] {
             let mut headers = HeaderMap::new();
-            if let Some(value) = connection { headers.insert("connection", value.parse().unwrap()); }
+            if let Some(value) = connection {
+                headers.insert("connection", value.parse().unwrap());
+            }
             assert!(!requests_upgrade(&headers));
         }
         let mut headers = HeaderMap::new();
@@ -52,20 +54,29 @@ mod tests {
         headers.append("set-cookie", "rustproxy_session=secret".parse().unwrap());
         headers.append("set-cookie", "b=2; HttpOnly".parse().unwrap());
         strip_admin_set_cookie(&mut headers);
-        let cookies: Vec<_> = headers.get_all("set-cookie").iter()
-            .map(|value| value.to_str().unwrap()).collect();
+        let cookies: Vec<_> = headers
+            .get_all("set-cookie")
+            .iter()
+            .map(|value| value.to_str().unwrap())
+            .collect();
         assert_eq!(cookies, vec!["a=1; Secure", "b=2; HttpOnly"]);
     }
 
     #[test]
     fn admin_cookie_can_be_restored_only_from_captured_fragment() {
         let mut h = HeaderMap::new();
-        h.insert("cookie", "a=1; rustproxy_session=secret; b=2".parse().unwrap());
+        h.insert(
+            "cookie",
+            "a=1; rustproxy_session=secret; b=2".parse().unwrap(),
+        );
         let admin = strip_admin_cookie(&mut h);
         assert_eq!(h.get("cookie").unwrap(), "a=1; b=2");
         assert_eq!(admin, vec!["rustproxy_session=secret"]);
         restore_admin_cookie(&mut h, &admin);
-        assert_eq!(h.get("cookie").unwrap(), "a=1; b=2; rustproxy_session=secret");
+        assert_eq!(
+            h.get("cookie").unwrap(),
+            "a=1; b=2; rustproxy_session=secret"
+        );
     }
 
     #[test]
@@ -87,7 +98,9 @@ mod tests {
     fn absent_and_close_connection_preserve_non_hop_headers() {
         for value in [None, Some("close"), Some("CLOSE")] {
             let mut headers = HeaderMap::new();
-            if let Some(value) = value { headers.insert("connection", value.parse().unwrap()); }
+            if let Some(value) = value {
+                headers.insert("connection", value.parse().unwrap());
+            }
             headers.insert("x-request-policy", "allowed".parse().unwrap());
             headers.insert("transfer-encoding", "chunked".parse().unwrap());
             strip_hop_by_hop(&mut headers);

@@ -315,6 +315,231 @@
       ]
     },
     {
+      "id": 112,
+      "type": "stat",
+      "title": "RustProxy build version",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (version) (rust_proxy_build_info)",
+          "legendFormat": "{{version}}",
+          "range": true
+        }
+      ],
+      "description": "Value from the exporter build_info version label, one entry for each deployed version."
+    },
+    {
+      "id": 113,
+      "type": "stat",
+      "title": "Youngest process uptime",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "min(rust_proxy_uptime_seconds)",
+          "legendFormat": "uptime",
+          "range": true
+        }
+      ],
+      "description": "Minimum process uptime across scraped RustProxy instances; identifies a recent restart."
+    },
+    {
+      "id": 114,
+      "type": "gauge",
+      "title": "Request capacity in use",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {},
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (sum(rust_proxy_request_capacity) - sum(rust_proxy_request_permits_available)) / clamp_min(sum(rust_proxy_request_capacity), 1)",
+          "legendFormat": "in use",
+          "range": true
+        }
+      ],
+      "description": "Percentage of configured admitted-exchange permits currently in use; not TCP connection capacity.",
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      }
+    },
+    {
+      "id": 115,
+      "type": "stat",
+      "title": "Restart required",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {},
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No",
+                  "color": "green"
+                },
+                "1": {
+                  "text": "Yes",
+                  "color": "red"
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(rust_proxy_restart_required)",
+          "legendFormat": "required",
+          "range": true
+        }
+      ],
+      "description": "1 if a running instance requires restart for listener or exporter changes."
+    },
+    {
       "id": 8,
       "type": "row",
       "title": "Vhosts and backends",
@@ -323,7 +548,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 13
+        "y": 18
       },
       "panels": []
     },
@@ -339,7 +564,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 14
+        "y": 19
       },
       "fieldConfig": {
         "defaults": {
@@ -388,7 +613,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 14
+        "y": 19
       },
       "fieldConfig": {
         "defaults": {
@@ -437,7 +662,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 21
+        "y": 26
       },
       "fieldConfig": {
         "defaults": {
@@ -486,7 +711,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 21
+        "y": 26
       },
       "fieldConfig": {
         "defaults": {
@@ -535,7 +760,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 21
+        "y": 26
       },
       "fieldConfig": {
         "defaults": {
@@ -584,7 +809,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 28
+        "y": 33
       },
       "fieldConfig": {
         "defaults": {
@@ -633,7 +858,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 28
+        "y": 33
       },
       "fieldConfig": {
         "defaults": {
@@ -682,7 +907,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 35
+        "y": 40
       },
       "fieldConfig": {
         "defaults": {
@@ -738,7 +963,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 35
+        "y": 40
       },
       "fieldConfig": {
         "defaults": {
@@ -788,7 +1013,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 35
+        "y": 40
       },
       "fieldConfig": {
         "defaults": {
@@ -839,6 +1064,114 @@
       "description": "Backend retry attempts/successes and reusable upstream-client rotations per second."
     },
     {
+      "id": 116,
+      "type": "timeseries",
+      "title": "Backend queue and capacity rejections",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 47
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_queue_timeouts_total[$__rate_interval]))",
+          "legendFormat": "{{vhost}} / {{backend}} queue timeout",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_capacity_rejections_total[$__rate_interval]))",
+          "legendFormat": "{{vhost}} / {{backend}} capacity rejection",
+          "range": true
+        }
+      ],
+      "description": "Failed backend acquisitions per second. Gauges or status flags are not mixed with event rates."
+    },
+    {
+      "id": 117,
+      "type": "timeseries",
+      "title": "Backend concurrency utilization",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 47
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(100 * rust_proxy_backend_active_exchanges / clamp_min(rust_proxy_backend_max_concurrent_requests,1)) and on(vhost,backend) (rust_proxy_backend_max_concurrent_requests > 0)",
+          "legendFormat": "{{vhost}} / {{backend}}",
+          "range": true
+        }
+      ],
+      "description": "In-use backend exchanges divided by a positive per-backend concurrency limit; unlimited backends are omitted."
+    },
+    {
       "id": 58,
       "type": "row",
       "title": "Docker vhosts",
@@ -847,7 +1180,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 42
+        "y": 54
       },
       "panels": []
     },
@@ -863,7 +1196,7 @@
         "h": 5,
         "w": 6,
         "x": 0,
-        "y": 43
+        "y": 55
       },
       "fieldConfig": {
         "defaults": {
@@ -907,7 +1240,7 @@
         "h": 5,
         "w": 6,
         "x": 6,
-        "y": 43
+        "y": 55
       },
       "fieldConfig": {
         "defaults": {
@@ -951,7 +1284,7 @@
         "h": 5,
         "w": 6,
         "x": 12,
-        "y": 43
+        "y": 55
       },
       "fieldConfig": {
         "defaults": {
@@ -995,7 +1328,7 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 43
+        "y": 55
       },
       "fieldConfig": {
         "defaults": {
@@ -1039,7 +1372,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 48
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -1088,7 +1421,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 48
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -1143,7 +1476,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 48
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -1192,7 +1525,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 55
+        "y": 67
       },
       "fieldConfig": {
         "defaults": {
@@ -1241,7 +1574,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 55
+        "y": 67
       },
       "fieldConfig": {
         "defaults": {
@@ -1290,7 +1623,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 55
+        "y": 67
       },
       "fieldConfig": {
         "defaults": {
@@ -1339,7 +1672,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 62
+        "y": 74
       },
       "fieldConfig": {
         "defaults": {
@@ -1388,7 +1721,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 62
+        "y": 74
       },
       "fieldConfig": {
         "defaults": {
@@ -1443,7 +1776,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 62
+        "y": 74
       },
       "fieldConfig": {
         "defaults": {
@@ -1492,7 +1825,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 69
+        "y": 81
       },
       "fieldConfig": {
         "defaults": {
@@ -1548,7 +1881,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 69
+        "y": 81
       },
       "fieldConfig": {
         "defaults": {
@@ -1598,7 +1931,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 69
+        "y": 81
       },
       "fieldConfig": {
         "defaults": {
@@ -1649,6 +1982,114 @@
       "description": "Retry attempts/successes and reusable upstream-client rotations for Docker-discovered backends."
     },
     {
+      "id": 118,
+      "type": "timeseries",
+      "title": "Docker backend queue and capacity rejections",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 88
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_queue_timeouts_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "legendFormat": "{{agent}} / {{service}} / {{backend}} queue timeout",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_capacity_rejections_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "legendFormat": "{{agent}} / {{service}} / {{backend}} capacity rejection",
+          "range": true
+        }
+      ],
+      "description": "Docker backend acquisition failures per second; respects Docker agent and service filters."
+    },
+    {
+      "id": 119,
+      "type": "timeseries",
+      "title": "Docker backend concurrency utilization",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 88
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(100 * rust_proxy_docker_backend_active_exchanges{agent=~\"$docker_agent\",service=~\"$docker_service\"} / clamp_min(rust_proxy_docker_backend_max_concurrent_requests{agent=~\"$docker_agent\",service=~\"$docker_service\"},1)) and on(agent,service,vhost,backend) (rust_proxy_docker_backend_max_concurrent_requests{agent=~\"$docker_agent\",service=~\"$docker_service\"} > 0)",
+          "legendFormat": "{{agent}} / {{service}} / {{backend}}",
+          "range": true
+        }
+      ],
+      "description": "Percentage of configured positive Docker backend concurrency limit that is in use."
+    },
+    {
       "id": 16,
       "type": "row",
       "title": "Cache",
@@ -1657,7 +2098,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 76
+        "y": 95
       },
       "panels": []
     },
@@ -1673,7 +2114,7 @@
         "h": 5,
         "w": 6,
         "x": 0,
-        "y": 77
+        "y": 96
       },
       "fieldConfig": {
         "defaults": {
@@ -1717,7 +2158,7 @@
         "h": 5,
         "w": 6,
         "x": 6,
-        "y": 77
+        "y": 96
       },
       "fieldConfig": {
         "defaults": {
@@ -1761,7 +2202,7 @@
         "h": 5,
         "w": 6,
         "x": 12,
-        "y": 77
+        "y": 96
       },
       "fieldConfig": {
         "defaults": {
@@ -1805,7 +2246,7 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 77
+        "y": 96
       },
       "fieldConfig": {
         "defaults": {
@@ -1849,7 +2290,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 82
+        "y": 101
       },
       "fieldConfig": {
         "defaults": {
@@ -1916,7 +2357,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 82
+        "y": 101
       },
       "fieldConfig": {
         "defaults": {
@@ -1983,7 +2424,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 89
+        "y": 108
       },
       "fieldConfig": {
         "defaults": {
@@ -2056,7 +2497,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 89
+        "y": 108
       },
       "fieldConfig": {
         "defaults": {
@@ -2094,6 +2535,390 @@
       ]
     },
     {
+      "id": 120,
+      "type": "gauge",
+      "title": "Hot cache usage",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 115
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {},
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum(rust_proxy_cache_resident_bytes) / clamp_min(sum(rust_proxy_cache_hot_limit_bytes),1)",
+          "legendFormat": "used",
+          "range": true
+        }
+      ],
+      "description": "Usage relative to configured limit: rust_proxy_cache_resident_bytes / rust_proxy_cache_hot_limit_bytes.",
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      }
+    },
+    {
+      "id": 121,
+      "type": "gauge",
+      "title": "Transient RAM usage",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 115
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {},
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum(rust_proxy_cache_transient_bytes) / clamp_min(sum(rust_proxy_cache_transient_limit_bytes),1)",
+          "legendFormat": "used",
+          "range": true
+        }
+      ],
+      "description": "Usage relative to configured limit: rust_proxy_cache_transient_bytes / rust_proxy_cache_transient_limit_bytes.",
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      }
+    },
+    {
+      "id": 122,
+      "type": "gauge",
+      "title": "Cold cache usage",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 115
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {},
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum(rust_proxy_cache_cold_bytes) / clamp_min(sum(rust_proxy_cache_cold_limit_bytes),1)",
+          "legendFormat": "used",
+          "range": true
+        }
+      ],
+      "description": "Usage relative to configured limit: rust_proxy_cache_cold_bytes / rust_proxy_cache_cold_limit_bytes.",
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      }
+    },
+    {
+      "id": 123,
+      "type": "gauge",
+      "title": "Cold queue usage",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 115
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {},
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum(rust_proxy_cache_cold_queue_bytes) / clamp_min(sum(rust_proxy_cache_cold_queue_limit_bytes),1)",
+          "legendFormat": "used",
+          "range": true
+        }
+      ],
+      "description": "Usage relative to configured limit: rust_proxy_cache_cold_queue_bytes / rust_proxy_cache_cold_queue_limit_bytes.",
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      }
+    },
+    {
+      "id": 124,
+      "type": "timeseries",
+      "title": "Cache pressure and contention",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 120
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(rust_proxy_cache_memory_pressure_rejections_total[$__rate_interval]))",
+          "legendFormat": "memory pressure rejects/s",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(rust_proxy_cache_hot_eviction_limited_total[$__rate_interval]))",
+          "legendFormat": "hot eviction limited/s",
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(rust_proxy_cache_cold_queue_dropped_total[$__rate_interval]))",
+          "legendFormat": "cold queue drops/s",
+          "range": true
+        },
+        {
+          "refId": "D",
+          "expr": "sum(rate(rust_proxy_cache_collapse_timeouts_total[$__rate_interval]))",
+          "legendFormat": "collapsed fill timeouts/s",
+          "range": true
+        }
+      ],
+      "description": "Cache pressure, eviction limitations, asynchronous cold-write queue losses and collapsed-fill timeouts (events per second)."
+    },
+    {
+      "id": 125,
+      "type": "timeseries",
+      "title": "Cache fill and proactive activity",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 120
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(rust_proxy_cache_collapsed_fills_total[$__rate_interval]))",
+          "legendFormat": "collapsed fills/s",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(rust_proxy_cache_proactive_scheduled_total[$__rate_interval]))",
+          "legendFormat": "proactive scheduled/s",
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(rust_proxy_cache_proactive_started_total[$__rate_interval]))",
+          "legendFormat": "proactive started/s",
+          "range": true
+        },
+        {
+          "refId": "D",
+          "expr": "sum(rate(rust_proxy_cache_proactive_skipped_total[$__rate_interval]))",
+          "legendFormat": "proactive skipped/s",
+          "range": true
+        }
+      ],
+      "description": "Rate of cache fill collapsing and proactive refresh scheduling, starts and skips."
+    },
+    {
       "id": 25,
       "type": "row",
       "title": "Process and host diagnostics",
@@ -2102,7 +2927,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 96
+        "y": 127
       },
       "panels": []
     },
@@ -2118,7 +2943,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 97
+        "y": 128
       },
       "fieldConfig": {
         "defaults": {
@@ -2197,7 +3022,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 97
+        "y": 128
       },
       "fieldConfig": {
         "defaults": {
@@ -2252,7 +3077,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 105
+        "y": 136
       },
       "fieldConfig": {
         "defaults": {
@@ -2307,7 +3132,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 105
+        "y": 136
       },
       "fieldConfig": {
         "defaults": {
@@ -2368,7 +3193,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 105
+        "y": 136
       },
       "fieldConfig": {
         "defaults": {
@@ -2423,7 +3248,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 112
+        "y": 143
       },
       "fieldConfig": {
         "defaults": {
@@ -2478,7 +3303,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 112
+        "y": 143
       },
       "fieldConfig": {
         "defaults": {
@@ -2509,17 +3334,18 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(rust_proxy_process_read_bytes[$__rate_interval])",
+          "expr": "clamp_min(deriv(rust_proxy_process_read_bytes[$__rate_interval]), 0)",
           "legendFormat": "read",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(rust_proxy_process_write_bytes[$__rate_interval])",
+          "expr": "clamp_min(deriv(rust_proxy_process_write_bytes[$__rate_interval]), 0)",
           "legendFormat": "write",
           "range": true
         }
-      ]
+      ],
+      "description": "Approximate bytes/second from cumulative process I/O gauges sampled by Linux; negative deltas are clamped to zero."
     },
     {
       "id": 33,
@@ -2530,7 +3356,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 119
+        "y": 150
       },
       "panels": []
     },
@@ -2546,7 +3372,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 120
+        "y": 151
       },
       "fieldConfig": {
         "defaults": {
@@ -2607,7 +3433,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 120
+        "y": 151
       },
       "fieldConfig": {
         "defaults": {
@@ -2662,7 +3488,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 120
+        "y": 151
       },
       "fieldConfig": {
         "defaults": {
@@ -2708,7 +3534,7 @@
     {
       "id": 37,
       "type": "timeseries",
-      "title": "WebSocket tunnels",
+      "title": "Active WebSocket tunnels",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -2717,7 +3543,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 127
+        "y": 158
       },
       "fieldConfig": {
         "defaults": {
@@ -2748,29 +3574,12 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_websocket_tunnels_active",
+          "expr": "sum(rust_proxy_websocket_tunnels_active)",
           "legendFormat": "active",
           "range": true
-        },
-        {
-          "refId": "B",
-          "expr": "rate(rust_proxy_websocket_tunnels_total[$__rate_interval])",
-          "legendFormat": "opened/s",
-          "range": true
-        },
-        {
-          "refId": "C",
-          "expr": "rate(rust_proxy_websocket_errors_total[$__rate_interval])",
-          "legendFormat": "errors/s",
-          "range": true
-        },
-        {
-          "refId": "D",
-          "expr": "rate(rust_proxy_websocket_handshake_errors_total[$__rate_interval])",
-          "legendFormat": "handshake errors/s",
-          "range": true
         }
-      ]
+      ],
+      "description": "Open HTTP/1.1, HTTP/2 and HTTP/3 WebSocket transports (gauge), not tunnel creation rate."
     },
     {
       "id": 38,
@@ -2784,7 +3593,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 127
+        "y": 158
       },
       "fieldConfig": {
         "defaults": {
@@ -2840,22 +3649,9 @@
       ]
     },
     {
-      "id": 39,
-      "type": "row",
-      "title": "Layer-4 streams and logging",
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 134
-      },
-      "panels": []
-    },
-    {
-      "id": 40,
+      "id": 126,
       "type": "timeseries",
-      "title": "Stream sessions",
+      "title": "WebSocket tunnel events",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -2864,7 +3660,69 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 135
+        "y": 165
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(rust_proxy_websocket_tunnels_total[$__rate_interval]))",
+          "legendFormat": "opened/s",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(rust_proxy_websocket_errors_total[$__rate_interval]))",
+          "legendFormat": "transport errors/s",
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(rust_proxy_websocket_handshake_errors_total[$__rate_interval]))",
+          "legendFormat": "handshake errors/s",
+          "range": true
+        }
+      ],
+      "description": "Rates for established WebSocket tunnels, transport errors and rejected upgrade handshakes."
+    },
+    {
+      "id": 127,
+      "type": "timeseries",
+      "title": "Active WebSockets by HTTP version",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 165
       },
       "fieldConfig": {
         "defaults": {
@@ -2895,23 +3753,87 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_stream_active",
-          "legendFormat": "{{stream}} active",
+          "expr": "sum(rust_proxy_websocket_h1_tunnels_active)",
+          "legendFormat": "HTTP/1.1",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum by (stream) (rate(rust_proxy_stream_errors_total[$__rate_interval]))",
-          "legendFormat": "{{stream}} errors/s",
+          "expr": "sum(rust_proxy_websocket_h2_rfc8441_tunnels_active)",
+          "legendFormat": "HTTP/2 RFC 8441",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum by (stream) (rate(rust_proxy_stream_rejected_total[$__rate_interval]))",
-          "legendFormat": "{{stream}} rejects/s",
+          "expr": "sum(rust_proxy_websocket_h3_rfc9220_tunnels_active)",
+          "legendFormat": "HTTP/3 RFC 9220",
           "range": true
         }
-      ]
+      ],
+      "description": "Currently open WebSocket tunnels per public transport protocol, all gauges."
+    },
+    {
+      "id": 39,
+      "type": "row",
+      "title": "Layer-4 streams and logging",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 172
+      },
+      "panels": []
+    },
+    {
+      "id": 40,
+      "type": "timeseries",
+      "title": "Active stream sessions",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 173
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (stream, protocol) (rust_proxy_stream_active)",
+          "legendFormat": "{{stream}} ({{protocol}})",
+          "range": true
+        }
+      ],
+      "description": "Active Layer-4 TCP/UDP sessions by stream and protocol (gauge)."
     },
     {
       "id": 41,
@@ -2925,7 +3847,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 135
+        "y": 173
       },
       "fieldConfig": {
         "defaults": {
@@ -2969,9 +3891,203 @@
       ]
     },
     {
+      "id": 128,
+      "type": "timeseries",
+      "title": "Stream session event rates",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 180
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (stream,protocol) (rate(rust_proxy_stream_sessions_total[$__rate_interval]))",
+          "legendFormat": "{{stream}} ({{protocol}}) started",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (stream,protocol) (rate(rust_proxy_stream_errors_total[$__rate_interval]))",
+          "legendFormat": "{{stream}} ({{protocol}}) errors",
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (stream,protocol) (rate(rust_proxy_stream_rejected_total[$__rate_interval]))",
+          "legendFormat": "{{stream}} ({{protocol}}) rejected",
+          "range": true
+        }
+      ],
+      "description": "Layer-4 TCP/UDP started, failed and rejected sessions per second."
+    },
+    {
+      "id": 129,
+      "type": "timeseries",
+      "title": "Stream backend health state",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 180
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Unverified",
+                  "color": "gray"
+                },
+                "1": {
+                  "text": "Checking",
+                  "color": "yellow"
+                },
+                "2": {
+                  "text": "Healthy",
+                  "color": "green"
+                },
+                "3": {
+                  "text": "Unhealthy",
+                  "color": "red"
+                },
+                "4": {
+                  "text": "Disabled",
+                  "color": "gray"
+                }
+              }
+            }
+          ],
+          "min": 0,
+          "max": 4,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rust_proxy_stream_backend_health_state",
+          "legendFormat": "{{stream}} ({{protocol}}) / {{backend}}",
+          "range": true
+        }
+      ],
+      "description": "Backend health state codes: 0 unverified, 1 checking, 2 healthy, 3 unhealthy, 4 disabled. Available only for configured active stream backends."
+    },
+    {
+      "id": 130,
+      "type": "timeseries",
+      "title": "Stream capacity utilization",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 180
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          },
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * rust_proxy_stream_active / clamp_min(rust_proxy_stream_max_connections,1)",
+          "legendFormat": "{{stream}} ({{protocol}})",
+          "range": true
+        }
+      ],
+      "description": "Active stream sessions relative to its configured maximum connection/session capacity."
+    },
+    {
       "id": 42,
       "type": "timeseries",
-      "title": "Structured log sink",
+      "title": "Structured log queue capacity",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -2980,7 +4096,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 142
+        "y": 187
       },
       "fieldConfig": {
         "defaults": {
@@ -3011,28 +4127,17 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_log_sink_queue_capacity",
+          "expr": "sum(rust_proxy_log_sink_queue_capacity)",
           "legendFormat": "queue capacity",
           "range": true
-        },
-        {
-          "refId": "B",
-          "expr": "rate(rust_proxy_log_sink_queue_dropped_total[$__rate_interval])",
-          "legendFormat": "dropped/s",
-          "range": true
-        },
-        {
-          "refId": "C",
-          "expr": "rate(rust_proxy_log_sink_errors_total[$__rate_interval])",
-          "legendFormat": "errors/s",
-          "range": true
         }
-      ]
+      ],
+      "description": "Configured number of log sink queue slots (gauge); log delivery and dropped event rates are shown separately."
     },
     {
       "id": 43,
       "type": "timeseries",
-      "title": "Admin/control plane",
+      "title": "Admin request rate",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -3041,7 +4146,119 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 142
+        "y": 187
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(rust_proxy_admin_requests_total[$__rate_interval]))",
+          "legendFormat": "admin requests/s",
+          "range": true
+        }
+      ],
+      "description": "Requests to the control plane per second. Request permits and required restarts are shown separately."
+    },
+    {
+      "id": 131,
+      "type": "timeseries",
+      "title": "Structured log sink event rates",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 194
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(rust_proxy_log_sink_sent_total[$__rate_interval]))",
+          "legendFormat": "delivered/s",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(rust_proxy_log_sink_queue_dropped_total[$__rate_interval]))",
+          "legendFormat": "dropped/s",
+          "range": true
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(rust_proxy_log_sink_errors_total[$__rate_interval]))",
+          "legendFormat": "delivery errors/s",
+          "range": true
+        }
+      ],
+      "description": "Log delivery, queue overflow and sink failure event rates per second."
+    },
+    {
+      "id": 132,
+      "type": "timeseries",
+      "title": "Request permits and limits",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 194
       },
       "fieldConfig": {
         "defaults": {
@@ -3072,23 +4289,24 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(rust_proxy_admin_requests_total[$__rate_interval])",
-          "legendFormat": "admin requests/s",
+          "expr": "sum(rust_proxy_request_capacity)",
+          "legendFormat": "capacity",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_request_permits_available",
-          "legendFormat": "request permits",
+          "expr": "sum(rust_proxy_request_permits_available)",
+          "legendFormat": "available",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "rust_proxy_restart_required",
-          "legendFormat": "restart required",
+          "expr": "sum(rust_proxy_request_capacity - rust_proxy_request_permits_available)",
+          "legendFormat": "in use",
           "range": true
         }
-      ]
+      ],
+      "description": "Concurrent request capacity, available permits and in-use permits across scraped instances (gauges)."
     },
     {
       "id": 44,
@@ -3099,7 +4317,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 149
+        "y": 201
       },
       "panels": []
     },
@@ -3115,7 +4333,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 150
+        "y": 202
       },
       "fieldConfig": {
         "defaults": {
@@ -3200,7 +4418,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 150
+        "y": 202
       },
       "fieldConfig": {
         "defaults": {
@@ -3246,7 +4464,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 157
+        "y": 209
       },
       "panels": []
     },
@@ -3288,7 +4506,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 158
+        "y": 210
       },
       "description": "Seconds until the observed certificate notAfter timestamp.",
       "targets": [
@@ -3338,7 +4556,7 @@
         "h": 7,
         "w": 6,
         "x": 12,
-        "y": 158
+        "y": 210
       },
       "targets": [
         {
@@ -3361,7 +4579,7 @@
         "h": 7,
         "w": 6,
         "x": 18,
-        "y": 158
+        "y": 210
       },
       "fieldConfig": {
         "defaults": {
@@ -3399,7 +4617,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 165
+        "y": 217
       },
       "id": 51,
       "panels": [],
@@ -3469,7 +4687,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 166
+        "y": 218
       },
       "id": 52,
       "options": {
@@ -3565,7 +4783,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 166
+        "y": 218
       },
       "id": 53,
       "options": {
@@ -3672,7 +4890,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 166
+        "y": 218
       },
       "id": 54,
       "options": {
@@ -3711,7 +4929,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 173
+        "y": 225
       },
       "id": 55,
       "panels": [],
@@ -3781,7 +4999,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 174
+        "y": 226
       },
       "id": 56,
       "options": {
@@ -3888,7 +5106,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 174
+        "y": 226
       },
       "id": 57,
       "options": {
@@ -3941,7 +5159,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 181
+        "y": 233
       },
       "panels": []
     },
@@ -3957,7 +5175,7 @@
         "h": 7,
         "w": 6,
         "x": 0,
-        "y": 182
+        "y": 234
       },
       "fieldConfig": {
         "defaults": {
@@ -4001,7 +5219,7 @@
         "h": 7,
         "w": 6,
         "x": 6,
-        "y": 182
+        "y": 234
       },
       "fieldConfig": {
         "defaults": {
@@ -4045,7 +5263,7 @@
         "h": 7,
         "w": 6,
         "x": 12,
-        "y": 182
+        "y": 234
       },
       "fieldConfig": {
         "defaults": {
@@ -4090,7 +5308,7 @@
         "h": 7,
         "w": 6,
         "x": 18,
-        "y": 182
+        "y": 234
       },
       "fieldConfig": {
         "defaults": {
@@ -4135,7 +5353,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 189
+        "y": 241
       },
       "fieldConfig": {
         "defaults": {
@@ -4184,7 +5402,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 189
+        "y": 241
       },
       "fieldConfig": {
         "defaults": {
@@ -4233,7 +5451,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 196
+        "y": 248
       },
       "fieldConfig": {
         "defaults": {
@@ -4282,7 +5500,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 196
+        "y": 248
       },
       "fieldConfig": {
         "defaults": {
@@ -4331,7 +5549,7 @@
         "h": 5,
         "w": 12,
         "x": 0,
-        "y": 203
+        "y": 255
       },
       "fieldConfig": {
         "defaults": {
@@ -4386,7 +5604,7 @@
         "h": 5,
         "w": 12,
         "x": 12,
-        "y": 203
+        "y": 255
       },
       "fieldConfig": {
         "defaults": {
@@ -4422,13 +5640,13 @@
     {
       "id": 89,
       "type": "row",
-      "title": "Web Server 0.33.0",
+      "title": "Web Server",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 208
+        "y": 260
       },
       "panels": []
     },
@@ -4444,7 +5662,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 209
+        "y": 261
       },
       "fieldConfig": {
         "defaults": {
@@ -4504,7 +5722,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 209
+        "y": 261
       },
       "fieldConfig": {
         "defaults": {
@@ -4564,7 +5782,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 216
+        "y": 268
       },
       "fieldConfig": {
         "defaults": {
@@ -4621,7 +5839,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 216
+        "y": 268
       },
       "fieldConfig": {
         "defaults": {
@@ -4678,7 +5896,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 216
+        "y": 268
       },
       "fieldConfig": {
         "defaults": {
@@ -4723,7 +5941,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 223
+        "y": 275
       },
       "fieldConfig": {
         "defaults": {
@@ -4783,7 +6001,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 223
+        "y": 275
       },
       "fieldConfig": {
         "defaults": {
@@ -4834,7 +6052,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 230
+        "y": 282
       },
       "panels": []
     },
@@ -4850,7 +6068,7 @@
         "h": 6,
         "w": 6,
         "x": 0,
-        "y": 231
+        "y": 283
       },
       "fieldConfig": {
         "defaults": {
@@ -4895,7 +6113,7 @@
         "h": 6,
         "w": 6,
         "x": 6,
-        "y": 231
+        "y": 283
       },
       "fieldConfig": {
         "defaults": {
@@ -4940,7 +6158,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 231
+        "y": 283
       },
       "fieldConfig": {
         "defaults": {
@@ -5006,7 +6224,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 237
+        "y": 289
       },
       "fieldConfig": {
         "defaults": {
@@ -5060,7 +6278,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 237
+        "y": 289
       },
       "fieldConfig": {
         "defaults": {
@@ -5114,7 +6332,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 244
+        "y": 296
       },
       "panels": []
     },
@@ -5130,7 +6348,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 245
+        "y": 297
       },
       "fieldConfig": {
         "defaults": {
@@ -5173,7 +6391,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 245
+        "y": 297
       },
       "fieldConfig": {
         "defaults": {
@@ -5227,7 +6445,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 252
+        "y": 304
       },
       "fieldConfig": {
         "defaults": {
@@ -5281,7 +6499,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 252
+        "y": 304
       },
       "fieldConfig": {
         "defaults": {
@@ -5332,7 +6550,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 259
+        "y": 311
       },
       "panels": []
     },
@@ -5348,7 +6566,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 260
+        "y": 312
       },
       "fieldConfig": {
         "defaults": {
@@ -5408,7 +6626,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 260
+        "y": 312
       },
       "fieldConfig": {
         "defaults": {
@@ -5468,7 +6686,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 267
+        "y": 319
       },
       "fieldConfig": {
         "defaults": {
@@ -5507,7 +6725,9 @@
     "rustproxy",
     "reverse-proxy",
     "web-server",
-    "php-fpm"
+    "php-fpm",
+    "prometheus",
+    "operations"
   ],
   "templating": {
     "list": [
@@ -5529,8 +6749,10 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "query": {
-          "query": "label_values(rust_proxy_traffic_requests_total, vhost)",
-          "refId": "StandardVariableQuery"
+          "qryType": 1,
+          "query": "rust_proxy_traffic_requests_total",
+          "label": "vhost",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "definition": "label_values(rust_proxy_traffic_requests_total, vhost)",
         "current": {
@@ -5557,8 +6779,10 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "query": {
-          "query": "label_values(rust_proxy_docker_agent_enabled, agent)",
-          "refId": "StandardVariableQuery"
+          "qryType": 1,
+          "query": "rust_proxy_docker_agent_enabled",
+          "label": "agent",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "definition": "label_values(rust_proxy_docker_agent_enabled, agent)",
         "current": {
@@ -5585,8 +6809,10 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "query": {
-          "query": "label_values(rust_proxy_docker_vhost_enabled{agent=~\"$docker_agent\"}, service)",
-          "refId": "StandardVariableQuery"
+          "qryType": 1,
+          "query": "rust_proxy_docker_vhost_enabled{agent=~\"$docker_agent\"}",
+          "label": "service",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "definition": "label_values(rust_proxy_docker_vhost_enabled{agent=~\"$docker_agent\"}, service)",
         "current": {
@@ -5613,8 +6839,10 @@
           "uid": "${DS_PROMETHEUS}"
         },
         "query": {
-          "query": "label_values(rust_proxy_web_server_requests_total, web_service)",
-          "refId": "StandardVariableQuery"
+          "qryType": 1,
+          "query": "rust_proxy_web_server_requests_total",
+          "label": "web_service",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "definition": "label_values(rust_proxy_web_server_requests_total, web_service)",
         "current": {
@@ -5640,9 +6868,9 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "RustProxy 0.33.3 - Operations",
+  "title": "RustProxy 0.34.13 - Operations",
   "uid": "rustproxy-0170",
-  "version": 6,
+  "version": 7,
   "weekStart": "",
-  "description": "RustProxy 0.29.2 operations dashboard including backend client lifecycle/retry diagnostics, bounded Traffic analytics, country and User-Agent-family visibility, and built-in Web Server traffic."
+  "description": "RustProxy 0.34.13 Prometheus operations dashboard: traffic and errors, vhosts and backends, Docker discovery, cache capacity and pressure, process and system diagnostics, HTTP/2, HTTP/3, TLS, WebSockets, Layer-4 streams, log sinks, Web Server and PHP-FPM. Some metrics are optional depending on exporter collector settings and enabled services."
 }

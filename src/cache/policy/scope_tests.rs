@@ -58,14 +58,29 @@ mod scope_tests {
     fn stale_snapshot_cannot_issue_cache_ticket_after_config_commit() {
         let cache = Cache::new(1);
         cache.set_control_revision(7);
-        let ticket = |revision| cache.ticket_scoped_for_config(
-            revision, 1, "vhost-a", "http", "same.test", "main", "/resource", &HeaderMap::new()
-        );
+        let ticket = |revision| {
+            cache.ticket_scoped_for_config(
+                revision,
+                1,
+                "vhost-a",
+                "http",
+                "same.test",
+                "main",
+                "/resource",
+                &HeaderMap::new(),
+            )
+        };
         assert!(ticket(7).is_some(), "the current snapshot can cache");
         cache.set_control_revision(8);
         assert_eq!(cache.revision(), 1);
-        assert!(ticket(7).is_none(), "late request from the previous snapshot must bypass");
-        assert!(ticket(8).is_some(), "the new snapshot can reuse the same cache identity");
+        assert!(
+            ticket(7).is_none(),
+            "late request from the previous snapshot must bypass"
+        );
+        assert!(
+            ticket(8).is_some(),
+            "the new snapshot can reuse the same cache identity"
+        );
     }
 
     #[test]
@@ -82,18 +97,30 @@ mod scope_tests {
         assert!(effective.enabled && effective.expose_status);
         let mut globally_disabled = global.clone();
         globally_disabled.enabled = false;
-        assert!(!Overrides { enabled: Some(true), ..Overrides::default() }
+        assert!(
+            !Overrides {
+                enabled: Some(true),
+                ..Overrides::default()
+            }
             .resolve(&globally_disabled)
             .unwrap()
-            .enabled);
-        assert!(!Overrides { enabled: Some(false), ..Overrides::default() }
+            .enabled
+        );
+        assert!(
+            !Overrides {
+                enabled: Some(false),
+                ..Overrides::default()
+            }
             .resolve(&global)
             .unwrap()
-            .enabled);
-        assert!(!Overrides::default()
-            .resolve(&globally_disabled)
-            .unwrap()
-            .enabled);
+            .enabled
+        );
+        assert!(
+            !Overrides::default()
+                .resolve(&globally_disabled)
+                .unwrap()
+                .enabled
+        );
         assert_eq!(effective.max_bytes, global.max_bytes);
         assert_eq!(effective.max_ttl_seconds, 30);
         assert!(Overrides {

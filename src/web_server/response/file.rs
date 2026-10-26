@@ -161,13 +161,22 @@ async fn file_response_inner(
 
     #[cfg(target_os = "linux")]
     let sendfile_candidate = if service.sendfile == super::SendfileMode::Auto
-        && !multipart && single_range.is_none() && content_encoding.is_none()
+        && !multipart
+        && single_range.is_none()
+        && content_encoding.is_none()
         && body_length >= 64 * 1024
     {
-        opened.file.try_clone().ok().map(|file| crate::server::sendfile::SendfileCandidate {
-            file: std::sync::Arc::new(file), length: body_length,
-        })
-    } else { None };
+        opened
+            .file
+            .try_clone()
+            .ok()
+            .map(|file| crate::server::sendfile::SendfileCandidate {
+                file: std::sync::Arc::new(file),
+                length: body_length,
+            })
+    } else {
+        None
+    };
     let mut file = tokio::fs::File::from_std(opened.file);
     if let Some(boundary) = boundary {
         let ranges = ranges.expect("multipart ranges");
@@ -203,7 +212,8 @@ async fn file_response_inner(
                 .await;
         });
         *response.body_mut() = Body::new(file_body::FileBody::new(
-            ReaderStream::with_capacity(reader, stream_capacity), response_length,
+            ReaderStream::with_capacity(reader, stream_capacity),
+            response_length,
         ));
         return response;
     }

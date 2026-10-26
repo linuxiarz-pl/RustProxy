@@ -408,6 +408,8 @@ impl Ticket {
     }
 
     fn freshness_headers(&self) -> &HeaderMap {
-        self.freshness_headers.as_ref().unwrap_or(&self.request_headers)
+        self.freshness_headers
+            .as_ref()
+            .unwrap_or(&self.request_headers)
     }
 }

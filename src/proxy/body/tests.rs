@@ -50,9 +50,8 @@ mod tests {
     async fn optimized_empty_request_keeps_exchange_until_response() {
         let (exchange, slots) = observation().await;
         let metrics = exchange.metrics.clone();
-        let body = super::super::wrap_observed_request(
-            Body::empty(), &exchange, Duration::from_secs(1),
-        );
+        let body =
+            super::super::wrap_observed_request(Body::empty(), &exchange, Duration::from_secs(1));
         assert!(body.is_end_stream());
         drop(body);
         assert_eq!(slots.available_permits(), 0);
@@ -66,7 +65,9 @@ mod tests {
         let (exchange, slots) = observation().await;
         let metrics = exchange.metrics.clone();
         let body = super::super::wrap_observed_request(
-            Body::from("payload"), &exchange, Duration::from_secs(1),
+            Body::from("payload"),
+            &exchange,
+            Duration::from_secs(1),
         );
         assert!(!body.is_end_stream());
         drop(exchange);
@@ -272,7 +273,10 @@ mod tests {
         assert_eq!(entries[0].route.as_deref(), Some("route-1"));
         assert_eq!(entries[0].client_ip.as_deref(), Some("198.51.100.9"));
         assert_eq!(entries[0].country.as_deref(), Some("DE"));
-        assert_eq!(entries[0].upstream_error.as_deref(), Some("upstream closed"));
+        assert_eq!(
+            entries[0].upstream_error.as_deref(),
+            Some("upstream closed")
+        );
         assert_eq!(entries[0].cache_reason, "cache_disabled");
         assert_eq!(entries[0].websocket_error, Some("upstream_http_error"));
         assert_eq!(entries[0].h3_reset_code, Some("h3_general_protocol_error"));
@@ -296,7 +300,10 @@ mod tests {
         assert_eq!(entries[0].host, "localhost");
         assert_eq!(entries[0].path, "/echo");
         assert_eq!(entries[0].request_id.len(), 64);
-        assert_eq!(ExchangeSource::name(ExchangeSource::ReverseProxy as u8), "reverse_proxy");
+        assert_eq!(
+            ExchangeSource::name(ExchangeSource::ReverseProxy as u8),
+            "reverse_proxy"
+        );
         assert_eq!(read_effective(0), None);
         assert_eq!(read_effective(1), Some(false));
         assert_eq!(read_effective(2), Some(true));

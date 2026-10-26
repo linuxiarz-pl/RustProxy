@@ -358,7 +358,10 @@ pub fn compile(settings: &Settings, directory: Option<&Path>) -> Result<Option<A
                 .strip_prefix("*.")
                 .map(|base| format!("rustproxy-wildcard-check.{base}"))
                 .unwrap_or_else(|| host.clone());
-            if !settings.forced_mismatches.contains(&(cert.id.clone(), host.clone())) {
+            if !settings
+                .forced_mismatches
+                .contains(&(cert.id.clone(), host.clone()))
+            {
                 let mut checker = ResolvesServerCertUsingSni::new();
                 checker
                     .add(&validation_name, key.clone())

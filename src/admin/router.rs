@@ -260,7 +260,10 @@ pub fn router(state: Arc<App>) -> Router {
             post(restore_config_history).layer(DefaultBodyLimit::max(4096)),
         )
         .route("/api/config/geoip/update", post(geoip_update))
-        .route("/api/config/{section}", get(configuration_section).put(update_section))
+        .route(
+            "/api/config/{section}",
+            get(configuration_section).put(update_section),
+        )
         .route("/api/logs", get(logs))
         .route("/api/live-logs", get(live_logs_stream))
         .route("/api/file-logs", get(file_logs))

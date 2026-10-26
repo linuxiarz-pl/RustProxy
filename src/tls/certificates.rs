@@ -132,7 +132,9 @@ pub fn import(directory: &Path, name: &str, cert: PathBuf, key: PathBuf) -> Resu
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ExternalPairDeployment {
-    Unchanged { covered_hosts: Vec<String> },
+    Unchanged {
+        covered_hosts: Vec<String>,
+    },
     Staged {
         cert_file: String,
         key_file: String,

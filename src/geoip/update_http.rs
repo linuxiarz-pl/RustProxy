@@ -9,12 +9,7 @@ use hyper_util::{
 };
 use rustls::ClientConfig;
 use sha2::{Digest, Sha256};
-use std::{
-    fs::OpenOptions,
-    path::Path,
-    sync::Arc,
-    time::Duration,
-};
+use std::{fs::OpenOptions, path::Path, sync::Arc, time::Duration};
 use tokio::io::AsyncWriteExt;
 use url::Url;
 
@@ -66,12 +61,11 @@ pub(super) async fn download(
 
 fn client() -> Result<Client<hyper_rustls::HttpsConnector<HttpConnector>, Body>> {
     let roots = crate::update_check::load_root_store();
-    let tls = ClientConfig::builder_with_provider(Arc::new(
-        rustls::crypto::ring::default_provider(),
-    ))
-    .with_safe_default_protocol_versions()?
-    .with_root_certificates(roots)
-    .with_no_client_auth();
+    let tls =
+        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            .with_safe_default_protocol_versions()?
+            .with_root_certificates(roots)
+            .with_no_client_auth();
     let mut http = HttpConnector::new();
     http.enforce_http(false);
     http.set_connect_timeout(Some(REQUEST_TIMEOUT));
@@ -123,7 +117,10 @@ fn redirect(
         .to_str()
         .context("GeoIP redirect Location is not UTF-8")?;
     let target = crate::update_check::redirect_target(current, location)?;
-    ensure!(target.scheme() == "https", "GeoIP redirect must remain HTTPS");
+    ensure!(
+        target.scheme() == "https",
+        "GeoIP redirect must remain HTTPS"
+    );
     Ok(target)
 }
 

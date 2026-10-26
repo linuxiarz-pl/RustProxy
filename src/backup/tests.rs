@@ -14,7 +14,9 @@ mod tests {
         let crypto = new_crypto("correct horse battery staple").unwrap();
         encrypt_archive(&input, &encrypted, &crypto).unwrap();
         let error = decrypt_archive(&encrypted, &wrong_output, "wrong password").unwrap_err();
-        assert!(error.to_string().contains("incorrect backup password or corrupted archive"));
+        assert!(error
+            .to_string()
+            .contains("incorrect backup password or corrupted archive"));
         decrypt_archive(&encrypted, &output, "correct horse battery staple").unwrap();
         assert_eq!(fs::read(&output).unwrap(), b"private backup payload");
 
@@ -24,7 +26,9 @@ mod tests {
         fs::write(&tampered, bytes).unwrap();
         let error = decrypt_archive(&tampered, &tampered_output, "correct horse battery staple")
             .unwrap_err();
-        assert!(error.to_string().contains("incorrect backup password or corrupted archive"));
+        assert!(error
+            .to_string()
+            .contains("incorrect backup password or corrupted archive"));
         assert_eq!(fs::read(&output).unwrap(), b"private backup payload");
     }
 
@@ -97,7 +101,6 @@ mod tests {
         );
         assert_eq!(fs::read(restored_link).unwrap(), b"certificate-v1");
     }
-
 
     #[cfg(unix)]
     #[test]

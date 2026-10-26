@@ -126,7 +126,7 @@ impl Drop for ColdReadGuard<'_> {
         }
     }
 }
-// RFC 9211 uses signed structured-field integers for freshness (negative when stale).
+
 fn cache_status_ttl(ttl: u64, age: u64) -> i64 {
     const MAX: i128 = 999_999_999_999_999;
     (i128::from(ttl) - i128::from(age)).clamp(-MAX, MAX) as i64

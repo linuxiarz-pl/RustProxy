@@ -122,7 +122,13 @@ async fn missing_files_and_disabled_directory_listing_return_normal_errors() {
     assert_eq!(missing.headers()[CONTENT_TYPE], "text/html; charset=utf-8");
     assert_eq!(missing.headers()["x-content-type-options"], "nosniff");
     assert_eq!(
-        missing.into_body().collect().await.unwrap().to_bytes().as_ref(),
+        missing
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .as_ref(),
         crate::pages::builtin_gateway_error(StatusCode::NOT_FOUND)
             .unwrap()
             .as_bytes()
@@ -210,7 +216,9 @@ async fn internal_filesystem_diagnostics_never_appear_in_public_error_responses(
                 .unwrap()
                 .as_bytes()
         );
-        assert!(!body.windows(b"RustProxy:".len()).any(|w| w == b"RustProxy:"));
+        assert!(!body
+            .windows(b"RustProxy:".len())
+            .any(|w| w == b"RustProxy:"));
     }
 }
 
@@ -222,7 +230,13 @@ async fn web_server_validation_and_unmapped_error_statuses_are_styled() {
     assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
     assert_eq!(invalid.headers()[CONTENT_TYPE], "text/html; charset=utf-8");
     assert_eq!(
-        invalid.into_body().collect().await.unwrap().to_bytes().as_ref(),
+        invalid
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .as_ref(),
         crate::pages::builtin_gateway_error(StatusCode::BAD_REQUEST)
             .unwrap()
             .as_bytes()
@@ -255,7 +269,10 @@ async fn web_server_validation_and_unmapped_error_statuses_are_styled() {
     assert_eq!(fallback.status(), StatusCode::IM_A_TEAPOT);
     assert_eq!(fallback.headers()[CONTENT_TYPE], "text/html; charset=utf-8");
     assert_eq!(fallback.headers()[CACHE_CONTROL], "no-store");
-    assert!(fallback.extensions().get::<crate::pages::PageServed>().is_none());
+    assert!(fallback
+        .extensions()
+        .get::<crate::pages::PageServed>()
+        .is_none());
     let fallback_html = fallback.into_body().collect().await.unwrap().to_bytes();
     let fallback_html = std::str::from_utf8(&fallback_html).unwrap();
     assert!(fallback_html.contains("<h1>418 -"));
@@ -272,7 +289,13 @@ async fn web_server_validation_and_unmapped_error_statuses_are_styled() {
         head.headers()[CONTENT_LENGTH],
         HeaderValue::from_str(&fallback_html.len().to_string()).unwrap()
     );
-    assert!(head.into_body().collect().await.unwrap().to_bytes().is_empty());
+    assert!(head
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .is_empty());
 }
 
 #[tokio::test]
@@ -1831,10 +1854,10 @@ async fn web_metrics_count_handler_status_method_and_consumed_body_bytes() {
     assert_eq!(view["status_4xx"], 1);
     assert_eq!(view["static_requests"], 2);
     assert_eq!(view["other_requests"], 1);
-    assert_eq!(view["methods"][0], 2); 
-    assert_eq!(view["methods"][4], 1); 
-    assert_eq!(view["selected_status"][0], 2); 
-    assert_eq!(view["selected_status"][4], 1); 
+    assert_eq!(view["methods"][0], 2);
+    assert_eq!(view["methods"][4], 1);
+    assert_eq!(view["selected_status"][0], 2);
+    assert_eq!(view["selected_status"][4], 1);
     assert_eq!(view["response_bytes"], 5 + missing_bytes as u64);
     assert_eq!(view["active_headers"], 0);
 }

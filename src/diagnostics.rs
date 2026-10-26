@@ -21,7 +21,8 @@ impl Diagnostics {
         tokio::spawn(async move {
             let mut previous: Option<(View, Counters)> = None;
             loop {
-                let sample = tokio::task::spawn_blocking(move || system_stats::sample(previous)).await;
+                let sample =
+                    tokio::task::spawn_blocking(move || system_stats::sample(previous)).await;
                 if let Ok((view, counters)) = sample {
                     *sampler.latest.write().unwrap_or_else(|e| e.into_inner()) = view.clone();
                     previous = Some((view, counters));

@@ -1,7 +1,11 @@
 use bytes::Bytes;
 use futures_util::Stream;
 use http_body::{Body, Frame, SizeHint};
-use std::{io, pin::Pin, task::{Context, Poll}};
+use std::{
+    io,
+    pin::Pin,
+    task::{Context, Poll},
+};
 
 pub(super) struct FileBody<S> {
     stream: Option<S>,
@@ -10,7 +14,10 @@ pub(super) struct FileBody<S> {
 
 impl<S> FileBody<S> {
     pub(super) fn new(stream: S, length: u64) -> Self {
-        Self { stream: (length != 0).then_some(stream), remaining: length }
+        Self {
+            stream: (length != 0).then_some(stream),
+            remaining: length,
+        }
     }
 }
 
@@ -26,14 +33,17 @@ where
         cx: &mut Context<'_>,
     ) -> Poll<Option<Result<Frame<Bytes>, io::Error>>> {
         let this = self.get_mut();
-        let Some(stream) = this.stream.as_mut() else { return Poll::Ready(None) };
+        let Some(stream) = this.stream.as_mut() else {
+            return Poll::Ready(None);
+        };
         match Pin::new(stream).poll_next(cx) {
             Poll::Ready(Some(Ok(data))) => {
                 if data.len() as u64 > this.remaining {
                     this.stream = None;
                     this.remaining = 0;
                     return Poll::Ready(Some(Err(io::Error::new(
-                        io::ErrorKind::InvalidData, "local file body exceeded its declared length",
+                        io::ErrorKind::InvalidData,
+                        "local file body exceeded its declared length",
                     ))));
                 }
                 this.remaining -= data.len() as u64;
@@ -46,7 +56,8 @@ where
                 this.stream = None;
                 this.remaining = 0;
                 Poll::Ready(Some(Err(io::Error::new(
-                    io::ErrorKind::UnexpectedEof, "local file body ended before its declared length",
+                    io::ErrorKind::UnexpectedEof,
+                    "local file body ended before its declared length",
                 ))))
             }
             Poll::Ready(Some(Err(error))) => {
@@ -58,9 +69,13 @@ where
         }
     }
 
-    fn is_end_stream(&self) -> bool { self.stream.is_none() }
+    fn is_end_stream(&self) -> bool {
+        self.stream.is_none()
+    }
 
-    fn size_hint(&self) -> SizeHint { SizeHint::with_exact(self.remaining) }
+    fn size_hint(&self) -> SizeHint {
+        SizeHint::with_exact(self.remaining)
+    }
 }
 
 #[cfg(test)]

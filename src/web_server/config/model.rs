@@ -1,7 +1,7 @@
-use super::htaccess;
-use super::htaccess::Config as HtaccessConfig;
 #[cfg(unix)]
 use super::filesystem::open_root_directory;
+use super::htaccess;
+use super::htaccess::Config as HtaccessConfig;
 use anyhow::{ensure, Context, Result};
 use http::{HeaderName, HeaderValue, StatusCode};
 use regex::Regex;

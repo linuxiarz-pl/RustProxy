@@ -153,7 +153,16 @@ fn log_protocol_error(
     tls_sni: Option<String>,
 ) {
     log_protocol_error_with_identity(
-        state, kind, detail, peer, local, transport, http_version, status, None, None,
+        state,
+        kind,
+        detail,
+        peer,
+        local,
+        transport,
+        http_version,
+        status,
+        None,
+        None,
         tls_sni,
     );
 }

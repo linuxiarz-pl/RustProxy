@@ -133,8 +133,7 @@ fn stale_mode(
     }
     let stale_for = age.saturating_sub(ttl);
     let max_stale = client_max_stale(request_headers);
-    // An explicit client limit must also constrain implicit Varnish grace.
-    // In particular, max-stale=0 must not serve a stale representation.
+
     if matches!(max_stale, Some(Some(limit)) if stale_for > limit) {
         return None;
     }

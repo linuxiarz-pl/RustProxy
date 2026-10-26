@@ -735,7 +735,10 @@ mod cache_fast_path_tests {
         let fixture = Fixture::new(config).await;
         let first = fixture.get("/vary", &[]).await;
         assert_eq!(first.headers["x-cache"], "MISS");
-        assert!(cache_chain(&first.headers).last().unwrap().starts_with("RustProxy; fwd=miss"));
+        assert!(cache_chain(&first.headers)
+            .last()
+            .unwrap()
+            .starts_with("RustProxy; fwd=miss"));
         let revalidated = fixture.get("/vary", &[("cache-control", "no-cache")]).await;
         assert_eq!(revalidated.status, StatusCode::OK);
         assert_eq!(revalidated.headers["x-cache"], "HIT");
@@ -743,7 +746,9 @@ mod cache_fast_path_tests {
             cache_chain(&revalidated.headers).last().copied(),
             Some("RustProxy; fwd=request; fwd-status=304; detail=\"cache_revalidated\""),
         );
-        let posted = fixture.send(Method::POST, "/echo", &[], Body::from("posted")).await;
+        let posted = fixture
+            .send(Method::POST, "/echo", &[], Body::from("posted"))
+            .await;
         assert_eq!(posted.status, StatusCode::OK);
         assert_eq!(posted.body, "posted");
         assert_eq!(
@@ -783,9 +788,10 @@ mod cache_fast_path_tests {
         let stale = fixture.get("/stale-no-validator", &[]).await;
         assert_eq!(stale.status, StatusCode::OK);
         assert_eq!(stale.headers["x-cache"], "MISS");
-        assert!(
-            cache_chain(&stale.headers).last().unwrap().starts_with("RustProxy; fwd=stale"),
-        );
+        assert!(cache_chain(&stale.headers)
+            .last()
+            .unwrap()
+            .starts_with("RustProxy; fwd=stale"),);
         assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
         fixture.stop().await;
     }
@@ -942,9 +948,18 @@ mod cache_fast_path_tests {
         );
         let cache_status = cache_chain(&stale.headers);
         let last = cache_status.last().unwrap();
-        let freshness = last.strip_prefix("RustProxy; hit; ttl=").unwrap()
-            .split(';').next().unwrap().parse::<i64>().unwrap();
-        assert!(freshness <= 0, "expired response must not claim positive freshness");
+        let freshness = last
+            .strip_prefix("RustProxy; hit; ttl=")
+            .unwrap()
+            .split(';')
+            .next()
+            .unwrap()
+            .parse::<i64>()
+            .unwrap();
+        assert!(
+            freshness <= 0,
+            "expired response must not claim positive freshness"
+        );
         assert!(last.ends_with("; detail=\"cache_stale_while_revalidate\""));
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert_eq!(

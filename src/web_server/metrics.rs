@@ -28,15 +28,15 @@ pub(crate) struct PhpMetrics {
     pub(crate) status_4xx: AtomicU64,
     pub(crate) status_5xx: AtomicU64,
     pub(crate) response_headers_us: AtomicU64,
-    pub(crate) response_bytes: AtomicU64, 
+    pub(crate) response_bytes: AtomicU64,
     pub(crate) in_flight_headers: AtomicU64,
     pub(crate) static_requests: AtomicU64,
     pub(crate) php_requests: AtomicU64,
     pub(crate) other_requests: AtomicU64,
-    pub(crate) methods: [AtomicU64; 5], 
-    pub(crate) selected_status: [AtomicU64; 8], 
+    pub(crate) methods: [AtomicU64; 5],
+    pub(crate) selected_status: [AtomicU64; 8],
     pub(crate) failures: [AtomicU64; 9],
-    pub(crate) compression: [AtomicU64; 4], 
+    pub(crate) compression: [AtomicU64; 4],
 }
 
 pub(crate) struct HeadersInFlight<'a>(&'a AtomicU64);

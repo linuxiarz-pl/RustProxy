@@ -1,7 +1,5 @@
 use super::{
-    config::CompiledService,
-    filesystem::path_components,
-    request::RequestContext,
+    config::CompiledService, filesystem::path_components, request::RequestContext,
     routing::open_components,
 };
 use anyhow::{bail, ensure, Context, Result};
@@ -119,9 +117,19 @@ struct RewriteCondition {
 
 #[derive(Debug, Clone)]
 enum ConditionMatcher {
-    Regex { regex: Regex, negate: bool },
-    Exact { value: String, negate: bool, insensitive: bool },
-    File { kind: FileTest, negate: bool },
+    Regex {
+        regex: Regex,
+        negate: bool,
+    },
+    Exact {
+        value: String,
+        negate: bool,
+        insensitive: bool,
+    },
+    File {
+        kind: FileTest,
+        negate: bool,
+    },
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -198,7 +206,13 @@ fn tokens(value: &str) -> Result<Vec<String>> {
 fn flags(value: Option<&str>) -> Vec<String> {
     value
         .and_then(|value| value.strip_prefix('[').and_then(|v| v.strip_suffix(']')))
-        .map(|value| value.split(',').map(|v| v.trim().to_owned()).filter(|v| !v.is_empty()).collect())
+        .map(|value| {
+            value
+                .split(',')
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -227,16 +241,26 @@ fn supported_response_header(name: &HeaderName) -> bool {
 
 fn parse_duration(value: &str) -> Result<Duration> {
     let value = value.trim().trim_matches('"').trim();
-    if let Some(seconds) = value.strip_prefix('A').or_else(|| value.strip_prefix('a'))
+    if let Some(seconds) = value
+        .strip_prefix('A')
+        .or_else(|| value.strip_prefix('a'))
         .filter(|seconds| !seconds.is_empty() && seconds.bytes().all(|byte| byte.is_ascii_digit()))
     {
         let seconds: u64 = seconds.parse().context("invalid Expires duration")?;
         return Ok(Duration::from_secs(seconds));
     }
     let parts = value.split_whitespace().collect::<Vec<_>>();
-    ensure!(parts.len() >= 4, "Expires value must look like 'access plus 1 day' or A3600");
-    ensure!(parts[0].eq_ignore_ascii_case("access") && parts[1].eq_ignore_ascii_case("plus"), "only access-based Expires values are supported");
-    let count: u64 = parts[2].parse().context("invalid Expires duration number")?;
+    ensure!(
+        parts.len() >= 4,
+        "Expires value must look like 'access plus 1 day' or A3600"
+    );
+    ensure!(
+        parts[0].eq_ignore_ascii_case("access") && parts[1].eq_ignore_ascii_case("plus"),
+        "only access-based Expires values are supported"
+    );
+    let count: u64 = parts[2]
+        .parse()
+        .context("invalid Expires duration number")?;
     let unit = parts[3].to_ascii_lowercase();
     let seconds = match unit.trim_end_matches('s') {
         "second" => count,
@@ -252,32 +276,73 @@ fn parse_duration(value: &str) -> Result<Duration> {
 }
 
 fn parse_condition(parts: &[String]) -> Result<RewriteCondition> {
-    ensure!(parts.len() >= 3, "RewriteCond needs a test string and pattern");
+    ensure!(
+        parts.len() >= 3,
+        "RewriteCond needs a test string and pattern"
+    );
     let condition_flags = flags(parts.get(3).map(String::as_str));
-    let insensitive = condition_flags.iter().any(|flag| flag.eq_ignore_ascii_case("NC"));
-    let or_next = condition_flags.iter().any(|flag| flag.eq_ignore_ascii_case("OR"));
+    let insensitive = condition_flags
+        .iter()
+        .any(|flag| flag.eq_ignore_ascii_case("NC"));
+    let or_next = condition_flags
+        .iter()
+        .any(|flag| flag.eq_ignore_ascii_case("OR"));
     for flag in &condition_flags {
-        ensure!(flag.eq_ignore_ascii_case("NC") || flag.eq_ignore_ascii_case("OR"), "unsupported RewriteCond flag [{flag}]");
+        ensure!(
+            flag.eq_ignore_ascii_case("NC") || flag.eq_ignore_ascii_case("OR"),
+            "unsupported RewriteCond flag [{flag}]"
+        );
     }
     let raw = parts[2].as_str();
     let matcher = if let Some(value) = raw.strip_prefix("!=") {
-        ConditionMatcher::Exact { value: value.to_owned(), negate: true, insensitive }
+        ConditionMatcher::Exact {
+            value: value.to_owned(),
+            negate: true,
+            insensitive,
+        }
     } else if let Some(value) = raw.strip_prefix('=') {
-        ConditionMatcher::Exact { value: value.to_owned(), negate: false, insensitive }
+        ConditionMatcher::Exact {
+            value: value.to_owned(),
+            negate: false,
+            insensitive,
+        }
     } else {
         let (negate, raw) = raw.strip_prefix('!').map_or((false, raw), |v| (true, v));
         match raw {
-            "-f" => ConditionMatcher::File { kind: FileTest::File, negate },
-            "-d" => ConditionMatcher::File { kind: FileTest::Directory, negate },
-            "-s" => ConditionMatcher::File { kind: FileTest::NonEmptyFile, negate },
-            _ => ConditionMatcher::Regex { regex: ci_regex(raw, insensitive)?, negate },
+            "-f" => ConditionMatcher::File {
+                kind: FileTest::File,
+                negate,
+            },
+            "-d" => ConditionMatcher::File {
+                kind: FileTest::Directory,
+                negate,
+            },
+            "-s" => ConditionMatcher::File {
+                kind: FileTest::NonEmptyFile,
+                negate,
+            },
+            _ => ConditionMatcher::Regex {
+                regex: ci_regex(raw, insensitive)?,
+                negate,
+            },
         }
     };
-    Ok(RewriteCondition { input: parts[1].clone(), matcher, or_next })
+    Ok(RewriteCondition {
+        input: parts[1].clone(),
+        matcher,
+        or_next,
+    })
 }
 
-fn parse_rewrite_rule(parts: &[String], conditions: Vec<RewriteCondition>, state: &mut ParseState) -> Result<RewriteRule> {
-    ensure!(parts.len() >= 3, "RewriteRule needs a pattern and substitution");
+fn parse_rewrite_rule(
+    parts: &[String],
+    conditions: Vec<RewriteCondition>,
+    state: &mut ParseState,
+) -> Result<RewriteRule> {
+    ensure!(
+        parts.len() >= 3,
+        "RewriteRule needs a pattern and substitution"
+    );
     let rule_flags = flags(parts.get(3).map(String::as_str));
     let mut redirect = None;
     let mut forbidden = false;
@@ -319,15 +384,30 @@ fn parse_rewrite_rule(parts: &[String], conditions: Vec<RewriteCondition>, state
 
 fn normalize_extension(value: &str) -> Result<String> {
     let value = value.trim().trim_start_matches('.').to_ascii_lowercase();
-    ensure!(!value.is_empty() && value.len() <= 32 && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')), "invalid extension in .htaccess");
+    ensure!(
+        !value.is_empty()
+            && value.len() <= 32
+            && value
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')),
+        "invalid extension in .htaccess"
+    );
     Ok(value)
 }
 
-fn unsupported(state: &mut ParseState, config: &Config, file: &Path, line: usize, message: String) -> Result<()> {
+fn unsupported(
+    state: &mut ParseState,
+    config: &Config,
+    file: &Path,
+    line: usize,
+    message: String,
+) -> Result<()> {
     if config.strict {
         bail!("{}:{line}: {message}", file.display());
     }
-    state.unsupported.push(format!("{}:{line}: {message}", file.display()));
+    state
+        .unsupported
+        .push(format!("{}:{line}: {message}", file.display()));
     Ok(())
 }
 
@@ -344,17 +424,33 @@ fn read_htaccess_nofollow(path: &Path) -> Result<String> {
     #[cfg(not(unix))]
     let mut file = {
         let metadata = fs::symlink_metadata(path)?;
-        ensure!(!metadata.file_type().is_symlink(), "{} must not be a symlink", path.display());
+        ensure!(
+            !metadata.file_type().is_symlink(),
+            "{} must not be a symlink",
+            path.display()
+        );
         fs::File::open(path)?
     };
     let metadata = file.metadata()?;
-    ensure!(metadata.is_file(), "{} is not a regular file", path.display());
-    ensure!(metadata.len() <= MAX_HTACCESS_FILE_BYTES, "{} exceeds the 128 KiB .htaccess limit", path.display());
+    ensure!(
+        metadata.is_file(),
+        "{} is not a regular file",
+        path.display()
+    );
+    ensure!(
+        metadata.len() <= MAX_HTACCESS_FILE_BYTES,
+        "{} exceeds the 128 KiB .htaccess limit",
+        path.display()
+    );
     let mut content = String::new();
     (&mut file)
         .take(MAX_HTACCESS_FILE_BYTES + 1)
         .read_to_string(&mut content)
         .with_context(|| format!("{} is not valid UTF-8", path.display()))?;
-    ensure!(content.len() as u64 <= MAX_HTACCESS_FILE_BYTES, "{} exceeds the 128 KiB .htaccess limit", path.display());
+    ensure!(
+        content.len() as u64 <= MAX_HTACCESS_FILE_BYTES,
+        "{} exceeds the 128 KiB .htaccess limit",
+        path.display()
+    );
     Ok(content)
 }

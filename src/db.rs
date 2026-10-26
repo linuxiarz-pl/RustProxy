@@ -1,10 +1,10 @@
 use crate::config::{Config, Envelope};
+mod api_tokens;
 mod certificate_api;
 mod dashboard_presets;
 mod history;
-mod api_tokens;
-pub use api_tokens::{ApiTokenGrant, ApiTokenMetadata, API_TOKEN_CAPACITY};
 use anyhow::{ensure, Context, Result};
+pub use api_tokens::{ApiTokenGrant, ApiTokenMetadata, API_TOKEN_CAPACITY};
 pub use history::{ConfigurationHistoryDetail, ConfigurationRevision};
 use serde::Serialize;
 use sqlx::{

@@ -24,7 +24,10 @@ impl Default for ErrorFallback {
 impl ErrorFallback {
     pub fn validate(&mut self) -> Result<()> {
         self.target = self.target.trim().to_owned();
-        ensure!(crate::config::valid_id(&self.target), "invalid error fallback target");
+        ensure!(
+            crate::config::valid_id(&self.target),
+            "invalid error fallback target"
+        );
         ensure!(
             !self.statuses.is_empty() && self.statuses.len() <= ERROR_FALLBACK_STATUSES.len(),
             "error fallback requires 1..={} status codes",
@@ -45,4 +48,3 @@ impl ErrorFallback {
         self.statuses.contains(&status.as_u16())
     }
 }
-

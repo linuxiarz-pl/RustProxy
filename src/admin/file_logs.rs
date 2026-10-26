@@ -95,32 +95,37 @@ fn configured_file_log_sources(config: &crate::config::Config) -> Vec<FileLogSou
             .ok()
             .is_some_and(|meta| meta.file_type().is_dir() && !meta.file_type().is_symlink());
         if directory_safe {
-            let entries = newest_log_files(std::fs::read_dir(&directory)
-                .ok()
-                .into_iter()
-                .flat_map(|iter| iter.filter_map(|entry| entry.ok()))
-                .filter_map(|entry| {
-                    let path = entry.path();
-                    let name = entry.file_name().to_string_lossy().into_owned();
-                    let plain = name.ends_with(".jsonl");
-                    let rotated = name.contains(".jsonl.") && name.ends_with(".gz");
-                    if (!plain && !rotated) || name.len() > 180 {
-                        return None;
-                    }
-                    let file_type = entry.file_type().ok()?;
-                    if !file_type.is_file() || file_type.is_symlink() {
-                        return None;
-                    }
-                    let meta = entry.metadata().ok()?;
-                    Some((name, path, file_modified_ms(&meta)))
-                }), 256);
+            let entries = newest_log_files(
+                std::fs::read_dir(&directory)
+                    .ok()
+                    .into_iter()
+                    .flat_map(|iter| iter.filter_map(|entry| entry.ok()))
+                    .filter_map(|entry| {
+                        let path = entry.path();
+                        let name = entry.file_name().to_string_lossy().into_owned();
+                        let plain = name.ends_with(".jsonl");
+                        let rotated = name.contains(".jsonl.") && name.ends_with(".gz");
+                        if (!plain && !rotated) || name.len() > 180 {
+                            return None;
+                        }
+                        let file_type = entry.file_type().ok()?;
+                        if !file_type.is_file() || file_type.is_symlink() {
+                            return None;
+                        }
+                        let meta = entry.metadata().ok()?;
+                        Some((name, path, file_modified_ms(&meta)))
+                    }),
+                256,
+            );
             for (name, path, _) in entries {
                 let id = if name.ends_with(".jsonl") {
                     format!("vhost:{}", name.trim_end_matches(".jsonl"))
                 } else {
                     format!("vhost-gz:{name}")
                 };
-                let vhost_name = name.split_once(".jsonl").map_or(name.as_str(), |(prefix, _)| prefix);
+                let vhost_name = name
+                    .split_once(".jsonl")
+                    .map_or(name.as_str(), |(prefix, _)| prefix);
                 let group_id = format!("vhost:{vhost_name}");
                 sources.push(source_from_path(
                     id,
@@ -144,7 +149,14 @@ fn configured_file_log_sources(config: &crate::config::Config) -> Vec<FileLogSou
             config.logging.file.enabled,
             "JSONL",
         ));
-        sources.extend(rotated_gzip_sources(&access_path, "access", "Access log", "access", config.logging.file.enabled, "JSONL"));
+        sources.extend(rotated_gzip_sources(
+            &access_path,
+            "access",
+            "Access log",
+            "access",
+            config.logging.file.enabled,
+            "JSONL",
+        ));
     }
     let error_format = match config.error_log.format {
         crate::logging::ErrorLogFormat::Json => "JSONL",
@@ -160,7 +172,14 @@ fn configured_file_log_sources(config: &crate::config::Config) -> Vec<FileLogSou
         config.error_log.enabled,
         error_format,
     ));
-    sources.extend(rotated_gzip_sources(&error_path, "error", "Error log", "error", config.error_log.enabled, error_format));
+    sources.extend(rotated_gzip_sources(
+        &error_path,
+        "error",
+        "Error log",
+        "error",
+        config.error_log.enabled,
+        error_format,
+    ));
     sources
 }
 fn file_log_sources_json(sources: &[FileLogSource]) -> Value {

@@ -44,9 +44,7 @@ fn directives(headers: &HeaderMap) -> Option<HashMap<String, Option<String>>> {
     }
     Some(result)
 }
-/// Keep all client cache restrictions except the hard-reload directives that
-/// Varnish normally disregards for a fresh shared object. Never mutate the
-/// actual request (it is still forwarded to the origin and used for Vary).
+
 fn compatible_freshness_headers<'a>(
     headers: &'a HeaderMap,
     compatible: bool,
@@ -54,29 +52,31 @@ fn compatible_freshness_headers<'a>(
     if !compatible || (!headers.contains_key("cache-control") && !headers.contains_key("pragma")) {
         return std::borrow::Cow::Borrowed(headers);
     }
-    // An invalid cache-control header cannot be made valid by filtering it.
-    // Also avoid cloning the full map for ordinary requests with no reload
-    // directives, including min-fresh, max-stale and only-if-cached.
+
     let Some(control) = directives(headers) else {
         return std::borrow::Cow::Borrowed(headers);
     };
     let remove_reload = control.contains_key("no-cache")
-        || control.get("max-age").and_then(|value| value.as_deref())
-            .and_then(|value| value.parse::<u64>().ok()) == Some(0);
+        || control
+            .get("max-age")
+            .and_then(|value| value.as_deref())
+            .and_then(|value| value.parse::<u64>().ok())
+            == Some(0);
     if !remove_reload && !pragma_no_cache(headers) {
         return std::borrow::Cow::Borrowed(headers);
     }
     let mut freshness = headers.clone();
+
     let mut changed = false;
+
     if pragma_no_cache(headers) {
-        // Pragma only affects freshness through its `no-cache` token in this
-        // implementation. Preserve other tokens, if any.
         freshness.remove("pragma");
         for header in headers.get_all("pragma") {
             let Ok(text) = header.to_str() else {
                 return std::borrow::Cow::Borrowed(headers);
             };
-            let retained = text.split(',')
+            let retained = text
+                .split(',')
                 .map(str::trim)
                 .filter(|token| !token.eq_ignore_ascii_case("no-cache"))
                 .collect::<Vec<_>>();
@@ -95,15 +95,21 @@ fn compatible_freshness_headers<'a>(
             let Ok(text) = header.to_str() else {
                 return std::borrow::Cow::Borrowed(headers);
             };
-            let retained = text.split(',').map(str::trim).filter(|token| {
-                let (name, value) = token.split_once('=').unwrap_or((token, ""));
-                let name = name.trim();
-                let skip = name.eq_ignore_ascii_case("no-cache")
-                    || (name.eq_ignore_ascii_case("max-age")
-                        && value.trim().trim_matches('"').parse::<u64>() == Ok(0));
-                if skip { changed = true; }
-                !skip
-            }).collect::<Vec<_>>();
+            let retained = text
+                .split(',')
+                .map(str::trim)
+                .filter(|token| {
+                    let (name, value) = token.split_once('=').unwrap_or((token, ""));
+                    let name = name.trim();
+                    let skip = name.eq_ignore_ascii_case("no-cache")
+                        || (name.eq_ignore_ascii_case("max-age")
+                            && value.trim().trim_matches('"').parse::<u64>() == Ok(0));
+                    if skip {
+                        changed = true;
+                    }
+                    !skip
+                })
+                .collect::<Vec<_>>();
             if !retained.is_empty() {
                 let Ok(value) = HeaderValue::from_str(&retained.join(", ")) else {
                     return std::borrow::Cow::Borrowed(headers);
@@ -118,8 +124,11 @@ fn compatible_freshness_headers<'a>(
             }
         }
     }
-    if changed { std::borrow::Cow::Owned(freshness) }
-    else { std::borrow::Cow::Borrowed(headers) }
+    if changed {
+        std::borrow::Cow::Owned(freshness)
+    } else {
+        std::borrow::Cow::Borrowed(headers)
+    }
 }
 
 pub fn request_freshness_headers<'a>(
@@ -243,8 +252,7 @@ pub fn request_policy(
             return RequestPolicy::Bypass(reason);
         }
     }
-    // Compatibility only relaxes browser hard-reload freshness requests.
-    // Retain no-store, only-if-cached, min-fresh and max-stale semantics.
+
     let Some(control) = directives(headers) else {
         return RequestPolicy::Bypass("request_cache_control_invalid");
     };

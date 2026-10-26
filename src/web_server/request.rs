@@ -10,7 +10,6 @@ pub struct RequestContext {
     pub version: Version,
 }
 
-
 pub(super) fn server_protocol(version: http::Version) -> &'static str {
     match version {
         http::Version::HTTP_09 => "HTTP/0.9",

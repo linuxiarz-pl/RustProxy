@@ -29,7 +29,10 @@ fn canonical_host_redirect(
     } else {
         ("http", local_port)
     };
-    let path = uri.path_and_query().map(|value| value.as_str()).unwrap_or("/");
+    let path = uri
+        .path_and_query()
+        .map(|value| value.as_str())
+        .unwrap_or("/");
     let default_port = (scheme == "https" && port == 443) || (scheme == "http" && port == 80);
     let location = if default_port {
         format!("{scheme}://{to}{path}")
@@ -37,8 +40,13 @@ fn canonical_host_redirect(
         format!("{scheme}://{to}:{port}{path}")
     };
     let mut response = StatusCode::PERMANENT_REDIRECT.into_response();
-    response.headers_mut().insert(http::header::LOCATION, HeaderValue::from_str(&location).ok()?);
-    response.headers_mut().insert("cache-control", HeaderValue::from_static("no-store"));
+    response.headers_mut().insert(
+        http::header::LOCATION,
+        HeaderValue::from_str(&location).ok()?,
+    );
+    response
+        .headers_mut()
+        .insert("cache-control", HeaderValue::from_static("no-store"));
     Some(response)
 }
 
@@ -60,4 +68,3 @@ fn force_ssl_redirect(
         .insert("cache-control", HeaderValue::from_static("no-store"));
     Some(response)
 }
-

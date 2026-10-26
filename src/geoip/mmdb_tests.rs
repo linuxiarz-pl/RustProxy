@@ -59,7 +59,10 @@ mod tests {
         std::fs::write(&path, fixture("PL")).unwrap();
         let database = Database::load(&path, 1024 * 1024).unwrap();
         assert_eq!(database.database_type(), "GeoLite2-Country");
-        assert_eq!(database.country("192.0.2.1".parse().unwrap()).as_deref(), Some("PL"));
+        assert_eq!(
+            database.country("192.0.2.1".parse().unwrap()).as_deref(),
+            Some("PL")
+        );
         assert!(database.country("2001:db8::1".parse().unwrap()).is_none());
     }
 
@@ -69,7 +72,10 @@ mod tests {
         let path = directory.path().join("country.mmdb");
         std::fs::write(&path, sapics_fixture("DE")).unwrap();
         let database = Database::load(&path, 1024 * 1024).unwrap();
-        assert_eq!(database.country("198.51.100.8".parse().unwrap()).as_deref(), Some("DE"));
+        assert_eq!(
+            database.country("198.51.100.8".parse().unwrap()).as_deref(),
+            Some("DE")
+        );
     }
 
     #[test]
@@ -78,7 +84,10 @@ mod tests {
         let path = directory.path().join("country.mmdb");
         std::fs::write(&path, fixture_with_record(string("FR"))).unwrap();
         let database = Database::load(&path, 1024 * 1024).unwrap();
-        assert_eq!(database.country("192.0.2.44".parse().unwrap()).as_deref(), Some("FR"));
+        assert_eq!(
+            database.country("192.0.2.44".parse().unwrap()).as_deref(),
+            Some("FR")
+        );
     }
 
     #[test]

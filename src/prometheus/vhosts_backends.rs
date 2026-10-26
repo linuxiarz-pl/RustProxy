@@ -119,7 +119,11 @@ fn render_backends(
                         ),
                         ("read_timeouts_total", "read_timeouts_total", "counter"),
                         ("send_timeouts_total", "send_timeouts_total", "counter"),
-                        ("upstream_client_generation", "upstream_client_generation", "gauge"),
+                        (
+                            "upstream_client_generation",
+                            "upstream_client_generation",
+                            "gauge",
+                        ),
                         (
                             "upstream_client_generation_requests",
                             "upstream_client_generation_requests",
@@ -414,7 +418,11 @@ fn render_docker(
                             ),
                             ("read_timeouts_total", "read_timeouts_total", "counter"),
                             ("send_timeouts_total", "send_timeouts_total", "counter"),
-                            ("upstream_client_generation", "upstream_client_generation", "gauge"),
+                            (
+                                "upstream_client_generation",
+                                "upstream_client_generation",
+                                "gauge",
+                            ),
                             (
                                 "upstream_client_generation_requests",
                                 "upstream_client_generation_requests",

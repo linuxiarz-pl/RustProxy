@@ -201,12 +201,12 @@ fn h2_headers_frame<B>(request: &Request<B>) -> std::result::Result<Bytes, &'sta
         ((length >> 16) & 0xff) as u8,
         ((length >> 8) & 0xff) as u8,
         (length & 0xff) as u8,
-        0x1, 
-        0x5, 
+        0x1,
+        0x5,
         0,
         0,
         0,
-        1, 
+        1,
     ]);
     frame.extend_from_slice(&block);
     Ok(Bytes::from(frame))

@@ -70,9 +70,13 @@ impl Cache {
                     continue;
                 };
                 let body_path = shard.join(&file.body_file);
-                let expected_scope_revision = self.scope_revisions
-                    .lock().unwrap_or_else(|e| e.into_inner())
-                    .get(&file.scope).copied().unwrap_or(0);
+                let expected_scope_revision = self
+                    .scope_revisions
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .get(&file.scope)
+                    .copied()
+                    .unwrap_or(0);
                 if file.format != COLD_FORMAT_VERSION
                     || file.revision != revision
                     || file.scope_revision != expected_scope_revision
@@ -142,57 +146,60 @@ impl Cache {
                     let _ = std::fs::remove_file(&body_path);
                     continue;
                 }
-                loaded.push((key, ColdEntry {
-                    base_key,
-                    vary,
-                    revision,
-                    scope: file.scope,
-                    scheme: file.scheme,
-                    authority: if file.authority.is_empty() {
-                        file.domain.clone()
-                    } else {
-                        file.authority
+                loaded.push((
+                    key,
+                    ColdEntry {
+                        base_key,
+                        vary,
+                        revision,
+                        scope: file.scope,
+                        scheme: file.scheme,
+                        authority: if file.authority.is_empty() {
+                            file.domain.clone()
+                        } else {
+                            file.authority
+                        },
+                        domain: file.domain,
+                        path: file.path.clone(),
+                        target: if file.target.is_empty() {
+                            file.path
+                        } else {
+                            file.target
+                        },
+                        tags: file.tags,
+                        created_at: if file.created_at_ms == 0 {
+                            stored_at
+                        } else {
+                            system_time_ms(file.created_at_ms)
+                        },
+                        body_path,
+                        meta_path: path,
+                        body_bytes: file.body_bytes,
+                        body_sha256,
+                        disk_bytes: body_meta.len().saturating_add(bytes.len() as u64),
+                        stored_at,
+                        last_access: if file.last_access_ms == 0 {
+                            stored_at
+                        } else {
+                            system_time_ms(file.last_access_ms)
+                        },
+                        age_at_store_seconds: file.age_at_store_seconds,
+                        resident_age_at_store_seconds: file.resident_age_at_store_seconds,
+                        ttl: file.ttl,
+                        stale_while_revalidate: file.stale_while_revalidate,
+                        stale_if_error: file.stale_if_error,
+                        must_revalidate: file.must_revalidate,
+                        proxy_revalidate: file.proxy_revalidate,
+                        has_validator: origin_etag.is_some() || origin_last_modified.is_some(),
+                        hits: file.hits,
+                        transformed: file.transformed,
+                        sequence: 0,
+                        generation: 0,
+                        skip_compression: file.skip_compression,
+                        requires_revalidation: file.requires_revalidation,
+                        pinned_reads: 0,
                     },
-                    domain: file.domain,
-                    path: file.path.clone(),
-                    target: if file.target.is_empty() {
-                        file.path
-                    } else {
-                        file.target
-                    },
-                    tags: file.tags,
-                    created_at: if file.created_at_ms == 0 {
-                        stored_at
-                    } else {
-                        system_time_ms(file.created_at_ms)
-                    },
-                    body_path,
-                    meta_path: path,
-                    body_bytes: file.body_bytes,
-                    body_sha256,
-                    disk_bytes: body_meta.len().saturating_add(bytes.len() as u64),
-                    stored_at,
-                    last_access: if file.last_access_ms == 0 {
-                        stored_at
-                    } else {
-                        system_time_ms(file.last_access_ms)
-                    },
-                    age_at_store_seconds: file.age_at_store_seconds,
-                    resident_age_at_store_seconds: file.resident_age_at_store_seconds,
-                    ttl: file.ttl,
-                    stale_while_revalidate: file.stale_while_revalidate,
-                    stale_if_error: file.stale_if_error,
-                    must_revalidate: file.must_revalidate,
-                    proxy_revalidate: file.proxy_revalidate,
-                    has_validator: origin_etag.is_some() || origin_last_modified.is_some(),
-                    hits: file.hits,
-                    transformed: file.transformed,
-                    sequence: 0,
-                    generation: 0,
-                    skip_compression: file.skip_compression,
-                    requires_revalidation: file.requires_revalidation,
-                    pinned_reads: 0,
-                }));
+                ));
             }
         }
         loaded.sort_by_key(|(_, entry)| entry.last_access);

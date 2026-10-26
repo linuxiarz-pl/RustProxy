@@ -76,19 +76,36 @@ mod tests {
         std::fs::write(&ipv4, "192.0.2.0,192.0.2.255,PL\n").unwrap();
         std::fs::write(&ipv6, "2001:db8::,2001:db8::ffff,PL\n").unwrap();
         let slot = arc_swap::ArcSwap::from_pointee(
-            crate::geoip::Database::load_format(directory.path(), crate::geoip::DatabaseFormat::CsvPair).unwrap(),
+            crate::geoip::Database::load_format(
+                directory.path(),
+                crate::geoip::DatabaseFormat::CsvPair,
+            )
+            .unwrap(),
         );
         let previous = slot.load_full();
-        assert_eq!(slot.load().country("192.0.2.7".parse().unwrap()).as_deref(), Some("PL"));
+        assert_eq!(
+            slot.load().country("192.0.2.7".parse().unwrap()).as_deref(),
+            Some("PL")
+        );
 
         std::fs::write(&ipv4, "192.0.2.0,192.0.2.255,DE\n").unwrap();
         std::fs::write(&ipv6, "2001:db8::,2001:db8::ffff,DE\n").unwrap();
         publish_database(
             &slot,
-            crate::geoip::Database::load_format(directory.path(), crate::geoip::DatabaseFormat::CsvPair).unwrap(),
+            crate::geoip::Database::load_format(
+                directory.path(),
+                crate::geoip::DatabaseFormat::CsvPair,
+            )
+            .unwrap(),
         );
 
-        assert_eq!(slot.load().country("192.0.2.7".parse().unwrap()).as_deref(), Some("DE"));
-        assert_eq!(previous.country("192.0.2.7".parse().unwrap()).as_deref(), Some("PL"));
+        assert_eq!(
+            slot.load().country("192.0.2.7".parse().unwrap()).as_deref(),
+            Some("DE")
+        );
+        assert_eq!(
+            previous.country("192.0.2.7".parse().unwrap()).as_deref(),
+            Some("PL")
+        );
     }
 }

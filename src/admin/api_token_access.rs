@@ -21,13 +21,16 @@ fn general_api_token_allowed(method: &Method, path: &str, permission: &str) -> b
                 | "/api/metrics/json"
                 | "/api/metrics/summary"
                 | "/api/cache/bans"
-        ) || (method == Method::GET
-            && path.strip_prefix("/api/config/")
+        )
+        || (method == Method::GET
+            && path
+                .strip_prefix("/api/config/")
                 .is_some_and(|section| ConfigSection::from_name(section).is_some()));
     let write = permission == "rw"
         && ((method == Method::PUT
             && (path == "/api/config"
-                || path.strip_prefix("/api/config/")
+                || path
+                    .strip_prefix("/api/config/")
                     .is_some_and(|section| ConfigSection::from_name(section).is_some())))
             || (method == Method::POST
                 && matches!(

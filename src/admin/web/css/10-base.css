@@ -1505,8 +1505,22 @@ html[data-table-density=ultra] :is(table th, table td) {
   gap: 6px;
   max-width: 260px;
 }
+
 /* Permission guidance belongs to its generated command block, not the path inputs. */
-#certificate-external-acl-example.path-permissions { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 15px; }
-.path-permissions-commands { margin-bottom: 0; }
-.path-permissions-commands + .path-permissions-description { margin: 7px 0 0; }
-.path-permissions-actions { margin-top: 10px; }
+#certificate-external-acl-example.path-permissions {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+
+.path-permissions-commands {
+  margin-bottom: 0;
+}
+
+.path-permissions-commands+.path-permissions-description {
+  margin: 7px 0 0;
+}
+
+.path-permissions-actions {
+  margin-top: 10px;
+}
