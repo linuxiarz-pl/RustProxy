@@ -398,7 +398,7 @@ async fn api(
 async fn read_config_file(file: PathBuf) -> Result<Config> {
     ensure!(
         tokio::fs::metadata(&file).await?.len() <= config::MAX_CONFIG_BYTES as u64,
-        "config file exceeds 256 KiB"
+        "config file exceeds size limit"
     );
     let data = tokio::task::spawn_blocking(move || {
         let file = std::fs::File::open(file)?;
@@ -407,7 +407,7 @@ async fn read_config_file(file: PathBuf) -> Result<Config> {
             .read_to_end(&mut bytes)?;
         anyhow::ensure!(
             bytes.len() <= config::MAX_CONFIG_BYTES,
-            "config file exceeds 256 KiB"
+            "config file exceeds size limit"
         );
         Ok::<_, anyhow::Error>(bytes)
     })

@@ -29,7 +29,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-MAX_CONFIG_BYTES = 262_144
+MAX_CONFIG_BYTES = 2_097_152
 
 
 class MigrationError(RuntimeError):

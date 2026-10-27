@@ -13,7 +13,7 @@ use std::{
 };
 use url::{Host, Url};
 
-pub const MAX_CONFIG_BYTES: usize = 262_144;
+pub const MAX_CONFIG_BYTES: usize = 2_097_152;
 pub const MAX_BACKENDS: usize = 128;
 pub const MAX_ROUTES: usize = 256;
 
