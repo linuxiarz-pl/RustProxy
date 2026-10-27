@@ -63,6 +63,51 @@ pub struct Compiled {
 }
 #[derive(Clone)]
 pub struct AuthenticationFailure;
+
+#[derive(Debug)]
+enum CheckError {
+    Connection(anyhow::Error),
+    InvalidResponse(anyhow::Error),
+}
+
+#[derive(Debug, Clone, Copy)]
+enum GatewayFailure {
+    Connection,
+    Timeout,
+    Verification,
+}
+
+fn gateway_failure(kind: GatewayFailure) -> Response {
+    let (status, html) = match kind {
+        GatewayFailure::Connection => (
+            StatusCode::BAD_GATEWAY,
+            include_str!("../admin/web/error_tinyauth_connection.html"),
+        ),
+        GatewayFailure::Timeout => (
+            StatusCode::GATEWAY_TIMEOUT,
+            include_str!("../admin/web/error_tinyauth_timeout.html"),
+        ),
+        GatewayFailure::Verification => (
+            StatusCode::BAD_GATEWAY,
+            include_str!("../admin/web/error_tinyauth_verification.html"),
+        ),
+    };
+    let mut response = (status, html).into_response();
+    response.headers_mut().insert(
+        "content-type",
+        HeaderValue::from_static("text/html; charset=utf-8"),
+    );
+    response.headers_mut().insert(
+        "cache-control",
+        HeaderValue::from_static("private, no-store"),
+    );
+    response.headers_mut().insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
+    response.extensions_mut().insert(AuthenticationFailure);
+    response
+}
 #[derive(Debug, Default)]
 pub struct Identity {
     headers: HeaderMap,
@@ -220,6 +265,31 @@ fn failure(status: StatusCode) -> Response {
     response.extensions_mut().insert(AuthenticationFailure);
     response
 }
+
+fn apply_nginx_auth_context(
+    headers: &mut HeaderMap,
+    method: &Method,
+    context: &forwarding::Context,
+) -> Result<()> {
+    context.apply(headers);
+
+    let non_nginx_headers: Vec<_> = headers
+        .keys()
+        .filter(|name| {
+            name.as_str() == "forwarded"
+                || (name.as_str().starts_with("x-forwarded-") && name.as_str() != "x-forwarded-for")
+        })
+        .cloned()
+        .collect();
+    for name in non_nginx_headers {
+        headers.remove(name);
+    }
+
+    headers.insert("x-original-url", context.original_url.parse()?);
+    headers.insert("x-original-method", method.as_str().parse()?);
+    Ok(())
+}
+
 impl Compiled {
     pub fn strip_identity(&self, headers: &mut HeaderMap) {
         let names: Vec<_> = headers
@@ -290,11 +360,18 @@ impl Compiled {
         };
         let (status, headers) = match result {
             Ok(Ok(value)) => value,
-            Ok(Err(error)) => {
-                tracing::debug!(%error,"Tinyauth verification failed");
-                return Err(failure(StatusCode::BAD_GATEWAY));
+            Ok(Err(CheckError::Connection(error))) => {
+                tracing::warn!(%error, "Tinyauth backend connection failed");
+                return Err(gateway_failure(GatewayFailure::Connection));
             }
-            Err(_) => return Err(failure(StatusCode::GATEWAY_TIMEOUT)),
+            Ok(Err(CheckError::InvalidResponse(error))) => {
+                tracing::warn!(%error, "Tinyauth returned an invalid verification response");
+                return Err(gateway_failure(GatewayFailure::Verification));
+            }
+            Err(_) => {
+                tracing::warn!("Tinyauth verification timed out");
+                return Err(gateway_failure(GatewayFailure::Timeout));
+            }
         };
         if status.is_success() {
             let mut identity = Identity::default();
@@ -303,7 +380,8 @@ impl Compiled {
                 for value in headers.get_all(name) {
                     size += value.as_bytes().len();
                     if size > 8192 {
-                        return Err(failure(StatusCode::BAD_GATEWAY));
+                        tracing::warn!("Tinyauth identity headers exceed the configured limit");
+                        return Err(gateway_failure(GatewayFailure::Verification));
                     }
                     identity.headers.append(name.clone(), value.clone());
                 }
@@ -323,24 +401,26 @@ impl Compiled {
                 return Err(response);
             }
         }
-        Err(failure(if status == StatusCode::FORBIDDEN {
-            StatusCode::FORBIDDEN
-        } else if status == StatusCode::UNAUTHORIZED {
-            StatusCode::UNAUTHORIZED
-        } else {
-            StatusCode::BAD_GATEWAY
-        }))
+        if status == StatusCode::FORBIDDEN || status == StatusCode::UNAUTHORIZED {
+            return Err(failure(status));
+        }
+        tracing::warn!(
+            status = status.as_u16(),
+            "Tinyauth returned an unexpected HTTP status"
+        );
+        Err(gateway_failure(GatewayFailure::Verification))
     }
     async fn check(
         &self,
         incoming: &HeaderMap,
         method: &Method,
         context: &forwarding::Context,
-    ) -> Result<(StatusCode, HeaderMap)> {
+    ) -> std::result::Result<(StatusCode, HeaderMap), CheckError> {
         let mut request = Request::builder()
             .method(Method::GET)
             .uri(self.uri.clone())
-            .body(Body::empty())?;
+            .body(Body::empty())
+            .map_err(|error| CheckError::InvalidResponse(error.into()))?;
         for name in &self.request_headers {
             for value in incoming.get_all(name) {
                 request.headers_mut().append(name.clone(), value.clone());
@@ -349,27 +429,25 @@ impl Compiled {
         crate::proxy::headers::strip_hop_by_hop(request.headers_mut());
         crate::proxy::headers::strip_admin_cookie(request.headers_mut());
         self.strip_identity(request.headers_mut());
-        context.apply(request.headers_mut());
+        apply_nginx_auth_context(request.headers_mut(), method, context)
+            .map_err(CheckError::InvalidResponse)?;
         request
             .headers_mut()
             .insert("host", self.backend.host_header.clone());
-        request
-            .headers_mut()
-            .insert("x-original-url", context.original_url.parse()?);
-        request
-            .headers_mut()
-            .insert("x-original-method", method.as_str().parse()?);
         let response = self
             .backend
             .client
             .request(request)
             .await
-            .context("Tinyauth request failed")?;
+            .context("Tinyauth request failed")
+            .map_err(CheckError::Connection)?;
         let (parts, body) = response.into_parts();
         Limited::new(body, 16 * 1024)
             .collect()
             .await
-            .map_err(|e| anyhow::anyhow!("Tinyauth response body: {e}"))?;
+            .map_err(|error| {
+                CheckError::InvalidResponse(anyhow::anyhow!("Tinyauth response body: {error}"))
+            })?;
         Ok((parts.status, parts.headers))
     }
 }

@@ -6868,9 +6868,9 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "RustProxy 0.34.13 - Operations",
+  "title": "RustProxy 0.34.14 - Operations",
   "uid": "rustproxy-0170",
   "version": 7,
   "weekStart": "",
-  "description": "RustProxy 0.34.13 Prometheus operations dashboard: traffic and errors, vhosts and backends, Docker discovery, cache capacity and pressure, process and system diagnostics, HTTP/2, HTTP/3, TLS, WebSockets, Layer-4 streams, log sinks, Web Server and PHP-FPM. Some metrics are optional depending on exporter collector settings and enabled services."
+  "description": "RustProxy 0.34.14 Prometheus operations dashboard: traffic and errors, vhosts and backends, Docker discovery, cache capacity and pressure, process and system diagnostics, HTTP/2, HTTP/3, TLS, WebSockets, Layer-4 streams, log sinks, Web Server and PHP-FPM. Some metrics are optional depending on exporter collector settings and enabled services."
 }
