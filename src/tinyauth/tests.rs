@@ -208,7 +208,7 @@ mod tests {
                 "Tinyauth timeout",
             ),
         ] {
-            let response = gateway_failure(kind);
+            let response = auth_provider::gateway_failure("Tinyauth", kind);
             assert_eq!(response.status(), status);
             assert_eq!(
                 response.headers()["content-type"],
@@ -218,7 +218,7 @@ mod tests {
             assert_eq!(response.headers()["x-content-type-options"], "nosniff");
             assert!(response
                 .extensions()
-                .get::<AuthenticationFailure>()
+                .get::<auth_provider::AuthenticationResponse>()
                 .is_some());
             let body = response.into_body().collect().await.unwrap().to_bytes();
             let html = std::str::from_utf8(&body).unwrap();

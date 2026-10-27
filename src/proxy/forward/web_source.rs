@@ -23,7 +23,7 @@
     let transform_settings = route.frontend.as_ref().map(|frontend| &frontend.transform);
     let scope = route.frontend.as_ref().map(|frontend| frontend.id.as_str()).unwrap_or("");
     let enabled = cache_settings.active_for(route.cache)
-        && frontend.is_none_or(|frontend| frontend.basic_auth.is_none() && frontend.tinyauth.is_none());
+        && frontend.is_none_or(|frontend| frontend.basic_auth.is_none() && frontend.auth_provider.is_none());
     if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
         exchange.set_cache_enabled(enabled);
         exchange.set_transform_enabled(transform_settings.is_some_and(|settings| settings.enabled));

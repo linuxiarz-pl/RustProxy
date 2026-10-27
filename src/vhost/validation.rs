@@ -242,12 +242,14 @@ impl Vhost {
         if let Some(server) = &self.server_header {
             server.validate()?;
         }
-        self.tinyauth.validate()?;
         self.basic_auth.compile()?;
-        ensure!(
-            !(self.tinyauth.enabled && self.basic_auth.enabled),
-            "choose either Tinyauth or Basic authentication"
-        );
+        crate::auth_provider::Selection {
+            basic_enabled: self.basic_auth.enabled,
+            tinyauth: &self.tinyauth,
+            authelia: &self.authelia,
+            authentik: &self.authentik,
+        }
+        .validate()?;
         self.pages.validate()?;
         self.transform
             .resolve(&crate::transform::Settings::default())?;

@@ -31,7 +31,11 @@ pub mod stream;
 pub mod system_stats;
 pub mod transform;
 
+pub mod auth_provider;
+pub mod authelia;
+pub mod authentik;
 pub mod balance;
+pub mod forward_auth;
 pub mod forwarding;
 pub mod geoip;
 pub mod http3;

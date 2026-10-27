@@ -29,6 +29,43 @@ mod tests {
     }
 
     #[test]
+    fn optional_forward_auth_providers_preserve_legacy_vhost_configuration() {
+        let config = demo_config("127.0.0.1:9000".parse().unwrap());
+        let encoded = serde_json::to_value(&config.vhosts[0]).unwrap();
+        let mut legacy = encoded.as_object().unwrap().clone();
+        legacy.remove("authelia");
+        legacy.remove("authentik");
+        let restored: crate::vhost::Vhost = serde_json::from_value(legacy.into()).unwrap();
+        assert!(!restored.authelia.enabled);
+        assert!(!restored.authentik.enabled);
+    }
+
+    #[test]
+    fn forward_auth_selection_must_be_mutually_exclusive() {
+        for (left, right) in [
+            ("tinyauth", "authelia"),
+            ("authelia", "authentik"),
+            ("authentik", "basic"),
+        ] {
+            let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+            let host = &mut config.vhosts[0];
+            for enabled in [left, right] {
+                match enabled {
+                    "tinyauth" => host.tinyauth.enabled = true,
+                    "authelia" => host.authelia.enabled = true,
+                    "authentik" => host.authentik.enabled = true,
+                    "basic" => host.basic_auth.enabled = true,
+                    _ => unreachable!(),
+                }
+            }
+            assert!(
+                host.validate().is_err(),
+                "combination {left} and {right} must be refused"
+            );
+        }
+    }
+
+    #[test]
     fn missing_http2_settings_use_release_defaults() {
         let config: Config = serde_json::from_value(serde_json::json!({})).unwrap();
         assert_eq!(config.http2, crate::settings::Http2Connections::default());

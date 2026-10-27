@@ -267,7 +267,6 @@ fn finish_headers(
     request_id: &str,
     active: &[crate::vhost::Listener],
 ) {
-    // Global security headers form a baseline; explicitly set vhost values take precedence.
     snapshot
         .global_security
         .headers
@@ -283,7 +282,7 @@ fn finish_headers(
         .map(|f| &f.diagnostic_headers)
         .unwrap_or(&snapshot.envelope.config.diagnostic_headers)
         .apply(response.headers_mut(), request_id);
-    if frontend.is_some_and(|f| f.tinyauth.is_some() || f.basic_auth.is_some()) {
+    if frontend.is_some_and(|f| f.auth_provider.is_some() || f.basic_auth.is_some()) {
         response.headers_mut().insert(
             "cache-control",
             HeaderValue::from_static("private, no-store"),

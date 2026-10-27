@@ -216,7 +216,13 @@ fn compile_routing(
                 .diagnostic_headers
                 .clone()
                 .unwrap_or_else(|| config.diagnostic_headers.clone()),
-            tinyauth: host.tinyauth.compile(&desired_policy, &guarded_bindings)?,
+            auth_provider: crate::auth_provider::Selection {
+                basic_enabled: host.basic_auth.enabled,
+                tinyauth: &host.tinyauth,
+                authelia: &host.authelia,
+                authentik: &host.authentik,
+            }
+            .compile(&desired_policy, &guarded_bindings)?,
             id: host.id.clone(),
             bindings: host_bindings,
             acl_profile_id: host.acl_profile_id.clone(),

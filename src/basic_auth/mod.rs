@@ -154,7 +154,7 @@ fn denied(status: StatusCode, challenge: Option<&HeaderValue>) -> Response {
     }
     response
         .extensions_mut()
-        .insert(crate::tinyauth::AuthenticationFailure);
+        .insert(crate::auth_provider::AuthenticationResponse);
     response
 }
 fn credentials(headers: &HeaderMap) -> Option<(String, Zeroizing<String>, HeaderValue)> {

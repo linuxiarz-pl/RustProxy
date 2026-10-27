@@ -144,6 +144,8 @@ fn vhost_cache_revision(vhost: &crate::vhost::Vhost) -> u64 {
     view.content_type_policy = Default::default();
     view.basic_auth = Default::default();
     view.tinyauth = Default::default();
+    view.authelia = Default::default();
+    view.authentik = Default::default();
     view.acl = None;
     view.acl_profile_id = None;
     view.user_agent_blocking = Default::default();

@@ -41,6 +41,8 @@ fn status_payload(state: &App) -> Value {
         "security_headers",
         "http3",
         "tinyauth",
+        "authelia_forward_auth",
+        "authentik_forward_auth",
         "trusted_forwarding",
         "named_listeners",
         "stream_proxy",

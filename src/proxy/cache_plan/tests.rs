@@ -26,6 +26,8 @@ fn disabled_cache_retains_reason_without_matching_force_rules_or_reparsing_heade
         "admin_control_plane",
         "basic_auth",
         "tinyauth",
+        "authelia",
+        "authentik",
         "sticky_cookie",
         "request_upgrade",
     ] {
