@@ -34,6 +34,7 @@ pub mod transform;
 pub mod auth_provider;
 pub mod authelia;
 pub mod authentik;
+pub mod oidc;
 pub mod balance;
 pub mod forward_auth;
 pub mod forwarding;

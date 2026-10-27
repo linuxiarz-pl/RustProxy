@@ -354,6 +354,10 @@ pub struct Vhost {
     #[serde(default)]
     pub authentik: crate::authentik::Settings,
     #[serde(default)]
+    pub oidc: crate::oidc::Settings,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authentication: Option<crate::auth_provider::Choice>,
+    #[serde(default)]
     pub certificate_id: Option<String>,
     #[serde(default)]
     pub allow_certificate_mismatch: bool,

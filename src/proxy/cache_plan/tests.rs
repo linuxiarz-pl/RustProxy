@@ -28,6 +28,7 @@ fn disabled_cache_retains_reason_without_matching_force_rules_or_reparsing_heade
         "tinyauth",
         "authelia",
         "authentik",
+        "oidc",
         "sticky_cookie",
         "request_upgrade",
     ] {

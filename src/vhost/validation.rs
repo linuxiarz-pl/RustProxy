@@ -244,12 +244,25 @@ impl Vhost {
         }
         self.basic_auth.compile()?;
         crate::auth_provider::Selection {
+            choice: self.authentication,
             basic_enabled: self.basic_auth.enabled,
             tinyauth: &self.tinyauth,
             authelia: &self.authelia,
             authentik: &self.authentik,
+            oidc: &self.oidc,
         }
         .validate()?;
+        if self.oidc.enabled {
+            let redirect = url::Url::parse(&self.oidc.redirect_url)?;
+            ensure!(
+                redirect.host_str().is_some_and(|host| self
+                    .frontend
+                    .hosts
+                    .iter()
+                    .any(|name| name == host)),
+                "OIDC callback host must be an exact Vhost hostname"
+            );
+        }
         self.pages.validate()?;
         self.transform
             .resolve(&crate::transform::Settings::default())?;

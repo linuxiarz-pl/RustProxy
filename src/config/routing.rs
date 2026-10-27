@@ -217,10 +217,12 @@ fn compile_routing(
                 .clone()
                 .unwrap_or_else(|| config.diagnostic_headers.clone()),
             auth_provider: crate::auth_provider::Selection {
+                choice: host.authentication,
                 basic_enabled: host.basic_auth.enabled,
                 tinyauth: &host.tinyauth,
                 authelia: &host.authelia,
                 authentik: &host.authentik,
+                oidc: &host.oidc,
             }
             .compile(&desired_policy, &guarded_bindings)?,
             id: host.id.clone(),
