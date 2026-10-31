@@ -286,7 +286,7 @@ pub fn for_all_frontends(
     }
     for cert in &mut result.certificates {
         cert.hosts.retain(|host| {
-            !assignments.contains_key(&host.to_ascii_lowercase().trim_end_matches('.').to_string())
+            !assignments.contains_key(host.to_ascii_lowercase().trim_end_matches('.'))
         });
         for (host, id) in &assignments {
             if id == &cert.id {

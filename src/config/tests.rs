@@ -123,13 +123,16 @@ mod tests {
         host.oidc.redirect_url = "https://localhost/_rustproxy/oidc/callback".into();
         assert!(host.validate().is_ok());
         let encoded = serde_json::to_value(&host).unwrap();
-        assert_eq!(encoded["authentication"], serde_json::json!({"provider":"authelia","method":"oidc"}));
-        let restored: crate::vhost::Vhost = serde_json::from_value(encoded.clone()).unwrap();
+        assert_eq!(
+            encoded["authentication"],
+            serde_json::json!({"provider":"authelia","method":"oidc"})
+        );
+        let mut restored: crate::vhost::Vhost = serde_json::from_value(encoded.clone()).unwrap();
         assert_eq!(restored.authentication, host.authentication);
         assert!(restored.validate().is_ok());
         let mut legacy = encoded.as_object().unwrap().clone();
         legacy.remove("authentication");
-        let old: crate::vhost::Vhost = serde_json::from_value(legacy.into()).unwrap();
+        let mut old: crate::vhost::Vhost = serde_json::from_value(legacy.into()).unwrap();
         assert!(old.authentication.is_none());
         assert!(old.validate().is_ok());
         host.authentication = Some(crate::auth_provider::Choice {

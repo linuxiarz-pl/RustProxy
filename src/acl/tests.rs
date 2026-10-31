@@ -207,13 +207,29 @@ mod tests {
             routing_path("/static/js//events.js").unwrap(),
             "/static/js/events.js"
         );
+        for (path, expected) in [
+            ("/x%2Fy", "/x/y"),
+            ("/x%2fy", "/x/y"),
+            ("/x%2F%2Fy", "/x/y"),
+            ("/x//y", "/x/y"),
+            ("/%2Ffoo", "/foo"),
+        ] {
+            assert_eq!(routing_path(path).unwrap(), expected, "{path}");
+        }
         for path in [
             "/%2e%2e/secret",
             "/a/%2E%2E/b",
-            "/a%2fb",
+            "/x%2F..%2Fy",
+            "/x%2F%2E%2E%2Fy",
             "/a%5cb",
+            "/%5Cadmin",
+            "/%25admin",
+            "/%3Fadmin",
+            "/%23admin",
+            "/%3Badmin",
             "/bad%",
             "/bad%2",
+            "/%00",
         ] {
             assert!(routing_path(path).is_err(), "{path}");
         }
@@ -239,10 +255,12 @@ mod tests {
             "/static/js/events.js"
         );
         assert_eq!(routing_path("//admin///users").unwrap(), "/admin/users");
+        assert_eq!(routing_path("/%2fadmin").unwrap(), "/admin");
         for path in [
             "/api/../admin",
             "/api/%2e%2e/admin",
-            "/%2fadmin",
+            "/api%2F..%2Fadmin",
+            "/api%2F%2E%2E%2Fadmin",
             "/%5cadmin",
             "/%2561dmin",
             "/%00",
@@ -349,7 +367,7 @@ mod tests {
             for peer in ["10.1.2.3", "203.0.113.5"] {
                 let peer = peer.parse().unwrap();
                 assert_eq!(
-                    allows_profiles_with_country(&[single.clone()], peer, country),
+                    allows_profiles_with_country(std::slice::from_ref(&single), peer, country),
                     allows_with_country(single.acl.as_ref(), &single.countries, peer, country),
                 );
             }

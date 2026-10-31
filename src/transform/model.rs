@@ -140,7 +140,7 @@ impl Settings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Overrides {
     pub enabled: bool,
@@ -150,19 +150,6 @@ pub struct Overrides {
     pub svg: Option<bool>,
     pub json: Option<bool>,
     pub extensions: Option<Vec<String>>,
-}
-impl Default for Overrides {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            javascript: None,
-            css: None,
-            html: None,
-            svg: None,
-            json: None,
-            extensions: None,
-        }
-    }
 }
 impl Overrides {
     pub fn resolve(&self, global: &Settings) -> Result<Settings> {

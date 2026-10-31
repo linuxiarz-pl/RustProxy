@@ -86,6 +86,7 @@ enum ErrorFallbackBody {
 const MAX_ERROR_FALLBACK_DEPTH: u8 = 8;
 const MAX_ERROR_FALLBACK_REPLAY_BODY_BYTES: u64 = 8 * 1024 * 1024;
 
+#[allow(clippy::result_large_err)]
 async fn prepare_error_fallback_body(
     request: &mut Request,
     enabled: bool,

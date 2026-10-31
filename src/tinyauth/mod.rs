@@ -289,6 +289,7 @@ impl Compiled {
         })?;
         target.as_str().parse().ok()
     }
+    #[allow(clippy::result_large_err)]
     pub async fn authorize(
         &self,
         incoming: &HeaderMap,

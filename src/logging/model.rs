@@ -264,17 +264,13 @@ fn source_value_name(name: &str) -> bool {
     )
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ErrorLogFormat {
+    #[default]
     #[serde(rename = "JSON")]
     Json,
     #[serde(rename = "RAW")]
     Raw,
-}
-impl Default for ErrorLogFormat {
-    fn default() -> Self {
-        Self::Json
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

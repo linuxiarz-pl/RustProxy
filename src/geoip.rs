@@ -31,17 +31,12 @@ struct V6Range {
     end: [u8; 16],
     country: [u8; 2],
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DatabaseFormat {
+    #[default]
     CsvPair,
     Mmdb,
-}
-
-impl Default for DatabaseFormat {
-    fn default() -> Self {
-        Self::CsvPair
-    }
 }
 
 #[derive(Debug)]

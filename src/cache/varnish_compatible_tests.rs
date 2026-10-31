@@ -414,8 +414,10 @@ mod varnish_compatible_tests {
     #[tokio::test]
     async fn positive_fallback_ttl_reuses_only_public_no_cache_entries() {
         let cache = Cache::new(1);
-        let mut settings = Settings::default();
-        settings.default_ttl_seconds = 75;
+        let settings = Settings {
+            default_ttl_seconds: 75,
+            ..Default::default()
+        };
         let ticket = cache
             .ticket(
                 1,
@@ -503,7 +505,7 @@ mod varnish_compatible_tests {
             )
             .unwrap();
         let mut response = Response::new(Body::from("css"));
-        *response.headers_mut() = headers("public, max-age=60");
+        *response.headers_mut() = headers("public, max-age=60, stale-while-revalidate=0");
         let p = plan(
             StatusCode::OK,
             response.headers(),

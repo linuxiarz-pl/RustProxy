@@ -574,10 +574,12 @@ mod v022_cache_tests {
 
     #[test]
     fn stale_if_error_policy_is_configurable_by_error_class_and_status() {
-        let mut settings = Settings::default();
-        settings.stale_if_error_timeout = false;
-        settings.stale_if_error_dns = false;
-        settings.stale_if_error_statuses = vec![500, 503];
+        let settings = Settings {
+            stale_if_error_timeout: false,
+            stale_if_error_dns: false,
+            stale_if_error_statuses: vec![500, 503],
+            ..Default::default()
+        };
         assert!(!settings.allows_stale_error_class(StaleErrorClass::Timeout));
         assert!(!settings.allows_stale_error_class(StaleErrorClass::Dns));
         assert!(settings.allows_stale_error_class(StaleErrorClass::Connection));

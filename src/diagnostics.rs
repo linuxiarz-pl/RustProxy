@@ -151,7 +151,7 @@ impl Diagnostics {
 pub fn trim_allocator() -> bool {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     unsafe {
-        return libc::malloc_trim(0) != 0;
+        libc::malloc_trim(0) != 0
     }
     #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
     {

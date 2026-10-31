@@ -3,9 +3,9 @@
 fn external_absolute_paths_follow_certbot_style_symlinks_on_each_reload() {
     use std::os::unix::fs::{symlink, PermissionsExt};
 
-    let root = tempfile::tempdir().unwrap();
+    let root = private_tempdir();
     let cert_dir = root.path().join("rustproxy-certs");
-    fs::create_dir(&cert_dir).unwrap();
+    crate::auth::prepare_directory(&cert_dir).unwrap();
     initialize_default(&cert_dir).unwrap();
 
     let archive = root.path().join("archive/example.test");
@@ -100,7 +100,7 @@ fn external_absolute_paths_follow_certbot_style_symlinks_on_each_reload() {
 fn external_key_permissions_accept_acl_style_group_mask_but_reject_unsafe_write_or_world_read() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root = tempfile::tempdir().unwrap();
+    let root = private_tempdir();
     let key = root.path().join("external.key");
     fs::write(&key, b"not-a-real-key").unwrap();
 
@@ -119,7 +119,7 @@ fn external_key_permissions_accept_acl_style_group_mask_but_reject_unsafe_write_
 fn external_paths_reject_writable_non_sticky_parent_directories() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root = tempfile::tempdir().unwrap();
+    let root = private_tempdir();
     let unsafe_parent = root.path().join("unsafe");
     fs::create_dir(&unsafe_parent).unwrap();
     fs::set_permissions(&unsafe_parent, fs::Permissions::from_mode(0o770)).unwrap();
@@ -133,7 +133,7 @@ fn external_paths_reject_writable_non_sticky_parent_directories() {
 fn certificate_input_rejects_fifo_without_waiting_for_a_writer() {
     use std::os::unix::ffi::OsStrExt;
 
-    let root = tempfile::tempdir().unwrap();
+    let root = private_tempdir();
     let fifo = root.path().join("certificate.pipe");
     let path = std::ffi::CString::new(fifo.as_os_str().as_bytes()).unwrap();
     assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0);

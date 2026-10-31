@@ -61,11 +61,13 @@ mod tests {
 
     #[test]
     fn resource_preset_metadata_round_trips() {
-        let mut settings = Settings::default();
-        settings.preset = Some(Preset::Uber);
-        settings.memory_budget_bytes = 1024 * 1024 * 1024;
-        settings.max_body_bytes = 32 * 1024 * 1024;
-        settings.max_inflight = 128;
+        let settings = Settings {
+            preset: Some(Preset::Uber),
+            memory_budget_bytes: 1024 * 1024 * 1024,
+            max_body_bytes: 32 * 1024 * 1024,
+            max_inflight: 128,
+            ..Default::default()
+        };
         let encoded = serde_json::to_value(&settings).unwrap();
         assert_eq!(encoded["preset"], "uber");
         let decoded: Settings = serde_json::from_value(encoded).unwrap();

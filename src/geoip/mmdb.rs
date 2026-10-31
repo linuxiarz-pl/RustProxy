@@ -336,7 +336,7 @@ fn read_uint(
     read_be(bytes, h.payload, h.size)
 }
 
-fn inline_string<'a>(bytes: &'a [u8], offset: usize, base: usize) -> Result<(&'a str, usize)> {
+fn inline_string(bytes: &[u8], offset: usize, base: usize) -> Result<(&str, usize)> {
     let h = header(bytes, offset, base)?;
     ensure!(
         h.pointer.is_none() && h.kind == 2,

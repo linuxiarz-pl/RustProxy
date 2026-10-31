@@ -1,5 +1,20 @@
 mod tests {
     use super::*;
+
+    fn private_tempdir() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(
+                dir.path(),
+                std::fs::Permissions::from_mode(0o700),
+            )
+            .unwrap();
+        }
+        dir
+    }
+
     #[test]
     fn certificate_removal_requires_prior_unassignment_including_administration() {
         let certificate = Certificate {
@@ -67,7 +82,7 @@ mod tests {
 
     #[test]
     fn external_pair_stages_generation_and_rolls_back_cleanly() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = private_tempdir();
         let generated = rcgen::generate_simple_self_signed(vec![
             "shared.example.test".into(),
             "www.shared.example.test".into(),
@@ -96,7 +111,7 @@ mod tests {
 
     #[test]
     fn external_pair_reconcile_is_idempotent_and_repairs_missing_generation() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = private_tempdir();
         let generated =
             rcgen::generate_simple_self_signed(vec!["reconcile.example.test".into()]).unwrap();
         let certificate = generated.cert.pem();
@@ -166,7 +181,7 @@ mod tests {
 
     #[test]
     fn default_is_persistent_and_tls_advertises_both_protocols() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = private_tempdir();
         initialize_default(dir.path()).unwrap();
         let before = fs::read(dir.path().join("default.pem")).unwrap();
         initialize_default(dir.path()).unwrap();
@@ -293,7 +308,7 @@ mod tests {
 
     #[test]
     fn pqc_builds_both_tcp_tls_and_quic_configs() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = private_tempdir();
         initialize_default(dir.path()).unwrap();
         let mut settings = Settings::default();
         settings.policy.post_quantum = true;
@@ -308,7 +323,7 @@ mod tests {
 
     #[test]
     fn administration_tls_supports_default_and_selected_certificate() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = private_tempdir();
         initialize_default(dir.path()).unwrap();
         generate(dir.path(), "panel", vec!["panel.localhost".into()]).unwrap();
         let settings = Settings {
@@ -347,7 +362,7 @@ mod tests {
             b.signing_key.serialize_pem().as_bytes()
         )
         .is_err());
-        let dir = tempfile::tempdir().unwrap();
+        let dir = private_tempdir();
         initialize_default(dir.path()).unwrap();
         generate(dir.path(), "a", vec!["a.localhost".into()]).unwrap();
         let mut settings = Settings {
@@ -370,7 +385,7 @@ mod tests {
     }
     #[test]
     fn named_generation_never_overwrites_keys() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = private_tempdir();
         generate(dir.path(), "app", vec!["app.localhost".into()]).unwrap();
         let before = fs::read(dir.path().join("app.key")).unwrap();
         assert!(generate(dir.path(), "app", vec!["other.localhost".into()]).is_err());
@@ -378,7 +393,7 @@ mod tests {
     }
     #[test]
     fn certificate_hostname_bindings_are_not_artificially_capped() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = private_tempdir();
         let hosts = (0..40)
             .map(|index| format!("host-{index}.example.test"))
             .collect::<Vec<_>>();
@@ -408,7 +423,7 @@ mod tests {
     }
     #[test]
     fn uploads_validate_key_and_names_and_store_only_private_immutable_files() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = private_tempdir();
         initialize_default(dir.path()).unwrap();
         let pair = rcgen::generate_simple_self_signed(vec![
             "app.localhost".into(),
@@ -481,7 +496,7 @@ mod tests {
 
     #[test]
     fn legacy_certificate_coverage_can_be_read_from_existing_pem() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = private_tempdir();
         let pair = rcgen::generate_simple_self_signed(vec![
             "app.example.org".into(),
             "*.example.org".into(),
@@ -496,7 +511,7 @@ mod tests {
     }
     #[test]
     fn mismatched_named_certificate_requires_explicit_per_vhost_consent() {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = private_tempdir();
         initialize_default(dir.path()).unwrap();
         generate(dir.path(), "named", vec!["right.example.test".into()]).unwrap();
         let settings = Settings {
@@ -511,13 +526,12 @@ mod tests {
             ..Default::default()
         };
         let mut config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
-        let vhost = &mut config.vhosts[0];
-        vhost.certificate_id = Some("named".into());
-        vhost.frontend.hosts = vec!["other.example.test".into()];
+        config.vhosts[0].certificate_id = Some("named".into());
+        config.vhosts[0].frontend.hosts = vec!["other.example.test".into()];
         let blocked = for_vhosts(&settings, &config.vhosts).unwrap();
         assert!(compile(&blocked, Some(dir.path())).is_err());
         assert!(blocked.forced_mismatches.is_empty());
-        vhost.allow_certificate_mismatch = true;
+        config.vhosts[0].allow_certificate_mismatch = true;
         let forced = for_vhosts(&settings, &config.vhosts).unwrap();
         assert!(forced
             .forced_mismatches

@@ -300,7 +300,6 @@ pub(super) fn parse_cgi_headers(value: &[u8]) -> Result<(StatusCode, HeaderMap)>
             .context("PHP-FPM returned a malformed CGI header")?;
         if name.eq_ignore_ascii_case("status") {
             let code = value
-                .trim()
                 .split_whitespace()
                 .next()
                 .context("PHP-FPM returned an empty Status header")?

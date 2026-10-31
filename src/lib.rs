@@ -1,3 +1,8 @@
+// Boundary/runtime helpers intentionally keep explicit typed parameters; Clippy's
+// argument-count threshold is stylistic and does not improve these call sites.
+#![allow(clippy::too_many_arguments)]
+#![cfg_attr(test, allow(clippy::field_reassign_with_default))]
+
 pub mod acl;
 pub mod acme;
 pub mod admin;
@@ -34,12 +39,12 @@ pub mod transform;
 pub mod auth_provider;
 pub mod authelia;
 pub mod authentik;
-pub mod oidc;
 pub mod balance;
 pub mod forward_auth;
 pub mod forwarding;
 pub mod geoip;
 pub mod http3;
+pub mod oidc;
 pub mod secret_store;
 pub mod security;
 pub mod tinyauth;

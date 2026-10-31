@@ -56,17 +56,13 @@ struct Manifest {
     entries: Vec<ManifestEntry>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum EntryKind {
+    #[default]
     File,
     Directory,
     Symlink,
-}
-impl Default for EntryKind {
-    fn default() -> Self {
-        Self::File
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

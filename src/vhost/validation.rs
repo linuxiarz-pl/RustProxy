@@ -455,7 +455,7 @@ pub fn listener_plan(config: &Config, policy: &ValidationPolicy) -> Result<Vec<L
             .listeners
             .endpoints
             .iter()
-            .filter(|e| e.enabled && e.bindings().into_iter().any(|value| same(value)))
+            .filter(|e| e.enabled && e.bindings().into_iter().any(&same))
         {
             owners.push(format!("listener '{}' ({})", item.id, item.name));
         }

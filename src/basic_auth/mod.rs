@@ -68,7 +68,7 @@ impl Settings {
                 && self
                     .realm
                     .bytes()
-                    .all(|c| c >= 32 && c < 127 && c != b'"' && c != b'\\'),
+                    .all(|c| (32..127).contains(&c) && c != b'"' && c != b'\\'),
             "basic.invalid_realm"
         );
         ensure!(self.users.len() <= 64, "basic.too_many_users");
@@ -189,6 +189,7 @@ fn credentials(headers: &HeaderMap) -> Option<(String, Zeroizing<String>, Header
     ))
 }
 impl Compiled {
+    #[allow(clippy::result_large_err)]
     pub async fn authorize(
         &self,
         headers: &mut HeaderMap,

@@ -912,7 +912,7 @@ mod cache_fast_path_tests {
         assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
         fixture.stop().await;
 
-        let origin = origin().await;
+        let origin = self::origin().await;
         let mut config = config_for(origin.addr, true);
         config.cache.default_ttl_seconds = 45;
         let fixture = Fixture::new(config).await;

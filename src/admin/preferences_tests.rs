@@ -86,18 +86,20 @@ fn corner_style_defaults_and_rejects_unknown_presets() {
 
 #[test]
 fn old_widget_preferences_preserve_order_opt_in_and_survive_unknown_ids() {
-    let mut prefs = AdminPreferences::default();
-    prefs.dashboard_widgets = vec![
-        "errors".into(),
-        "from_future_release".into(),
-        "requests".into(),
-        "errors".into(),
-    ];
-    prefs.dashboard_hidden_widgets = vec![
-        "errors".into(),
-        "from_future_release".into(),
-        "errors".into(),
-    ];
+    let mut prefs = AdminPreferences {
+        dashboard_widgets: vec![
+            "errors".into(),
+            "from_future_release".into(),
+            "requests".into(),
+            "errors".into(),
+        ],
+        dashboard_hidden_widgets: vec![
+            "errors".into(),
+            "from_future_release".into(),
+            "errors".into(),
+        ],
+        ..Default::default()
+    };
     reconcile_dashboard_widgets(&mut prefs);
     assert_eq!(prefs.dashboard_widgets[0], "errors");
     assert_eq!(prefs.dashboard_widgets[1], "requests");
@@ -210,9 +212,11 @@ fn saved_dashboard_order_and_visibility_survive_new_factory_preset() {
 
 #[test]
 fn explicit_visible_stream_opt_in_is_not_reset_when_normalizing_saved_order() {
-    let mut prefs = AdminPreferences::default();
-    prefs.dashboard_widgets = default_admin_dashboard_widgets();
-    prefs.dashboard_hidden_widgets.clear();
+    let mut prefs = AdminPreferences {
+        dashboard_widgets: default_admin_dashboard_widgets(),
+        dashboard_hidden_widgets: Vec::new(),
+        ..Default::default()
+    };
     reconcile_dashboard_widgets(&mut prefs);
     assert!(prefs.dashboard_hidden_widgets.is_empty());
     assert!(prefs.dashboard_widgets.contains(&"cache_outcomes".into()));
@@ -224,8 +228,10 @@ fn explicit_visible_stream_opt_in_is_not_reset_when_normalizing_saved_order() {
 fn dashboard_width_preferences_preserve_legacy_and_allow_custom_grids() {
     let old: AdminPreferences = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
     assert!(old.dashboard_widget_sizes.is_none());
-    let mut prefs = AdminPreferences::default();
-    prefs.dashboard_widget_sizes = Some(std::collections::BTreeMap::new());
+    let mut prefs = AdminPreferences {
+        dashboard_widget_sizes: Some(std::collections::BTreeMap::new()),
+        ..Default::default()
+    };
     assert!(validate_admin_preferences(&prefs).is_ok());
     for (id, span) in [
         ("http_protocol", 4),

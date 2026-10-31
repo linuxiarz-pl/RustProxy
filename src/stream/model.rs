@@ -155,7 +155,7 @@ pub fn validate(
         );
         ensure!(
             !host.listen.ip().is_multicast()
-                && (host.backends.len() > 0 || !host.upstream.ip().is_multicast()),
+                && (!host.backends.is_empty() || !host.upstream.ip().is_multicast()),
             "stream listener/upstream must not use multicast addresses"
         );
         ensure!(

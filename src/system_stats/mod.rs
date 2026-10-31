@@ -55,31 +55,31 @@ pub(crate) struct Counters {
 pub(crate) fn platform_name() -> &'static str {
     #[cfg(target_os = "linux")]
     {
-        return "Linux";
+        "Linux"
     }
     #[cfg(target_os = "freebsd")]
     {
-        return "FreeBSD";
+        "FreeBSD"
     }
     #[cfg(target_os = "openbsd")]
     {
-        return "OpenBSD";
+        "OpenBSD"
     }
     #[cfg(target_os = "netbsd")]
     {
-        return "NetBSD";
+        "NetBSD"
     }
     #[cfg(target_os = "dragonfly")]
     {
-        return "DragonFly BSD";
+        "DragonFly BSD"
     }
     #[cfg(target_os = "macos")]
     {
-        return "macOS";
+        "macOS"
     }
     #[cfg(target_os = "windows")]
     {
-        return "Windows";
+        "Windows"
     }
     #[cfg(all(
         target_family = "unix",
@@ -93,7 +93,7 @@ pub(crate) fn platform_name() -> &'static str {
         ))
     ))]
     {
-        return "Unix";
+        "Unix"
     }
     #[cfg(all(not(target_family = "unix"), not(target_os = "windows")))]
     {
@@ -104,7 +104,7 @@ pub(crate) fn platform_name() -> &'static str {
 fn source_name() -> &'static str {
     #[cfg(target_os = "linux")]
     {
-        return "systemstat+sysinfo+metrics_process+linux_procfs";
+        "systemstat+sysinfo+metrics_process+linux_procfs"
     }
     #[cfg(any(
         target_os = "freebsd",
@@ -113,11 +113,11 @@ fn source_name() -> &'static str {
         target_os = "windows"
     ))]
     {
-        return "systemstat+sysinfo+metrics_process";
+        "systemstat+sysinfo+metrics_process"
     }
     #[cfg(any(target_os = "netbsd", target_os = "dragonfly"))]
     {
-        return "systemstat+sysinfo+metrics_process(dummy)";
+        "systemstat+sysinfo+metrics_process(dummy)"
     }
     #[cfg(not(any(
         target_os = "linux",

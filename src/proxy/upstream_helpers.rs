@@ -228,7 +228,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         .map(|context| context.0.clone());
     let effective_route_context = final_route_context
         .as_deref()
-        .or_else(|| route_context.as_deref());
+        .or(route_context.as_deref());
     let minimal_welcome = response
         .extensions()
         .get::<crate::pages::MinimalWelcome>()

@@ -221,7 +221,7 @@ impl Service<Uri> for TimedConnector {
         let timeout = self.timeout;
         Box::pin(async move {
             match tokio::time::timeout(timeout, future).await {
-                Ok(result) => result.map_err(Into::into),
+                Ok(result) => result,
                 Err(error) => Err(Box::new(error) as BoxError),
             }
         })

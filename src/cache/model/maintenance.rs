@@ -171,9 +171,9 @@ impl Revalidation {
         self.reusable_without_validation
     }
     pub fn cache_status_forward_reason(&self, request_forces_validation: bool) -> &'static str {
-        if self.age >= self.ttl {
+        if self.age >= self.ttl || !self.reusable_without_validation {
             "stale"
-        } else if request_forces_validation && self.reusable_without_validation {
+        } else if request_forces_validation {
             "request"
         } else {
             "miss"

@@ -9,3 +9,4 @@ __pycache__/
 problems.txt
 todo/
 scripts/routeros-oci-build/.env
+dist

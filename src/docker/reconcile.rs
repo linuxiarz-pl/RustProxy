@@ -73,14 +73,14 @@ pub fn effective_config(
             .iter()
             .filter(|assignment| assignment.enabled)
         {
-            let hosts = assignment_hosts(&assignment, &agent.base_domain)?;
+            let hosts = assignment_hosts(assignment, &agent.base_domain)?;
             let target = inventory
                 .and_then(|inventory| {
                     inventory
                         .services
                         .iter()
                         .find(|service| service.key == assignment.service_key)
-                        .and_then(|service| route_target(agent, &assignment, inventory, service))
+                        .and_then(|service| route_target(agent, assignment, inventory, service))
                 })
                 .map(|(ip, port)| -> Result<_> {
                     usable_target_ip(ip)?;

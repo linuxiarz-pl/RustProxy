@@ -182,7 +182,7 @@ fn validate_file_log_query(query: &FileLogQuery) -> Result<(), ApiError> {
             .is_some_and(|value| value == 0 || value > FILE_LOG_MAX_AGGREGATE_RESULTS)
         || query
             .aggregate_min_count
-            .is_some_and(|value| value < 2 || value > FILE_LOG_SCAN_LINES)
+            .is_some_and(|value| !(2..=FILE_LOG_SCAN_LINES).contains(&value))
         || query.offset.unwrap_or(0) > FILE_LOG_MAX_OFFSET
         || query
             .limit
@@ -233,7 +233,7 @@ async fn file_logs_query(
                 ));
             }
         } else {
-            sources.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms));
+            sources.sort_by_key(|source| std::cmp::Reverse(source.modified_ms));
             if sources.len() > FILE_LOG_MAX_SOURCES {
                 truncated = true;
                 sources.truncate(FILE_LOG_MAX_SOURCES);

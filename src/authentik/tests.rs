@@ -6,11 +6,12 @@ mod tests {
     };
 
     fn settings(url: &str) -> Settings {
-        let mut settings = Settings::default();
-        settings.enabled = true;
-        settings.url = url.into();
-        settings.allow_private = true;
-        settings
+        Settings(forward_auth::Settings {
+            enabled: true,
+            url: url.into(),
+            allow_private: true,
+            ..Default::default()
+        })
     }
     fn compile(url: &str) -> Compiled {
         settings(url).compile(&policy(), &[]).unwrap().unwrap()

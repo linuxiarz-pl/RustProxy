@@ -85,10 +85,12 @@ pub struct CertificateMetadata {
 fn der_text(tag: u8, raw: &[u8]) -> Option<String> {
     let value = match tag {
         0x0c | 0x13 | 0x14 | 0x16 => std::str::from_utf8(raw).ok()?.to_owned(),
-        0x1e if raw.len() % 2 == 0 => {
+        0x1e if raw.len().is_multiple_of(2) => {
             let units: Vec<u16> = raw
-                .chunks_exact(2)
-                .map(|chunk| u16::from_be_bytes([chunk[0], chunk[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|chunk| u16::from_be_bytes(*chunk))
                 .collect();
             String::from_utf16(&units).ok()?
         }

@@ -27,9 +27,7 @@ impl Cache {
                 headers.insert("date", value);
             }
         }
-        for name in ["x-request-id"] {
-            headers.remove(name);
-        }
+        headers.remove("x-request-id");
         let hits = cached.hits.saturating_add(1);
         let age = plan.initial_age.as_secs();
         let remaining_ttl = plan.ttl.saturating_sub(age);

@@ -62,10 +62,12 @@ async fn dashboard_presets(
             tracing::warn!("skipped invalid saved Overview preset");
             continue;
         };
-        let mut prefs = AdminPreferences::default();
-        prefs.dashboard_widgets = layout.dashboard_widgets;
-        prefs.dashboard_hidden_widgets = layout.dashboard_hidden_widgets;
-        prefs.dashboard_widget_sizes = layout.dashboard_widget_sizes;
+        let mut prefs = AdminPreferences {
+            dashboard_widgets: layout.dashboard_widgets,
+            dashboard_hidden_widgets: layout.dashboard_hidden_widgets,
+            dashboard_widget_sizes: layout.dashboard_widget_sizes,
+            ..Default::default()
+        };
         reconcile_dashboard_widgets(&mut prefs);
         layout.dashboard_widgets = prefs.dashboard_widgets;
         layout.dashboard_hidden_widgets = prefs.dashboard_hidden_widgets;

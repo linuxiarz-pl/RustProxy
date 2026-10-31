@@ -51,7 +51,7 @@ impl Manager {
             .filter(|agent| agent.enabled)
             .filter(|agent| {
                 force
-                    || snapshot.get(&agent.id).map_or(true, |observation| {
+                    || snapshot.get(&agent.id).is_none_or(|observation| {
                         now.saturating_sub(observation.checked_at_unix_ms)
                             >= agent.poll_interval_seconds.saturating_mul(1000)
                     })

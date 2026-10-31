@@ -10,19 +10,16 @@ struct SelectedRouteContext {
     route: Option<Arc<crate::config::CompiledRoute>>,
     validated: Option<ValidatedRoutingIdentity>,
 }
-fn take_routing_identity(
-    request: &mut Request,
-    tls: bool,
-) -> Result<
-    (
-        Option<SelectedRouteContext>,
-        HeaderValue,
-        String,
-        Option<String>,
-        bool,
-    ),
-    Response,
-> {
+type RoutingIdentity = (
+    Option<SelectedRouteContext>,
+    HeaderValue,
+    String,
+    Option<String>,
+    bool,
+);
+
+#[allow(clippy::result_large_err)]
+fn take_routing_identity(request: &mut Request, tls: bool) -> Result<RoutingIdentity, Response> {
     let mut selected_context = request.extensions_mut().remove::<SelectedRouteContext>();
     let validated = selected_context
         .as_mut()

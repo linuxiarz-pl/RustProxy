@@ -58,7 +58,10 @@ pub struct Choice {
 }
 impl Choice {
     pub fn validate(self) -> Result<()> {
-        ensure!(self.provider.supports(self.method), "unsupported authentication provider and integration method combination");
+        ensure!(
+            self.provider.supports(self.method),
+            "unsupported authentication provider and integration method combination"
+        );
         Ok(())
     }
 }
@@ -69,7 +72,11 @@ mod tests {
 
     #[test]
     fn supported_methods_are_explicit_and_reject_invalid_pairs() {
-        for provider in [IdentityProvider::Tinyauth, IdentityProvider::Authelia, IdentityProvider::Authentik] {
+        for provider in [
+            IdentityProvider::Tinyauth,
+            IdentityProvider::Authelia,
+            IdentityProvider::Authentik,
+        ] {
             assert!(provider.supports(IntegrationMethod::ForwardAuth));
             assert!(provider.supports(IntegrationMethod::Oidc));
         }
@@ -84,11 +91,25 @@ mod tests {
 
     #[test]
     fn selection_serializes_as_independent_provider_and_method() {
-        let selection = Choice { provider: IdentityProvider::Authelia, method: IntegrationMethod::Oidc };
+        let selection = Choice {
+            provider: IdentityProvider::Authelia,
+            method: IntegrationMethod::Oidc,
+        };
         let json = serde_json::to_value(selection).unwrap();
-        assert_eq!(json, serde_json::json!({"provider":"authelia","method":"oidc"}));
+        assert_eq!(
+            json,
+            serde_json::json!({"provider":"authelia","method":"oidc"})
+        );
         assert_eq!(serde_json::from_value::<Choice>(json).unwrap(), selection);
-        assert!(serde_json::from_value::<Choice>(serde_json::json!({"provider":"pocket_id","method":"forward_auth"})).unwrap().validate().is_err());
-        assert!(serde_json::from_value::<Choice>(serde_json::json!({"provider":"unknown","method":"oidc"})).is_err());
+        assert!(serde_json::from_value::<Choice>(
+            serde_json::json!({"provider":"pocket_id","method":"forward_auth"})
+        )
+        .unwrap()
+        .validate()
+        .is_err());
+        assert!(serde_json::from_value::<Choice>(
+            serde_json::json!({"provider":"unknown","method":"oidc"})
+        )
+        .is_err());
     }
 }

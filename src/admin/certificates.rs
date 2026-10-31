@@ -194,7 +194,7 @@ async fn certificate_deploy(
                 )
                 .await
                 .map_err(auth::internal)?;
-            return Ok(Json(json!({
+            Ok(Json(json!({
                 "deployed": true,
                 "operation": "metadata-updated",
                 "created": false,
@@ -207,7 +207,7 @@ async fn certificate_deploy(
                 "public_tls": true,
                 "http3_new_handshakes": state.config.load().quic_tls.is_some(),
                 "administration_restart_required": false
-            })));
+            })))
         }
         crate::tls::ExternalPairDeployment::Staged {
             cert_file,

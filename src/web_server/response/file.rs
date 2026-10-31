@@ -217,13 +217,11 @@ async fn file_response_inner(
         ));
         return response;
     }
-    if start != 0 {
-        if file.seek(std::io::SeekFrom::Start(start)).await.is_err() {
-            return status_response(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "RustProxy: Web Server seek failed\n",
-            );
-        }
+    if start != 0 && file.seek(std::io::SeekFrom::Start(start)).await.is_err() {
+        return status_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "RustProxy: Web Server seek failed\n",
+        );
     }
     let stream = ReaderStream::with_capacity(file.take(body_length), stream_capacity);
     *response.body_mut() = Body::new(file_body::FileBody::new(stream, body_length));

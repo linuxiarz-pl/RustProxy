@@ -41,13 +41,13 @@ fn snapshot_metadata_unchanged(before: &std::fs::Metadata, after: &std::fs::Meta
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        return before.dev() == after.dev()
+        before.dev() == after.dev()
             && before.ino() == after.ino()
             && before.size() == after.size()
             && before.mtime() == after.mtime()
             && before.mtime_nsec() == after.mtime_nsec()
             && before.ctime() == after.ctime()
-            && before.ctime_nsec() == after.ctime_nsec();
+            && before.ctime_nsec() == after.ctime_nsec()
     }
     #[cfg(not(unix))]
     {
@@ -92,7 +92,7 @@ fn symlink_target_bytes(target: &Path) -> Result<Vec<u8>> {
             !bytes.is_empty() && bytes.len() <= 4096,
             "invalid symlink target"
         );
-        return Ok(bytes);
+        Ok(bytes)
     }
     #[cfg(not(unix))]
     {
@@ -117,7 +117,7 @@ fn symlink_target_path(bytes: &[u8]) -> Result<PathBuf> {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStringExt;
-        return Ok(PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())));
+        Ok(PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
     }
     #[cfg(not(unix))]
     {
@@ -157,7 +157,7 @@ fn create_symlink(target: &Path, link: &Path) -> Result<()> {
     #[cfg(unix)]
     {
         std::os::unix::fs::symlink(target, link)?;
-        return Ok(());
+        Ok(())
     }
     #[cfg(not(unix))]
     {

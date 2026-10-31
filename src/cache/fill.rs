@@ -97,9 +97,7 @@ impl Candidate {
                 self.headers.insert("date", value);
             }
         }
-        for name in ["x-request-id"] {
-            self.headers.remove(name);
-        }
+        self.headers.remove("x-request-id");
         let vary = std::mem::take(&mut self.plan.vary);
         let (body, body_allocation) = if let Some(body) = self.shared.take() {
             (body, self.shared_allocated)

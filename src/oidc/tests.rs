@@ -10,7 +10,7 @@ mod tests {
             client_id: "rustproxy-app".into(),
             client_secret: "super-secret-client".into(),
             session_secret: "an-uncorrelated-high-entropy-session-secret-value".into(),
-            redirect_url: "https://app.linuxiarz.pl/_rustproxy/oidc/callback".into(),
+            redirect_url: "https://app.example.com/_rustproxy/oidc/callback".into(),
             ..Settings::default()
         }
     }
@@ -20,8 +20,14 @@ mod tests {
         assert!(!Settings::default().enabled);
         let settings = enabled();
         assert!(settings.validate().is_ok());
-        assert_eq!(https_url(&settings.issuer_url).unwrap().host_str(), Some("auth.example.com"));
-        assert_eq!(https_url(&settings.redirect_url).unwrap().host_str(), Some("app.linuxiarz.pl"));
+        assert_eq!(
+            https_url(&settings.issuer_url).unwrap().host_str(),
+            Some("auth.example.com")
+        );
+        assert_eq!(
+            https_url(&settings.redirect_url).unwrap().host_str(),
+            Some("app.example.com")
+        );
     }
 
     #[test]
@@ -30,7 +36,7 @@ mod tests {
         settings.issuer_url = "http://auth.example.com".into();
         assert!(settings.validate().is_err());
         settings = enabled();
-        settings.redirect_url = "https://app.linuxiarz.pl/other".into();
+        settings.redirect_url = "https://app.example.com/other".into();
         assert!(settings.validate().is_err());
         settings = enabled();
         settings.client_secret.clear();
@@ -50,9 +56,12 @@ mod tests {
     fn encrypted_cookies_are_authenticated_and_not_readable() {
         let secret = "session-secret-at-least-32-bytes-unique";
         let session = Session {
-            subject: "a-stable-id".into(), username: "alice".into(),
-            email: Some("alice@example.com".into()), name: None,
-            groups: vec!["member".into()], expires: now().unwrap() + 3600,
+            subject: "a-stable-id".into(),
+            username: "alice".into(),
+            email: Some("alice@example.com".into()),
+            name: None,
+            groups: vec!["member".into()],
+            expires: now().unwrap() + 3600,
         };
         let encoded = seal(secret, &session).unwrap();
         assert!(!encoded.contains("alice"));
@@ -73,8 +82,18 @@ mod tests {
     #[test]
     fn cookies_cannot_be_reused_across_oidc_clients_or_redirect_hosts() {
         let shared = "same-admin-configured-secret-for-multiple-applications";
-        let a = scoped_secret(shared, "https://auth.example.com", "app1", "https://app1.example.org/_rustproxy/oidc/callback");
-        let b = scoped_secret(shared, "https://auth.example.com", "app2", "https://app2.example.org/_rustproxy/oidc/callback");
+        let a = scoped_secret(
+            shared,
+            "https://auth.example.com",
+            "app1",
+            "https://app1.example.org/_rustproxy/oidc/callback",
+        );
+        let b = scoped_secret(
+            shared,
+            "https://auth.example.com",
+            "app2",
+            "https://app2.example.org/_rustproxy/oidc/callback",
+        );
         assert_ne!(a, b);
         let encrypted = seal(&a, &serde_json::json!({"sub": "alice"})).unwrap();
         assert!(open::<Value>(&b, &encrypted).is_err());
@@ -83,7 +102,10 @@ mod tests {
     #[test]
     fn duplicate_cookies_cannot_override_a_valid_cookie() {
         let mut headers = HeaderMap::new();
-        headers.insert(header::COOKIE, "a=1; login=ok; login=malicious".parse().unwrap());
+        headers.insert(
+            header::COOKIE,
+            "a=1; login=ok; login=malicious".parse().unwrap(),
+        );
         assert!(cookie_value(&headers, "login").is_none());
         headers.insert(header::COOKIE, "a=1; login=ok".parse().unwrap());
         assert_eq!(cookie_value(&headers, "login"), Some("ok"));
@@ -92,17 +114,28 @@ mod tests {
     #[test]
     fn userinfo_must_match_signed_subject_and_does_not_trust_unverified_email() {
         let mut claims = token::Claims {
-            subject: "id-42".into(), username: "id-42".into(), email: None,
-            name: None, groups: vec![],
+            subject: "id-42".into(),
+            username: "id-42".into(),
+            email: None,
+            name: None,
+            groups: vec![],
         };
-        assert!(token::merge_userinfo(&mut claims, &serde_json::json!({
-            "sub":"other-user", "preferred_username":"admin"
-        })).is_err());
+        assert!(token::merge_userinfo(
+            &mut claims,
+            &serde_json::json!({
+                "sub":"other-user", "preferred_username":"admin"
+            })
+        )
+        .is_err());
         assert_eq!(claims.username, "id-42");
-        token::merge_userinfo(&mut claims, &serde_json::json!({
-            "sub":"id-42", "preferred_username":"alice", "email":"alice@example.com",
-            "email_verified":false, "groups":["users"]
-        })).unwrap();
+        token::merge_userinfo(
+            &mut claims,
+            &serde_json::json!({
+                "sub":"id-42", "preferred_username":"alice", "email":"alice@example.com",
+                "email_verified":false, "groups":["users"]
+            }),
+        )
+        .unwrap();
         assert_eq!(claims.username, "alice");
         assert_eq!(claims.email, None);
         assert_eq!(claims.groups, vec!["users".to_string()]);
@@ -112,9 +145,16 @@ mod tests {
     fn id_token_signature_issuer_audience_nonce_and_expiry_are_checked() {
         let rng = SystemRandom::new();
         let pkcs8 = signature::EcdsaKeyPair::generate_pkcs8(
-            &signature::ECDSA_P256_SHA256_FIXED_SIGNING, &rng).unwrap();
+            &signature::ECDSA_P256_SHA256_FIXED_SIGNING,
+            &rng,
+        )
+        .unwrap();
         let keypair = signature::EcdsaKeyPair::from_pkcs8(
-            &signature::ECDSA_P256_SHA256_FIXED_SIGNING, pkcs8.as_ref(), &rng).unwrap();
+            &signature::ECDSA_P256_SHA256_FIXED_SIGNING,
+            pkcs8.as_ref(),
+            &rng,
+        )
+        .unwrap();
         let public = keypair.public_key().as_ref();
         let jwks = serde_json::json!({ "keys": [{
             "kid":"key1", "kty":"EC", "use":"sig", "alg":"ES256", "crv":"P-256",
@@ -128,32 +168,75 @@ mod tests {
         });
         let header = serde_json::json!({"alg":"ES256","kid":"key1","typ":"JWT"});
         let token = |claims: &Value| {
-            let data = format!("{}.{}",
+            let data = format!(
+                "{}.{}",
                 URL_SAFE_NO_PAD.encode(serde_json::to_vec(&header).unwrap()),
-                URL_SAFE_NO_PAD.encode(serde_json::to_vec(claims).unwrap()));
+                URL_SAFE_NO_PAD.encode(serde_json::to_vec(claims).unwrap())
+            );
             let sig = keypair.sign(&rng, data.as_bytes()).unwrap();
             format!("{}.{}", data, URL_SAFE_NO_PAD.encode(sig.as_ref()))
         };
         let jwt = token(&claims);
-        let verified = token::verify_id_token(&jwt, &jwks,
-            "https://auth.example.com", "rustproxy", "session-nonce").unwrap();
+        let verified = token::verify_id_token(
+            &jwt,
+            &jwks,
+            "https://auth.example.com",
+            "rustproxy",
+            "session-nonce",
+        )
+        .unwrap();
         assert_eq!(verified.subject, "id-42");
         assert_eq!(verified.username, "alice");
-        assert!(token::verify_id_token(&jwt, &jwks,
-            "https://other.example.com", "rustproxy", "session-nonce").is_err());
-        assert!(token::verify_id_token(&jwt, &jwks,
-            "https://auth.example.com", "other-client", "session-nonce").is_err());
-        assert!(token::verify_id_token(&jwt, &jwks,
-            "https://auth.example.com", "rustproxy", "wrong-nonce").is_err());
+        assert!(token::verify_id_token(
+            &jwt,
+            &jwks,
+            "https://other.example.com",
+            "rustproxy",
+            "session-nonce"
+        )
+        .is_err());
+        assert!(token::verify_id_token(
+            &jwt,
+            &jwks,
+            "https://auth.example.com",
+            "other-client",
+            "session-nonce"
+        )
+        .is_err());
+        assert!(token::verify_id_token(
+            &jwt,
+            &jwks,
+            "https://auth.example.com",
+            "rustproxy",
+            "wrong-nonce"
+        )
+        .is_err());
         let mut expired = claims.clone();
         expired["exp"] = serde_json::json!(now().unwrap() - 1);
-        assert!(token::verify_id_token(&token(&expired), &jwks,
-            "https://auth.example.com", "rustproxy", "session-nonce").is_err());
+        assert!(token::verify_id_token(
+            &token(&expired),
+            &jwks,
+            "https://auth.example.com",
+            "rustproxy",
+            "session-nonce"
+        )
+        .is_err());
         let mut wrong = claims.clone();
         wrong["sub"] = serde_json::json!("another-user");
         let forged_parts: Vec<_> = token(&wrong).split('.').map(str::to_string).collect();
-        let modified = format!("{}.{}.{}", forged_parts[0], forged_parts[1], jwt.split('.').last().unwrap());
-        assert!(token::verify_id_token(&modified, &jwks,
-            "https://auth.example.com", "rustproxy", "session-nonce").is_err());
+        let modified = format!(
+            "{}.{}.{}",
+            forged_parts[0],
+            forged_parts[1],
+            jwt.split('.').next_back().unwrap()
+        );
+        assert!(token::verify_id_token(
+            &modified,
+            &jwks,
+            "https://auth.example.com",
+            "rustproxy",
+            "session-nonce"
+        )
+        .is_err());
     }
 }

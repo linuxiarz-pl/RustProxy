@@ -17,6 +17,7 @@ pub trait Adapter: Send + Sync + std::fmt::Debug + 'static {
     fn portal(_settings: &Settings) -> Result<Option<Url>> {
         Ok(None)
     }
+    #[allow(clippy::result_large_err)]
     fn denied(
         status: StatusCode,
         response_headers: &HeaderMap,
@@ -298,6 +299,7 @@ impl<A: Adapter> Compiled<A> {
             headers.remove(name);
         }
     }
+    #[allow(clippy::result_large_err)]
     pub async fn authorize(
         &self,
         incoming: &HeaderMap,

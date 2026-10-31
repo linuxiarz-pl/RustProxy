@@ -45,7 +45,12 @@ mod authority_tests {
             .extensions_mut()
             .insert(LocalAddr("127.0.0.1:8080".parse().unwrap()));
         assert!(response_context(&snapshot, &invalid).validated.is_none());
-        assert!(crate::acl::routing_path_view("/encoded%2fslash").is_err());
+        assert_eq!(
+            crate::acl::routing_path_view("/encoded%2fslash")
+                .unwrap()
+                .as_ref(),
+            "/encoded/slash"
+        );
     }
 
     #[test]
@@ -478,6 +483,39 @@ mod authority_tests {
     }
 
     #[test]
+    fn encoded_slash_routes_on_normalized_path_but_preserves_upstream_target() {
+        let config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        let snapshot = crate::config::compile(config, 1, &validation_policy()).unwrap();
+        for suffix in ["/a%2Fb?x=1", "/a%2fb?x=1"] {
+            let mut request = Request::builder()
+                .method(Method::GET)
+                .uri(suffix)
+                .header(HOST, "localhost")
+                .body(Body::empty())
+                .unwrap();
+            request
+                .extensions_mut()
+                .insert(LocalAddr("127.0.0.1:8080".parse().unwrap()));
+
+            let context = response_context(&snapshot, &request);
+            let route = context.route.as_ref().expect("route selected");
+            let routing_path = context
+                .validated
+                .as_ref()
+                .and_then(|validated| validated.decoded_path.as_deref())
+                .expect("encoded slash creates a normalized routing path");
+            assert_eq!(routing_path, "/a/b");
+            assert!(route.rewritten_path(routing_path).unwrap().is_none());
+
+            let public_suffix = request.uri().path_and_query().unwrap().as_str();
+            assert_eq!(public_suffix, suffix);
+            let backend = route.backend.as_ref().expect("reverse-proxy backend");
+            let upstream = upstream_uri(backend, public_suffix).unwrap();
+            assert_eq!(upstream.path_and_query().unwrap().as_str(), suffix);
+        }
+    }
+
+    #[test]
     fn upstream_uri_preserves_nested_url_query_without_rejecting_valid_separators() {
         let config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
         let snapshot = crate::config::compile(config, 1, &validation_policy()).unwrap();
@@ -670,6 +708,16 @@ mod graceful_h2_tests {
     use super::*;
     use std::fmt;
 
+    fn validation_policy() -> crate::config::ValidationPolicy {
+        crate::config::ValidationPolicy {
+            tls_addr: None,
+            cert_dir: None,
+            data_dir: None,
+            proxy_addr: "127.0.0.1:8080".parse().unwrap(),
+            admin_addr: "127.0.0.1:9090".parse().unwrap(),
+        }
+    }
+
     #[derive(Debug)]
     struct H2DebugError(&'static str);
     impl fmt::Display for H2DebugError {
@@ -697,7 +745,7 @@ mod graceful_h2_tests {
         let backend = &snapshot.pools[0].members[0].backend;
         assert_eq!(
             backend.request_origin_uri.to_string(),
-            backend.request_origin
+            format!("{}/", backend.request_origin)
         );
         for suffix in [
             "/",

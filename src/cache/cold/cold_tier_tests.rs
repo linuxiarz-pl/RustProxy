@@ -979,8 +979,10 @@ mod cold_tier_tests {
 
     #[test]
     fn cold_path_cannot_escape_data_directory() {
-        let mut settings = Settings::default();
-        settings.cold_path = "../outside".into();
+        let mut settings = Settings {
+            cold_path: "../outside".into(),
+            ..Default::default()
+        };
         assert!(settings.validate().is_err());
         settings.cold_path = "/tmp/outside".into();
         assert!(settings.validate().is_err());

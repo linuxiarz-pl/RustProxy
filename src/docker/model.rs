@@ -212,7 +212,7 @@ fn normalize_fingerprint(value: &str) -> Result<String> {
 fn fingerprint_bytes(value: &str) -> Result<[u8; 32]> {
     let value = normalize_fingerprint(value)?;
     let mut out = [0u8; 32];
-    for (index, chunk) in value.as_bytes().chunks_exact(2).enumerate() {
+    for (index, chunk) in value.as_bytes().as_chunks::<2>().0.iter().enumerate() {
         let hi = (chunk[0] as char)
             .to_digit(16)
             .context("invalid TLS fingerprint")? as u8;

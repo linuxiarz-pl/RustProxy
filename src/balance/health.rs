@@ -116,14 +116,15 @@ impl BackendState {
             return true;
         }
         let mut h = lock(&self.health);
-        if !h.passive_healthy && h.active_healthy && !h.checked {
-            if h.passive_ejected_at
+        if !h.passive_healthy
+            && h.active_healthy
+            && !h.checked
+            && h.passive_ejected_at
                 .is_some_and(|at| at.elapsed() >= h.passive_cooldown)
-            {
-                let previous = h.healthy;
-                Self::clear_passive_ejection(&mut h);
-                self.finish_transition(&mut h, previous);
-            }
+        {
+            let previous = h.healthy;
+            Self::clear_passive_ejection(&mut h);
+            self.finish_transition(&mut h, previous);
         }
         h.healthy
     }

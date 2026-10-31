@@ -296,6 +296,7 @@ struct ColdDraft {
     _memory_lease: TransientLease,
 }
 
+#[allow(clippy::large_enum_variant)]
 enum ColdCommand {
     Store(ColdDraft),
     Delete(Vec<PathBuf>),

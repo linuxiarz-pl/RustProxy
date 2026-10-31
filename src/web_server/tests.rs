@@ -412,10 +412,7 @@ async fn too_many_byte_ranges_are_rejected() {
     let tmp = TempDir::new().unwrap();
     std::fs::write(tmp.path().join("file.txt"), b"0123456789").unwrap();
     let service = service(tmp.path(), false);
-    let ranges = std::iter::repeat("0-0")
-        .take(17)
-        .collect::<Vec<_>>()
-        .join(",");
+    let ranges = std::iter::repeat_n("0-0", 17).collect::<Vec<_>>().join(",");
     let mut ranged = request(Method::GET, "/file.txt");
     ranged
         .headers_mut()

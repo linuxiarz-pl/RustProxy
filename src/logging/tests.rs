@@ -62,8 +62,10 @@ mod tests {
             "transform_effective_enabled".into(),
         );
         format.static_fields.insert("service".into(), "edge".into());
-        let mut settings = Settings::default();
-        settings.format = format.clone();
+        let settings = Settings {
+            format: format.clone(),
+            ..Default::default()
+        };
         settings.validate().unwrap();
         let value = format_entry(&entry(), &format);
         assert_eq!(value["http_status"], 200);
@@ -399,9 +401,6 @@ mod tests {
         let mut live = logs.subscribe();
         let mut sentinel = entry();
         sentinel.id = 6;
-        let mut history = logs.entries.lock().unwrap();
-        history.push_back(HistoryEntry::Owned(sentinel.clone()));
-
         let mut item = entry();
         item.path = "/contention/€\"quoted\"".into();
         item.authority = Some("app.example:443".into());
@@ -409,14 +408,19 @@ mod tests {
         let expected = serde_json::to_value(&item).unwrap();
         let producer = logs.clone();
         let (finished, completion) = std::sync::mpsc::channel();
-        let worker = std::thread::spawn(move || {
-            producer.push(item);
-            finished.send(()).unwrap();
-        });
-        let completed = completion.recv_timeout(Duration::from_secs(2));
-        drop(history);
+        let worker = {
+            let mut history = logs.entries.lock().unwrap();
+            history.push_back(HistoryEntry::Owned(sentinel.clone()));
+            let worker = std::thread::spawn(move || {
+                producer.push(item);
+                finished.send(()).unwrap();
+            });
+            let completed = completion.recv_timeout(Duration::from_secs(2));
+            drop(history);
+            completed.expect("history contention must not block live/sink delivery");
+            worker
+        };
         worker.join().unwrap();
-        completed.expect("history contention must not block live/sink delivery");
 
         assert_eq!(logs.dropped.load(Ordering::Relaxed), 1);
         assert_eq!(

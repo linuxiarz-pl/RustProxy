@@ -208,7 +208,7 @@ let upstream_result = loop {
     let selection = match pool
         .select_retry_wait(
             context.client_ip,
-            &retry_headers,
+            retry_headers,
             tls,
             &attempted_backends,
         )
@@ -232,7 +232,7 @@ let upstream_result = loop {
     let Some(next_request) = retry_request(
         &retry_method,
         upstream_request_version(&next_backend, false),
-        &retry_headers,
+        retry_headers,
         &next_backend,
         &original_host,
         &origin_suffix,

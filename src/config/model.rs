@@ -151,23 +151,13 @@ pub struct HostPolicy {
     pub hosts: Vec<String>,
     pub acl: Acl,
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AclProfile {
     pub id: String,
     pub name: String,
     pub acl: Option<Acl>,
     pub country_access: crate::rate_limit::CountryAccess,
-}
-impl Default for AclProfile {
-    fn default() -> Self {
-        Self {
-            id: String::new(),
-            name: String::new(),
-            acl: None,
-            country_access: Default::default(),
-        }
-    }
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

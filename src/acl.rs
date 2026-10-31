@@ -264,13 +264,19 @@ pub fn routing_path(raw: &str) -> Result<String> {
             let high = digit(bytes[index + 1]).context("invalid path escape")?;
             let low = digit(bytes[index + 2]).context("invalid path escape")?;
             let decoded = (high << 4) | low;
-            ensure!(
-                decoded >= 32
-                    && decoded != 127
-                    && !matches!(decoded, b'/' | b'\\' | b'%' | b'?' | b'#' | b';'),
-                "ambiguous encoded path character"
-            );
-            out.push(decoded);
+            if decoded == b'/' {
+                if out.last().copied() != Some(b'/') {
+                    out.push(b'/');
+                }
+            } else {
+                ensure!(
+                    decoded >= 32
+                        && decoded != 127
+                        && !matches!(decoded, b'\\' | b'%' | b'?' | b'#' | b';'),
+                    "ambiguous encoded path character"
+                );
+                out.push(decoded);
+            }
             index += 3;
         } else {
             ensure!(

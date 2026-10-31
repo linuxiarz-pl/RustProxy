@@ -81,12 +81,14 @@ impl HealthCheck {
 
 fn decode_probe_hex(value: &str) -> Result<Vec<u8>> {
     ensure!(
-        value.len() <= 256 && value.len() % 2 == 0 && value.is_ascii(),
+        value.len() <= 256 && value.len().is_multiple_of(2) && value.is_ascii(),
         "invalid probe hex length"
     );
     value
         .as_bytes()
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|chunk| {
             let hex = |byte: u8| -> Option<u8> {
                 match byte {

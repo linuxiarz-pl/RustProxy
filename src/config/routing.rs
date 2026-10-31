@@ -101,8 +101,8 @@ fn compile_routing(
         for definition in host.backends.iter().filter(|_| needs_proxy_pool) {
             let mut backend = compile_backend_with_timeout(
                 &definition.backend(),
-                &desired_policy,
-                &guarded_bindings,
+                desired_policy,
+                guarded_bindings,
                 &host.load_balancing.keepalive,
                 host.proxy_timeouts
                     .connect_timeout()
@@ -224,7 +224,7 @@ fn compile_routing(
                 authentik: &host.authentik,
                 oidc: &host.oidc,
             }
-            .compile(&desired_policy, &guarded_bindings)?,
+            .compile(desired_policy, guarded_bindings)?,
             id: host.id.clone(),
             bindings: host_bindings,
             acl_profile_id: host.acl_profile_id.clone(),

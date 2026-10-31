@@ -34,7 +34,7 @@ pub fn minify(body: &[u8]) -> Result<Vec<u8>> {
         if ch == '/' && chars.peek() == Some(&'*') {
             chars.next();
             let mut previous = '\0';
-            while let Some(next) = chars.next() {
+            for next in chars.by_ref() {
                 if previous == '*' && next == '/' {
                     break;
                 }

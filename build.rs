@@ -8,7 +8,10 @@ fn panel_styles(
     println!("cargo:rerun-if-env-changed=RUST_PROXY_PYTHON");
     let helper = root.join("scripts/build/panel_css.py");
     println!("cargo:rerun-if-changed={}", helper.display());
-    println!("cargo:rerun-if-changed={}", root.join("src/admin/web/css").display());
+    println!(
+        "cargo:rerun-if-changed={}",
+        root.join("src/admin/web/css").display()
+    );
     let interpreters = match env::var_os("RUST_PROXY_PYTHON") {
         Some(value) if !value.is_empty() => vec![value],
         _ => vec!["python3".into(), "python".into()],

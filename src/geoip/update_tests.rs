@@ -18,14 +18,20 @@ mod tests {
 
     #[test]
     fn settings_require_https_and_safe_bounds() {
-        let mut settings = UpdateSettings::default();
-        settings.ipv4_url = "http://example.invalid/db.csv".into();
+        let mut settings = UpdateSettings {
+            ipv4_url: "http://example.invalid/db.csv".into(),
+            ..Default::default()
+        };
         assert!(settings.validate().is_err());
-        let mut settings = UpdateSettings::default();
-        settings.interval_seconds = 59;
+        let mut settings = UpdateSettings {
+            interval_seconds: 59,
+            ..Default::default()
+        };
         assert!(settings.validate().is_err());
-        let mut settings = UpdateSettings::default();
-        settings.max_bytes = DEFAULT_MAX_BYTES + 1;
+        let mut settings = UpdateSettings {
+            max_bytes: DEFAULT_MAX_BYTES + 1,
+            ..Default::default()
+        };
         assert!(settings.validate().is_err());
     }
 

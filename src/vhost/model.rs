@@ -273,16 +273,12 @@ impl Default for LocationResponse {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Source {
+    #[default]
     ReverseProxy,
     WebServer { web_service_id: String },
-}
-impl Default for Source {
-    fn default() -> Self {
-        Self::ReverseProxy
-    }
 }
 impl Source {
     pub fn is_reverse_proxy(&self) -> bool {

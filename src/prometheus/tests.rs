@@ -100,7 +100,7 @@ mod tests {
         state
             .prometheus_token_hash
             .store(Some(Arc::new(auth::secret_hash(token))));
-        let router = router(state);
+        let router = router(state, None);
         let make = |path: &str, peer: Option<&str>, bearer: Option<&str>| {
             let mut builder = Request::builder().uri(path);
             if let Some(peer) = peer {

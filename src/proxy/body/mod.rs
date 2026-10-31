@@ -251,7 +251,7 @@ impl Drop for Exchange {
             sni: None,
             authority: None,
             matched_by: None,
-            cache_reason: *self
+            cache_reason: self
                 .cache_reason
                 .get_mut()
                 .unwrap_or_else(|e| e.into_inner()),

@@ -17,7 +17,7 @@ use zeroize::Zeroizing;
 
 const MAX_PEM: u64 = 131_072;
 const MAX_CERTIFICATE_PATH: usize = 4096;
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -27,16 +27,6 @@ pub struct Settings {
     pub policy: ProtocolPolicy,
     #[serde(skip)]
     pub forced_mismatches: HashSet<(String, String)>,
-}
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            default_certificate: None,
-            certificates: Vec::new(),
-            policy: ProtocolPolicy::default(),
-            forced_mismatches: HashSet::new(),
-        }
-    }
 }
 impl Settings {
     pub fn is_empty(&self) -> bool {

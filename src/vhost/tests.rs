@@ -21,11 +21,13 @@ mod default_listener_tests {
     }
     #[test]
     fn listener_plan_inherits_legacy_h2_limits_and_prefers_listener_override() {
-        let mut config = Config::default();
-        config.http2 = crate::settings::Http2Connections {
-            idle_timeout_seconds: 111,
-            max_connection_lifetime_seconds: 222,
-            drain_timeout_seconds: 33,
+        let mut config = Config {
+            http2: crate::settings::Http2Connections {
+                idle_timeout_seconds: 111,
+                max_connection_lifetime_seconds: 222,
+                drain_timeout_seconds: 33,
+            },
+            ..Default::default()
         };
         config.listeners.endpoints = serde_json::from_value(json!([
             {

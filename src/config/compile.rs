@@ -1,3 +1,9 @@
+type PhpEndpointPolicy = (
+    String,
+    std::collections::BTreeMap<String, String>,
+    std::collections::BTreeMap<String, String>,
+);
+
 pub fn compile_with_active(
     mut config: Config,
     revision: u64,
@@ -67,14 +73,7 @@ pub fn compile_with_active(
         "too many Web Services (max 128)"
     );
     let mut web_services = HashMap::new();
-    let mut php_endpoint_policies: HashMap<
-        String,
-        (
-            String,
-            std::collections::BTreeMap<String, String>,
-            std::collections::BTreeMap<String, String>,
-        ),
-    > = HashMap::new();
+    let mut php_endpoint_policies: HashMap<String, PhpEndpointPolicy> = HashMap::new();
     for service in &mut config.web_services {
         service
             .validate()

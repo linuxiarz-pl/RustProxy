@@ -49,6 +49,7 @@ pub struct SinkStats {
     pub errors: u64,
 }
 
+#[allow(clippy::large_enum_variant)]
 enum HistoryEntry {
     Owned(LogEntry),
     Shared(Arc<LogEntry>),
