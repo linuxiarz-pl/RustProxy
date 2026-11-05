@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# RustProxy multi-arch OCI builder for RouterOS.
-# Rust compilation runs on BUILDPLATFORM. Target binaries are cross-compiled,
-# so rustc/cargo do not run through QEMU for arm64 builds.
+# RustProxy multi-arch OCI builder for RouterOS (cross-compiled, no QEMU rustc).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -74,8 +72,7 @@ VERSION="$(awk '
 ' "$PROJECT_ROOT/Cargo.toml")"
 [[ -n "$VERSION" ]] || { echo "Cannot determine package version from Cargo.toml" >&2; exit 1; }
 
-# Registry/image. Preferred format: REGISTRY + IMAGE_NAME.
-# OCI_IMAGE is kept as a compatible shorthand.
+# Image: REGISTRY + IMAGE_NAME (or OCI_IMAGE shorthand).
 if [[ -n "${OCI_IMAGE:-}" ]]; then
   IMAGE_REPO="${OCI_IMAGE%/}"
   REGISTRY="${OCI_REGISTRY:-${IMAGE_REPO%%/*}}"

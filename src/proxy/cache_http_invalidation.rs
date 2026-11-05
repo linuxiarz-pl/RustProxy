@@ -11,17 +11,17 @@ fn cache_http_invalidation_request(
 ) -> Result<crate::cache::InvalidationRequest, &'static str> {
     let mut lengths = request
         .headers()
-        .get_all(http::header::CONTENT_LENGTH)
+        .get_all(::http::header::CONTENT_LENGTH)
         .iter();
     if let Some(length) = lengths.next() {
         if lengths.next().is_some() || length.as_bytes() != b"0" {
             return Err("BAN/PURGE must not contain a request body");
         }
     }
-    if request.headers().contains_key("upgrade")
+    if request.headers().contains_key(::http::header::UPGRADE)
         || request
             .headers()
-            .contains_key(http::header::TRANSFER_ENCODING)
+            .contains_key(::http::header::TRANSFER_ENCODING)
         || !request.body().is_end_stream()
     {
         return Err("BAN/PURGE must not contain a request body or upgrade");
@@ -207,6 +207,6 @@ async fn cache_http_invalidation(
     let mut response = (code, axum::Json(serde_json::json!({"result": result}))).into_response();
     response
         .headers_mut()
-        .insert("cache-control", HeaderValue::from_static("no-store"));
+        .insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     response
 }

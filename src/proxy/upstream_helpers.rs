@@ -41,7 +41,7 @@ fn should_replace_error_page(response: &Response, minimal_welcome: bool) -> bool
             .is_none()
 }
 
-async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next) -> Response {
+async fn observe(state: Arc<App>, mut request: Request) -> Response {
     let snapshot = state.config.load_full();
     let selected = response_context(&snapshot, &request);
     let frontend_context = selected.frontend.clone();
@@ -65,7 +65,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
     let is_head = method == Method::HEAD;
     let ws_attempt = request
         .headers()
-        .get("upgrade")
+        .get(::http::header::UPGRADE)
         .is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"websocket"))
         || (request.version() == Version::HTTP_2
             && request.method() == Method::CONNECT
@@ -148,10 +148,14 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
             .unwrap_or_else(|| request.uri().authority().map(|v| v.as_str()).unwrap_or("")),
         253,
     );
-    let initial_client_ip = request
-        .extensions()
-        .get::<PeerAddr>()
-        .map(|peer| peer.0.ip().to_string());
+    let initial_client_ip = request.extensions().get::<PeerAddr>().map(|peer| {
+        request
+            .extensions()
+            .get::<Arc<crate::forwarding::PeerFormatting>>()
+            .and_then(|formatting| formatting.raw_peer_text())
+            .map(str::to_owned)
+            .unwrap_or_else(|| peer.0.ip().to_string())
+    });
     let user_agent = state
         .logs
         .capture_user_agent()
@@ -221,7 +225,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         .and_then(|frontend| frontend.proxy_timeouts.send_timeout())
         .unwrap_or(state.body_idle_timeout);
     let request = request.map(|body| wrap_observed_request(body, &exchange, request_send_timeout));
-    let mut response = next.run(request).await;
+    let mut response = dispatch(state.clone(), request).await;
     let final_route_context = response
         .extensions()
         .get::<FinalRouteContext>()
@@ -277,7 +281,7 @@ async fn observe(State(state): State<Arc<App>>, mut request: Request, next: Next
         }
         response
             .headers_mut()
-            .insert("cache-control", HeaderValue::from_static("no-store"));
+            .insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     } else {
         if response
             .extensions()

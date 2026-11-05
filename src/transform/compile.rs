@@ -50,7 +50,7 @@ fn transformer(kind: Kind) -> &'static dyn Transformer {
 
 pub fn no_transform(headers: &HeaderMap) -> bool {
     headers
-        .get_all("cache-control")
+        .get_all(::http::header::CACHE_CONTROL)
         .iter()
         .filter_map(|value| value.to_str().ok())
         .any(|value| {
@@ -65,7 +65,7 @@ pub fn no_transform(headers: &HeaderMap) -> bool {
 }
 
 fn content_type_kind(headers: &HeaderMap) -> Option<Kind> {
-    let value = headers.get("content-type")?.to_str().ok()?;
+    let value = headers.get(::http::header::CONTENT_TYPE)?.to_str().ok()?;
     let mime = value.split(';').next()?.trim().to_ascii_lowercase();
     match mime.as_str() {
         "application/javascript"
@@ -118,7 +118,7 @@ fn kind_enabled(kind: Kind, settings: &Settings) -> bool {
 }
 
 fn supported_encoding(headers: &HeaderMap) -> Option<Option<&'static str>> {
-    let Some(value) = headers.get("content-encoding") else {
+    let Some(value) = headers.get(::http::header::CONTENT_ENCODING) else {
         return Some(None);
     };
     let value = value.to_str().ok()?.trim();
@@ -188,7 +188,7 @@ fn decode<'a>(body: &'a [u8], encoding: Option<&str>, limit: usize) -> Result<Co
 }
 
 fn drop_vary_accept_encoding(headers: &mut HeaderMap) {
-    let values: Vec<_> = headers.get_all("vary").iter().cloned().collect();
+    let values: Vec<_> = headers.get_all(::http::header::VARY).iter().cloned().collect();
     if values.is_empty() {
         return;
     }
@@ -216,10 +216,10 @@ fn drop_vary_accept_encoding(headers: &mut HeaderMap) {
             }
         }
     }
-    headers.remove("vary");
+    headers.remove(::http::header::VARY);
     if !retained.is_empty() {
         if let Ok(value) = HeaderValue::from_str(&retained.join(", ")) {
-            headers.insert("vary", value);
+            headers.insert(::http::header::VARY, value);
         }
     }
 }

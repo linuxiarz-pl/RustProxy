@@ -1,6 +1,4 @@
-/* Application startup, authentication, navigation, page chrome and draft dock.
- * Order is defined in manifest.json; responsive rules are centralized in 70-responsive.css.
- */
+/* Application startup, authentication, navigation, page chrome and draft dock */
 
 html.app-loading .shell {
   visibility: hidden;

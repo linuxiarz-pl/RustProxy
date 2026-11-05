@@ -12,7 +12,7 @@ mod tests {
         assert!(documents.iter().any(|doc| doc["path"] == "docs/PHP_FPM.md"));
         assert!(documents
             .iter()
-            .any(|doc| doc["path"] == "docs/TLS_POST_QUANTUM.md"));
+            .any(|doc| doc["path"] == "docs/FEATURES.md"));
         assert!(documents.iter().all(|doc| {
             doc["path"].as_str().is_some_and(|value| !value.is_empty())
                 && doc["title"].as_str().is_some_and(|value| !value.is_empty())

@@ -22,8 +22,8 @@ if let Some(spec) = &route.redirect {
     };
     let status = StatusCode::from_u16(spec.status).unwrap_or(StatusCode::FOUND);
     let mut response = status.into_response();
-    response.headers_mut().insert(http::header::LOCATION, location);
-    response.headers_mut().insert("cache-control", HeaderValue::from_static("no-store"));
+    response.headers_mut().insert(::http::header::LOCATION, location);
+    response.headers_mut().insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     return response;
 }
 if route.unavailable {
@@ -33,7 +33,7 @@ if route.unavailable {
     );
     response
         .headers_mut()
-        .insert("retry-after", HeaderValue::from_static("1"));
+        .insert(::http::header::RETRY_AFTER, HeaderValue::from_static("1"));
     if let Some(fallback) = execute_error_fallback(
         state.clone(), peer, local, &snapshot, &host, tls, route,
         response.status(), &fallback_request, &fallback_body,
@@ -61,7 +61,7 @@ let (backend, backend_lease, affinity_cookie) = if let Some(pool) = &route.pool 
             );
             response
                 .headers_mut()
-                .insert("retry-after", HeaderValue::from_static("1"));
+                .insert(::http::header::RETRY_AFTER, HeaderValue::from_static("1"));
             if let Some(fallback) = execute_error_fallback(
                 state.clone(), peer, local, &snapshot, &host, tls, route,
                 response.status(), &fallback_request, &fallback_body,
@@ -77,7 +77,7 @@ let (backend, backend_lease, affinity_cookie) = if let Some(pool) = &route.pool 
             );
             response
                 .headers_mut()
-                .insert("retry-after", HeaderValue::from_static("1"));
+                .insert(::http::header::RETRY_AFTER, HeaderValue::from_static("1"));
             if let Some(fallback) = execute_error_fallback(
                 state.clone(), peer, local, &snapshot, &host, tls, route,
                 response.status(), &fallback_request, &fallback_body,
@@ -253,7 +253,7 @@ if let Some(identity) = identity {
 if websocket_legacy_support {
     if let Some(upstream_host) = request.headers().get(HOST).cloned() {
         if let Some(origin) = legacy_websocket_origin(&backend.request_origin, &upstream_host) {
-            request.headers_mut().insert("origin", origin);
+            request.headers_mut().insert(::http::header::ORIGIN, origin);
         }
     }
 }
@@ -263,8 +263,8 @@ let effective_policy = cache_plan::combine_policy(original_policy, || {
         request.uri().query().is_some(), cache_settings,
     )
 });
-let force_vary_cookie = force_cache && request.headers().contains_key("cookie");
-let force_vary_authorization = force_cache && request.headers().contains_key("authorization");
+let force_vary_cookie = force_cache && request.headers().contains_key(::http::header::COOKIE);
+let force_vary_authorization = force_cache && request.headers().contains_key(::http::header::AUTHORIZATION);
 let effective_reason = effective_policy.bypass_reason();
 let revalidation_reason = effective_policy.revalidation_reason();
 let effective_cacheable = effective_reason.is_none();
@@ -272,15 +272,15 @@ let range_selection = cache_plan::range_selection(
     effective_cacheable, request.method(), request.headers(),
 );
 let if_range = if effective_cacheable {
-    request.headers().get("if-range").cloned()
+    request.headers().get(::http::header::IF_RANGE).cloned()
 } else { None };
 let range_requested = !matches!(range_selection, crate::cache::RangeSelection::None);
 
 let cache_route = route.id.as_str();
 let mut cache_key_headers = None;
-if effective_cacheable && ignore_static_cookie && request.headers().contains_key("cookie") {
+if effective_cacheable && ignore_static_cookie && request.headers().contains_key(::http::header::COOKIE) {
     let mut headers = request.headers().clone();
-    headers.remove("cookie");
+    headers.remove(::http::header::COOKIE);
     cache_key_headers = Some(headers);
 }
 let key_headers = cache_key_headers

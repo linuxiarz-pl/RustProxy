@@ -90,7 +90,7 @@ pub(super) fn range_selection(
 ) -> crate::cache::RangeSelection {
     if cache_eligible {
         crate::cache::request_range(method, headers)
-    } else if headers.contains_key("range") {
+    } else if headers.contains_key(::http::header::RANGE) {
         crate::cache::RangeSelection::Unsupported
     } else {
         crate::cache::RangeSelection::None

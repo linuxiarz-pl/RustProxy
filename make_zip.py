@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 MANAGED = [
     'src', 'tests', 'scripts', 'tools', 'integrations', 'nagios', 'docker-agent', 'migrations', 'examples', 'docs', 'langs', 'deploy', 'grafana',
     '.github', '.cargo', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'rust-toolchain.toml', 'UPDATE_CHECK.toml',
-    'dev.sh', 'upgrade.sh', 'install.sh', 'install-debian13.sh', 'update.sh', 'README.md', 'ROADMAP.md',
+    'dev.sh', 'upgrade.sh', 'install.sh', 'install-debian13.sh', 'update.sh', 'README.md', 'LICENSE',
     'CHANGELOG.md', 'AGENTS.md', '.env.example', '.gitignore', '.dockerignore',
     'Dockerfile', 'make_zip.py',
 ]
@@ -39,9 +39,7 @@ def files() -> list[Path]:
             rel = file.relative_to(ROOT)
             if any(part in EXCLUDED for part in rel.parts) or file.suffix in ('.pyc', '.pyo', '.zip'):
                 continue
-            # Never ship local environment files from recursively managed trees.
-            # Explicit templates such as .env.example remain safe because they are
-            # named in MANAGED and do not have the exact basename `.env`.
+            # Never ship local .env files; templates such as .env.example are listed explicitly.
             if rel.name == '.env':
                 continue
             if rel.as_posix() == 'docker-agent/docker-agent':

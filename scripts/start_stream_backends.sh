@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Start two TCP and two UDP mock backends for RustProxy Stream tests.
 # Usage: ./start_stream_backends.sh [bind-host]
-# Defaults to loopback for safety. Use 0.0.0.0 only on a controlled test network.
 set -euo pipefail
 
 DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

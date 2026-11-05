@@ -3143,7 +3143,7 @@
                                     <p class="fine" data-i18n="tlsPqcHelp">TLS 1.3 only: prioritize hybrid
                                         X25519MLKEM768 with classic key exchanges as fallback. This is a key exchange
                                         group, not a cipher suite. Disabled by default.</p>
-                                    <a href="/docs#doc=docs%2FTLS_POST_QUANTUM.md" target="_blank"
+                                    <a href="/docs#doc=docs%2FTRANSPORT.md" target="_blank"
                                         rel="noopener noreferrer" data-i18n="tlsPqcDocs">Learn about PQC, compatibility
                                         and testing (documentation)</a>
                                 </div>
@@ -4300,24 +4300,52 @@ log_errors = On</code></pre>
                 <span aria-hidden="true" class="brand-mark">r<span>/</span>p</span>
                 <div><span class="small-label">RustProxy</span><strong>__RUSTPROXY_VERSION__</strong></div>
             </div>
+            <p data-i18n="aboutTagline">Reverse proxy, web server, certificate manager and traffic monitor in a single
+                service with a built-in administration panel.</p>
             <dl class="about-meta">
                 <div>
                     <dt data-i18n="aboutAuthor">Author</dt>
-                    <dd>Mateusz Gruszczynski @linuxiarz.pl</dd>
+                    <dd>Mateusz Gruszczyński · linuxiarz.pl</dd>
                 </div>
                 <div>
                     <dt data-i18n="aboutLicense">License</dt>
-                    <dd data-i18n="aboutLicenseValue">GNU AGPL v3</dd>
+                    <dd data-i18n="aboutLicenseValue">GNU AGPL v3.0 or later</dd>
+                </div>
+                <div>
+                    <dt data-i18n="aboutCopyright">Copyright</dt>
+                    <dd>© 2026 Mateusz Gruszczyński</dd>
+                </div>
+                <div>
+                    <dt data-i18n="aboutSpdx">SPDX identifier</dt>
+                    <dd><code>AGPL-3.0-or-later</code></dd>
                 </div>
             </dl>
-            <p data-i18n="aboutOpenSourceText">RustProxy is an open-source project. Its source code is publicly
-                available for inspection, development and community contribution.</p>
-            <a class="outline about-repository" href="https://git.linuxiarz.pl/gru/RustProxy" rel="noopener noreferrer"
-                target="_blank"><span data-i18n="aboutRepository">Official source
-                    repository</span><span>git.linuxiarz.pl/gru/RustProxy</span></a>
-            <a class="outline about-repository" href="https://rustproxy.linuxiarz.pl/" rel="noopener noreferrer"
-                target="_blank"><span data-i18n="aboutPackagesRepository">Official package
-                    repository</span><span>rustproxy.linuxiarz.pl</span></a>
+            <section class="about-license" aria-labelledby="about-license-title">
+                <h3 class="small-label" data-i18n="aboutLicenseTitle" id="about-license-title">License summary</h3>
+                <p data-i18n="aboutOpenSourceText">RustProxy is free and open-source software. You may use, study,
+                    modify and redistribute it under the terms of the GNU Affero General Public License, version 3
+                    or any later version.</p>
+                <ul>
+                    <li data-i18n="aboutLicensePointUse">Use it for any purpose, including commercial deployments.</li>
+                    <li data-i18n="aboutLicensePointShare">Distributed copies and modified versions must stay under the
+                        same license and include their source code.</li>
+                    <li data-i18n="aboutLicensePointNetwork">If you run a modified version as a network service, its
+                        users must be able to obtain the modified source code.</li>
+                    <li data-i18n="aboutLicensePointWarranty">The software is provided without any warranty.</li>
+                </ul>
+            </section>
+            <div class="about-links">
+                <a class="outline about-repository" href="https://rustproxy.linuxiarz.pl/" rel="noopener noreferrer"
+                    target="_blank"><span data-i18n="aboutPackagesRepository">Website and packages</span><span>rustproxy.linuxiarz.pl</span></a>
+                <a class="outline about-repository" href="https://git.linuxiarz.pl/gru/RustProxy"
+                    rel="noopener noreferrer" target="_blank"><span data-i18n="aboutRepository">Source
+                        code</span><span>git.linuxiarz.pl/gru/RustProxy</span></a>
+                <a class="outline about-repository" href="/docs#doc=docs%2FREADME.md" rel="noopener"
+                    target="_blank"><span data-i18n="aboutDocumentation">Documentation and API
+                        reference</span><span>/docs</span></a>
+                <a class="outline about-repository" href="/docs#doc=LICENSE" rel="noopener" target="_blank"><span
+                        data-i18n="aboutLicenseText">Full license text</span><span>LICENSE</span></a>
+            </div>
         </article>
     </dialog>
     <div aria-live="polite" class="toast" hidden="" id="toast" popover="manual" role="status"></div>

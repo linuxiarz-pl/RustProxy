@@ -1,7 +1,8 @@
-// Boundary/runtime helpers intentionally keep explicit typed parameters; Clippy's
-// argument-count threshold is stylistic and does not improve these call sites.
 #![allow(clippy::too_many_arguments)]
 #![cfg_attr(test, allow(clippy::field_reassign_with_default))]
+
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 include!("main/bootstrap.rs");
 include!("main/admin_runtime.rs");

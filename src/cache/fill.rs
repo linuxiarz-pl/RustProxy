@@ -92,9 +92,9 @@ impl Candidate {
                 .fetch_add(1, Ordering::Relaxed);
             return;
         }
-        if !self.headers.contains_key("date") {
+        if !self.headers.contains_key(::http::header::DATE) {
             if let Ok(value) = httpdate::fmt_http_date(SystemTime::now()).parse() {
-                self.headers.insert("date", value);
+                self.headers.insert(::http::header::DATE, value);
             }
         }
         self.headers.remove("x-request-id");

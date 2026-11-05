@@ -46,7 +46,7 @@ fn canonical_host_redirect(
     );
     response
         .headers_mut()
-        .insert("cache-control", HeaderValue::from_static("no-store"));
+        .insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     Some(response)
 }
 
@@ -62,9 +62,9 @@ fn force_ssl_redirect(
     let mut response = StatusCode::PERMANENT_REDIRECT.into_response();
     response
         .headers_mut()
-        .insert(http::header::LOCATION, location);
+        .insert(::http::header::LOCATION, location);
     response
         .headers_mut()
-        .insert("cache-control", HeaderValue::from_static("no-store"));
+        .insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     Some(response)
 }

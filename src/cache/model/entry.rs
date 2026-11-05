@@ -333,8 +333,7 @@ impl Settings {
             if transformed {
                 value.push_str("; transformed");
             }
-            headers.append(
-                "cache-status",
+            headers.append(::http::header::CACHE_STATUS,
                 HeaderValue::from_str(&value).expect("generated Cache-Status member"),
             );
         }

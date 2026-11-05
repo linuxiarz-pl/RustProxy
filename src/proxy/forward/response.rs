@@ -85,11 +85,11 @@
             );
             response
                 .headers_mut()
-                .insert("cache-control", HeaderValue::from_static("no-store"));
+                .insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
             if status == StatusCode::SERVICE_UNAVAILABLE {
                 response
                     .headers_mut()
-                    .insert("retry-after", HeaderValue::from_static("1"));
+                    .insert(::http::header::RETRY_AFTER, HeaderValue::from_static("1"));
             }
             response
         }

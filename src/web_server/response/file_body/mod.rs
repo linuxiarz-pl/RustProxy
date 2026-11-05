@@ -80,3 +80,62 @@ where
 
 #[cfg(test)]
 mod tests;
+
+/// Reads a regular file in bounded chunks on the calling task.
+#[cfg(unix)]
+pub(super) struct InlineFileStream {
+    file: std::fs::File,
+    offset: u64,
+    remaining: u64,
+    chunk: usize,
+}
+
+#[cfg(unix)]
+impl InlineFileStream {
+    pub(super) fn new(file: std::fs::File, offset: u64, length: u64, chunk: usize) -> Self {
+        Self {
+            file,
+            offset,
+            remaining: length,
+            chunk: chunk.max(1),
+        }
+    }
+}
+
+#[cfg(unix)]
+impl Stream for InlineFileStream {
+    type Item = Result<Bytes, io::Error>;
+
+    fn poll_next(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        use std::os::unix::fs::FileExt;
+        let this = self.get_mut();
+        if this.remaining == 0 {
+            return Poll::Ready(None);
+        }
+        let want = this.remaining.min(this.chunk as u64) as usize;
+        let mut buffer = bytes::BytesMut::zeroed(want);
+        let mut filled = 0;
+        while filled < want {
+            match this
+                .file
+                .read_at(&mut buffer[filled..], this.offset + filled as u64)
+            {
+                Ok(0) => break,
+                Ok(read) => filled += read,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) => {
+                    this.remaining = 0;
+                    return Poll::Ready(Some(Err(error)));
+                }
+            }
+        }
+        if filled == 0 {
+            this.remaining = 0;
+            return Poll::Ready(None);
+        }
+        buffer.truncate(filled);
+        this.offset += filled as u64;
+        this.remaining -= filled as u64;
+        Poll::Ready(Some(Ok(buffer.freeze())))
+    }
+}

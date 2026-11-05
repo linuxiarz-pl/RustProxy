@@ -77,7 +77,7 @@ fn retention_deadline(
 }
 
 fn has_validator(headers: &HeaderMap) -> bool {
-    headers.contains_key("etag") || headers.contains_key("last-modified")
+    headers.contains_key(::http::header::ETAG) || headers.contains_key(::http::header::LAST_MODIFIED)
 }
 
 fn stale_forbidden(must_revalidate: bool, proxy_revalidate: bool) -> bool {

@@ -4,27 +4,27 @@ let websocket_upstream_h2 = !websocket_legacy_support
     && matches!(backend.protocol,
         crate::config::UpstreamProtocol::Http2 | crate::config::UpstreamProtocol::H2);
 if let Some(handshake) = &handshake {
-    request.headers_mut().remove("content-length");
-    request.headers_mut().remove("transfer-encoding");
+    request.headers_mut().remove(::http::header::CONTENT_LENGTH);
+    request.headers_mut().remove(::http::header::TRANSFER_ENCODING);
     if websocket_upstream_h2 {
-        request.headers_mut().remove("connection");
-        request.headers_mut().remove("upgrade");
-        request.headers_mut().remove("sec-websocket-key");
-        request.headers_mut().remove("sec-websocket-accept");
+        request.headers_mut().remove(::http::header::CONNECTION);
+        request.headers_mut().remove(::http::header::UPGRADE);
+        request.headers_mut().remove(::http::header::SEC_WEBSOCKET_KEY);
+        request.headers_mut().remove(::http::header::SEC_WEBSOCKET_ACCEPT);
     } else {
         request
             .headers_mut()
-            .insert("connection", HeaderValue::from_static("Upgrade"));
+            .insert(::http::header::CONNECTION, HeaderValue::from_static("Upgrade"));
         request
             .headers_mut()
-            .insert("upgrade", HeaderValue::from_static("websocket"));
+            .insert(::http::header::UPGRADE, HeaderValue::from_static("websocket"));
         if !handshake.h1() {
             *request.method_mut() = Method::GET;
-            request.headers_mut().remove("sec-websocket-key");
-            request.headers_mut().remove("sec-websocket-accept");
+            request.headers_mut().remove(::http::header::SEC_WEBSOCKET_KEY);
+            request.headers_mut().remove(::http::header::SEC_WEBSOCKET_ACCEPT);
             if let Some(key) = handshake.upstream_key() {
                 if let Ok(key) = HeaderValue::from_str(key) {
-                    request.headers_mut().insert("sec-websocket-key", key);
+                    request.headers_mut().insert(::http::header::SEC_WEBSOCKET_KEY, key);
                 } else {
                     return error(
                         StatusCode::INTERNAL_SERVER_ERROR,
@@ -39,7 +39,7 @@ if let Some(auth) = frontend.and_then(|f| f.basic_auth.as_ref()) {
     auth.apply_upstream(request.headers_mut(), basic_identity);
 }
 if range_requested || transform_settings.is_some_and(|settings| settings.enabled) {
-    request.headers_mut().remove("accept-encoding");
+    request.headers_mut().remove(::http::header::ACCEPT_ENCODING);
 }
 let mut revalidation_sent = false;
 if pending_revalidation {
@@ -61,10 +61,11 @@ let pool_retry_possible = route.backend_id.is_none()
 let h2_replay_possible = !admin_control_plane
     && handshake.is_none()
     && retry_safe_method(&retry_method)
-    && matches!(backend.protocol,
-        crate::config::UpstreamProtocol::Http2
-        | crate::config::UpstreamProtocol::H2
-        | crate::config::UpstreamProtocol::Auto);
+    && match backend.protocol {
+        crate::config::UpstreamProtocol::Http2 | crate::config::UpstreamProtocol::H2 => true,
+        crate::config::UpstreamProtocol::Auto => !backend.origin.starts_with("http://"),
+        _ => false,
+    };
 let replay_headers = ((pool_retry_possible || h2_replay_possible)
     && (request.body().size_hint().exact() == Some(0)
         || request.version() == Version::HTTP_3))

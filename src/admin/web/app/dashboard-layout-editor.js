@@ -144,9 +144,7 @@ window.rustProxyDashboardLayout = (() => {
             widen.addEventListener("click", () => resize(id, 1));
             const widthValue = el("span", `${width}/12`, "overview-layout-width-value");
             widthValue.title = t("overviewLayoutWidth");
-            // The visual editor intentionally keeps uniformly sized previews.
-            // Group sizing separately from ordering/hiding so both sets wrap
-            // inside a narrow dialog rather than spilling into adjacent tiles.
+            // Size and order controls are grouped separately so they wrap in narrow dialogs.
             const sizeActions = el("span", undefined, "overview-layout-size-actions");
             sizeActions.append(narrow, widthValue, widen);
             const orderActions = el("span", undefined, "overview-layout-order-actions");

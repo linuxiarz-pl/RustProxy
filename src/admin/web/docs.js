@@ -10,6 +10,7 @@
   let documents = [], docsByPath = new Map(), currentDocument = null, activeTab = "reader";
   let channel = null; try { channel = new BroadcastChannel("rustproxy-admin-session"); } catch { }
   const t = key => translations[key] ?? fallback[key] ?? key;
+  const REPOSITORY_RAW = "https://git.linuxiarz.pl/gru/RustProxy/raw/branch/master";
 
   function docsConfirm(message) {
     return new Promise(resolve => {
@@ -78,12 +79,22 @@
   }
 
   function appendInline(parent, text, basePath) {
-    const pattern = /(`[^`]+`|\[[^\]]+\]\([^)]+\))/g; let offset = 0;
+    const pattern = /(`[^`]+`|\*\*[^*]+\*\*|!?\[[^\]]*\]\([^)]+\))/g; let offset = 0;
     for (const match of text.matchAll(pattern)) {
       if (match.index > offset) parent.append(document.createTextNode(text.slice(offset, match.index)));
       const token = match[0];
       if (token.startsWith("`")) {
         const code = document.createElement("code"); code.textContent = token.slice(1, -1); parent.append(code);
+      } else if (token.startsWith("**")) {
+        const strong = document.createElement("strong"); appendInline(strong, token.slice(2, -2), basePath); parent.append(strong);
+      } else if (token.startsWith("!")) {
+        const parsed = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(token);
+        const caption = document.createElement("a"); caption.className = "reader-image";
+        caption.textContent = `${t("docsImage")}: ${parsed[1] || parsed[2]}`;
+        const target = parsed[2].trim();
+        caption.href = /^https?:\/\//i.test(target) ? target : `${REPOSITORY_RAW}/${normalizeDocPath(basePath, target)}`;
+        caption.target = "_blank"; caption.rel = "noreferrer";
+        parent.append(caption);
       } else {
         const parsed = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token); const anchor = document.createElement("a");
         anchor.textContent = parsed[1]; const target = parsed[2].trim();
@@ -106,7 +117,7 @@
   function renderMarkdown(documentInfo) {
     const target = element("docs-reader-content"); target.replaceChildren();
     const lines = documentInfo.content.replaceAll("\r\n", "\n").split("\n");
-    let code = null, list = null, paragraph = [];
+    let code = null, list = null, table = null, paragraph = [];
     const flushParagraph = () => { if (!paragraph.length) return; const p = document.createElement("p"); appendInline(p, paragraph.join(" ").trim(), documentInfo.path); target.append(p); paragraph = []; };
     const closeList = () => { list = null; };
     for (const line of lines) {
@@ -117,6 +128,16 @@
         continue;
       }
       if (code) { code.lines.push(line); code.node.textContent = code.lines.join("\n"); continue; }
+      if (/^\s*\|.*\|\s*$/.test(line)) {
+        flushParagraph(); closeList();
+        const cells = line.trim().slice(1, -1).split("|").map(cell => cell.trim());
+        if (cells.every(cell => /^:?-{2,}:?$/.test(cell))) continue;
+        if (!table) { table = document.createElement("table"); const wrap = document.createElement("div"); wrap.className = "reader-table"; wrap.append(table); target.append(wrap); }
+        const row = document.createElement("tr");
+        for (const cell of cells) { const node = document.createElement(table.rows.length ? "td" : "th"); appendInline(node, cell, documentInfo.path); row.append(node); }
+        table.append(row); continue;
+      }
+      table = null;
       const heading = /^(#{1,4})\s+(.+)$/.exec(line);
       if (heading) { flushParagraph(); closeList(); const h = document.createElement(`h${heading[1].length}`); appendInline(h, heading[2], documentInfo.path); target.append(h); continue; }
       const bullet = /^\s*[-*]\s+(.+)$/.exec(line), ordered = /^\s*\d+\.\s+(.+)$/.exec(line);

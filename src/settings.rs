@@ -451,11 +451,11 @@ impl ServerHeader {
         match self.mode {
             ServerMode::Preserve => {}
             ServerMode::Hide => {
-                headers.remove("server");
+                headers.remove(::http::header::SERVER);
             }
             ServerMode::Custom => {
                 if let Ok(value) = self.value.parse() {
-                    headers.insert("server", value);
+                    headers.insert(::http::header::SERVER, value);
                 }
             }
         }

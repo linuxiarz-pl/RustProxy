@@ -91,9 +91,3 @@ When replacing a previously built checkout with a source ZIP, include the root
 the [generated-CSS recovery steps](../../../../scripts/README.md#missing-generated-css-during-rust-compilation).
 Source preflight does not generate Cargo outputs. The build tracks the generated
 bundle as well as its inputs, and rejects a missing or empty output.
-
-The optional [dashboard browser regression runner](../../../../tools/dev/README-dashboard-css.md)
-assembles the actual HTML and JavaScript against synthetic API fixtures and
-compares a supplied baseline stylesheet with the built candidate. It includes
-breakpoint/container boundaries and dynamic editor states. Its dependencies are
-development-only; they are not part of the application build or deployment.

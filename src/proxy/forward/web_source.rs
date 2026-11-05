@@ -14,9 +14,9 @@
         .get::<crate::server::sendfile::SendfileSlots>().cloned();
     #[cfg(target_os = "linux")]
     let identity_request = request.version() == http::Version::HTTP_11
-        && !request.headers().contains_key("accept-encoding")
-        && !request.headers().contains_key("range")
-        && !request.headers().contains_key("if-range");
+        && !request.headers().contains_key(::http::header::ACCEPT_ENCODING)
+        && !request.headers().contains_key(::http::header::RANGE)
+        && !request.headers().contains_key(::http::header::IF_RANGE);
     let cache_settings = route.frontend.as_ref()
         .map(|frontend| &frontend.cache)
         .unwrap_or(&snapshot.envelope.config.cache);
@@ -54,9 +54,9 @@
         request_uri.query().is_some(), cache_settings,
     );
     let eligible = enabled && policy.bypass_reason().is_none();
-    let key_headers = if eligible && ignore_cookie && request_headers.contains_key("cookie") {
+    let key_headers = if eligible && ignore_cookie && request_headers.contains_key(::http::header::COOKIE) {
         let mut headers = request_headers.clone();
-        headers.remove("cookie");
+        headers.remove(::http::header::COOKIE);
         Some(headers)
     } else { None };
     let cache_ticket = if eligible {
@@ -67,7 +67,7 @@
             .map(|ticket| ticket.with_varnish_compatible(cache_settings.varnish_compatible))
     } else { None };
     let range = cache_plan::range_selection(eligible, &request_method, &request_headers);
-    let if_range = if eligible { request_headers.get("if-range").cloned() } else { None };
+    let if_range = if eligible { request_headers.get(::http::header::IF_RANGE).cloned() } else { None };
     let range_requested = !matches!(range, crate::cache::RangeSelection::None);
     let cached_revalidation = if let Some(ticket) = cache_ticket.as_ref() {
         state.cache.revalidation_tiered(ticket).await
@@ -181,18 +181,18 @@
     }
     let origin_headers = response.headers();
     let origin_safe = cache_ticket.is_some() && {
-        let explicit_origin_policy = origin_headers.contains_key("cache-control")
-            || origin_headers.contains_key("expires")
-            || origin_headers.contains_key("set-cookie")
-            || origin_headers.contains_key("vary");
+        let explicit_origin_policy = origin_headers.contains_key(::http::header::CACHE_CONTROL)
+            || origin_headers.contains_key(::http::header::EXPIRES)
+            || origin_headers.contains_key(::http::header::SET_COOKIE)
+            || origin_headers.contains_key(::http::header::VARY);
         !explicit_origin_policy || crate::cache::plan(response.status(), origin_headers,
             cache_settings, started.elapsed()).is_some()
     };
     let no_transform = crate::transform::no_transform(origin_headers);
     let skip_compression = crate::compression::no_transform(origin_headers);
     let origin_validators = crate::transform::OriginValidators {
-        etag: origin_headers.get("etag").cloned(),
-        last_modified: origin_headers.get("last-modified").cloned(),
+        etag: origin_headers.get(::http::header::ETAG).cloned(),
+        last_modified: origin_headers.get(::http::header::LAST_MODIFIED).cloned(),
     };
     if skip_compression || range_requested {
         response.extensions_mut().insert(crate::compression::Skip);
@@ -201,7 +201,7 @@
     apply_response_rules(response.headers_mut(), &snapshot, route.frontend.as_deref(),
         Some(route), false);
     if response.extensions().get::<crate::pages::PageServed>().is_some() {
-        response.headers_mut().insert("cache-control", HeaderValue::from_static("no-store"));
+        response.headers_mut().insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }
     response.extensions_mut().insert(ResponseRulesApplied);
     response.extensions_mut().insert(StaticSourceResponse);
@@ -250,8 +250,8 @@
             let mut plan = if canonical { origin.without_vary("accept-encoding") }
                 else { origin };
             if force_cache {
-                if request_headers.contains_key("cookie") { plan = plan.with_vary("cookie"); }
-                if request_headers.contains_key("authorization") { plan = plan.with_vary("authorization"); }
+                if request_headers.contains_key(::http::header::COOKIE) { plan = plan.with_vary("cookie"); }
+                if request_headers.contains_key(::http::header::AUTHORIZATION) { plan = plan.with_vary("authorization"); }
             }
             response = state.cache.wrap_with_fill(response, ticket,
                 plan.restrict(transformed), cache_settings, None);
@@ -278,15 +278,15 @@
     if !enabled && identity_request && request_method == Method::GET
         && !transform_settings.is_some_and(|settings| settings.enabled)
         && response.status() == StatusCode::OK
-        && !response.headers().contains_key("content-encoding")
-        && !response.headers().contains_key("transfer-encoding")
-        && !response.headers().contains_key("content-range")
+        && !response.headers().contains_key(::http::header::CONTENT_ENCODING)
+        && !response.headers().contains_key(::http::header::TRANSFER_ENCODING)
+        && !response.headers().contains_key(::http::header::CONTENT_RANGE)
     {
         if let (Some(slots), Some(candidate)) = (
             kernel_sendfile,
             response.extensions().get::<crate::server::sendfile::SendfileCandidate>().cloned(),
         ) {
-            let correct_length = response.headers().get("content-length")
+            let correct_length = response.headers().get(::http::header::CONTENT_LENGTH)
                 .and_then(|v| v.to_str().ok())
                 .and_then(|v| v.parse::<u64>().ok()) == Some(candidate.length);
             if correct_length {

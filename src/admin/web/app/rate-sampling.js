@@ -1,6 +1,4 @@
-// One continuity policy for all browser-side counter-derived rates.
-// Background tabs cannot supply a valid instantaneous rate for an interval
-// spanning the pause. Keep the plotted history and rebase on the next sample.
+// Shared rate sampling: rebase after background-tab pauses instead of plotting a false spike.
 const rustProxyRateSampling = (() => {
     let generation = 0;
     const pause = () => { generation += 1; };
@@ -19,6 +17,10 @@ const rustProxyRateSampling = (() => {
             at - previous.at <= Math.max(10000, seconds * 3000));
     }
     function difference(previous, values, at, intervalSeconds = 3) {
+        if (previous && previous.generation === generation && Number.isFinite(at) &&
+            Number.isFinite(previous.at) && at >= previous.at && at - previous.at < 250) {
+            return { next: previous, deltas: null, seconds: null, rapid: true };
+        }
         const next = { ...stamp(at), values: [...values] };
         if (!continuous(previous, at, intervalSeconds) ||
             values.some((value, i) => !Number.isFinite(value) || value < 0 ||

@@ -207,7 +207,7 @@ if only_cached {
         "RustProxy: no reusable cached response\n",
     );
     cache_settings.annotate(response.headers_mut(), "MISS", 0, 0);
-    response.headers_mut().remove("cache-status"); 
+    response.headers_mut().remove(::http::header::CACHE_STATUS); 
     return response;
 }
 
