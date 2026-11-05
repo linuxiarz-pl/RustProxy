@@ -99,9 +99,7 @@ def structural_inventory(paths: list[Path]) -> dict:
         families = [tuple(sorted({family for selector in entry['selectors']
                                   for family in VENDOR_SELECTOR.findall(selector)}))
                     for entry in entries]
-        # A browser can reject an entire comma-separated selector list when it
-        # contains another engine's pseudo-element. Keep one body per compatible
-        # family, while still rejecting copies within the same family.
+        # Vendor pseudo-element families legitimately repeat one rule body.
         vendor_only = (any(families) and all(len(family) <= 1 for family in families)
                        and len(families) == len(set(families)))
         repeated_bodies.append({'scope': list(scope), 'rules': entries,

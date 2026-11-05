@@ -135,6 +135,11 @@ if let Some(exchange) = &exchange {
         .lock()
         .unwrap_or_else(|e| e.into_inner()) = reason;
 }
+if fill_leader.is_some() && (origin_plan.is_none() || transformed_plan.is_none()) {
+    if let Some(ticket) = cache_ticket.as_ref() {
+        state.cache.remember_uncacheable(ticket);
+    }
+}
 if let (Some(ticket), Some(plan), Some(transformed)) =
     (cache_ticket, origin_plan, transformed_plan)
 {

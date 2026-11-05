@@ -1,44 +1,67 @@
 # RustProxy documentation
 
-Practical guides for **RustProxy 0.35.0**. This index and the listed pages are also available in the authenticated panel at **`/docs → Reader`**. The adjacent **API** tab provides the embedded OpenAPI reference. Paths below are links to actual files in the source archive.
+Guides for operating RustProxy: installation, publishing services, security, certificates, monitoring and automation. The same pages are available in the administration panel under **`/docs → Reader`**, next to the interactive **API** reference.
+
+- Project website and packages: [rustproxy.linuxiarz.pl](https://rustproxy.linuxiarz.pl/)
+- Source code: [git.linuxiarz.pl/gru/RustProxy](https://git.linuxiarz.pl/gru/RustProxy)
+- License: [GNU AGPL v3.0 or later](../LICENSE)
+
+## Overview
+
+- [Feature list](FEATURES.md) — everything RustProxy can do, grouped by area.
+- [Screenshots](SCREENSHOTS.md) — a tour of the administration panel.
+- [Performance](PERFORMANCE.md) — benchmark method, comparison with Nginx and tuning.
 
 ## Getting started
 
-- [Installation and updates](INSTALL.md) — packages, build, first administrator, optional JSON/systemd permissions and updates.
-- [Container deployment](CONTAINER.md) — image, persistent state, ports and isolation.
-- [Settings and configuration](CONFIGURATION.md) — active SQLite/file storage source and which changes need restart.
-- [Troubleshooting](TROUBLESHOOTING.md) — symptom-based checks and release validation.
+- [Installation and updates](INSTALL.md) — packages, source build, Docker image, first administrator, systemd and updates.
+- [Configuration](CONFIGURATION.md) — SQLite or JSON configuration source, configuration map and changes that need a restart.
+- [Troubleshooting](TROUBLESHOOTING.md) — symptom-based checks and a rollout checklist.
 
 ## Publishing services
 
-- [Vhosts and backends](VHOSTS.md) — domains, listener bindings, request Content-Type filtering, balancing, health and redirects.
+- [Vhosts and backends](VHOSTS.md) — domains, listeners, backends, balancing, health checks and redirects.
 - [Custom locations](CUSTOM_LOCATIONS.md) — path routing, rewrites, local responses and error fallbacks.
-- [Access and authentication](ACCESS.md) — ACL, country/DDNS, Basic Auth, Tinyauth, Authelia, authentik and rate limits.
-- [Static Web Server](WEB_SERVER.md) — document roots, generated filesystem permission commands, downloads, rules, built-in error pages and file delivery.
-- [PHP-FPM](PHP_FPM.md) — PHP service profiles, security and application examples.
-- [Cache](CACHE.md) — HOT/COLD storage, privacy, TTL, RFC 9211 `Cache-Status`, origin diagnostic headers and invalidation.
-- [Response delivery](RESPONSE_DELIVERY.md) — compression, static transformations and response headers.
-- [HTTP transport](TRANSPORT.md) — HTTPS/H2/H3, WebSockets, origin protocols and timeouts.
-- [Experimental TLS post-quantum key exchange](TLS_POST_QUANTUM.md) — opt-in X25519MLKEM768, compatibility, rollback and validation.
-- [TCP/UDP Streams](STREAMS.md) — non-HTTP forwarding and its security boundaries.
+- [Web Server](WEB_SERVER.md) — static sites, downloads, `try_files`, rewrites, `.htaccess` subset and error pages.
+- [PHP-FPM](PHP_FPM.md) — PHP profiles, pool isolation and application examples.
+- [HTTP transport and TLS](TRANSPORT.md) — HTTPS, HTTP/2, HTTP/3, WebSockets, backend protocols and post-quantum key exchange.
+- [TCP/UDP Streams](STREAMS.md) — non-HTTP forwarding.
 
-The Vhosts and Docker discovery guides include the shared adaptive request-rate chart scale introduced in 0.34.11. Version 0.34.12 preserves that adaptive range and adds a disabled-by-default X/Y scale display option under **Settings → Appearance → Charts**. Release 0.34.13 adds global HTTP security policies and UI layout improvements, groups the global User-Agent policy under `global_security`, provides consistent section-based GET/PUT APIs, and moves manual GeoIP refresh to `POST /api/config/geoip/update`. See [Dashboard](DASHBOARD.md). Release 0.34.14 keeps the Tinyauth Nginx-header compatibility patch and dedicated fail-closed 502/504 pages. Release 0.34.15 adds optional Authelia and authentik forward-auth integrations, a shared provider runtime and a single provider-neutral HTML error template. Release 0.34.16 adds optional OIDC central login across unrelated domains. Release 0.35.0 accepts encoded `/` (`%2F` / `%2f`) in proxied paths while keeping normalized routing/security decisions separate from the original Preserve-mode upstream request target. See [Access](ACCESS.md) and [Troubleshooting](TROUBLESHOOTING.md).
+## Security and access
 
-## Integrations and operations
+- [Access and authentication](ACCESS.md) — ACLs, countries, rate limits, Basic Auth, Forward Auth and OIDC.
+- [Certificates](CERTIFICATES.md) — PEM import, ACME HTTP-01/DNS-01, external Certbot files and automatic renewal.
+- [Security model](SECURITY.md) — trust boundaries and deployment recommendations.
 
-- [Certificates and automatic renewal](ACME_PROVIDERS.md) — PEM, automatic SNI names, path permission commands, HTTP-01, DNS-01, Certbot and external certificates.
-- [Docker discovery](DOCKER_DISCOVERY.md) — optional Linux agent DEB/RPM or manual installation, TLS/token CLI, networking, generated Vhosts and their per-service live HTTP logs.
-- [Other integrations](INTEGRATIONS.md) — Tinyauth, NPM migration, OPNsense and monitoring tools.
-- [Dashboard](DASHBOARD.md) — metrics panels, HIT/MISS/BYPASS/OTHER request mix, presets, configuration history and applying stylesheet updates.
-- [Monitoring](MONITORING.md) — Prometheus, full JSON and compact `summary` API, traffic, backend and cache observations.
-- [Logs](LOGS.md) — live logs, stored logs, error logs and searches.
-- [Backups and recovery](BACKUP.md) — encrypted backups, restore and Secret Store.
-- [Migration](MIGRATION.md) — managed upgrades and Nginx Proxy Manager import.
-- [Security](SECURITY.md) — important trust boundaries and limitations.
-- [Administration API](API.md) and [API access](API_ACCESS.md) — endpoints, sessions and restricted certificate credentials.
+## Performance and delivery
 
-## Release information
+- [Cache](CACHE.md) — HOT (memory) and COLD (disk) cache, freshness, `Cache-Status` and invalidation.
+- [Response delivery](RESPONSE_DELIVERY.md) — compression, transformations and response headers.
 
-[Changelog](../CHANGELOG.md) tracks user/operator-visible technical changes; [Roadmap](../ROADMAP.md) separates current verification work from future ideas. Historical low-level investigations, audits and benchmarks are not part of the live Reader. Keep them separately if you need an audit trail.
+## Operations
 
-When changing functionality, update the appropriate guide, this index, the registered Reader documents and any OpenAPI/schema references together. Describe actual code behavior, not unimplemented plans.
+- [Dashboard](DASHBOARD.md) — Overview cards, layouts, presets and configuration history.
+- [Monitoring](MONITORING.md) — Prometheus exporter, JSON metrics, Grafana and Nagios.
+- [Logs](LOGS.md) — live, stored and error logs.
+- [Backup and recovery](BACKUP.md) — encrypted backups, restore and the Secret Store.
+- [Migration](MIGRATION.md) — upgrades and Nginx Proxy Manager import.
+- [Docker discovery](DOCKER_DISCOVERY.md) — Docker agent and generated Vhosts.
+- [Administration API](API.md) — authentication, tokens, endpoints and configuration sections.
+
+## Integrations
+
+| Integration | Purpose | Guide |
+|---|---|---|
+| Docker agent | Discover containers on Docker hosts and publish them as Vhosts | [Docker discovery](DOCKER_DISCOVERY.md) |
+| Tinyauth, Authelia, authentik | Forward Auth for selected Vhosts | [Access](ACCESS.md) |
+| OIDC (Authelia, authentik, Pocket ID, others) | Central login across unrelated domains | [Access](ACCESS.md) |
+| ACME / Certbot | Certificates via HTTP-01 or DNS-01 (Cloudflare, OVH, RFC 2136) | [Certificates](CERTIFICATES.md) |
+| Prometheus and Grafana | Metrics scraping and a ready dashboard | [Monitoring](MONITORING.md) |
+| Nagios | Service checks for API, backends, latency and queues | [Monitoring](MONITORING.md) |
+| Nginx Proxy Manager | Import of existing proxy hosts | [Migration](MIGRATION.md) |
+| OPNsense | Certificate deployment from the os-acme-client plugin | `integrations/opnsense-acme/README.md` |
+| MikroTik RouterOS | OCI image build for RouterOS containers | `integrations/routeros-oci-build/README.md` |
+
+## Release notes
+
+See the [changelog](../CHANGELOG.md).

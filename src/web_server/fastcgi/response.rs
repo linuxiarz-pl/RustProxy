@@ -64,7 +64,7 @@ async fn php_response_inner(
             let mut response = builtin_error_response(StatusCode::SERVICE_UNAVAILABLE, &method);
             response
                 .headers_mut()
-                .insert("retry-after", HeaderValue::from_static("1"));
+                .insert(::http::header::RETRY_AFTER, HeaderValue::from_static("1"));
             return response;
         }
     };

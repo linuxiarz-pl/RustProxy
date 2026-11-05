@@ -17,8 +17,8 @@ pub(super) fn web_origin_request_headers(
     let Some(cached) = cached else {
         return (headers, false);
     };
-    headers.remove("if-none-match");
-    headers.remove("if-modified-since");
+    headers.remove(::http::header::IF_NONE_MATCH);
+    headers.remove(::http::header::IF_MODIFIED_SINCE);
     let sent = cached.apply_validators(&mut headers);
     (headers, sent)
 }
@@ -62,17 +62,20 @@ pub(super) fn finish_web_revalidation(
     let mut merged = origin_merged;
     apply_rules(&mut merged);
     if force_cache {
-        if client.contains_key("cookie") {
-            merged.append("vary", HeaderValue::from_static("Cookie"));
+        if client.contains_key(::http::header::COOKIE) {
+            merged.append(::http::header::VARY, HeaderValue::from_static("Cookie"));
         }
-        if client.contains_key("authorization") {
-            merged.append("vary", HeaderValue::from_static("Authorization"));
+        if client.contains_key(::http::header::AUTHORIZATION) {
+            merged.append(
+                ::http::header::VARY,
+                HeaderValue::from_static("Authorization"),
+            );
         }
     }
     let can_store = origin_safe && !(ignore_cookie && crate::cache::varies_on(&merged, "cookie"));
     let client_not_modified = crate::cache::conditional_not_modified(client, &merged);
     let range = crate::cache::request_range(method, client);
-    let if_range = client.get("if-range");
+    let if_range = client.get(::http::header::IF_RANGE);
     let published = if can_store {
         cache.publish_revalidated(
             ticket.clone(),

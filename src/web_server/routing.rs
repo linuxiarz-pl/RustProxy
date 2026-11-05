@@ -13,9 +13,7 @@ pub(super) async fn open_components(
     components: Vec<String>,
 ) -> io::Result<Opened> {
     let root = FilesystemRoot::for_service(service);
-    tokio::task::spawn_blocking(move || secure_open_sync(&root, &components))
-        .await
-        .map_err(|_| io::Error::other("Web Server filesystem task failed"))?
+    secure_open_sync(&root, &components)
 }
 
 fn target_path_and_query(
@@ -129,7 +127,7 @@ pub(super) async fn select_precompressed(
         return None;
     }
     if headers
-        .get("range")
+        .get(::http::header::RANGE)
         .and_then(|value| value.to_str().ok())
         .is_some_and(|value| value.contains(','))
     {

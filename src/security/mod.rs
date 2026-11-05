@@ -105,9 +105,9 @@ impl CompiledSecurity {
             headers.insert(*name, value.clone());
         }
         if !tls {
-            headers.remove("strict-transport-security");
+            headers.remove(::http::header::STRICT_TRANSPORT_SECURITY);
         } else if let Some(value) = &self.hsts {
-            headers.insert("strict-transport-security", value.clone());
+            headers.insert(::http::header::STRICT_TRANSPORT_SECURITY, value.clone());
         }
     }
 }

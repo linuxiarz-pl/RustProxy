@@ -1,6 +1,4 @@
-/* Shared service editors: Vhosts, backends, Web Server, Streams, routing and ACL pickers.
- * Order is defined in manifest.json; responsive rules are centralized in 70-responsive.css.
- */
+/* Shared service editors: Vhosts, backends, Web Server, Streams, routing and ACL pickers */
 
 .host-chip-editor.field-invalid,
 .listener-choices.field-invalid {

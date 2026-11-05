@@ -87,8 +87,7 @@ impl Cache {
                 if skip_compression {
                     response.extensions_mut().insert(crate::compression::Skip);
                 }
-                response.headers_mut().insert(
-                    "age",
+                response.headers_mut().insert(::http::header::AGE,
                     HeaderValue::from_str(&age.to_string()).expect("integer header"),
                 );
                 self.domain_stats
@@ -285,8 +284,7 @@ impl Cache {
         if entry.skip_compression {
             response.extensions_mut().insert(crate::compression::Skip);
         }
-        response.headers_mut().insert(
-            "age",
+        response.headers_mut().insert(::http::header::AGE,
             HeaderValue::from_str(&age.to_string()).expect("integer header"),
         );
         self.domain_stats

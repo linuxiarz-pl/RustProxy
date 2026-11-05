@@ -81,7 +81,7 @@ impl Handshake {
 
 fn protocols(headers: &HeaderMap) -> Result<Vec<String>> {
     let protocols = headers
-        .get_all("sec-websocket-protocol")
+        .get_all(::http::header::SEC_WEBSOCKET_PROTOCOL)
         .iter()
         .map(|v| v.to_str())
         .collect::<std::result::Result<Vec<_>, _>>()?
@@ -123,18 +123,18 @@ pub fn validate(request: &Request) -> Result<Handshake> {
         "invalid WebSocket key"
     );
     ensure!(
-        !request.headers().contains_key("transfer-encoding"),
+        !request.headers().contains_key(::http::header::TRANSFER_ENCODING),
         "WebSocket handshake cannot contain a transfer body"
     );
     ensure!(
-        request.headers().get_all("content-length").iter().count() <= 1
+        request.headers().get_all(::http::header::CONTENT_LENGTH).iter().count() <= 1
             && request
                 .headers()
-                .get("content-length")
+                .get(::http::header::CONTENT_LENGTH)
                 .is_none_or(|v| v == "0"),
         "WebSocket handshake cannot contain a body"
     );
-    for value in request.headers().get_all("connection").iter() {
+    for value in request.headers().get_all(::http::header::CONNECTION).iter() {
         for field in value.to_str()?.split(',') {
             ensure!(
                 !field
@@ -256,8 +256,8 @@ pub fn validate_response(
             has_token(headers, "upgrade", "websocket"),
             "invalid legacy upstream upgrade"
         );
-        if headers.contains_key("content-length") {
-            for value in headers.get_all("content-length").iter() {
+        if headers.contains_key(::http::header::CONTENT_LENGTH) {
+            for value in headers.get_all(::http::header::CONTENT_LENGTH).iter() {
                 ensure!(
                     value.to_str()?.trim() == "0",
                     "legacy 101 response declared a non-zero body"
@@ -271,17 +271,17 @@ pub fn validate_response(
             "invalid upstream upgrade"
         );
         ensure!(
-            !headers.contains_key("transfer-encoding"),
+            !headers.contains_key(::http::header::TRANSFER_ENCODING),
             "101 response must not use Transfer-Encoding"
         );
         ensure!(
-            headers.get_all("content-length").iter().count() <= 1
+            headers.get_all(::http::header::CONTENT_LENGTH).iter().count() <= 1
                 && headers
-                    .get("content-length")
+                    .get(::http::header::CONTENT_LENGTH)
                     .is_none_or(|value| value.to_str().is_ok_and(|value| value.trim() == "0")),
             "101 response Content-Length must be 0 when present"
         );
-        for value in headers.get_all("connection").iter() {
+        for value in headers.get_all(::http::header::CONNECTION).iter() {
             for field in value.to_str()?.split(',') {
                 ensure!(
                     !field
@@ -297,7 +297,7 @@ pub fn validate_response(
         single(headers, "sec-websocket-accept")? == expected.accept,
         "upstream WebSocket accept mismatch"
     );
-    if headers.contains_key("sec-websocket-protocol") {
+    if headers.contains_key(::http::header::SEC_WEBSOCKET_PROTOCOL) {
         let selected = single(headers, "sec-websocket-protocol")?;
         ensure!(
             expected.protocols.iter().any(|v| v == selected),
@@ -321,7 +321,7 @@ pub fn validate_h2_response(headers: &HeaderMap, expected: &Handshake) -> Result
             "HTTP/1.1-only WebSocket field on HTTP/2 response"
         );
     }
-    if headers.contains_key("sec-websocket-protocol") {
+    if headers.contains_key(::http::header::SEC_WEBSOCKET_PROTOCOL) {
         let selected = single(headers, "sec-websocket-protocol")?;
         ensure!(
             expected.protocols.iter().any(|value| value == selected),

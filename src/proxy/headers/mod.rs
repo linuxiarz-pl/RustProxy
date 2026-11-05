@@ -27,22 +27,24 @@ pub fn strip_hop_by_hop(headers: &mut HeaderMap) {
             headers.remove(name);
         }
     }
+    const KEEP_ALIVE: HeaderName = HeaderName::from_static("keep-alive");
+    const PROXY_CONNECTION: HeaderName = HeaderName::from_static("proxy-connection");
     for name in [
-        "connection",
-        "keep-alive",
-        "proxy-connection",
-        "transfer-encoding",
-        "upgrade",
-        "trailer",
-        "te",
-        "proxy-authenticate",
-        "proxy-authorization",
+        CONNECTION,
+        KEEP_ALIVE,
+        PROXY_CONNECTION,
+        http::header::TRANSFER_ENCODING,
+        http::header::UPGRADE,
+        http::header::TRAILER,
+        http::header::TE,
+        http::header::PROXY_AUTHENTICATE,
+        http::header::PROXY_AUTHORIZATION,
     ] {
         headers.remove(name);
     }
 }
 pub fn requests_upgrade(headers: &HeaderMap) -> bool {
-    if headers.contains_key("upgrade") {
+    if headers.contains_key(::http::header::UPGRADE) {
         return true;
     }
     let mut connection = headers.get_all(CONNECTION).iter();
@@ -67,13 +69,13 @@ pub fn requests_upgrade(headers: &HeaderMap) -> bool {
 include!("tests.rs");
 
 pub fn strip_admin_cookie(headers: &mut HeaderMap) -> Vec<String> {
-    if !headers.contains_key(http::header::COOKIE) {
+    if !headers.contains_key(::http::header::COOKIE) {
         return Vec::new();
     }
     let mut retained = Vec::new();
     let mut admin = Vec::new();
     for part in headers
-        .get_all(http::header::COOKIE)
+        .get_all(::http::header::COOKIE)
         .iter()
         .filter_map(|h| h.to_str().ok())
         .flat_map(|h| h.split(';'))
@@ -88,10 +90,10 @@ pub fn strip_admin_cookie(headers: &mut HeaderMap) -> Vec<String> {
             retained.push(part.to_owned());
         }
     }
-    headers.remove(http::header::COOKIE);
+    headers.remove(::http::header::COOKIE);
     if !retained.is_empty() {
         if let Ok(value) = retained.join("; ").parse() {
-            headers.insert(http::header::COOKIE, value);
+            headers.insert(::http::header::COOKIE, value);
         }
     }
     admin
@@ -102,22 +104,22 @@ pub fn restore_admin_cookie(headers: &mut HeaderMap, admin: &[String]) {
         return;
     }
     let mut values: Vec<String> = headers
-        .get_all(http::header::COOKIE)
+        .get_all(::http::header::COOKIE)
         .iter()
         .filter_map(|h| h.to_str().ok().map(str::to_owned))
         .collect();
     values.extend(admin.iter().cloned());
-    headers.remove(http::header::COOKIE);
+    headers.remove(::http::header::COOKIE);
     if let Ok(value) = values.join("; ").parse() {
-        headers.insert(http::header::COOKIE, value);
+        headers.insert(::http::header::COOKIE, value);
     }
 }
 pub fn strip_admin_set_cookie(headers: &mut HeaderMap) {
-    if !headers.contains_key(http::header::SET_COOKIE) {
+    if !headers.contains_key(::http::header::SET_COOKIE) {
         return;
     }
     let retained: Vec<_> = headers
-        .get_all(http::header::SET_COOKIE)
+        .get_all(::http::header::SET_COOKIE)
         .iter()
         .filter(|h| {
             h.to_str()
@@ -127,8 +129,8 @@ pub fn strip_admin_set_cookie(headers: &mut HeaderMap) {
         })
         .cloned()
         .collect();
-    headers.remove(http::header::SET_COOKIE);
+    headers.remove(::http::header::SET_COOKIE);
     for value in retained {
-        headers.append(http::header::SET_COOKIE, value);
+        headers.append(::http::header::SET_COOKIE, value);
     }
 }

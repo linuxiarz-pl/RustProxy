@@ -1,6 +1,6 @@
 fn directives(headers: &HeaderMap) -> Option<HashMap<String, Option<String>>> {
     let mut result = HashMap::new();
-    for header in headers.get_all("cache-control") {
+    for header in headers.get_all(::http::header::CACHE_CONTROL) {
         for raw in header.to_str().ok()?.split(',') {
             let raw = raw.trim();
             if raw.is_empty() {
@@ -49,7 +49,7 @@ fn compatible_freshness_headers<'a>(
     headers: &'a HeaderMap,
     compatible: bool,
 ) -> std::borrow::Cow<'a, HeaderMap> {
-    if !compatible || (!headers.contains_key("cache-control") && !headers.contains_key("pragma")) {
+    if !compatible || (!headers.contains_key(::http::header::CACHE_CONTROL) && !headers.contains_key(::http::header::PRAGMA)) {
         return std::borrow::Cow::Borrowed(headers);
     }
 
@@ -70,8 +70,8 @@ fn compatible_freshness_headers<'a>(
     let mut changed = false;
 
     if pragma_no_cache(headers) {
-        freshness.remove("pragma");
-        for header in headers.get_all("pragma") {
+        freshness.remove(::http::header::PRAGMA);
+        for header in headers.get_all(::http::header::PRAGMA) {
             let Ok(text) = header.to_str() else {
                 return std::borrow::Cow::Borrowed(headers);
             };
@@ -84,14 +84,14 @@ fn compatible_freshness_headers<'a>(
                 let Ok(value) = HeaderValue::from_str(&retained.join(", ")) else {
                     return std::borrow::Cow::Borrowed(headers);
                 };
-                freshness.append("pragma", value);
+                freshness.append(::http::header::PRAGMA, value);
             }
         }
         changed = true;
     }
-    if headers.contains_key("cache-control") {
+    if headers.contains_key(::http::header::CACHE_CONTROL) {
         let mut retained_values = Vec::new();
-        for header in headers.get_all("cache-control") {
+        for header in headers.get_all(::http::header::CACHE_CONTROL) {
             let Ok(text) = header.to_str() else {
                 return std::borrow::Cow::Borrowed(headers);
             };
@@ -118,9 +118,9 @@ fn compatible_freshness_headers<'a>(
             }
         }
         if changed {
-            freshness.remove("cache-control");
+            freshness.remove(::http::header::CACHE_CONTROL);
             for value in retained_values {
-                freshness.append("cache-control", value);
+                freshness.append(::http::header::CACHE_CONTROL, value);
             }
         }
     }
@@ -140,7 +140,7 @@ pub fn request_freshness_headers<'a>(
 
 pub fn only_if_cached(headers: &HeaderMap) -> bool {
     headers
-        .get_all("cache-control")
+        .get_all(::http::header::CACHE_CONTROL)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .any(|v| {
@@ -170,7 +170,7 @@ impl RequestPolicy {
 }
 fn pragma_no_cache(headers: &HeaderMap) -> bool {
     headers
-        .get_all("pragma")
+        .get_all(::http::header::PRAGMA)
         .iter()
         .filter_map(|value| value.to_str().ok())
         .any(|value| {
@@ -193,7 +193,7 @@ pub fn forced_request_policy(
     if matches!(request_range(method, headers), RangeSelection::Unsupported) {
         return RequestPolicy::Bypass("request_range_unsupported");
     }
-    if headers.contains_key("if-range") && !headers.contains_key("range") {
+    if headers.contains_key(::http::header::IF_RANGE) && !headers.contains_key(::http::header::RANGE) {
         return RequestPolicy::Bypass("request_precondition");
     }
     for key in ["if-match", "if-unmodified-since", "upgrade"] {
@@ -225,7 +225,7 @@ pub fn request_policy(
     if matches!(request_range(method, headers), RangeSelection::Unsupported) {
         return RequestPolicy::Bypass("request_range_unsupported");
     }
-    if headers.contains_key("if-range") && !headers.contains_key("range") {
+    if headers.contains_key(::http::header::IF_RANGE) && !headers.contains_key(::http::header::RANGE) {
         return RequestPolicy::Bypass("request_precondition");
     }
     if settings.bypass_query && has_query {
@@ -285,7 +285,7 @@ pub fn request_policy(
         }
     }
     if !settings.varnish_compatible
-        && !headers.contains_key("cache-control")
+        && !headers.contains_key(::http::header::CACHE_CONTROL)
         && pragma_no_cache(headers)
     {
         return RequestPolicy::Revalidate("request_pragma_no_cache");
@@ -327,7 +327,7 @@ fn weak_etag(value: &str) -> Option<&str> {
 }
 fn if_none_match_matches(headers: &HeaderMap, etag: &str) -> Option<bool> {
     let target = weak_etag(etag)?;
-    let values: Vec<_> = headers.get_all("if-none-match").iter().collect();
+    let values: Vec<_> = headers.get_all(::http::header::IF_NONE_MATCH).iter().collect();
     if values.is_empty() {
         return None;
     }
@@ -362,7 +362,7 @@ fn single_if_none_match_matches(headers: &HeaderMap, etag: &str) -> bool {
     let Some(target) = weak_etag(etag) else {
         return false;
     };
-    let values: Vec<_> = headers.get_all("if-none-match").iter().collect();
+    let values: Vec<_> = headers.get_all(::http::header::IF_NONE_MATCH).iter().collect();
     if values.len() != 1 {
         return false;
     }
@@ -381,22 +381,22 @@ fn single_if_none_match_matches(headers: &HeaderMap, etag: &str) -> bool {
         && weak_etag(token).is_some_and(|candidate| candidate == target)
 }
 pub fn conditional_not_modified(request: &HeaderMap, response: &HeaderMap) -> bool {
-    if request.contains_key("if-none-match") {
+    if request.contains_key(::http::header::IF_NONE_MATCH) {
         return response
-            .get("etag")
+            .get(::http::header::ETAG)
             .and_then(|etag| etag.to_str().ok())
             .and_then(|etag| if_none_match_matches(request, etag))
             .unwrap_or(false);
     }
     let Some(since) = request
-        .get("if-modified-since")
+        .get(::http::header::IF_MODIFIED_SINCE)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| httpdate::parse_http_date(value).ok())
     else {
         return false;
     };
     response
-        .get("last-modified")
+        .get(::http::header::LAST_MODIFIED)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| httpdate::parse_http_date(value).ok())
         .is_some_and(|modified| modified <= since)
@@ -411,8 +411,8 @@ pub fn make_not_modified(mut response: Response) -> Response {
 }
 pub fn merge_revalidated_headers(cached: &HeaderMap, validation: &HeaderMap) -> HeaderMap {
     let mut merged = cached.clone();
-    if !validation.contains_key("age") {
-        merged.remove("age");
+    if !validation.contains_key(::http::header::AGE) {
+        merged.remove(::http::header::AGE);
     }
     for name in validation.keys() {
         if matches!(
@@ -426,16 +426,16 @@ pub fn merge_revalidated_headers(cached: &HeaderMap, validation: &HeaderMap) -> 
             merged.append(name.clone(), value.clone());
         }
     }
-    if !validation.contains_key("date") {
+    if !validation.contains_key(::http::header::DATE) {
         if let Ok(value) = httpdate::fmt_http_date(SystemTime::now()).parse() {
-            merged.insert("date", value);
+            merged.insert(::http::header::DATE, value);
         }
     }
     merged
 }
 
 pub fn varies_on(headers: &HeaderMap, wanted: &str) -> bool {
-    headers.get_all("vary").iter().any(|value| {
+    headers.get_all(::http::header::VARY).iter().any(|value| {
         value.to_str().ok().is_some_and(|value| {
             value
                 .split(',')
@@ -465,13 +465,13 @@ pub fn response_reason(
     if status != StatusCode::OK {
         return "response_status";
     }
-    if headers.contains_key("set-cookie") {
+    if headers.contains_key(::http::header::SET_COOKIE) {
         return "response_set_cookie";
     }
-    if headers.contains_key("content-range") {
+    if headers.contains_key(::http::header::CONTENT_RANGE) {
         return "response_range";
     }
-    if headers.contains_key("trailer") {
+    if headers.contains_key(::http::header::TRAILER) {
         return "response_trailers";
     }
     let Some(control) = directives(headers) else {
@@ -485,7 +485,7 @@ pub fn response_reason(
     if settings.varnish_compatible && surrogate_no_store(headers) {
         return "response_surrogate_control";
     }
-    for value in headers.get_all("vary") {
+    for value in headers.get_all(::http::header::VARY) {
         if value.to_str().ok().is_none_or(|value| {
             value.split(',').any(|name| {
                 let name = name.trim();

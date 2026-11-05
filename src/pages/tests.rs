@@ -97,8 +97,7 @@ mod tests {
         assert!(gateway_502.contains("RustProxy"));
         assert!(gateway_502.contains("#131615"));
         assert!(!gateway_502.contains("Tinyauth"));
-        // The standard HTTP error registry and its stock pages predate the
-        // Tinyauth-specific diagnostic pages and must remain unchanged.
+        // Stock error pages must stay unchanged.
         assert_eq!(
             ERROR_CODES,
             [400, 401, 403, 404, 408, 413, 429, 500, 502, 503, 504]

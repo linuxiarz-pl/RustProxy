@@ -177,6 +177,16 @@ async fn file_response_inner(
     } else {
         None
     };
+    #[cfg(unix)]
+    if boundary.is_none() {
+        let stream = file_body::InlineFileStream::new(opened.file, start, body_length, stream_capacity);
+        *response.body_mut() = Body::new(file_body::FileBody::new(stream, body_length));
+        #[cfg(target_os = "linux")]
+        if let Some(candidate) = sendfile_candidate {
+            response.extensions_mut().insert(candidate);
+        }
+        return response;
+    }
     let mut file = tokio::fs::File::from_std(opened.file);
     if let Some(boundary) = boundary {
         let ranges = ranges.expect("multipart ranges");

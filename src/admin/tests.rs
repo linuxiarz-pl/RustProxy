@@ -1043,8 +1043,7 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 
-        // GET returns the same standalone section shape accepted by PUT, at the
-        // matching revision and without unrequested configuration fields.
+        // GET returns the same section shape that PUT accepts.
         let read = router
             .clone()
             .oneshot(

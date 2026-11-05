@@ -1,6 +1,4 @@
-/* Traffic, cache, transformations, live/stored logs and configuration history.
- * Order is defined in manifest.json; responsive rules are centralized in 70-responsive.css.
- */
+/* Traffic, cache, transformations, live/stored logs and configuration history */
 
 .certificate-card .pill,
 .cache-miss-key,

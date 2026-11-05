@@ -294,9 +294,8 @@ impl Cache {
         }
         let hits = cached.hits.saturating_add(1);
         let mut headers = cached.headers.clone();
-        headers.insert("age", HeaderValue::from_str(&cached.age.to_string()).ok()?);
-        headers.append(
-            "warning",
+        headers.insert(::http::header::AGE, HeaderValue::from_str(&cached.age.to_string()).ok()?);
+        headers.append(::http::header::WARNING,
             HeaderValue::from_static("110 RustProxy \"Response is stale\""),
         );
         let response = cached.response(headers);
@@ -396,8 +395,7 @@ impl Cache {
 }
 
 impl Ticket {
-    /// Ignore only browser forced reload for freshness; keep min-fresh,
-    /// max-stale and other client constraints, plus original Vary headers.
+    /// Ignores forced-reload directives only; other client constraints apply.
     pub fn with_varnish_compatible(mut self, compatible: bool) -> Self {
         if let std::borrow::Cow::Owned(freshness) =
             compatible_freshness_headers(&self.request_headers, compatible)

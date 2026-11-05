@@ -97,7 +97,7 @@ fn enforce_local_page_no_cache(response: &mut Response) {
     }
     response
         .headers_mut()
-        .insert("cache-control", HeaderValue::from_static("no-store"));
+        .insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
 }
 
 fn error(status: StatusCode, detail: &'static str) -> Response {
@@ -108,12 +108,10 @@ fn error(status: StatusCode, detail: &'static str) -> Response {
     );
     let mut response = if let Some(html) = crate::pages::builtin_gateway_error(status) {
         let mut response = (status, html).into_response();
-        response.headers_mut().insert(
-            "content-type",
+        response.headers_mut().insert(::http::header::CONTENT_TYPE,
             HeaderValue::from_static("text/html; charset=utf-8"),
         );
-        response.headers_mut().insert(
-            "x-content-type-options",
+        response.headers_mut().insert(::http::header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
         );
         response
@@ -127,9 +125,8 @@ fn error(status: StatusCode, detail: &'static str) -> Response {
     };
     response
         .headers_mut()
-        .insert("cache-control", HeaderValue::from_static("no-store"));
-    response.headers_mut().insert(
-        "x-content-type-options",
+        .insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response.headers_mut().insert(::http::header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
     response.extensions_mut().insert(LocalGeneratedResponse);
@@ -145,7 +142,7 @@ fn method_policy_denial(policy: &crate::vhost::MethodPolicy, method: &Method) ->
         "RustProxy: HTTP method denied by access policy\n",
     );
     if let Some(value) = policy.allow_header() {
-        response.headers_mut().insert(http::header::ALLOW, value);
+        response.headers_mut().insert(::http::header::ALLOW, value);
     }
     Some(response)
 }
@@ -162,7 +159,7 @@ fn local_location_response(spec: &crate::vhost::LocationResponse, method: &Metho
         })
         .unwrap_or_else(|_| (StatusCode::INTERNAL_SERVER_ERROR, Body::empty()).into_response());
     if let Ok(value) = HeaderValue::from_str(&spec.content_type) {
-        response.headers_mut().insert("content-type", value);
+        response.headers_mut().insert(::http::header::CONTENT_TYPE, value);
     }
     response
 }
@@ -283,8 +280,7 @@ fn finish_headers(
         .unwrap_or(&snapshot.envelope.config.diagnostic_headers)
         .apply(response.headers_mut(), request_id);
     if frontend.is_some_and(|f| f.auth_provider.is_some() || f.basic_auth.is_some()) {
-        response.headers_mut().insert(
-            "cache-control",
+        response.headers_mut().insert(::http::header::CACHE_CONTROL,
             HeaderValue::from_static("private, no-store"),
         );
     }
@@ -330,14 +326,21 @@ fn apply_backend_diagnostic_values(
     backend_header: bool,
     backend_timing_header: bool,
 ) {
-    response.headers_mut().remove("x-rustproxy-backend");
-    response.headers_mut().remove("x-rust-proxy-backend");
-    response.headers_mut().remove("x-rust-proxy-backend-time");
-    response.headers_mut().remove("x-rustproxy-backend-time");
+    const BACKEND: ::http::HeaderName = ::http::HeaderName::from_static("x-rustproxy-backend");
+    const LEGACY_BACKEND: ::http::HeaderName = ::http::HeaderName::from_static("x-rust-proxy-backend");
+    const LEGACY_BACKEND_TIME: ::http::HeaderName =
+        ::http::HeaderName::from_static("x-rust-proxy-backend-time");
+    const BACKEND_TIME: ::http::HeaderName = ::http::HeaderName::from_static("x-rustproxy-backend-time");
+    let headers = response.headers_mut();
+    for name in [&BACKEND, &LEGACY_BACKEND, &LEGACY_BACKEND_TIME, &BACKEND_TIME] {
+        if headers.contains_key(name) {
+            headers.remove(name);
+        }
+    }
     if backend_header {
         if let Some(origin) = response.extensions().get::<OriginBackend>() {
             if let Ok(value) = HeaderValue::from_str(&origin.0) {
-                response.headers_mut().insert("x-rust-proxy-backend", value);
+                response.headers_mut().insert(LEGACY_BACKEND, value);
             }
         }
     }
@@ -345,9 +348,7 @@ fn apply_backend_diagnostic_values(
         if let Some(origin) = response.extensions().get::<OriginTiming>() {
             let value = format!("{:.2}ms", origin.0.as_secs_f64() * 1000.0);
             if let Ok(value) = HeaderValue::from_str(&value) {
-                response
-                    .headers_mut()
-                    .insert("x-rustproxy-backend-time", value);
+                response.headers_mut().insert(BACKEND_TIME, value);
             }
         }
     }
@@ -416,7 +417,7 @@ async fn normalize_h3_h1_unknown_body(
     if request.version() != Version::HTTP_3
         || upstream_version != Version::HTTP_11
         || method == Method::CONNECT
-        || request.headers().contains_key(http::header::CONTENT_LENGTH)
+        || request.headers().contains_key(::http::header::CONTENT_LENGTH)
         || request.body().size_hint().exact().is_some()
     {
         return Ok(());

@@ -6,8 +6,7 @@ mod tests {
         h.insert("cache-control", value.parse().unwrap());
         h
     }
-    // Legacy-policy regression tests explicitly opt out of the new 0.34.7
-    // default; varnish-compatible behavior has its own test module.
+    // Legacy policy; varnish-compatible behavior is tested separately.
     fn settings() -> Settings {
         Settings {
             enabled: true,

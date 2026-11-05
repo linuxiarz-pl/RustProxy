@@ -293,7 +293,7 @@ impl Compiled {
                     "for={peer_node};by={by_node};proto={scheme};host=\"{authority_text}\""
                 );
                 let mut values = HeaderMap::with_capacity(7);
-                values.insert("forwarded", forwarded.parse()?);
+                values.insert(::http::header::FORWARDED, forwarded.parse()?);
                 values.insert("x-forwarded-for", peer_header.clone());
                 values.insert("x-real-ip", peer_header);
                 values.insert("x-forwarded-host", authority.clone());
@@ -384,7 +384,7 @@ impl Compiled {
         }
         write!(&mut forwarded, ";proto={scheme};host=\"{authority_text}\"")?;
         let mut values = HeaderMap::with_capacity(7);
-        values.insert("forwarded", forwarded.parse()?);
+        values.insert(::http::header::FORWARDED, forwarded.parse()?);
         values.insert("x-forwarded-for", xff.parse()?);
         values.insert("x-real-ip", client_ip.to_string().parse()?);
         values.insert("x-forwarded-host", authority.clone());
@@ -436,7 +436,7 @@ impl Context {
             self.values.insert("x-forwarded-for", xff.parse()?);
             let existing = self
                 .values
-                .get("forwarded")
+                .get(::http::header::FORWARDED)
                 .and_then(|value| value.to_str().ok())
                 .unwrap_or("");
             let forwarded = if existing.is_empty() {
@@ -444,7 +444,8 @@ impl Context {
             } else {
                 format!("for={}, {existing}", node(client))
             };
-            self.values.insert("forwarded", forwarded.parse()?);
+            self.values
+                .insert(::http::header::FORWARDED, forwarded.parse()?);
         }
         self.values.insert("x-real-ip", client_text.parse()?);
         self.client_ip = client;
