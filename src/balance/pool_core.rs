@@ -24,6 +24,7 @@ impl Pool {
                 let passive_settings = Arc::new(settings.passive_for(&definition));
                 Arc::new(Member {
                     state: Arc::new(BackendState::new(health_settings.mode)),
+                    health_probe: backend.health_probe.clone(),
                     definition,
                     backend,
                     health_settings,

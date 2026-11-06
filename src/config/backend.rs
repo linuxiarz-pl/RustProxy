@@ -104,7 +104,22 @@ pub(crate) fn compile_backend_with_timeout(
         targets_admin_listener,
         client,
         websocket_client,
+        health_probe: None,
     })
+}
+
+/// Backend copy used only by active health checks that probe a different port.
+pub(crate) fn health_probe_backend(backend: &Backend, port: Option<u16>) -> Result<Option<Backend>> {
+    let Some(port) = port else { return Ok(None) };
+    let mut url = Url::parse(&backend.url).context("invalid backend URL")?;
+    if url.port_or_known_default() == Some(port) {
+        return Ok(None);
+    }
+    url.set_port(Some(port))
+        .map_err(|_| anyhow::anyhow!("backend URL does not accept a health check port"))?;
+    let mut probe = backend.clone();
+    probe.url = url.as_str().trim_end_matches('/').to_owned() + "/";
+    Ok(Some(probe))
 }
 pub fn compile(config: Config, revision: u64, policy: &ValidationPolicy) -> Result<Snapshot> {
     compile_with_defaults(

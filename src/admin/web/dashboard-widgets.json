@@ -867,5 +867,49 @@
     "category": "web_server",
     "default_hidden": true,
     "display_type": "chart"
+  },
+  {
+    "id": "extra_backends_healthy",
+    "label_key": "overviewExtraBackendsHealthy",
+    "description_key": "overviewExtraBackendsHealthyDescription",
+    "element_selector": "[data-dashboard-widget=\"extra_backends_healthy\"]",
+    "data_source": "backend_status",
+    "no_data": "neutral_dash",
+    "category": "backends",
+    "default_hidden": false,
+    "display_type": "value_chart"
+  },
+  {
+    "id": "extra_error_share",
+    "label_key": "overviewExtraErrorShare",
+    "description_key": "overviewExtraErrorShareDescription",
+    "element_selector": "[data-dashboard-widget=\"extra_error_share\"]",
+    "data_source": "status_metrics",
+    "no_data": "neutral_dash",
+    "category": "performance",
+    "default_hidden": false,
+    "display_type": "value_chart"
+  },
+  {
+    "id": "extra_rejected_rate",
+    "label_key": "overviewExtraRejectedRate",
+    "description_key": "overviewExtraRejectedRateDescription",
+    "element_selector": "[data-dashboard-widget=\"extra_rejected_rate\"]",
+    "data_source": "status_metrics",
+    "no_data": "neutral_dash",
+    "category": "performance",
+    "default_hidden": false,
+    "display_type": "value_chart"
+  },
+  {
+    "id": "extra_cert_expiry",
+    "label_key": "overviewExtraCertExpiry",
+    "description_key": "overviewExtraCertExpiryDescription",
+    "element_selector": "[data-dashboard-widget=\"extra_cert_expiry\"]",
+    "data_source": "system_status",
+    "no_data": "neutral_dash",
+    "category": "overview",
+    "default_hidden": false,
+    "display_type": "value_chart"
   }
 ]

@@ -224,6 +224,7 @@ pub struct CompiledBackend {
     pub tls_verify: bool,
     pub accept_local_listener_risk: bool,
     pub targets_admin_listener: bool,
+    pub health_probe: Option<Arc<CompiledBackend>>,
 }
 #[derive(Debug, Clone)]
 pub enum CompiledSource {

@@ -99,17 +99,38 @@ fn compile_routing(
             });
         let mut compiled_members = Vec::new();
         for definition in host.backends.iter().filter(|_| needs_proxy_pool) {
+            let connect_timeout = host
+                .proxy_timeouts
+                .connect_timeout()
+                .unwrap_or(std::time::Duration::from_secs(10));
             let mut backend = compile_backend_with_timeout(
                 &definition.backend(),
                 desired_policy,
                 guarded_bindings,
                 &host.load_balancing.keepalive,
-                host.proxy_timeouts
-                    .connect_timeout()
-                    .unwrap_or(std::time::Duration::from_secs(10)),
+                connect_timeout,
             )
             .with_context(|| format!("vhost {} backend {}", host.id, definition.id))?;
             backend.id = format!("{}/{}", host.id, definition.id);
+            let health = host.load_balancing.health_for(definition);
+            if health.mode != crate::balance::HealthMode::Off {
+                if let Some(probe) =
+                    health_probe_backend(&definition.backend(), health.port)?
+                {
+                    let mut probe = compile_backend_with_timeout(
+                        &probe,
+                        desired_policy,
+                        guarded_bindings,
+                        &host.load_balancing.keepalive,
+                        connect_timeout,
+                    )
+                    .with_context(|| {
+                        format!("vhost {} backend {} health check port", host.id, definition.id)
+                    })?;
+                    probe.id = format!("{}/{}#health", host.id, definition.id);
+                    backend.health_probe = Some(Arc::new(probe));
+                }
+            }
             compiled_members.push(Arc::new(backend));
         }
         let pool = if compiled_members.is_empty() {

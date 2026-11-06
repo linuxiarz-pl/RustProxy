@@ -2,7 +2,7 @@
 function inheritBackendHealthInputs(panel) {
   for (const [local, shared] of [
     ["member-health-mode", "health-mode"], ["member-health-path", "health-path"],
-    ["member-health-host", "health-host"], ["member-health-interval", "interval"],
+    ["member-health-host", "health-host"], ["member-health-port", "health-port"], ["member-health-expect-body", "health-expect-body"], ["member-health-interval", "interval"],
     ["member-health-timeout", "timeout"], ["member-health-slow", "slow"],
     ["member-health-fall", "fall"], ["member-health-rise", "rise"],
     ["member-health-min", "status-min"], ["member-health-max", "status-max"]

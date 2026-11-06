@@ -291,12 +291,36 @@ impl Pool {
         text
     }
 }
+const PROBE_BODY_LIMIT: usize = 65_536;
+
+async fn probe_body_contains(mut body: hyper::body::Incoming, expected: &[u8]) -> bool {
+    use http_body_util::BodyExt;
+    let mut seen = Vec::new();
+    while seen.len() < PROBE_BODY_LIMIT {
+        match body.frame().await {
+            Some(Ok(frame)) => {
+                if let Ok(data) = frame.into_data() {
+                    let room = PROBE_BODY_LIMIT - seen.len();
+                    seen.extend_from_slice(&data[..data.len().min(room)]);
+                    if seen.windows(expected.len()).any(|window| window == expected) {
+                        return true;
+                    }
+                }
+            }
+            Some(Err(_)) => return false,
+            None => break,
+        }
+    }
+    seen.windows(expected.len()).any(|window| window == expected)
+}
+
 async fn probe(member: Arc<Member>, settings: Arc<HealthCheck>) {
     let start = Instant::now();
+    let target = member.health_probe.as_deref().unwrap_or(&member.backend);
     let result = tokio::time::timeout(Duration::from_millis(settings.timeout_ms), async {
         match settings.mode {
             HealthMode::Tcp => {
-                crate::upstream::tcp_probe(&member.backend.origin, &member.backend.address_policy)
+                crate::upstream::tcp_probe(&target.origin, &target.address_policy)
                     .await
                     .map(|_| "ok")
                     .unwrap_or("connect")
@@ -305,14 +329,14 @@ async fn probe(member: Arc<Member>, settings: Arc<HealthCheck>) {
                 let request = Request::builder()
                     .uri(format!(
                         "{}{}",
-                        member.backend.request_origin, settings.path
+                        target.request_origin, settings.path
                     ))
                     .header(
                         "host",
                         settings
                             .host
                             .as_deref()
-                            .unwrap_or_else(|| member.backend.host_header.to_str().unwrap_or("")),
+                            .unwrap_or_else(|| target.host_header.to_str().unwrap_or("")),
                     )
                     .header("connection", "close")
                     .header(
@@ -321,14 +345,20 @@ async fn probe(member: Arc<Member>, settings: Arc<HealthCheck>) {
                     )
                     .body(Body::empty());
                 match request {
-                    Ok(request) => match member.backend.websocket_client.request(request).await {
+                    Ok(request) => match target.websocket_client.request(request).await {
                         Ok(response) => {
-                            if (settings.expected_status_min..=settings.expected_status_max)
+                            if !(settings.expected_status_min..=settings.expected_status_max)
                                 .contains(&response.status().as_u16())
                             {
-                                "ok"
-                            } else {
                                 "http_status"
+                            } else if let Some(expected) = settings.expect_body.as_deref() {
+                                if probe_body_contains(response.into_body(), expected.as_bytes()).await {
+                                    "ok"
+                                } else {
+                                    "http_body"
+                                }
+                            } else {
+                                "ok"
                             }
                         }
                         Err(_) => "connect",

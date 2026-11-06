@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.35.1",
+    "version": "0.35.2",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -3434,6 +3434,19 @@
             "nullable": true,
             "description": "Optional HTTP Host override. When null for an HTTP vhost probe, RustProxy uses the first exact vhost DNS hostname; if none exists it falls back to the backend host."
           },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "nullable": true,
+            "description": "Optional port for active probes. When null or equal to the backend port, probes use the backend address; otherwise TCP and HTTP probes connect to the same host on this port with the same TLS settings and address restrictions."
+          },
+          "expect_body": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 256,
+            "description": "Optional text that must appear in the first 64 KiB of an HTTP probe response body. A response with an accepted status but without this text counts as a failed probe (result http_body)."
+          },
           "interval_ms": {
             "type": "integer",
             "minimum": 250,
@@ -3766,6 +3779,10 @@
                 "extra_h3_share",
                 "extra_cache_miss_rate",
                 "extra_backend_active",
+                "extra_backends_healthy",
+                "extra_error_share",
+                "extra_rejected_rate",
+                "extra_cert_expiry",
                 "wide_protocol_rates",
                 "wide_cpu",
                 "wide_memory",
@@ -3847,6 +3864,10 @@
               "extra_h3_share",
               "extra_cache_miss_rate",
               "extra_backend_active",
+              "extra_backends_healthy",
+              "extra_error_share",
+              "extra_rejected_rate",
+              "extra_cert_expiry",
               "wide_protocol_rates",
               "wide_cpu",
               "wide_memory",
@@ -3935,6 +3956,10 @@
                 "extra_h3_share",
                 "extra_cache_miss_rate",
                 "extra_backend_active",
+                "extra_backends_healthy",
+                "extra_error_share",
+                "extra_rejected_rate",
+                "extra_cert_expiry",
                 "wide_protocol_rates",
                 "wide_cpu",
                 "wide_memory",
@@ -4004,6 +4029,10 @@
               "extra_h3_share",
               "extra_cache_miss_rate",
               "extra_backend_active",
+              "extra_backends_healthy",
+              "extra_error_share",
+              "extra_rejected_rate",
+              "extra_cert_expiry",
               "wide_protocol_rates",
               "wide_cpu",
               "wide_memory",

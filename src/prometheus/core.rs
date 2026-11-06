@@ -1,3 +1,41 @@
+/// Certificate expiry read from the certificate files, refreshed at most every five minutes.
+fn certificate_expiry(
+    app: &App,
+    certificates: &[crate::tls::Certificate],
+) -> std::collections::HashMap<String, i64> {
+    type Cached = (std::time::Instant, Vec<(String, String)>, std::collections::HashMap<String, i64>);
+    static CACHE: std::sync::Mutex<Option<Cached>> = std::sync::Mutex::new(None);
+    let wanted: Vec<(String, String)> = certificates
+        .iter()
+        .map(|cert| (cert.id.clone(), cert.cert_file.clone()))
+        .collect();
+    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, files, values)) = cache.as_ref() {
+        if at.elapsed() < std::time::Duration::from_secs(300) && *files == wanted {
+            return values.clone();
+        }
+    }
+    let values = read_certificate_expiry(app.policy.cert_dir.as_deref(), &wanted);
+    *cache = Some((std::time::Instant::now(), wanted, values.clone()));
+    values
+}
+
+fn read_certificate_expiry(
+    directory: Option<&std::path::Path>,
+    certificates: &[(String, String)],
+) -> std::collections::HashMap<String, i64> {
+    let Some(directory) = directory else { return Default::default() };
+    certificates
+        .iter()
+        .filter_map(|(id, file)| {
+            crate::tls::certificate_metadata(directory, file)
+                .ok()
+                .and_then(|metadata| metadata.not_after_unix)
+                .map(|not_after| (id.clone(), not_after))
+        })
+        .collect()
+}
+
 fn render_core(app: &App, snapshot: &crate::config::Snapshot, out: &mut String, f: &mut Families) {
     let config = &snapshot.envelope.config;
     let settings = &config.prometheus;
@@ -101,8 +139,29 @@ fn render_core(app: &App, snapshot: &crate::config::Snapshot, out: &mut String, 
         config.tls.certificates.len(),
     );
     let renewals = app.acme.renewal_view();
+    let expiry = certificate_expiry(app, &config.tls.certificates);
     for certificate in &config.tls.certificates {
         let l = labels(&[("certificate", &certificate.id)]);
+        if let Some(not_after) = expiry.get(&certificate.id).copied() {
+            f.add(
+                "rust_proxy_certificate_not_after_timestamp_seconds",
+                "gauge",
+                "Expiry time of the installed certificate (Unix seconds).",
+                &l,
+                not_after,
+            );
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_secs() as i64)
+                .unwrap_or_default();
+            f.add(
+                "rust_proxy_certificate_days_remaining",
+                "gauge",
+                "Whole days until the installed certificate expires; negative when expired.",
+                &l,
+                (not_after - now).div_euclid(86_400),
+            );
+        }
         let issuer = certificate.issuer.as_ref();
         f.add(
             "rust_proxy_certificate_auto_renew_enabled",

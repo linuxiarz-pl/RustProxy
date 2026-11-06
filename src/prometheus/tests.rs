@@ -218,4 +218,18 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         store.close().await;
     }
+
+    #[test]
+    fn certificate_expiry_is_read_from_installed_certificate_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let generated = rcgen::generate_simple_self_signed(vec!["expiry.localhost".into()]).unwrap();
+        std::fs::write(dir.path().join("site.pem"), generated.cert.pem()).unwrap();
+        let values = read_certificate_expiry(
+            Some(dir.path()),
+            &[("site".into(), "site.pem".into()), ("missing".into(), "missing.pem".into())],
+        );
+        assert!(values.get("site").is_some_and(|not_after| *not_after > 0));
+        assert!(!values.contains_key("missing"));
+        assert!(read_certificate_expiry(None, &[("site".into(), "site.pem".into())]).is_empty());
+    }
 }
