@@ -876,7 +876,7 @@
     "data_source": "backend_status",
     "no_data": "neutral_dash",
     "category": "backends",
-    "default_hidden": false,
+    "default_hidden": true,
     "display_type": "value_chart"
   },
   {
@@ -887,7 +887,7 @@
     "data_source": "status_metrics",
     "no_data": "neutral_dash",
     "category": "performance",
-    "default_hidden": false,
+    "default_hidden": true,
     "display_type": "value_chart"
   },
   {
@@ -898,7 +898,7 @@
     "data_source": "status_metrics",
     "no_data": "neutral_dash",
     "category": "performance",
-    "default_hidden": false,
+    "default_hidden": true,
     "display_type": "value_chart"
   },
   {
@@ -909,7 +909,7 @@
     "data_source": "system_status",
     "no_data": "neutral_dash",
     "category": "overview",
-    "default_hidden": false,
+    "default_hidden": true,
     "display_type": "value_chart"
   }
 ]

@@ -9,18 +9,27 @@ window.rustProxyOverviewSamples = (() => {
     } catch { /* Private browsing or storage policy: temporary selection still works. */ }
     let limit = saved;
     const callbacks = new Set();
+    let confirmationTimer = null;
     const getLimit = () => limit;
     const trim = array => {
         if (Array.isArray(array) && array.length > limit) array.splice(0, array.length - limit);
         return array;
     };
-    function sync(messageKey = limit === saved ? "overviewSamplesSaved" : "overviewSamplesTemporary") {
+    // The status is shown only for a temporary choice, a storage problem or briefly after saving.
+    function sync(messageKey = limit === saved ? null : "overviewSamplesTemporary", confirmation = false) {
         const select = document.getElementById("overview-live-samples");
         if (select) select.value = String(limit);
         const state = document.getElementById("overview-samples-state");
         if (state) {
-            state.dataset.i18n = messageKey;
-            state.textContent = t(messageKey);
+            clearTimeout(confirmationTimer);
+            if (messageKey) {
+                state.dataset.i18n = messageKey;
+                state.textContent = t(messageKey);
+                state.style.visibility = "visible";
+            } else {
+                state.style.visibility = "hidden";
+            }
+            if (confirmation) confirmationTimer = setTimeout(() => { state.style.visibility = "hidden"; }, 2500);
         }
         const save = document.getElementById("overview-samples-save");
         if (save) save.disabled = limit === saved;
@@ -43,7 +52,7 @@ window.rustProxyOverviewSamples = (() => {
         const changed = count !== limit;
         limit = count;
         if (changed) for (const callback of callbacks) callback(limit);
-        sync();
+        if (persist) sync("overviewSamplesSaved", true); else sync();
         return true;
     }
     function init() {

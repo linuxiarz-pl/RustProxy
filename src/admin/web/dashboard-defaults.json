@@ -5,10 +5,6 @@
     "bandwidth",
     "errors",
     "memory",
-    "extra_backends_healthy",
-    "extra_error_share",
-    "extra_rejected_rate",
-    "extra_cert_expiry",
     "websocket",
     "backend_traffic",
     "extra_response_latency",
@@ -82,7 +78,11 @@
     "www_failures",
     "www_traffic",
     "www_top_services",
-    "www_status_trend"
+    "www_status_trend",
+    "extra_backends_healthy",
+    "extra_error_share",
+    "extra_rejected_rate",
+    "extra_cert_expiry"
   ],
   "dashboard_hidden_widgets": [
     "cache_outcomes",
@@ -136,7 +136,11 @@
     "www_status_trend",
     "extra_cold_queue_memory",
     "wide_cache_activity",
-    "backend_rotations"
+    "backend_rotations",
+    "extra_backends_healthy",
+    "extra_error_share",
+    "extra_rejected_rate",
+    "extra_cert_expiry"
   ],
   "dashboard_density": "compact",
   "overview_samples": 600
