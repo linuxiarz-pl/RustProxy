@@ -42,6 +42,20 @@ fn overview_factory_preset_matches_registry_and_operator_visibility() {
     assert!(validate_admin_preferences(&AdminPreferences::default()).is_ok());
     assert!(!AdminPreferences::default().chart_axes);
     assert!(!AdminPreferences::default().interface_icons);
+    assert!(!AdminPreferences::default().logo_animation);
+}
+
+#[test]
+fn optional_logo_animation_preference_is_backward_compatible_and_off_by_default() {
+    let legacy: AdminPreferences = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+    assert!(!legacy.logo_animation);
+    let mut enabled = legacy.clone();
+    enabled.logo_animation = true;
+    assert!(validate_admin_preferences(&enabled).is_ok());
+    let stored = serde_json::to_string(&enabled).unwrap();
+    assert!(stored.contains("\"logo_animation\":true"));
+    let recovered: AdminPreferences = serde_json::from_str(&stored).unwrap();
+    assert!(recovered.logo_animation);
 }
 
 #[test]

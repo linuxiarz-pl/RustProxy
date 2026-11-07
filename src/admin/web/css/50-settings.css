@@ -82,12 +82,14 @@
 }
 
 .appearance-interface-icons-setting,
+.appearance-logo-animation-setting,
 .appearance-chart-axes-setting {
   align-self: center;
   min-width: 0;
 }
 
 .appearance-interface-icons-setting>span,
+.appearance-logo-animation-setting>span,
 .appearance-chart-axes-setting>span {
   display: grid;
   gap: 4px;

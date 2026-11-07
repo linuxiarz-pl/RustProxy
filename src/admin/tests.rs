@@ -2147,6 +2147,7 @@ mod tests {
         assert_eq!(initial["chart_style"], "default");
         assert_eq!(initial["chart_axes"], false);
         assert_eq!(initial["interface_icons"], false);
+        assert_eq!(initial["logo_animation"], false);
         assert_eq!(initial["button_style"], "normal");
         assert_eq!(initial["corner_style"], "default");
         assert_eq!(
@@ -2185,6 +2186,7 @@ mod tests {
         assert_eq!(legacy["chart_style"], "default");
         assert_eq!(legacy["chart_axes"], false);
         assert_eq!(legacy["interface_icons"], false);
+        assert_eq!(legacy["logo_animation"], false);
         assert_eq!(legacy["button_style"], "normal");
         assert_eq!(legacy["corner_style"], "default");
         assert_eq!(
@@ -2208,6 +2210,7 @@ mod tests {
             "chart_style":"neon",
             "chart_axes":true,
             "interface_icons":true,
+            "logo_animation":true,
             "button_style":"compact",
             "corner_style":"rounded",
             "table_density":"ultra",

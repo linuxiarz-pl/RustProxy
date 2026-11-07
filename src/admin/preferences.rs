@@ -120,6 +120,8 @@ struct AdminPreferences {
     chart_axes: bool,
     #[serde(default)]
     interface_icons: bool,
+    #[serde(default)]
+    logo_animation: bool,
     #[serde(default = "default_admin_button_style")]
     button_style: String,
     #[serde(default = "default_admin_corner_style")]
@@ -183,6 +185,7 @@ impl Default for AdminPreferences {
             chart_style: default_admin_chart_style(),
             chart_axes: false,
             interface_icons: false,
+            logo_animation: false,
             button_style: default_admin_button_style(),
             corner_style: default_admin_corner_style(),
             table_density: default_admin_table_density(),
