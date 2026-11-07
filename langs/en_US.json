@@ -2854,7 +2854,7 @@
     "appHealthSidebarError": "APPLICATION ERROR",
     "appHealthUpdated": "Updated {time}",
     "appHealthNoStatus": "No current status",
-    "appHealthApi": "Control API",
+    "appHealthApi": "API",
     "appHealthApiOk": "Live application status is responding.",
     "appHealthApiError": "No current status from the application.",
     "appHealthListeners": "Listeners",
