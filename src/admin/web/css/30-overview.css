@@ -617,15 +617,21 @@ body[data-density=compact] .pool-card .table-scroll {
 #panel-overview .stat-with-action .stat-corner-badge {
   min-height: 0;
   border-radius: 999px;
+  border-color: var(--line);
   background: transparent;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0;
   cursor: pointer;
   text-transform: none;
 }
 
 #panel-overview .stat-with-action .stat-corner-badge:hover,
 #panel-overview .stat-with-action .stat-corner-badge:focus-visible {
-  border-color: var(--accent);
-  background: var(--notice-bg);
+  border-color: var(--line);
+  background: var(--panel2);
+  color: var(--text);
 }
 
 #panel-overview .dashboard-overview-grid.is-unlocked .stat-with-action .stat-corner-action {

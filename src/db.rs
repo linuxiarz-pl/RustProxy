@@ -13,7 +13,8 @@ use sqlx::{
 };
 use std::{path::Path, time::Duration};
 
-pub const SCHEMA_VERSION: i64 = 11;
+pub const SCHEMA_VERSION: i64 = 12;
+pub const ADMIN_PREFERENCES_MAX_BYTES: usize = 64 * 1024;
 pub const CERTIFICATE_API_CREDENTIAL_CAPACITY: i64 = 32;
 pub const AUDIT_CAPACITY: i64 = 10_000;
 
@@ -129,6 +130,11 @@ impl Store {
         sqlx::raw_sql(include_str!("../migrations/0011_tokens.sql"))
             .execute(&mut *tx)
             .await?;
+        if version < 12 {
+            sqlx::raw_sql(include_str!("../migrations/0012_admin_preferences_size.sql"))
+                .execute(&mut *tx)
+                .await?;
+        }
         sqlx::query("INSERT OR IGNORE INTO configuration(id, revision, document) VALUES(1, 0, ?)")
             .bind(serde_json::to_string(initial)?)
             .execute(&mut *tx)
@@ -139,7 +145,7 @@ impl Store {
         .bind(crate::auth::now())
         .execute(&mut *tx)
         .await?;
-        sqlx::query("PRAGMA user_version = 11")
+        sqlx::query("PRAGMA user_version = 12")
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;

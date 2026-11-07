@@ -174,7 +174,7 @@ impl Store {
     }
     pub async fn save_admin_preferences(&self, username: &str, document: &str) -> Result<bool> {
         ensure!(
-            (2..=4096).contains(&document.len()),
+            (2..=crate::db::ADMIN_PREFERENCES_MAX_BYTES).contains(&document.len()),
             "administrator preferences document is too large"
         );
         let result = sqlx::query(

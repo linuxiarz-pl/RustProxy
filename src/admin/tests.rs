@@ -3518,6 +3518,7 @@ mod tests {
             .unwrap();
         assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
         let bad_sse = router
+            .clone()
             .oneshot(
                 request("/api/events?interval=4")
                     .header("cookie", &cookie)

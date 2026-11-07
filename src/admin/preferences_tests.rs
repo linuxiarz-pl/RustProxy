@@ -292,3 +292,22 @@ fn dashboard_width_preferences_preserve_legacy_and_allow_custom_grids() {
         .contains_key("not_a_card"));
     assert!(validate_admin_preferences(&prefs).is_ok());
 }
+
+#[test]
+fn customized_dashboard_preferences_fit_persistent_storage_limit() {
+    let mut prefs = AdminPreferences {
+        dashboard_widget_sizes: Some(std::collections::BTreeMap::new()),
+        ..Default::default()
+    };
+    for widget in DASHBOARD_WIDGETS.iter() {
+        prefs
+            .dashboard_widget_sizes
+            .as_mut()
+            .unwrap()
+            .insert(widget.id.clone(), 12);
+    }
+    assert!(validate_admin_preferences(&prefs).is_ok());
+    let document = serde_json::to_string(&prefs).unwrap();
+    assert!(document.len() > 4096);
+    assert!(document.len() <= crate::db::ADMIN_PREFERENCES_MAX_BYTES);
+}
