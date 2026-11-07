@@ -167,7 +167,7 @@ const rustProxyRefresh = (() => {
         interval: () => options.overview_seconds, active: () => !liveConnected && (liveFallback || typeof EventSource === "undefined"), run: async ({ signal, isCurrent }) => {
             const value = await api("/api/status?view=live", { signal });
             if (isCurrent()) renderLiveStatus(value);
-        }, onError: error => { if (error?.status !== 401) $("connection-label").textContent = t("disconnected"); }
+        }, onError: error => { if (error?.status !== 401) { connected = false; $("connection-label").textContent = t("disconnected"); $("signal").classList.add("status-error"); $("app-health-slot").hidden = false; renderAppHealth(null); } }
     });
     register("logs-fallback", {
         interval: () => options.overview_seconds, active: () => !liveConnected && (liveFallback || typeof EventSource === "undefined"), run: async ({ signal, isCurrent }) => {

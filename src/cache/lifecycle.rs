@@ -106,6 +106,7 @@ impl Cache {
                         cache.demote_idle();
                         cache.sweep_cold().await;
                         cache.gc_banned(256);
+                        flush_pending_allocator_release();
                     }
                 }
             }

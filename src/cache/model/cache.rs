@@ -277,8 +277,8 @@ struct ColdEntry {
 
 #[derive(Default)]
 struct ColdStore {
-    entries: HashMap<Key, ColdEntry>,
-    variants: HashMap<Key, Vec<Key>>,
+    entries: KeyMap<ColdEntry>,
+    variants: KeyMap<Vec<Key>>,
     lru: BTreeMap<u64, Key>,
     bytes: u64,
     sequence: u64,
@@ -304,8 +304,8 @@ enum ColdCommand {
 }
 #[derive(Default)]
 struct Store {
-    entries: HashMap<Key, Entry>,
-    variants: HashMap<Key, Vec<Key>>,
+    entries: KeyMap<Entry>,
+    variants: KeyMap<Vec<Key>>,
     lru: BTreeMap<u64, Key>,
     bytes: usize,
     logical_bytes: usize,
@@ -314,7 +314,7 @@ struct Store {
     revision: u64,
     control_revision: u64,
     scope_generations: HashMap<String, u64>,
-    key_generations: HashMap<Key, u64>,
+    key_generations: KeyMap<u64>,
 }
 impl Store {
     fn index_variant(&mut self, base_key: Key, key: Key) {

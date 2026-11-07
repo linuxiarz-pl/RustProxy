@@ -28,6 +28,36 @@ const COLD_QUEUE: usize = 16;
 const COLD_FORMAT_VERSION: u8 = 3;
 type Key = [u8; 32];
 
+/// Cache keys are SHA-256 digests, so their bytes are already uniformly
+/// distributed and not attacker-steerable. Hashing them again with SipHash
+/// costs measurable time on every HOT lookup; this hasher folds the digest
+/// cheaply instead (any other input is still mixed, Fx-style).
+#[derive(Default, Clone, Copy)]
+struct DigestKeyHasher(u64);
+impl std::hash::Hasher for DigestKeyHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        if bytes.len() == 32 {
+            let mut word = [0u8; 8];
+            word.copy_from_slice(&bytes[..8]);
+            self.0 ^= u64::from_le_bytes(word);
+            return;
+        }
+        for chunk in bytes.chunks(8) {
+            let mut word = [0u8; 8];
+            word[..chunk.len()].copy_from_slice(chunk);
+            self.0 = (self.0.rotate_left(5) ^ u64::from_le_bytes(word))
+                .wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+        }
+    }
+    fn write_usize(&mut self, _length: usize) {
+        // The only usize written for `[u8; 32]` is its constant length prefix.
+    }
+}
+type KeyMap<V> = HashMap<Key, V, std::hash::BuildHasherDefault<DigestKeyHasher>>;
+
 #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd)]
 enum CleanupPriority {
     Automatic(u64, SystemTime, SystemTime),
@@ -41,7 +71,46 @@ struct CleanupCandidate {
     key: Key,
 }
 
+/// Minimum spacing between two `malloc_trim` calls. Trimming walks every glibc
+/// arena under its lock and can take milliseconds with a large heap; doing it
+/// after each eviction made a full HOT cache with constant turnover several
+/// times slower. Skipped requests are remembered and flushed by the cache
+/// maintenance tick, so freed memory still returns to the OS within seconds.
+const ALLOCATOR_RELEASE_INTERVAL_MS: u64 = 250;
+static ALLOCATOR_RELEASE_LAST_MS: AtomicU64 = AtomicU64::new(0);
+static ALLOCATOR_RELEASE_PENDING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+fn allocator_clock_ms() -> u64 {
+    static EPOCH: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    // +1 so the very first request is never mistaken for "just trimmed".
+    (EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u64)
+        .saturating_add(ALLOCATOR_RELEASE_INTERVAL_MS + 1)
+}
+
 fn release_allocator_memory() {
+    let now = allocator_clock_ms();
+    let last = ALLOCATOR_RELEASE_LAST_MS.load(Ordering::Relaxed);
+    if now.saturating_sub(last) < ALLOCATOR_RELEASE_INTERVAL_MS
+        || ALLOCATOR_RELEASE_LAST_MS
+            .compare_exchange(last, now, Ordering::AcqRel, Ordering::Relaxed)
+            .is_err()
+    {
+        ALLOCATOR_RELEASE_PENDING.store(true, Ordering::Relaxed);
+        return;
+    }
+    ALLOCATOR_RELEASE_PENDING.store(false, Ordering::Relaxed);
+    cache_trim_allocator();
+}
+
+/// Called from the periodic cache maintenance task.
+fn flush_pending_allocator_release() {
+    if ALLOCATOR_RELEASE_PENDING.load(Ordering::Relaxed) {
+        release_allocator_memory();
+    }
+}
+
+fn cache_trim_allocator() {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     unsafe {
         libc::malloc_trim(0);

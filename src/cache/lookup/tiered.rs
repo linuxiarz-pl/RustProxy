@@ -99,7 +99,7 @@ impl Cache {
         self.counters.hits.fetch_add(1, Ordering::Relaxed);
         let mut response = cached.response(headers);
         response.headers_mut().insert(::http::header::AGE,
-            HeaderValue::from_str(&age.to_string()).expect("integer header"),
+            HeaderValue::from(age),
         );
         Some(Hit {
             response,

@@ -132,7 +132,7 @@ pub async fn apply(
     parts.headers.remove(::http::header::ACCEPT_RANGES);
     parts.headers.insert(::http::header::ETAG, transformed_etag(&transformed));
     parts.headers.insert(::http::header::CONTENT_LENGTH,
-        HeaderValue::from_str(&transformed.len().to_string()).expect("integer header"),
+        HeaderValue::from(transformed.len()),
     );
     drop_vary_accept_encoding(&mut parts.headers);
     parts.extensions.insert(validators);
