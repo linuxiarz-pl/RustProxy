@@ -149,13 +149,14 @@
         </polyline>
     </svg><small id="backend-dashboard-errors-detail">-</small>
 </article>
-<article class="stat stat-chart" data-dashboard-widget="backend_latency" hidden>
-    <span data-i18n="backendWidgetLatency">Health probe RTT</span><strong id="backend-dashboard-latency">-</strong>
+<article class="stat stat-chart backend-latency-stat" data-dashboard-widget="backend_latency" hidden>
+    <span data-i18n="backendWidgetLatency">Health probe RTT</span><small class="backend-health-origins"
+        id="backend-dashboard-latency-detail">Health Origins -</small><strong id="backend-dashboard-latency">-</strong>
     <svg preserveAspectRatio="none" data-i18n-aria="backendWidgetLatency" role="img" viewBox="0 0 300 60">
         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
         <polyline class="diagnostic-line proto-h2-line" id="backend-dashboard-latency-line" points="0,55 300,55">
         </polyline>
-    </svg><small id="backend-dashboard-latency-detail">-</small>
+    </svg>
 </article>
 <article class="stat stat-chart" data-dashboard-widget="backend_traffic" hidden>
     <span data-i18n="backendWidgetTraffic">Backend traffic</span><strong id="backend-dashboard-traffic">-</strong>

@@ -2643,7 +2643,7 @@
     "backendWidgetInFlight": "In flight",
     "backendWidgetErrorsRate": "Recent errors/s",
     "backendWidgetErrorPercent": "Recent failed requests",
-    "backendWidgetProbeCount": "Probed healthy origins",
+    "backendWidgetProbeCount": "Health Origins",
     "backendWidgetH2c": "H2C origins",
     "backendWidgetModeUnknown": "Unknown",
     "vhProtocolCompatibilityWarning": "Compatibility mode: saved HTTP/2 HTTPS origins retain the previous H2/H1 TLS fallback. Choose H2 only if HTTP/1.1 must be rejected.",

@@ -45,7 +45,7 @@ window.rustProxyBackendDashboard = (() => {
         for (const id of ids) {
             if (!visible(id)) continue;
             set(`backend-dashboard-${id.slice("backend_".length)}`, "-");
-            set(`backend-dashboard-${id.slice("backend_".length)}-detail`, t("backendWidgetUnavailable"));
+            set(`backend-dashboard-${id.slice("backend_".length)}-detail`, id === "backend_latency" ? `${t("backendWidgetProbeCount")} -` : t("backendWidgetUnavailable"));
         }
         for (const id of ["backend-dashboard-in-rate", "backend-dashboard-out-rate"]) set(id, "-");
         for (const id of ["backend-dashboard-active-line", "backend-dashboard-error-line", "backend-dashboard-latency-line", "backend-dashboard-in-line", "backend-dashboard-out-line", "backend-dashboard-request-line", "backend-dashboard-capacity-line", "backend-dashboard-5xx-line", "backend-dashboard-timeout-line", "backend-dashboard-network-line", "backend-dashboard-retry-line", "backend-dashboard-queue-line"])
@@ -191,7 +191,7 @@ window.rustProxyBackendDashboard = (() => {
         }
         if (visible("backend_latency")) {
             set("backend-dashboard-latency", latency === null ? "-" : `${fmt(latency, 1)} ms`);
-            set("backend-dashboard-latency-detail", `${t("backendWidgetProbeCount")}: ${probes.length}`);
+            set("backend-dashboard-latency-detail", `${t("backendWidgetProbeCount")} ${probes.length}`);
             paintSeries("latency", "backend-dashboard-latency-line", Math.max(1, ...samples.latency));
         }
         if (visible("backend_traffic")) {

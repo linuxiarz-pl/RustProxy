@@ -27,6 +27,11 @@ assert.match(icons, /data\.panel|dataset\.panel/);
 assert.match(icons, /MutationObserver/);
 assert.match(icons, /if \(target\.dataset\.httpSettingsTab\) return "network"/);
 assert.match(icons, /#web-service-preset-apply.*return "wand"/);
+assert.match(icons, /vhost-quick-toggle\.is-enable.*return "toggleOn"/);
+assert.match(icons, /vhost-quick-toggle\.is-disable.*return "toggleOff"/);
+assert.equal((html.match(/class="outline about-repository" data-ui-icon-name="none"/g) || []).length, 4);
+assert.match(metricsPartial, /backend-latency-stat[\s\S]*backend-health-origins[\s\S]*backend-dashboard-latency-detail/);
+assert.equal(JSON.parse(read("langs/en_US.json")).translations.backendWidgetProbeCount, "Health Origins");
 assert.match(icons, /#tunnels-open.*return null/);
 assert.match(icons, /#logs-menu > summary/);
 assert.match(integrations, /listener-h2-settings-link.*uiIconName = "settings"/);
@@ -38,7 +43,7 @@ assert.match(css, /html\[data-interface-icons="true"\]/);
 assert.equal(openapi.components.schemas.AdminPreferences.properties.interface_icons.default, false);
 assert.equal(openapi.components.schemas.AdminPreferences.properties.interface_icons.type, "boolean");
 
-for (const icon of ["plus", "save", "check", "trash", "edit", "refresh", "settings", "search", "key", "certificate", "shield", "network", "database", "wand", "grid", "activity", "book"]) {
+for (const icon of ["plus", "save", "check", "trash", "edit", "refresh", "settings", "search", "key", "certificate", "shield", "network", "database", "wand", "grid", "activity", "book", "toggleOn", "toggleOff"]) {
   assert.ok(new RegExp(`\\b${icon}:`).test(icons), `missing semantic SVG icon definition: ${icon}`);
 }
 

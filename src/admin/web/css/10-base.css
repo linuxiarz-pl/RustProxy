@@ -1456,9 +1456,16 @@ body[data-density=compact] .page-footer {
   text-align: left;
 }
 
+.about-repository span:first-child {
+  margin-right: auto;
+  text-align: left;
+}
+
 .about-repository span:last-child {
+  margin-left: auto;
   color: var(--muted);
   font: 10px var(--mono);
+  text-align: right;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
