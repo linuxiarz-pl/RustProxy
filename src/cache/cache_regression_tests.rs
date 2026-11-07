@@ -6,7 +6,6 @@ mod tests {
         h.insert("cache-control", value.parse().unwrap());
         h
     }
-    // Legacy policy; varnish-compatible behavior is tested separately.
     fn settings() -> Settings {
         Settings {
             enabled: true,
@@ -1559,7 +1558,10 @@ mod tests {
         let second = cache
             .ticket(1, "http", "example.test", "app", "/second", &headers)
             .unwrap();
-        fill(&cache, first.clone(), "first", &s).await;
+        // Stored bodies are trimmed to their real size, so the first object must
+        // itself be large for the next fill reservation to need its space.
+        let large: &'static str = Box::leak("f".repeat(60 * 1024).into_boxed_str());
+        fill(&cache, first.clone(), large, &s).await;
         assert!(cache.get(&first).is_some());
         let before = cache.view();
         assert!(before.hot_allocated_bytes <= s.max_bytes);
@@ -1820,5 +1822,40 @@ mod tests {
         assert!(cache.get(&ticket).is_none());
         assert_eq!(cache.view().entries, 0);
         assert_eq!(cache.view().fills_active, 0);
+    }
+    #[tokio::test]
+    async fn stored_entries_do_not_pin_origin_buffers_or_spare_capacity() {
+        let cache = Cache::new(1);
+        let s = settings();
+        let t = ticket(&cache, &HeaderMap::new());
+        // Header values parsed by hyper are slices of a larger read buffer.
+        let read_buffer = Bytes::from(vec![b'x'; 64 * 1024]);
+        let mut h = headers("max-age=60");
+        h.insert(
+            "x-origin",
+            HeaderValue::from_maybe_shared(read_buffer.slice(0..16)).unwrap(),
+        );
+        h.insert(
+            ::http::header::ETAG,
+            HeaderValue::from_maybe_shared(read_buffer.slice(16..24)).unwrap(),
+        );
+        let p = plan(StatusCode::OK, &h, &s, Duration::ZERO).unwrap();
+        let mut response = Response::new(Body::from("small body"));
+        *response.headers_mut() = h;
+        cache
+            .wrap(response, t.clone(), p, &s)
+            .into_body()
+            .collect()
+            .await
+            .unwrap();
+        assert!(cache.get(&t).is_some());
+        assert!(
+            read_buffer.try_into_mut().is_ok(),
+            "cached headers must not keep the origin read buffer alive"
+        );
+        let store = cache.store.lock().unwrap();
+        let entry = store.entries.values().next().expect("stored object");
+        assert_eq!(entry.body.len(), 10);
+        assert!(entry.body_allocated <= 10 + 10 / 8 + 1);
     }
 }

@@ -1,3 +1,16 @@
+fn detached_header_value(value: &HeaderValue) -> HeaderValue {
+    let mut detached = HeaderValue::from_bytes(value.as_bytes())
+        .expect("existing HTTP header value must remain valid when copied");
+    detached.set_sensitive(value.is_sensitive());
+    detached
+}
+
+fn detach_header_map(headers: &mut HeaderMap) {
+    for value in headers.values_mut() {
+        *value = detached_header_value(value);
+    }
+}
+
 struct ByteGaugeGuard<'a> {
     counter: &'a AtomicU64,
     bytes: u64,
@@ -102,6 +115,9 @@ impl Candidate {
         let (body, body_allocation) = if let Some(body) = self.shared.take() {
             (body, self.shared_allocated)
         } else {
+            if self.data.capacity() > self.data.len().saturating_add(self.data.len() / 8) {
+                self.data.shrink_to_fit();
+            }
             let allocated = self.data.capacity().max(self.data.len());
             (Bytes::from(std::mem::take(&mut self.data)), allocated)
         };
@@ -111,6 +127,12 @@ impl Candidate {
         let domain = self.ticket.domain.clone();
         let path = self.ticket.path.clone();
         let target = self.ticket.target.clone();
+        detach_header_map(&mut self.headers);
+        self.origin_etag = self.origin_etag.as_ref().map(detached_header_value);
+        self.origin_last_modified = self
+            .origin_last_modified
+            .as_ref()
+            .map(detached_header_value);
         let tags = cache_tags(&self.headers);
         let cost = hot_entry_cost(
             body_allocation,
@@ -226,7 +248,21 @@ impl HttpBody for FillBody {
                         let needed = candidate.data.len().saturating_add(data.len());
                         if needed <= candidate.settings.max_object_bytes {
                             let before = candidate.data.capacity();
-                            let required_growth = needed.saturating_sub(before);
+                            let target_capacity = if needed <= before {
+                                before
+                            } else if let Some(length) =
+                                candidate.plan.expected_length.filter(|length| {
+                                    *length >= needed
+                                        && *length <= candidate.settings.max_object_bytes
+                                })
+                            {
+                                length
+                            } else {
+                                needed
+                                    .max(before.saturating_mul(2))
+                                    .min(candidate.settings.max_object_bytes)
+                            };
+                            let required_growth = target_capacity.saturating_sub(before);
                             if required_growth > 0
                                 && !candidate
                                     .fill_gauge
@@ -246,7 +282,9 @@ impl HttpBody for FillBody {
                             } else if required_growth > 0
                                 && candidate
                                     .data
-                                    .try_reserve_exact(needed.saturating_sub(candidate.data.len()))
+                                    .try_reserve_exact(
+                                        target_capacity.saturating_sub(candidate.data.len()),
+                                    )
                                     .is_err()
                             {
                                 candidate.cache.record_reason(
