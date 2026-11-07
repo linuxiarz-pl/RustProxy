@@ -131,9 +131,11 @@ impl Store {
             .execute(&mut *tx)
             .await?;
         if version < 12 {
-            sqlx::raw_sql(include_str!("../migrations/0012_admin_preferences_size.sql"))
-                .execute(&mut *tx)
-                .await?;
+            sqlx::raw_sql(include_str!(
+                "../migrations/0012_admin_preferences_size.sql"
+            ))
+            .execute(&mut *tx)
+            .await?;
         }
         sqlx::query("INSERT OR IGNORE INTO configuration(id, revision, document) VALUES(1, 0, ?)")
             .bind(serde_json::to_string(initial)?)
