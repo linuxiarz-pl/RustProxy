@@ -81,6 +81,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Live request log in the browser and in the terminal (`--livelogs`).
 - Stored JSON access logs with search syntax, per-Vhost log files and an error log.
 - Prometheus exporter with token/CIDR protection, JSON metrics and a compact summary endpoint.
+- Lightweight revision-aware polling views for Cache, Traffic and Transform keep the administration panel responsive without repeatedly transferring static configuration.
 - Grafana dashboard and Nagios checks included.
 
 ![Live logs](images/logs.png)

@@ -379,9 +379,13 @@ function renderFooter(s) {
 }
 let lastLogs = null;
 function renderLogs(data) { lastLogs = data; window.rustProxyLogs?.render(data); }
-async function refresh(force = false) {
+async function refresh(force = false, includeLogs = false) {
     if (!authenticated) return;
-    if (force) return Promise.all([rustProxyRefresh.manual("status-full"), rustProxyRefresh.manual("logs-fallback")]);
+    if (force) {
+        const tasks = [rustProxyRefresh.manual("status-full")];
+        if (includeLogs) tasks.push(rustProxyRefresh.manual("logs-fallback"));
+        return Promise.all(tasks);
+    }
     return rustProxyRefresh.manual("status-fallback");
 }
 function renderLiveStatus(value) { renderStatus(value); }
@@ -525,7 +529,7 @@ async function activate(info) {
         void window.rustProxyApiTokens?.refresh?.();
         window.rustProxySettings?.scrollToApiTokens?.();
     }
-    void refresh(true).catch(error => {
+    void refresh(true, true).catch(error => {
         if (authenticated && epoch === authEpoch && error?.status !== 401) toast(error.message, true);
     });
     return true;

@@ -243,5 +243,4 @@ curl --fail --show-error --request POST \
     }
   };
   renderCertificateApi();
-  loadCertificateApi();
 })();

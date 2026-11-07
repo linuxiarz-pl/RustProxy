@@ -1,6 +1,34 @@
-async fn transform_status(State(state): State<Arc<App>>) -> Json<Value> {
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct TransformQuery {
+    view: Option<String>,
+}
+
+async fn transform_status(
+    State(state): State<Arc<App>>,
+    Query(query): Query<TransformQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let live = match query.view.as_deref() {
+        None => false,
+        Some("live") => true,
+        _ => {
+            return Err(ApiError(
+                StatusCode::BAD_REQUEST,
+                "invalid transform view".into(),
+            ));
+        }
+    };
     let snapshot = state.config.load_full();
     let global = &snapshot.envelope.config.transform;
+    let resources = crate::transform::resource_usage(global);
+    let metrics = state.transform_metrics.view();
+    if live {
+        return Ok(Json(json!({
+            "revision": snapshot.envelope.revision,
+            "resources": resources,
+            "metrics": metrics
+        })));
+    }
     let vhosts: Vec<_> = snapshot
         .envelope
         .config
@@ -14,12 +42,13 @@ async fn transform_status(State(state): State<Arc<App>>) -> Json<Value> {
             })
         })
         .collect();
-    Json(json!({
+    Ok(Json(json!({
+        "revision": snapshot.envelope.revision,
         "settings": global,
-        "resources": crate::transform::resource_usage(global),
-        "metrics": state.transform_metrics.view(),
+        "resources": resources,
+        "metrics": metrics,
         "vhosts": vhosts
-    }))
+    })))
 }
 
 #[derive(Default, Deserialize)]

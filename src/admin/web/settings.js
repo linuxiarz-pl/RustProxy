@@ -50,6 +50,7 @@
       window.rustProxyRefresh?.setSettingsTab(name);
       if (authenticated && name === "security") void window.rustProxyApiTokens?.refresh?.();
       if (authenticated && name === "prometheus") void window.rustProxyPrometheusToken?.refresh?.();
+      if (authenticated && name === "certificate-api") void window.rustProxyCertificateApi?.load?.();
       if (name !== "prometheus") window.rustProxyPrometheusToken?.hideSecret?.();
       if (name !== "security") window.rustProxyApiTokens?.hideSecret?.();
     }
@@ -251,7 +252,8 @@
     $("tls-policy-key-exchange").textContent = kxGroups.length ? `${t("tlsPqcKeyExchangeGroups")}: ${kxGroups.join(", ")}` : "";
     $("tls-policy-effective").textContent = effective.length ? `${t("tlsEffectiveCiphers")}: ${effective.join(", ")}` : "";
     $("tls-policy-available").textContent = available.length ? `${t("tlsAvailableCiphers")}: ${available.join(", ")}` : "";
-    window.rustProxyCertificateApi?.render(); window.rustProxyCertificateApi?.load();
+    window.rustProxyCertificateApi?.render();
+    if (authenticated && active === "certificate-api") void window.rustProxyCertificateApi?.load?.();
   }
   $("geoip-format").addEventListener("change", syncGeoipFormat); $("geoip-enabled").addEventListener("change", syncGeoipFormat);
   bindSettingsForm("geoip-form", next => {
