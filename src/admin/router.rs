@@ -57,6 +57,7 @@ fn admin_app_javascript() -> &'static str {
             ");",
             include_str!("web/app/overview-samples.js"),
             include_str!("web/app/core.js"),
+            include_str!("web/app/icons.js"),
             include_str!("web/app/path-permissions.js"),
             include_str!("web/app/session-resume.js"),
             include_str!("web/app/refresh.js"),

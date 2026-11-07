@@ -41,6 +41,20 @@ fn overview_factory_preset_matches_registry_and_operator_visibility() {
     assert!(hidden.iter().all(|id| order.contains(id)));
     assert!(validate_admin_preferences(&AdminPreferences::default()).is_ok());
     assert!(!AdminPreferences::default().chart_axes);
+    assert!(!AdminPreferences::default().interface_icons);
+}
+
+#[test]
+fn optional_interface_icons_preference_is_backward_compatible_and_off_by_default() {
+    let legacy: AdminPreferences = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+    assert!(!legacy.interface_icons);
+    let mut enabled = legacy.clone();
+    enabled.interface_icons = true;
+    assert!(validate_admin_preferences(&enabled).is_ok());
+    let stored = serde_json::to_string(&enabled).unwrap();
+    assert!(stored.contains("\"interface_icons\":true"));
+    let recovered: AdminPreferences = serde_json::from_str(&stored).unwrap();
+    assert!(recovered.interface_icons);
 }
 
 #[test]

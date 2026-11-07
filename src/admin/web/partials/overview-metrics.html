@@ -34,30 +34,37 @@
 <article class="stat stat-cache-outcomes" data-dashboard-widget="cache_outcomes">
     <div class="cache-mix-header">
         <span data-i18n="cacheMixTitle">Cache outcomes</span>
-        <small class="cache-mix-caption" id="cache-mix-caption" aria-label="HTTP requests since service start" title="HTTP requests since service start">-</small>
+        <small class="cache-mix-caption" id="cache-mix-caption" aria-label="HTTP requests since service start"
+            title="HTTP requests since service start">-</small>
     </div>
     <strong id="cache-mix-headline">-</strong>
-    <div class="cache-mix-bar" id="cache-mix-bar" role="img" aria-label="Cumulative HTTP cache outcomes since service start">
+    <div class="cache-mix-bar" id="cache-mix-bar" role="img"
+        aria-label="Cumulative HTTP cache outcomes since service start">
         <span class="cache-mix-hit" id="cache-mix-hit" style="width:0%"></span>
         <span class="cache-mix-miss" id="cache-mix-miss" style="width:0%"></span>
         <span class="cache-mix-bypass" id="cache-mix-bypass" style="width:0%"></span>
         <span class="cache-mix-other" id="cache-mix-other" style="width:0%"></span>
     </div>
     <small class="cache-mix-legend">
-        <span class="cache-mix-hit-key"><i></i>HIT <b><span id="cache-mix-hit-count">-</span><span class="cache-mix-percent" id="cache-mix-hit-percent">-</span></b></span>
-        <span class="cache-mix-miss-key"><i></i>MISS <b><span id="cache-mix-miss-count">-</span><span class="cache-mix-percent" id="cache-mix-miss-percent">-</span></b></span>
-        <span class="cache-mix-bypass-key"><i></i>BYPASS <b><span id="cache-mix-bypass-count">-</span><span class="cache-mix-percent" id="cache-mix-bypass-percent">-</span></b></span>
-        <span class="cache-mix-other-key"><i></i><span data-i18n="cacheMixOther">OTHER</span> <b><span id="cache-mix-other-count">-</span><span class="cache-mix-percent"
-                id="cache-mix-other-percent">-</span></b></span>
+        <span class="cache-mix-hit-key"><i></i>HIT <b><span id="cache-mix-hit-count">-</span><span
+                    class="cache-mix-percent" id="cache-mix-hit-percent">-</span></b></span>
+        <span class="cache-mix-miss-key"><i></i>MISS <b><span id="cache-mix-miss-count">-</span><span
+                    class="cache-mix-percent" id="cache-mix-miss-percent">-</span></b></span>
+        <span class="cache-mix-bypass-key"><i></i>BYPASS <b><span id="cache-mix-bypass-count">-</span><span
+                    class="cache-mix-percent" id="cache-mix-bypass-percent">-</span></b></span>
+        <span class="cache-mix-other-key"><i></i><span data-i18n="cacheMixOther">OTHER</span> <b><span
+                    id="cache-mix-other-count">-</span><span class="cache-mix-percent"
+                    id="cache-mix-other-percent">-</span></b></span>
     </small>
 </article>
 <article class="stat" data-dashboard-widget="memory"><span data-i18n="processMemory">Process
         memory</span><strong id="metric-rss">-</strong><small id="process-summary">-</small>
 </article>
 <article class="stat stat-with-action" data-dashboard-widget="websocket"><span data-i18n="wsActive">WebSocket
-        tunnels</span><button class="quiet stat-corner-action" data-i18n="tunnelsOpen" id="tunnels-open"
-        type="button">Active tunnels</button><strong id="metric-ws">0</strong><small
-        aria-label="Active WebSocket tunnels by frontend protocol"><span data-i18n="wsH1">H1
+        tunnels</span><button class="pill stat-corner-action stat-corner-badge" data-i18n="tunnelsOpen"
+        data-ui-icon-name="none" id="tunnels-open" type="button">Active tunnels</button><strong
+        id="metric-ws">0</strong><small aria-label="Active WebSocket tunnels by frontend protocol"><span
+            data-i18n="wsH1">H1
             Upgrade</span> <span id="metric-ws-h1">0</span> · <span data-i18n="wsH2Rfc8441">H2
             RFC 8441</span> <span id="metric-ws-h2">0</span> · <span data-i18n="wsH3Rfc9220">H3
             RFC 9220</span> <span id="metric-ws-h3">0</span><br><span data-i18n="wsEstablished">Established</span>:
@@ -366,14 +373,16 @@
     </svg><small id="overview-extra-extra_backend_unhealthy-detail">-</small>
 </article>
 <article class="stat stat-meter" data-dashboard-widget="extra_backends_healthy" hidden>
-    <span data-i18n="overviewExtraBackendsHealthy">overviewExtraBackendsHealthy</span><strong id="overview-extra-extra_backends_healthy">-</strong>
+    <span data-i18n="overviewExtraBackendsHealthy">overviewExtraBackendsHealthy</span><strong
+        id="overview-extra-extra_backends_healthy">-</strong>
     <div class="overview-meter" id="overview-extra-extra_backends_healthy-meter" role="progressbar"
         data-i18n-aria="overviewExtraBackendsHealthy" aria-valuemin="0" aria-valuemax="100" aria-valuetext="-">
         <span class="overview-meter-fill" id="overview-extra-extra_backends_healthy-meter-fill"></span>
     </div><small id="overview-extra-extra_backends_healthy-detail">-</small>
 </article>
 <article class="stat stat-chart" data-dashboard-widget="extra_error_share" hidden>
-    <span data-i18n="overviewExtraErrorShare">overviewExtraErrorShare</span><strong id="overview-extra-extra_error_share">-</strong>
+    <span data-i18n="overviewExtraErrorShare">overviewExtraErrorShare</span><strong
+        id="overview-extra-extra_error_share">-</strong>
     <svg preserveAspectRatio="none" data-i18n-aria="overviewExtraErrorShare" role="img" viewBox="0 0 300 60">
         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
         <polyline class="diagnostic-line" id="overview-extra-extra_error_share-line" points="0,55 300,55">
@@ -381,7 +390,8 @@
     </svg><small id="overview-extra-extra_error_share-detail">-</small>
 </article>
 <article class="stat stat-chart" data-dashboard-widget="extra_rejected_rate" hidden>
-    <span data-i18n="overviewExtraRejectedRate">overviewExtraRejectedRate</span><strong id="overview-extra-extra_rejected_rate">-</strong>
+    <span data-i18n="overviewExtraRejectedRate">overviewExtraRejectedRate</span><strong
+        id="overview-extra-extra_rejected_rate">-</strong>
     <svg preserveAspectRatio="none" data-i18n-aria="overviewExtraRejectedRate" role="img" viewBox="0 0 300 60">
         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
         <polyline class="diagnostic-line" id="overview-extra-extra_rejected_rate-line" points="0,55 300,55">
@@ -389,7 +399,8 @@
     </svg><small id="overview-extra-extra_rejected_rate-detail">-</small>
 </article>
 <article class="stat stat-meter" data-dashboard-widget="extra_cert_expiry" hidden>
-    <span data-i18n="overviewExtraCertExpiry">overviewExtraCertExpiry</span><strong id="overview-extra-extra_cert_expiry">-</strong>
+    <span data-i18n="overviewExtraCertExpiry">overviewExtraCertExpiry</span><strong
+        id="overview-extra-extra_cert_expiry">-</strong>
     <div class="overview-meter" id="overview-extra-extra_cert_expiry-meter" role="progressbar"
         data-i18n-aria="overviewExtraCertExpiry" aria-valuemin="0" aria-valuemax="100" aria-valuetext="-">
         <span class="overview-meter-fill" id="overview-extra-extra_cert_expiry-meter-fill"></span>
@@ -401,7 +412,7 @@
     <svg preserveAspectRatio="none" viewBox="0 0 300 60" role="img" aria-label="HTTP requests / s">
         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
         <polyline class="diagnostic-line" id="overview-extra-extra_total_rps-line" points="0,55 300,55"></polyline>
-    </svg><small id="overview-extra-extra_total_rps-detail" data-i18n="overviewExtraRecentSamples">-</small>
+    </svg><small id="overview-extra-extra_total_rps-detail" hidden></small>
 </article>
 <article class="stat stat-chart" data-dashboard-widget="extra_active_exchanges" hidden>
     <span data-i18n="overviewExtraActiveExchanges">Active HTTP exchanges</span><strong
@@ -410,21 +421,21 @@
         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
         <polyline class="diagnostic-line" id="overview-extra-extra_active_exchanges-line" points="0,55 300,55">
         </polyline>
-    </svg><small id="overview-extra-extra_active_exchanges-detail" data-i18n="overviewExtraRecentSamples">-</small>
+    </svg><small id="overview-extra-extra_active_exchanges-detail" hidden></small>
 </article>
 <article class="stat stat-meter" data-dashboard-widget="extra_h1_share" hidden>
     <span data-i18n="overviewExtraH1Share">HTTP/1.1 share</span><strong id="overview-extra-extra_h1_share">-</strong>
     <div class="overview-meter" id="overview-extra-extra_h1_share-meter" role="progressbar"
         data-i18n-aria="overviewExtraH1Share" aria-valuemin="0" aria-valuemax="100" aria-valuetext="-">
         <span class="overview-meter-fill" id="overview-extra-extra_h1_share-meter-fill"></span>
-    </div><small id="overview-extra-extra_h1_share-detail" data-i18n="overviewExtraRecentSamples">-</small>
+    </div><small id="overview-extra-extra_h1_share-detail" hidden></small>
 </article>
 <article class="stat stat-meter" data-dashboard-widget="extra_h3_share" hidden>
     <span data-i18n="overviewExtraH3Share">HTTP/3 share</span><strong id="overview-extra-extra_h3_share">-</strong>
     <div class="overview-meter" id="overview-extra-extra_h3_share-meter" role="progressbar"
         data-i18n-aria="overviewExtraH3Share" aria-valuemin="0" aria-valuemax="100" aria-valuetext="-">
         <span class="overview-meter-fill" id="overview-extra-extra_h3_share-meter-fill"></span>
-    </div><small id="overview-extra-extra_h3_share-detail" data-i18n="overviewExtraRecentSamples">-</small>
+    </div><small id="overview-extra-extra_h3_share-detail" hidden></small>
 </article>
 <article class="stat stat-chart" data-dashboard-widget="extra_cache_miss_rate" hidden>
     <span data-i18n="overviewExtraCacheMissRate">Cache misses / s</span><strong
@@ -433,7 +444,7 @@
         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
         <polyline class="diagnostic-line" id="overview-extra-extra_cache_miss_rate-line" points="0,55 300,55">
         </polyline>
-    </svg><small id="overview-extra-extra_cache_miss_rate-detail" data-i18n="overviewExtraRecentSamples">-</small>
+    </svg><small id="overview-extra-extra_cache_miss_rate-detail" hidden></small>
 </article>
 <article class="stat stat-chart" data-dashboard-widget="extra_backend_active" hidden>
     <span data-i18n="overviewExtraBackendActive">In-flight backend requests</span><strong
@@ -441,7 +452,7 @@
     <svg preserveAspectRatio="none" viewBox="0 0 300 60" role="img" aria-label="In-flight backend requests">
         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
         <polyline class="diagnostic-line" id="overview-extra-extra_backend_active-line" points="0,55 300,55"></polyline>
-    </svg><small id="overview-extra-extra_backend_active-detail" data-i18n="overviewExtraRecentSamples">-</small>
+    </svg><small id="overview-extra-extra_backend_active-detail" hidden></small>
 </article>
 <!-- RP_METRICS_SPLIT -->
 <article class="stat stat-donut" data-dashboard-widget="www_status" hidden>

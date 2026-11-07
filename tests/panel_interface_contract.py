@@ -76,6 +76,13 @@ for path in sources:
 missing_refs = {dom_id: sorted(paths) for dom_id, paths in literal_refs.items() if dom_id not in id_set}
 assert not missing_refs, f"embedded panel JS references missing DOM ids: {missing_refs}"
 
+assert "ui-interface-icons" in id_set, "Appearance must expose the SVG icon toggle"
+assert any(path.name == "icons.js" for path in sources), "semantic icon module must be embedded in app.js"
+
+assert 'data-i18n="overviewExtraRecentSamples"' not in html, "Overview metric tiles must not show the redundant Recent samples footer"
+overview_extra = (WEB / "app/overview-extra-metrics.js").read_text(encoding="utf-8")
+assert 't("overviewExtraRecentSamples")' not in overview_extra, "Overview metric details must not fall back to the generic Recent samples label"
+
 # Every visible primary navigation target must have a panel section. filelogs is
 # intentionally opened from the Logs menu rather than the main navigation.
 panel_targets = attribute_values(html, "data-panel")

@@ -95,6 +95,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Nginx Proxy Manager import with a dry-run plan.
 - Managed install/update scripts with rollback, DEB/RPM packages, Docker image and an OPNsense plugin.
 - Panel in English and Polish, light and dark themes, adjustable density and corner style.
+- Optional account-scoped semantic SVG icons for navigation, actions, tabs and dialogs; off by default.
 
 ## Administration and API
 

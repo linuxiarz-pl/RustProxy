@@ -85,6 +85,11 @@
   ];
   const defaultColumns = () => new Set(columns.map(column => column.id));
   let visibleColumns = defaultColumns();
+  function active() { return dialog.open && !paused && !expanded; }
+  function syncLivePolling(fetchNow = false) {
+    window.rustProxyRefresh?.sync?.();
+    if (fetchNow && active()) void window.rustProxyRefresh?.manual?.("logs-fallback");
+  }
   function source() { return paused || expanded || lastLogs || { entries: [] }; }
   function mergeExpanded(data) {
     if (!expanded || paused || !data?.entries) return;
@@ -189,7 +194,7 @@
     if (!preferencesLoaded) void loadPreferences();
     if (vhost) { const opt = el("option", vhost); opt.value = vhost; $("log-vhost").append(opt); $("log-vhost").value = vhost; }
     if (!dialog.open) { if (docked) dialog.show(); else dialog.showModal(); }
-    render();
+    render(); syncLivePolling(true);
   }
   syncColumnPicker(); syncHeaders();
   $("logs-open").addEventListener("click", () => { $("logs-menu").open = false; open(); }); $("logs-close").addEventListener("click", () => dialog.close());
@@ -200,14 +205,14 @@
       expanded = { ...snapshot, capacity: 4096, window: 4096 }; render();
       toast(t("logBufferExpanded").replace("{count}", String(snapshot.entries?.length || 0)));
     } catch (error) { toast(error.message, true); }
-    finally { button.disabled = Boolean(expanded); }
+    finally { button.disabled = Boolean(expanded); syncLivePolling(); }
   });
-  $("logs-pause").addEventListener("click", () => { paused = paused ? null : structuredClone(source()); render(); });
-  $("logs-pin").addEventListener("click", () => { pinning = true; dialog.close(); docked = !docked; dialog.classList.toggle("docked", docked); if (docked) dialog.show(); else dialog.showModal(); pinning = false; render(); });
-  dialog.addEventListener("close", () => { if (pinning) return; expanded = null; paused = null; syncExpandedButton(); });
+  $("logs-pause").addEventListener("click", () => { paused = paused ? null : structuredClone(source()); render(); syncLivePolling(!paused); });
+  $("logs-pin").addEventListener("click", () => { pinning = true; dialog.close(); docked = !docked; dialog.classList.toggle("docked", docked); if (docked) dialog.show(); else dialog.showModal(); pinning = false; render(); syncLivePolling(true); });
+  dialog.addEventListener("close", () => { if (pinning) return; expanded = null; paused = null; syncExpandedButton(); syncLivePolling(); });
   for (const id of filters) $(id).addEventListener(id === "log-filter" ? "input" : "change", render);
   $("export-logs").addEventListener("click", () => { const url = URL.createObjectURL(new Blob([JSON.stringify({ entries: filtered(), capacity: source().capacity, filtered: true }, null, 2) + "\n"], { type: "application/json" })); const a = el("a"); a.href = url; a.download = "RustProxy-access-log.json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
-  window.rustProxyLogs = { render, open, loadPreferences, applyPreferences, reset() { dialog.close(); paused = null; expanded = null; preferencesLoaded = false; preferencesLoading = null; preferenceSaveQueued = false; visibleColumns = defaultColumns(); syncColumnPicker(); syncHeaders(); for (const id of filters) $(id).value = id === "log-outcome" ? "all" : ""; syncExpandedButton(); } };
+  window.rustProxyLogs = { render, open, active, loadPreferences, applyPreferences, reset() { dialog.close(); paused = null; expanded = null; preferencesLoaded = false; preferencesLoading = null; preferenceSaveQueued = false; visibleColumns = defaultColumns(); syncColumnPicker(); syncHeaders(); for (const id of filters) $(id).value = id === "log-outcome" ? "all" : ""; syncExpandedButton(); syncLivePolling(); } };
 })();
 
 (() => {

@@ -87,6 +87,53 @@ button:disabled {
   cursor: wait;
 }
 
+.ui-icon {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 6px;
+  vertical-align: -2px;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+
+html[data-interface-icons="true"] svg.ui-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.nav>.ui-icon {
+  width: 16px;
+  height: 16px;
+  margin-inline-end: 0;
+}
+
+html[data-interface-icons="true"] .nav>svg.ui-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.backend-sort-direction>.ui-icon,
+.dashboard-widget-scroll-button>.ui-icon,
+.host-chip button>.ui-icon,
+.acl-picker-remove>.ui-icon,
+.draft-dock-remove>.ui-icon,
+.vhost-backend-popup-close>.ui-icon,
+.dashboard-widget-toggle>.ui-icon {
+  margin-inline-end: 0;
+}
+
+button.is-saving>.ui-icon[data-ui-icon="loader"] {
+  animation: ui-icon-spin .8s linear infinite;
+}
+
+@keyframes ui-icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+html[data-interface-icons="true"] .nav>span:first-of-type,
 [hidden],
 #file-log-view-counts[hidden],
 #file-log-view-entries[hidden],

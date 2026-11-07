@@ -4,6 +4,8 @@ RustProxy has several independent logging paths. Choose the one matching the que
 
 ## Live Logs
 
+The administration panel does not fetch `/api/logs` while Live Logs is closed. Opening or docking the Live Logs window starts the bounded live snapshot refresh; closing it stops that polling. Pausing or expanding the history buffer also suspends periodic `/api/logs` reads until live viewing resumes. The main `/api/events` status stream is kept independent by using `logs=false` in the panel.
+
 Use **Logs → Live Logs** in the authenticated panel, or locally:
 
 ```bash

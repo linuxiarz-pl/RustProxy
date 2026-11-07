@@ -219,7 +219,11 @@ window.rustProxyExtraOverview = (() => {
                 donut("extra-cache-ratio", slices?.[0], slices?.[1]);
             }
             const detail = $(`overview-extra-${id}-detail`);
-            if (detail && id !== "extra_cache_hit_rate") detail.textContent = metric.detail || t("overviewExtraRecentSamples");
+            if (detail && id !== "extra_cache_hit_rate") {
+                const detailText = metric.detail || "";
+                detail.textContent = detailText;
+                detail.hidden = !detailText;
+            }
         }
     }
     function reset() { histories.clear(); lastCounter.clear(); lastValue.clear(); lastUnits.clear(); lastSegments.clear(); window.rustProxyChartScale.reset("extra:"); }

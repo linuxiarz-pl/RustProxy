@@ -2146,6 +2146,7 @@ mod tests {
         assert_eq!(initial["time_format"], "24h");
         assert_eq!(initial["chart_style"], "default");
         assert_eq!(initial["chart_axes"], false);
+        assert_eq!(initial["interface_icons"], false);
         assert_eq!(initial["button_style"], "normal");
         assert_eq!(initial["corner_style"], "default");
         assert_eq!(
@@ -2183,6 +2184,7 @@ mod tests {
         assert_eq!(legacy["time_format"], "24h");
         assert_eq!(legacy["chart_style"], "default");
         assert_eq!(legacy["chart_axes"], false);
+        assert_eq!(legacy["interface_icons"], false);
         assert_eq!(legacy["button_style"], "normal");
         assert_eq!(legacy["corner_style"], "default");
         assert_eq!(
@@ -2205,6 +2207,7 @@ mod tests {
             "time_format":"12h",
             "chart_style":"neon",
             "chart_axes":true,
+            "interface_icons":true,
             "button_style":"compact",
             "corner_style":"rounded",
             "table_density":"ultra",
@@ -3524,6 +3527,16 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(bad_sse.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let bad_sse_logs = router
+            .oneshot(
+                request("/api/events?logs=maybe")
+                    .header("cookie", &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(bad_sse_logs.status(), StatusCode::BAD_REQUEST);
         store.close().await;
     }
 
@@ -3562,7 +3575,10 @@ mod tests {
             assert_eq!(response.status(), StatusCode::OK, "GET {path}");
             let value = json_body(response).await;
             for &field in omitted {
-                assert!(value.get(field).is_none(), "{path} unexpectedly contains {field}");
+                assert!(
+                    value.get(field).is_none(),
+                    "{path} unexpectedly contains {field}"
+                );
             }
             for &field in retained {
                 assert!(value.get(field).is_some(), "{path} is missing {field}");

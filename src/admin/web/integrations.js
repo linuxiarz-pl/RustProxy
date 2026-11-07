@@ -133,7 +133,7 @@
             window.rustProxySettings?.selectHttpTab?.("http2");
             document.querySelector('[data-http-settings-page="http2"]')?.scrollIntoView({ block: "start" });
         });
-        h2Settings.classList.add("listener-h2-settings-link");
+        h2Settings.classList.add("listener-h2-settings-link"); h2Settings.dataset.uiIconName = "settings";
         const preservedHttp3 = Object.hasOwn(b, "http3") ? b.http3 : (b.tls ? { ...h3Defaults } : null);
         const h3 = field(grid, "listener-h3", "h3Enable", b.tls && !!preservedHttp3, "checkbox");
         const h3Settings = button(protocolActions, "h3Configure", () => {
@@ -141,7 +141,7 @@
             window.rustProxySettings?.selectHttpTab?.("http3");
             document.querySelector('[data-http-settings-page="http3"]')?.scrollIntoView({ block: "start" });
         });
-        h3Settings.classList.add("listener-h3-settings-link");
+        h3Settings.classList.add("listener-h3-settings-link"); h3Settings.dataset.uiIconName = "settings";
         const sync = () => {
             h2.disabled = !tls.checked; h2c.disabled = tls.checked; h3.disabled = !tls.checked;
             h2Settings.hidden = !((tls.checked && h2.checked) || (!tls.checked && h2c.checked));
