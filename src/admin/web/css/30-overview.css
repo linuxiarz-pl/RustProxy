@@ -2246,6 +2246,12 @@ html[data-dashboard-density] #panel-overview .stat :is(.stat-chart-legend, .over
   background: var(--chart-secondary);
 }
 
+#panel-overview .cache-mix-legend b {
+  margin-left: 1px;
+  color: var(--text);
+  font: 500 9px var(--mono);
+}
+
 #panel-overview .system-card .system-uptime-meta,
 #panel-overview .connection-card .connection-backends-meta {
   white-space: nowrap;
