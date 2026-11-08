@@ -1732,6 +1732,7 @@
     "autoIdChange": "Change",
     "autoIdPending": "Generated from the name",
     "autoIdBadge": "auto",
+    "autoCertHint": "Certificate \"{id}\" was selected automatically because it covers all host names. You can choose another one.",
     "dockerLiveAccessLogsHelp": "Live HTTP access logs for this Docker vhost, not the container stdout/stderr.",
     "networkInterfacesHistory": "Traffic by interface",
     "networkInterfaceRate": "RX / TX",

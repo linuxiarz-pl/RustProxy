@@ -37,7 +37,11 @@ fn default_page() -> crate::pages::Page {
 
 impl Host {
     pub fn validate(&mut self) -> Result<()> {
-        ensure!(crate::config::valid_id(&self.id), "invalid 404 host id");
+        ensure!(
+            crate::config::valid_id(&self.id),
+            "invalid 404 host id {:?}: use 1-64 letters, digits, '-' or '_'",
+            self.id
+        );
         if self.name.trim().is_empty() {
             self.name = self.id.clone();
         }
@@ -55,7 +59,11 @@ impl Host {
         let mut hosts = std::collections::HashSet::new();
         for host in &mut self.frontend.hosts {
             *host = crate::config::normalize_host_pattern(host)?;
-            ensure!(hosts.insert(host.clone()), "duplicate 404 hostname");
+            ensure!(
+                hosts.insert(host.clone()),
+                "hostname {} is listed twice in this 404 host",
+                host
+            );
         }
         ensure!(
             !self.frontend.listener_ids.is_empty() && self.frontend.listener_ids.len() <= 16,

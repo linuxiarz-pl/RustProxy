@@ -127,7 +127,11 @@ pub struct Host {
 }
 impl Host {
     pub fn validate(&mut self) -> Result<()> {
-        ensure!(crate::config::valid_id(&self.id), "invalid redirect id");
+        ensure!(
+            crate::config::valid_id(&self.id),
+            "invalid redirect id {:?}: use 1-64 letters, digits, '-' or '_'",
+            self.id
+        );
         if self.name.is_empty() {
             self.name = self.id.clone();
         }
@@ -140,16 +144,20 @@ impl Host {
         );
         ensure!(
             !self.frontend.hosts.is_empty(),
-            "redirect requires at least one hostname"
+            "redirect requires at least one hostname (for example old.example.com)"
         );
         let mut hosts = std::collections::HashSet::new();
         for host in &mut self.frontend.hosts {
             *host = crate::config::normalize_host_pattern(host)?;
-            ensure!(hosts.insert(host.clone()), "duplicate redirect hostname");
+            ensure!(
+                hosts.insert(host.clone()),
+                "hostname {} is listed twice in this redirect",
+                host
+            );
         }
         ensure!(
             !self.frontend.listener_ids.is_empty() && self.frontend.listener_ids.len() <= 16,
-            "redirect requires 1..16 named listeners"
+            "select between 1 and 16 listeners for this redirect"
         );
         if self.rules.is_empty() {
             self.rules.push(Rule::default());

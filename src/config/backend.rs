@@ -150,28 +150,35 @@ pub fn compile_reusing(
 type LocalHostBuild = (
     HashMap<String, Vec<Arc<crate::redirect::CompiledHost>>>,
     HashMap<String, Vec<Arc<crate::not_found::CompiledHost>>>,
-    HashMap<String, Vec<crate::vhost::Listener>>,
+    HashMap<String, Vec<(String, crate::vhost::Listener)>>,
 );
 
 fn compile_local_hosts(config: &Config) -> Result<LocalHostBuild> {
     let mut redirects: HashMap<String, Vec<Arc<crate::redirect::CompiledHost>>> = HashMap::new();
     let mut not_found_hosts: HashMap<String, Vec<Arc<crate::not_found::CompiledHost>>> =
         HashMap::new();
-    let mut claimed_hosts: HashMap<String, Vec<crate::vhost::Listener>> = HashMap::new();
+    let mut claimed_hosts: HashMap<String, Vec<(String, crate::vhost::Listener)>> =
+        HashMap::new();
     for redirect in &config.redirects {
         let bindings = redirect.frontend.resolved(&config.listeners)?;
         for name in &redirect.frontend.hosts {
             let claimed = claimed_hosts.entry(name.clone()).or_default();
-            for a in claimed.iter() {
+            for (owner, a) in claimed.iter() {
                 for b in &bindings {
                     ensure!(
                         !crate::vhost::socket_overlap(a.address, b.address),
-                        "overlapping frontend bindings for hostname {}",
-                        name
+                        "overlapping frontend bindings for hostname {} (already used by {} on {})",
+                        name,
+                        owner,
+                        a.address
                     );
                 }
             }
-            claimed.extend(bindings.iter().copied());
+            claimed.extend(
+                bindings
+                    .iter()
+                    .map(|binding| (format!("redirect {}", redirect.id), *binding)),
+            );
         }
         if redirect.enabled {
             let compiled = Arc::new(crate::redirect::compile(redirect, &config.listeners)?);
@@ -187,16 +194,22 @@ fn compile_local_hosts(config: &Config) -> Result<LocalHostBuild> {
         let bindings = host.frontend.resolved(&config.listeners)?;
         for name in &host.frontend.hosts {
             let claimed = claimed_hosts.entry(name.clone()).or_default();
-            for a in claimed.iter() {
+            for (owner, a) in claimed.iter() {
                 for b in &bindings {
                     ensure!(
                         !crate::vhost::socket_overlap(a.address, b.address),
-                        "overlapping frontend bindings for hostname {}",
-                        name
+                        "overlapping frontend bindings for hostname {} (already used by {} on {})",
+                        name,
+                        owner,
+                        a.address
                     );
                 }
             }
-            claimed.extend(bindings.iter().copied());
+            claimed.extend(
+                bindings
+                    .iter()
+                    .map(|binding| (format!("404 host {}", host.id), *binding)),
+            );
         }
         if host.enabled {
             let compiled = Arc::new(crate::not_found::compile(host, &config.listeners)?);

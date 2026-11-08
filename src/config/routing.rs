@@ -79,16 +79,22 @@ fn compile_routing(
         );
         for name in &routing_hosts {
             let claimed = claimed_hosts.entry(name.clone()).or_default();
-            for a in claimed.iter() {
+            for (owner, a) in claimed.iter() {
                 for b in &host_bindings {
                     ensure!(
                         !crate::vhost::socket_overlap(a.address, b.address),
-                        "overlapping frontend bindings for hostname {}",
-                        name
+                        "overlapping frontend bindings for hostname {} (already used by {} on {})",
+                        name,
+                        owner,
+                        a.address
                     );
                 }
             }
-            claimed.extend(host_bindings.iter().copied());
+            claimed.extend(
+                host_bindings
+                    .iter()
+                    .map(|binding| (format!("vhost {}", host.id), *binding)),
+            );
         }
         let needs_proxy_pool = host.source.is_reverse_proxy()
             || host.routes.iter().any(|route| {
@@ -323,7 +329,8 @@ fn compile_routing(
         for route in &mut host.routes {
             ensure!(
                 valid_id(&route.id) && path_ids.insert(route.id.clone()),
-                "invalid/duplicate vhost path id"
+                "location ID {:?} is invalid or used twice in this vhost (use 1-64 letters, digits, '-' or '_', unique per vhost)",
+                route.id
             );
             let path_regex = match route.match_type {
                 crate::vhost::PathMatch::Regex | crate::vhost::PathMatch::RegexInsensitive => {
@@ -331,7 +338,8 @@ fn compile_routing(
                         !route.path_prefix.is_empty()
                             && route.path_prefix.len() <= 1024
                             && !route.path_prefix.chars().any(char::is_control),
-                        "invalid vhost location regex"
+                        "location {}: the regular expression must be 1-1024 characters without control characters",
+                        route.id
                     );
                     let mut builder = regex::RegexBuilder::new(&route.path_prefix);
                     builder
@@ -340,17 +348,23 @@ fn compile_routing(
                         )
                         .size_limit(2 * 1024 * 1024)
                         .dfa_size_limit(2 * 1024 * 1024);
-                    Some(builder.build().context("invalid vhost location regex")?)
+                    Some(builder.build().with_context(|| {
+                        format!(
+                            "location {}: invalid or too complex regular expression",
+                            route.id
+                        )
+                    })?)
                 }
                 crate::vhost::PathMatch::Exact => {
                     ensure!(
                         !route.path_prefix.contains('?')
                             && !route.path_prefix.contains('#')
                             && !route.path_prefix.bytes().any(|b| b <= 32 || b == 127),
-                        "invalid exact location path"
+                        "location {}: an exact path must not contain '?', '#', spaces or control characters",
+                        route.id
                     );
                     route.path_prefix = crate::acl::routing_path(&route.path_prefix)
-                        .context("invalid exact location path")?;
+                        .with_context(|| format!("location {}: invalid exact path", route.id))?;
                     None
                 }
                 crate::vhost::PathMatch::Prefix | crate::vhost::PathMatch::PrefixPriority => {
@@ -361,7 +375,8 @@ fn compile_routing(
             if !route.internal {
                 ensure!(
                     path_bindings.insert((route.match_type, route.path_prefix.clone())),
-                    "duplicate vhost location matcher"
+                    "location {}: another location already uses the same path and match type",
+                    route.id
                 );
             }
             validate_route_rewrite(route, path_regex.as_ref())?;
