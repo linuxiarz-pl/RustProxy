@@ -772,10 +772,10 @@
                                 </div>
                             </div>
                             <div class="field-grid">
-                                <label><span data-i18n="aclProfileId">Profile ID</span><input id="acl-profile-id"
-                                        maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required /></label>
                                 <label><span data-i18n="aclProfileName">Display name</span><input id="acl-profile-name"
                                         maxlength="96" required /></label>
+                                <label class="auto-id-field"><span data-i18n="aclProfileId">Profile ID</span><input id="acl-profile-id"
+                                        maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required /></label>
                             </div>
                             <section class="acl-policy-builder" aria-labelledby="acl-policy-mode-label">
                                 <div class="acl-policy-step-head">
@@ -1398,8 +1398,8 @@
                     <article class="card">
                         <div class="card-heading">
                             <h2 data-i18n="cacheObjectList">Stored objects</h2>
-                            <div class="entity-actions"><button class="quiet" data-i18n="cachePrevious" id="cache-prev"
-                                    type="button">Previous</button><span class="fine" id="cache-page"></span><button
+                            <div class="entity-actions cache-pager"><button class="quiet" data-i18n="cachePrevious" id="cache-prev"
+                                    type="button">Previous</button><span class="fine" id="cache-page" aria-live="polite"></span><button
                                     class="quiet" data-i18n="cacheNext" id="cache-next" type="button">Next</button>
                             </div>
                         </div>
@@ -1519,7 +1519,7 @@
                                 <h2 data-i18n="transformByType">Transformations by type</h2>
                             </div>
                             <div class="table-scroll">
-                                <table class="cache-table">
+                                <table class="cache-table transform-type-table">
                                     <thead>
                                         <tr>
                                             <th data-i18n="transformType">Type</th>
@@ -1546,7 +1546,7 @@
                         <p class="fine" data-i18n="transformScopeHint">Counters are in-memory runtime diagnostics. A
                             transformed cache HIT does not execute the transformer again.</p>
                         <div class="table-scroll">
-                            <table class="cache-table">
+                            <table class="cache-table transform-vhost-table">
                                 <thead>
                                     <tr>
                                         <th data-i18n="vhVhost">Vhost</th>
@@ -3799,10 +3799,10 @@
                                 service ID/name and PHP-FPM endpoint are not replaced.</p>
                         </div>
                     </fieldset>
-                    <label><span data-i18n="webServiceId">Service ID</span><input id="web-service-id" maxlength="64"
-                            pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
                     <label><span data-i18n="webServiceName">Name</span><input id="web-service-name" maxlength="96"
                             required="" /></label>
+                    <label class="auto-id-field"><span data-i18n="webServiceId">Service ID</span><input id="web-service-id" maxlength="64"
+                            pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
                     <label class="vh-wide"><span data-i18n="webServiceRoot">Document root</span><input
                             id="web-service-root" maxlength="4096" placeholder="/var/www/main" required="" /></label>
                     <div class="vh-wide" hidden id="web-service-permissions"></div>
@@ -4289,10 +4289,10 @@ log_errors = On</code></pre>
             <fieldset class="vh-group editor-identity-section">
                 <legend data-i18n="hostIdentitySection">Host and domains</legend>
                 <div class="vh-grid">
-                    <label><span data-i18n="redirectId">Redirect ID</span><input id="redirect-id" maxlength="64"
-                            pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
                     <label><span data-i18n="redirectName">Display name</span><input id="redirect-name"
                             maxlength="96" /></label>
+                    <label class="auto-id-field"><span data-i18n="redirectId">Redirect ID</span><input id="redirect-id" maxlength="64"
+                            pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
                     <label class="check"><input id="redirect-enabled" type="checkbox" /><span
                             data-i18n="enabled">Enabled</span></label>
                     <div class="vh-wide" id="redirect-hosts-editor"></div>
@@ -4347,10 +4347,10 @@ log_errors = On</code></pre>
             <fieldset class="vh-group editor-identity-section">
                 <legend data-i18n="hostIdentitySection">Host and domains</legend>
                 <div class="vh-grid">
-                    <label><span data-i18n="notfoundId">Host ID</span><input id="notfound-id" maxlength="64"
-                            pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
                     <label><span data-i18n="notfoundName">Display name</span><input id="notfound-name"
                             maxlength="96" /></label>
+                    <label class="auto-id-field"><span data-i18n="notfoundId">Host ID</span><input id="notfound-id" maxlength="64"
+                            pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
                     <label class="check"><input id="notfound-enabled" type="checkbox" /><span
                             data-i18n="enabled">Enabled</span></label>
                     <div class="vh-wide" id="notfound-hosts-editor"></div>

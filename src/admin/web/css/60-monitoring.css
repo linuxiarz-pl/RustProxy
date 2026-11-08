@@ -1147,3 +1147,41 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
   background: var(--panel2);
   color: var(--muted);
 }
+
+/* Cache → decision counters, stored objects and pager (0.36.4) */
+#panel-cache .cache-table .cache-reasons { min-width: 200px; max-width: 320px; }
+.cache-reason-line { display: inline-flex; align-items: baseline; gap: 4px; margin: 0 10px 0 0; font-size: 11px; line-height: 1.5; white-space: nowrap; }
+.cache-reason-name { color: var(--muted); }
+.cache-reason-count { font-variant-numeric: tabular-nums; font-weight: 600; }
+.cache-reason-more { color: var(--muted); cursor: help; margin-right: 0; }
+.cache-reason-none { color: var(--muted); }
+
+#cache-object-scroll .cache-table td:nth-child(n+6):nth-child(-n+12),
+#cache-object-scroll .cache-table th:nth-child(n+6):nth-child(-n+12) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#cache-object-scroll .cache-table td:nth-child(3),
+#cache-object-scroll .cache-table td:nth-child(4) { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+#cache-object-scroll .cache-table td:nth-child(3):hover,
+#cache-object-scroll .cache-table td:nth-child(4):hover { white-space: normal; overflow-wrap: anywhere; }
+#cache-object-scroll .cache-table tbody tr:hover { background: var(--panel2); }
+.cache-tier-pill { display: inline-flex; align-items: center; padding: 2px 6px; border: 1px solid var(--pill-line); border-radius: var(--rp-radius-control, 0); color: var(--muted); font: 9px var(--mono); letter-spacing: 1px; text-transform: uppercase; }
+.cache-tier-pill.is-hot { color: var(--green); border-color: var(--pill-live-line); }
+
+.cache-pager { display: inline-flex; align-items: center; gap: 0; border: 1px solid var(--line); border-radius: var(--rp-radius-control, 6px); overflow: hidden; }
+.cache-pager button { border: 0; border-radius: 0; min-width: 88px; margin: 0; }
+.cache-pager button:disabled { opacity: .45; }
+.cache-pager #cache-page { padding: 0 14px; min-width: 120px; text-align: center; font-variant-numeric: tabular-nums; border-inline: 1px solid var(--line); align-self: stretch; display: flex; align-items: center; justify-content: center; }
+.cache-pager #cache-prev::before { content: "‹ "; }
+.cache-pager #cache-next::after { content: " ›"; }
+
+/* Static transformation tables (0.36.4): same presentation as Cache → Domains and effectiveness */
+.transform-vhost-table :is(th, td):nth-child(n+2), .transform-type-table :is(th, td):nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.transform-vhost-table td, .transform-type-table td { vertical-align: middle; }
+.transform-vhost-table td:first-child { color: var(--text); font-weight: 600; }
+.transform-type-table td:first-child { color: var(--muted); }
+.transform-vhost-table tbody tr:hover, .transform-type-table tbody tr:hover { background: var(--panel2); }
+.transform-zero { color: var(--muted); }
+.transform-errors-nonzero { color: var(--red, #e5534b); font-weight: 600; }
+.transform-reason-list { gap: 4px 12px; }
+.transform-reason-list .cache-reason-line { margin: 0; }
+
+.cache-ratio-meter, .cache-ratio-meter>i { border-radius: var(--rp-progress-radius, 0); }

@@ -330,6 +330,7 @@
     $("web-service-id").value = item.id || "";
     $("web-service-id").readOnly = !!editing;
     $("web-service-name").value = item.name || "";
+    window.rustProxyAutoId.attach($("web-service-id"), { elements: [$("web-service-name")], taken: () => (envelope?.config.web_services || []).map(value => value.id) });
     $("web-service-root").value = item.document_root || "";
     populateSettings(item);
     $("web-service-preset").value = "custom";
