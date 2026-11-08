@@ -758,7 +758,8 @@ progress::-moz-progress-bar {
   text-align: left;
 }
 
-#pool-search {
+#pool-search,
+#bo-search {
   width: calc(min(250px, 30vw));
   min-width: 170px;
 }

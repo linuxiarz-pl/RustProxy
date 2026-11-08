@@ -98,5 +98,11 @@
     run: async () => render()
   });
 
+  document.addEventListener("click", async event => {
+    const button = event.target.closest?.("[data-editor-cancel]"); if (!button) return;
+    const api = editors.get(button.dataset.editorCancel); if (!api?.isOpen?.()) return;
+    if (api.isDirty?.() && !(await appConfirm(t("draftDiscardConfirm"), { danger: true, confirmLabel: t("discardAction") }))) return;
+    api.close?.();
+  });
   window.rustProxyDrafts = { register, dock: dockEditor, prepare, reset, refresh: render, captureControls, restoreControls, takeChildren, restoreChildren };
 })();

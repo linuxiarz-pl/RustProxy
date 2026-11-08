@@ -705,13 +705,24 @@
   },
   {
     "id": "process_diagnostics",
-    "label_key": "processDiagnostics",
-    "description_key": "overviewPanelProcessDescription",
+    "label_key": "processOverviewTitle",
+    "description_key": "processOverviewDescription",
     "element_selector": "[data-dashboard-widget=\"process_diagnostics\"]",
     "data_source": "system_status",
     "no_data": "neutral_dash",
     "category": "panels",
     "default_hidden": false,
+    "display_type": "panel"
+  },
+  {
+    "id": "process_simple",
+    "label_key": "processClassicTitle",
+    "description_key": "overviewPanelProcessDescription",
+    "element_selector": "[data-dashboard-widget=\"process_simple\"]",
+    "data_source": "system_status",
+    "no_data": "neutral_dash",
+    "category": "panels",
+    "default_hidden": true,
     "display_type": "panel"
   },
   {
@@ -727,13 +738,24 @@
   },
   {
     "id": "backend_table",
-    "label_key": "vhHealthTitle",
-    "description_key": "overviewPanelBackendsDescription",
+    "label_key": "backendOverviewTitle",
+    "description_key": "backendOverviewDescription",
     "element_selector": "[data-dashboard-widget=\"backend_table\"]",
     "data_source": "backend_status",
     "no_data": "neutral_dash",
     "category": "panels",
     "default_hidden": false,
+    "display_type": "table"
+  },
+  {
+    "id": "backend_tiny",
+    "label_key": "backendTinyTitle",
+    "description_key": "backendTinyDescription",
+    "element_selector": "[data-dashboard-widget=\"backend_tiny\"]",
+    "data_source": "backend_status",
+    "no_data": "neutral_dash",
+    "category": "panels",
+    "default_hidden": true,
     "display_type": "table"
   },
   {

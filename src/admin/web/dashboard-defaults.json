@@ -65,8 +65,10 @@
     "cache_diagnostics",
     "extra_cold_queue_memory",
     "process_diagnostics",
+    "process_simple",
     "network_diagnostics",
     "backend_table",
+    "backend_tiny",
     "www_status",
     "www_kind",
     "www_capacity",
@@ -140,7 +142,9 @@
     "extra_backends_healthy",
     "extra_error_share",
     "extra_rejected_rate",
-    "extra_cert_expiry"
+    "extra_cert_expiry",
+    "backend_tiny",
+    "process_simple"
   ],
   "dashboard_density": "compact",
   "overview_samples": 600

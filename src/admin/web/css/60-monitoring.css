@@ -1202,3 +1202,21 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 .cache-target-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cache-target-wrap .cache-transform-badge { flex: 0 0 auto; margin-left: 0; }
 
+
+/* Cache pager (0.36.7): never wraps inside its frame; the heading wraps instead */
+#panel-cache .card-heading:has(.cache-pager) { flex-wrap: wrap; row-gap: 8px; }
+.cache-pager { flex-wrap: nowrap; flex: 0 0 auto; max-width: 100%; margin-left: auto; }
+.cache-pager button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; flex: 0 0 auto; }
+.cache-pager #cache-page { flex: 1 1 auto; white-space: nowrap; }
+
+/* Cache pager follows the interface rounding setting: frame and the two outer buttons share the control radius */
+.cache-pager { overflow: visible; border-radius: var(--rp-radius-control, 0px); }
+.cache-pager button { border-radius: 0; }
+.cache-pager>button:first-child { border-radius: max(0px, calc(var(--rp-radius-control, 0px) - 1px)) 0 0 max(0px, calc(var(--rp-radius-control, 0px) - 1px)); }
+.cache-pager>button:last-child { border-radius: 0 max(0px, calc(var(--rp-radius-control, 0px) - 1px)) max(0px, calc(var(--rp-radius-control, 0px) - 1px)) 0; }
+.cache-pager button:focus-visible { outline-offset: -2px; }
+
+/* The global corner-style rule forces the full control radius on every button with !important; the pager is a segmented control, so only its outer corners are rounded */
+#panel-cache .cache-pager>button { border-radius: 0 !important; }
+#panel-cache .cache-pager>button:first-child { border-radius: max(0px, calc(var(--rp-radius-control, 0px) - 1px)) 0 0 max(0px, calc(var(--rp-radius-control, 0px) - 1px)) !important; }
+#panel-cache .cache-pager>button:last-child { border-radius: 0 max(0px, calc(var(--rp-radius-control, 0px) - 1px)) max(0px, calc(var(--rp-radius-control, 0px) - 1px)) 0 !important; }

@@ -18,6 +18,7 @@ fn overview_factory_preset_matches_registry_and_operator_visibility() {
         "wide_compression_activity",
         "cache",
         "backend_table",
+        "process_diagnostics",
     ] {
         assert!(order.contains(&id.to_owned()), "not registered: {id}");
         assert!(
@@ -28,6 +29,8 @@ fn overview_factory_preset_matches_registry_and_operator_visibility() {
     for id in [
         "bandwidth",
         "backend_health",
+        "backend_tiny",
+        "process_simple",
         "extra_process_cpu",
         "stream_traffic",
         "wide_cache_activity",

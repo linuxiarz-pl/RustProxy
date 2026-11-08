@@ -819,7 +819,8 @@
     margin-left: 0;
   }
 
-  #pool-search {
+  #pool-search,
+  #bo-search {
     flex: 1 1 100%;
     width: 100%;
     min-width: 0;
