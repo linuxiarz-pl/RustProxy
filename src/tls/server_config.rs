@@ -367,7 +367,7 @@ pub fn compile(settings: &Settings, directory: Option<&Path>) -> Result<Option<A
                 let mut checker = ResolvesServerCertUsingSni::new();
                 checker
                     .add(&validation_name, key.clone())
-                    .with_context(|| format!("certificate does not cover {host}; explicit Vhost consent is required to override"))?;
+                    .with_context(|| format!("certificate {} does not cover {host}. Select a certificate that covers it, or enable \"Force an incompatible certificate\" in the vhost SSL tab (not available for redirects and 404 hosts)", cert.id))?;
             } else {
                 tracing::warn!(certificate = %cert.id, hostname = %host,
                     "Explicitly serving a TLS certificate without hostname verification; clients may reject it");

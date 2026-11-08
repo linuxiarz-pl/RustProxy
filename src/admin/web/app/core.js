@@ -773,7 +773,8 @@ const rustProxyAutoCertificate = (() => {
             const list = hosts || current.options.hosts();
             const best = suggest(list, current.options.certificates());
             if (select.value !== best) { select.value = best; select.dispatchEvent(new Event("change", { bubbles: true })); }
-            current.hint.hidden = !best; current.hint.textContent = best ? t("autoCertHint").replace("{id}", best) : "";
+            const certificates = current.options.certificates(), splitCoverage = !best && list.length > 1 && list.every(host => certificates.some(cert => suggest([host], [cert])));
+            current.hint.hidden = !best && !splitCoverage; current.hint.textContent = best ? t("autoCertHint").replace("{id}", best) : (splitCoverage ? t("autoCertSniHint") : "");
         };
         return { refresh };
     }
