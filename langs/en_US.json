@@ -2313,6 +2313,7 @@
     "processMemoryTitle": "Memory",
     "processFdHistory": "File descriptors history",
     "processThreadHistory": "OS threads history",
+    "backendRequestsTrend": "Requests per refresh",
     "backendSearch": "Search backends",
     "backendSearchPlaceholder": "Search vhost, backend or state",
     "backendSortBy": "Sort by",

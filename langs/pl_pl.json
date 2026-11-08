@@ -2313,6 +2313,7 @@
     "processMemoryTitle": "Pamięć",
     "processFdHistory": "Historia deskryptorów",
     "processThreadHistory": "Historia wątków systemowych",
+    "backendRequestsTrend": "Żądania w kolejnych odświeżeniach",
     "backendSearch": "Szukaj backendów",
     "backendSearchPlaceholder": "Szukaj vhosta, backendu lub stanu",
     "backendSortBy": "Sortuj według",
