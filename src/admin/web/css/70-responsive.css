@@ -1779,3 +1779,19 @@
 .auto-id-change { padding: 2px 8px; font-size: 11px; margin-left: auto; }
 .auto-id-row[hidden], .auto-id-change[hidden], .auto-id-badge[hidden] { display: none; }
 .auto-id-field input { font-family: var(--mono, monospace); font-size: 12px; }
+
+/* Docker vhosts (post-0.36.6): section headers aligned left, hint follows the title */
+.docker-service-editor>summary, .docker-health-editor>summary, .docker-acl-editor>summary,
+.docker-protocol-editor>summary, .docker-timeout-editor>summary, .docker-passive-health-editor>summary {
+  justify-content: flex-start; text-align: left;
+}
+.docker-service-editor>summary>span, .docker-health-editor>summary>span, .docker-acl-editor>summary>span,
+.docker-protocol-editor>summary>span, .docker-timeout-editor>summary>span, .docker-passive-health-editor>summary>span { text-align: left; }
+.docker-service-editor>summary .docker-config-hint, .docker-health-editor>summary>small, .docker-acl-editor>summary>small,
+.docker-protocol-editor>summary>small, .docker-timeout-editor>summary>small, .docker-passive-health-editor>summary>small {
+  flex: 1 1 auto; min-width: 0; text-align: left;
+}
+@media (min-width:721px) {
+  .docker-service-editor>summary>span, .docker-health-editor>summary>span, .docker-acl-editor>summary>span,
+  .docker-protocol-editor>summary>span, .docker-timeout-editor>summary>span, .docker-passive-health-editor>summary>span { flex: 0 0 190px; }
+}
