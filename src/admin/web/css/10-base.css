@@ -1015,6 +1015,8 @@ dialog .vh-form,
 }
 
 #vhost-list,
+#redirect-list,
+#notfound-list,
 #web-service-list,
 #stream-list,
 .vh-www-choices,

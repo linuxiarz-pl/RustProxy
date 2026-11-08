@@ -1170,8 +1170,7 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 .cache-pager button { border: 0; border-radius: 0; min-width: 88px; margin: 0; }
 .cache-pager button:disabled { opacity: .45; }
 .cache-pager #cache-page { padding: 0 14px; min-width: 120px; text-align: center; font-variant-numeric: tabular-nums; border-inline: 1px solid var(--line); align-self: stretch; display: flex; align-items: center; justify-content: center; }
-.cache-pager #cache-prev::before { content: "‹ "; }
-.cache-pager #cache-next::after { content: " ›"; }
+.cache-pager #cache-next { flex-direction: row-reverse; }
 
 /* Static transformation tables (0.36.4): same presentation as Cache → Domains and effectiveness */
 .transform-vhost-table :is(th, td):nth-child(n+2), .transform-type-table :is(th, td):nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
