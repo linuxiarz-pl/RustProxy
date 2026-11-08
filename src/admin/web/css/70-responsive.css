@@ -302,18 +302,6 @@
     max-width: calc(100vw - 12px);
   }
 
-  body[data-density=compact] .sidebar nav {
-    margin-top: 0;
-  }
-
-  body[data-density=compact] .sidebar {
-    padding: 8px 9px;
-  }
-
-  body[data-density=compact] .topbar {
-    height: 42px;
-  }
-
   .sidebar .brand {
     min-width: 0;
   }
@@ -1293,16 +1281,6 @@
     align-self: flex-start;
   }
 
-  body[data-density=compact] .docker-service-row {
-    padding: 8px;
-    gap: 5px;
-  }
-
-  body[data-density=compact] .docker-service-head-actions .docker-runtime .pill {
-    top: 8px;
-    right: 8px;
-  }
-
   .backend-column-options {
     width: min(330px, calc(100vw - 32px));
     min-width: 0;
@@ -1701,5 +1679,55 @@
   #panel-overview .dashboard-overview-grid.is-aligned>[data-dashboard-widget][data-dashboard-span="4"],
   #panel-overview .dashboard-overview-grid.is-aligned>[data-dashboard-widget][data-dashboard-span="6"] {
     --overview-widget-placement: 1/-1;
+  }
+}
+
+@media (max-width: 760px) {
+  #panel-overview .system-card .card-heading {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  #panel-overview .system-card .system-uptime-meta {
+    white-space: normal;
+    max-width: 100%;
+    margin-left: auto;
+    text-align: right;
+  }
+}
+
+/* Docker vhosts (0.36.3): compact service rows - switch | name and details | health and actions. */
+@media (min-width:900px) {
+  .docker-service-head {
+    grid-template-columns: auto minmax(220px, 1fr) auto;
+    align-items: center;
+    gap: 6px 18px;
+  }
+
+  .docker-service-head-actions {
+    grid-column: auto;
+    justify-content: flex-end;
+    gap: 6px 10px;
+  }
+
+  .docker-service-head-actions .docker-runtime {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+
+  .docker-service-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1px 14px;
+  }
+
+  .docker-service-meta>b {
+    flex: 0 0 100%;
+    font-size: 13px;
+  }
+
+  .docker-service-meta>span {
+    font-size: 11px;
   }
 }
