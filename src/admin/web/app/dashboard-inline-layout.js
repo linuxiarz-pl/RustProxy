@@ -79,7 +79,8 @@ window.rustProxyInlineLayout = (() => {
                 const explicit = draft.heights?.[node.dataset.dashboardWidget] !== undefined;
                 const heightValue = node.querySelector(".overview-inline-height-value");
                 if (heightValue) {
-                    heightValue.textContent = `↕${rows.span}${explicit ? "" : " A"}`;
+                    heightValue.textContent = `↕${rows.span}`;
+                    heightValue.classList.toggle("is-auto", !explicit);
                     heightValue.title = explicit ? t("overviewLayoutHeightFixed") : t("overviewLayoutHeightAuto");
                 }
                 const lower = node.querySelector(".overview-inline-lower");
@@ -161,7 +162,9 @@ window.rustProxyInlineLayout = (() => {
             control("−", `${t("overviewLayoutLower")}: ${title}`, "overview-inline-lower", () => resizeHeight(id, -1)),
             heightValue,
             control("+", `${t("overviewLayoutTaller")}: ${title}`, "overview-inline-taller", () => resizeHeight(id, 1)));
-        bar.append(grip, dashboardWidgetTypeBadge(id), sizeControls, heightControls,
+        const name = el("span", title, "overview-inline-name");
+        name.title = title;
+        bar.append(grip, name, dashboardWidgetTypeBadge(id), sizeControls, heightControls,
             control("←", `${t("moveUp")}: ${title}`, "overview-inline-up", () => nudge(id, -1)),
             control("→", `${t("moveDown")}: ${title}`, "overview-inline-down", () => nudge(id, 1)),
             control("×", `${t("overviewLayoutInlineHide")}: ${title}`, "overview-inline-hide", () => hide(id)));
@@ -197,6 +200,8 @@ window.rustProxyInlineLayout = (() => {
         if (modalButton) modalButton.disabled = false;
         if (!preserveSaved && original) applyDashboardLayout(original.order, [...original.hidden], original.sizes, original.heights);
         draft = original = null;
+        // Recompute from scratch so the saved view is exactly what was arranged.
+        window.rustProxyOverviewRows?.flush?.();
     }
     async function begin() {
         if (draft || opening || saving || $("overview-presets-dialog")?.open) return;
