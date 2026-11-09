@@ -66,6 +66,8 @@
     "configHistoryChangedFields": "Changed fields only",
     "overview": "Overview",
     "mainMenu": "Menu",
+    "sidebarCollapse": "Collapse menu",
+    "sidebarExpand": "Expand menu",
     "routing": "Legacy routes",
     "configuration": "Configuration",
     "configStorageLabel": "CONFIGURATION SOURCE",

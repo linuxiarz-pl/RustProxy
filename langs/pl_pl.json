@@ -66,6 +66,8 @@
     "configHistoryChangedFields": "Tylko zmienione pola",
     "overview": "Przegląd",
     "mainMenu": "Menu",
+    "sidebarCollapse": "Zwiń menu",
+    "sidebarExpand": "Rozwiń menu",
     "routing": "Starsze trasy",
     "configuration": "Konfiguracja",
     "configStorageLabel": "ŹRÓDŁO KONFIGURACJI",

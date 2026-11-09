@@ -382,3 +382,13 @@ fn dashboard_auto_fit_defaults_on_for_new_and_legacy_documents() {
     assert!(!off.dashboard_auto_fit);
     assert!(validate_admin_preferences(&off).is_ok());
 }
+
+#[test]
+fn sidebar_collapsed_defaults_off_for_new_and_legacy_documents() {
+    assert!(!AdminPreferences::default().sidebar_collapsed);
+    let legacy: AdminPreferences = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
+    assert!(!legacy.sidebar_collapsed);
+    let on: AdminPreferences = serde_json::from_str(r#"{"sidebar_collapsed":true}"#).unwrap();
+    assert!(on.sidebar_collapsed);
+    assert!(validate_admin_preferences(&on).is_ok());
+}

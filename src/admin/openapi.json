@@ -4115,6 +4115,11 @@
             "default": true,
             "description": "Re-flow the custom Overview layout for the current screen width: cards keep a readable minimum width, holes at the end of a row are filled by widening the neighbouring cards and small steps at the bottom are closed. The saved widths and order are not changed."
           },
+          "sidebar_collapsed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Account-scoped: collapse the left menu to a narrow rail on wide screens. Below 1300 px the menu is always shown as a rail and can be expanded temporarily."
+          },
           "dashboard_hidden_widgets": {
             "type": "array",
             "maxItems": 78,

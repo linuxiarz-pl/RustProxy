@@ -995,3 +995,125 @@ a.brand>.brand-mark[data-logo-effect="wobble"]>span {
     animation: none !important;
   }
 }
+
+/* Collapsible left menu (sidebar.js). Above 850 px the menu can be a narrow rail:
+   html.sidebar-collapsed (account preference on wide screens, always between 851
+   and 1300 px) and html.sidebar-peek (rail temporarily opened as an overlay). */
+.sidebar-collapse {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-control, 0);
+  background: transparent;
+  color: var(--muted);
+  font: 11px var(--mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-collapse:hover,
+.sidebar-collapse:focus-visible {
+  color: var(--text);
+  background: var(--rp-nav-hover-bg);
+}
+
+.sidebar-collapse-icon {
+  width: 14px;
+  font-size: 14px;
+  line-height: 1;
+  text-align: center;
+}
+
+.sidebar-collapse-label {
+  font-weight: 450;
+  white-space: nowrap;
+}
+
+.sidebar-bottom[hidden]+.sidebar-collapse {
+  margin-top: auto;
+}
+
+@media (min-width: 851px) {
+  html.sidebar-collapsed .shell,
+  html.sidebar-peek .shell {
+    grid-template-columns: 58px minmax(0, 1fr);
+  }
+
+  html.sidebar-peek .shell>main {
+    grid-column: 2;
+  }
+
+  html.sidebar-collapsed .sidebar {
+    align-items: center;
+    padding: 14px 7px;
+  }
+
+  html.sidebar-collapsed .brand>span:not(.brand-mark),
+  html.sidebar-collapsed .edition,
+  html.sidebar-collapsed .sidebar .nav b,
+  html.sidebar-collapsed .sidebar-collapse-label,
+  html.sidebar-collapsed #app-health-label {
+    display: none;
+  }
+
+  html.sidebar-collapsed .brand-mark {
+    width: 40px;
+    height: 40px;
+    font-size: 24px;
+  }
+
+  html.sidebar-collapsed .brand-mark span {
+    font-size: 18px;
+  }
+
+  html.sidebar-collapsed .sidebar nav {
+    width: 100%;
+    margin-top: 18px;
+  }
+
+  html.sidebar-collapsed .sidebar .nav {
+    justify-content: center;
+    gap: 0;
+    padding: 9px 0;
+  }
+
+  html.sidebar-collapsed .sidebar .nav span {
+    opacity: .9;
+  }
+
+  html.sidebar-collapsed .sidebar .nav:has(>svg.ui-icon)>span {
+    display: none;
+  }
+
+  html.sidebar-collapsed .sidebar-bottom {
+    width: 100%;
+  }
+
+  html.sidebar-collapsed .app-health-button {
+    justify-content: center;
+  }
+
+  html.sidebar-collapsed .sidebar-collapse {
+    justify-content: center;
+    padding: 7px 0;
+  }
+
+  html.sidebar-peek .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 80;
+    width: 182px;
+    box-shadow: 10px 0 28px var(--shadow-strong, #0009);
+  }
+}
+
+@media (max-width: 850px) {
+  .sidebar-collapse {
+    display: none;
+  }
+}

@@ -65,6 +65,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/app/rate-sampling.js"),
             include_str!("web/app/chart-scales.js"),
             include_str!("web/app/overview-rows.js"),
+            include_str!("web/app/sidebar.js"),
             "const ADMIN_DASHBOARD_WIDGET_REGISTRY = Object.freeze(",
             include_str!("web/dashboard-widgets.json"),
             ");",
