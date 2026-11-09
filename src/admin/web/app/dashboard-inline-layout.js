@@ -71,7 +71,6 @@ window.rustProxyInlineLayout = (() => {
             const value = node.querySelector(".overview-inline-width-value");
             if (value) {
                 value.textContent = `${span}/12`;
-                // Auto-fit may show the card wider on this screen than its saved width.
                 const fitted = window.rustProxyOverviewRows?.fitFor?.(node.dataset.dashboardWidget);
                 value.classList.toggle("is-fitted", !!fitted && draft.autoFit !== false);
                 value.title = fitted && draft.autoFit !== false ? t("overviewLayoutAutoFitWidened").replace("{span}", String(fitted)) : t("overviewLayoutWidth");
@@ -128,7 +127,6 @@ window.rustProxyInlineLayout = (() => {
         enterFreeLayout();
         draft.heights = { ...(draft.heights || {}) };
         const next = rows.span + delta;
-        // At or below the content height the card returns to automatic sizing.
         if (next <= rows.min) delete draft.heights[id];
         else draft.heights[id] = Math.min(DASHBOARD_MAX_ROWS, next);
         paint();
@@ -183,7 +181,7 @@ window.rustProxyInlineLayout = (() => {
         unlock.setAttribute("aria-pressed", "true");
         unlock.dataset.i18n = "overviewLayoutLock";
         unlock.textContent = t("overviewLayoutLock");
-        unlock.hidden = true; // Save and lock is the only save action while unlocked.
+        unlock.hidden = true;
         actions.hidden = false;
         hint.hidden = false;
         hint.textContent = t("overviewLayoutInlineHint");
@@ -213,7 +211,6 @@ window.rustProxyInlineLayout = (() => {
             applyDashboardLayout(original.order, [...original.hidden], original.sizes, original.heights);
         }
         draft = original = null;
-        // Recompute from scratch so the saved view is exactly what was arranged.
         window.rustProxyOverviewRows?.flush?.();
     }
     async function begin() {
@@ -253,9 +250,7 @@ window.rustProxyInlineLayout = (() => {
         finally { saving = false; saveButton.disabled = cancelButton.disabled = unlock.disabled = false; }
     }
     function cancel() { if (draft && !saving) finish(false); }
-    // Pointer-driven sorting with a live placeholder. The grid never back-fills
-    // holes while a block is lifted, so the placeholder shows exactly where the
-    // block lands; neighbours glide (FLIP) instead of jumping.
+
     const DRAG_THRESHOLD = 5, EDGE = 64, MOVE_COOLDOWN_MS = 90;
     const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     let pointerDrag = null;
@@ -279,7 +274,6 @@ window.rustProxyInlineLayout = (() => {
         if (widget && grid.contains(widget) && widget !== drag.node && !widget.hidden) return { node: widget };
         if (hit === drag.placeholder || drag.placeholder.contains(hit)) return null;
         if (hit !== grid) return null;
-        // Empty grid area (gap or hole at a row end): attach to the nearest block in that row.
         const candidates = nodes().filter(node => node !== drag.node && !node.hidden);
         let best = null, bestDistance = Infinity;
         for (const node of candidates) {
@@ -300,7 +294,6 @@ window.rustProxyInlineLayout = (() => {
         if (!target) return;
         const children = [...grid.children];
         const placeholderIndex = children.indexOf(drag.placeholder), targetIndex = children.indexOf(target.node);
-        // Entering a block swaps the placeholder past it; this is stable and never oscillates.
         const after = target.after ?? placeholderIndex < targetIndex;
         const reference = after ? target.node.nextSibling : target.node;
         if (reference === drag.placeholder || (after ? target.node.nextSibling === drag.placeholder : target.node.previousSibling === drag.placeholder)) return;
@@ -417,8 +410,7 @@ window.rustProxyInlineLayout = (() => {
         nodeFor(handle.dataset.overviewDragHandle)?.querySelector(".overview-inline-grip")?.focus();
     });
     function compact() {
-        // Explicit, one-off gap filling: reads the dense packing the browser would
-        // produce and adopts it as the new order, so nothing moves unexpectedly later.
+
         if (!draft) return;
         enterFreeLayout();
         paint();

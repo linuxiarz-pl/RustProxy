@@ -229,7 +229,6 @@ impl Analytics {
         let (tx, mut rx) = mpsc::channel::<Sample>(QUEUE_CAPACITY);
         let worker_state = state.clone();
         tokio::spawn(async move {
-            // Drain on a short interval instead of waking once per request.
             let mut tick = tokio::time::interval(DRAIN_INTERVAL);
             tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             let mut batch = Vec::with_capacity(256);

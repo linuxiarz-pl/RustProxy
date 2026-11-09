@@ -104,7 +104,6 @@ fn read_pem_with_policy(
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        // O_NONBLOCK avoids hanging on a FIFO; special files are rejected below.
         options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
     }
     let file = options

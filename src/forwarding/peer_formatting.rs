@@ -35,7 +35,6 @@ impl PeerFormatting {
             untrusted_headers: std::sync::Mutex::new(None),
         }
     }
-    /// Text form of the peer address when it needed no canonicalization.
     pub(crate) fn raw_peer_text(&self) -> Option<&str> {
         (self.peer.ip() == self.peer_ip)
             .then(|| self.peer_header.to_str().ok())

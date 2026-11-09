@@ -1,7 +1,4 @@
-// Optional, account-scoped subtle animation of the sidebar r/p logo
-// (Settings → Appearance → Interface → Animate logo). Off by default.
-// Effects are short (≤1.2 s), run at random intervals, pause while the tab is
-// hidden and are skipped entirely when the system asks for reduced motion.
+
 const LOGO_ANIMATION_EFFECTS = Object.freeze(["spin-slash", "flip", "wave", "glow", "sheen", "glitch", "wobble"]);
 const LOGO_ANIMATION_DURATION_MS = 1400;
 let logoAnimationTimer = null, logoAnimationReset = null, logoAnimationLast = "", logoAnimationHoverBound = false;
@@ -9,7 +6,6 @@ function logoAnimationMark() { return document.querySelector(".sidebar a.brand >
 function logoAnimationReducedMotion() { return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true; }
 function prepareLogoAnimationMark(mark) {
     if (mark.dataset.logoPrepared === "true") return;
-    // Wrap the bare "r" and "p" text nodes so each letter can be transformed on its own.
     for (const node of [...mark.childNodes]) {
         if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) continue;
         const letter = document.createElement("b"); letter.className = "brand-letter"; letter.textContent = node.textContent.trim();

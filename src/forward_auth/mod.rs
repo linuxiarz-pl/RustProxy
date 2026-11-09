@@ -252,7 +252,6 @@ pub(crate) fn auth_context(
     method: &Method,
     context: &forwarding::Context,
 ) -> Result<()> {
-    // Never trust inbound original metadata, including markers from another auth module.
     for name in headers
         .keys()
         .filter(|name| name.as_str().starts_with("x-original-"))

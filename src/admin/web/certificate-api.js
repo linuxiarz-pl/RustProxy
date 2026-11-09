@@ -148,7 +148,6 @@ curl --fail --show-error --request POST \
           try {
             const data = await api(`${path}/regenerate`, { method: "POST" });
             setCertificateApiCredential(data.credential);
-            // Never put the bearer token into the persistent credential list/state.
             showCertificateApiSecret(data.token || "");
             renderCertificateApi();
             toast(t("certificateApiRegenerated"));

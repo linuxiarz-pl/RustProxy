@@ -13,13 +13,12 @@
     let visibleColumns = new Set(defaultColumnIds);
     let sortBy = "time", sortDescending = true, pendingRefresh = false;
 
-
     const CONSOLIDATION_STORAGE_KEY = "rp-file-logs-consolidate-vhosts";
     const consolidationToggle = $("file-log-consolidate-vhosts");
     try {
         const saved = localStorage.getItem(CONSOLIDATION_STORAGE_KEY);
         if (consolidationToggle && (saved === "1" || saved === "0")) consolidationToggle.checked = saved === "1";
-    } catch { /* html default */ }
+    } catch {  }
 
     const sourceSelect = () => $("file-log-source");
     function setView(view) {

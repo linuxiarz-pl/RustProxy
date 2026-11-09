@@ -81,7 +81,6 @@ where
 #[cfg(test)]
 mod tests;
 
-/// Reads a regular file in bounded chunks on the calling task.
 #[cfg(unix)]
 pub(super) struct InlineFileStream {
     file: std::fs::File,

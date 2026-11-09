@@ -20,8 +20,10 @@ window.rustProxyDashboardLayout = (() => {
     function initialDraft() {
         const prefs = window.rustProxyPreferences?.current?.() || ADMIN_APPEARANCE_DEFAULTS;
         const order = normalizeDashboardWidgets(prefs.dashboard_widgets);
-        return { order, hidden: new Set(normalizeHiddenDashboardWidgets(prefs.dashboard_hidden_widgets, prefs.dashboard_widgets)),
-            sizes: normalizeDashboardWidgetSizes(prefs.dashboard_widget_sizes) };
+        return {
+            order, hidden: new Set(normalizeHiddenDashboardWidgets(prefs.dashboard_hidden_widgets, prefs.dashboard_widgets)),
+            sizes: normalizeDashboardWidgetSizes(prefs.dashboard_widget_sizes)
+        };
     }
     function defaultDraft() {
         return {
@@ -144,7 +146,6 @@ window.rustProxyDashboardLayout = (() => {
             widen.addEventListener("click", () => resize(id, 1));
             const widthValue = el("span", `${width}/12`, "overview-layout-width-value");
             widthValue.title = t("overviewLayoutWidth");
-            // Size and order controls are grouped separately so they wrap in narrow dialogs.
             const sizeActions = el("span", undefined, "overview-layout-size-actions");
             sizeActions.append(narrow, widthValue, widen);
             const orderActions = el("span", undefined, "overview-layout-order-actions");

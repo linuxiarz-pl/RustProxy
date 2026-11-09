@@ -6,7 +6,7 @@ window.rustProxyOverviewSamples = (() => {
     try {
         const stored = Number(localStorage.getItem(storageKey));
         if (allowed.has(stored)) limit = stored;
-    } catch { /* Private browsing or storage policy: selection still works for this visit. */ }
+    } catch {  }
     const callbacks = new Set();
     const getLimit = () => limit;
     const trim = array => {

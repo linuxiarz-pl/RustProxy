@@ -9,8 +9,7 @@ window.rustProxyMasonry = (() => {
 
     function refresh() {
         const previous = widgets();
-        // Existing layouts (without a width map) retain their historical rows.
-        // Once a user moves/resizes a block, DOM order is the actual order.
+
         const legacy = grid.dataset.overviewLayoutMode !== "custom";
         const ordered = legacy ? previous.map((node, index) => ({ node, index }))
             .sort((a, b) => group(a.node) - group(b.node) || a.index - b.index)

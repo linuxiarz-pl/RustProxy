@@ -144,13 +144,10 @@ struct AdminPreferences {
     dashboard_hidden_widgets: Vec<String>,
     #[serde(default)]
     dashboard_widget_sizes: Option<std::collections::BTreeMap<String, u8>>,
-    /// Re-flow the custom Overview layout for the current screen width (on by default).
     #[serde(default = "default_admin_dashboard_auto_fit")]
     dashboard_auto_fit: bool,
-    /// Left menu collapsed to a narrow rail on wide screens (off by default).
     #[serde(default)]
     sidebar_collapsed: bool,
-    /// Optional per-card heights in Overview row units (1..=32, a compact stat card is 2); missing cards size to content.
     #[serde(default)]
     dashboard_widget_heights: Option<std::collections::BTreeMap<String, u8>>,
     #[serde(default = "default_file_log_columns")]

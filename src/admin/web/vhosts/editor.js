@@ -275,7 +275,6 @@ function load(value = defaults(), migrationIds = [], show = true) {
   field(g, "cookie-ttl", "vhCookieTtl", sticky.ttl_seconds ?? 3600, "number", { required: true, min: 60, max: 604800 }); note(g, "vhStickyNote");
   const rate = value.rate_limit || {}, access = rate.country_access || {}, methodPolicy = value.method_policy || {};
   g = group("vhTrafficPolicy");
-  // Policies share their original form/data model; the boundaries are presentational only.
   const aclFields = subsection(g, "vhAclProfile");
   const selectedProfiles = new Set([value.acl_profile_id, ...(value.acl_profile_ids || [])].filter(Boolean));
   const profileBox = el("div", undefined, "vh-wide vh-acl-profile-picker");

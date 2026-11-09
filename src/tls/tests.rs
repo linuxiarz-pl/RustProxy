@@ -303,7 +303,7 @@ mod tests {
         assert!(pqc.validate().is_err());
         pqc.tls13 = true;
         pqc.cipher_suites = vec!["X25519MLKEM768".into()];
-        assert!(pqc.validate().is_err()); // KEX name is not a cipher suite
+        assert!(pqc.validate().is_err());
     }
 
     #[test]

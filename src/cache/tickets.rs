@@ -395,7 +395,6 @@ impl Cache {
 }
 
 impl Ticket {
-    /// Ignores forced-reload directives only; other client constraints apply.
     pub fn with_varnish_compatible(mut self, compatible: bool) -> Self {
         if let std::borrow::Cow::Owned(freshness) =
             compatible_freshness_headers(&self.request_headers, compatible)

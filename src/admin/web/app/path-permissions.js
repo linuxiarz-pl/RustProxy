@@ -1,6 +1,5 @@
 "use strict";
 (() => {
-    // These are reviewable shell instructions only. The panel never executes them.
     const views = new WeakMap();
     const quote = value => `'${String(value).replaceAll("'", "'\"'\"'")}'`;
     function absolutePath(value, directory) {

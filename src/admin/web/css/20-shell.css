@@ -1,4 +1,3 @@
-/* Application startup, authentication, navigation, page chrome and draft dock */
 
 html.app-loading .shell {
   visibility: hidden;
@@ -839,7 +838,6 @@ main {
     visibility: visible;
   }
 }
-/* Optional subtle logo animation (Settings → Appearance → Animate logo). */
 .brand-mark .brand-letter {
   font: inherit;
   color: inherit;
@@ -996,9 +994,6 @@ a.brand>.brand-mark[data-logo-effect="wobble"]>span {
   }
 }
 
-/* Collapsible left menu (sidebar.js). Above 850 px the menu can be a narrow rail:
-   html.sidebar-collapsed (account preference on wide screens, always between 851
-   and 1300 px) and html.sidebar-peek (rail temporarily opened as an overlay). */
 .sidebar-collapse {
   display: flex;
   align-items: center;

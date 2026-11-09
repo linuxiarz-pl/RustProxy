@@ -1020,7 +1020,6 @@ mod tests {
         );
         assert!(json["config"].get("user_agent_blocking").is_none());
 
-        // A partial section update must not silently reset the existing UA policy.
         let body = serde_json::to_vec(&json!({
             "expected_revision":1,
             "value": {"method_policy":{"mode":"off","methods":[]}}
@@ -1043,7 +1042,6 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 
-        // GET returns the same section shape that PUT accepts.
         let read = router
             .clone()
             .oneshot(

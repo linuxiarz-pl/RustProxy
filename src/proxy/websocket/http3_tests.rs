@@ -3,7 +3,6 @@ mod http3_tests {
     use http::{Method, Request, Version};
     use super::{h3_protocol, validate_h3};
 
-
     #[test]
     fn rfc9220_extended_connect_is_recognized() {
         let mut request = Request::builder()

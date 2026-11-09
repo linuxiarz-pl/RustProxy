@@ -1,4 +1,3 @@
-/* Traffic, cache, transformations, live/stored logs and configuration history */
 
 .certificate-card .pill,
 .cache-miss-key,
@@ -1073,7 +1072,6 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
   font: 11px/1.5 var(--mono);
 }
 
-/* Cache → Domains and effectiveness (0.36.3): numeric columns aligned, outcomes coloured like the dashboard bar. */
 #cache-domain-scroll .cache-table :is(th, td):nth-child(n+3):nth-child(-n+8) {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -1148,7 +1146,6 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
   color: var(--muted);
 }
 
-/* Cache → decision counters, stored objects and pager (0.36.4) */
 #panel-cache .cache-table .cache-reasons { min-width: 200px; max-width: 320px; }
 .cache-reason-line { display: inline-flex; align-items: baseline; gap: 4px; margin: 0 10px 0 0; font-size: 11px; line-height: 1.5; white-space: nowrap; }
 .cache-reason-name { color: var(--muted); }
@@ -1172,7 +1169,6 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 .cache-pager #cache-page { padding: 0 14px; min-width: 120px; text-align: center; font-variant-numeric: tabular-nums; border-inline: 1px solid var(--line); align-self: stretch; display: flex; align-items: center; justify-content: center; }
 .cache-pager #cache-next { flex-direction: row-reverse; }
 
-/* Static transformation tables (0.36.4): same presentation as Cache → Domains and effectiveness */
 .transform-vhost-table :is(th, td):nth-child(n+2), .transform-type-table :is(th, td):nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .transform-vhost-table td, .transform-type-table td { vertical-align: middle; }
 .transform-vhost-table td:first-child { color: var(--text); font-weight: 600; }
@@ -1185,7 +1181,6 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 
 .cache-ratio-meter, .cache-ratio-meter>i { border-radius: var(--rp-progress-radius, 0); }
 
-/* Decision counters (0.36.7): name + count on one line, a thin share bar below (relative to the largest counter) */
 .cache-reasons .cache-reason-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; margin: 0 0 6px; white-space: nowrap; }
 .cache-reasons .cache-reason-name { overflow: hidden; text-overflow: ellipsis; }
 .cache-reasons .cache-reason-track { grid-column: 1 / -1; display: block; height: 2px; margin-top: 3px; background: var(--line); border-radius: var(--rp-progress-radius, 0); overflow: hidden; }
@@ -1197,26 +1192,21 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 .cache-reasons .cache-reason-more[open]>summary::before { transform: rotate(90deg); }
 .cache-reasons .cache-reason-more>summary:hover { color: var(--text); border-color: var(--muted); }
 
-/* Transformed badge (0.36.7): the URL ellipsises, the badge always stays visible */
 .cache-target-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .cache-target-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cache-target-wrap .cache-transform-badge { flex: 0 0 auto; margin-left: 0; }
 
-
-/* Cache pager (0.36.7): never wraps inside its frame; the heading wraps instead */
 #panel-cache .card-heading:has(.cache-pager) { flex-wrap: wrap; row-gap: 8px; }
 .cache-pager { flex-wrap: nowrap; flex: 0 0 auto; max-width: 100%; margin-left: auto; }
 .cache-pager button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; flex: 0 0 auto; }
 .cache-pager #cache-page { flex: 1 1 auto; white-space: nowrap; }
 
-/* Cache pager follows the interface rounding setting: frame and the two outer buttons share the control radius */
 .cache-pager { overflow: visible; border-radius: var(--rp-radius-control, 0px); }
 .cache-pager button { border-radius: 0; }
 .cache-pager>button:first-child { border-radius: max(0px, calc(var(--rp-radius-control, 0px) - 1px)) 0 0 max(0px, calc(var(--rp-radius-control, 0px) - 1px)); }
 .cache-pager>button:last-child { border-radius: 0 max(0px, calc(var(--rp-radius-control, 0px) - 1px)) max(0px, calc(var(--rp-radius-control, 0px) - 1px)) 0; }
 .cache-pager button:focus-visible { outline-offset: -2px; }
 
-/* The global corner-style rule forces the full control radius on every button with !important; the pager is a segmented control, so only its outer corners are rounded */
 #panel-cache .cache-pager>button { border-radius: 0 !important; }
 #panel-cache .cache-pager>button:first-child { border-radius: max(0px, calc(var(--rp-radius-control, 0px) - 1px)) 0 0 max(0px, calc(var(--rp-radius-control, 0px) - 1px)) !important; }
 #panel-cache .cache-pager>button:last-child { border-radius: 0 max(0px, calc(var(--rp-radius-control, 0px) - 1px)) max(0px, calc(var(--rp-radius-control, 0px) - 1px)) 0 !important; }

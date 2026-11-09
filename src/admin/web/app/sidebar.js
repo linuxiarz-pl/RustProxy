@@ -1,8 +1,3 @@
-// Collapsible left menu. On wide screens (above 1300 px) the account preference
-// sidebar_collapsed shows the menu as a narrow rail (logo, section numbers or icons,
-// status dot). Between 851 and 1300 px the menu is always a rail and the toggle
-// opens it temporarily as an overlay (closed by choosing a section, clicking
-// outside or Esc). At 850 px and below the existing mobile menu is used.
 window.rustProxySidebar = (() => {
     const root = document.documentElement;
     const sidebar = document.querySelector(".sidebar");

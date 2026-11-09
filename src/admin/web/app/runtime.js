@@ -344,8 +344,6 @@ function svgNode(tag, attrs = {}) {
 
 function setChartText(node, value) {
     const text = String(value);
-    // Controls decorated by the optional SVG icons hold [svg.ui-icon, text]; keep the icon
-    // and update only the text node so periodic refreshes do not rebuild the button.
     const icon = node.querySelector(":scope > svg.ui-icon");
     if (icon) {
         const last = node.lastChild;
@@ -417,8 +415,6 @@ function renderNetworkInterfaceCharts(interfaces, appendSample) {
             setChartText(row.querySelector(".network-interface-hide"), t("hideMetric"));
             row.querySelector(".network-rx-line").setAttribute("points", sparklinePoints(history.rx, 300, 60, 5, peak) || "0,55 300,55");
             row.querySelector(".network-tx-line").setAttribute("points", sparklinePoints(history.tx, 300, 60, 5, peak) || "0,55 300,55");
-            // The Hide button precedes the chart and may carry an injected svg.ui-icon:
-            // address the chart explicitly so axes/labels never attach to the icon.
             const chart = row.querySelector("svg:not(.ui-icon)");
             window.rustProxyChartScale.axes(chart, peak, "bytes/s", history.rx.length,
                 { top: 5 / 60, bottom: 55 / 60 });
@@ -469,8 +465,6 @@ function cacheOutcomeMix(totals) {
     const counts = [hits, misses, bypasses, requests - cacheTotal];
     return { counts, percentages: counts.map(value => value / requests * 100), requests };
 }
-// Percent labels live inside the bar segments; a label that does not fit is hidden
-// (the legend carries the request counts; tooltips give both).
 function fitCacheMixLabels() {
     const bar = $("cache-mix-bar");
     if (!bar) return;

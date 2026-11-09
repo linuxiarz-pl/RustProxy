@@ -1558,8 +1558,6 @@ mod tests {
         let second = cache
             .ticket(1, "http", "example.test", "app", "/second", &headers)
             .unwrap();
-        // Stored bodies are trimmed to their real size, so the first object must
-        // itself be large for the next fill reservation to need its space.
         let large: &'static str = Box::leak("f".repeat(60 * 1024).into_boxed_str());
         fill(&cache, first.clone(), large, &s).await;
         assert!(cache.get(&first).is_some());
@@ -1828,7 +1826,6 @@ mod tests {
         let cache = Cache::new(1);
         let s = settings();
         let t = ticket(&cache, &HeaderMap::new());
-        // Header values parsed by hyper are slices of a larger read buffer.
         let read_buffer = Bytes::from(vec![b'x'; 64 * 1024]);
         let mut h = headers("max-age=60");
         h.insert(

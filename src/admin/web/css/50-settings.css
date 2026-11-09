@@ -1,4 +1,3 @@
-/* Settings, certificates, integrations and Docker agent/service management */
 
 .settings-tabs button.has-unsaved:after {
   content: "";
@@ -118,8 +117,6 @@
 .provider-hint {
   padding: 0 18px;
 }
-
-
 
 .renewal-entry {
   display: grid;
@@ -1173,7 +1170,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   min-width: 0;
 }
 
-/* Global security policy forms */
 .global-policy-form .global-policy-section {
   display: grid;
   gap: 10px;
@@ -1260,7 +1256,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
     grid-template-columns: 1fr;
   }
 }
-/* Settings rows (0.36.3): label and help on the left, control on the right, one setting per row. */
 #settings-page-appearance .appearance-section-heading .small-label {
   display: none;
 }
@@ -1335,8 +1330,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   justify-content: flex-start;
 }
 
-/* Checkbox settings: text on the left, the checkbox on the right edge of the row
-   (.check is display:flex !important, so the row is reversed instead of using grid areas). */
 #settings-page-appearance .appearance-settings-grid>label.check {
   flex-direction: row-reverse;
   justify-content: space-between;
@@ -1398,9 +1391,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   }
 }
 
-/* Settings navigation (0.36.3) */
 @media (min-width: 761px) {
-  /* Sub-tabs are a horizontal tab bar; the vertical rail layout is for the main settings menu only. */
   #panel-settings .settings-tabs.sub-tabs {
     display: flex;
     flex-direction: row;
@@ -1419,7 +1410,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
     white-space: nowrap;
   }
 
-  /* Visual groups in the main menu: appearance / traffic / rules / observability / system / security. */
   #panel-settings #settings-tabs button:is([data-settings-tab=listeners], [data-settings-tab=policies], [data-settings-tab=logging], [data-settings-tab=administration], [data-settings-tab=certificate-api]) {
     margin-top: 7px;
     position: relative;
@@ -1435,7 +1425,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   }
 }
 
-/* Cache and static transformation pages (0.36.3): grouped sections, help attached to its switch. */
 #cache-form .cache-section-title {
   margin-top: 20px;
   padding-top: 14px;

@@ -17,7 +17,6 @@ mod http2_tests {
         request
     }
 
-
     #[test]
     fn rfc8441_extended_connect_is_recognized() {
         let request = extended_connect("websocket");

@@ -139,8 +139,6 @@ impl Snapshot {
         }
         None
     }
-    /// Specificity of the vhost frontend matching `host` (an exact name beats any wildcard,
-    /// a longer wildcard suffix beats a shorter one).
     pub fn frontend_rank(&self, host: &str, local: SocketAddr, tls: bool) -> Option<usize> {
         let mut rank = None;
         Self::find_host_pattern(host, |pattern| {
@@ -158,7 +156,6 @@ impl Snapshot {
         });
         rank
     }
-    /// Specificity of the redirect host matching `host` and `path` (see `frontend_rank`).
     pub fn redirect_rank(
         &self,
         host: &str,
@@ -186,7 +183,6 @@ impl Snapshot {
         });
         rank
     }
-    /// Specificity of the 404 host matching `host` (see `frontend_rank`).
     pub fn not_found_rank(&self, host: &str, local: SocketAddr, tls: bool) -> Option<usize> {
         let mut rank = None;
         Self::find_host_pattern(host, |pattern| {

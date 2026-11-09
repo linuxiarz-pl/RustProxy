@@ -1,24 +1,6 @@
-// Row units for the custom Overview layout. Widths stay on the 12-column grid;
-// heights snap to a shared row unit (the tallest compact stat card), so a tall
-// panel can sit next to several rows of small cards and every edge lines up.
-// Each card gets at least the rows its content needs; an explicit height
-// (dashboard_widget_heights) can only make it taller, and charts stretch into
-// the extra space. Below the narrow breakpoint the grid falls back to content
-// height (CSS sets --overview-row-units: off).
-// With auto-fit on (the default) the layout is packed for the current screen:
-// every card keeps its saved width (but at least a readable minimum for its type),
-// cards are placed in saved order into the first free spot from the top, stat
-// tiles of one row get one height, remaining holes are filled by widening a
-// neighbouring card sideways, and small steps at the bottom are closed. The
-// saved widths, heights and order are never changed.
 window.rustProxyOverviewRows = (() => {
     const grid = document.getElementById("dashboard-overview-grid");
-    // A compact stat card spans ROW_DIVISIONS rows; finer rows keep taller cards
-    // close to their natural height instead of rounding up by a whole stat card.
     const MAX_ROWS = 32, ROW_DIVISIONS = 2, FALLBACK_STAT = 84, MIN_INTERVAL_MS = 1500, SHRINK_CONFIRMATIONS = 3;
-    // Auto-fit (dashboard_auto_fit): the smallest readable width of a card by its
-    // registry display type, in CSS pixels. Cards narrower than this on the current
-    // screen get more columns; the saved widths are not changed.
     const MIN_CARD_WIDTH = { value: 150, value_chart: 210, chart: 300, panel: 340, table: 640 };
     const noop = { schedule() { }, flush() { }, setHeights() { }, setAutoFit() { }, reveal() { }, dataReady() { }, rowsFor() { return null; }, fitFor() { return null; } };
     if (!grid) return noop;
@@ -57,7 +39,6 @@ window.rustProxyOverviewRows = (() => {
     function widgetType(node) {
         return typeof dashboardWidgetType === "function" ? dashboardWidgetType(node.dataset.dashboardWidget) : "value";
     }
-    // Widen cards that would be narrower than their readable minimum on this screen.
     function widenToMinimum(items, geometry) {
         const columns = geometry.starts.length;
         const column = geometry.starts.length > 1 ? geometry.starts[1] - geometry.starts[0] : 0;
@@ -79,13 +60,9 @@ window.rustProxyOverviewRows = (() => {
         const items = cards().filter(node => !node.hidden && node.getClientRects().length);
         if (!items.length) return;
         clearFit();
-        // Measure as the saved (locked) dashboard: editing styles move a few
-        // controls inside cards, which must not change the layout being edited.
         const editing = grid.classList.contains("is-unlocked");
         if (editing) grid.classList.remove("is-unlocked");
         grid.classList.add("has-row-units", "is-measuring-rows");
-        // Bounding boxes include CSS zoom (Settings → Interface scale); grid tracks,
-        // gaps and the row unit are in CSS pixels, so divide measurements by it.
         const zoom = zoomOf();
         if (autoFit) {
             const preliminary = gridGeometry(1, zoom);
@@ -96,8 +73,6 @@ window.rustProxyOverviewRows = (() => {
         if (editing) grid.classList.add("is-unlocked");
         const gap = parseFloat(getComputedStyle(grid).rowGap) || 0;
         const isStat = node => node.classList.contains("stat");
-        // The unit is half of the smallest stat card, so every card ends within a
-        // few pixels of its natural height instead of being rounded up by a whole tile.
         const stats = natural.filter((_, index) => isStat(items[index]) && natural[index] > 0);
         const statHeight = stats.length ? Math.min(...stats) : FALLBACK_STAT;
         const unit = Math.max(16, (statHeight - gap * (ROW_DIVISIONS - 1)) / ROW_DIVISIONS);
@@ -106,11 +81,8 @@ window.rustProxyOverviewRows = (() => {
         items.forEach((node, index) => {
             const id = node.dataset.dashboardWidget;
             seen.add(id);
-            // Small tolerance so sub-pixel rounding never adds a whole row.
             let min = Math.max(1, Math.ceil((natural[index] + gap) / (unit + gap) - 0.04));
             const previous = state.get(id);
-            // Grow at once; shrink only after the smaller size is seen repeatedly,
-            // so live data (table rows, wrapping labels) cannot make the grid jump.
             if (previous && min < previous.min) {
                 const votes = (shrinkVotes.get(id) || 0) + 1;
                 if (votes < SHRINK_CONFIRMATIONS) { shrinkVotes.set(id, votes); min = previous.min; }
@@ -128,8 +100,6 @@ window.rustProxyOverviewRows = (() => {
         equalizeStatRows(items.filter(isStat), geometry);
         alignBottom(items, geometry);
     }
-    // Auto-fit packing on a model of the grid (columns × rows), then explicit
-    // placement through CSS variables. Pure arithmetic: no layout passes per card.
     function packCards(items, geometry, isStat) {
         const columns = geometry.starts.length;
         const cardsModel = items.map(node => {
@@ -166,9 +136,6 @@ window.rustProxyOverviewRows = (() => {
                         if (free(r, c, card.w, card.h)) { card.r = r; card.c = c; mark(r, c, card.w, card.h); placed = true; break; }
                     }
                 }
-                // A free strip beside the new card (over its whole height) that is
-                // narrower than every card still to be placed could never be filled:
-                // the card takes it now instead of leaving a hole.
                 let narrowest = Infinity;
                 for (let next = index + 1; next < cardsModel.length; next++) narrowest = Math.min(narrowest, cardsModel[next].base);
                 let right = 0;
@@ -179,8 +146,7 @@ window.rustProxyOverviewRows = (() => {
                 if (left > 0 && left < narrowest) { card.c -= left; card.w += left; mark(card.r, card.c, left, card.h); }
             });
         };
-        // Stat tiles starting on the same row share the tallest height; re-pack until
-        // stable (raising a row can move later cards).
+
         const settle = () => {
             for (let pass = 0; pass < 6; pass++) {
                 pack();
@@ -196,10 +162,6 @@ window.rustProxyOverviewRows = (() => {
             return Math.max(...cardsModel.map(card => card.r + card.h));
         };
         let total = settle();
-        // A card whose side neighbour ends slightly lower (up to one stat tile) is
-        // extended to that edge, so the cards below start on one line instead of a
-        // staggered notch. Each extension is kept only while the whole dashboard
-        // grows by at most two stat tiles in total, so it can never cascade.
         const snap = ROW_DIVISIONS, budget = total + ROW_DIVISIONS * 2;
         for (let attempt = 0; attempt < cardsModel.length; attempt++) {
             const candidates = [];
@@ -222,8 +184,6 @@ window.rustProxyOverviewRows = (() => {
             if (next > budget) { cardsModel.forEach((item, index) => { item.h = saved[index]; }); card.h = previous; total = settle(); }
             else total = next;
         }
-        // Holes beside a card (over its whole height) are taken by widening it,
-        // first to the right, then to the left.
         const order = [...cardsModel].sort((a, b) => a.r - b.r || a.c - b.c);
         const columnFree = (x, r, h) => {
             for (let y = r; y < r + h; y++) if (occupancy[y]?.[x]) return false;
@@ -233,8 +193,6 @@ window.rustProxyOverviewRows = (() => {
             while (card.c + card.w < columns && columnFree(card.c + card.w, card.r, card.h)) { mark(card.r, card.c + card.w, 1, card.h); card.w++; }
             while (card.c > 0 && columnFree(card.c - 1, card.r, card.h)) { card.c--; card.w++; mark(card.r, card.c, 1, card.h); }
         }
-        // Free cells directly above a card (left by a taller neighbour that started
-        // earlier) are taken by growing it upwards, within the same limit.
         const rowFree = (y, c, w) => {
             if (y < 0) return false;
             for (let x = c; x < c + w; x++) if (occupancy[y]?.[x]) return false;
@@ -245,9 +203,7 @@ window.rustProxyOverviewRows = (() => {
             while (up < Math.max(ROW_DIVISIONS * 2, card.h) && rowFree(card.r - up - 1, card.c, card.w)) up++;
             if (up) { mark(card.r - up, card.c, card.w, up); card.r -= up; card.h += up; }
         }
-        // Steps below a card (up to two stat tiles or its own height) are closed by
-        // stretching it down to the next card or the end of the grid; charts and
-        // stacks inside grow into the extra height.
+
         const bottom = Math.max(...cardsModel.map(card => card.r + card.h));
         for (const card of order) {
             const end = card.r + card.h;
@@ -256,8 +212,6 @@ window.rustProxyOverviewRows = (() => {
                 if (other !== card && other.c < card.c + card.w && other.c + other.w > card.c && other.r >= end) next = Math.min(next, other.r);
             }
             const extra = next - end;
-            // At the end of the grid a chart or panel always reaches the last row (its
-            // chart grows) instead of leaving an empty area; stat tiles stay limited.
             const limit = next === bottom && !card.stat ? Infinity : Math.max(ROW_DIVISIONS * 2, card.h);
             if (extra > 0 && extra <= limit) { mark(end, card.c, card.w, extra); card.h += extra; }
         }
@@ -281,7 +235,6 @@ window.rustProxyOverviewRows = (() => {
         const visual = grid.getBoundingClientRect().width;
         return css > 0 && visual > 0 ? visual / css : 1;
     }
-    // Geometry in the grid's own CSS pixels (content box), independent of zoom.
     function gridGeometry(step, zoom) {
         const style = getComputedStyle(grid);
         const tracks = style.gridTemplateColumns.split(" ").map(parseFloat).filter(Number.isFinite);
@@ -307,9 +260,6 @@ window.rustProxyOverviewRows = (() => {
         const row = Math.max(0, Math.round(top / geometry.step));
         return { node, first, last, row, end: row + rowsOf(node) };
     }
-    // Stat cards that start on the same grid row get the height of the tallest of
-    // them, like a classic row of tiles. Raising a row can move later cards, so the
-    // pass repeats until nothing changes. Large cards never stretch the tiles.
     function equalizeStatRows(stats, geometry) {
         for (let pass = 0; pass < 6; pass++) {
             const groups = new Map();
@@ -326,12 +276,6 @@ window.rustProxyOverviewRows = (() => {
             if (!changed) return;
         }
     }
-    // A card is stretched down over the empty cells beneath it, up to the next card
-    // below (or the grid's last row), so rows end on straight edges instead of
-    // jagged ones. Only empty cells are taken, which never changes where any other
-    // card is placed. The stored / edited height (state.span) is unaffected.
-    // Only small steps are closed (up to two stat tiles or half the card's own
-    // height); a large hole is left visible rather than hidden by a stretched card.
     function alignBottom(items, geometry) {
         const cards = items.map(node => place(node, geometry));
         const bottom = Math.max(...cards.map(card => card.end));
@@ -358,9 +302,6 @@ window.rustProxyOverviewRows = (() => {
         heights = value && typeof value === "object" ? { ...value } : null;
         schedule(true);
     }
-    // The grid is shown (see is-layout-pending) once the saved layout has been
-    // applied (reveal) and the first live data has been rendered (dataReady), and
-    // the layout is computed from scratch at that moment, so nothing moves after.
     let layoutReady = false, contentReady = false;
     function show() {
         if (!layoutReady || !contentReady || !grid.classList.contains("is-layout-pending")) return;
@@ -369,7 +310,6 @@ window.rustProxyOverviewRows = (() => {
     }
     function reveal() { layoutReady = true; show(); }
     function dataReady() { contentReady = true; show(); }
-    // Never leave the dashboard hidden if preferences cannot be loaded.
     setTimeout(() => grid.classList.contains("is-layout-pending") && grid.classList.remove("is-layout-pending"), 4000);
     function setAutoFit(value) {
         const next = value !== false;

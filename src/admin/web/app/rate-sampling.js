@@ -1,4 +1,3 @@
-// Shared rate sampling: rebase after background-tab pauses instead of plotting a false spike.
 const rustProxyRateSampling = (() => {
     let generation = 0;
     const pause = () => { generation += 1; };

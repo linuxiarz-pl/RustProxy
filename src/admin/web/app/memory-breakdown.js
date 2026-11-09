@@ -1,7 +1,4 @@
-// Memory breakdown card (memory_breakdown): splits process RSS into cache data,
-// cache bookkeeping, cache buffers, allocator-held free memory, file-backed pages
-// and the rest of the process, and tracks the "outside cache" share over time so
-// a steady climb (a leak) is distinguishable from flat overhead.
+
 window.rustProxyMemoryBreakdown = (() => {
     const $ = id => document.getElementById(id);
     const segments = ["cache-data", "cache-meta", "transient", "alloc-free", "files", "rest"];
@@ -22,8 +19,7 @@ window.rustProxyMemoryBreakdown = (() => {
         let free = allocator ? (num(allocator.free_bytes) ?? 0) : 0;
         const values = { "cache-data": logical, "cache-meta": allocated - logical, transient, "alloc-free": free, files: fileBacked };
         let rest = rss - Object.values(values).reduce((sum, value) => sum + value, 0);
-        // Allocator free memory may already be released to the kernel (malloc_trim),
-        // so it is the first share to shrink when the parts exceed the measured RSS.
+
         if (rest < 0) { const cut = Math.min(free, -rest); free -= cut; values["alloc-free"] = free; rest += cut; }
         values.rest = Math.max(0, rest);
         return {
@@ -100,7 +96,6 @@ window.rustProxyMemoryBreakdown = (() => {
         const slope = span >= MIN_TREND_MS ? slopePerHour(samples) : null;
         let state = "collecting";
         if (slope != null) {
-            // Rising faster than 2% of the current outside-cache size per hour (and at least 4 MiB/h).
             const threshold = Math.max(4 * 1048576, data.outside * 0.02);
             state = slope > threshold ? "rising" : slope < -threshold ? "falling" : "stable";
         }
@@ -113,8 +108,10 @@ window.rustProxyMemoryBreakdown = (() => {
     }
 
     function rowKey(key) {
-        return { "cache-data": "memoryCacheData", "cache-meta": "memoryCacheMeta", transient: "memoryTransient",
-            "alloc-free": "memoryAllocatorFree", files: "memoryFiles", rest: "memoryRest" }[key];
+        return {
+            "cache-data": "memoryCacheData", "cache-meta": "memoryCacheMeta", transient: "memoryTransient",
+            "alloc-free": "memoryAllocatorFree", files: "memoryFiles", rest: "memoryRest"
+        }[key];
     }
 
     window.rustProxyOverviewSamples?.onChange?.(() => { samples = samples.slice(-limit()); });

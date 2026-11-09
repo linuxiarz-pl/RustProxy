@@ -323,8 +323,6 @@ function applyAdminPreferences(value, cache = true) {
 try { applyAdminTheme(localStorage.getItem("rp-theme") || "dark", false); } catch { applyAdminTheme("dark", false); }
 try { applyAdminUiScale(localStorage.getItem("rp-ui-scale") || 100, false); } catch { applyAdminUiScale(100, false); }
 try { applyAdminCornerStyle(localStorage.getItem("rp-corner-style") || "default", false); } catch { applyAdminCornerStyle("default", false); }
-// No Overview layout is kept in the browser: the grid stays invisible until the
-// account's layout from the server is applied (rustProxyOverviewRows.reveal).
 try { localStorage.removeItem("rp-dashboard-layout"); } catch { }
 
 async function loadAdminPreferences(force = false) {

@@ -1,4 +1,3 @@
-/// Certificate expiry read from the certificate files, refreshed at most every five minutes.
 fn certificate_expiry(
     app: &App,
     certificates: &[crate::tls::Certificate],

@@ -108,7 +108,6 @@ pub(crate) fn compile_backend_with_timeout(
     })
 }
 
-/// Backend copy used only by active health checks that probe a different port.
 pub(crate) fn health_probe_backend(backend: &Backend, port: Option<u16>) -> Result<Option<Backend>> {
     let Some(port) = port else { return Ok(None) };
     let mut url = Url::parse(&backend.url).context("invalid backend URL")?;

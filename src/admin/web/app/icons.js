@@ -131,16 +131,12 @@ function uiIconMatchesTranslation(target, keys) {
     const strings = uiIconStrings(target); if (!strings.length) return false;
     for (const key of keys) {
         const raw = String(t(key) || "").trim(), translated = raw.toLocaleLowerCase();
-        // t() returns the key itself when a translation is missing; compare case-sensitively
-        // so an English label such as "Edit" for the key "edit" still counts as translated.
         if (!translated || raw === key) continue;
         if (strings.some(value => value === translated || value.startsWith(`${translated} `) || value.startsWith(`${translated}:`))) return true;
     }
     return false;
 }
-// Explicit choices for controls whose ids/i18n keys would otherwise collide with
-// broader keyword rules (for example "unlock" vs "lock", "presets" vs "reset",
-// "docker" vs "dock", or a domain noun such as "cache" before a verb such as "next").
+
 const UI_ID_ICONS = Object.freeze({
     "about-open": "info", "login-submit": "login",
     "overview-layout-unlock": "unlock", "overview-inline-save": "lock", "overview-inline-compact": "grid",
@@ -159,8 +155,7 @@ const UI_I18N_ICONS = Object.freeze({
     previous: "chevronLeft", next: "chevronRight", cachePrevious: "chevronLeft", cacheNext: "chevronRight",
     renewalEnable: "toggleOn", renewalDisable: "toggleOff", tunnelKill: "ban", certAssignVhosts: "network",
 });
-// Buttons whose visible label is already a single symbol (×, −, +, ←, →) keep the
-// native glyph instead of receiving a second, competing SVG.
+
 const UI_GLYPH_LABEL = /^[×✕−+←→↑↓⠿]$/;
 function uiIconForTarget(target) {
     const manual = target.dataset.uiIconName;
@@ -203,8 +198,7 @@ function uiIconForTarget(target) {
     if (/sort-direction|sort-button/.test(signature)) return /descending|desc/.test(aria) ? "sortDown" : "sortUp";
     if (/scroll-prev|move-earlier|layout-up|-prev\b/.test(signature)) return "chevronLeft";
     if (/scroll-next|move-later|layout-down|-next\b/.test(signature)) return "chevronRight";
-    // Verbs win over domain nouns: a "Close" button inside the health or history
-    // dialog is still a close action.
+
     if (/close|cancel/.test(signature)) return "x";
     if (/sign-in|login/.test(signature)) return "login";
     if (/logout|sign-out/.test(signature)) return "logout";

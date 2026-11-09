@@ -139,8 +139,6 @@ async fn forward_request(
     }
     let websocket_legacy_support =
         handshake.is_some() && frontend.is_some_and(|frontend| frontend.websocket_legacy_support);
-    // The most specific host name wins: an exact vhost such as autodiscover.example.com must not be
-    // shadowed by a wildcard redirect or 404 host (*.example.com) that happens to be evaluated first.
     let frontend_rank = frontend.and_then(|_| snapshot.frontend_rank(&host, local.0, tls));
     let redirect = snapshot
         .redirect_on(&host, &path, local.0, tls)
@@ -205,7 +203,6 @@ async fn forward_request(
         {
             return response;
         }
-        // Redirects are evaluated after global and per-vhost country/IP/rate checks below.
     }
     let mut context = match snapshot.forwarding.context_with_peer(
         request.headers(),
@@ -264,7 +261,6 @@ async fn forward_request(
             }
         }
     }
-    // Global rules are cumulative: an explicit IP allow cannot bypass a country deny/allowlist.
     if !snapshot
         .global_security
         .country_access
@@ -369,7 +365,6 @@ async fn forward_request(
             "RustProxy: denied by access policy\n",
         );
     }
-    // Canonical / HTTPS redirects must not bypass global or per-vhost access policy.
     if !cache_http_invalidation_method(request.method()) {
         if let Some(mut response) = frontend.and_then(|frontend| {
             canonical_host_redirect(frontend, &host, tls, local.0.port(), request.uri())

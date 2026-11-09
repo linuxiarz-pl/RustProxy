@@ -92,11 +92,9 @@ pub fn plan(
     {
         return None;
     }
-    // Surrogate-Control: no-store always vetoes shared caching.
     if settings.varnish_compatible && surrogate_no_store(headers) {
         return None;
     }
-    // Fallback TTL overrides origin no-cache only for public responses.
     let override_public_no_cache = settings.varnish_compatible
         && control.contains_key("no-cache")
         && control.contains_key("public")
@@ -158,7 +156,6 @@ pub fn plan(
         None if requires_revalidation => 0,
         None => return None,
     };
-    // Expired entries are kept for revalidation only; implicit grace needs no explicit SWR/no-cache.
     if settings.varnish_compatible
         && !control.contains_key("stale-while-revalidate")
         && !control.contains_key("no-cache")

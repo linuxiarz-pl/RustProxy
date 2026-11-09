@@ -21,7 +21,6 @@ function syncConfigHistoryRestoreButton() {
     button.hidden = configHistorySelectedRevision === null;
     button.disabled = busy || !envelope || !Number.isSafeInteger(revision) || revision >= Number(envelope.revision);
 }
-// Leaf-level diff keyed by object IDs, so reordering is not a change.
 function configDiff(before, after, path = "$", output = [], depth = 0) {
     if (output.length >= 200 || Object.is(before, after)) return output;
     if (depth >= 24) {
@@ -58,7 +57,6 @@ function configDiff(before, after, path = "$", output = [], depth = 0) {
         }
         return output;
     }
-    // New/deleted trees are traversed to show the affected fields only.
     const tree = oldObj ? before : newObj ? after : null;
     if (tree && !Array.isArray(tree)) {
         for (const key of Object.keys(tree).sort()) {

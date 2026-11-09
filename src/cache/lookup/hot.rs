@@ -43,10 +43,6 @@ impl Cache {
                 ticket.freshness_headers(),
             );
             if state.servable() {
-                // Approximate LRU: an entry already among the most recently used
-                // eighth of the store is not re-linked on every hit. This keeps the
-                // global HOT lock short for popular objects without changing which
-                // cold entries are evicted first.
                 let promote = store
                     .entries
                     .get(&storage_key)

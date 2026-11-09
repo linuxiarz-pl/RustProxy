@@ -1,4 +1,3 @@
-/* Shared reset, typography, controls, forms, tables, cards and overlay primitives */
 
 * {
   box-sizing: border-box;
@@ -1226,8 +1225,6 @@ html[data-dashboard-density=compact] #panel-overview .dashboard-overview-grid>.c
   white-space: nowrap;
 }
 
-/* Small controls: a smaller icon must not change the button height when the
-   optional SVG icons are toggled or re-applied during a refresh (Safari jumped). */
 .network-interface-hide>.ui-icon,
 .network-interface-hidden .quiet>.ui-icon {
   width: 11px;
@@ -1595,8 +1592,6 @@ html[data-table-density=ultra] :is(table th, table td) {
 .path-permissions-actions {
   margin-top: 10px;
 }
-/* Safety net: whatever chart/card rule is added later, injected UI icons stay inline,
-   fixed-size and out of layout flow (they used to stretch inside chart cards on mobile Safari). */
 html[data-interface-icons="true"] :is(button, a, summary)>svg.ui-icon {
   display: inline-block;
   position: static;

@@ -1,4 +1,3 @@
-/* Documentation Reader layout. */
 * {
     box-sizing: border-box
 }
@@ -376,7 +375,6 @@ main {
         padding: 18px
     }
 }
-/* Corner style follows the panel preference. */
 html[data-corner-style=square] {
     --rp-docs-radius-surface: 0px;
     --rp-docs-radius-control: 0px;

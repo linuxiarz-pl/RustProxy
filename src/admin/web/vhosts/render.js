@@ -92,7 +92,7 @@ function refreshVhostBackendPopup(status = latestStatus) {
       scheme = url.protocol.replace(":", "").toUpperCase();
       const port = url.port || (scheme === "HTTPS" ? "443" : scheme === "HTTP" ? "80" : "");
       address = `${url.hostname}${port ? `:${port}` : ""}`;
-    } catch { /* Configuration may have changed while status was refreshing. */ }
+    } catch {  }
     const upstream = upstreamProtocolBadgeText(backend, member);
     const protocol = `${scheme} · ${upstream.mode}${upstream.observed ? ` → ${upstream.observed}` : ""}`;
     const statusCode = Number(member?.last_status);
@@ -256,8 +256,6 @@ function initPoolTableTools() {
   }));
   syncPoolColumns(); syncPoolSortDirection();
 }
-// Backends overview (dashboard card "backend_table"): a richer view of the same backend data. It shares the sort,
-// direction and column preferences with the compact "Tiny backends" table and follows table density and corner style.
 const BO_SORT_LABELS = { vhost: "vhVhost", backend: "backend", status: "status", active: "vhActive", requests: "vhRequests", errors: "vhErrors", latency: "vhLatency", traffic: "vhTraffic", generation: "vhClientGeneration", generationRequests: "vhGenerationRequests", generationAge: "vhGenerationAge", rotations: "vhClientRotations", lastFailure: "vhLastFailure", lastRecovery: "vhLastRecovery" };
 const BO_DETAIL_COLUMNS = ["generation", "generationRequests", "generationAge", "rotations", "lastFailure", "lastRecovery"];
 const BO_SAMPLES = 30;
@@ -282,7 +280,7 @@ const BO_SVG = "http://www.w3.org/2000/svg";
 function boSvg(width, kind) {
   const svg = document.createElementNS(BO_SVG, "svg");
   svg.setAttribute("viewBox", `0 0 ${width} 20`); svg.setAttribute("class", `bo-spark bo-spark-${kind}`); svg.setAttribute("aria-hidden", "true");
-  boBaseline(svg, width, kind === "latency" ? 10 : 19); // idle or not-yet-sampled rows still show where the chart is
+  boBaseline(svg, width, kind === "latency" ? 10 : 19);
   return svg;
 }
 function boBaseline(svg, width, y) {
@@ -426,7 +424,6 @@ function applyBackendOverviewView() {
   const scroller = body.closest(".table-scroll"), scrollTop = scroller?.scrollTop ?? 0, scrollLeft = scroller?.scrollLeft ?? 0;
   body.replaceChildren(...rows);
   if (scroller) { scroller.scrollTop = scrollTop; scroller.scrollLeft = scrollLeft; }
-  // restore keyboard focus without scrolling: the table is rebuilt on every refresh and a plain focus() jumped back to the focused row
   if (hadFocus) [...body.querySelectorAll(".bo-expand")].find(button => button.dataset.boKey === focusKey)?.focus({ preventScroll: true });
   const empty = $("bo-empty");
   if (empty) { empty.textContent = boItems.length ? t("backendSearchEmpty") : t("vhHealthEmpty"); empty.hidden = list.length > 0 || !boHasProxy; }
@@ -600,8 +597,6 @@ function render() {
       policy.append(el("small", `WebSocket · ${transports.join("+")}`, "pill"));
       if (v.websocket_legacy_support) policy.append(el("small", t("vhWebsocketLegacyBadge"), "pill"));
     }
-    // Keep the upstream protocol indicators with the other Vhost policy pills.
-    // Retain their own badge class so observed H1/H2 keeps its green styling.
     if (hasProxySource) {
       for (const backend of v.backends || []) {
         const badge = el("button", undefined, "vhost-backend-protocol-badge");
@@ -632,7 +627,6 @@ function backendTrafficRate(poolId, member, snapshot, now, seen) {
   let inRate = sampled && bytesIn >= previous.bytesIn ? (bytesIn - previous.bytesIn) / seconds : 0;
   let outRate = sampled && bytesOut >= previous.bytesOut ? (bytesOut - previous.bytesOut) / seconds : 0;
   const rate = reported > 0 ? reported : observed;
-  // keep the in/out split consistent with the total shown elsewhere (the server-reported rate wins when present)
   if (rate > 0 && inRate + outRate === 0) { inRate = rate * (total > 0 ? bytesIn / total : 0.5); outRate = rate - inRate; }
   else if (reported > 0 && inRate + outRate > 0) { const scale = reported / (inRate + outRate); inRate *= scale; outRate *= scale; }
   backendTrafficHistory.set(key, { ...rustProxyRateSampling.stamp(now), total, bytesIn, bytesOut, snapshot, rate, inRate, outRate });
