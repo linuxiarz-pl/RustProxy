@@ -79,7 +79,7 @@ window.rustProxyInlineLayout = (() => {
                 const explicit = draft.heights?.[node.dataset.dashboardWidget] !== undefined;
                 const heightValue = node.querySelector(".overview-inline-height-value");
                 if (heightValue) {
-                    heightValue.textContent = `↕${rows.span}`;
+                    heightValue.textContent = `${t("overviewLayoutHeightShort")} ${rows.span}`;
                     heightValue.classList.toggle("is-auto", !explicit);
                     heightValue.title = explicit ? t("overviewLayoutHeightFixed") : t("overviewLayoutHeightAuto");
                 }
