@@ -147,6 +147,11 @@
                                 <button class="quiet" id="overview-inline-compact" type="button"
                                     data-i18n="overviewLayoutInlineCompact"
                                     title="Move blocks into empty grid space once">Fill gaps</button>
+                                <label class="overview-inline-autofit" id="overview-inline-autofit-label"
+                                    title="Re-flow this layout for the current screen width">
+                                    <input id="overview-inline-autofit" type="checkbox" checked>
+                                    <span data-i18n="overviewLayoutAutoFit">Fit to screen</span>
+                                </label>
                                 <button class="quiet" id="overview-inline-cancel" type="button"
                                     data-i18n="overviewLayoutInlineCancel">Cancel changes</button>
                             </div>
@@ -164,7 +169,7 @@
                                 id="overview-inline-hidden-count"></span></summary>
                         <div class="overview-inline-hidden-list" id="overview-inline-hidden-list"></div>
                     </details>
-                    <div class="stats-grid dashboard-overview-grid" id="dashboard-overview-grid">
+                    <div class="stats-grid dashboard-overview-grid is-layout-pending" id="dashboard-overview-grid">
                         <!-- RP_METRICS_MAIN --><!-- RP_CHARTS_MAIN --><!-- RP_METRICS_WEB --><!-- RP_CHARTS_WEB -->
                         <article class="card" data-dashboard-widget="cache_diagnostics">
                             <div class="mini-heading">

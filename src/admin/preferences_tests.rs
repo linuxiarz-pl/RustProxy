@@ -372,3 +372,13 @@ fn dashboard_height_preferences_are_optional_bounded_and_reconciled() {
     assert_eq!(heights.get("requests"), Some(&2));
     assert!(validate_admin_preferences(&prefs).is_ok());
 }
+
+#[test]
+fn dashboard_auto_fit_defaults_on_for_new_and_legacy_documents() {
+    assert!(AdminPreferences::default().dashboard_auto_fit);
+    let legacy: AdminPreferences = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
+    assert!(legacy.dashboard_auto_fit);
+    let off: AdminPreferences = serde_json::from_str(r#"{"dashboard_auto_fit":false}"#).unwrap();
+    assert!(!off.dashboard_auto_fit);
+    assert!(validate_admin_preferences(&off).is_ok());
+}

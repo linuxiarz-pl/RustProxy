@@ -4110,6 +4110,11 @@
             },
             "description": "Optional per-card heights in Overview row units (1-32; a compact stat card spans 2 rows). Cards without an entry size to their content; a height smaller than the content needs is raised automatically. Keys must be registered Overview widget IDs."
           },
+          "dashboard_auto_fit": {
+            "type": "boolean",
+            "default": true,
+            "description": "Re-flow the custom Overview layout for the current screen width: cards keep a readable minimum width, holes at the end of a row are filled by widening the neighbouring cards and small steps at the bottom are closed. The saved widths and order are not changed."
+          },
           "dashboard_hidden_widgets": {
             "type": "array",
             "maxItems": 78,

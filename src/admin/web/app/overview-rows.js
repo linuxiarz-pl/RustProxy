@@ -5,14 +5,24 @@
 // (dashboard_widget_heights) can only make it taller, and charts stretch into
 // the extra space. Below the narrow breakpoint the grid falls back to content
 // height (CSS sets --overview-row-units: off).
+// With auto-fit on (the default) the layout is packed for the current screen:
+// every card keeps its saved width (but at least a readable minimum for its type),
+// cards are placed in saved order into the first free spot from the top, stat
+// tiles of one row get one height, remaining holes are filled by widening a
+// neighbouring card sideways, and small steps at the bottom are closed. The
+// saved widths, heights and order are never changed.
 window.rustProxyOverviewRows = (() => {
     const grid = document.getElementById("dashboard-overview-grid");
     // A compact stat card spans ROW_DIVISIONS rows; finer rows keep taller cards
     // close to their natural height instead of rounding up by a whole stat card.
     const MAX_ROWS = 32, ROW_DIVISIONS = 2, FALLBACK_STAT = 84, MIN_INTERVAL_MS = 1500, SHRINK_CONFIRMATIONS = 3;
-    const noop = { schedule() { }, flush() { }, setHeights() { }, rowsFor() { return null; } };
+    // Auto-fit (dashboard_auto_fit): the smallest readable width of a card by its
+    // registry display type, in CSS pixels. Cards narrower than this on the current
+    // screen get more columns; the saved widths are not changed.
+    const MIN_CARD_WIDTH = { value: 150, value_chart: 210, chart: 300, panel: 340, table: 640 };
+    const noop = { schedule() { }, flush() { }, setHeights() { }, setAutoFit() { }, reveal() { }, dataReady() { }, rowsFor() { return null; }, fitFor() { return null; } };
     if (!grid) return noop;
-    let heights = null, frame = 0, lastRun = 0, lastWidth = 0;
+    let heights = null, frame = 0, lastRun = 0, lastWidth = 0, autoFit = true;
     const state = new Map();
     const shrinkVotes = new Map();
     const cards = () => [...grid.children].filter(node => node.dataset.dashboardWidget);
@@ -25,7 +35,40 @@ window.rustProxyOverviewRows = (() => {
         grid.classList.remove("has-row-units");
         grid.style.removeProperty("--overview-row-unit");
         for (const node of cards()) { node.style.removeProperty("--overview-rows"); delete node.dataset.dashboardRows; }
+        clearFit();
         state.clear(); shrinkVotes.clear();
+    }
+    function clearFit() {
+        grid.classList.remove("has-auto-placement");
+        for (const node of cards()) {
+            for (const name of ["--overview-col", "--overview-cols", "--overview-row"]) node.style.removeProperty(name);
+        }
+        for (const node of cards()) {
+            if (node.dataset.dashboardFit === undefined) continue;
+            node.style.removeProperty("--overview-widget-placement");
+            delete node.dataset.dashboardFit;
+        }
+    }
+    function setSpan(node, span, columns) {
+        node.style.setProperty("--overview-widget-placement", span >= columns ? "1/-1" : `auto/span ${span}`);
+        node.dataset.dashboardFit = String(Math.min(span, columns));
+    }
+    const spanOf = card => card.last - card.first + 1;
+    function widgetType(node) {
+        return typeof dashboardWidgetType === "function" ? dashboardWidgetType(node.dataset.dashboardWidget) : "value";
+    }
+    // Widen cards that would be narrower than their readable minimum on this screen.
+    function widenToMinimum(items, geometry) {
+        const columns = geometry.starts.length;
+        const column = geometry.starts.length > 1 ? geometry.starts[1] - geometry.starts[0] : 0;
+        if (!column) return;
+        const columnGap = column - geometry.tracks[0];
+        for (const node of items) {
+            const card = place(node, geometry);
+            const minimum = MIN_CARD_WIDTH[widgetType(node)] ?? MIN_CARD_WIDTH.value;
+            const needed = Math.min(columns, Math.ceil((minimum + columnGap) / column - 0.02));
+            if (needed > spanOf(card)) setSpan(node, needed, columns);
+        }
     }
     function apply() {
         frame = 0;
@@ -35,6 +78,7 @@ window.rustProxyOverviewRows = (() => {
         lastWidth = grid.clientWidth;
         const items = cards().filter(node => !node.hidden && node.getClientRects().length);
         if (!items.length) return;
+        clearFit();
         // Measure as the saved (locked) dashboard: editing styles move a few
         // controls inside cards, which must not change the layout being edited.
         const editing = grid.classList.contains("is-unlocked");
@@ -43,6 +87,10 @@ window.rustProxyOverviewRows = (() => {
         // Bounding boxes include CSS zoom (Settings → Interface scale); grid tracks,
         // gaps and the row unit are in CSS pixels, so divide measurements by it.
         const zoom = zoomOf();
+        if (autoFit) {
+            const preliminary = gridGeometry(1, zoom);
+            if (preliminary) widenToMinimum(items, preliminary);
+        }
         const natural = items.map(node => node.getBoundingClientRect().height / zoom);
         grid.classList.remove("is-measuring-rows");
         if (editing) grid.classList.add("is-unlocked");
@@ -76,8 +124,131 @@ window.rustProxyOverviewRows = (() => {
         grid.classList.add("has-row-units");
         const geometry = gridGeometry(unit + gap, zoom);
         if (!geometry) return;
+        if (autoFit) { packCards(items, geometry, isStat); return; }
         equalizeStatRows(items.filter(isStat), geometry);
         alignBottom(items, geometry);
+    }
+    // Auto-fit packing on a model of the grid (columns × rows), then explicit
+    // placement through CSS variables. Pure arithmetic: no layout passes per card.
+    function packCards(items, geometry, isStat) {
+        const columns = geometry.starts.length;
+        const cardsModel = items.map(node => {
+            const flow = place(node, geometry);
+            return { node, stat: isStat(node), w: Math.min(columns, spanOf(flow)), design: spanOf(flow), h: rowsOf(node), r: 0, c: 0 };
+        });
+        let occupancy = [];
+        const free = (r, c, w, h) => {
+            for (let y = r; y < r + h; y++) {
+                const row = occupancy[y];
+                if (!row) continue;
+                for (let x = c; x < c + w; x++) if (row[x]) return false;
+            }
+            return true;
+        };
+        const mark = (r, c, w, h, value = 1) => {
+            for (let y = r; y < r + h; y++) {
+                const row = occupancy[y] || (occupancy[y] = new Uint8Array(columns));
+                for (let x = c; x < c + w; x++) row[x] = value;
+            }
+        };
+        const pack = () => {
+            occupancy = [];
+            for (const card of cardsModel) {
+                let placed = false;
+                for (let r = 0; !placed; r++) {
+                    for (let c = 0; c + card.w <= columns; c++) {
+                        if (free(r, c, card.w, card.h)) { card.r = r; card.c = c; mark(r, c, card.w, card.h); placed = true; break; }
+                    }
+                }
+            }
+        };
+        // Stat tiles starting on the same row share the tallest height; re-pack until
+        // stable (raising a row can move later cards).
+        const settle = () => {
+            for (let pass = 0; pass < 6; pass++) {
+                pack();
+                const tallest = new Map();
+                for (const card of cardsModel) if (card.stat) tallest.set(card.r, Math.max(tallest.get(card.r) || 0, card.h));
+                let changed = false;
+                for (const card of cardsModel) {
+                    const target = card.stat ? tallest.get(card.r) : card.h;
+                    if (target !== card.h) { card.h = target; changed = true; }
+                }
+                if (!changed) break;
+            }
+            return Math.max(...cardsModel.map(card => card.r + card.h));
+        };
+        let total = settle();
+        // A card whose side neighbour ends slightly lower (up to one stat tile) is
+        // extended to that edge, so the cards below start on one line instead of a
+        // staggered notch. Each extension is kept only while the whole dashboard
+        // grows by at most two stat tiles in total, so it can never cascade.
+        const snap = ROW_DIVISIONS, budget = total + ROW_DIVISIONS * 2;
+        for (let attempt = 0; attempt < cardsModel.length; attempt++) {
+            const candidates = [];
+            for (const card of cardsModel) {
+                const end = card.r + card.h;
+                let best = end;
+                for (const other of cardsModel) {
+                    const touching = other.c === card.c + card.w || other.c + other.w === card.c;
+                    const otherEnd = other.r + other.h;
+                    if (touching && other.r < end && otherEnd > end && otherEnd - end <= snap) best = Math.max(best, otherEnd);
+                }
+                if (best !== end && !card.snapTried) candidates.push([card, best - card.r]);
+            }
+            if (!candidates.length) break;
+            const [card, height] = candidates[0];
+            card.snapTried = true;
+            const saved = cardsModel.map(item => item.h), previous = card.h;
+            card.h = height;
+            const next = settle();
+            if (next > budget) { cardsModel.forEach((item, index) => { item.h = saved[index]; }); card.h = previous; total = settle(); }
+            else total = next;
+        }
+        // Holes beside a card (over its whole height) are taken by widening it,
+        // first to the right, then to the left.
+        const order = [...cardsModel].sort((a, b) => a.r - b.r || a.c - b.c);
+        const columnFree = (x, r, h) => {
+            for (let y = r; y < r + h; y++) if (occupancy[y]?.[x]) return false;
+            return true;
+        };
+        for (const card of order) {
+            while (card.c + card.w < columns && columnFree(card.c + card.w, card.r, card.h)) { mark(card.r, card.c + card.w, 1, card.h); card.w++; }
+            while (card.c > 0 && columnFree(card.c - 1, card.r, card.h)) { card.c--; card.w++; mark(card.r, card.c, 1, card.h); }
+        }
+        // Free cells directly above a card (left by a taller neighbour that started
+        // earlier) are taken by growing it upwards, within the same limit.
+        const rowFree = (y, c, w) => {
+            if (y < 0) return false;
+            for (let x = c; x < c + w; x++) if (occupancy[y]?.[x]) return false;
+            return true;
+        };
+        for (const card of order) {
+            let up = 0;
+            while (up < Math.max(ROW_DIVISIONS * 2, card.h) && rowFree(card.r - up - 1, card.c, card.w)) up++;
+            if (up) { mark(card.r - up, card.c, card.w, up); card.r -= up; card.h += up; }
+        }
+        // Steps below a card (up to two stat tiles or its own height) are closed by
+        // stretching it down to the next card or the end of the grid; charts and
+        // stacks inside grow into the extra height.
+        const bottom = Math.max(...cardsModel.map(card => card.r + card.h));
+        for (const card of order) {
+            const end = card.r + card.h;
+            let next = bottom;
+            for (const other of cardsModel) {
+                if (other !== card && other.c < card.c + card.w && other.c + other.w > card.c && other.r >= end) next = Math.min(next, other.r);
+            }
+            const extra = next - end;
+            if (extra > 0 && extra <= Math.max(ROW_DIVISIONS * 2, card.h)) { mark(end, card.c, card.w, extra); card.h += extra; }
+        }
+        for (const card of cardsModel) {
+            card.node.style.setProperty("--overview-col", String(card.c + 1));
+            card.node.style.setProperty("--overview-cols", String(card.w));
+            card.node.style.setProperty("--overview-row", String(card.r + 1));
+            setRows(card.node, card.h);
+            if (card.w !== card.design) card.node.dataset.dashboardFit = String(card.w);
+        }
+        grid.classList.add("has-auto-placement");
     }
     function setRows(node, rows) {
         if (node.dataset.dashboardRows === String(rows)) return;
@@ -99,7 +270,7 @@ window.rustProxyOverviewRows = (() => {
         const starts = [];
         tracks.reduce((x, width) => { starts.push(x); return x + width + columnGap; }, 0);
         return {
-            starts, step, zoom,
+            starts, step, zoom, tracks,
             left: (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.paddingLeft) || 0),
             top: (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.paddingTop) || 0),
         };
@@ -167,6 +338,26 @@ window.rustProxyOverviewRows = (() => {
         heights = value && typeof value === "object" ? { ...value } : null;
         schedule(true);
     }
+    // The grid is shown (see is-layout-pending) once the saved layout has been
+    // applied (reveal) and the first live data has been rendered (dataReady), and
+    // the layout is computed from scratch at that moment, so nothing moves after.
+    let layoutReady = false, contentReady = false;
+    function show() {
+        if (!layoutReady || !contentReady || !grid.classList.contains("is-layout-pending")) return;
+        flush();
+        grid.classList.remove("is-layout-pending");
+    }
+    function reveal() { layoutReady = true; show(); }
+    function dataReady() { contentReady = true; show(); }
+    // Never leave the dashboard hidden if preferences cannot be loaded.
+    setTimeout(() => grid.classList.contains("is-layout-pending") && grid.classList.remove("is-layout-pending"), 4000);
+    function setAutoFit(value) {
+        const next = value !== false;
+        if (next === autoFit) return;
+        autoFit = next;
+        grid.dataset.overviewAutoFit = String(autoFit);
+        schedule(true);
+    }
     if (typeof ResizeObserver === "function") {
         new ResizeObserver(() => {
             if (grid.clientWidth && grid.clientWidth !== lastWidth) { shrinkVotes.clear(); schedule(true); }
@@ -177,6 +368,13 @@ window.rustProxyOverviewRows = (() => {
         schedule,
         flush,
         setHeights,
+        setAutoFit,
+        reveal,
+        dataReady,
+        fitFor(id) {
+            const node = cards().find(item => item.dataset.dashboardWidget === id);
+            return node?.dataset.dashboardFit ? Number(node.dataset.dashboardFit) : null;
+        },
         rowsFor(id) {
             return grid.classList.contains("has-row-units") ? state.get(id) || null : null;
         },

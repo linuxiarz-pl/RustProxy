@@ -10,6 +10,7 @@ window.rustProxyInlineLayout = (() => {
     const hiddenCount = $("overview-inline-hidden-count");
     const modalButton = $("overview-layout-open");
     const compactButton = $("overview-inline-compact");
+    const autoFitToggle = $("overview-inline-autofit");
     let draft = null;
     let original = null;
     let opening = false;
@@ -29,7 +30,8 @@ window.rustProxyInlineLayout = (() => {
     const dirty = () => draft && original && (draft.order.some((id, i) => id !== original.order[i])
         || [...draft.hidden].some(id => !original.hidden.has(id)) || [...original.hidden].some(id => !draft.hidden.has(id))
         || JSON.stringify(draft.sizes) !== JSON.stringify(original.sizes)
-        || JSON.stringify(normalizeDashboardWidgetHeights(draft.heights)) !== JSON.stringify(normalizeDashboardWidgetHeights(original.heights)));
+        || JSON.stringify(normalizeDashboardWidgetHeights(draft.heights)) !== JSON.stringify(normalizeDashboardWidgetHeights(original.heights))
+        || draft.autoFit !== original.autoFit);
 
     function renderHidden() {
         if (!hiddenList || !draft) return;
@@ -67,7 +69,13 @@ window.rustProxyInlineLayout = (() => {
             const span = dashboardWidgetWidth(node.dataset.dashboardWidget, draft.sizes);
             const at = widths.indexOf(span);
             const value = node.querySelector(".overview-inline-width-value");
-            if (value) value.textContent = `${span}/12`;
+            if (value) {
+                value.textContent = `${span}/12`;
+                // Auto-fit may show the card wider on this screen than its saved width.
+                const fitted = window.rustProxyOverviewRows?.fitFor?.(node.dataset.dashboardWidget);
+                value.classList.toggle("is-fitted", !!fitted && draft.autoFit !== false);
+                value.title = fitted && draft.autoFit !== false ? t("overviewLayoutAutoFitWidened").replace("{span}", String(fitted)) : t("overviewLayoutWidth");
+            }
             const narrow = node.querySelector(".overview-inline-narrow");
             const widen = node.querySelector(".overview-inline-widen");
             if (narrow) narrow.disabled = at <= 0;
@@ -180,6 +188,8 @@ window.rustProxyInlineLayout = (() => {
         hint.hidden = false;
         hint.textContent = t("overviewLayoutInlineHint");
         if (compactButton) compactButton.title = t("overviewLayoutInlineCompactHint");
+        const autoFitLabel = $("overview-inline-autofit-label");
+        if (autoFitLabel) autoFitLabel.title = t("overviewLayoutAutoFitHint");
         if (hiddenShelf) { hiddenShelf.hidden = false; hiddenShelf.open = false; }
         if (modalButton) modalButton.disabled = true;
         for (const node of nodes()) toolbar(node);
@@ -198,7 +208,10 @@ window.rustProxyInlineLayout = (() => {
         if (hiddenShelf) { hiddenShelf.open = false; hiddenShelf.hidden = true; }
         if (hiddenList) hiddenList.replaceChildren();
         if (modalButton) modalButton.disabled = false;
-        if (!preserveSaved && original) applyDashboardLayout(original.order, [...original.hidden], original.sizes, original.heights);
+        if (!preserveSaved && original) {
+            window.rustProxyOverviewRows?.setAutoFit?.(original.autoFit);
+            applyDashboardLayout(original.order, [...original.hidden], original.sizes, original.heights);
+        }
         draft = original = null;
         // Recompute from scratch so the saved view is exactly what was arranged.
         window.rustProxyOverviewRows?.flush?.();
@@ -214,8 +227,10 @@ window.rustProxyInlineLayout = (() => {
             const hidden = new Set(normalizeHiddenDashboardWidgets(saved.dashboard_hidden_widgets, saved.dashboard_widgets));
             const sizes = normalizeDashboardWidgetSizes(saved.dashboard_widget_sizes);
             const heights = normalizeDashboardWidgetHeights(saved.dashboard_widget_heights);
-            original = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null };
-            draft = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null };
+            const autoFit = saved.dashboard_auto_fit !== false;
+            original = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null, autoFit };
+            draft = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null, autoFit };
+            if (autoFitToggle) autoFitToggle.checked = autoFit;
             showEditing();
         } catch (error) { if (error?.status !== 401) toast(error.message, true); }
         finally { opening = false; unlock.disabled = false; }
@@ -230,6 +245,7 @@ window.rustProxyInlineLayout = (() => {
                 dashboard_widgets: [...draft.order], dashboard_hidden_widgets: [...draft.hidden],
                 dashboard_widget_sizes: draft.sizes === null ? null : { ...draft.sizes },
                 dashboard_widget_heights: normalizeDashboardWidgetHeights(draft.heights),
+                dashboard_auto_fit: draft.autoFit !== false,
             });
             finish(true);
             toast(t("overviewLayoutEditorSaved"));
@@ -417,6 +433,12 @@ window.rustProxyInlineLayout = (() => {
         });
     }
     compactButton?.addEventListener("click", compact);
+    autoFitToggle?.addEventListener("change", () => {
+        if (!draft) return;
+        draft.autoFit = autoFitToggle.checked;
+        window.rustProxyOverviewRows?.setAutoFit?.(draft.autoFit);
+        paint();
+    });
     unlock?.addEventListener("click", () => { if (draft) void save(); else void begin(); });
     saveButton?.addEventListener("click", () => { void save(); });
     cancelButton?.addEventListener("click", cancel);
@@ -426,6 +448,7 @@ window.rustProxyInlineLayout = (() => {
             order: [...draft.order], hidden: [...draft.hidden],
             sizes: draft.sizes === null ? null : { ...draft.sizes },
             heights: draft.heights ? { ...draft.heights } : null,
+            autoFit: draft.autoFit !== false,
         } : null,
         cancel,
     };
