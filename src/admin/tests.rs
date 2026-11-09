@@ -1978,6 +1978,7 @@ mod tests {
             dashboard_widgets: AdminPreferences::default().dashboard_widgets,
             dashboard_hidden_widgets: default_hidden_dashboard_widgets(),
             dashboard_widget_sizes: None,
+            dashboard_widget_heights: None,
             dashboard_density: "compact".to_owned(),
             overview_samples: 600,
         };

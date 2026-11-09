@@ -726,6 +726,17 @@
     "display_type": "panel"
   },
   {
+    "id": "memory_breakdown",
+    "label_key": "memoryBreakdownTitle",
+    "description_key": "memoryBreakdownDescription",
+    "element_selector": "[data-dashboard-widget=\"memory_breakdown\"]",
+    "data_source": "system_status",
+    "no_data": "neutral_dash",
+    "category": "panels",
+    "default_hidden": true,
+    "display_type": "panel"
+  },
+  {
     "id": "network_diagnostics",
     "label_key": "networkDiagnostics",
     "description_key": "overviewPanelNetworkDescription",

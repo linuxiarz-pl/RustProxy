@@ -237,7 +237,7 @@ window.rustProxyDashboardLayout = (() => {
         try {
             await window.rustProxyPreferences.update({
                 dashboard_widgets: [...defaults.order], dashboard_hidden_widgets: [...defaults.hidden],
-                dashboard_widget_sizes: null,
+                dashboard_widget_sizes: null, dashboard_widget_heights: null,
             });
             resetConfirm.close();
             dialog.close();

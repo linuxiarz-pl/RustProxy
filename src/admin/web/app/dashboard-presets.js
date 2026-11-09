@@ -18,6 +18,7 @@ window.rustProxyDashboardLayout = (() => {
             dashboard_widgets: [...normalizeDashboardWidgets(current.dashboard_widgets)],
             dashboard_hidden_widgets: [...normalizeHiddenDashboardWidgets(current.dashboard_hidden_widgets)],
             dashboard_widget_sizes: normalizeDashboardWidgetSizes(current.dashboard_widget_sizes),
+            dashboard_widget_heights: normalizeDashboardWidgetHeights(current.dashboard_widget_heights),
             dashboard_density: normalizeAdminDensity(current.dashboard_density, "compact"),
             overview_samples: window.rustProxyOverviewSamples.getLimit(),
         };
@@ -97,6 +98,7 @@ window.rustProxyDashboardLayout = (() => {
             dashboard_widgets: [...layout.dashboard_widgets],
             dashboard_hidden_widgets: [...layout.dashboard_hidden_widgets],
             dashboard_widget_sizes: layout.dashboard_widget_sizes === null ? null : { ...layout.dashboard_widget_sizes },
+            dashboard_widget_heights: normalizeDashboardWidgetHeights(layout.dashboard_widget_heights),
             dashboard_density: layout.dashboard_density,
         });
         window.rustProxyOverviewSamples.setLimit(layout.overview_samples, true);
@@ -130,6 +132,7 @@ window.rustProxyDashboardLayout = (() => {
             dashboard_widgets: [...ADMIN_DASHBOARD_WIDGETS],
             dashboard_hidden_widgets: [...ADMIN_DEFAULT_HIDDEN_WIDGETS],
             dashboard_widget_sizes: null,
+            dashboard_widget_heights: null,
             dashboard_density: ADMIN_DASHBOARD_DEFAULTS.dashboard_density,
             overview_samples: ADMIN_DASHBOARD_DEFAULTS.overview_samples,
         });

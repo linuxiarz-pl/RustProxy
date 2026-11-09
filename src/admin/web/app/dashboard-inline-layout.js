@@ -28,7 +28,8 @@ window.rustProxyInlineLayout = (() => {
     const label = id => dashboardWidgetLabel(id);
     const dirty = () => draft && original && (draft.order.some((id, i) => id !== original.order[i])
         || [...draft.hidden].some(id => !original.hidden.has(id)) || [...original.hidden].some(id => !draft.hidden.has(id))
-        || JSON.stringify(draft.sizes) !== JSON.stringify(original.sizes));
+        || JSON.stringify(draft.sizes) !== JSON.stringify(original.sizes)
+        || JSON.stringify(normalizeDashboardWidgetHeights(draft.heights)) !== JSON.stringify(normalizeDashboardWidgetHeights(original.heights)));
 
     function renderHidden() {
         if (!hiddenList || !draft) return;
@@ -52,7 +53,8 @@ window.rustProxyInlineLayout = (() => {
         if (hiddenShelf) { hiddenShelf.open = true; hiddenShelf.querySelector("summary")?.focus(); }
     }
     function paint() {
-        applyDashboardLayout(draft.order, [...draft.hidden], draft.sizes);
+        applyDashboardLayout(draft.order, [...draft.hidden], draft.sizes, draft.heights);
+        window.rustProxyOverviewRows?.flush?.();
         renderHidden();
         const visible = visibleIds();
         for (const node of nodes()) {
@@ -70,6 +72,21 @@ window.rustProxyInlineLayout = (() => {
             const widen = node.querySelector(".overview-inline-widen");
             if (narrow) narrow.disabled = at <= 0;
             if (widen) widen.disabled = at === widths.length - 1;
+            const rows = window.rustProxyOverviewRows?.rowsFor?.(node.dataset.dashboardWidget);
+            const heightControls = node.querySelector(".overview-inline-height");
+            if (heightControls) heightControls.hidden = !rows;
+            if (rows) {
+                const explicit = draft.heights?.[node.dataset.dashboardWidget] !== undefined;
+                const heightValue = node.querySelector(".overview-inline-height-value");
+                if (heightValue) {
+                    heightValue.textContent = `↕${rows.span}${explicit ? "" : " A"}`;
+                    heightValue.title = explicit ? t("overviewLayoutHeightFixed") : t("overviewLayoutHeightAuto");
+                }
+                const lower = node.querySelector(".overview-inline-lower");
+                const taller = node.querySelector(".overview-inline-taller");
+                if (lower) lower.disabled = !explicit;
+                if (taller) taller.disabled = rows.span >= DASHBOARD_MAX_ROWS;
+            }
         }
     }
     function clearDrag() { if (pointerDrag) settle(false); }
@@ -94,6 +111,19 @@ window.rustProxyInlineLayout = (() => {
         else draft.sizes[id] = next;
         paint();
         nodeFor(id)?.querySelector(delta < 0 ? ".overview-inline-narrow" : ".overview-inline-widen")?.focus();
+    }
+    function resizeHeight(id, delta) {
+        if (!draft) return;
+        const rows = window.rustProxyOverviewRows?.rowsFor?.(id);
+        if (!rows) return;
+        enterFreeLayout();
+        draft.heights = { ...(draft.heights || {}) };
+        const next = rows.span + delta;
+        // At or below the content height the card returns to automatic sizing.
+        if (next <= rows.min) delete draft.heights[id];
+        else draft.heights[id] = Math.min(DASHBOARD_MAX_ROWS, next);
+        paint();
+        nodeFor(id)?.querySelector(delta < 0 ? ".overview-inline-lower" : ".overview-inline-taller")?.focus();
     }
     function nudge(id, delta) {
         const visible = visibleIds();
@@ -124,7 +154,14 @@ window.rustProxyInlineLayout = (() => {
             control("−", `${t("overviewLayoutNarrow")}: ${title}`, "overview-inline-narrow", () => resize(id, -1)),
             widthValue,
             control("+", `${t("overviewLayoutWiden")}: ${title}`, "overview-inline-widen", () => resize(id, 1)));
-        bar.append(grip, dashboardWidgetTypeBadge(id), sizeControls,
+        const heightControls = el("span", undefined, "overview-inline-width overview-inline-height");
+        const heightValue = el("span", "", "overview-inline-width-value overview-inline-height-value");
+        heightValue.setAttribute("aria-label", t("overviewLayoutHeight"));
+        heightControls.append(
+            control("−", `${t("overviewLayoutLower")}: ${title}`, "overview-inline-lower", () => resizeHeight(id, -1)),
+            heightValue,
+            control("+", `${t("overviewLayoutTaller")}: ${title}`, "overview-inline-taller", () => resizeHeight(id, 1)));
+        bar.append(grip, dashboardWidgetTypeBadge(id), sizeControls, heightControls,
             control("←", `${t("moveUp")}: ${title}`, "overview-inline-up", () => nudge(id, -1)),
             control("→", `${t("moveDown")}: ${title}`, "overview-inline-down", () => nudge(id, 1)),
             control("×", `${t("overviewLayoutInlineHide")}: ${title}`, "overview-inline-hide", () => hide(id)));
@@ -158,7 +195,7 @@ window.rustProxyInlineLayout = (() => {
         if (hiddenShelf) { hiddenShelf.open = false; hiddenShelf.hidden = true; }
         if (hiddenList) hiddenList.replaceChildren();
         if (modalButton) modalButton.disabled = false;
-        if (!preserveSaved && original) applyDashboardLayout(original.order, [...original.hidden], original.sizes);
+        if (!preserveSaved && original) applyDashboardLayout(original.order, [...original.hidden], original.sizes, original.heights);
         draft = original = null;
     }
     async function begin() {
@@ -171,8 +208,9 @@ window.rustProxyInlineLayout = (() => {
             const order = normalizeDashboardWidgets(saved.dashboard_widgets);
             const hidden = new Set(normalizeHiddenDashboardWidgets(saved.dashboard_hidden_widgets, saved.dashboard_widgets));
             const sizes = normalizeDashboardWidgetSizes(saved.dashboard_widget_sizes);
-            original = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes } };
-            draft = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes } };
+            const heights = normalizeDashboardWidgetHeights(saved.dashboard_widget_heights);
+            original = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null };
+            draft = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null };
             showEditing();
         } catch (error) { if (error?.status !== 401) toast(error.message, true); }
         finally { opening = false; unlock.disabled = false; }
@@ -186,6 +224,7 @@ window.rustProxyInlineLayout = (() => {
             await window.rustProxyPreferences.update({
                 dashboard_widgets: [...draft.order], dashboard_hidden_widgets: [...draft.hidden],
                 dashboard_widget_sizes: draft.sizes === null ? null : { ...draft.sizes },
+                dashboard_widget_heights: normalizeDashboardWidgetHeights(draft.heights),
             });
             finish(true);
             toast(t("overviewLayoutEditorSaved"));
@@ -269,6 +308,7 @@ window.rustProxyInlineLayout = (() => {
         const rect = drag.node.getBoundingClientRect();
         const placeholder = el("div", undefined, "overview-drop-placeholder");
         placeholder.dataset.dashboardSpan = drag.node.dataset.dashboardSpan || "2";
+        if (drag.node.dataset.dashboardRows) placeholder.style.setProperty("--overview-rows", drag.node.dataset.dashboardRows);
         placeholder.style.minHeight = `${Math.round(rect.height)}px`;
         placeholder.setAttribute("aria-hidden", "true");
         drag.origin = drag.node.nextSibling;
@@ -380,6 +420,7 @@ window.rustProxyInlineLayout = (() => {
         currentDraft: () => draft ? {
             order: [...draft.order], hidden: [...draft.hidden],
             sizes: draft.sizes === null ? null : { ...draft.sizes },
+            heights: draft.heights ? { ...draft.heights } : null,
         } : null,
         cancel,
     };

@@ -43,6 +43,11 @@ fn reconcile_dashboard_widgets(prefs: &mut AdminPreferences) {
                 .any(|widget| widget.id == *id && valid_dashboard_span(&widget.display_type, *span))
         });
     }
+    if let Some(heights) = prefs.dashboard_widget_heights.as_mut() {
+        heights.retain(|id, rows| {
+            valid_dashboard_rows(*rows) && DASHBOARD_WIDGETS.iter().any(|widget| widget.id == *id)
+        });
+    }
     for widget in DASHBOARD_WIDGETS.iter() {
         if !seen.contains(&widget.id) {
             prefs.dashboard_widgets.push(widget.id.clone());
@@ -136,6 +141,9 @@ struct AdminPreferences {
     dashboard_hidden_widgets: Vec<String>,
     #[serde(default)]
     dashboard_widget_sizes: Option<std::collections::BTreeMap<String, u8>>,
+    /// Optional per-card heights in Overview row units (1..=32, a compact stat card is 2); missing cards size to content.
+    #[serde(default)]
+    dashboard_widget_heights: Option<std::collections::BTreeMap<String, u8>>,
     #[serde(default = "default_file_log_columns")]
     file_log_columns: Vec<String>,
     #[serde(default = "default_file_log_sort")]
@@ -193,6 +201,7 @@ impl Default for AdminPreferences {
             dashboard_widgets: default_admin_dashboard_widgets(),
             dashboard_hidden_widgets: default_hidden_dashboard_widgets(),
             dashboard_widget_sizes: None,
+            dashboard_widget_heights: None,
             file_log_columns: default_file_log_columns(),
             file_log_sort: default_file_log_sort(),
             file_log_descending: default_file_log_descending(),
@@ -390,6 +399,12 @@ fn validate_admin_preferences(preferences: &AdminPreferences) -> Result<(), ApiE
         return Err(ApiError(
             StatusCode::UNPROCESSABLE_ENTITY,
             "invalid dashboard card width preference".into(),
+        ));
+    }
+    if !valid_dashboard_heights(&preferences.dashboard_widget_heights) {
+        return Err(ApiError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid dashboard card height preference".into(),
         ));
     }
     if preferences.backend_table_columns.is_empty()

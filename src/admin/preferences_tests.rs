@@ -31,6 +31,7 @@ fn overview_factory_preset_matches_registry_and_operator_visibility() {
         "backend_health",
         "backend_tiny",
         "process_simple",
+        "memory_breakdown",
         "extra_process_cpu",
         "stream_traffic",
         "wide_cache_activity",
@@ -327,4 +328,47 @@ fn customized_dashboard_preferences_fit_persistent_storage_limit() {
     let document = serde_json::to_string(&prefs).unwrap();
     assert!(document.len() > 4096);
     assert!(document.len() <= crate::db::ADMIN_PREFERENCES_MAX_BYTES);
+}
+
+#[test]
+fn dashboard_height_preferences_are_optional_bounded_and_reconciled() {
+    let old: AdminPreferences = serde_json::from_str(r#"{"theme":"dark"}"#).unwrap();
+    assert!(old.dashboard_widget_heights.is_none());
+    let mut prefs = AdminPreferences {
+        dashboard_widget_sizes: Some(std::collections::BTreeMap::new()),
+        dashboard_widget_heights: Some(std::collections::BTreeMap::from([
+            ("process_diagnostics".to_owned(), 6),
+            ("requests".to_owned(), 1),
+            ("memory_breakdown".to_owned(), 32),
+        ])),
+        ..Default::default()
+    };
+    assert!(validate_admin_preferences(&prefs).is_ok());
+    let stored = serde_json::to_string(&prefs).unwrap();
+    let recovered: AdminPreferences = serde_json::from_str(&stored).unwrap();
+    assert_eq!(recovered.dashboard_widget_heights, prefs.dashboard_widget_heights);
+    for rows in [0, 33] {
+        prefs
+            .dashboard_widget_heights
+            .as_mut()
+            .unwrap()
+            .insert("requests".to_owned(), rows);
+        assert!(validate_admin_preferences(&prefs).is_err(), "rows {rows}");
+    }
+    prefs
+        .dashboard_widget_heights
+        .as_mut()
+        .unwrap()
+        .insert("requests".to_owned(), 2);
+    prefs
+        .dashboard_widget_heights
+        .as_mut()
+        .unwrap()
+        .insert("undefined-widget".to_owned(), 3);
+    assert!(validate_admin_preferences(&prefs).is_err());
+    reconcile_dashboard_widgets(&mut prefs);
+    let heights = prefs.dashboard_widget_heights.as_ref().unwrap();
+    assert!(!heights.contains_key("undefined-widget"));
+    assert_eq!(heights.get("requests"), Some(&2));
+    assert!(validate_admin_preferences(&prefs).is_ok());
 }

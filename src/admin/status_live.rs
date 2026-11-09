@@ -55,6 +55,7 @@ fn live_status_payload(state: &App) -> Value {
         "web_server_metrics": web_server_metrics_payload(&snapshot),
         "live_system": live_chart_system_payload(state),
         "cache": state.cache.view(),
+        "memory_allocator": crate::diagnostics::allocator_stats(),
         "transform_metrics": state.transform_metrics.total(),
         "logs_dropped": state.logs.dropped.load(Ordering::Relaxed),
         "backends": snapshot.envelope.config.vhosts.iter().map(|v| v.backends.len()).sum::<usize>(),

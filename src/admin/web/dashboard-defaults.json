@@ -66,6 +66,7 @@
     "extra_cold_queue_memory",
     "process_diagnostics",
     "process_simple",
+    "memory_breakdown",
     "network_diagnostics",
     "backend_table",
     "backend_tiny",
@@ -144,7 +145,8 @@
     "extra_rejected_rate",
     "extra_cert_expiry",
     "backend_tiny",
-    "process_simple"
+    "process_simple",
+    "memory_breakdown"
   ],
   "dashboard_density": "compact",
   "overview_samples": 600

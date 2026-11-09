@@ -148,6 +148,57 @@ impl Diagnostics {
     }
 }
 
+/// Heap statistics reported by the glibc allocator (`mallinfo2`).
+///
+/// `free_bytes` is memory the allocator keeps for reuse (fragmentation and
+/// not-yet-returned pages). Part of it may already be released to the kernel
+/// by `malloc_trim`, so it is an upper bound of the resident share.
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+pub struct AllocatorStats {
+    pub allocator: &'static str,
+    pub heap_bytes: u64,
+    pub in_use_bytes: u64,
+    pub free_bytes: u64,
+    pub releasable_bytes: u64,
+    pub mmap_bytes: u64,
+    pub mmap_blocks: u64,
+}
+
+/// Returns glibc heap statistics, sampled at most every two seconds because
+/// `mallinfo2` walks every arena under its lock. `None` on other allocators
+/// (musl, non-Linux or the optional mimalloc build).
+pub fn allocator_stats() -> Option<AllocatorStats> {
+    #[cfg(all(target_os = "linux", target_env = "gnu", not(feature = "mimalloc")))]
+    {
+        use std::sync::Mutex;
+        use std::time::{Duration, Instant};
+        static LAST: Mutex<Option<(Instant, AllocatorStats)>> = Mutex::new(None);
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, stats)) = *last {
+            if at.elapsed() < Duration::from_secs(2) {
+                return Some(stats);
+            }
+        }
+        // SAFETY: mallinfo2 has no preconditions and only reads allocator state.
+        let info = unsafe { libc::mallinfo2() };
+        let stats = AllocatorStats {
+            allocator: "glibc",
+            heap_bytes: info.arena as u64,
+            in_use_bytes: info.uordblks as u64,
+            free_bytes: info.fordblks as u64,
+            releasable_bytes: info.keepcost as u64,
+            mmap_bytes: info.hblkhd as u64,
+            mmap_blocks: info.hblks as u64,
+        };
+        *last = Some((Instant::now(), stats));
+        Some(stats)
+    }
+    #[cfg(not(all(target_os = "linux", target_env = "gnu", not(feature = "mimalloc"))))]
+    {
+        None
+    }
+}
+
 pub fn trim_allocator() -> bool {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     unsafe {

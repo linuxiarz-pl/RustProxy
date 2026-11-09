@@ -161,6 +161,7 @@ fn status_payload(state: &App) -> Value {
     let cache_view = state.cache.view();
     let transform_resources = crate::transform::resource_usage(&snapshot.envelope.config.transform);
     payload["cache"] = json!(&cache_view);
+    payload["memory_allocator"] = json!(crate::diagnostics::allocator_stats());
     payload["transform_resources"] = json!(&transform_resources);
     payload["geoip"] = json!(state.geoip.load().view());
     let system_info = system_info_payload(state);
