@@ -1324,6 +1324,9 @@ html[data-interface-icons="true"] .network-interface-hidden .quiet>svg.ui-icon {
   border-radius: var(--rp-radius-surface, 6px);
   background: var(--panel2);
   box-shadow: 0 12px 30px var(--shadow-mid);
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: break-word;
 }
 
 .metric-info-popover .fine {

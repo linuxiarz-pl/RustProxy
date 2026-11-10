@@ -2,6 +2,8 @@
 
 A tour of the RustProxy administration panel. The panel runs on the separate administration listener (by default `http://127.0.0.1:9090`) and is available in English and Polish, with light and dark themes.
 
+The screenshots show demo data with the dark theme, 90% interface scale, SVG interface icons, the collapsed left menu and the colour-blind safe chart palette.
+
 ## Sign-in
 
 Local administrator sign-in. The first account is created with a one-time setup token; there is no default password.
@@ -13,6 +15,10 @@ Local administrator sign-in. The first account is created with a one-time setup 
 Live requests per second, bandwidth, status codes, cache hit ratio, protocol mix, system resources and backend health. Cards can be rearranged, resized, hidden and saved as presets.
 
 ![Overview dashboard](images/overview.png)
+
+The Backends card lists every backend with request rate, HTTP status classes, latency trend, p95/p99, health probe, cache HIT ratio with cache/origin bytes, traffic and the last event. Columns can be chosen under **Columns**.
+
+![Backends card](images/overview-backends.png)
 
 ## Vhosts
 
