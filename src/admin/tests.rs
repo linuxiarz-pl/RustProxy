@@ -2155,8 +2155,18 @@ mod tests {
         );
         assert_eq!(
             initial["backend_table_columns"].as_array().unwrap().len(),
-            BACKEND_TABLE_COLUMNS.len()
+            BACKEND_TABLE_COLUMNS.len() - BACKEND_TABLE_OPTIONAL_COLUMNS.len()
         );
+        assert!(initial["backend_table_columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|column| column == "cache"));
+        assert!(!initial["backend_table_columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|column| column == "probe"));
         assert_eq!(initial["backend_table_sort"], "vhost");
         assert_eq!(initial["backend_table_descending"], false);
 
@@ -2193,8 +2203,8 @@ mod tests {
             json!(default_file_log_columns())
         );
         assert_eq!(
-            legacy["backend_table_columns"].as_array().unwrap().len(),
-            BACKEND_TABLE_COLUMNS.len()
+            legacy["backend_table_columns"],
+            json!(default_backend_table_columns())
         );
         assert_eq!(legacy["backend_table_sort"], "vhost");
         assert_eq!(legacy["backend_table_descending"], false);

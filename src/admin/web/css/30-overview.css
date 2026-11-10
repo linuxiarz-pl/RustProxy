@@ -2848,3 +2848,35 @@ html[data-table-density=ultra] .mb-bar { height: 16px; }
 .bo-traffic-text .bo-out b { color: var(--green); font-weight: 500; }
 .bo-traffic-text b.is-zero { color: var(--text-subtle); }
 html[data-table-density=ultra] .bo-traffic-text { line-height: 1.25; }
+.bo-statuses { min-width: 150px; }
+.bo-statuses small { display: inline-flex; gap: 6px; }
+.bo-statuses small b { font-weight: 500; }
+.bo-statuses small .is-warn { color: var(--accent); }
+.bo-statuses small .is-bad { color: var(--red); }
+.bo-stack { display: flex; gap: 1px; height: 3px; margin-top: 5px; overflow: hidden; background: var(--line); border-radius: var(--rp-progress-radius, 0); }
+.bo-stack>i { display: block; flex: 1 1 0; height: 100%; }
+.bo-stack>i.is-ok { background: var(--green); opacity: .8; }
+.bo-stack>i.is-info { background: var(--blue); }
+.bo-stack>i.is-warn { background: var(--accent); }
+.bo-stack>i.is-bad { background: var(--red); }
+.bo-pair { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.bo-pair small { display: block; margin-top: 1px; color: var(--text-subtle); font-size: .9em; }
+.bo-cache { min-width: 200px; }
+.bo-cache .bo-chartcell { justify-content: flex-start; }
+.bo-cache-hit { display: inline-flex; align-items: center; gap: 6px; min-width: 70px; }
+.bo-ring { width: 20px; height: 20px; flex: 0 0 auto; }
+.bo-ring circle { fill: none; stroke-width: 3; }
+.bo-ring-track { stroke: var(--line); }
+.bo-ring-value { stroke: var(--green); stroke-linecap: butt; }
+.bo-traffic-text .bo-hit b { color: var(--green); font-weight: 500; }
+.bo-traffic-text .bo-origin b { color: var(--text); font-weight: 500; }
+.bo-causes { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; }
+.bo-cause { display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px; border: 1px solid var(--danger-line-strong); border-radius: var(--rp-radius-control, 0); color: var(--red); font: 11px var(--mono); }
+.bo-cause b { font-weight: 600; }
+.bo-cause.is-soft { border-color: var(--field-line); color: var(--muted); }
+.bo-causes small { color: var(--text-subtle); font: 11px var(--mono); }
+html[data-table-density=ultra] .bo-pair small { display: inline; margin-left: 6px; }
+html[data-table-density=ultra] .bo-ring { width: 14px; height: 14px; }
+html[data-table-density=ultra] .bo-stack { margin-top: 2px; }
+html[data-table-density=compact] .bo-ring { width: 18px; height: 18px; }
+html[data-table-density=compact] .bo-stack { margin-top: 3px; }

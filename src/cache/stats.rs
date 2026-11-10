@@ -196,4 +196,25 @@ impl DomainStatsStore {
         }
         counters
     }
+
+    fn scope_totals(&self) -> BTreeMap<String, ScopeCacheTotals> {
+        let published = self.domains.load();
+        let load = |value: &AtomicU64| value.load(Ordering::Relaxed);
+        published
+            .index
+            .iter()
+            .map(|(scope, domains)| {
+                let mut totals = ScopeCacheTotals::default();
+                for stats in domains.values() {
+                    totals.hits = totals.hits.saturating_add(load(&stats.hits));
+                    totals.misses = totals.misses.saturating_add(load(&stats.misses));
+                    totals.bypasses = totals.bypasses.saturating_add(load(&stats.bypasses));
+                    totals.saved_body_bytes = totals
+                        .saved_body_bytes
+                        .saturating_add(load(&stats.saved_body_bytes));
+                }
+                (scope.clone(), totals)
+            })
+            .collect()
+    }
 }

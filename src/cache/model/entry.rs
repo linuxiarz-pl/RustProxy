@@ -586,3 +586,10 @@ pub struct DomainCounters {
     pub saved_body_bytes: u64,
     pub reasons: BTreeMap<String, u64>,
 }
+#[derive(Debug, Clone, Copy, Default, Serialize, PartialEq, Eq)]
+pub struct ScopeCacheTotals {
+    pub hits: u64,
+    pub misses: u64,
+    pub bypasses: u64,
+    pub saved_body_bytes: u64,
+}

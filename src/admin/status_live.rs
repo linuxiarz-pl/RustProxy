@@ -61,6 +61,7 @@ fn live_status_payload(state: &App) -> Value {
         "backends": snapshot.envelope.config.vhosts.iter().map(|v| v.backends.len()).sum::<usize>(),
         "backend_pools": snapshot.pools.iter().map(|p| p.view()).collect::<Vec<_>>(),
         "vhost_metrics": snapshot.vhost_metrics.iter().map(|(id, metrics)| (id.clone(), metrics.view())).collect::<std::collections::BTreeMap<_, _>>(),
+        "vhost_cache_totals": state.cache.scope_totals(),
         "streams": {"metrics": stream_metrics},
         "logging": {"sinks": state.logs.stats(), "error_file": crate::logging::error_log_stats()}
     })

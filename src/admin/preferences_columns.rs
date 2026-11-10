@@ -23,12 +23,26 @@ const BACKEND_TABLE_COLUMNS: &[&str] = &[
     "errors",
     "latency",
     "traffic",
+    "rate",
+    "statuses",
+    "p95",
+    "cache",
+    "probe",
+    "causes",
+    "protocol",
     "generation",
     "generationRequests",
     "generationAge",
     "rotations",
     "lastFailure",
     "lastRecovery",
+];
+const BACKEND_TABLE_OPTIONAL_COLUMNS: &[&str] = &[
+    "rate",
+    "p95",
+    "probe",
+    "causes",
+    "protocol",
 ];
 const VHOST_LIST_SORT_COLUMNS: &[&str] = &[
     "id",

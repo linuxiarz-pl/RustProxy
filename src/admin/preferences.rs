@@ -84,6 +84,7 @@ fn default_file_log_columns() -> Vec<String> {
 fn default_backend_table_columns() -> Vec<String> {
     BACKEND_TABLE_COLUMNS
         .iter()
+        .filter(|value| !BACKEND_TABLE_OPTIONAL_COLUMNS.contains(value))
         .map(|value| (*value).to_owned())
         .collect()
 }

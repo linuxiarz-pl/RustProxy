@@ -2,6 +2,7 @@
 let basicEditor = null, locationsReader = () => [], aclControl = null, editing = null, revision = null, dirty = false, initialized = false, readBindings = () => [], readHosts = () => [], countryRatesReader = () => [], uaRatesReader = () => [], pagesEditor = null, stagedCertificates = [], uploading = false, draftEpoch = 0, backendHealthEditorControl = null;
 const chartHistory = new Map();
 const backendTrafficHistory = new Map();
+const backendRequestHistory = new Map();
 const vhostTrafficHistory = new Map();
 const dialog = $("vhost-dialog");
 const form = $("vhost-form"), container = $("vhost-fields");

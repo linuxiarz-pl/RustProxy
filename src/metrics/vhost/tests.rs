@@ -69,4 +69,25 @@ mod compression_counter_tests {
         assert_eq!(view.compression_zstd, 1);
         assert_eq!(view.compression_deflate, 1);
     }
+
+    #[test]
+    fn view_reports_status_classes_and_bucket_quantiles() {
+        let m = VhostMetrics::default();
+        assert_eq!(m.view().p95_latency_ms, None);
+        m.active.store(100, Ordering::Relaxed);
+        for index in 0..100u64 {
+            let (status, millis) = match index {
+                0..=89 => (200, 3),
+                90..=95 => (404, 40),
+                96..=98 => (302, 200),
+                _ => (502, 9_000),
+            };
+            m.complete(status, false, std::time::Duration::from_millis(millis), 0, 0);
+        }
+        let view = m.view();
+        assert_eq!(view.status_classes, [0, 90, 3, 6, 1]);
+        assert_eq!(view.p95_latency_ms, Some(50.0));
+        assert_eq!(view.p99_latency_ms, Some(250.0));
+        assert_eq!(m.latency_quantile_ms(100), Some(10_000.0));
+    }
 }

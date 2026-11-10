@@ -24,6 +24,9 @@ pub struct VhostMetricsView {
     pub bytes_out: u64,
     pub average_latency_ms: f64,
     pub ewma_latency_ms: f64,
+    pub status_classes: [u64; 5],
+    pub p95_latency_ms: Option<f64>,
+    pub p99_latency_ms: Option<f64>,
 }
 
 impl VhostMetrics {
@@ -95,7 +98,31 @@ impl VhostMetrics {
                 duration_us as f64 / completed as f64 / 1000.0
             },
             ewma_latency_ms: n(&self.ewma_duration_us) as f64 / 1000.0,
+            status_classes: std::array::from_fn(|index| n(&self.status[index])),
+            p95_latency_ms: self.latency_quantile_ms(95),
+            p99_latency_ms: self.latency_quantile_ms(99),
         }
+    }
+
+    pub fn latency_quantile_ms(&self, percent: u64) -> Option<f64> {
+        let counts: [u64; 11] = std::array::from_fn(|index| n(&self.buckets[index]));
+        let total = counts.iter().fold(0u64, |sum, value| sum.saturating_add(*value));
+        if total == 0 {
+            return None;
+        }
+        let target = total.saturating_mul(percent).div_ceil(100).max(1);
+        let mut seen = 0u64;
+        for (index, count) in counts.iter().enumerate() {
+            seen = seen.saturating_add(*count);
+            if seen >= target {
+                let bound = DURATION_BUCKETS_US
+                    .get(index)
+                    .copied()
+                    .unwrap_or(DURATION_BUCKETS_US[DURATION_BUCKETS_US.len() - 1] * 2);
+                return Some(bound as f64 / 1000.0);
+            }
+        }
+        None
     }
 }
 #[cfg(test)]

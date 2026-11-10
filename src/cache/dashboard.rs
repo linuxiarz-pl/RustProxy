@@ -275,6 +275,9 @@ impl Cache {
         }
         view
     }
+    pub fn scope_totals(&self) -> BTreeMap<String, ScopeCacheTotals> {
+        self.domain_stats.scope_totals()
+    }
     pub fn record(&self, scope: &str, domain: &str, outcome: &str, reason: &'static str) {
         self.domain_stats.record(scope, domain, outcome, reason);
     }

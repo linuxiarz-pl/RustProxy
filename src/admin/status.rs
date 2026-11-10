@@ -174,6 +174,7 @@ fn status_payload(state: &App) -> Value {
         .iter()
         .map(|(id, metrics)| (id.clone(), metrics.view()))
         .collect::<std::collections::BTreeMap<_, _>>());
+    payload["vhost_cache_totals"] = json!(state.cache.scope_totals());
     let mut backend_pool_domains = std::collections::BTreeMap::new();
     for agent in &snapshot.envelope.config.docker_agents.agents {
         for assignment in agent

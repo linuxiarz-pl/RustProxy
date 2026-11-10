@@ -575,6 +575,23 @@ mod dashboard_tests {
     }
 
     #[test]
+    fn scope_totals_sum_domains_per_vhost() {
+        let cache = Cache::new(7);
+        cache.record("alpha", "a.example", "HIT", "cache_hit");
+        cache.record("alpha", "b.example", "HIT", "cache_hit");
+        cache.record("alpha", "b.example", "MISS", "cache_miss");
+        cache.record("beta", "c.example", "BYPASS", "request_cookie");
+        cache.domain_stats.saved_body_hit("alpha", "a.example", 300);
+        cache.domain_stats.saved_body_hit("alpha", "b.example", 700);
+        let totals = cache.scope_totals();
+        assert_eq!(
+            totals["alpha"],
+            ScopeCacheTotals { hits: 2, misses: 1, bypasses: 0, saved_body_bytes: 1000 }
+        );
+        assert_eq!(totals["beta"].bypasses, 1);
+    }
+
+    #[test]
     fn per_domain_counter_cardinality_is_bounded() {
         let cache = Cache::new(7);
         for i in 0..5000 {
