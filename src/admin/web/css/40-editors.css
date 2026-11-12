@@ -426,6 +426,15 @@ dialog.logs-dialog {
   box-shadow: 0 18px 70px var(--shadow-strong);
 }
 
+html[data-stable-dialog-position="true"] dialog.vhost-dialog[open],
+html[data-stable-dialog-position="true"] dialog.audit-dialog[open],
+html[data-stable-dialog-position="true"] dialog.config-history-dialog[open],
+html[data-stable-dialog-position="true"] dialog.config-history-json-dialog[open],
+html[data-stable-dialog-position="true"] dialog.logs-dialog[open]:not(.docked) {
+  margin-block-start: 14px;
+  margin-block-end: auto;
+}
+
 .vh-location {
   border: 1px solid var(--line);
   background: var(--panel);

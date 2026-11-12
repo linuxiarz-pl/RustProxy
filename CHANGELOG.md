@@ -2,6 +2,15 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## Unreleased
+
+## 0.36.12 — stable dialogs and consistent tab navigation
+
+- **Stable dialog position:** new **Settings → Appearance → Interface → Keep dialogs at a stable top position** preference keeps primary panel dialogs anchored near the top of the viewport, so switching between tabs with different content heights no longer makes the modal jump vertically. The account-scoped `stable_dialog_position` preference is **on by default**, including for existing preference documents that omit the field; disabling it restores the previous vertically centered behavior.
+- **Preferences API:** additive `stable_dialog_position` boolean (default `true`) in `/api/preferences`; no proxy configuration or database migration is required.
+- **Keyboard tab navigation:** Vhost editor, Web Server editor, Traffic and Stored logs tab bars now match Settings: Arrow keys move between tabs, while Home/End jump to the first/last tab. Keyboard focus on metric info controls is now visibly outlined instead of relying only on a border colour change.
+- **Upgrade notes:** no configuration or database migration is required. The stable dialog position is enabled by default; it can be disabled per administrator under Appearance.
+
 ## 0.36.11 — more Backends metrics
 
 - **Backends overview — new columns:** seven more metrics, each sortable and switchable under **Columns**, fill the empty space of wide screens. **HTTP codes** (on by default) shows the 2xx share, any 4xx/5xx shares and a stacked 2xx/3xx/4xx/5xx bar. **Cache** (on by default) shows a HIT-ratio ring, the response bytes served from the vhost's cache (CACHE) and the response bytes this backend delivered (ORIGIN); the tooltip lists HIT/MISS/BYPASS counts. **Req/s** shows the current request rate of the backend. **p95 / p99** shows latency percentiles, read from the latency histogram (shown as the bucket's upper bound; above 5 s is shown as ">5 s"). **Probe** shows the last active health-check latency and how long ago it ran. **Error causes** shows up to three most frequent failure counters (5xx, timeout, connect, TLS, DNS, I/O, queue, limit, retry). **Protocol** shows the last observed upstream protocol (H1/H2) and the HTTP/2 share. HTTP codes, Cache and p95 / p99 are counted per vhost, so all backends of one vhost show the same value. The vhosts panel backend table offers the same columns as text.

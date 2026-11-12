@@ -315,8 +315,18 @@
         sourceSelect().replaceChildren(Object.assign(el("option", t("fileLogsAllSources")), { value: "all" }));
         $("file-log-rows").replaceChildren(); $("file-log-aggregate-rows")?.replaceChildren(); renderAggregation(null); syncColumnPicker(); syncHeaders();
     }
-    $("file-log-tab-entries").addEventListener("click", () => setView("entries"));
-    $("file-log-tab-counts").addEventListener("click", () => setView("counts"));
+    const fileLogTabs = [$("file-log-tab-entries"), $("file-log-tab-counts")];
+    fileLogTabs.forEach((button, index) => {
+        const view = index === 0 ? "entries" : "counts";
+        button.addEventListener("click", () => setView(view));
+        button.addEventListener("keydown", event => {
+            let next;
+            if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % fileLogTabs.length;
+            else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index + fileLogTabs.length - 1) % fileLogTabs.length;
+            else if (event.key === "Home") next = 0; else if (event.key === "End") next = fileLogTabs.length - 1; else return;
+            event.preventDefault(); setView(next === 0 ? "entries" : "counts"); fileLogTabs[next].focus();
+        });
+    });
     $("file-logs-open").addEventListener("click", () => { $("logs-menu").open = false; setPanel("filelogs"); });
     $("settings-file-logs-open").addEventListener("click", () => setPanel("filelogs"));
     $("file-logs-refresh").addEventListener("click", () => refresh(true));

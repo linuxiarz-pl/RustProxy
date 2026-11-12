@@ -95,7 +95,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Docker discovery through a separate agent: publish containers as Vhosts with one switch.
 - Nginx Proxy Manager import with a dry-run plan.
 - Managed install/update scripts with rollback, DEB/RPM packages, Docker image and an OPNsense plugin.
-- Panel in English and Polish, light and dark themes, adjustable density and corner style.
+- Panel in English and Polish, light and dark themes, adjustable density and corner style, plus a default-on stable dialog position option for tabbed editors.
 - Optional account-scoped semantic SVG icons for navigation, actions, tabs and dialogs; off by default.
 
 ## Administration and API

@@ -1305,12 +1305,17 @@ html[data-interface-icons="true"] .network-interface-hidden .quiet>svg.ui-icon {
   display: none;
 }
 
-.metric-info>summary:focus-visible,
 .metric-info>summary:hover,
 .metric-info[open]>summary {
   color: var(--text);
   border-color: var(--border-hover);
-  outline: none;
+}
+
+.metric-info>summary:focus-visible {
+  color: var(--text);
+  border-color: var(--border-hover);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .metric-info-popover {

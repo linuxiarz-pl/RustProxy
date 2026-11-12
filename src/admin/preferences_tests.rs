@@ -47,6 +47,21 @@ fn overview_factory_preset_matches_registry_and_operator_visibility() {
     assert!(!AdminPreferences::default().chart_axes);
     assert!(!AdminPreferences::default().interface_icons);
     assert!(!AdminPreferences::default().logo_animation);
+    assert!(AdminPreferences::default().stable_dialog_position);
+}
+
+#[test]
+fn stable_dialog_position_defaults_on_for_new_and_legacy_documents() {
+    assert!(AdminPreferences::default().stable_dialog_position);
+    let legacy: AdminPreferences = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+    assert!(legacy.stable_dialog_position);
+    let mut disabled = legacy.clone();
+    disabled.stable_dialog_position = false;
+    assert!(validate_admin_preferences(&disabled).is_ok());
+    let stored = serde_json::to_string(&disabled).unwrap();
+    assert!(stored.contains("\"stable_dialog_position\":false"));
+    let recovered: AdminPreferences = serde_json::from_str(&stored).unwrap();
+    assert!(!recovered.stable_dialog_position);
 }
 
 #[test]

@@ -144,7 +144,17 @@
         selectTab("overview");
     }
 
-    document.querySelectorAll("[data-traffic-tab]").forEach(button => button.addEventListener("click", () => selectTab(button.dataset.trafficTab)));
+    const trafficTabs = [...document.querySelectorAll("[data-traffic-tab]")];
+    trafficTabs.forEach(button => {
+        button.addEventListener("click", () => selectTab(button.dataset.trafficTab));
+        button.addEventListener("keydown", event => {
+            const index = trafficTabs.indexOf(button); let next;
+            if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % trafficTabs.length;
+            else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index + trafficTabs.length - 1) % trafficTabs.length;
+            else if (event.key === "Home") next = 0; else if (event.key === "End") next = trafficTabs.length - 1; else return;
+            event.preventDefault(); selectTab(trafficTabs[next].dataset.trafficTab); trafficTabs[next].focus();
+        });
+    });
     $("traffic-refresh")?.addEventListener("click", () => void refresh()); $("traffic-scope")?.addEventListener("change", () => void refresh());
     $("traffic-settings")?.addEventListener("click", () => { setPanel("settings"); window.rustProxySettings?.select("logging"); });
     rustProxyRefresh.register("traffic", {

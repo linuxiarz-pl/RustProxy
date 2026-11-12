@@ -77,10 +77,10 @@ ENV_FILE=integrations/routeros-oci-build/.env \
   bash integrations/routeros-oci-build/build-routeros-oci.sh push
 ```
 
-For example, with RustProxy version `0.36.11` and the defaults this publishes:
+For example, with RustProxy version `0.36.12` and the defaults this publishes:
 
 ```text
-zot.example.net/network/rustproxy:0.36.11
+zot.example.net/network/rustproxy:0.36.12
 zot.example.net/network/rustproxy:latest
 zot.example.net/network/rustproxy:routeros
 ```
