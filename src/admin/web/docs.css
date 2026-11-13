@@ -375,18 +375,22 @@ main {
         padding: 18px
     }
 }
+
 html[data-corner-style=square] {
     --rp-docs-radius-surface: 0px;
     --rp-docs-radius-control: 0px;
 }
+
 html[data-corner-style=subtle] {
     --rp-docs-radius-surface: 5px;
     --rp-docs-radius-control: 4px;
 }
+
 html[data-corner-style=rounded] {
     --rp-docs-radius-surface: 12px;
     --rp-docs-radius-control: 8px;
 }
+
 html[data-corner-style=extra] {
     --rp-docs-radius-surface: 18px;
     --rp-docs-radius-control: 12px;

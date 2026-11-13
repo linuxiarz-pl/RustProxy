@@ -103,10 +103,9 @@ fn invalid_admin_origin(
                 .any(|entry| entry.trim_start().starts_with("text/html"))
         });
     if request.method() == Method::GET && panel_document_path(request.uri().path()) && wants_html {
-        return secure((
-            StatusCode::FORBIDDEN,
-            axum::response::Html("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>RustProxy - Access blocked</title><h1>RustProxy - Could not open the panel</h1><p>The request origin was rejected. Check the proxy/URL and try again.</p><p><a href=\"\">Reload panel</a></p></html>"),
-        ).into_response());
+        let html = include_str!("web/admin_origin_rejected.html")
+            .replace("__RUSTPROXY_ASSET_ID__", asset_build_id());
+        return secure((StatusCode::FORBIDDEN, axum::response::Html(html)).into_response());
     }
     secure(reject(StatusCode::FORBIDDEN, "auth.invalid_origin"))
 }
@@ -122,6 +121,13 @@ async fn guard(State(state): State<Arc<App>>, mut request: Request, next: Next) 
         Ok(value) => value,
         Err(()) => return secure(reject(StatusCode::FORBIDDEN, "auth.invalid_host")),
     };
+    let path = request.uri().path();
+    let presentation_asset = (request.method() == Method::GET || request.method() == Method::HEAD)
+        && (path == "/favicon.svg"
+            || fingerprinted_path(path, "/assets/").as_deref() == Some("/assets/style.css"));
+    if presentation_asset {
+        return secure(next.run(request).await);
+    }
     let headers = request.headers();
     let trusted_host = trusted_admin_proxy(&state, peer);
     let trusted_proto = trusted_admin_forwarded_proto(&state, peer);

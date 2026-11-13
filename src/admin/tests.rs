@@ -340,6 +340,7 @@ mod tests {
     async fn invalid_origin_on_document_is_visible_but_still_forbidden() {
         let (router, store, _dir, _secret, _) = fixture().await;
         let response = router
+            .clone()
             .oneshot(
                 Request::builder()
                     .uri("/overview")
@@ -359,10 +360,36 @@ mod tests {
             .to_str()
             .unwrap()
             .starts_with("text/html"));
-        let body = axum::body::to_bytes(response.into_body(), 4096)
+        let body = axum::body::to_bytes(response.into_body(), 16 * 1024)
             .await
             .unwrap();
-        assert!(String::from_utf8_lossy(&body).contains("Could not open the panel"));
+        let body = String::from_utf8_lossy(&body);
+        assert!(body.contains("Could not open the panel"));
+        assert!(body.contains("class=\"auth-page\""));
+        assert!(body.contains("class=\"login-card\""));
+        assert!(body.contains(asset_build_id()));
+
+        let stylesheet = format!("/assets/style_{}.css", asset_build_id());
+        let style_response = router
+            .oneshot(
+                Request::builder()
+                    .uri(stylesheet)
+                    .header("host", "127.0.0.1:9090")
+                    .header("origin", "null")
+                    .header("sec-fetch-site", "cross-site")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(style_response.status(), StatusCode::OK);
+        assert!(style_response
+            .headers()
+            .get(http::header::CONTENT_TYPE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("text/css"));
         store.close().await;
     }
 

@@ -4,6 +4,12 @@ Release history focused on **features, settings, default behavior, compatibility
 
 ## Unreleased
 
+## 0.36.13 — panel-style origin rejection page
+
+- **Administration access error:** the generic inline "Could not open the panel" response is now a dedicated HTML template that uses the same RustProxy brand, login-card layout, typography, buttons and status styling as the administration panel.
+- **Rejected-origin assets:** the shared panel stylesheet and favicon remain available for this static forbidden page even when the request origin itself is rejected, so proxy/public-URL mistakes still render a complete branded error screen without weakening access to panel data or scripts.
+- **Upgrade notes:** interface-only release; no configuration or database migration is required.
+
 ## 0.36.12 — stable dialogs and consistent tab navigation
 
 - **Stable dialog position:** new **Settings → Appearance → Interface → Keep dialogs at a stable top position** preference keeps primary panel dialogs anchored near the top of the viewport, so switching between tabs with different content heights no longer makes the modal jump vertically. The account-scoped `stable_dialog_position` preference is **on by default**, including for existing preference documents that omit the field; disabling it restores the previous vertically centered behavior.

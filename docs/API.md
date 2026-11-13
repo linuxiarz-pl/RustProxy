@@ -59,7 +59,7 @@ The authenticated `/docs` page has two tabs: **Reader** with the guides embedded
 
 ### Publishing the panel behind a reverse proxy
 
-This is a special-risk topology. Configure a fixed HTTPS public origin, an allowed hostname and a trusted forwarding boundary. Ordinary public Vhosts never forward administration cookies to an upstream. Re-test CSRF/Origin validation and cookie security after any topology change.
+This is a special-risk topology. Configure a fixed HTTPS public origin, an allowed hostname and a trusted forwarding boundary. Ordinary public Vhosts never forward administration cookies to an upstream. Re-test CSRF/Origin validation and cookie security after any topology change. If the browser origin does not match the administration origin, RustProxy returns a branded **Could not open the panel** page; verify the public URL plus the forwarded Host and protocol before retrying.
 
 ## Authentication and safe writes
 
