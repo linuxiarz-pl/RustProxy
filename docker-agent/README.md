@@ -121,6 +121,8 @@ sudo systemctl edit podman.socket   # [Socket] SocketGroup=docker  SocketMode=06
 sudo systemctl restart podman.socket rustproxy-docker-agent
 ```
 
+The DEB/RPM packages do this on install when Podman is present and Docker is not: they create the `docker` group if needed, add the drop-in `/etc/systemd/system/podman.socket.d/rustproxy-docker-agent.conf` (`SocketGroup=docker`, `SocketMode=0660`), restart an active `podman.socket` and start the agent when a Docker or Podman socket exists. Enable the socket yourself with `systemctl enable --now podman.socket` if it is not running; the drop-in is removed when the package is removed.
+
 Containers started by `podman-compose` are grouped by their `com.docker.compose.*` or `io.podman.compose.*` labels exactly like Docker Compose services. Ports published by a Podman **pod** belong to the pod's infra container and are reported under that container name. The agent details in RustProxy show `podman` as the runtime.
 
 ## Host diagnostics

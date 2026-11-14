@@ -3517,7 +3517,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "rustproxy.* container labels (agent 1.1.0+, only with ?system=1)."
+            "description": "rustproxy.* container labels (agent 0.37.0+, only with ?system=1)."
           },
           "container": {
             "allOf": [
@@ -3525,7 +3525,7 @@
                 "$ref": "#/components/schemas/DockerContainerState"
               }
             ],
-            "description": "Container state, health, restarts, CPU and memory (agent 1.1.0+)."
+            "description": "Container state, health, restarts, CPU and memory (agent 0.37.0+)."
           }
         },
         "required": [
@@ -8345,7 +8345,7 @@
       },
       "DockerSystemInfo": {
         "type": "object",
-        "description": "Optional host diagnostics reported by Docker agent 1.1.0+ when RustProxy 0.37.0+ requests /v1/inventory?system=1. Every field is optional; unknown fields are ignored.",
+        "description": "Optional host diagnostics reported by Docker agent 0.37.0+ when RustProxy 0.37.0+ requests /v1/inventory?system=1. Every field is optional; unknown fields are ignored.",
         "properties": {
           "os": {
             "type": "string"

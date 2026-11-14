@@ -27,7 +27,7 @@ scrape_configs:
       - targets: ["proxy-a.example.net:9191", "proxy-b.example.net:9191"]
 ```
 
-The **Docker hosts and alerts** row (RustProxy 0.37.0+, Docker agent 1.1.0+)
+The **Docker hosts and alerts** row (RustProxy 0.37.0+, Docker agent 0.37.0+)
 uses `rust_proxy_docker_agent_up`, `rust_proxy_docker_host_*`,
 `rust_proxy_docker_container_*` and `rust_proxy_docker_alert`: agents up,
 active alerts with a table (agent offline, disk/memory/load thresholds, missing
