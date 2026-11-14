@@ -415,4 +415,4 @@ html[data-corner-style=extra] {
 .swagger-ui input,
 .swagger-ui textarea {
     border-radius: var(--rp-docs-radius-control, 0);
-}
+}.reader-target { outline: 2px solid var(--accent, #f69b74); outline-offset: 4px; transition: outline-color 1s; }

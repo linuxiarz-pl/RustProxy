@@ -1,3 +1,4 @@
+let cacheRulesEditor = null, cacheRulesRendered = "";
 function renderSettings() {
     if (!envelope) return; const config = envelope.config; window.rustProxySettings?.render();
     if (!settingsDirty.has("listeners-form")) window.rustProxyIntegrations?.renderListeners();
@@ -11,6 +12,12 @@ function renderSettings() {
         $("compress-min").value = compression.min_bytes ?? 1024; syncServerMode();
     }
     if (!settingsDirty.has("cache-form")) {
+        const rulesJson = JSON.stringify(config.cache?.rules || []);
+        if (window.rustProxyCacheRules && (!cacheRulesEditor || rulesJson !== cacheRulesRendered)) {
+            cacheRulesEditor = window.rustProxyCacheRules.create({ scope: "global", rules: config.cache?.rules || [] });
+            cacheRulesRendered = rulesJson;
+            $("cache-rules-root")?.replaceChildren(cacheRulesEditor.node);
+        }
         const c = config.cache || {}; $("cache-enabled").checked = !!c.enabled; $("cache-varnish-compatible").checked = c.varnish_compatible !== false; $("cache-varnish-grace").value = c.varnish_grace_seconds ?? 60; $("cache-memory").value = (c.max_bytes ?? 268435456) / 1048576;
         $("cache-transient-memory").value = (c.transient_max_bytes ?? 67108864) / 1048576;
         $("cache-object").value = (c.max_object_bytes ?? 16777216) / 1024; $("cache-entries").value = c.max_entries ?? 4096;
@@ -82,6 +89,7 @@ function renderSettings() {
         const ua = global.user_agent_blocking || {}, acl = global.acl;
         $("global-country-mode").value = country.mode || "off";
         $("global-country-list").value = (country.countries || []).join("\n");
+        globalCountryPicker()?.refresh();
         $("global-ua-block-enabled").checked = ua.enabled === true;
         $("global-ua-block-patterns").value = (ua.patterns || []).join("\n");
         $("global-ip-enabled").checked = !!acl;
@@ -123,8 +131,32 @@ function syncGlobalSecurityControls() {
     ]) {
         const source = $(toggle);
         const enabled = source.type === "checkbox" ? source.checked : source.value !== "off";
-        for (const id of children) $(id).disabled = !enabled;
+        for (const id of children) { $(id).disabled = !enabled; const holder = $(id).closest("label, .settings-chip-field, .global-rate-fields"); if (holder && holder.contains(source) === false) holder.hidden = !enabled; }
+        const section = source.closest(".global-policy-section");
+        if (section) {
+            section.classList.toggle("is-off", !enabled);
+            const heading = section.querySelector(".global-policy-heading h3");
+            let pill = heading?.querySelector(".global-policy-state");
+            if (heading && !pill) { pill = el("span", "", "pill global-policy-state"); heading.append(pill); }
+            if (pill) { const mode = source.type === "checkbox" ? "" : source.value; pill.textContent = !enabled ? t("globalPolicyOff") : mode === "block" ? t("globalPolicyBlockMode") : mode === "allow" ? t("globalPolicyAllowMode") : t("globalPolicyOn"); pill.className = `pill global-policy-state ${enabled ? "live" : ""}`.trim(); }
+        }
     }
+    globalCountryPicker();
+    syncGlobalPolicySummary();
+}
+let globalCountryPickerInstance = null;
+function globalCountryPicker() { if (!globalCountryPickerInstance) globalCountryPickerInstance = window.rustProxyCountryPicker?.attach($("global-country-list")) || null; return globalCountryPickerInstance; }
+function syncGlobalPolicySummary() {
+    const nav = $("global-policy-summary"); if (!nav) return;
+    const items = [...document.querySelectorAll("#global-security-form .global-policy-section")].map(section => {
+        const title = section.querySelector(".global-policy-heading h3")?.firstChild?.textContent?.trim() || "";
+        const state = section.querySelector(".global-policy-state")?.textContent || "";
+        const chip = el("button", undefined, `global-policy-chip${section.classList.contains("is-off") ? "" : " is-on"}`); chip.type = "button"; chip.dataset.uiIconName = "none";
+        chip.append(el("span", title), el("b", state));
+        chip.addEventListener("click", () => { section.scrollIntoView({ block: "start", behavior: "smooth" }); section.querySelector("input, select, textarea, summary")?.focus?.({ preventScroll: true }); });
+        return chip;
+    });
+    nav.replaceChildren(...items);
 }
 for (const id of ["global-country-mode", "global-ua-block-enabled", "global-ip-enabled", "global-method-mode", "global-content-type-enabled", "global-rate-enabled", "global-hsts-enabled"]) {
     $(id)?.addEventListener("change", syncGlobalSecurityControls);
@@ -341,7 +373,7 @@ bindSettingsForm("response-form", next => {
     next.compression = { min_bytes: Number($("compress-min").value) }; for (const name of ["gzip", "br", "zstd", "deflate"]) next.compression[name] = $(`compress-${name}`).checked;
 }, "response", next => ({ server_header: next.server_header, diagnostic_headers: next.diagnostic_headers, compression: next.compression }));
 bindSettingsForm("cache-form", next => {
-    next.cache = { ...(next.cache || {}), enabled: $("cache-enabled").checked, varnish_compatible: $("cache-varnish-compatible").checked, varnish_grace_seconds: Number($("cache-varnish-grace").value), memory_preset: selectedCacheMemoryPreset, max_bytes: Math.round(Number($("cache-memory").value) * 1048576), transient_max_bytes: Math.round(Number($("cache-transient-memory").value) * 1048576), max_object_bytes: Number($("cache-object").value) * 1024, max_entries: Number($("cache-entries").value), hot_eviction_max_objects: Number($("cache-eviction-limit").value), hot_auto_trim_enabled: $("cache-auto-trim-enabled").checked, hot_auto_trim_after_seconds: Number($("cache-auto-trim-after").value), hot_auto_trim_target_percent: Number($("cache-auto-trim-target").value), cold_enabled: $("cache-cold-enabled").checked, cold_preset: selectedCacheColdPreset, cold_path: $("cache-cold-path").value.trim(), cold_max_bytes: Math.round(Number($("cache-cold-bytes").value) * 1048576), cold_max_entries: Number($("cache-cold-entries").value), cold_queue_max_bytes: Math.round(Number($("cache-cold-queue-bytes").value) * 1048576), cold_gc_interval_seconds: Number($("cache-cold-gc-interval").value), cold_gc_max_delete: Number($("cache-cold-gc-max-delete").value), cold_after_seconds: Number($("cache-cold-after").value), cold_max_hot_seconds: Number($("cache-cold-max-hot").value), cold_on_idle: $("cache-cold-on-idle").checked, cold_on_age: $("cache-cold-on-age").checked, cold_on_lru: $("cache-cold-on-lru").checked, cold_on_shutdown: $("cache-cold-on-shutdown").checked, max_ttl_seconds: Number($("cache-ttl").value), default_ttl_seconds: Number($("cache-default-ttl").value), collapse_enabled: $("cache-collapse-enabled").checked, collapse_wait_timeout_ms: Number($("cache-collapse-timeout").value), collapse_timeout_fallback: $("cache-collapse-fallback").value, stale_if_error_timeout: $("cache-sie-timeout").checked, stale_if_error_connection: $("cache-sie-connection").checked, stale_if_error_dns: $("cache-sie-dns").checked, stale_if_error_tls: $("cache-sie-tls").checked, stale_if_error_statuses: $("cache-sie-statuses").value.split(/[\s,]+/).filter(Boolean).map(Number), proactive_refresh_enabled: $("cache-proactive-enabled").checked, proactive_refresh_before_expiry_seconds: Number($("cache-proactive-before").value), proactive_refresh_percent: Number($("cache-proactive-percent").value), proactive_refresh_max_inflight: Number($("cache-proactive-inflight").value), bypass_query: $("cache-query").checked, bypass_prefixes: $("cache-prefixes").value.split(/\r?\n/).map(v => v.trim()).filter(Boolean), http_invalidation_allowed_cidrs: $("cache-http-invalidation-cidrs").value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean), static_ignore_cookies: $("cache-static-cookie").checked, static_extensions: $("cache-static-extensions").value.split(/[\n,]+/).map(v => v.trim().replace(/^\./, "").toLowerCase()).filter(Boolean), expose_status: $("cache-status-header").checked, expose_hits: $("cache-hits-header").checked, expose_cache_status: $("cache-rfc-header").checked, expose_resident_age: $("cache-resident-age-header").checked, expose_only_hits: $("cache-only-hits").checked, via_header: $("cache-via-enabled").checked ? $("cache-via-value").value.trim() : null };
+    next.cache = { ...(next.cache || {}), enabled: $("cache-enabled").checked, varnish_compatible: $("cache-varnish-compatible").checked, varnish_grace_seconds: Number($("cache-varnish-grace").value), memory_preset: selectedCacheMemoryPreset, max_bytes: Math.round(Number($("cache-memory").value) * 1048576), transient_max_bytes: Math.round(Number($("cache-transient-memory").value) * 1048576), max_object_bytes: Number($("cache-object").value) * 1024, max_entries: Number($("cache-entries").value), hot_eviction_max_objects: Number($("cache-eviction-limit").value), hot_auto_trim_enabled: $("cache-auto-trim-enabled").checked, hot_auto_trim_after_seconds: Number($("cache-auto-trim-after").value), hot_auto_trim_target_percent: Number($("cache-auto-trim-target").value), cold_enabled: $("cache-cold-enabled").checked, cold_preset: selectedCacheColdPreset, cold_path: $("cache-cold-path").value.trim(), cold_max_bytes: Math.round(Number($("cache-cold-bytes").value) * 1048576), cold_max_entries: Number($("cache-cold-entries").value), cold_queue_max_bytes: Math.round(Number($("cache-cold-queue-bytes").value) * 1048576), cold_gc_interval_seconds: Number($("cache-cold-gc-interval").value), cold_gc_max_delete: Number($("cache-cold-gc-max-delete").value), cold_after_seconds: Number($("cache-cold-after").value), cold_max_hot_seconds: Number($("cache-cold-max-hot").value), cold_on_idle: $("cache-cold-on-idle").checked, cold_on_age: $("cache-cold-on-age").checked, cold_on_lru: $("cache-cold-on-lru").checked, cold_on_shutdown: $("cache-cold-on-shutdown").checked, max_ttl_seconds: Number($("cache-ttl").value), default_ttl_seconds: Number($("cache-default-ttl").value), collapse_enabled: $("cache-collapse-enabled").checked, collapse_wait_timeout_ms: Number($("cache-collapse-timeout").value), collapse_timeout_fallback: $("cache-collapse-fallback").value, stale_if_error_timeout: $("cache-sie-timeout").checked, stale_if_error_connection: $("cache-sie-connection").checked, stale_if_error_dns: $("cache-sie-dns").checked, stale_if_error_tls: $("cache-sie-tls").checked, stale_if_error_statuses: $("cache-sie-statuses").value.split(/[\s,]+/).filter(Boolean).map(Number), proactive_refresh_enabled: $("cache-proactive-enabled").checked, proactive_refresh_before_expiry_seconds: Number($("cache-proactive-before").value), proactive_refresh_percent: Number($("cache-proactive-percent").value), proactive_refresh_max_inflight: Number($("cache-proactive-inflight").value), bypass_query: $("cache-query").checked, bypass_prefixes: $("cache-prefixes").value.split(/\r?\n/).map(v => v.trim()).filter(Boolean), http_invalidation_allowed_cidrs: $("cache-http-invalidation-cidrs").value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean), static_ignore_cookies: $("cache-static-cookie").checked, static_extensions: $("cache-static-extensions").value.split(/[\n,]+/).map(v => v.trim().replace(/^\./, "").toLowerCase()).filter(Boolean), expose_status: $("cache-status-header").checked, expose_hits: $("cache-hits-header").checked, expose_cache_status: $("cache-rfc-header").checked, expose_resident_age: $("cache-resident-age-header").checked, expose_only_hits: $("cache-only-hits").checked, via_header: $("cache-via-enabled").checked ? $("cache-via-value").value.trim() : null, rules: cacheRulesEditor ? cacheRulesEditor.read() : (next.cache?.rules || []) };
 }, "cache");
 bindSettingsForm("transform-form", next => {
     next.transform = {

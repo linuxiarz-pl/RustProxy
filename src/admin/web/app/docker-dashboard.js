@@ -26,12 +26,36 @@ window.rustProxyDockerDashboard = (() => {
         select.addEventListener("change", () => void setScope(id, select.value));
         return select;
     }
+    const isDocker = id => ids.includes(id);
+    function collapseHidden(list) {
+        const seen = new Set();
+        return list.filter(id => { if (!isDocker(id)) return true; const base = baseOf(id); if (seen.has(base)) return false; seen.add(base); return true; });
+    }
+    function slotFor(id, hidden) {
+        if (!isDocker(id)) return id;
+        const base = baseOf(id), set = hidden instanceof Set ? hidden : new Set(hidden || []);
+        return ids.find(item => baseOf(item) === base && set.has(item)) || id;
+    }
+    function agentPicker(id) {
+        if (!isDocker(id)) return null;
+        const agents = configuredAgents(); if (agents.length < 2) return null;
+        const select = el("select", undefined, "docker-widget-scope docker-widget-add-scope"); select.setAttribute("aria-label", t("dockerWidgetScope")); select.title = t("dockerWidgetScope");
+        const all = el("option", t("dockerWidgetScopeAll")); all.value = ""; select.append(all);
+        for (const agent of agents) { const option = el("option", agent.name || agent.id); option.value = agent.id; select.append(option); }
+        return select;
+    }
+    async function addWithScope(id, picker) { if (!isDocker(id)) return; const agent = picker?.value || ""; if (agent !== scopeOf(id)) await setScope(id, agent); }
+    function scopeLabel(id) {
+        if (!isDocker(id)) return "";
+        const agentId = scopeOf(id); if (!agentId) return "";
+        const agent = configuredAgents().find(item => item.id === agentId); return agent ? agent.name || agent.id : "";
+    }
     const card = id => document.querySelector(`[data-dashboard-widget="${id}"]`);
     const shown = id => card(id) && !card(id).hidden;
     function syncCardControls() {
         for (const id of ids) {
             const node = card(id); if (!node) continue;
-            const instance = id.match(/_([2-9])$/)?.[1]; if (instance) node.querySelector(":scope > span")?.setAttribute("data-instance", instance);
+            const instance = id.match(/_([2-9])$/)?.[1], title = node.querySelector(":scope > span"); if (instance && !scopeOf(id)) title?.setAttribute("data-instance", instance); else title?.removeAttribute("data-instance");
             const signature = `${configuredAgents().map(agent => `${agent.id}:${agent.name}`).join("|")}#${scopeOf(id)}`;
             if (node.dataset.dockerScope === signature) continue;
             node.dataset.dockerScope = signature;
@@ -175,5 +199,5 @@ window.rustProxyDockerDashboard = (() => {
         const detail = alerts.slice(0, 4).map(alertText).join(" · ") + (alerts.length > 4 ? ` · +${alerts.length - 4}` : "");
         return { level: alerts.some(alert => alert.severity === "error") ? "error" : "warning", label: t("dockerAlertsHealth"), detail };
     }
-    return { syncVisibility, render, reset() { reset(); seenAlerts = null; }, scopeControl, scopeOf, alertText, notify, healthCheck, ids };
+    return { syncVisibility, render, reset() { reset(); seenAlerts = null; }, scopeControl, scopeOf, scopeLabel, isDocker, collapseHidden, slotFor, agentPicker, addWithScope, alertText, notify, healthCheck, ids };
 })();

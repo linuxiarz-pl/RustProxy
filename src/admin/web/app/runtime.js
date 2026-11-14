@@ -245,6 +245,10 @@ function syncSettingsDirtyIndicators() {
         const dirty = dirtyTabs.has(button.dataset.settingsTab); button.classList.toggle("has-unsaved", dirty);
         if (dirty) button.title = t("unsavedChanges"); else button.removeAttribute("title");
     });
+    document.querySelectorAll("[data-settings-page] form[id]").forEach(form => {
+        const bar = [...form.children].filter(node => node.classList?.contains("form-actions")).pop(); if (!bar) return;
+        bar.classList.add("settings-save-bar"); bar.dataset.unsavedLabel = t("unsavedChanges"); bar.classList.toggle("has-unsaved", settingsDirty.has(form.id));
+    });
     window.rustProxyIntegrations?.syncHttp2Availability?.();
     window.rustProxyIntegrations?.syncHttp3Availability?.();
 }

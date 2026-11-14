@@ -528,6 +528,10 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const forceTargets = field(unsafeCacheFields, "vh-cache-force-targets", "vhCacheForceTargets", (cache.unsafe_force?.targets || []).join("\n"), "textarea", { rows: 3, maxLength: 65536 });
   const syncForceCache = () => { forceTargets.disabled = !forceCache.checked; }; forceCache.addEventListener("change", async () => { if (forceCache.checked && !(await appConfirm(t("vhCacheForceConfirm"), { danger: true }))) forceCache.checked = false; syncForceCache(); }); syncForceCache();
   note(unsafeCacheFields, "vhCacheForceHelp");
+  const cacheRulesFields = el("div", undefined, "vh-wide vh-cache-rules"); cacheOptions.append(cacheRulesFields);
+  cacheRulesFields.append(el("h4", t("vhCacheRulesTitle")), el("p", t("vhCacheRulesHelp"), "fine"));
+  vhostCacheRulesEditor = window.rustProxyCacheRules.create({ scope: "vhost", vhostId: editing || "", rules: cache.rules || [], ignoreGlobal: cache.ignore_global_rules === true });
+  cacheRulesFields.append(vhostCacheRulesEditor.node);
   if (editing) cacheOptions.append(button("vhPurgeCache", () => purge(editing)));
   const syncCacheVisibility = () => {
     const enabled = envelope?.config.cache?.enabled === true && cacheToggle.value !== "off";

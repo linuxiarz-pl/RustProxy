@@ -66,6 +66,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Shared HTTP cache with a memory tier (HOT) and an optional disk tier (COLD).
 - RFC 9111 freshness, validators and `Vary`; stale-while-revalidate, stale-if-error and request coalescing.
 - Varnish-compatible policy option, forced caching rules and per-location cache switches.
+- Graphical [cache rules](CACHE.md#cache-rules-vcl-style) in the spirit of VCL (bypass, cookies, query parameters, cache-key variants, TTL/grace, headers) per vhost and globally, with a request tester and VCL import.
 - RFC 9211 `Cache-Status` and optional `X-Cache` diagnostics.
 - Purge and ban from the panel, the API or HTTP PURGE/BAN from allowlisted addresses.
 - Live compression with gzip, Brotli, Zstandard and deflate.
@@ -103,7 +104,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Panel served on a separate, loopback-only listener by default; optional HTTPS for remote administration.
 - Single administrator with Argon2 password, session revocation and CSRF/Origin protection.
 - Complete REST API described by a bundled OpenAPI schema with Swagger UI at `/docs`.
-- Scoped `ro`/`rw` API tokens bound to IP allowlists.
+- Scoped `ro`/`rw` API tokens bound to IP allowlists, and certificate-only API keys for ACME automation (for example the [OPNsense ACME client](../integrations/opnsense-acme/README.md)).
 - Command-line tools for setup, configuration, certificates, backups and live logs.
 
 See the [screenshots](SCREENSHOTS.md) for a visual tour and the [documentation index](README.md) for detailed guides.

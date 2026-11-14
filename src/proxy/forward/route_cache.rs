@@ -123,6 +123,51 @@ if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
     exchange.set_cache_enabled(cache_settings.active_for(route.cache));
     exchange.set_transform_enabled(transform_settings.is_some_and(|settings| settings.enabled));
 }
+let mut cache_rule_context: Option<Arc<crate::cache::RuleContext>> = None;
+let mut cache_rule_query: Option<Option<String>> = None;
+let mut cache_rule_variant = String::new();
+let mut cache_rule_pass = false;
+if !admin_control_plane && cache_settings.active_for(route.cache) {
+    if let Some(rules) = cache_settings.compiled_rules.clone() {
+        let mut rule_request = crate::cache::RuleRequest {
+            host: host.clone(),
+            path: path.to_string(),
+            query: request.uri().query().map(str::to_owned),
+            method: request.method().clone(),
+            headers: request.headers().clone(),
+            client_ip: Some(context.client_ip),
+        };
+        let outcome = rules.evaluate_request(&rule_request, true);
+        if !outcome.matched.is_empty() {
+            outcome.rewrite_cookies(request.headers_mut());
+            cache_rule_query = outcome.rewrite_query(request.uri().query());
+            if let Some(query) = &cache_rule_query {
+                let target = match query {
+                    Some(query) => format!("{}?{}", request.uri().path(), query),
+                    None => request.uri().path().to_owned(),
+                };
+                let mut parts = request.uri().clone().into_parts();
+                if let Ok(value) = http::uri::PathAndQuery::try_from(target) {
+                    parts.path_and_query = Some(value);
+                    if let Ok(uri) = Uri::from_parts(parts) {
+                        *request.uri_mut() = uri;
+                    }
+                }
+            }
+            cache_rule_variant = outcome.hash_variant();
+            cache_rule_pass = outcome.pass.is_some();
+            rule_request.headers = request.headers().clone();
+            rule_request.query = request.uri().query().map(str::to_owned);
+        }
+        if rules.has_late_rules() {
+            let rule_context = Arc::new(crate::cache::RuleContext { rules, request: rule_request });
+            if let Some(sink) = request.extensions().get::<crate::cache::RuleSink>() {
+                sink.set(rule_context.clone());
+            }
+            cache_rule_context = Some(rule_context);
+        }
+    }
+}
 let policy_reason = if admin_control_plane {
     Some("admin_control_plane")
 } else if frontend.is_some_and(|f| f.basic_auth.is_some()) {
@@ -141,6 +186,8 @@ let policy_reason = if admin_control_plane {
     Some("route_disabled")
 } else if handshake.is_some() {
     Some("request_upgrade")
+} else if cache_rule_pass {
+    Some("cache_rule")
 } else {
     None
 };
@@ -161,9 +208,13 @@ let body_empty = if cache_enabled
 } else {
     cache_enabled && request.body().is_end_stream()
 };
-let public_suffix: std::borrow::Cow<'_, str> = std::borrow::Cow::Borrowed(
-    routing_uri.path_and_query().map(|v| v.as_str()).unwrap_or("/")
-);
+let public_suffix: std::borrow::Cow<'_, str> = match &cache_rule_query {
+    Some(query) => std::borrow::Cow::Owned(match query {
+        Some(query) => format!("{}?{}", routing_uri.path(), query),
+        None => routing_uri.path().to_owned(),
+    }),
+    None => std::borrow::Cow::Borrowed(routing_uri.path_and_query().map(|v| v.as_str()).unwrap_or("/")),
+};
 let cache_plan = cache_plan::CachePlan::new(policy_reason, cache_settings, &path, || {
     cache_settings.active_for(route.cache) && route
         .frontend
@@ -287,7 +338,7 @@ let key_headers = cache_key_headers
     .as_ref()
     .unwrap_or_else(|| request.headers());
 let cache_ticket = if effective_cacheable {
-    state.cache.ticket_scoped_for_config(
+    state.cache.ticket_scoped_for_config_variant(
         snapshot.envelope.revision,
         state.cache.revision(),
         route.frontend.as_ref().map(|f| f.id.as_str()).unwrap_or(""),
@@ -296,6 +347,7 @@ let cache_ticket = if effective_cacheable {
         cache_route,
         &public_suffix,
         key_headers,
+        &cache_rule_variant,
     ).map(|ticket| ticket.with_varnish_compatible(cache_settings.varnish_compatible))
 } else {
     None
@@ -327,6 +379,6 @@ let miss_recorded = false;
         origin_suffix, uri, exchange, lease, stop, downstream, h2_downstream,
         range_selection, if_range, range_requested, effective_reason, revalidation_reason,
         cache_ticket, client_conditionals, cached_revalidation, freshness_revalidation_reason,
-        pending_revalidation, miss_recorded,
+        pending_revalidation, miss_recorded, cache_rule_context,
     )
 }

@@ -2,8 +2,10 @@ fn certificate_dns_names(certificate: &[u8]) -> Result<Vec<String>> {
     let mut reader = certificate;
     let certs = rustls_pemfile::certs(&mut reader).collect::<io::Result<Vec<_>>>()?;
     let leaf = certs.first().context("certificate chain is empty")?;
-    let der = leaf.as_ref();
+    certificate_der_dns_names(leaf.as_ref())
+}
 
+fn certificate_der_dns_names(der: &[u8]) -> Result<Vec<String>> {
     let mut root_offset = 0;
     let (tag, certificate_sequence) = der_tlv(der, &mut root_offset)?;
     ensure!(
@@ -346,6 +348,7 @@ pub fn compile(settings: &Settings, directory: Option<&Path>) -> Result<Option<A
         return Ok(None);
     };
     let mut names = HashMap::<String, Arc<CertifiedKey>>::new();
+    let mut covered = HashMap::<String, (usize, Arc<CertifiedKey>)>::new();
     let mut ids = HashSet::new();
     let mut hosts = HashSet::new();
     let mut default = None;
@@ -353,6 +356,27 @@ pub fn compile(settings: &Settings, directory: Option<&Path>) -> Result<Option<A
         safe_name(&cert.id)?;
         ensure!(ids.insert(cert.id.clone()), "duplicate certificate id");
         let key = load_pair(directory, &cert.cert_file, &cert.key_file)?;
+        let shared = Arc::new(key.clone());
+        let mut san = key
+            .cert
+            .first()
+            .and_then(|leaf| certificate_der_dns_names(leaf.as_ref()).ok())
+            .unwrap_or_default();
+        san.extend(cert.covered_hosts.iter().cloned());
+        san.sort();
+        san.dedup();
+        let size = san.len();
+        for name in &san {
+            let Ok(name) = normalize_host_pattern(name) else {
+                continue;
+            };
+            if covered
+                .get(&name)
+                .is_none_or(|(current, _)| size < *current)
+            {
+                covered.insert(name, (size, shared.clone()));
+            }
+        }
         for host in &cert.hosts {
             let host = normalize_host_pattern(host)?;
             ensure!(hosts.insert(host.clone()), "duplicate TLS hostname binding");
@@ -389,7 +413,14 @@ pub fn compile(settings: &Settings, directory: Option<&Path>) -> Result<Option<A
         None => Arc::new(load_pair(directory, "default.pem", "default.key")?),
     };
     Ok(Some(server_config(
-        Arc::new(Resolver { names, fallback }),
+        Arc::new(Resolver {
+            names,
+            covered: covered
+                .into_iter()
+                .map(|(name, (_, key))| (name, key))
+                .collect(),
+            fallback,
+        }),
         &settings.policy,
         true,
     )?))

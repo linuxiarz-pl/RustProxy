@@ -262,7 +262,7 @@ fn compile_routing(
             headers: host.headers.compile()?,
             security: host.security_headers.compile()?,
             compression: host.compression.clone(),
-            cache: host.cache.resolve(&config.cache)?,
+            cache: host.cache.resolve_for(&config.cache, &host.id)?,
             force_cache: host.cache.unsafe_force.clone(),
             transform: host.transform.resolve(&config.transform)?,
             pages: host.pages.clone(),

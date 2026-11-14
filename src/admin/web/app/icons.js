@@ -156,7 +156,7 @@ const UI_I18N_ICONS = Object.freeze({
     renewalEnable: "toggleOn", renewalDisable: "toggleOff", tunnelKill: "ban", certAssignVhosts: "network",
 });
 
-const UI_GLYPH_LABEL = /^[×✕−+←→↑↓⠿]$/;
+const UI_GLYPH_LABEL = /^[×✕−+←→↑↓⠿★☆]$/;
 function uiIconForTarget(target) {
     const manual = target.dataset.uiIconName;
     if (manual === "none") return null;

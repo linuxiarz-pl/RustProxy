@@ -183,7 +183,13 @@ function applyDashboardLayout(order, hidden, sizes = null, heights = undefined) 
 }
 function dashboardWidgetLabel(id) {
     const widget = ADMIN_DASHBOARD_BY_ID.get(id);
-    return widget ? `${t(widget.label_key)}${widget.instance > 1 ? ` #${widget.instance}` : ""}` : id;
+    if (!widget) return id;
+    const scope = window.rustProxyDockerDashboard?.scopeLabel?.(id);
+    return `${t(widget.label_key)}${scope ? ` · ${scope}` : widget.instance > 1 ? ` #${widget.instance}` : ""}`;
+}
+function dashboardWidgetBaseLabel(id) {
+    const widget = ADMIN_DASHBOARD_BY_ID.get(id);
+    return widget ? t(widget.label_key) : id;
 }
 const DASHBOARD_DISPLAY_TYPE_KEYS = Object.freeze({
     value: "overviewBlockTypeValue", value_chart: "overviewBlockTypeValueChart",
@@ -207,7 +213,9 @@ function renderDashboardWidgetSettings() {
     const focusedId = focusedRow && list.contains?.(focusedRow) ? focusedRow.dataset.dashboardWidgetSetting : null;
     const focusedAction = focusedId ? document.activeElement?.dataset.dashboardWidgetAction : null;
     const current = adminPreferences || ADMIN_APPEARANCE_DEFAULTS, order = dashboardVisualOrder(current.dashboard_widgets, current.dashboard_widget_sizes), hidden = new Set(normalizeHiddenDashboardWidgets(current.dashboard_hidden_widgets));
+    const docker = window.rustProxyDockerDashboard, representatives = new Set(docker?.collapseHidden?.(order.filter(id => hidden.has(id))) || []);
     const rows = order.map((id, index) => {
+        if (docker?.isDocker?.(id) && hidden.has(id) && !representatives.has(id)) return null;
         const row = el("div", undefined, "dashboard-widget-setting"); row.dataset.dashboardWidgetSetting = id;
         const visible = !hidden.has(id);
         const toggle = el("button", undefined, "dashboard-widget-toggle"); toggle.type = "button"; toggle.dataset.dashboardWidgetAction = "toggle"; toggle.classList.toggle("is-hidden", !visible); toggle.setAttribute("aria-pressed", String(visible)); toggle.setAttribute("aria-label", `${t("dashboardWidgetVisible")}: ${dashboardWidgetLabel(id)}`);
@@ -239,7 +247,7 @@ function renderDashboardWidgetSettings() {
         };
         up.addEventListener("click", () => move(-1)); down.addEventListener("click", () => move(1)); actions.append(up, down); row.append(toggle, actions); return row;
     });
-    list.replaceChildren(...rows);
+    list.replaceChildren(...rows.filter(Boolean));
     list.scrollLeft = previousScroll;
     if (focusedId && focusedAction) {
         const row = [...list.children].find(item => item.dataset.dashboardWidgetSetting === focusedId);

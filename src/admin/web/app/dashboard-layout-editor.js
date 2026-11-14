@@ -183,21 +183,24 @@ window.rustProxyDashboardLayout = (() => {
         });
         visibleRoot.replaceChildren(...(tiles.length ? tiles : [el("p", t("overviewLayoutEditorEmpty"), "fine")]));
         const query = (search?.value || "").trim().toLocaleLowerCase();
-        const hidden = draft.order.filter(id => draft.hidden.has(id)
-            && (typeFilter?.value === "all" || !typeFilter?.value || dashboardWidgetType(id) === typeFilter.value)
-            && (`${label(id)} ${dashboardWidgetTypeLabel(id)}`).toLocaleLowerCase().includes(query));
+        const docker = window.rustProxyDockerDashboard;
+        const hiddenLabel = id => docker?.isDocker?.(id) ? dashboardWidgetBaseLabel(id) : label(id);
+        const collapsed = docker?.collapseHidden?.(draft.order.filter(id => draft.hidden.has(id))) || draft.order.filter(id => draft.hidden.has(id));
+        const hidden = collapsed.filter(id => (typeFilter?.value === "all" || !typeFilter?.value || dashboardWidgetType(id) === typeFilter.value)
+            && (`${hiddenLabel(id)} ${dashboardWidgetTypeLabel(id)}`).toLocaleLowerCase().includes(query));
         const hiddenItems = hidden.map(id => {
             const item = el("div", undefined, "overview-layout-hidden-item");
             item.setAttribute("role", "listitem");
-            const name = el("span", label(id));
+            const name = el("span", hiddenLabel(id));
             const meta = ADMIN_DASHBOARD_BY_ID.get(id)?.description_key;
             if (meta) name.title = t(meta);
+            const picker = docker?.agentPicker?.(id);
             const add = el("button", t("overviewLayoutEditorShow"), "outline");
             add.type = "button";
-            add.setAttribute("aria-label", `${t("overviewLayoutEditorShow")}: ${label(id)}`);
-            add.addEventListener("click", () => { draft.hidden.delete(id); render(); });
+            add.setAttribute("aria-label", `${t("overviewLayoutEditorShow")}: ${hiddenLabel(id)}`);
+            add.addEventListener("click", async () => { const slot = docker?.slotFor?.(id, draft.hidden) || id; add.disabled = true; try { await docker?.addWithScope?.(slot, picker); } finally { add.disabled = false; } draft.hidden.delete(slot); render(); });
             item.append(name, dashboardWidgetTypeBadge(id));
-            const scope = window.rustProxyDockerDashboard?.scopeControl?.(id); if (scope) item.append(scope);
+            if (picker) item.append(picker);
             item.append(add);
             return item;
         });

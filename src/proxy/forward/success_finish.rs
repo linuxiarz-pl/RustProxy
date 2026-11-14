@@ -96,11 +96,12 @@ let transformed_plan =
         || (ignore_static_cookie && crate::cache::varies_on(response.headers(), "cookie")) {
         None
     } else {
-        crate::cache::plan(
+        crate::cache::plan_with(
             response.status(),
             response.headers(),
             cache_settings,
             upstream_started.elapsed(),
+            &cache_rule_overrides,
         )
     };
 let outcome = if cache_ticket.is_some() {
@@ -181,6 +182,7 @@ if let (Some(ticket), Some(plan), Some(transformed)) =
                 local: local.0,
                 tls,
                 base_headers: proactive_base_headers.clone(),
+                rule_context: cache_rule_context.clone(),
             },
             proactive_ticket,
             proactive_remaining_ttl,

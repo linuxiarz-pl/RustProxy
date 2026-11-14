@@ -29,7 +29,7 @@
   z-index: 80;
   inset-inline-end: 0;
   top: calc(100% + 4px);
-  width: calc(min(190px, 100vw - 24px));
+  width: calc(min(190px, calc(100 * var(--rp-vw)) - 24px));
   overflow: visible;
   padding: 4px;
   display: grid;
@@ -121,7 +121,7 @@
 }
 
 .logs-dialog .table-scroll {
-  max-height: calc(min(60dvh, 580px));
+  max-height: calc((calc(min(60dvh, 580px))) / var(--ui-scale, 1));
   overflow: auto;
   border-top: 1px solid var(--line);
 }
@@ -152,13 +152,13 @@
   position: fixed;
   inset: auto 12px 10px auto;
   margin: 0;
-  width: calc(min(1180px, 100vw - 24px));
-  max-height: 46dvh;
+  width: calc((calc(min(1180px, 100vw - 24px))) / var(--ui-scale, 1));
+  max-height: calc((46dvh) / var(--ui-scale, 1));
   z-index: 20;
 }
 
 .logs-dialog.docked .table-scroll {
-  max-height: calc(46dvh - 160px);
+  max-height: calc((calc(46dvh - 160px)) / var(--ui-scale, 1));
 }
 
 .cache-toolbar {
@@ -443,7 +443,7 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
 }
 
 .cache-operation-dialog {
-  width: calc(min(920px, 100vw - 32px));
+  width: calc((calc(min(920px, 100vw - 32px))) / var(--ui-scale, 1));
 }
 
 .transform-applied-key,
@@ -495,16 +495,16 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
 }
 
 .config-history-dialog {
-  width: calc(min(1180px, 100vw - 24px));
-  max-width: calc(100vw - 24px);
-  max-height: calc(100dvh - 28px);
+  width: calc((calc(min(1180px, 100vw - 24px))) / var(--ui-scale, 1));
+  max-width: calc((calc(100vw - 24px)) / var(--ui-scale, 1));
+  max-height: calc((calc(100dvh - 28px)) / var(--ui-scale, 1));
   overflow: hidden;
 }
 
 .config-history-dialog[open] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  height: calc(min(820px, 100dvh - 28px));
+  height: calc((calc(min(820px, 100dvh - 28px))) / var(--ui-scale, 1));
 }
 
 .config-history-layout {
@@ -663,7 +663,7 @@ button.config-history-day.is-selected,
 }
 
 .file-logs-table {
-  max-height: 62vh;
+  max-height: calc(62 * var(--rp-vh));
 }
 
 .file-logs-table thead th {
@@ -727,7 +727,7 @@ button.config-history-day.is-selected,
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  max-height: 24vh;
+  max-height: calc(24 * var(--rp-vh));
   margin-top: 5px;
   line-height: 1.28;
 }
@@ -767,7 +767,7 @@ button.config-history-day.is-selected,
   inset-inline-end: 0;
   display: grid;
   gap: 7px;
-  width: calc(min(420px, 100vw - 36px));
+  width: calc(min(420px, calc(100 * var(--rp-vw)) - 36px));
   padding: 12px;
   border: 1px solid var(--line);
   background: var(--panel2);
@@ -792,7 +792,7 @@ button.config-history-day.is-selected,
 }
 
 .file-log-column-picker .log-column-options {
-  width: calc(min(360px, 100vw - 24px));
+  width: calc(min(360px, calc(100 * var(--rp-vw)) - 24px));
   max-height: 420px;
   overflow: auto;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -895,8 +895,8 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 }
 
 .cache-varnish-info .metric-info-popover {
-  width: calc(min(440px, 100vw - 56px));
-  max-height: calc(min(65vh, 450px));
+  width: calc(min(440px, calc(100 * var(--rp-vw)) - 56px));
+  max-height: calc(min(calc(65 * var(--rp-vh)), 450px));
   overflow-y: auto;
 }
 
@@ -908,9 +908,9 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 }
 
 .cache-maintenance-info .metric-info-popover {
-  max-height: calc(min(60vh, 420px));
+  max-height: calc(min(calc(60 * var(--rp-vh)), 420px));
   overflow-y: auto;
-  width: calc(min(440px, 100vw - 56px));
+  width: calc(min(440px, calc(100 * var(--rp-vw)) - 56px));
 }
 
 .cache-maintenance-info .metric-info-popover code {
@@ -1049,9 +1049,9 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 }
 
 .config-history-json-dialog {
-  width: calc(min(1200px, 100vw - 24px));
-  max-width: calc(100vw - 24px);
-  max-height: calc(100dvh - 28px);
+  width: calc((calc(min(1200px, 100vw - 24px))) / var(--ui-scale, 1));
+  max-width: calc((calc(100vw - 24px)) / var(--ui-scale, 1));
+  max-height: calc((calc(100dvh - 28px)) / var(--ui-scale, 1));
   overflow: auto;
 }
 
@@ -1068,7 +1068,7 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
   background: var(--panel);
   border: 0;
   overflow: auto;
-  max-height: 68dvh;
+  max-height: calc(68 * var(--rp-dvh));
   font: 11px/1.5 var(--mono);
 }
 

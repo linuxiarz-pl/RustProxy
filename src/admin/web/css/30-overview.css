@@ -46,7 +46,7 @@ html[data-theme=cream] :is(.card, .stat, dialog) {
   font-weight: 450;
   letter-spacing: -1px;
   line-height: 1.3;
-  font-size: calc(clamp(20px, 1.8vw, 26px));
+  font-size: calc(clamp(20px, calc(1.8 * var(--rp-vw)), 26px));
   margin: 4px 0;
 }
 
@@ -1638,7 +1638,7 @@ html[data-chart-style] :is(#workspace, dialog) svg polyline {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-  max-height: calc(min(30vh, 240px));
+  max-height: calc(min(calc(30 * var(--rp-vh)), 240px));
   overflow-y: auto;
   padding: 10px 12px;
   border-top: 1px solid var(--line);
@@ -2349,8 +2349,8 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
 }
 
 .overview-presets-dialog {
-  width: calc(min(730px, 100vw - 24px));
-  max-height: calc(100dvh - 24px);
+  width: calc((calc(min(730px, 100vw - 24px))) / var(--ui-scale, 1));
+  max-height: calc((calc(100dvh - 24px)) / var(--ui-scale, 1));
   overflow-y: auto;
 }
 
@@ -2887,7 +2887,7 @@ html[data-table-density=compact] .bo-stack { margin-top: 3px; }
 .docker-load-name { overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .docker-load-bar { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px; min-width: 0; }
 .docker-load-bar>small { color: var(--muted); font: 9px var(--mono); }
-.docker-load-bar>i { display: block; height: 5px; overflow: hidden; border-radius: 3px; background: var(--line); }
+.docker-load-bar>i { display: block; height: 5px; overflow: hidden; border-radius: var(--rp-progress-radius, 0px); background: var(--line); }
 .docker-load-bar>i>b { display: block; height: 100%; border-radius: inherit; background: var(--green); }
 .docker-load-bar>i.is-warn>b { background: var(--accent); }
 .docker-load-bar>i.is-high>b { background: var(--red); }

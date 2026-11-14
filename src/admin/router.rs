@@ -88,6 +88,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/drafts.js"),
             include_str!("web/integrations.js"),
             include_str!("web/acl-picker.js"),
+            include_str!("web/cache-rules.js"),
             admin_vhosts_javascript(),
             include_str!("web/web-server-profiles.js"),
             include_str!("web/web-server.js"),
@@ -100,6 +101,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/transform-panel.js"),
             include_str!("web/acme.js"),
             include_str!("web/settings.js"),
+            include_str!("web/system-info.js"),
             include_str!("web/certificate-api.js"),
             include_str!("web/api-tokens.js"),
             include_str!("web/prometheus-token.js"),
@@ -249,6 +251,15 @@ pub fn router(state: Arc<App>) -> Router {
             post(cache_invalidate).layer(DefaultBodyLimit::max(16 * 1024)),
         )
         .route("/api/cache/bans", get(cache_bans))
+        .route("/api/cache/rules/stats", get(cache_rules_stats))
+        .route(
+            "/api/cache/rules/test",
+            post(cache_rules_test).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
+        .route(
+            "/api/cache/rules/import-vcl",
+            post(cache_rules_import_vcl).layer(DefaultBodyLimit::max(300 * 1024)),
+        )
         .route("/api/cache/bans/{id}", delete(cache_ban_delete))
         .route("/api/tunnels", get(active_tunnels))
         .route(

@@ -1,4 +1,6 @@
 include!("model.rs");
+include!("rules.rs");
+include!("vcl.rs");
 include!("stats.rs");
 include!("lifecycle.rs");
 include!("cold.rs");

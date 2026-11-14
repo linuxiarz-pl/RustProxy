@@ -79,6 +79,9 @@
   --traffic-h2: var(--chart-secondary);
   --traffic-h3: var(--chart-tertiary);
   --ui-scale: 1;
+  --rp-vw: calc(1vw / var(--ui-scale, 1));
+  --rp-vh: calc(1vh / var(--ui-scale, 1));
+  --rp-dvh: calc(1dvh / var(--ui-scale, 1));
   --ui-field-font-size: 12px;
   --ui-field-pad-y: 6px;
   --ui-field-pad-x: 8px;

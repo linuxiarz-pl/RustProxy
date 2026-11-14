@@ -1,0 +1,1192 @@
+pub const MAX_CACHE_RULES: usize = 128;
+const MAX_RULE_CONDITIONS: usize = 16;
+const MAX_RULE_ACTIONS: usize = 16;
+const MAX_RULE_VALUES: usize = 64;
+const MAX_RULE_VALUE_BYTES: usize = 512;
+const MAX_RULE_REGEX_BYTES: usize = 1 << 16;
+const MAX_RULE_TTL_SECONDS: u64 = 365 * 86_400;
+const PROTECTED_RULE_HEADERS: &[&str] = &[
+    "connection",
+    "content-length",
+    "content-encoding",
+    "content-range",
+    "date",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "set-cookie",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+    "host",
+    "alt-svc",
+];
+
+fn yes_rule() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum RuleStage {
+    #[default]
+    Request,
+    Response,
+    Deliver,
+}
+
+impl RuleStage {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Request => "request",
+            Self::Response => "response",
+            Self::Deliver => "deliver",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum RuleMatch {
+    #[default]
+    All,
+    Any,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ConditionField {
+    Host,
+    Url,
+    Path,
+    Extension,
+    Method,
+    Query,
+    Header,
+    Cookie,
+    ClientIp,
+    Status,
+    ContentType,
+    ResponseHeader,
+}
+
+impl ConditionField {
+    fn needs_name(self) -> bool {
+        matches!(
+            self,
+            Self::Query | Self::Header | Self::Cookie | Self::ResponseHeader
+        )
+    }
+    fn response_only(self) -> bool {
+        matches!(
+            self,
+            Self::Status | Self::ContentType | Self::ResponseHeader
+        )
+    }
+    fn case_insensitive(self) -> bool {
+        matches!(
+            self,
+            Self::Host | Self::Method | Self::Extension | Self::ContentType
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ConditionOperator {
+    Equals,
+    Prefix,
+    Suffix,
+    Contains,
+    Glob,
+    Regex,
+    Exists,
+    Cidr,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct RuleCondition {
+    pub field: ConditionField,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub operator: ConditionOperator,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub negate: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RuleAction {
+    Pass,
+    StripCookies {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        keep: Vec<String>,
+    },
+    StripQuery {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        params: Vec<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        keep_only: bool,
+    },
+    HashHeader {
+        name: String,
+    },
+    HashCookie {
+        name: String,
+    },
+    Ttl {
+        seconds: u64,
+    },
+    Grace {
+        seconds: u64,
+    },
+    NoStore,
+    IgnoreCacheControl,
+    StripSetCookie,
+    SetHeader {
+        name: String,
+        value: String,
+    },
+    RemoveHeader {
+        name: String,
+    },
+}
+
+impl RuleAction {
+    fn stage(&self) -> RuleStage {
+        match self {
+            Self::Pass
+            | Self::StripCookies { .. }
+            | Self::StripQuery { .. }
+            | Self::HashHeader { .. }
+            | Self::HashCookie { .. } => RuleStage::Request,
+            Self::Ttl { .. }
+            | Self::Grace { .. }
+            | Self::NoStore
+            | Self::IgnoreCacheControl
+            | Self::StripSetCookie => RuleStage::Response,
+            Self::SetHeader { .. } | Self::RemoveHeader { .. } => RuleStage::Deliver,
+        }
+    }
+    fn aspect(&self) -> Option<&'static str> {
+        match self {
+            Self::Pass => Some("pass"),
+            Self::Ttl { .. } => Some("ttl"),
+            Self::Grace { .. } => Some("grace"),
+            Self::NoStore => Some("store"),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Rule {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    #[serde(default = "yes_rule")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub stage: RuleStage,
+    #[serde(default, rename = "match")]
+    pub match_mode: RuleMatch,
+    #[serde(default)]
+    pub conditions: Vec<RuleCondition>,
+    pub actions: Vec<RuleAction>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stop: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub vhosts: Vec<String>,
+}
+
+fn rule_header_name(value: &str) -> Result<http::HeaderName> {
+    let name = http::HeaderName::from_bytes(value.trim().as_bytes())
+        .map_err(|_| anyhow::anyhow!("invalid header name {value:?}"))?;
+    Ok(name)
+}
+
+fn valid_cookie_name(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && !b"()<>@,;:\\\"/[]?={}".contains(&byte))
+}
+
+fn valid_query_pattern(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && byte != b'&' && byte != b'=' && byte != b'#')
+}
+
+pub fn validate_rules(rules: &[Rule], global: bool) -> Result<()> {
+    ensure!(
+        rules.len() <= MAX_CACHE_RULES,
+        "at most {MAX_CACHE_RULES} cache rules are supported"
+    );
+    let mut ids = HashSet::new();
+    for rule in rules {
+        compile_rule(rule, RuleOrigin::Global, "")?;
+        ensure!(
+            ids.insert(rule.id.as_str()),
+            "duplicate cache rule id {}",
+            rule.id
+        );
+        ensure!(
+            global || rule.vhosts.is_empty(),
+            "vhost cache rule {} cannot list vhosts",
+            rule.id
+        );
+        for vhost in &rule.vhosts {
+            ensure!(
+                crate::config::valid_id(vhost),
+                "cache rule {} lists an invalid vhost id",
+                rule.id
+            );
+        }
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RuleOrigin {
+    Vhost,
+    Global,
+}
+
+#[derive(Debug)]
+enum Matcher {
+    Exact(Vec<String>),
+    Prefix(Vec<String>),
+    Suffix(Vec<String>),
+    Contains(Vec<String>),
+    Glob(Vec<Vec<String>>),
+    Regex(regex::Regex),
+    Exists,
+    Cidr(Vec<ipnet::IpNet>),
+    Status(Vec<(u16, u16)>),
+}
+
+impl Matcher {
+    fn test(&self, value: &str) -> bool {
+        match self {
+            Self::Exact(values) => values.iter().any(|item| item == value),
+            Self::Prefix(values) => values.iter().any(|item| value.starts_with(item.as_str())),
+            Self::Suffix(values) => values.iter().any(|item| value.ends_with(item.as_str())),
+            Self::Contains(values) => values.iter().any(|item| value.contains(item.as_str())),
+            Self::Glob(patterns) => patterns.iter().any(|parts| glob_match(parts, value)),
+            Self::Regex(regex) => regex.is_match(value),
+            Self::Exists => true,
+            Self::Cidr(nets) => value
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| nets.iter().any(|net| net.contains(&ip))),
+            Self::Status(ranges) => value.parse::<u16>().is_ok_and(|code| {
+                ranges
+                    .iter()
+                    .any(|(low, high)| (*low..=*high).contains(&code))
+            }),
+        }
+    }
+}
+
+fn glob_parts(pattern: &str) -> Vec<String> {
+    pattern.split('*').map(str::to_owned).collect()
+}
+
+fn glob_match(parts: &[String], value: &str) -> bool {
+    if parts.len() == 1 {
+        return parts[0] == value;
+    }
+    let (first, rest) = parts.split_first().unwrap_or((&parts[0], &[]));
+    let Some(mut remaining) = value.strip_prefix(first.as_str()) else {
+        return false;
+    };
+    let (last, middle) = rest.split_last().unwrap_or((&parts[0], &[]));
+    for part in middle {
+        match remaining.find(part.as_str()) {
+            Some(index) => remaining = &remaining[index + part.len()..],
+            None => return false,
+        }
+    }
+    remaining.len() >= last.len() && remaining.ends_with(last.as_str())
+}
+
+fn status_range(value: &str) -> Option<(u16, u16)> {
+    let value = value.trim().to_ascii_lowercase();
+    if value.len() == 3 && value.ends_with("xx") {
+        let class = value[..1]
+            .parse::<u16>()
+            .ok()
+            .filter(|class| (1..=5).contains(class))?;
+        return Some((class * 100, class * 100 + 99));
+    }
+    if let Some((low, high)) = value.split_once('-') {
+        let low = low.trim().parse::<u16>().ok()?;
+        let high = high.trim().parse::<u16>().ok()?;
+        return ((100..=599).contains(&low) && (low..=599).contains(&high)).then_some((low, high));
+    }
+    let code = value
+        .parse::<u16>()
+        .ok()
+        .filter(|code| (100..=599).contains(code))?;
+    Some((code, code))
+}
+
+#[derive(Debug)]
+struct CompiledCondition {
+    field: ConditionField,
+    name: Option<String>,
+    header: Option<http::HeaderName>,
+    matcher: Matcher,
+    negate: bool,
+}
+
+#[derive(Debug)]
+pub struct CompiledRule {
+    pub id: String,
+    pub name: String,
+    pub origin: RuleOrigin,
+    pub stage: RuleStage,
+    match_mode: RuleMatch,
+    conditions: Vec<CompiledCondition>,
+    actions: Vec<RuleAction>,
+    stop: bool,
+    counter: Arc<AtomicU64>,
+}
+
+fn compile_condition(condition: &RuleCondition, stage: RuleStage) -> Result<CompiledCondition> {
+    ensure!(
+        !(condition.field.response_only() && stage == RuleStage::Request),
+        "response conditions cannot be used in request rules"
+    );
+    let name = condition
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    ensure!(
+        condition.field.needs_name() == name.is_some(),
+        "condition {:?} {} a name",
+        condition.field,
+        if condition.field.needs_name() {
+            "needs"
+        } else {
+            "does not take"
+        }
+    );
+    let mut header = None;
+    if let Some(name) = name {
+        match condition.field {
+            ConditionField::Header | ConditionField::ResponseHeader => {
+                header = Some(rule_header_name(name)?)
+            }
+            ConditionField::Cookie => ensure!(valid_cookie_name(name), "invalid cookie name"),
+            ConditionField::Query => {
+                ensure!(valid_query_pattern(name), "invalid query parameter name")
+            }
+            _ => {}
+        }
+    }
+    ensure!(
+        condition.values.len() <= MAX_RULE_VALUES,
+        "too many condition values"
+    );
+    ensure!(
+        condition.values.iter().all(
+            |value| value.len() <= MAX_RULE_VALUE_BYTES && !value.chars().any(char::is_control)
+        ),
+        "condition values must be at most {MAX_RULE_VALUE_BYTES} bytes without control characters"
+    );
+    let fold = condition.field.case_insensitive();
+    let values: Vec<String> = condition
+        .values
+        .iter()
+        .map(|value| {
+            if fold {
+                value.to_ascii_lowercase()
+            } else {
+                value.clone()
+            }
+        })
+        .collect();
+    let needs_values = condition.operator != ConditionOperator::Exists;
+    ensure!(
+        needs_values == !values.is_empty(),
+        "operator {:?} {} values",
+        condition.operator,
+        if needs_values {
+            "needs"
+        } else {
+            "does not take"
+        }
+    );
+    ensure!(
+        condition.operator != ConditionOperator::Exists || condition.field.needs_name(),
+        "exists is only available for query, header and cookie conditions"
+    );
+    ensure!(
+        (condition.operator == ConditionOperator::Cidr)
+            == (condition.field == ConditionField::ClientIp),
+        "client IP conditions use the cidr operator only"
+    );
+    let matcher = match condition.operator {
+        ConditionOperator::Equals if condition.field == ConditionField::Status => Matcher::Status(
+            values
+                .iter()
+                .map(|value| {
+                    status_range(value).ok_or_else(|| anyhow::anyhow!("invalid status {value:?}"))
+                })
+                .collect::<Result<_>>()?,
+        ),
+        _ if condition.field == ConditionField::Status => {
+            anyhow::bail!("status conditions use the equals operator (200, 4xx, 500-599)")
+        }
+        ConditionOperator::Equals => Matcher::Exact(values),
+        ConditionOperator::Prefix => Matcher::Prefix(values),
+        ConditionOperator::Suffix => Matcher::Suffix(values),
+        ConditionOperator::Contains => Matcher::Contains(values),
+        ConditionOperator::Glob => {
+            Matcher::Glob(values.iter().map(|value| glob_parts(value)).collect())
+        }
+        ConditionOperator::Regex => {
+            let joined = if values.len() == 1 {
+                values[0].clone()
+            } else {
+                values
+                    .iter()
+                    .map(|value| format!("(?:{value})"))
+                    .collect::<Vec<_>>()
+                    .join("|")
+            };
+            let regex = regex::RegexBuilder::new(&joined)
+                .case_insensitive(fold)
+                .size_limit(MAX_RULE_REGEX_BYTES * 16)
+                .dfa_size_limit(MAX_RULE_REGEX_BYTES * 16)
+                .build()
+                .map_err(|error| anyhow::anyhow!("invalid regular expression: {error}"))?;
+            Matcher::Regex(regex)
+        }
+        ConditionOperator::Exists => Matcher::Exists,
+        ConditionOperator::Cidr => Matcher::Cidr(
+            values
+                .iter()
+                .map(|value| {
+                    let value = value.trim();
+                    if value.contains('/') {
+                        value
+                            .parse::<ipnet::IpNet>()
+                            .map_err(|_| anyhow::anyhow!("invalid CIDR {value:?}"))
+                    } else {
+                        value
+                            .parse::<std::net::IpAddr>()
+                            .map(ipnet::IpNet::from)
+                            .map_err(|_| anyhow::anyhow!("invalid IP address {value:?}"))
+                    }
+                })
+                .collect::<Result<_>>()?,
+        ),
+    };
+    Ok(CompiledCondition {
+        field: condition.field,
+        name: name.map(str::to_owned),
+        header,
+        matcher,
+        negate: condition.negate,
+    })
+}
+
+fn validate_action(action: &RuleAction) -> Result<()> {
+    match action {
+        RuleAction::StripCookies { keep } => {
+            ensure!(keep.len() <= MAX_RULE_VALUES, "too many cookie names");
+            ensure!(
+                keep.iter().all(|name| valid_cookie_name(name)),
+                "invalid cookie name"
+            );
+        }
+        RuleAction::StripQuery { params, keep_only } => {
+            ensure!(
+                !params.is_empty() || !keep_only,
+                "keep only needs at least one parameter"
+            );
+            ensure!(params.len() <= MAX_RULE_VALUES, "too many query parameters");
+            ensure!(
+                params.iter().all(|name| valid_query_pattern(name)),
+                "invalid query parameter pattern"
+            );
+        }
+        RuleAction::HashHeader { name } => {
+            let header = rule_header_name(name)?;
+            ensure!(
+                header != http::header::COOKIE && header != http::header::AUTHORIZATION,
+                "use hash cookie instead of hashing the whole Cookie or Authorization header"
+            );
+        }
+        RuleAction::HashCookie { name } => ensure!(valid_cookie_name(name), "invalid cookie name"),
+        RuleAction::Ttl { seconds } | RuleAction::Grace { seconds } => {
+            ensure!(
+                *seconds <= MAX_RULE_TTL_SECONDS,
+                "TTL and grace are limited to one year"
+            )
+        }
+        RuleAction::SetHeader { name, value } => {
+            let header = rule_header_name(name)?;
+            ensure!(
+                !PROTECTED_RULE_HEADERS.contains(&header.as_str()),
+                "header {header} cannot be changed by cache rules"
+            );
+            ensure!(
+                value.len() <= 1024 && HeaderValue::from_str(value).is_ok(),
+                "invalid header value"
+            );
+        }
+        RuleAction::RemoveHeader { name } => {
+            let header = rule_header_name(name)?;
+            ensure!(
+                !PROTECTED_RULE_HEADERS.contains(&header.as_str()),
+                "header {header} cannot be changed by cache rules"
+            );
+        }
+        RuleAction::Pass
+        | RuleAction::NoStore
+        | RuleAction::IgnoreCacheControl
+        | RuleAction::StripSetCookie => {}
+    }
+    Ok(())
+}
+
+static RULE_COUNTERS: std::sync::LazyLock<Mutex<HashMap<String, Arc<AtomicU64>>>> =
+    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn rule_counter(origin: RuleOrigin, scope: &str, id: &str) -> Arc<AtomicU64> {
+    let key = match origin {
+        RuleOrigin::Global => format!("global:{id}"),
+        RuleOrigin::Vhost => format!("vhost:{scope}:{id}"),
+    };
+    let mut counters = RULE_COUNTERS.lock().unwrap_or_else(|e| e.into_inner());
+    if counters.len() > 16_384 && !counters.contains_key(&key) {
+        counters.retain(|_, counter| Arc::strong_count(counter) > 1);
+    }
+    counters
+        .entry(key)
+        .or_insert_with(|| Arc::new(AtomicU64::new(0)))
+        .clone()
+}
+
+pub fn rule_hit_counts() -> BTreeMap<String, u64> {
+    RULE_COUNTERS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .map(|(key, counter)| (key.clone(), counter.load(Ordering::Relaxed)))
+        .collect()
+}
+
+fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<CompiledRule> {
+    ensure!(
+        crate::config::valid_id(&rule.id),
+        "invalid cache rule id {:?}",
+        rule.id
+    );
+    ensure!(
+        rule.name.len() <= 96 && !rule.name.chars().any(char::is_control),
+        "cache rule names must be at most 96 characters"
+    );
+    ensure!(
+        rule.conditions.len() <= MAX_RULE_CONDITIONS,
+        "cache rule {} has too many conditions",
+        rule.id
+    );
+    ensure!(
+        !rule.actions.is_empty() && rule.actions.len() <= MAX_RULE_ACTIONS,
+        "cache rule {} needs 1-{MAX_RULE_ACTIONS} actions",
+        rule.id
+    );
+    for action in &rule.actions {
+        ensure!(
+            action.stage() == rule.stage,
+            "cache rule {}: action is not available in the {} stage",
+            rule.id,
+            rule.stage.label()
+        );
+        validate_action(action)
+            .map_err(|error| anyhow::anyhow!("cache rule {}: {error}", rule.id))?;
+    }
+    let conditions = rule
+        .conditions
+        .iter()
+        .map(|condition| compile_condition(condition, rule.stage))
+        .collect::<Result<Vec<_>>>()
+        .map_err(|error| anyhow::anyhow!("cache rule {}: {error}", rule.id))?;
+    Ok(CompiledRule {
+        id: rule.id.clone(),
+        name: rule.name.clone(),
+        origin,
+        stage: rule.stage,
+        match_mode: rule.match_mode,
+        conditions,
+        actions: rule.actions.clone(),
+        stop: rule.stop,
+        counter: rule_counter(origin, scope, &rule.id),
+    })
+}
+
+#[derive(Debug, Default)]
+pub struct CompiledRules {
+    request: Vec<CompiledRule>,
+    response: Vec<CompiledRule>,
+    deliver: Vec<CompiledRule>,
+}
+
+impl CompiledRules {
+    pub fn compile(
+        vhost_id: &str,
+        vhost: &[Rule],
+        global: &[Rule],
+        ignore_global: bool,
+    ) -> Result<Self> {
+        let mut compiled = Self::default();
+        let globals = global
+            .iter()
+            .filter(|rule| {
+                !ignore_global
+                    && (rule.vhosts.is_empty() || rule.vhosts.iter().any(|id| id == vhost_id))
+            })
+            .map(|rule| (rule, RuleOrigin::Global));
+        for (rule, origin) in vhost
+            .iter()
+            .map(|rule| (rule, RuleOrigin::Vhost))
+            .chain(globals)
+        {
+            if !rule.enabled {
+                continue;
+            }
+            let item = compile_rule(rule, origin, vhost_id)?;
+            match item.stage {
+                RuleStage::Request => compiled.request.push(item),
+                RuleStage::Response => compiled.response.push(item),
+                RuleStage::Deliver => compiled.deliver.push(item),
+            }
+        }
+        Ok(compiled)
+    }
+    pub fn is_empty(&self) -> bool {
+        self.request.is_empty() && self.response.is_empty() && self.deliver.is_empty()
+    }
+    pub fn has_late_rules(&self) -> bool {
+        !self.response.is_empty() || !self.deliver.is_empty()
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct RuleRequest {
+    pub host: String,
+    pub path: String,
+    pub query: Option<String>,
+    pub method: Method,
+    pub headers: HeaderMap,
+    pub client_ip: Option<std::net::IpAddr>,
+}
+
+fn cookie_values(headers: &HeaderMap) -> impl Iterator<Item = (&str, &str)> {
+    headers
+        .get_all(http::header::COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(';'))
+        .filter_map(|pair| {
+            let pair = pair.trim();
+            if pair.is_empty() {
+                return None;
+            }
+            Some(pair.split_once('=').unwrap_or((pair, "")))
+        })
+}
+
+fn query_pairs(query: &str) -> impl Iterator<Item = (&str, &str)> {
+    query
+        .split('&')
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| pair.split_once('=').unwrap_or((pair, "")))
+}
+
+fn query_name_matches(pattern: &str, name: &str) -> bool {
+    if pattern.contains('*') {
+        glob_match(&glob_parts(pattern), name)
+    } else {
+        pattern == name
+    }
+}
+
+impl CompiledCondition {
+    fn values<'a>(
+        &self,
+        request: &'a RuleRequest,
+        response: Option<(StatusCode, &'a HeaderMap)>,
+    ) -> Vec<std::borrow::Cow<'a, str>> {
+        use std::borrow::Cow;
+        let name = self.name.as_deref().unwrap_or("");
+        match self.field {
+            ConditionField::Host => vec![Cow::Owned(request.host.to_ascii_lowercase())],
+            ConditionField::Url => vec![match &request.query {
+                Some(query) => Cow::Owned(format!("{}?{}", request.path, query)),
+                None => Cow::Borrowed(request.path.as_str()),
+            }],
+            ConditionField::Path => vec![Cow::Borrowed(request.path.as_str())],
+            ConditionField::Extension => {
+                let last = request.path.rsplit('/').next().unwrap_or("");
+                vec![Cow::Owned(
+                    last.rsplit_once('.')
+                        .map(|(_, ext)| ext.to_ascii_lowercase())
+                        .unwrap_or_default(),
+                )]
+            }
+            ConditionField::Method => {
+                vec![Cow::Owned(request.method.as_str().to_ascii_lowercase())]
+            }
+            ConditionField::Query => request
+                .query
+                .as_deref()
+                .map(|query| {
+                    query_pairs(query)
+                        .filter(|(key, _)| query_name_matches(name, key))
+                        .map(|(_, value)| Cow::Borrowed(value))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            ConditionField::Header => self
+                .header
+                .as_ref()
+                .map(|header| {
+                    request
+                        .headers
+                        .get_all(header)
+                        .iter()
+                        .filter_map(|v| v.to_str().ok())
+                        .map(Cow::Borrowed)
+                        .collect()
+                })
+                .unwrap_or_default(),
+            ConditionField::Cookie => cookie_values(&request.headers)
+                .filter(|(key, _)| *key == name)
+                .map(|(_, value)| Cow::Borrowed(value))
+                .collect(),
+            ConditionField::ClientIp => request
+                .client_ip
+                .map(|ip| vec![Cow::Owned(ip.to_string())])
+                .unwrap_or_default(),
+            ConditionField::Status => response
+                .map(|(status, _)| vec![Cow::Owned(status.as_u16().to_string())])
+                .unwrap_or_default(),
+            ConditionField::ContentType => response
+                .and_then(|(_, headers)| headers.get(http::header::CONTENT_TYPE))
+                .and_then(|value| value.to_str().ok())
+                .map(|value| {
+                    vec![Cow::Owned(
+                        value
+                            .split(';')
+                            .next()
+                            .unwrap_or("")
+                            .trim()
+                            .to_ascii_lowercase(),
+                    )]
+                })
+                .unwrap_or_default(),
+            ConditionField::ResponseHeader => match (response, self.header.as_ref()) {
+                (Some((_, headers)), Some(header)) => headers
+                    .get_all(header)
+                    .iter()
+                    .filter_map(|v| v.to_str().ok())
+                    .map(Cow::Borrowed)
+                    .collect(),
+                _ => Vec::new(),
+            },
+        }
+    }
+    fn matches(&self, request: &RuleRequest, response: Option<(StatusCode, &HeaderMap)>) -> bool {
+        let values = self.values(request, response);
+        let found = match self.matcher {
+            Matcher::Exists => !values.is_empty(),
+            _ => values.iter().any(|value| self.matcher.test(value)),
+        };
+        found != self.negate
+    }
+}
+
+impl CompiledRule {
+    fn matches(&self, request: &RuleRequest, response: Option<(StatusCode, &HeaderMap)>) -> bool {
+        if self.conditions.is_empty() {
+            return true;
+        }
+        match self.match_mode {
+            RuleMatch::All => self
+                .conditions
+                .iter()
+                .all(|condition| condition.matches(request, response)),
+            RuleMatch::Any => self
+                .conditions
+                .iter()
+                .any(|condition| condition.matches(request, response)),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct RuleMatchInfo {
+    pub id: String,
+    pub name: String,
+    pub origin: RuleOrigin,
+    pub stage: RuleStage,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct RuleOverride {
+    pub aspect: &'static str,
+    pub winner: String,
+    pub ignored: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct RequestRuleOutcome {
+    pub pass: Option<String>,
+    pub strip_cookies: Option<Vec<String>>,
+    pub query_edits: Vec<(Vec<String>, bool)>,
+    pub hash: Vec<String>,
+    pub matched: Vec<RuleMatchInfo>,
+    pub overridden: Vec<RuleOverride>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+pub struct ResponseOverrides {
+    pub ttl: Option<u64>,
+    pub grace: Option<u64>,
+    pub no_store: bool,
+    pub ignore_cache_control: bool,
+    pub strip_set_cookie: bool,
+}
+
+impl ResponseOverrides {
+    pub const NONE: Self = Self {
+        ttl: None,
+        grace: None,
+        no_store: false,
+        ignore_cache_control: false,
+        strip_set_cookie: false,
+    };
+    pub fn is_none(&self) -> bool {
+        *self == Self::NONE
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct ResponseRuleOutcome {
+    pub overrides: ResponseOverrides,
+    pub matched: Vec<RuleMatchInfo>,
+    pub overridden: Vec<RuleOverride>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct DeliverRuleOutcome {
+    pub set: Vec<(String, String)>,
+    pub remove: Vec<String>,
+    pub matched: Vec<RuleMatchInfo>,
+}
+
+fn info(rule: &CompiledRule) -> RuleMatchInfo {
+    RuleMatchInfo {
+        id: rule.id.clone(),
+        name: rule.name.clone(),
+        origin: rule.origin,
+        stage: rule.stage,
+    }
+}
+
+fn claim(
+    owners: &mut HashMap<&'static str, String>,
+    overridden: &mut Vec<RuleOverride>,
+    aspect: &'static str,
+    rule: &CompiledRule,
+) -> bool {
+    let label = format!(
+        "{}:{}",
+        match rule.origin {
+            RuleOrigin::Vhost => "vhost",
+            RuleOrigin::Global => "global",
+        },
+        rule.id
+    );
+    match owners.get(aspect) {
+        Some(winner) => {
+            if winner != &label {
+                overridden.push(RuleOverride {
+                    aspect,
+                    winner: winner.clone(),
+                    ignored: label,
+                });
+            }
+            false
+        }
+        None => {
+            owners.insert(aspect, label);
+            true
+        }
+    }
+}
+
+impl CompiledRules {
+    pub fn evaluate_request(&self, request: &RuleRequest, count: bool) -> RequestRuleOutcome {
+        let mut outcome = RequestRuleOutcome::default();
+        let mut owners = HashMap::new();
+        for rule in &self.request {
+            if !rule.matches(request, None) {
+                continue;
+            }
+            if count {
+                rule.counter.fetch_add(1, Ordering::Relaxed);
+            }
+            outcome.matched.push(info(rule));
+            for action in &rule.actions {
+                if let Some(aspect) = action.aspect() {
+                    if !claim(&mut owners, &mut outcome.overridden, aspect, rule) {
+                        continue;
+                    }
+                }
+                match action {
+                    RuleAction::Pass => outcome.pass = Some(rule.id.clone()),
+                    RuleAction::StripCookies { keep } => match &mut outcome.strip_cookies {
+                        Some(existing) => existing.retain(|name| keep.contains(name)),
+                        None => outcome.strip_cookies = Some(keep.clone()),
+                    },
+                    RuleAction::StripQuery { params, keep_only } => {
+                        outcome.query_edits.push((params.clone(), *keep_only))
+                    }
+                    RuleAction::HashHeader { name } => {
+                        let value = rule_header_name(name)
+                            .ok()
+                            .map(|header| {
+                                request
+                                    .headers
+                                    .get_all(&header)
+                                    .iter()
+                                    .filter_map(|v| v.to_str().ok())
+                                    .collect::<Vec<_>>()
+                                    .join(",")
+                            })
+                            .unwrap_or_default();
+                        outcome
+                            .hash
+                            .push(format!("h:{}={value}", name.to_ascii_lowercase()));
+                    }
+                    RuleAction::HashCookie { name } => {
+                        let value = cookie_values(&request.headers)
+                            .find(|(key, _)| key == name)
+                            .map(|(_, value)| value)
+                            .unwrap_or("");
+                        outcome.hash.push(format!("c:{name}={value}"));
+                    }
+                    _ => {}
+                }
+            }
+            if rule.stop {
+                break;
+            }
+        }
+        outcome
+    }
+
+    pub fn evaluate_response(
+        &self,
+        request: &RuleRequest,
+        status: StatusCode,
+        headers: &HeaderMap,
+        count: bool,
+    ) -> ResponseRuleOutcome {
+        let mut outcome = ResponseRuleOutcome::default();
+        let mut owners = HashMap::new();
+        for rule in &self.response {
+            if !rule.matches(request, Some((status, headers))) {
+                continue;
+            }
+            if count {
+                rule.counter.fetch_add(1, Ordering::Relaxed);
+            }
+            outcome.matched.push(info(rule));
+            for action in &rule.actions {
+                if let Some(aspect) = action.aspect() {
+                    if !claim(&mut owners, &mut outcome.overridden, aspect, rule) {
+                        continue;
+                    }
+                }
+                match action {
+                    RuleAction::Ttl { seconds } => outcome.overrides.ttl = Some(*seconds),
+                    RuleAction::Grace { seconds } => outcome.overrides.grace = Some(*seconds),
+                    RuleAction::NoStore => outcome.overrides.no_store = true,
+                    RuleAction::IgnoreCacheControl => outcome.overrides.ignore_cache_control = true,
+                    RuleAction::StripSetCookie => outcome.overrides.strip_set_cookie = true,
+                    _ => {}
+                }
+            }
+            if rule.stop {
+                break;
+            }
+        }
+        outcome
+    }
+
+    pub fn evaluate_deliver(
+        &self,
+        request: &RuleRequest,
+        status: StatusCode,
+        headers: &HeaderMap,
+        count: bool,
+    ) -> DeliverRuleOutcome {
+        let mut outcome = DeliverRuleOutcome::default();
+        for rule in &self.deliver {
+            if !rule.matches(request, Some((status, headers))) {
+                continue;
+            }
+            if count {
+                rule.counter.fetch_add(1, Ordering::Relaxed);
+            }
+            outcome.matched.push(info(rule));
+            for action in &rule.actions {
+                match action {
+                    RuleAction::SetHeader { name, value } => {
+                        outcome.set.push((name.to_ascii_lowercase(), value.clone()))
+                    }
+                    RuleAction::RemoveHeader { name } => {
+                        outcome.remove.push(name.to_ascii_lowercase())
+                    }
+                    _ => {}
+                }
+            }
+            if rule.stop {
+                break;
+            }
+        }
+        outcome
+    }
+}
+
+impl RequestRuleOutcome {
+    pub fn rewrite_cookies(&self, headers: &mut HeaderMap) {
+        let Some(keep) = &self.strip_cookies else {
+            return;
+        };
+        let kept: Vec<String> = cookie_values(headers)
+            .filter(|(name, _)| keep.iter().any(|item| item == name))
+            .map(|(name, value)| {
+                if value.is_empty() {
+                    name.to_owned()
+                } else {
+                    format!("{name}={value}")
+                }
+            })
+            .collect();
+        headers.remove(http::header::COOKIE);
+        if !kept.is_empty() {
+            if let Ok(value) = HeaderValue::from_str(&kept.join("; ")) {
+                headers.insert(http::header::COOKIE, value);
+            }
+        }
+    }
+    pub fn rewrite_query(&self, query: Option<&str>) -> Option<Option<String>> {
+        let query = query?;
+        if self.query_edits.is_empty() {
+            return None;
+        }
+        let kept: Vec<&str> = query
+            .split('&')
+            .filter(|pair| !pair.is_empty())
+            .filter(|pair| {
+                let name = pair.split_once('=').map(|(name, _)| name).unwrap_or(pair);
+                self.query_edits.iter().all(|(params, keep_only)| {
+                    if params.is_empty() {
+                        return false;
+                    }
+                    let listed = params
+                        .iter()
+                        .any(|pattern| query_name_matches(pattern, name));
+                    if *keep_only {
+                        listed
+                    } else {
+                        !listed
+                    }
+                })
+            })
+            .collect();
+        let rewritten = (!kept.is_empty()).then(|| kept.join("&"));
+        (rewritten.as_deref() != Some(query)).then_some(rewritten)
+    }
+    pub fn hash_variant(&self) -> String {
+        self.hash.join("\n")
+    }
+}
+
+impl DeliverRuleOutcome {
+    pub fn apply(&self, headers: &mut HeaderMap) {
+        for name in &self.remove {
+            if let Ok(header) = http::HeaderName::from_bytes(name.as_bytes()) {
+                headers.remove(header);
+            }
+        }
+        for (name, value) in &self.set {
+            if let (Ok(header), Ok(value)) = (
+                http::HeaderName::from_bytes(name.as_bytes()),
+                HeaderValue::from_str(value),
+            ) {
+                headers.insert(header, value);
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct RuleContext {
+    pub rules: Arc<CompiledRules>,
+    pub request: RuleRequest,
+}
+
+impl RuleContext {
+    pub fn response_overrides(&self, status: StatusCode, headers: &HeaderMap) -> ResponseOverrides {
+        if self.rules.response.is_empty() {
+            return ResponseOverrides::NONE;
+        }
+        self.rules
+            .evaluate_response(&self.request, status, headers, true)
+            .overrides
+    }
+    pub fn deliver(&self, status: StatusCode, headers: &mut HeaderMap) {
+        if self.rules.deliver.is_empty() {
+            return;
+        }
+        let outcome = self
+            .rules
+            .evaluate_deliver(&self.request, status, headers, true);
+        outcome.apply(headers);
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct RuleSink(Arc<Mutex<Option<Arc<RuleContext>>>>);
+
+impl RuleSink {
+    pub fn set(&self, context: Arc<RuleContext>) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(context);
+    }
+    pub fn apply(&self, response: &mut Response) {
+        let context = self.0.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(context) = context {
+            let status = response.status();
+            context.deliver(status, response.headers_mut());
+        }
+    }
+}

@@ -37,4 +37,5 @@ pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
     reader_doc!("docs/API.md", "guides"),
     reader_doc!("docs/PERFORMANCE.md", "guides"),
     reader_doc!("docs/TROUBLESHOOTING.md", "guides"),
+    reader_doc!("integrations/opnsense-acme/README.md", "guides"),
 ];

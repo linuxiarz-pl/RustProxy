@@ -266,22 +266,22 @@ pub struct Certificate {
 #[derive(Debug)]
 struct Resolver {
     names: HashMap<String, Arc<CertifiedKey>>,
+    covered: HashMap<String, Arc<CertifiedKey>>,
     fallback: Arc<CertifiedKey>,
+}
+fn single_label_wildcard(host: &str) -> Option<String> {
+    let (first, rest) = host.split_once('.')?;
+    (!first.is_empty() && rest.contains('.')).then(|| format!("*.{rest}"))
+}
+fn lookup(map: &HashMap<String, Arc<CertifiedKey>>, host: &str) -> Option<Arc<CertifiedKey>> {
+    map.get(host)
+        .or_else(|| single_label_wildcard(host).and_then(|wildcard| map.get(&wildcard)))
+        .cloned()
 }
 impl Resolver {
     fn named(&self, server_name: &str) -> Option<Arc<CertifiedKey>> {
         let host = normalize_host(server_name).ok()?;
-        if let Some(key) = self.names.get(&host) {
-            return Some(key.clone());
-        }
-        let labels: Vec<&str> = host.split('.').collect();
-        for index in 1..labels.len().saturating_sub(1) {
-            let wildcard = format!("*.{}", labels[index..].join("."));
-            if let Some(key) = self.names.get(&wildcard) {
-                return Some(key.clone());
-            }
-        }
-        None
+        lookup(&self.names, &host).or_else(|| lookup(&self.covered, &host))
     }
 }
 impl ResolvesServerCert for Resolver {

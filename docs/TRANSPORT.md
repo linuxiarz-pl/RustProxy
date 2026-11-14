@@ -9,6 +9,8 @@ RustProxy distinguishes **frontend** client protocols from the **upstream** prot
 - **HTTP/3 (QUIC):** optional UDP transport on an enabled TLS frontend, using the listener certificate and supported H3 settings. The host firewall/NAT must pass UDP on the actual HTTPS port, not only TCP/443. Browsers can fall back to H2/H1 when H3 is unavailable.
 - **H2C:** explicit cleartext HTTP/2 capability only where the listener or upstream policy enables it; it is not ordinary browser HTTPS.
 
+In **Settings → Listeners** the *Currently active* bindings are shown at the top, and every listener is a compact card with its name, ID, bind addresses and badges (Internal/Public, TLS, H1, H2 or h2c, H3, disabled). Click a card to expand its editor; new listeners open expanded, and a listener with an invalid field opens automatically when saving. Listener changes need a restart (the card shows *RESTART*).
+
 Transport settings attach to **named listeners**, and a Vhost must select the appropriate listener IDs. Addresses locked by CLI/systemd startup cannot be rewritten from the panel. Changing a listener bind or startup-owned TLS option may require a restart.
 
 ### Saving HTTP/3 settings

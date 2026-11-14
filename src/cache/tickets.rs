@@ -50,7 +50,50 @@ impl Cache {
     }
 
     #[allow(clippy::too_many_arguments)]
+    pub fn ticket_scoped_for_config_variant(
+        &self,
+        control_revision: u64,
+        revision: u64,
+        scope: &str,
+        scheme: &str,
+        authority: &str,
+        route: &str,
+        target: &str,
+        headers: &HeaderMap,
+        variant: &str,
+    ) -> Option<Ticket> {
+        self.ticket_variant_impl(
+            Some(control_revision),
+            revision,
+            scope,
+            scheme,
+            authority,
+            route,
+            target,
+            headers,
+            variant,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn ticket_scoped_impl(
+        &self,
+        expected_control_revision: Option<u64>,
+        revision: u64,
+        scope: &str,
+        scheme: &str,
+        authority: &str,
+        route: &str,
+        target: &str,
+        headers: &HeaderMap,
+    ) -> Option<Ticket> {
+        self.ticket_variant_impl(
+            expected_control_revision, revision, scope, scheme, authority, route, target, headers, "",
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn ticket_variant_impl(
         &self,
         expected_control_revision: Option<u64>,
         revision: u64,
@@ -60,8 +103,9 @@ impl Cache {
         _route: &str,
         target: &str,
         headers: &HeaderMap,
+        variant: &str,
     ) -> Option<Ticket> {
-        if target.len() > 8192 || scope.len() > 64 {
+        if target.len() > 8192 || scope.len() > 64 || variant.len() > 8192 {
             return None;
         }
         let domain = crate::config::request_host(authority)
@@ -82,6 +126,10 @@ impl Cache {
             target.as_bytes(),
         ] {
             field(value);
+        }
+        if !variant.is_empty() {
+            field(b"rule-variant");
+            field(variant.as_bytes());
         }
         let key: Key = digest.finalize().into();
         let store = self.store.lock().unwrap_or_else(|e| e.into_inner());

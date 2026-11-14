@@ -159,6 +159,21 @@ fn render_misc(app: &App, snapshot: &crate::config::Snapshot, f: &mut Families) 
         );
     }
     if settings.include_cache_domains {
+        for (key, count) in crate::cache::rule_hit_counts() {
+            let (origin, rest) = key.split_once(':').unwrap_or(("global", key.as_str()));
+            let (vhost, rule) = if origin == "vhost" {
+                rest.split_once(':').unwrap_or(("", rest))
+            } else {
+                ("", rest)
+            };
+            f.add(
+                "rust_proxy_cache_rule_matches_total",
+                "counter",
+                "Cache rule matches since process start.",
+                &labels(&[("origin", origin), ("vhost", vhost), ("rule", rule)]),
+                count,
+            );
+        }
         let dashboard = app.cache.dashboard(None, 0, 1);
         f.add(
             "rust_proxy_cache_statistics_revision",

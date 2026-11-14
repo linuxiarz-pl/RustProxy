@@ -173,7 +173,7 @@
   }
 
   .config-history-browser {
-    max-height: calc(min(300px, 38dvh));
+    max-height: calc(min(300px, calc(38 * var(--rp-dvh))));
     overflow-y: auto;
     margin-bottom: 10px;
   }
@@ -298,7 +298,7 @@
   }
 
   .vhost-dialog {
-    max-width: calc(100vw - 12px);
+    max-width: calc((calc(100vw - 12px)) / var(--ui-scale, 1));
   }
 
   .sidebar .brand {
@@ -512,7 +512,7 @@
   }
 
   #panel-filelogs .file-log-search-help-popover {
-    width: calc(min(320px, 100vw - 54px));
+    width: calc(min(320px, calc(100 * var(--rp-vw)) - 54px));
   }
 
   #panel-filelogs .file-log-aggregate-form,
@@ -1023,7 +1023,7 @@
   }
 
   .logs-dialog .table-scroll {
-    max-height: 50dvh;
+    max-height: calc((50dvh) / var(--ui-scale, 1));
   }
 
   .log-tools select {
@@ -1032,11 +1032,11 @@
   }
 
   .logs-dialog.docked {
-    max-height: 55dvh;
+    max-height: calc((55dvh) / var(--ui-scale, 1));
   }
 
   .logs-dialog.docked .table-scroll {
-    max-height: calc(55dvh - 230px);
+    max-height: calc((calc(55dvh - 230px)) / var(--ui-scale, 1));
   }
 
   .page-editor,
@@ -1176,7 +1176,7 @@
   }
 
   .config-history-json-columns pre {
-    max-height: 38dvh;
+    max-height: calc(38 * var(--rp-dvh));
   }
 
   .appearance-settings-grid.dashboard-appearance-grid>.dashboard-density-setting {
@@ -1282,9 +1282,9 @@
   }
 
   .backend-column-options {
-    width: min(330px, calc(100vw - 32px));
+    width: min(330px, calc(calc(100 * var(--rp-vw)) - 32px));
     min-width: 0;
-    max-width: calc(100vw - 32px);
+    max-width: calc(calc(100 * var(--rp-vw)) - 32px);
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1481,7 +1481,7 @@
 
 @media (max-width:480px) {
   .page-intro-title-row h1 {
-    font-size: calc(clamp(18px, 5vw, 24px));
+    font-size: calc(clamp(18px, calc(5 * var(--rp-vw)), 24px));
     letter-spacing: -.6px;
   }
 
@@ -1548,7 +1548,7 @@
   .log-column-options {
     top: auto;
     bottom: calc(100% + 4px);
-    width: calc(min(360px, 100vw - 24px));
+    width: calc(min(360px, calc(100 * var(--rp-vw)) - 24px));
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1642,11 +1642,11 @@
   }
 
   html[data-dashboard-density=normal] #panel-overview .dashboard-overview-grid.is-aligned>.stat strong {
-    font-size: calc(clamp(20px, 5.8vw, 26px));
+    font-size: calc(clamp(20px, calc(5.8 * var(--rp-vw)), 26px));
   }
 
   html[data-dashboard-density=compact] #panel-overview .dashboard-overview-grid.is-aligned>.stat strong {
-    font-size: calc(clamp(19px, 5vw, 22px));
+    font-size: calc(clamp(19px, calc(5 * var(--rp-vw)), 22px));
   }
 
   #panel-overview .dashboard-overview-grid.is-aligned>.card:not(.pool-card):where(:not([data-dashboard-span])) {
@@ -1755,7 +1755,7 @@
 .docker-service-editor[open]:not(.docker-service-metrics)>.docker-acl-editor,
 .docker-service-editor[open]:not(.docker-service-metrics)>.docker-protocol-editor,
 .docker-service-editor[open]:not(.docker-service-metrics)>.docker-timeout-editor { margin-top: 10px; }
-.docker-service-editor>summary:focus-visible, .docker-acl-editor>summary:focus-visible, .docker-protocol-editor>summary:focus-visible, .docker-timeout-editor>summary:focus-visible, .docker-health-editor>summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 4px; }
+.docker-service-editor>summary:focus-visible, .docker-acl-editor>summary:focus-visible, .docker-protocol-editor>summary:focus-visible, .docker-timeout-editor>summary:focus-visible, .docker-health-editor>summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: var(--rp-radius-control, 0px); }
 
 .vh-tabs { gap: 2px; padding: 4px 0 0; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
 .vh-tabs button { font-size: 12px; padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); margin-bottom: -1px; }

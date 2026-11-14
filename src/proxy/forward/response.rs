@@ -7,7 +7,7 @@
             ).await {
                 return fallback;
             }
-            let (origin_validation_headers, origin_plan, origin_reason, mut response) =
+            let (origin_validation_headers, origin_plan, origin_reason, mut response, cache_rule_overrides) =
                 include!("success_prepare.rs");
             include!("success_finish.rs")
         }

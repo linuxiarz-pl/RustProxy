@@ -35,17 +35,22 @@ window.rustProxyInlineLayout = (() => {
 
     function renderHidden() {
         if (!hiddenList || !draft) return;
-        const entries = draft.order.filter(id => draft.hidden.has(id));
+        const docker = window.rustProxyDockerDashboard;
+        const hiddenLabel = id => docker?.isDocker?.(id) ? dashboardWidgetBaseLabel(id) : label(id);
+        const all = draft.order.filter(id => draft.hidden.has(id)), entries = docker?.collapseHidden?.(all) || all;
         if (hiddenCount) hiddenCount.textContent = `(${entries.length})`;
         hiddenList.replaceChildren(...(entries.length ? entries.map(id => {
-            const add = control("+", `${t("overviewLayoutInlineRestore")}: ${label(id)}`, "overview-inline-restore", () => {
-                draft.hidden.delete(id);
+            const picker = docker?.agentPicker?.(id);
+            const add = control("+", `${t("overviewLayoutInlineRestore")}: ${hiddenLabel(id)}`, "overview-inline-restore", async () => {
+                const slot = docker?.slotFor?.(id, draft.hidden) || id;
+                await docker?.addWithScope?.(slot, picker);
+                draft.hidden.delete(slot);
                 paint();
-                nodeFor(id)?.querySelector(".overview-inline-grip")?.focus();
+                nodeFor(slot)?.querySelector(".overview-inline-grip")?.focus();
             });
             const item = el("div", undefined, "overview-inline-hidden-item");
-            item.append(el("span", label(id)), dashboardWidgetTypeBadge(id));
-            const scope = window.rustProxyDockerDashboard?.scopeControl?.(id); if (scope) item.append(scope);
+            item.append(el("span", hiddenLabel(id)), dashboardWidgetTypeBadge(id));
+            if (picker) item.append(picker);
             item.append(add);
             return item;
         }) : [el("span", t("overviewLayoutInlineHiddenEmpty"), "fine")]));

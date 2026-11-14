@@ -299,6 +299,7 @@ struct CacheRefreshContext {
     local: std::net::SocketAddr,
     tls: bool,
     base_headers: http::HeaderMap,
+    rule_context: Option<Arc<crate::cache::RuleContext>>,
 }
 
 async fn refresh_cache_once(
@@ -379,11 +380,21 @@ async fn refresh_cache_once(
     if origin.status() != StatusCode::OK {
         return false;
     }
-    let Some(origin_plan) = crate::cache::plan(
+    let rule_overrides = context
+        .rule_context
+        .as_ref()
+        .map(|rules| rules.response_overrides(origin.status(), origin.headers()))
+        .unwrap_or(crate::cache::ResponseOverrides::NONE);
+    let mut origin = origin;
+    if rule_overrides.strip_set_cookie {
+        origin.headers_mut().remove(::http::header::SET_COOKIE);
+    }
+    let Some(origin_plan) = crate::cache::plan_with(
         origin.status(),
         origin.headers(),
         &context.cache_settings,
         started.elapsed(),
+        &rule_overrides,
     ) else {
         return false;
     };
@@ -446,11 +457,12 @@ async fn refresh_cache_once(
         .extensions()
         .get::<crate::transform::CanonicalIdentity>()
         .is_some();
-    let Some(transformed_plan) = crate::cache::plan(
+    let Some(transformed_plan) = crate::cache::plan_with(
         refreshed.status(),
         refreshed.headers(),
         &context.cache_settings,
         started.elapsed(),
+        &rule_overrides,
     ) else {
         return false;
     };

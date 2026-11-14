@@ -86,9 +86,20 @@ On upgrade, older JSON, database rows, backups and revision history containing a
 
 ## Cache and transforms
 
+Global cache rules are stored in `cache.rules`, vhost rules in the vhost `cache.rules` with `cache.ignore_global_rules`; see [Cache rules](CACHE.md#cache-rules-vcl-style).
+
 Caching is opt-in. HOT holds bounded memory entries; COLD is an optional disk tier (off by default). Freshness follows eligible HTTP policy and `Vary`; private/no-store responses and protected requests are not shared. Configuration saves selectively invalidate only the affected cached responses. HTTP BAN/PURGE is **disabled by default** and uses an explicit source-IP allowlist. See [Cache](CACHE.md).
 
 Response transformations are optional and apply only to configured eligible MIME types and scopes. See [Response delivery](RESPONSE_DELIVERY.md) for codec defaults, transformation limits and header precedence. Content rewriting can affect validators, compression and cache entries; test actual representations after configuration changes.
+
+## Settings pages
+
+- Cards that mix live and restart-only settings (*Administration*, *Prometheus*) show **LIVE + RESTART** in the header and a **RESTART** badge on exactly the fields that need a restart; everything else applies when saved.
+- Long help texts are shortened to two lines; click (or press Enter on) a help text to expand it.
+- The save button of every settings form stays visible at the bottom of the window while you scroll and shows *Unsaved changes* after an edit; the settings tab is marked as well.
+- Lists of credentials (Certificate API keys, API tokens) and addresses (API tokens, Prometheus scrapers) use the same list-first layout and chip inputs; see [Certificates](CERTIFICATES.md#restricted-certificate-api) and [API](API.md#api-tokens-in-the-panel).
+- Global block / allow and listener pages are described in [Access](ACCESS.md#global-block--allow-policy) and [Transport](TRANSPORT.md#frontend-listeners); conditional cache rules in [Cache](CACHE.md#cache-rules-vcl-style).
+- **System information** is a read-only diagnostic page (host, CPU/load/RAM/descriptors, RustProxy process memory and budgets, network interfaces, certificate toolchain, data paths, *Copy diagnostics*); see [Monitoring](MONITORING.md#system-information).
 
 ## Administration preferences
 

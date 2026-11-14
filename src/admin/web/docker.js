@@ -95,7 +95,7 @@
     const field = el("div", undefined, "docker-field docker-alias-field host-chip-field"), box = el("div", undefined, "host-chip-editor docker-alias-editor"), inputNode = input("", "text", "docker-alias-input");
     field.append(el("span", t("dockerAliases"))); inputNode.maxLength = 253; inputNode.placeholder = "alias1 / app.example.com"; inputNode.setAttribute("aria-label", t("dockerAliasAdd"));
     const aliasDomain = el("select", undefined, "docker-alias-domain"); aliasDomain.setAttribute("aria-label", t("dockerAliasDomain")); aliasDomain.title = t("dockerAliasDomain");
-    const fillAliasDomains = () => { const current = aliasDomain.value; aliasDomain.replaceChildren(); const master = el("option", `.${scope.master() || "…"} (${t("dockerDomainMasterShort")})`); master.value = ""; aliasDomain.append(master); for (const domain of scope.domains) { const option = el("option", `.${domain}`); option.value = domain; aliasDomain.append(option); } aliasDomain.value = [...aliasDomain.options].some(option => option.value === current) ? current : ""; };
+    const fillAliasDomains = () => { const current = aliasDomain.value; aliasDomain.replaceChildren(); const master = el("option", `.${scope.master() || "…"} (${t("dockerDomainMasterShort")})`); master.value = ""; aliasDomain.append(master); const masterName = scope.master(); for (const domain of scope.domains) { if (domain === masterName) continue; const option = el("option", `.${domain}`); option.value = domain; aliasDomain.append(option); } aliasDomain.value = [...aliasDomain.options].some(option => option.value === current) ? current : ""; aliasDomain.hidden = aliasDomain.options.length < 2; };
     fillAliasDomains();
     const values = [];
     const normalize = raw => {
@@ -213,20 +213,43 @@
     const items = (envelope?.config?.tls?.certificates || []).map(cert => { const names = certificateNames(cert); return { id: cert.id, title: cert.id, detail: names.slice(0, 4).join(", ") + (names.length > 4 ? ` +${names.length - 4}` : ""), search: names.join(" "), badge: cert.issuer ? "ACME" : "", badgeClass: "is-allow" }; });
     return window.rustProxyChoicePicker.create({ className: "docker-agent-certificates", selected, items, limit: MAX_CERTIFICATES, unknownDetail: "dockerCertificateUnknown", labels: { choose: "dockerCertificatesChoose", selected: "dockerCertificatesSelected", none: "dockerCertificatesNone", empty: "dockerCertificatesEmpty" } });
   }
-  function detectedAddresses(agentId) { return (obs(agentId)?.inventory?.addresses || []).map(address => { const details = [address.interface, address.scope, address.source].filter(Boolean).join(" · "); return [address.ip, details ? `${address.ip} (${details})` : address.ip]; }); }
+  function addressGroup(address, primary) {
+    const sources = String(address.source || "").split(/[\s,]+/).filter(Boolean);
+    if (address.ip === primary || sources.some(source => ["override", "route", "public_api"].includes(source))) return "recommended";
+    if (sources.includes("bridge")) return "bridge";
+    return "host";
+  }
+  function detectedAddresses(agentId) {
+    const inventory = obs(agentId)?.inventory || {}, primary = inventory.public_ip || "";
+    return (inventory.addresses || []).map(address => {
+      const details = [address.interface, address.scope, address.source].filter(Boolean).join(" · ");
+      return { ip: address.ip, label: details ? `${address.ip} (${details})` : address.ip, group: addressGroup(address, primary), primary: address.ip === primary };
+    });
+  }
   function targetIpControl(agent, current) {
     const wrap = el("div", undefined, "docker-target-control"), select = el("select", undefined, "docker-agent-target"), custom = input("", "text", "docker-agent-target-custom mono");
     custom.placeholder = "10.0.0.20 / 2001:db8::20"; custom.maxLength = 45; custom.spellcheck = false;
     const auto = el("option", t("dockerTargetAutoDetected")); auto.value = ""; select.append(auto);
     const detected = detectedAddresses(agent?.id);
-    for (const [ip, label] of detected) { const option = el("option", label); option.value = ip; select.append(option); }
+    for (const [group, key] of [["recommended", "dockerTargetGroupRecommended"], ["host", "dockerTargetGroupHost"], ["bridge", "dockerTargetGroupBridge"]]) {
+      const items = detected.filter(item => item.group === group); if (!items.length) continue;
+      const holder = el("optgroup"); holder.label = t(key);
+      for (const item of items) { const option = el("option", item.primary ? `★ ${item.label}` : item.label); option.value = item.ip; holder.append(option); }
+      select.append(holder);
+    }
     const customOption = el("option", t("dockerTargetCustom")); customOption.value = CUSTOM_IP; select.append(customOption);
     current = String(current || "");
-    if (!current) select.value = ""; else if (detected.some(([ip]) => ip === current)) select.value = current; else { select.value = CUSTOM_IP; custom.value = current; }
-    const sync = () => { custom.hidden = select.value !== CUSTOM_IP; custom.required = select.value === CUSTOM_IP; };
+    if (!current) select.value = ""; else if (detected.some(item => item.ip === current)) select.value = current; else { select.value = CUSTOM_IP; custom.value = current; }
+    const hint = el("small", "", "fine docker-target-hint");
+    const sync = () => {
+      custom.hidden = select.value !== CUSTOM_IP; custom.required = select.value === CUSTOM_IP;
+      const chosen = detected.find(item => item.ip === select.value);
+      hint.textContent = chosen?.group === "bridge" ? t("dockerTargetBridgeHint") : "";
+      hint.hidden = !hint.textContent;
+    };
     select.addEventListener("change", () => { sync(); if (select.value === CUSTOM_IP) custom.focus(); }); sync();
     if (!detected.length) wrap.title = t("dockerTargetNoDetected");
-    wrap.append(select, custom);
+    wrap.append(select, custom, hint);
     return { node: wrap, read() { if (select.value !== CUSTOM_IP) return select.value || null; const value = custom.value.trim(); if (!value) throw fieldError(custom, t("dockerTargetCustomRequired")); return value; } };
   }
   function percent(part, total) { return total > 0 ? Math.max(0, Math.min(100, part / total * 100)) : 0; }
@@ -294,6 +317,38 @@
   }
   function renderSettingsDiagnostics() { document.querySelectorAll("#docker-agent-settings-list .docker-agent-diagnostics").forEach(renderAgentDiagnostics); }
 
+  const LABEL_EXAMPLE = `services:
+  shop:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    labels:
+      rustproxy.enable: "true"
+      rustproxy.host: "shop"
+      rustproxy.domain: "apps.example.com"
+      rustproxy.aliases: "sklep, www.shop.apps.example.com"
+      rustproxy.port: "80"
+      rustproxy.scheme: "http"
+      rustproxy.force_ssl: "true"
+      rustproxy.websockets: "true"
+      rustproxy.cache: "false"
+      rustproxy.compression: "true"
+      rustproxy.preserve_host: "true"`;
+  function openLabelHelp() {
+    const dialog = $("location-help-dialog"), title = $("location-help-title"), body = $("location-help-body"); if (!dialog || !title || !body) return;
+    title.textContent = t("dockerLabelHelpTitle");
+    const table = el("table", undefined, "docker-label-table"), tbody = el("tbody");
+    for (const [label, key] of [["rustproxy.enable", "dockerLabelHelpEnable"], ["rustproxy.host", "dockerLabelHelpHost"], ["rustproxy.domain", "dockerLabelHelpDomain"], ["rustproxy.aliases", "dockerLabelHelpAliases"], ["rustproxy.port", "dockerLabelHelpPort"], ["rustproxy.scheme", "dockerLabelHelpScheme"], ["rustproxy.force_ssl", "dockerLabelHelpForceSsl"], ["rustproxy.websockets", "dockerLabelHelpWebsockets"], ["rustproxy.cache", "dockerLabelHelpCache"], ["rustproxy.compression", "dockerLabelHelpCompression"], ["rustproxy.preserve_host", "dockerLabelHelpPreserveHost"]]) {
+      const tr = el("tr"), name = el("td"); name.append(el("code", label)); tr.append(name, el("td", t(key))); tbody.append(tr);
+    }
+    table.append(tbody);
+    const pre = el("pre", undefined, "docker-label-example"), code = el("code", LABEL_EXAMPLE); pre.append(code);
+    const copy = el("button", t("copyEntry"), "outline docker-label-copy"); copy.type = "button"; copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(LABEL_EXAMPLE); toast(t("copied")); } catch { const range = document.createRange(); range.selectNodeContents(code); const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range); } });
+    const exampleHead = el("div", undefined, "docker-label-example-head"); exampleHead.append(el("h3", t("dockerLabelHelpExample")), copy);
+    const docs = el("a", t("dockerLabelHelpDocs"), "docs-link"); docs.href = "/docs#doc=docs%2FDOCKER_DISCOVERY.md&section=publishing-from-container-labels"; docs.target = "_blank"; docs.rel = "noopener noreferrer";
+    body.replaceChildren(el("p", t("dockerLabelHelpIntro"), "location-doc-intro"), table, exampleHead, pre, el("p", t("dockerLabelHelpNote"), "fine"), docs);
+    dialog.showModal();
+  }
   function agentSettingsRow(agent = null, options = {}) {
     const value = agent || { id: "", name: "", enabled: true, endpoint: "https://127.0.0.1:9876", token: "", tls_fingerprint_sha256: null, domains: [], poll_interval_seconds: 30, certificate_ids: [], acl_profile_id: null, default_target_ip: null, listener_ids: [firstListener()], assignments: [] };
     const row = el("div", undefined, "docker-agent-settings entity"); row.dataset.originalId = agent?.id || ""; row._assignments = structuredClone(value.assignments || []);
@@ -301,7 +356,9 @@
     const enabled = input("", "checkbox", "docker-agent-enabled"); enabled.checked = value.enabled !== false;
     const enabledLabel = el("label", undefined, "check"); enabledLabel.append(enabled, el("span", t("enabled")));
     const state = agent ? obs(agent.id) : null, stateBadge = el("span", state?.ok ? t("dockerConnected") : state ? t("dockerError") : t("dockerWaiting"), `pill docker-agent-status-badge ${state?.ok ? "live" : ""}`.trim());
-    const remove = action(t("remove"), () => { row.remove(); setSettingsDirty("docker-agents-form"); }), actions = el("div", undefined, "entity-actions docker-agent-heading-actions"); actions.append(enabledLabel, stateBadge, remove); head.append(title, actions);
+    const remove = action(t("remove"), () => { row.remove(); setSettingsDirty("docker-agents-form"); }), actions = el("div", undefined, "entity-actions docker-agent-heading-actions");
+    const testWrap = el("span", undefined, "docker-agent-test-wrap"), testButton = el("button", t("dockerTestConnection"), "outline docker-agent-test"), testResult = el("div", "", "docker-agent-test-result"); testButton.type = "button"; testResult.hidden = true; testResult.setAttribute("role", "status"); testWrap.append(testButton, testResult);
+    actions.append(enabledLabel, stateBadge, testWrap, remove); head.append(title, actions);
     const id = input(value.id, "text", "docker-agent-id"); id.maxLength = 64; id.required = true; id.pattern = "[A-Za-z0-9_\\-]{1,64}"; if (agent) id.readOnly = true;
     const name = input(value.name, "text", "docker-agent-name"); name.maxLength = 96; name.required = true;
     name.addEventListener("input", () => { titleText.textContent = name.value.trim() || id.value.trim() || t("dockerAgentNew"); });
@@ -350,18 +407,23 @@
     provisionInput.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); void applyProvision(); } });
     row.focusProvision = () => { provision.open = true; provisionInput.focus(); };
     const labelPublish = input("", "checkbox", "docker-agent-label-publish"); labelPublish.checked = value.label_publish === true;
-    const labelField = checkboxField("dockerLabelPublish", labelPublish); labelField.append(el("small", t("dockerLabelPublishHelp"), "fine"));
-    const testButton = el("button", t("dockerTestConnection"), "outline docker-agent-test"), testResult = el("small", "", "fine docker-agent-test-result"); testButton.type = "button";
+    const labelField = checkboxField("dockerLabelPublish", labelPublish), labelHelp = el("small", undefined, "fine docker-label-help"), labelInfo = el("button", "?", "docker-label-info"); labelInfo.type = "button"; labelInfo.dataset.uiIconName = "none"; labelInfo.title = t("dockerLabelHelpTitle"); labelInfo.setAttribute("aria-label", t("dockerLabelHelpTitle")); labelInfo.addEventListener("click", openLabelHelp);
+    labelHelp.append(el("span", t("dockerLabelPublishHelp")), labelInfo); labelField.append(labelHelp);
+    let closeBubble = null;
+    const showBubble = (text, kind) => {
+      testResult.textContent = text; testResult.className = `docker-agent-test-result${kind ? ` is-${kind}` : ""}`; testResult.hidden = false;
+      if (!closeBubble) { closeBubble = event => { if (!testWrap.contains(event.target)) { testResult.hidden = true; document.removeEventListener("pointerdown", closeBubble); closeBubble = null; } }; document.addEventListener("pointerdown", closeBubble); }
+    };
+    testResult.addEventListener("click", () => { testResult.hidden = true; });
     testButton.addEventListener("click", async () => {
-      testButton.disabled = true; testResult.className = "fine docker-agent-test-result"; testResult.textContent = t("dockerTestRunning");
+      testButton.disabled = true; showBubble(t("dockerTestRunning"), "running");
       try {
         const data = await api("/api/docker/test", { method: "POST", body: JSON.stringify({ endpoint: endpoint.value.trim().replace(/\/$/, ""), token: token.value, tls_fingerprint_sha256: fingerprint.value.trim() || null }) });
-        if (data.ok) { testResult.classList.add("is-ok"); testResult.textContent = t("dockerTestOk").replace("{host}", data.hostname || "-").replace("{version}", data.agent_version || "-").replace("{services}", data.services ?? 0).replace("{ms}", data.elapsed_ms ?? "-"); }
-        else { testResult.classList.add("is-error"); testResult.textContent = `${t("dockerTestFailed")}: ${data.error || "-"}`; }
-      } catch (error) { testResult.classList.add("is-error"); testResult.textContent = `${t("dockerTestFailed")}: ${error.message}`; }
+        if (data.ok) showBubble(t("dockerTestOk").replace("{host}", data.hostname || "-").replace("{version}", data.agent_version || "-").replace("{services}", data.services ?? 0).replace("{ms}", data.elapsed_ms ?? "-"), "ok");
+        else showBubble(`${t("dockerTestFailed")}: ${data.error || "-"}`, "error");
+      } catch (error) { showBubble(`${t("dockerTestFailed")}: ${error.message}`, "error"); }
       finally { testButton.disabled = false; }
     });
-    const testRow = el("div", undefined, "docker-agent-test-row"); testRow.append(testButton, testResult);
     const grid = el("div", undefined, "field-grid docker-agent-grid");
     const idField = labeled("dockerAgentId", id);
     grid.append(labeled("dockerAgentName", name), idField, labeled("dockerAgentEndpoint", endpoint, t("dockerAgentEndpointHelp")), labeled("dockerAgentToken", token), labeled("dockerTlsFingerprint", fingerprint, t("dockerTlsFingerprintHelp")), labeled("dockerPollInterval", poll, t("dockerPollIntervalHelp")), domainsField, certificateField, labeled("dockerDefaultTarget", target.node, t("dockerDefaultTargetHelp")), defaultAclField, labelField);
@@ -369,7 +431,7 @@
     const listenerControl = window.rustProxyIntegrations.bindings(listenerField, value.listener_ids || [], !agent); listenerField.querySelector(".listener-choices")?.classList.add("docker-agent-listener-choices"); row._readListeners = listenerControl.read; grid.append(listenerField);
     const security = el("div", undefined, "docker-agent-security"), secBadge = el("span", "", "pill docker-agent-security-badge"), secHint = el("span", "", "fine docker-agent-security-hint"); security.append(secBadge, secHint);
     const diagnostics = el("div", undefined, "docker-agent-diagnostics"); diagnostics.dataset.agentId = agent?.id || ""; renderAgentDiagnostics(diagnostics);
-    endpoint.addEventListener("input", () => updateSecurityBadge(row)); fingerprint.addEventListener("input", () => updateSecurityBadge(row)); row.append(head, provision, diagnostics, security, testRow, grid); updateSecurityBadge(row);
+    endpoint.addEventListener("input", () => updateSecurityBadge(row)); fingerprint.addEventListener("input", () => updateSecurityBadge(row)); row.append(head, provision, diagnostics, security, grid); updateSecurityBadge(row);
     window.rustProxyAutoId.attach(id, { elements: [name], taken: () => [...(cfg().agents || []).map(item => item.id), ...[...document.querySelectorAll("#docker-agent-settings-list .docker-agent-id")].filter(node => node !== id).map(node => node.value.trim())].filter(Boolean) });
     return row;
   }
@@ -618,6 +680,35 @@
     const saved = await saveSection("docker-agents", current); if (saved) row.classList.remove("is-dirty"); return saved;
   }
 
+  function shortUptime(started) {
+    const since = Date.parse(started || ""); if (!Number.isFinite(since)) return "";
+    let seconds = Math.max(0, Math.floor((Date.now() - since) / 1000)); const days = Math.floor(seconds / 86400); seconds %= 86400; const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds % 3600 / 60);
+    return days ? `${days}d ${hours}h` : hours ? `${hours}h ${minutes}m` : `${minutes}m`;
+  }
+  function containerChip(label, value, cls = "", ratio = null) {
+    const chip = el("span", undefined, `docker-container-chip ${cls}`.trim()); chip.append(el("span", label, "docker-container-chip-label"), el("b", value));
+    if (ratio != null) { const bar = el("span", undefined, "docker-container-chip-bar"), fill = el("i"); const pct = Math.max(0, Math.min(100, ratio * 100)); fill.style.width = `${pct.toFixed(1)}%`; if (pct >= 90) chip.classList.add("is-danger"); else if (pct >= 75) chip.classList.add("is-warn"); bar.append(fill); chip.append(bar); }
+    return chip;
+  }
+  function containerStateLine(container) {
+    const line = el("span", undefined, "docker-container-state"), state = String(container.state || "");
+    if (state) {
+      const stateCls = state === "running" ? "live" : ["restarting", "exited", "dead", "removing"].includes(state) ? "danger" : "warn";
+      const pill = el("span", state, `pill docker-container-pill ${stateCls}`); const uptime = state === "running" ? shortUptime(container.started_at) : "";
+      if (uptime) pill.append(el("small", ` ${uptime}`, "docker-container-uptime"));
+      if (container.started_at) pill.title = `${t("dockerContainerStarted")}: ${new Date(container.started_at).toLocaleString()}`;
+      line.append(pill);
+    }
+    if (container.health) {
+      const healthText = { healthy: t("dockerContainerHealthy"), unhealthy: t("dockerContainerUnhealthy"), starting: t("dockerContainerHealthStarting"), none: t("dockerContainerNoHealthcheck") }[container.health] || container.health;
+      const healthCls = { healthy: "live", unhealthy: "danger", starting: "warn" }[container.health] || "muted";
+      const pill = el("span", healthText, `pill docker-container-pill docker-container-health ${healthCls}`); if (container.health === "none") pill.title = t("dockerContainerNoHealthcheckHelp"); line.append(pill);
+    }
+    if (container.cpu_percent != null) { const cpu = Number(container.cpu_percent); line.append(containerChip("CPU", `${cpu.toFixed(1)}%`, "", cpu / 100)); }
+    if (container.memory_bytes != null) { const used = Number(container.memory_bytes), limit = Number(container.memory_limit_bytes || 0); const chip = containerChip("RAM", bytes(used), "", limit ? used / limit : null); if (limit) chip.title = `${bytes(used)} / ${bytes(limit)} (${percent(used, limit).toFixed(1)}%)`; line.append(chip); }
+    if (container.restart_count != null) { const restarts = Number(container.restart_count); const chip = containerChip(t("dockerContainerRestarts"), fmt(restarts), restarts > 0 ? "is-warn" : ""); line.append(chip); }
+    return line;
+  }
   function assignmentRow(agent, inventory, service, assignment, stale = false) {
     const key = assignment?.service_key || service.key, row = el("article", undefined, "docker-service-row"); row.dataset.key = key; row.dataset.viewKey = viewKey(agent.id, key); if (assignment?.from_labels) row.dataset.fromLabels = "1";
     const runtime = runtimeFor(agent.id, key), member = runtime?.members?.[0], technicalName = service?.technical_name || assignment?.service_key || "";
@@ -638,16 +729,7 @@
     if (issue) { const badge = el("span", t("dockerLabelIssue"), "pill warn docker-label-badge"); badge.title = issue.error; meta.append(badge); }
     const container = service?.container;
     if (container && (container.state || container.health || container.cpu_percent != null || container.memory_bytes != null)) {
-      const stateLine = el("span", undefined, "docker-container-state"), healthCls = container.health === "unhealthy" || ["restarting", "exited", "dead"].includes(container.state) ? "danger" : container.health === "healthy" ? "live" : "";
-      const healthText = { healthy: t("dockerContainerHealthy"), unhealthy: t("dockerContainerUnhealthy"), starting: t("dockerContainerHealthStarting"), none: t("dockerContainerNoHealthcheck") }[container.health] || container.health;
-      if (container.state || container.health) { const pill = el("span", [container.state, healthText].filter(Boolean).join(" · "), `pill ${healthCls}`.trim()); if (container.health === "none") pill.title = t("dockerContainerNoHealthcheckHelp"); stateLine.append(pill); }
-      const parts = [];
-      if (container.cpu_percent != null) parts.push(`CPU ${Number(container.cpu_percent).toFixed(1)}%`);
-      if (container.memory_bytes != null) parts.push(`RAM ${bytes(Number(container.memory_bytes))}${container.memory_limit_bytes ? ` / ${bytes(Number(container.memory_limit_bytes))}` : ""}`);
-      if (container.restart_count != null) parts.push(`${t("dockerContainerRestarts")}: ${fmt(container.restart_count)}`);
-      if (parts.length) stateLine.append(el("small", parts.join(" · "), "fine"));
-      if (container.started_at) stateLine.title = `${t("dockerContainerStarted")}: ${container.started_at}`;
-      meta.append(stateLine);
+      meta.append(containerStateLine(container));
     }
     const visibility = el("button", "", "quiet docker-view-toggle"); visibility.type = "button";
     const syncVisibility = () => { visibility.textContent = t(hiddenVhosts.has(row.dataset.viewKey) ? "dockerUnhideVhost" : "dockerHideVhost"); }; syncVisibility(); visibility.addEventListener("click", () => { const key = row.dataset.viewKey; if (hiddenVhosts.has(key)) hiddenVhosts.delete(key); else hiddenVhosts.add(key); saveHidden(); syncVisibility(); applyViewFilters(); });
@@ -698,8 +780,14 @@
     const certificateBar = el("div", undefined, "docker-service-certificate-bar");
     const certificateHint = el("small", "", "fine docker-certificate-hint"); certificateBar.append(mismatchLabel, certificateHint);
     const syncCertificateHint = () => {
-      const ids = agentCertificates(agent); if (!ids.length) { certificateHint.textContent = t("dockerCertificateHintAuto"); return; }
-      const hosts = [expandedHost(host.value.trim() || technical, domainSelect.value), ...aliases.peek().map(alias => expandedHost(alias, domainSelect.value))].filter(Boolean);
+      const ids = agentCertificates(agent), hosts = [expandedHost(host.value.trim() || technical, domainSelect.value), ...aliases.peek().map(alias => expandedHost(alias, domainSelect.value))].filter(Boolean);
+      certificateHint.classList.remove("is-warn");
+      if (!ids.length) {
+        const all = (envelope?.config?.tls?.certificates || []).map(cert => cert.id), uncovered = hosts.filter(name => !pickCertificate(all, [name])), picked = hosts.length ? pickCertificate(all, hosts.slice(0, 1)) : "";
+        if (uncovered.length) { certificateHint.textContent = t("dockerCertificateHintAutoMissing").replace("{hosts}", uncovered.join(", ")); certificateHint.classList.add("is-warn"); }
+        else certificateHint.textContent = picked ? t("dockerCertificateHintAutoMatched").replace("{id}", picked) : t("dockerCertificateHintAuto");
+        return;
+      }
       const picked = pickCertificate(ids, hosts);
       certificateHint.textContent = picked ? t("dockerCertificateHintMatched").replace("{id}", picked) : t(certMismatch.checked ? "dockerCertificateHintForced" : "dockerCertificateHintGeneric").replace("{id}", ids[0]);
     };

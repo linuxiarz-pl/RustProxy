@@ -384,6 +384,29 @@ mod tests {
         assert!(compile(&settings, Some(dir.path())).is_err());
     }
     #[test]
+    fn sni_wildcards_cover_one_label_and_san_names_are_used_before_the_default() {
+        let dir = private_tempdir();
+        generate(dir.path(), "parent", vec!["*.h.example.test".into()]).unwrap();
+        generate(dir.path(), "apps", vec!["*.apps.h.example.test".into()]).unwrap();
+        let parent = Arc::new(load_pair(dir.path(), "parent.pem", "parent.key").unwrap());
+        let apps = Arc::new(load_pair(dir.path(), "apps.pem", "apps.key").unwrap());
+        let resolver = Resolver {
+            names: HashMap::from([("*.h.example.test".to_string(), parent.clone())]),
+            covered: HashMap::from([("*.apps.h.example.test".to_string(), apps.clone())]),
+            fallback: parent.clone(),
+        };
+        assert!(Arc::ptr_eq(&resolver.named("x.h.example.test").unwrap(), &parent));
+        assert!(Arc::ptr_eq(&resolver.named("x.apps.h.example.test").unwrap(), &apps));
+        assert!(resolver.named("deep.x.h.example.test").is_none());
+        assert_eq!(single_label_wildcard("a.b.c").as_deref(), Some("*.b.c"));
+        assert_eq!(single_label_wildcard("a.b"), None);
+        let leaf = apps.cert.first().unwrap();
+        assert_eq!(
+            certificate_der_dns_names(leaf.as_ref()).unwrap(),
+            ["*.apps.h.example.test"]
+        );
+    }
+    #[test]
     fn named_generation_never_overwrites_keys() {
         let dir = private_tempdir();
         generate(dir.path(), "app", vec!["app.localhost".into()]).unwrap();

@@ -6,8 +6,11 @@ async fn forward(
 ) -> Response {
     let cookies = crate::auth_provider::CookieSink::default();
     request.extensions_mut().insert(cookies.clone());
+    let cache_rules = crate::cache::RuleSink::default();
+    request.extensions_mut().insert(cache_rules.clone());
     let mut response = forward_request(state, peer, local, request).await;
     cookies.apply(&mut response);
+    cache_rules.apply(&mut response);
     response
 }
 
@@ -593,6 +596,7 @@ async fn forward_request(
         freshness_revalidation_reason,
         pending_revalidation,
         mut miss_recorded,
+        cache_rule_context,
     ) = include!("forward/route_cache.rs");
 
     let (serve_stale, mut fill_leader) = include!("forward/cache_lookup.rs");

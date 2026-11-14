@@ -51,6 +51,7 @@ if let Some(ticket) = &cache_ticket {
                         local: local.0,
                         tls,
                         base_headers: request.headers().clone(),
+                        rule_context: cache_rule_context.clone(),
                     };
                     let refresh_ticket = ticket.clone();
                     tokio::spawn(async move {
@@ -89,6 +90,7 @@ if let Some(ticket) = &cache_ticket {
                         local: local.0,
                         tls,
                         base_headers: request.headers().clone(),
+                        rule_context: cache_rule_context.clone(),
                     },
                     ticket.clone(),
                     hit.remaining_ttl,
@@ -256,6 +258,7 @@ if handshake.is_none()
                                     local: local.0,
                                     tls,
                                     base_headers: request.headers().clone(),
+                                    rule_context: cache_rule_context.clone(),
                                 },
                                 ticket.clone(),
                                 hit.remaining_ttl,

@@ -1,4 +1,10 @@
 impl Plan {
+    pub fn ttl(&self) -> u64 {
+        self.ttl
+    }
+    pub fn grace(&self) -> u64 {
+        self.stale_while_revalidate
+    }
     pub fn remaining_ttl(&self) -> u64 {
         self.ttl.saturating_sub(self.initial_age.as_secs())
     }
@@ -54,6 +60,26 @@ pub fn plan(
     settings: &Settings,
     response_delay: Duration,
 ) -> Option<Plan> {
+    plan_with(
+        status,
+        headers,
+        settings,
+        response_delay,
+        &ResponseOverrides::NONE,
+    )
+}
+
+pub fn plan_with(
+    status: StatusCode,
+    headers: &HeaderMap,
+    settings: &Settings,
+    response_delay: Duration,
+    overrides: &ResponseOverrides,
+) -> Option<Plan> {
+    if overrides.no_store {
+        return None;
+    }
+    let forced = overrides.ignore_cache_control;
     if ["age", "date", "expires", "content-length"]
         .iter()
         .any(|name| headers.get_all(*name).iter().count() > 1)
@@ -86,22 +112,24 @@ pub fn plan(
     }
     let vary = vary_names(headers)?;
     let control = directives(headers)?;
-    if ["no-store", "private", "must-understand"]
-        .iter()
-        .any(|name| control.contains_key(*name))
+    if !forced
+        && ["no-store", "private", "must-understand"]
+            .iter()
+            .any(|name| control.contains_key(*name))
     {
         return None;
     }
-    if settings.varnish_compatible && surrogate_no_store(headers) {
+    if !forced && settings.varnish_compatible && surrogate_no_store(headers) {
         return None;
     }
     let override_public_no_cache = settings.varnish_compatible
         && control.contains_key("no-cache")
         && control.contains_key("public")
         && settings.default_ttl_seconds > 0;
-    let requires_revalidation = control.contains_key("no-cache") && !override_public_no_cache;
-    let must_revalidate = control.contains_key("must-revalidate");
-    let proxy_revalidate = control.contains_key("proxy-revalidate");
+    let requires_revalidation =
+        !forced && control.contains_key("no-cache") && !override_public_no_cache;
+    let must_revalidate = !forced && control.contains_key("must-revalidate");
+    let proxy_revalidate = !forced && control.contains_key("proxy-revalidate");
     let parse_window = |name: &str| -> Option<u64> {
         match control.get(name) {
             None => Some(0),
@@ -122,7 +150,11 @@ pub fn plan(
         Some(v) => httpdate::parse_http_date(v.to_str().ok()?).ok()?,
         None => now,
     };
-    let declared_ttl = if override_public_no_cache {
+    let declared_ttl = if let Some(ttl) = overrides.ttl {
+        Some(ttl)
+    } else if forced {
+        (settings.default_ttl_seconds > 0).then_some(settings.default_ttl_seconds)
+    } else if override_public_no_cache {
         Some(settings.default_ttl_seconds)
     } else if let Some(value) = control.get("s-maxage").or_else(|| control.get("max-age")) {
         Some(value.as_ref()?.parse::<u64>().ok()?)
@@ -162,6 +194,9 @@ pub fn plan(
         && initial_age.as_secs() < ttl
     {
         stale_while_revalidate = settings.varnish_grace_seconds;
+    }
+    if let Some(grace) = overrides.grace {
+        stale_while_revalidate = grace;
     }
     if !requires_revalidation
         && initial_age.as_secs()

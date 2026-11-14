@@ -1,5 +1,6 @@
 impl Settings {
     pub fn validate(&self) -> Result<()> {
+        validate_rules(&self.rules, true)?;
         ensure!(
             self.max_bytes >= 65_536,
             "cache.max_bytes must be at least 64 KiB"
@@ -441,10 +442,18 @@ pub struct Overrides {
     pub expose_resident_age: Option<bool>,
     pub expose_only_hits: Option<bool>,
     pub unsafe_force: UnsafeForce,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rules: Vec<Rule>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ignore_global_rules: bool,
 }
 impl Overrides {
     pub fn resolve(&self, global: &Settings) -> Result<Settings> {
+        self.resolve_for(global, "")
+    }
+    pub fn resolve_for(&self, global: &Settings, vhost_id: &str) -> Result<Settings> {
         self.unsafe_force.validate()?;
+        validate_rules(&self.rules, false)?;
         let mut result = global.clone();
         result.enabled = global.enabled && self.enabled.unwrap_or(true);
         if let Some(value) = self.default_ttl_seconds {
@@ -488,6 +497,13 @@ impl Overrides {
             result.expose_only_hits = value;
         }
         result.validate()?;
+        let compiled = CompiledRules::compile(
+            vhost_id,
+            &self.rules,
+            &global.rules,
+            self.ignore_global_rules,
+        )?;
+        result.compiled_rules = (!compiled.is_empty()).then(|| Arc::new(compiled));
         Ok(result)
     }
 }

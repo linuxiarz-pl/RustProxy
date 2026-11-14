@@ -153,7 +153,7 @@ html[data-interface-icons="true"] .nav>span:first-of-type,
 
 h1 {
   margin: 0;
-  font-size: calc(clamp(32px, 3.6vw, 52px));
+  font-size: calc(clamp(32px, calc(3.6 * var(--rp-vw)), 52px));
   line-height: 1.1;
   font-weight: 520;
   letter-spacing: -2px;
@@ -566,7 +566,7 @@ button.is-saving {
   position: fixed;
   bottom: 26px;
   right: 26px;
-  max-width: calc(min(580px, 100vw - 40px));
+  max-width: calc(min(580px, calc(100 * var(--rp-vw)) - 40px));
   background: var(--toast-bg);
   color: var(--toast-text);
   border: 1px solid var(--toast-line);
@@ -759,7 +759,7 @@ progress::-moz-progress-bar {
 
 #pool-search,
 #bo-search {
-  width: calc(min(250px, 30vw));
+  width: calc(min(250px, calc(30 * var(--rp-vw))));
   min-width: 170px;
 }
 
@@ -769,7 +769,7 @@ progress::-moz-progress-bar {
   inset: auto 18px 18px auto;
   margin: 0;
   width: max-content;
-  max-width: calc(min(520px, 100vw - 28px));
+  max-width: calc(min(520px, calc(100 * var(--rp-vw)) - 28px));
   padding: 12px 16px;
   color: var(--text);
   background: var(--panel);
@@ -796,11 +796,11 @@ progress::-moz-progress-bar {
   background: var(--bg);
   border: 1px solid var(--line);
   padding: 0;
-  max-width: calc(100vw - 24px);
+  max-width: calc((calc(100vw - 24px)) / var(--ui-scale, 1));
   box-shadow: 0 18px 70px var(--shadow-strong);
   border-radius: var(--rp-radius-surface, 7px);
-  width: calc(min(1040px, 100vw - 24px));
-  max-height: calc(100dvh - 28px);
+  width: calc((calc(min(1040px, 100vw - 24px))) / var(--ui-scale, 1));
+  max-height: calc((calc(100dvh - 28px)) / var(--ui-scale, 1));
   overflow: hidden;
 }
 
@@ -809,11 +809,11 @@ progress::-moz-progress-bar {
   background: var(--bg);
   border: 1px solid var(--line);
   padding: 0;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100dvh - 28px);
+  max-width: calc((calc(100vw - 24px)) / var(--ui-scale, 1));
+  max-height: calc((calc(100dvh - 28px)) / var(--ui-scale, 1));
   box-shadow: 0 18px 70px var(--shadow-strong);
   border-radius: var(--rp-radius-surface, 7px);
-  width: 1180px;
+  width: calc((1180px) / var(--ui-scale, 1));
   overflow: visible;
 }
 
@@ -822,11 +822,11 @@ progress::-moz-progress-bar {
   background: var(--bg);
   border: 1px solid var(--line);
   padding: 0;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100dvh - 28px);
+  max-width: calc((calc(100vw - 24px)) / var(--ui-scale, 1));
+  max-height: calc((calc(100dvh - 28px)) / var(--ui-scale, 1));
   box-shadow: 0 18px 70px var(--shadow-strong);
   border-radius: var(--rp-radius-surface, 7px);
-  width: 960px;
+  width: calc((960px) / var(--ui-scale, 1));
   overflow: auto;
 }
 
@@ -923,7 +923,7 @@ progress::-moz-progress-bar {
 }
 
 #cache-object-scroll {
-  max-height: calc(min(49vh, 520px));
+  max-height: calc(min(calc(49 * var(--rp-vh)), 520px));
   overflow: auto;
   scrollbar-gutter: stable;
 }
@@ -965,8 +965,8 @@ dialog .vh-form,
 }
 
 #location-help-dialog {
-  width: calc(min(760px, 100vw - 28px));
-  max-height: calc(min(82vh, 760px));
+  width: calc((calc(min(760px, 100vw - 28px))) / var(--ui-scale, 1));
+  max-height: calc((calc(min(82vh, 760px))) / var(--ui-scale, 1));
 }
 
 #location-help-body {
@@ -1041,7 +1041,7 @@ dialog .vh-form,
 #vhost-search,
 #web-service-search,
 #stream-search {
-  width: calc(min(260px, 32vw));
+  width: calc(min(260px, calc(32 * var(--rp-vw))));
   min-width: 180px;
 }
 
@@ -1324,7 +1324,7 @@ html[data-interface-icons="true"] .network-interface-hidden .quiet>svg.ui-icon {
   z-index: 40;
   top: calc(100% + 7px);
   right: 0;
-  width: calc(min(360px, 100vw - 44px));
+  width: calc(min(360px, calc(100 * var(--rp-vw)) - 44px));
   padding: 10px 11px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 6px);
@@ -1348,8 +1348,8 @@ html[data-interface-icons="true"] .network-interface-hidden .quiet>svg.ui-icon {
 }
 
 .about-dialog {
-  width: calc(min(640px, 100vw - 24px));
-  max-height: calc(100vh - 24px);
+  width: calc((calc(min(640px, 100vw - 24px))) / var(--ui-scale, 1));
+  max-height: calc((calc(100vh - 24px)) / var(--ui-scale, 1));
   overflow: auto;
 }
 
