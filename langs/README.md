@@ -31,7 +31,7 @@ The saved selection is matched by ID or locale. Browser language preferences are
 used when no saved language matches. Short legacy selections such as `pl` are
 matched through metadata, not language-specific code. Adding or removing a file
 triggers a Cargo rebuild. Duplicate locales, invalid metadata, non-string values
-and oversized packs cause a build error. Limits: 128 packs, 256 KiB per pack,
+and oversized packs cause a build error. Limits: 128 packs, 512 KiB per pack,
 4096 keys per pack, 8 MiB total bundle.
 
 Validate pack JSON locally (`python3 -m json.tool langs/en_US.json > /dev/null`,

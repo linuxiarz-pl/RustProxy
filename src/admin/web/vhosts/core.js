@@ -415,7 +415,7 @@ function locationsEditor(parent, values) {
     locationProfile.value = value.acl_profile_id || "";
     const locationMethods = subsection(accessBody, "vhTrafficMethodsSection");
     field(locationMethods, "location-method-mode", "locationMethodMode", value.method_policy?.mode || "off", "select", { values: [["off", "vhOff"], ["allow", "locationMethodAllow"], ["block", "locationMethodBlock"]] });
-    field(locationMethods, "location-method-list", "locationMethodList", (value.method_policy?.methods || []).join("\n"), "textarea", { rows: 3, maxLength: 1024 });
+    window.rustProxyMethodPicker?.attach(field(locationMethods, "location-method-list", "locationMethodList", (value.method_policy?.methods || []).join("\n"), "textarea", { rows: 3, maxLength: 1024 }));
     note(locationMethods, "locationMethodHelp");
     const locationCountries = subsection(accessBody, "vhTrafficCountrySection");
     field(locationCountries, "location-country-mode", "locationCountryMode", value.country_access?.mode || "off", "select", { values: [["off", "vhOff"], ["block", "vhCountryBlock"], ["allow", "vhCountryAllow"]] });

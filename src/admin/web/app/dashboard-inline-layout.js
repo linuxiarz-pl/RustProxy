@@ -11,6 +11,8 @@ window.rustProxyInlineLayout = (() => {
     const modalButton = $("overview-layout-open");
     const compactButton = $("overview-inline-compact");
     const autoFitToggle = $("overview-inline-autofit");
+    const manualToggle = $("overview-inline-manual");
+    let manual = false;
     let draft = null;
     let original = null;
     let opening = false;
@@ -31,7 +33,16 @@ window.rustProxyInlineLayout = (() => {
         || [...draft.hidden].some(id => !original.hidden.has(id)) || [...original.hidden].some(id => !draft.hidden.has(id))
         || JSON.stringify(draft.sizes) !== JSON.stringify(original.sizes)
         || JSON.stringify(normalizeDashboardWidgetHeights(draft.heights)) !== JSON.stringify(normalizeDashboardWidgetHeights(original.heights))
-        || draft.autoFit !== original.autoFit);
+        || draft.autoFit !== original.autoFit
+        || JSON.stringify(cleanPositions(draft.positions)) !== JSON.stringify(cleanPositions(original.positions)));
+    const rows = () => window.rustProxyOverviewRows;
+    function cleanPositions(value) { return value ? normalizeDashboardWidgetPositions({ columns: value.columns, items: value.items }) : null; }
+    function capturePositions() {
+        if (!draft || !manual) return;
+        const captured = rows()?.currentPositions?.();
+        if (captured) { draft.positions = { columns: captured.columns, items: captured.items }; rows()?.setPositions?.(draft.positions); }
+    }
+    function settlePositions() { requestAnimationFrame(() => requestAnimationFrame(() => { rows()?.flush?.(); capturePositions(); })); }
 
     function renderHidden() {
         if (!hiddenList || !draft) return;
@@ -58,7 +69,9 @@ window.rustProxyInlineLayout = (() => {
     function hide(id) {
         if (!draft || !visibleIds().includes(id)) return;
         draft.hidden.add(id);
+        if (draft.positions?.items) delete draft.positions.items[id];
         paint();
+        if (manual) settlePositions();
         if (hiddenShelf) { hiddenShelf.open = true; hiddenShelf.querySelector("summary")?.focus(); }
     }
     function paint() {
@@ -125,6 +138,7 @@ window.rustProxyInlineLayout = (() => {
         if (next === dashboardDefaultWidth(id)) delete draft.sizes[id];
         else draft.sizes[id] = next;
         paint();
+        if (manual) settlePositions();
         nodeFor(id)?.querySelector(delta < 0 ? ".overview-inline-narrow" : ".overview-inline-widen")?.focus();
     }
     function resizeHeight(id, delta) {
@@ -137,6 +151,7 @@ window.rustProxyInlineLayout = (() => {
         if (next <= rows.min) delete draft.heights[id];
         else draft.heights[id] = Math.min(DASHBOARD_MAX_ROWS, next);
         paint();
+        if (manual) settlePositions();
         nodeFor(id)?.querySelector(delta < 0 ? ".overview-inline-lower" : ".overview-inline-taller")?.focus();
     }
     function nudge(id, delta) {
@@ -195,6 +210,10 @@ window.rustProxyInlineLayout = (() => {
         if (compactButton) compactButton.title = t("overviewLayoutInlineCompactHint");
         const autoFitLabel = $("overview-inline-autofit-label");
         if (autoFitLabel) autoFitLabel.title = t("overviewLayoutAutoFitHint");
+        const manualLabel = $("overview-inline-manual-label");
+        if (manualLabel) manualLabel.title = t("overviewLayoutManualHint");
+        if (manualToggle) manualToggle.checked = manual;
+        syncManual();
         if (hiddenShelf) { hiddenShelf.hidden = false; hiddenShelf.open = false; }
         if (modalButton) modalButton.disabled = true;
         for (const node of nodes()) toolbar(node);
@@ -203,7 +222,7 @@ window.rustProxyInlineLayout = (() => {
     function finish(preserveSaved = false) {
         clearDrag();
         for (const node of nodes()) node.querySelector(".overview-inline-toolbar")?.remove();
-        grid.classList.remove("is-unlocked");
+        grid.classList.remove("is-unlocked", "is-manual-layout");
         unlock.setAttribute("aria-pressed", "false");
         unlock.dataset.i18n = "overviewLayoutUnlock";
         unlock.textContent = t("overviewLayoutUnlock");
@@ -215,6 +234,7 @@ window.rustProxyInlineLayout = (() => {
         if (modalButton) modalButton.disabled = false;
         if (!preserveSaved && original) {
             window.rustProxyOverviewRows?.setAutoFit?.(original.autoFit);
+            window.rustProxyOverviewRows?.setPositions?.(original.positions);
             applyDashboardLayout(original.order, [...original.hidden], original.sizes, original.heights);
         }
         draft = original = null;
@@ -233,7 +253,10 @@ window.rustProxyInlineLayout = (() => {
             const heights = normalizeDashboardWidgetHeights(saved.dashboard_widget_heights);
             const autoFit = saved.dashboard_auto_fit !== false;
             original = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null, autoFit };
-            draft = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null, autoFit };
+            const positions = normalizeDashboardWidgetPositions(saved.dashboard_widget_positions);
+            original.positions = positions ? structuredClone(positions) : null;
+            draft = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null, autoFit, positions: positions ? structuredClone(positions) : null };
+            manual = !!positions;
             if (autoFitToggle) autoFitToggle.checked = autoFit;
             showEditing();
         } catch (error) { if (error?.status !== 401) toast(error.message, true); }
@@ -250,6 +273,7 @@ window.rustProxyInlineLayout = (() => {
                 dashboard_widget_sizes: draft.sizes === null ? null : { ...draft.sizes },
                 dashboard_widget_heights: normalizeDashboardWidgetHeights(draft.heights),
                 dashboard_auto_fit: draft.autoFit !== false,
+                dashboard_widget_positions: manual ? cleanPositions(draft.positions) : null,
             });
             finish(true);
             toast(t("overviewLayoutEditorSaved"));
@@ -294,8 +318,25 @@ window.rustProxyInlineLayout = (() => {
         if (last && y > last.getBoundingClientRect().bottom) return { node: last, after: true };
         return null;
     }
+    function clearMarker(drag) {
+        drag?.marker?.node.classList.remove("is-drop-before", "is-drop-after");
+        if (drag) drag.marker = null;
+    }
     function updatePlaceholder(x, y) {
         const drag = pointerDrag;
+        if (manual) {
+            const cell = rows()?.cellAt?.(x - drag.offsetX, y - drag.offsetY);
+            if (!cell) return;
+            const span = Math.min(cell.columns, Number(drag.node.dataset.dashboardFit || drag.node.dataset.dashboardSpan) || dashboardWidgetWidth(drag.node.dataset.dashboardWidget, draft.sizes) || 1);
+            const column = Math.max(0, Math.min(cell.columns - span, cell.column));
+            drag.cell = { column, row: cell.row };
+            const box = rows()?.cellBox?.(column, cell.row, span, Number(drag.node.dataset.dashboardRows) || 1);
+            if (!box) return;
+            if (!drag.ghost) { drag.ghost = el("div", undefined, "overview-drop-ghost"); document.body.append(drag.ghost); }
+            const zoom = drag.zoom || 1;
+            Object.assign(drag.ghost.style, { left: `${box.left / zoom}px`, top: `${box.top / zoom}px`, width: `${box.width / zoom}px`, height: `${Math.max(box.height, 24) / zoom}px` });
+            return;
+        }
         if (performance.now() < drag.cooldownUntil) return;
         const target = placeholderTarget(x, y);
         if (!target) return;
@@ -322,10 +363,10 @@ window.rustProxyInlineLayout = (() => {
         }
         drag.frame = requestAnimationFrame(autoScroll);
     }
+    const bodyZoom = () => parseFloat(getComputedStyle(document.body).zoom) || 1;
     function liftBlock() {
         const drag = pointerDrag;
-        enterFreeLayout();
-        paint();
+        if (!manual) { enterFreeLayout(); paint(); }
         const rect = drag.node.getBoundingClientRect();
         const placeholder = el("div", undefined, "overview-drop-placeholder");
         placeholder.dataset.dashboardSpan = drag.node.dataset.dashboardSpan || "2";
@@ -340,20 +381,24 @@ window.rustProxyInlineLayout = (() => {
         drag.height = rect.height;
         drag.active = true;
         drag.cooldownUntil = 0;
-        grid.insertBefore(placeholder, drag.node);
-        grid.classList.add("is-overview-sorting");
+        drag.startRect = { left: rect.left, top: rect.top };
+        if (manual) grid.classList.add("is-manual-dragging");
+        else { grid.insertBefore(placeholder, drag.node); grid.classList.add("is-overview-sorting"); }
         drag.node.classList.add("is-overview-lifted");
+        drag.zoom = bodyZoom();
         Object.assign(drag.node.style, {
-            position: "fixed", left: "0px", top: "0px", width: `${rect.width}px`, height: `${rect.height}px`,
+            position: "fixed", left: "0px", top: "0px", width: `${rect.width / drag.zoom}px`, height: `${rect.height / drag.zoom}px`,
             zIndex: "60", pointerEvents: "none", margin: "0",
         });
         moveLifted();
+        hint.style.minHeight = `${hint.getBoundingClientRect().height / (parseFloat(getComputedStyle(document.body).zoom) || 1)}px`;
         hint.textContent = t("overviewLayoutInlineDragging");
         drag.frame = requestAnimationFrame(autoScroll);
     }
     function moveLifted() {
         const drag = pointerDrag;
-        drag.node.style.transform = `translate(${drag.x - drag.offsetX}px, ${drag.y - drag.offsetY}px) rotate(.6deg) scale(1.015)`;
+        const zoom = drag.zoom || 1, x = (drag.x - drag.offsetX) / zoom, y = (drag.y - drag.offsetY) / zoom;
+        drag.node.style.transform = manual ? `translate(${x}px, ${y}px)` : `translate(${x}px, ${y}px) rotate(.6deg) scale(1.015)`;
     }
     function settle(commit) {
         const drag = pointerDrag;
@@ -367,8 +412,28 @@ window.rustProxyInlineLayout = (() => {
         cancelAnimationFrame(drag.frame);
         for (const key of ["position", "left", "top", "width", "height", "zIndex", "pointerEvents", "margin", "transform"]) drag.node.style[key] = "";
         drag.node.classList.remove("is-overview-lifted");
-        grid.classList.remove("is-overview-sorting");
-        if (commit) drag.placeholder.replaceWith(drag.node);
+        grid.classList.remove("is-overview-sorting", "is-manual-dragging");
+        requestAnimationFrame(() => { hint.style.minHeight = ""; });
+        clearMarker(drag); drag.ghost?.remove();
+        if (manual) {
+            if (commit && drag.cell && draft.positions) {
+                draft.positions = { columns: draft.positions.columns, items: { ...draft.positions.items, [drag.node.dataset.dashboardWidget]: [drag.cell.column, drag.cell.row] }, first: drag.node.dataset.dashboardWidget };
+                rows()?.setPositions?.(draft.positions);
+                settlePositions();
+            }
+            hint.textContent = t("overviewLayoutInlineHint");
+            paint();
+            drag.node.querySelector(".overview-inline-grip")?.focus({ preventScroll: true });
+            drag.node.animate?.([{ boxShadow: "0 0 0 3px var(--accent)" }, { boxShadow: "0 0 0 0 transparent" }], { duration: 450 });
+            return;
+        }
+        if (commit && manual && drag.cell && draft.positions) {
+            drag.placeholder.replaceWith(drag.node);
+            draft.positions = { columns: draft.positions.columns, items: { ...draft.positions.items, [drag.node.dataset.dashboardWidget]: [drag.cell.column, drag.cell.row] }, first: drag.node.dataset.dashboardWidget };
+            rows()?.setPositions?.(draft.positions);
+            settlePositions();
+        }
+        else if (commit) drag.placeholder.replaceWith(drag.node);
         else { drag.placeholder.remove(); grid.insertBefore(drag.node, drag.origin?.parentNode === grid ? drag.origin : null); }
         hint.textContent = t("overviewLayoutInlineHint");
         if (commit) {
@@ -432,6 +497,24 @@ window.rustProxyInlineLayout = (() => {
         });
     }
     compactButton?.addEventListener("click", compact);
+    function syncManual() {
+        grid?.classList.toggle("is-manual-layout", manual);
+        if (autoFitToggle) autoFitToggle.disabled = manual;
+        if (compactButton) compactButton.disabled = manual;
+        if (!draft) return;
+        if (manual) {
+            draft.autoFit = false; if (autoFitToggle) autoFitToggle.checked = false;
+            rows()?.setAutoFit?.(false);
+            if (!draft.positions) { enterFreeLayout(); paint(); rows()?.flush?.(); const captured = rows()?.currentPositions?.(); draft.positions = captured ? { columns: captured.columns, items: captured.items } : null; }
+            rows()?.setPositions?.(draft.positions);
+        } else {
+            draft.positions = null;
+            rows()?.setPositions?.(null);
+            rows()?.setAutoFit?.(draft.autoFit !== false);
+        }
+        paint();
+    }
+    manualToggle?.addEventListener("change", () => { manual = manualToggle.checked; syncManual(); });
     autoFitToggle?.addEventListener("change", () => {
         if (!draft) return;
         draft.autoFit = autoFitToggle.checked;
@@ -448,6 +531,7 @@ window.rustProxyInlineLayout = (() => {
             sizes: draft.sizes === null ? null : { ...draft.sizes },
             heights: draft.heights ? { ...draft.heights } : null,
             autoFit: draft.autoFit !== false,
+            positions: manual && draft.positions ? structuredClone(draft.positions) : null,
         } : null,
         cancel,
     };

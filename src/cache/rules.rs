@@ -154,6 +154,10 @@ pub enum RuleAction {
     RemoveHeader {
         name: String,
     },
+    DefaultHeader {
+        name: String,
+        value: String,
+    },
 }
 
 impl RuleAction {
@@ -169,7 +173,9 @@ impl RuleAction {
             | Self::NoStore
             | Self::IgnoreCacheControl
             | Self::StripSetCookie => RuleStage::Response,
-            Self::SetHeader { .. } | Self::RemoveHeader { .. } => RuleStage::Deliver,
+            Self::SetHeader { .. } | Self::RemoveHeader { .. } | Self::DefaultHeader { .. } => {
+                RuleStage::Deliver
+            }
         }
     }
     fn aspect(&self) -> Option<&'static str> {
@@ -537,7 +543,7 @@ fn validate_action(action: &RuleAction) -> Result<()> {
                 "TTL and grace are limited to one year"
             )
         }
-        RuleAction::SetHeader { name, value } => {
+        RuleAction::SetHeader { name, value } | RuleAction::DefaultHeader { name, value } => {
             let header = rule_header_name(name)?;
             ensure!(
                 !PROTECTED_RULE_HEADERS.contains(&header.as_str()),
@@ -680,6 +686,9 @@ impl CompiledRules {
     }
     pub fn is_empty(&self) -> bool {
         self.request.is_empty() && self.response.is_empty() && self.deliver.is_empty()
+    }
+    pub fn has_deliver_rules(&self) -> bool {
+        !self.deliver.is_empty()
     }
     pub fn has_late_rules(&self) -> bool {
         !self.response.is_empty() || !self.deliver.is_empty()
@@ -896,6 +905,7 @@ pub struct ResponseRuleOutcome {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct DeliverRuleOutcome {
     pub set: Vec<(String, String)>,
+    pub defaults: Vec<(String, String)>,
     pub remove: Vec<String>,
     pub matched: Vec<RuleMatchInfo>,
 }
@@ -1065,6 +1075,9 @@ impl CompiledRules {
                     RuleAction::RemoveHeader { name } => {
                         outcome.remove.push(name.to_ascii_lowercase())
                     }
+                    RuleAction::DefaultHeader { name, value } => outcome
+                        .defaults
+                        .push((name.to_ascii_lowercase(), value.clone())),
                     _ => {}
                 }
             }
@@ -1144,6 +1157,16 @@ impl DeliverRuleOutcome {
                 HeaderValue::from_str(value),
             ) {
                 headers.insert(header, value);
+            }
+        }
+        for (name, value) in &self.defaults {
+            if let (Ok(header), Ok(value)) = (
+                http::HeaderName::from_bytes(name.as_bytes()),
+                HeaderValue::from_str(value),
+            ) {
+                if !headers.contains_key(&header) {
+                    headers.insert(header, value);
+                }
             }
         }
     }

@@ -64,6 +64,7 @@ fn live_status_payload(state: &App) -> Value {
         "vhost_cache_totals": state.cache.scope_totals(),
         "streams": {"metrics": stream_metrics},
         "docker": crate::docker::dashboard_summary(&snapshot.envelope.config, &state.docker.latest()),
+        "alerts": general_alerts(state),
         "logging": {"sinks": state.logs.stats(), "error_file": crate::logging::error_log_stats()}
     })
 }

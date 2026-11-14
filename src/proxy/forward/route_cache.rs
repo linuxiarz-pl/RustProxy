@@ -127,6 +127,25 @@ let mut cache_rule_context: Option<Arc<crate::cache::RuleContext>> = None;
 let mut cache_rule_query: Option<Option<String>> = None;
 let mut cache_rule_variant = String::new();
 let mut cache_rule_pass = false;
+if !admin_control_plane && !cache_settings.active_for(route.cache) {
+    if let Some(rules) = cache_settings
+        .compiled_rules
+        .clone()
+        .filter(|rules| rules.has_deliver_rules())
+    {
+        let rule_request = crate::cache::RuleRequest {
+            host: host.clone(),
+            path: path.to_string(),
+            query: request.uri().query().map(str::to_owned),
+            method: request.method().clone(),
+            headers: request.headers().clone(),
+            client_ip: Some(context.client_ip),
+        };
+        if let Some(sink) = request.extensions().get::<crate::cache::RuleSink>() {
+            sink.set(Arc::new(crate::cache::RuleContext { rules, request: rule_request }));
+        }
+    }
+}
 if !admin_control_plane && cache_settings.active_for(route.cache) {
     if let Some(rules) = cache_settings.compiled_rules.clone() {
         let mut rule_request = crate::cache::RuleRequest {

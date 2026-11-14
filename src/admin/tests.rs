@@ -705,6 +705,7 @@ mod tests {
             "response",
             "logging",
             "global-security",
+            "alerts",
         ];
         let mut original = Config::default();
         original.global_security.compile().unwrap();
@@ -757,6 +758,7 @@ mod tests {
             "response",
             "logging",
             "global-security",
+            "alerts",
         ] {
             let response = router
                 .clone()

@@ -4,6 +4,7 @@ fn general_api_token_allowed(method: &Method, path: &str, permission: &str) -> b
             path,
             "/api/status"
                 | "/api/system-info"
+                | "/api/alerts"
                 | "/api/backends"
                 | "/api/docker"
                 | "/api/certificates"

@@ -46,6 +46,11 @@ fn reconcile_dashboard_widgets(prefs: &mut AdminPreferences) {
                 .any(|widget| widget.id == *id && valid_dashboard_span(&widget.display_type, *span))
         });
     }
+    if let Some(positions) = prefs.dashboard_widget_positions.as_mut() {
+        positions
+            .items
+            .retain(|id, _| DASHBOARD_WIDGETS.iter().any(|widget| widget.id == *id));
+    }
     if let Some(heights) = prefs.dashboard_widget_heights.as_mut() {
         heights.retain(|id, rows| {
             valid_dashboard_rows(*rows) && DASHBOARD_WIDGETS.iter().any(|widget| widget.id == *id)
@@ -58,6 +63,25 @@ fn reconcile_dashboard_widgets(prefs: &mut AdminPreferences) {
                 prefs.dashboard_hidden_widgets.push(widget.id.clone());
             }
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DashboardWidgetPositions {
+    columns: u8,
+    items: std::collections::BTreeMap<String, [u16; 2]>,
+}
+
+impl DashboardWidgetPositions {
+    fn valid(&self) -> bool {
+        (1..=24).contains(&self.columns)
+            && self.items.len() <= DASHBOARD_WIDGETS.len()
+            && self.items.iter().all(|(id, [column, row])| {
+                *column < u16::from(self.columns)
+                    && *row <= 2048
+                    && DASHBOARD_WIDGETS.iter().any(|widget| widget.id == *id)
+            })
     }
 }
 
@@ -156,6 +180,8 @@ struct AdminPreferences {
     sidebar_collapsed: bool,
     #[serde(default)]
     dashboard_widget_heights: Option<std::collections::BTreeMap<String, u8>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    dashboard_widget_positions: Option<DashboardWidgetPositions>,
     #[serde(default = "default_file_log_columns")]
     file_log_columns: Vec<String>,
     #[serde(default = "default_file_log_sort")]
@@ -217,6 +243,7 @@ impl Default for AdminPreferences {
             dashboard_hidden_widgets: default_hidden_dashboard_widgets(),
             dashboard_widget_sizes: None,
             dashboard_widget_heights: None,
+            dashboard_widget_positions: None,
             dashboard_auto_fit: true,
             sidebar_collapsed: false,
             file_log_columns: default_file_log_columns(),
@@ -432,6 +459,16 @@ fn validate_admin_preferences(preferences: &AdminPreferences) -> Result<(), ApiE
         return Err(ApiError(
             StatusCode::UNPROCESSABLE_ENTITY,
             "invalid Docker dashboard card agent preference".into(),
+        ));
+    }
+    if preferences
+        .dashboard_widget_positions
+        .as_ref()
+        .is_some_and(|positions| !positions.valid())
+    {
+        return Err(ApiError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid dashboard card position preference".into(),
         ));
     }
     if !valid_dashboard_heights(&preferences.dashboard_widget_heights) {

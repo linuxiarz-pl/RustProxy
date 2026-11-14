@@ -4,6 +4,7 @@
 pub mod acl;
 pub mod acme;
 pub mod admin;
+pub mod alerts;
 #[path = "auth/mod.rs"]
 pub mod auth;
 pub mod backup;

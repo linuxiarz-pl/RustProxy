@@ -97,6 +97,7 @@ function renderSettings() {
         $("global-ip-rules").value = rulesText(acl);
         $("global-method-mode").value = methods.mode || "off";
         $("global-method-list").value = (methods.methods || []).join("\n");
+        globalMethodPicker()?.refresh();
         $("global-content-type-enabled").checked = content.enabled === true;
         $("global-content-type-list").value = (content.blocked || []).join("\n");
         $("global-rate-enabled").checked = rate.enabled === true;
@@ -142,9 +143,11 @@ function syncGlobalSecurityControls() {
         }
     }
     globalCountryPicker();
+    globalMethodPicker();
     syncGlobalPolicySummary();
 }
-let globalCountryPickerInstance = null;
+let globalCountryPickerInstance = null, globalMethodPickerInstance = null;
+function globalMethodPicker() { if (!globalMethodPickerInstance) globalMethodPickerInstance = window.rustProxyMethodPicker?.attach($("global-method-list")) || null; return globalMethodPickerInstance; }
 function globalCountryPicker() { if (!globalCountryPickerInstance) globalCountryPickerInstance = window.rustProxyCountryPicker?.attach($("global-country-list")) || null; return globalCountryPickerInstance; }
 function syncGlobalPolicySummary() {
     const nav = $("global-policy-summary"); if (!nav) return;

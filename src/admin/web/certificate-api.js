@@ -139,6 +139,8 @@ curl --fail --show-error --request POST \\
     $("certificate-api-revoke-all").disabled = !credentials.length;
     $("certificate-api-new").disabled = credentials.length >= max || ($("certificate-api-form").hidden === false && !certificateApiEditingKey);
     const form = $("certificate-api-form"), editingForm = !form.hidden && certificateApiEditingKey;
+    const scrolled = [...form.querySelectorAll("*")].filter(node => node.scrollTop > 0).map(node => [node, node.scrollTop]);
+    const focused = form.contains(document.activeElement) ? document.activeElement : null;
     if (editingForm) $("certificate-api-card").insertBefore(form, target);
     target.replaceChildren();
     for (const credential of credentials) {
@@ -197,6 +199,8 @@ curl --fail --show-error --request POST \\
       target.append(container);
       if (editingForm && certificateApiEditingKey === credential.key_id) container.append(form);
     }
+    for (const [node, top] of scrolled) node.scrollTop = top;
+    if (focused && document.activeElement !== focused) focused.focus({ preventScroll: true });
     certificateApiExample();
   }
   async function loadCertificateApi(force = false) {

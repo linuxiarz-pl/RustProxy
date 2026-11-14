@@ -146,7 +146,6 @@
       const ip = String(binding.bind_ip || "");
       if (ip && ip !== "0.0.0.0" && ip !== "::" && !ip.startsWith("127.") && ip !== "::1") add(ip, `${ip} (${t("dockerBindingIp")})`);
     }
-    if (agent?.default_target_ip) add(agent.default_target_ip, `${agent.default_target_ip} (${t("dockerAgentDefaultIp")})`);
     if (assignment?.target_ip) add(assignment.target_ip, assignment.target_ip);
     return [...byIp.entries()];
   }
@@ -195,12 +194,22 @@
     if (payload?.v !== 1 || token.length < 24 || token.length > 512) throw new Error(t("dockerProvisionInvalid"));
     return { ...base, token };
   }
+  function certificateNameKind(name) {
+    const clean = cleanDomain(name);
+    if (clean.startsWith("*.")) return "dockerCertNameWildcard";
+    if (clean.startsWith("www.")) return "dockerCertNameWww";
+    const agentDomainSet = new Set((cfg().agents || []).flatMap(agentDomains));
+    return agentDomainSet.has(clean) || clean.split(".").length === 2 ? "dockerCertNameApex" : "dockerCertNameSubdomain";
+  }
+  const describeCertificateName = name => `${name} (${t(certificateNameKind(name))})`;
   function domainOptionsFor(selected) {
-    const known = new Map(), add = (domain, detail) => { domain = cleanDomain(domain).replace(/^\*\./, ""); if (domain && domain.includes(".") && validDnsName(domain) && !known.has(domain)) known.set(domain, detail); };
-    for (const agent of cfg().agents || []) for (const domain of agentDomains(agent)) add(domain, `${t("dockerAgent")}: ${agent.name || agent.id}`);
-    for (const cert of envelope?.config?.tls?.certificates || []) for (const name of certificateNames(cert)) if (name.startsWith("*.")) add(name, `${t("vhCertificate")}: ${cert.id}`);
+    const known = new Map(), add = (domain, detail) => { domain = cleanDomain(domain).replace(/^\*\./, ""); if (!domain || !domain.includes(".") || !validDnsName(domain)) return; const list = known.get(domain) || []; if (detail && !list.includes(detail)) list.push(detail); known.set(domain, list); };
+    const agentsByDomain = new Map();
+    for (const agent of cfg().agents || []) for (const domain of agentDomains(agent)) agentsByDomain.set(domain, [...(agentsByDomain.get(domain) || []), agent.name || agent.id]);
+    for (const [domain, agents] of agentsByDomain) add(domain, `${t(agents.length > 1 ? "dockerAgentsShared" : "dockerAgent")}: ${agents.join(", ")}`);
+    for (const cert of envelope?.config?.tls?.certificates || []) for (const name of certificateNames(cert)) if (name.startsWith("*.")) add(name, `${t("vhCertificate")}: ${cert.id} (${t("dockerCertNameWildcard")})`);
     for (const domain of selected) add(domain, "");
-    return [...known.entries()].map(([id, detail]) => ({ id, title: id, detail }));
+    return [...known.entries()].map(([id, details]) => ({ id, title: id, detail: details.join(" · ") }));
   }
   function domainPicker(selected) {
     return window.rustProxyChoicePicker.create({
@@ -210,7 +219,7 @@
     });
   }
   function certificatePicker(selected) {
-    const items = (envelope?.config?.tls?.certificates || []).map(cert => { const names = certificateNames(cert); return { id: cert.id, title: cert.id, detail: names.slice(0, 4).join(", ") + (names.length > 4 ? ` +${names.length - 4}` : ""), search: names.join(" "), badge: cert.issuer ? "ACME" : "", badgeClass: "is-allow" }; });
+    const items = (envelope?.config?.tls?.certificates || []).map(cert => { const names = certificateNames(cert); return { id: cert.id, title: cert.id, detail: names.slice(0, 4).map(describeCertificateName).join(", ") + (names.length > 4 ? ` +${names.length - 4}` : ""), search: names.join(" "), badge: cert.issuer ? "ACME" : "", badgeClass: "is-allow" }; });
     return window.rustProxyChoicePicker.create({ className: "docker-agent-certificates", selected, items, limit: MAX_CERTIFICATES, unknownDetail: "dockerCertificateUnknown", labels: { choose: "dockerCertificatesChoose", selected: "dockerCertificatesSelected", none: "dockerCertificatesNone", empty: "dockerCertificatesEmpty" } });
   }
   function addressGroup(address, primary) {
@@ -309,7 +318,7 @@
     if (!state) { holder.hidden = true; return; }
     holder.hidden = false;
     const head = el("div", undefined, "docker-agent-diagnostics-head"), inventory = state.inventory;
-    head.append(el("span", t("dockerAgentDiagnostics"), "small-label"), el("span", state.ok ? t("dockerConnected") : t("dockerError"), `pill ${state.ok ? "live" : "warn"}`.trim()), el("span", `${t("dockerLastChecked")}: ${checkedAgo(state.checked_at_unix_ms)}`, "fine"));
+    head.append(el("span", t("dockerAgentDiagnostics"), "small-label"), el("span", `${t("dockerLastChecked")}: ${checkedAgo(state.checked_at_unix_ms)}`, "fine"));
     if (inventory) head.append(el("span", `${t("dockerHost")}: ${inventory.hostname} · ${t("dockerAgentVersion")}: ${inventory.agent_version} · ${t("dockerServices")}: ${(inventory.services || []).length}`, "fine"));
     holder.append(head);
     if (!state.ok && state.error) holder.append(el("p", state.error, "fine docker-agent-diagnostics-error"));
@@ -631,16 +640,62 @@
     };
   }
   function aclEditor(assignment, agent) {
-    const details = el("details", undefined, "docker-acl-editor"), summary = el("summary"); summary.append(el("span", t("dockerAccessControl")), el("small", t("dockerAclSummary"), "fine")); details.append(summary);
-    const grid = el("div", undefined, "field-grid docker-acl-grid"), profile = profileChoices(selectedProfileIds(assignment), "docker-acl-profile");
-    const inheritedProfiles = selectedProfileIds(agent);
-    const profileControl = profileField("dockerAclProfile", profile, inheritedProfiles.length ? `${t("dockerAclProfileInherit")}: ${inheritedProfiles.map(id => (envelope?.config?.acl_profiles || []).find(item => item.id === id)?.name || id).join(", ")}` : t("dockerAclProfileNone"));
-    profileControl.append(profileWarning(profile, inheritedProfiles.length));
-    const inline = input("", "checkbox", "docker-acl-inline"); inline.checked = !!assignment?.acl; const inlineLabel = checkboxField("dockerAclInline", inline);
+    const details = el("details", undefined, "docker-acl-editor"), summary = el("summary"), state = el("small", "", "fine"); summary.append(el("span", t("dockerAccessControl")), state); details.append(summary);
+    const profiles = envelope?.config?.acl_profiles || [], nameOf = id => profiles.find(item => item.id === id)?.name || id;
+    const inheritedProfiles = selectedProfileIds(agent), explicit = selectedProfileIds(assignment), inherit = assignment?.inherit_acl_profiles !== false;
+    const grid = el("div", undefined, "field-grid docker-acl-grid"), profile = profileChoices(explicit.length ? explicit : inherit ? inheritedProfiles : [], "docker-acl-profile");
+    details._inheritedProfiles = inheritedProfiles;
+    const help = el("small", "", "fine"), profileControl = el("div", undefined, "docker-field docker-profile-field");
+    profileControl.append(el("span", t("dockerAclProfile")), profile, help, profileWarning(profile, 0));
+    const publicAccess = input("", "checkbox", "docker-acl-public"); publicAccess.checked = !explicit.length && !inherit && !assignment?.acl;
+    const publicLabel = checkboxField("dockerAclPublic", publicAccess); publicLabel.append(el("small", t("dockerAclPublicHelp"), "fine"));
+    const inline = input("", "checkbox", "docker-acl-inline"); inline.checked = !!assignment?.acl; const inlineLabel = checkboxField("dockerAclInline", inline); inlineLabel.classList.add("docker-acl-inline-row");
     const defaultAction = el("select", undefined, "docker-acl-default"); for (const value of ["deny", "allow"]) { const option = el("option", t(value)); option.value = value; defaultAction.append(option); } defaultAction.value = assignment?.acl?.default || "deny";
     const rules = document.createElement("textarea"); rules.className = "docker-acl-rules"; rules.rows = 4; rules.maxLength = 32768; rules.spellcheck = false; rules.value = rulesText(assignment?.acl); rules.placeholder = "allow 10.0.0.0/8\ndeny 0.0.0.0/0";
-    const sync = () => { defaultAction.disabled = !inline.checked; rules.disabled = !inline.checked; }; inline.addEventListener("change", sync); sync();
-    grid.append(profileControl, inlineLabel, labeled("dockerAclDefault", defaultAction), labeled("dockerAclRules", rules, t("dockerAclHelp"))); details.append(grid); return details;
+    const sameSet = (a, b) => a.length === b.length && a.every(id => b.includes(id));
+    const sync = () => {
+      const open = !publicAccess.checked, picked = window.rustProxyAclPicker.read(profile);
+      profile.setDisabled?.(!open); profile.classList.toggle("is-disabled", !open); inline.disabled = !open; if (!open) inline.checked = false;
+      defaultAction.disabled = !open || !inline.checked; rules.disabled = !open || !inline.checked;
+      const inheritedText = inheritedProfiles.map(nameOf).join(", ");
+      help.textContent = !inheritedProfiles.length ? t("dockerAclProfileNone")
+        : sameSet(picked, inheritedProfiles) ? t("dockerAclInheritedActive").replace("{profiles}", inheritedText)
+          : t("dockerAclInheritedOverridden").replace("{profiles}", inheritedText);
+      state.textContent = publicAccess.checked ? t("dockerAclStatePublic")
+        : picked.length ? `${t("dockerAclStateProfiles")}: ${picked.map(nameOf).join(", ")}${inline.checked ? ` + ${t("dockerAclStateInline")}` : ""}`
+          : inline.checked ? t("dockerAclStateInline") : t("dockerAclStateNone");
+    };
+    publicAccess.addEventListener("change", () => { if (publicAccess.checked) profile.select?.([]); else if (!window.rustProxyAclPicker.read(profile).length) profile.select?.(inheritedProfiles); sync(); });
+    inline.addEventListener("change", sync); profile.addEventListener("change", sync); sync();
+    grid.append(publicLabel, profileControl, inlineLabel, labeled("dockerAclDefault", defaultAction), labeled("dockerAclRules", rules, t("dockerAclHelp"))); details.append(grid); return details;
+  }
+  function collectAcl(row) {
+    const editor = row.querySelector(".docker-acl-editor"), inherited = editor?._inheritedProfiles || [];
+    const picked = readProfileChoices(row, ".docker-acl-profile"), isPublic = row.querySelector(".docker-acl-public")?.checked === true;
+    if (isPublic) return { acl_profile_ids: [], inherit_acl_profiles: false };
+    if (inherited.length && picked.length === inherited.length && picked.every(id => inherited.includes(id))) return { acl_profile_ids: [], inherit_acl_profiles: true };
+    if (!picked.length) return { acl_profile_ids: [], inherit_acl_profiles: !inherited.length };
+    return { acl_profile_ids: picked, inherit_acl_profiles: true };
+  }
+  function cacheEditor(assignment, agent, key, enabled) {
+    const details = el("details", undefined, "docker-cache-editor"), summary = el("summary"); summary.append(el("span", t("dockerCacheSettings")), el("small", t("dockerCacheSettingsHelp"), "fine")); details.append(summary);
+    const grid = el("div", undefined, "field-grid docker-cache-grid");
+    const ttl = input(assignment?.cache_default_ttl_seconds ?? "", "number", "docker-cache-ttl"); ttl.min = 0; ttl.max = 31536000; ttl.placeholder = String(envelope?.config?.cache?.default_ttl_seconds ?? "");
+    grid.append(labeled("dockerCacheTtl", ttl, t("dockerCacheTtlHelp")));
+    const vhostId = poolRoutes.find(item => item.agent_id === agent.id && item.service_key === key)?.pool_id || "";
+    const rules = window.rustProxyCacheRules?.create?.({ scope: "vhost", vhostId, rules: assignment?.cache_rules || [], ignoreGlobal: assignment?.cache_ignore_global_rules === true, ignoreId: "" });
+    if (rules?.node) { rules.node.classList.add("docker-cache-rules"); details._rules = rules; }
+    details.append(grid); if (rules?.node) details.append(rules.node);
+    const sync = () => { details.hidden = !enabled.checked; }; enabled.addEventListener("change", sync); sync();
+    return details;
+  }
+  function collectCache(row) {
+    const details = row.querySelector(".docker-cache-editor"), ttl = row.querySelector(".docker-cache-ttl")?.value.trim();
+    return {
+      cache_default_ttl_seconds: ttl === "" || ttl === undefined ? null : Number(ttl),
+      cache_rules: details?._rules?.read?.() || [],
+      cache_ignore_global_rules: details?._rules?.ignoreGlobal?.() === true,
+    };
   }
   function timeoutEditor(assignment) {
     const value = { ...defaultProxyTimeouts(), ...(assignment?.proxy_timeouts || {}) }, details = el("details", undefined, "docker-timeout-editor"), summary = el("summary"); summary.append(el("span", t("dockerProxyTimeouts")), el("small", t("dockerProxyTimeoutsHelp"), "fine")); details.append(summary);
@@ -655,9 +710,9 @@
       service_key: row.dataset.key, hostname: row.querySelector(".docker-hostname").value.trim().toLowerCase().replace(/\.$/, ""), domain: row.querySelector(".docker-master-domain")?.value || null, aliases: row._readAliases?.() || [], target_ip: row.querySelector(".docker-target-ip").value || null,
       enabled: true, scheme: row.querySelector(".docker-scheme").value, preserve_host: row.querySelector(".docker-preserve-host").checked, force_ssl: row.querySelector(".docker-force-ssl").checked, websockets: row.querySelector(".docker-websockets").checked, http2_enabled: row.querySelector(".docker-http2-enabled").checked, http3_enabled: row.querySelector(".docker-http3-enabled").checked, cache_enabled: row.querySelector(".docker-cache-enabled").checked, transform_enabled: row.querySelector(".docker-transform-enabled").checked, compression_enabled: row.querySelector(".docker-compression-enabled").checked,
       compression_zstd: null, compression_br: null, compression_gzip: null, compression_deflate: null,
-      acl_profile_id: null, acl_profile_ids: readProfileChoices(row, ".docker-acl-profile"),
+      acl_profile_id: null, ...collectAcl(row), ...collectCache(row),
       allow_certificate_mismatch: row.querySelector(".docker-cert-mismatch")?.checked === true,
-      acl: inline ? { default: row.querySelector(".docker-acl-default").value, rules: parseRules(row.querySelector(".docker-acl-rules").value) } : null,
+      acl: inline && row.querySelector(".docker-acl-public")?.checked !== true ? { default: row.querySelector(".docker-acl-default").value, rules: parseRules(row.querySelector(".docker-acl-rules").value) } : null,
       proxy_timeouts: { connect_timeout_seconds: Number(row.querySelector(".docker-proxy-connect").value), response_header_timeout_seconds: Number(row.querySelector(".docker-proxy-header").value), read_timeout_seconds: Number(row.querySelector(".docker-proxy-read").value), send_timeout_seconds: Number(row.querySelector(".docker-proxy-send").value) },
       health_check: collectHealth(row), passive_health: collectPassiveHealth(row)
     };
@@ -804,7 +859,7 @@
     protocolOptions.append(h1, checkboxField("dockerHttp2Enabled", h2Enabled), checkboxField("dockerHttp3Enabled", h3Enabled));
     protocolBox.append(protocolSummary, protocolOptions);
     route.append(hostField, aliases.node, backendIpSettings, labeled("dockerBackendScheme", scheme), switches); syncHostHelp();
-    editor.append(route, protocolBox, aclEditor(assignment, agent), timeoutEditor(assignment), healthEditor(assignment), passiveHealthEditor(assignment));
+    editor.append(route, protocolBox, aclEditor(assignment, agent), cacheEditor(assignment, agent, key, cacheEnabled), timeoutEditor(assignment), healthEditor(assignment), passiveHealthEditor(assignment));
     const actions = el("div", undefined, "docker-service-actions"), apply = el("button", t("dockerApplyService"), "outline docker-apply"); apply.type = "button"; apply.disabled = !publish.checked; apply.addEventListener("click", async () => { apply.disabled = true; try { await saveAssignment(agent.id, row, true); } catch (error) { toast(error.message, true); } finally { if (row.isConnected) apply.disabled = !publish.checked; } }); actions.append(apply); editor.append(actions); row.append(editor);
     if (agent.enabled !== false && assignment && assignment.enabled !== false) row.append(statisticsSection(agent, key));
     function updateHint() { syncCertificateHint(); const targetLabel = target.selectedOptions?.[0]?.textContent || t("dockerBackendIpAuto"), aliasCount = aliases.count(); editorHint.textContent = `${expandedHost(host.value.trim() || technical, domainSelect.value) || host.value.trim() || technical} → ${scheme.value.toUpperCase()} · ${targetLabel} · H1${h2Enabled.checked ? "/H2" : ""}${h3Enabled.checked ? "/H3" : ""}${aliasCount ? ` · +${aliasCount} ${t("dockerAliasesShort")}` : ""}`; } updateHint();
@@ -854,14 +909,45 @@
       box.append(agentDetails);
       const rows = el("div", undefined, "docker-service-list"), assignments = new Map((agent.assignments || []).map(item => [item.service_key, item]));
       for (const route of poolRoutes) if (route.agent_id === agent.id && route.source === "labels" && route.assignment && !assignments.has(route.service_key)) assignments.set(route.service_key, { ...route.assignment, from_labels: true });
-      for (const service of inv.services || []) rows.append(assignmentRow(agent, inv, service, assignments.get(service.key), false)); for (const item of agent.assignments || []) if (!(inv.services || []).some(service => service.key === item.service_key)) rows.append(assignmentRow(agent, inv, null, item, true)); if (!rows.children.length) rows.append(el("p", t("dockerNoPublishedPorts"), "empty")); box.append(rows); target.append(box);
+      for (const service of inv.services || []) rows.append(assignmentRow(agent, inv, service, assignments.get(service.key), false)); for (const item of agent.assignments || []) if (!(inv.services || []).some(service => service.key === item.service_key)) rows.append(assignmentRow(agent, inv, null, item, true)); if (!rows.children.length) rows.append(el("p", t("dockerNoPublishedPorts"), "empty")); groupServiceRows(agent, rows); box.append(rows); target.append(box);
     }
     applyViewFilters();
     renderDockerMetrics();
   }
+  function serviceGroup(key) {
+    const compose = /^compose:([^/]+)\//.exec(key || ""); if (compose) return { id: `compose:${compose[1]}`, name: compose[1], type: "compose" };
+    const container = /^container:(.+):\d+\/[a-z]+$/.exec(key || ""); if (container) return { id: `container:${container[1]}`, name: container[1], type: "container" };
+    return null;
+  }
+  const GROUP_STATE_KEY = "rustproxy.docker.collapsedGroups";
+  function collapsedGroups() { try { return new Set(JSON.parse(localStorage.getItem(GROUP_STATE_KEY) || "[]")); } catch { return new Set(); } }
+  function saveCollapsedGroups(set) { try { localStorage.setItem(GROUP_STATE_KEY, JSON.stringify([...set].slice(-256))); } catch { } }
+  function groupServiceRows(agent, holder) {
+    const rows = [...holder.querySelectorAll(":scope > .docker-service-row")], buckets = new Map();
+    for (const row of rows) { const group = serviceGroup(row.dataset.key); if (!group) continue; if (!buckets.has(group.id)) buckets.set(group.id, { group, rows: [] }); buckets.get(group.id).rows.push(row); }
+    const collapsed = collapsedGroups();
+    for (const { group, rows: members } of buckets.values()) {
+      if (members.length < 2) continue;
+      const stateKey = `${agent.id}|${group.id}`, box = el("details", undefined, "docker-service-group"), summary = el("summary"), body = el("div", undefined, "docker-service-group-rows");
+      box.open = !collapsed.has(stateKey); box.dataset.groupKey = stateKey;
+      const published = members.filter(row => row.dockerSort?.published === 0).length;
+      const hosts = members.filter(row => row.dockerSort?.published === 0).map(row => { try { return new URL(row.querySelector(".docker-open-app")?.href || "").host; } catch { return row.querySelector(".docker-hostname")?.value?.trim(); } }).filter(Boolean);
+      summary.append(el("span", group.type === "compose" ? "Compose" : t("dockerGroupContainer"), "pill"), el("strong", group.name), el("span", t("dockerGroupCount").replace("{count}", members.length).replace("{published}", published), "fine"));
+      if (hosts.length) summary.append(el("span", hosts.slice(0, 4).join(", ") + (hosts.length > 4 ? " …" : ""), "fine docker-service-group-hosts"));
+      box.append(summary, body); members[0].before(box); body.append(...members);
+      box.dockerSort = members[0].dockerSort;
+      box.addEventListener("toggle", () => { const set = collapsedGroups(); if (box.open) set.delete(stateKey); else set.add(stateKey); saveCollapsedGroups(set); });
+    }
+  }
+  function sortRowsIn(holder) {
+    const rows = [...holder.querySelectorAll(":scope > .docker-service-row")];
+    rows.sort((left, right) => { const a = left.dockerSort?.[listPrefs.sort] ?? "", b = right.dockerSort?.[listPrefs.sort] ?? ""; const result = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), locale(), { numeric: true, sensitivity: "base" }); return listPrefs.descending ? -result : result; });
+    for (const row of rows) holder.append(row);
+  }
   function sortServiceRows(card) {
     const holder = card.querySelector(".docker-service-list"); if (!holder) return;
-    const rows = [...holder.querySelectorAll(":scope > .docker-service-row")];
+    for (const group of holder.querySelectorAll(":scope > .docker-service-group")) { const body = group.querySelector(".docker-service-group-rows"); sortRowsIn(body); group.dockerSort = body.querySelector(".docker-service-row")?.dockerSort; }
+    const rows = [...holder.querySelectorAll(":scope > .docker-service-row, :scope > .docker-service-group")];
     rows.sort((left, right) => { const a = left.dockerSort?.[listPrefs.sort] ?? "", b = right.dockerSort?.[listPrefs.sort] ?? ""; const result = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), locale(), { numeric: true, sensitivity: "base" }); return listPrefs.descending ? -result : result; });
     for (const row of rows) holder.append(row);
   }
@@ -879,6 +965,7 @@
         row.hidden = (!showHidden && viewHidden) || !matches;
         if (!row.hidden) visible += 1;
       }
+      for (const group of card.querySelectorAll(".docker-service-group")) group.hidden = ![...group.querySelectorAll(".docker-service-row")].some(row => !row.hidden);
       card.hidden = rows.length ? visible === 0 : (!!query && !(card.dataset.searchText || "").includes(query));
     }
     const hideDisabled = $("docker-hide-disabled");

@@ -37,6 +37,9 @@ const MAX_BINDINGS: usize = 32;
 const MAX_DOMAINS: usize = 16;
 const MAX_CERTIFICATES: usize = 32;
 
+fn is_true(value: &bool) -> bool {
+    *value
+}
 fn yes() -> bool {
     true
 }
@@ -174,10 +177,18 @@ pub struct Assignment {
     pub compression_zstd: Option<bool>,
     pub compression_deflate: Option<bool>,
     pub cache_enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_default_ttl_seconds: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cache_rules: Vec<crate::cache::Rule>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cache_ignore_global_rules: bool,
     pub transform_enabled: bool,
     pub acl_profile_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub acl_profile_ids: Vec<String>,
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub inherit_acl_profiles: bool,
     pub allow_certificate_mismatch: bool,
     pub acl: Option<crate::acl::Acl>,
     pub proxy_timeouts: crate::vhost::ProxyTimeouts,
@@ -205,9 +216,13 @@ impl Default for Assignment {
             compression_zstd: None,
             compression_deflate: None,
             cache_enabled: false,
+            cache_default_ttl_seconds: None,
+            cache_rules: Vec::new(),
+            cache_ignore_global_rules: false,
             transform_enabled: false,
             acl_profile_id: None,
             acl_profile_ids: Vec::new(),
+            inherit_acl_profiles: true,
             allow_certificate_mismatch: false,
             acl: None,
             proxy_timeouts: crate::vhost::ProxyTimeouts::default(),

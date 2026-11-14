@@ -105,6 +105,43 @@ mod tests {
     }
 
     #[test]
+    fn public_docker_publication_skips_agent_default_acl_profiles() {
+        let mut desired = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        desired.vhosts.clear();
+        desired.docker_agents.agents.push(Agent {
+            id: "node1".into(),
+            name: "Node 1".into(),
+            endpoint: "http://10.0.0.2:9876".into(),
+            token: "012345678901234567890123".into(),
+            base_domain: "docker1.lab.local".into(),
+            listener_ids: vec!["http".into()],
+            acl_profile_id: Some("office".into()),
+            assignments: vec![
+                Assignment {
+                    service_key: "container:app:8080/tcp".into(),
+                    hostname: "app".into(),
+                    inherit_acl_profiles: false,
+                    ..Default::default()
+                },
+                Assignment {
+                    service_key: "container:second:8080/tcp".into(),
+                    hostname: "second".into(),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        });
+        let serialized =
+            serde_json::to_value(&desired.docker_agents.agents[0].assignments).unwrap();
+        assert_eq!(serialized[0]["inherit_acl_profiles"], false);
+        assert!(serialized[1].get("inherit_acl_profiles").is_none());
+        let result = effective_config(desired, &observation(service(), vec![])).unwrap();
+        let public = &result.vhosts[0];
+        assert!(public.acl_profile_id.is_none() && public.acl_profile_ids.is_empty());
+        assert_eq!(result.vhosts[1].acl_profile_id.as_deref(), Some("office"));
+    }
+
+    #[test]
     fn generated_vhost_supports_base_domain_custom_domain_aliases_and_selected_ip() {
         let mut desired = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
         desired.vhosts.clear();

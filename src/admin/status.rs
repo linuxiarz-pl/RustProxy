@@ -197,6 +197,7 @@ fn status_payload(state: &App) -> Value {
         &snapshot.envelope.config,
         &state.docker.latest()
     ));
+    payload["alerts"] = json!(general_alerts(state));
     payload["backends"] = json!(snapshot
         .envelope
         .config

@@ -102,7 +102,7 @@ Both installation types use the **same** config and certificate paths, but diffe
 
 ### Removing or upgrading the package
 
-Upgrades do not reset credentials or private state. The environment file is installed with `config|noreplace`; local edits remain in place according to package-manager conffile behavior. Removal does not delete `/etc/rustproxy/docker-agent.env` or `/var/lib/rustproxy-docker-agent` (back these up separately).
+Upgrades do not reset credentials or private state. Since 0.37.2 the systemd unit allows `AF_NETLINK` in `RestrictAddressFamilies` so the agent can list all host interfaces (before, only the routed, public and override addresses appeared). A unit copied by hand to `/etc/systemd/system/` is not replaced by an upgrade: copy the new `rustproxy-docker-agent.service`, run `systemctl daemon-reload` and restart the agent. Without netlink the agent reads the addresses from `/proc/net` instead. The environment file is installed with `config|noreplace`; local edits remain in place according to package-manager conffile behavior. Removal does not delete `/etc/rustproxy/docker-agent.env` or `/var/lib/rustproxy-docker-agent` (back these up separately).
 
 ## Container labels and state
 

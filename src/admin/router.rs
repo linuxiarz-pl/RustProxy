@@ -74,6 +74,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/app/dashboard-inline-layout.js"),
             include_str!("web/app/stream-dashboard.js"),
             include_str!("web/app/docker-dashboard.js"),
+            include_str!("web/app/alerts.js"),
             include_str!("web/app/backend-dashboard.js"),
             include_str!("web/app/overview-extra-metrics.js"),
             include_str!("web/app/overview-wide-metrics.js"),
@@ -102,6 +103,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/acme.js"),
             include_str!("web/settings.js"),
             include_str!("web/system-info.js"),
+            include_str!("web/tls-configurator.js"),
             include_str!("web/certificate-api.js"),
             include_str!("web/api-tokens.js"),
             include_str!("web/prometheus-token.js"),
@@ -175,6 +177,7 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/api/status", get(status))
         .route("/api/system-info", get(system_info))
         .route("/api/backends", get(backend_status))
+        .route("/api/alerts", get(alerts_status))
         .route("/api/docker", get(docker_status))
         .route("/api/docker/refresh", post(docker_refresh))
         .route("/api/docker/test", post(docker_test))
@@ -252,6 +255,7 @@ pub fn router(state: Arc<App>) -> Router {
         )
         .route("/api/cache/bans", get(cache_bans))
         .route("/api/cache/rules/stats", get(cache_rules_stats))
+        .route("/api/cache/rules/targets", get(cache_rules_targets))
         .route(
             "/api/cache/rules/test",
             post(cache_rules_test).layer(DefaultBodyLimit::max(256 * 1024)),

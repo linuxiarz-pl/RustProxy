@@ -23,6 +23,7 @@ enum ConfigSection {
     Response,
     Logging,
     GlobalSecurity,
+    Alerts,
 }
 
 impl ConfigSection {
@@ -51,6 +52,7 @@ impl ConfigSection {
             "response" => Some(Self::Response),
             "logging" => Some(Self::Logging),
             "global-security" => Some(Self::GlobalSecurity),
+            "alerts" => Some(Self::Alerts),
             _ => None,
         }
     }
@@ -87,6 +89,7 @@ impl ConfigSection {
                 "error_log": &config.error_log,
             }),
             Self::GlobalSecurity => json!(&config.global_security),
+            Self::Alerts => json!(&config.alerts),
         }
     }
 
@@ -200,6 +203,10 @@ impl ConfigSection {
                     ));
                 }
                 config.global_security = part;
+            }
+            Self::Alerts => {
+                config.alerts =
+                    serde_json::from_value(value).map_err(|error| invalid_section(name, error))?
             }
         }
         Ok(())

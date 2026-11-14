@@ -40,6 +40,8 @@ pub struct Config {
     pub http2: crate::settings::Http2Connections,
     #[serde(default)]
     pub docker_agents: crate::docker::Settings,
+    #[serde(default, skip_serializing_if = "crate::alerts::Settings::is_default")]
+    pub alerts: crate::alerts::Settings,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub streams: Vec<crate::stream::Host>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

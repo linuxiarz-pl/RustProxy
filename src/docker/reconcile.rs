@@ -356,10 +356,13 @@ fn build_vhost(
         .unwrap_or_default();
     let override_profiles =
         assignment.acl_profile_id.is_some() || !assignment.acl_profile_ids.is_empty();
+    let no_profiles = Vec::new();
     let (acl_profile_id, acl_profile_ids) = if override_profiles {
         (&assignment.acl_profile_id, &assignment.acl_profile_ids)
-    } else {
+    } else if assignment.inherit_acl_profiles {
         (&agent.acl_profile_id, &agent.acl_profile_ids)
+    } else {
+        (&None, &no_profiles)
     };
     let value = serde_json::json!({
         "id": generated_id(&agent.id, &assignment.service_key),
@@ -371,7 +374,12 @@ fn build_vhost(
         "http3_enabled": assignment.http3_enabled,
         "backends": backends,
         "compression": {"enabled": assignment.compression_enabled},
-        "cache": {"enabled": assignment.cache_enabled},
+        "cache": {
+            "enabled": assignment.cache_enabled,
+            "default_ttl_seconds": assignment.cache_default_ttl_seconds,
+            "rules": &assignment.cache_rules,
+            "ignore_global_rules": assignment.cache_ignore_global_rules
+        },
         "transform": {"enabled": assignment.transform_enabled},
         "acl_profile_id": acl_profile_id,
         "acl_profile_ids": acl_profile_ids,

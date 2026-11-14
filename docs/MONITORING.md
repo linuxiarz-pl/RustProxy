@@ -18,6 +18,12 @@ Vhost and Docker Vhost live request-rate charts use a **recent-traffic adaptive 
 
 Overview allows account-specific card layout and history controls; see [Dashboard](DASHBOARD.md). GeoIP/country analytics depend on the installed/update database and whether country capture is enabled.
 
+### Alerts
+
+The application status (the health indicator in the sidebar, *Application status*) has an **Alerts** entry next to API, listeners, backends, Docker and logging. It lists, with a link to the right page: certificates that have expired or expire within 14 days (error below 3 days), failed ACME renewals, an ACME environment that is not ready while ACME certificates exist, file descriptors at 80% of the limit or more, country rules without a loaded GeoIP database, a Prometheus exporter listening beyond localhost without a token or address restriction, and an available update (information only). New warnings and errors also appear as a notification. Alerts are computed from the current state at most every 30 seconds — no history is kept — and are available as `alerts` in `/api/status` and from `GET /api/alerts` (which also repeats the Docker alerts).
+
+**Settings → Alerts** configures them: a main switch, notifications for new alerts, and each kind on its own — certificate expiry with the warning and error thresholds in days (default 14 and 3), failed ACME renewals, ACME environment, file descriptors with warning and error percentages (default 80 and 95), GeoIP, Prometheus and updates. Stored as `alerts` in the configuration (omitted while everything is at the defaults); saving applies immediately. Docker alerts keep their own settings under **Settings → Docker agents**. API tokens with read access can read `GET /api/alerts`.
+
 ### System information
 
 **Settings → System information** is a read-only diagnostic page built from `GET /api/system-info`:

@@ -79,7 +79,7 @@ const UI_PANEL_ICONS = Object.freeze({
 const UI_SETTINGS_TAB_ICONS = Object.freeze({
     appearance: "palette", listeners: "plug", connections: "globe", "docker-agents": "box",
     policies: "shield", cache: "database", transform: "wand", forwarding: "route", pages: "file",
-    logging: "list", geoip: "mapPin", prometheus: "activity", administration: "users",
+    logging: "list", geoip: "mapPin", prometheus: "activity", alerts: "alert", administration: "users",
     "system-info": "cpu", "certificate-api": "key", "tls-policy": "lock", "manual-config": "code", security: "shield",
 });
 const UI_VHOST_TAB_ICONS = Object.freeze({

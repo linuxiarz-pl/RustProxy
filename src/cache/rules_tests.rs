@@ -196,6 +196,22 @@ mod cache_rules_tests {
     }
 
     #[test]
+    fn default_header_only_fills_missing_headers() {
+        let rules = vec![rule(
+            serde_json::json!({"id": "defaults", "stage": "deliver", "actions": [{"type": "default_header", "name": "Cache-Control", "value": "public, max-age=60"}, {"type": "default_header", "name": "X-Content-Type-Options", "value": "nosniff"}]}),
+        )];
+        let compiled = CompiledRules::compile("", &[], &rules, false).unwrap();
+        assert!(compiled.has_deliver_rules());
+        let mut headers = HeaderMap::new();
+        headers.insert("cache-control", HeaderValue::from_static("no-store"));
+        let outcome =
+            compiled.evaluate_deliver(&request("/", None, &[]), StatusCode::OK, &headers, false);
+        outcome.apply(&mut headers);
+        assert_eq!(headers.get("cache-control").unwrap(), "no-store");
+        assert_eq!(headers.get("x-content-type-options").unwrap(), "nosniff");
+    }
+
+    #[test]
     fn rule_variant_changes_the_cache_key_only_when_present() {
         let cache = Cache::new(1);
         let headers = HeaderMap::new();

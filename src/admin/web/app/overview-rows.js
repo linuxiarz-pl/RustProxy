@@ -4,7 +4,7 @@ window.rustProxyOverviewRows = (() => {
     const MIN_CARD_WIDTH = { value: 150, value_chart: 210, chart: 300, panel: 340, table: 640 };
     const noop = { schedule() { }, flush() { }, setHeights() { }, setAutoFit() { }, reveal() { }, dataReady() { }, rowsFor() { return null; }, fitFor() { return null; } };
     if (!grid) return noop;
-    let heights = null, frame = 0, lastRun = 0, lastWidth = 0, autoFit = true;
+    let heights = null, frame = 0, lastRun = 0, lastWidth = 0, autoFit = true, positions = null, lastGeometry = null;
     const state = new Map();
     const shrinkVotes = new Map();
     const cards = () => [...grid.children].filter(node => node.dataset.dashboardWidget);
@@ -53,7 +53,7 @@ window.rustProxyOverviewRows = (() => {
     }
     function apply() {
         frame = 0;
-        if (!grid.getClientRects().length || grid.classList.contains("is-overview-sorting")) return;
+        if (!grid.getClientRects().length || grid.classList.contains("is-overview-sorting") || grid.classList.contains("is-manual-dragging")) return;
         if (!enabled()) { if (grid.classList.contains("has-row-units")) clear(); return; }
         lastRun = performance.now();
         lastWidth = grid.clientWidth;
@@ -96,7 +96,9 @@ window.rustProxyOverviewRows = (() => {
         grid.classList.add("has-row-units");
         const geometry = gridGeometry(unit + gap, zoom);
         if (!geometry) return;
+        lastGeometry = geometry;
         if (autoFit) { packCards(items, geometry, isStat); return; }
+        if (positions && positions.columns === geometry.starts.length) { pinCards(items, geometry); return; }
         equalizeStatRows(items.filter(isStat), geometry);
         alignBottom(items, geometry);
     }
@@ -224,6 +226,73 @@ window.rustProxyOverviewRows = (() => {
         }
         grid.classList.add("has-auto-placement");
     }
+    function pinCards(items, geometry) {
+        const columns = geometry.starts.length, occupancy = [];
+        const free = (r, c, w, h) => {
+            for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) if (occupancy[y]?.[x]) return false;
+            return true;
+        };
+        const mark = (r, c, w, h) => {
+            for (let y = r; y < r + h; y++) { const row = occupancy[y] || (occupancy[y] = new Uint8Array(columns)); for (let x = c; x < c + w; x++) row[x] = 1; }
+        };
+        const model = items.map((node, index) => {
+            const flow = place(node, geometry), w = Math.min(columns, spanOf(flow)), cell = positions.items[node.dataset.dashboardWidget];
+            return { node, w, h: rowsOf(node), index, cell, first: node.dataset.dashboardWidget === positions.first };
+        });
+        const pinned = model.filter(card => card.cell).sort((a, b) => (b.first - a.first) || a.cell[1] - b.cell[1] || a.cell[0] - b.cell[0] || a.index - b.index);
+        for (const card of pinned) {
+            card.c = Math.max(0, Math.min(columns - card.w, card.cell[0]));
+            card.r = card.cell[1];
+            while (!free(card.r, card.c, card.w, card.h)) card.r++;
+            mark(card.r, card.c, card.w, card.h);
+        }
+        for (const card of model.filter(card => !card.cell)) {
+            let placed = false;
+            for (let r = 0; !placed; r++) for (let c = 0; c + card.w <= columns && !placed; c++) if (free(r, c, card.w, card.h)) { card.r = r; card.c = c; placed = true; }
+            mark(card.r, card.c, card.w, card.h);
+        }
+        for (const card of model) {
+            card.node.style.setProperty("--overview-col", String(card.c + 1));
+            card.node.style.setProperty("--overview-cols", String(card.w));
+            card.node.style.setProperty("--overview-row", String(card.r + 1));
+        }
+        grid.classList.add("has-auto-placement");
+    }
+    function currentPositions() {
+        const geometry = lastGeometry || gridGeometry(1, zoomOf());
+        if (!geometry) return null;
+        const items = {};
+        for (const node of cards().filter(item => !item.hidden && item.getClientRects().length)) {
+            const col = Number(node.style.getPropertyValue("--overview-col")), row = Number(node.style.getPropertyValue("--overview-row"));
+            if (grid.classList.contains("has-auto-placement") && col && row) { items[node.dataset.dashboardWidget] = [col - 1, row - 1]; continue; }
+            const flow = place(node, geometry);
+            items[node.dataset.dashboardWidget] = [flow.first, flow.row];
+        }
+        return { columns: geometry.starts.length, items };
+    }
+    function cellAt(clientX, clientY) {
+        const geometry = lastGeometry;
+        if (!geometry) return null;
+        const box = grid.getBoundingClientRect();
+        const x = (clientX - box.left) / geometry.zoom - geometry.left, y = (clientY - box.top) / geometry.zoom - geometry.top;
+        const column = geometry.starts.reduce((best, start, index) => Math.abs(start - x) < Math.abs(geometry.starts[best] - x) ? index : best, 0);
+        return { column, row: Math.max(0, Math.round(y / geometry.step)), columns: geometry.starts.length, step: geometry.step };
+    }
+    function cellBox(column, row, span, rows) {
+        const geometry = lastGeometry;
+        if (!geometry) return null;
+        const box = grid.getBoundingClientRect(), columns = geometry.starts.length;
+        const first = Math.max(0, Math.min(columns - 1, column)), last = Math.max(first, Math.min(columns - 1, first + span - 1));
+        const left = box.left + (geometry.left + geometry.starts[first]) * geometry.zoom;
+        const right = box.left + (geometry.left + geometry.starts[last] + geometry.tracks[last]) * geometry.zoom;
+        const top = box.top + (geometry.top + row * geometry.step) * geometry.zoom;
+        return { left, top, width: right - left, height: Math.max(1, rows * geometry.step - (geometry.step - (parseFloat(getComputedStyle(grid).getPropertyValue("--overview-row-unit")) || geometry.step))) * geometry.zoom };
+    }
+    function setPositions(value) {
+        positions = value && typeof value === "object" && value.items ? value : null;
+        grid.classList.toggle("has-pinned-layout", !!positions);
+        schedule(true);
+    }
     function setRows(node, rows) {
         if (node.dataset.dashboardRows === String(rows)) return;
         node.style.setProperty("--overview-rows", String(rows));
@@ -328,6 +397,10 @@ window.rustProxyOverviewRows = (() => {
         schedule,
         flush,
         setHeights,
+        setPositions,
+        currentPositions,
+        cellAt,
+        cellBox,
         setAutoFit,
         reveal,
         dataReady,

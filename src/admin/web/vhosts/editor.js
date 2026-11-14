@@ -291,7 +291,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
 
   const methodFields = subsection(g, "vhTrafficMethodsSection");
   field(methodFields, "method-mode", "vhMethodMode", methodPolicy.mode || "off", "select", { values: [["off", "vhOff"], ["allow", "locationMethodAllow"], ["block", "locationMethodBlock"]] });
-  field(methodFields, "method-list", "vhMethodList", (methodPolicy.methods || []).join("\n"), "textarea", { rows: 3, maxLength: 1024 });
+  window.rustProxyMethodPicker?.attach(field(methodFields, "method-list", "vhMethodList", (methodPolicy.methods || []).join("\n"), "textarea", { rows: 3, maxLength: 1024 }));
   note(methodFields, "vhMethodHelp");
 
   const mimePolicy = value.content_type_policy || {};

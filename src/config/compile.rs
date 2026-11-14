@@ -28,6 +28,7 @@ pub fn compile_with_active(
     config.listeners.validate(&desired_policy)?;
     config.http2.validate()?;
     config.docker_agents.validate(&config.listeners)?;
+    config.alerts.validate()?;
     let certificate_ids: HashSet<_> = config
         .tls
         .certificates
