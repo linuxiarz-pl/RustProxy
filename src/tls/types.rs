@@ -340,7 +340,7 @@ pub fn validate_certificate_removals(
                 .docker_agents
                 .agents
                 .iter()
-                .filter(|agent| agent.certificate_id.as_deref() == Some(id))
+                .filter(|agent| agent.uses_certificate(id))
                 .map(|agent| format!("Docker agent {}", agent.id)),
         );
         ensure!(owners.is_empty(), "certificate {id} is still assigned to {}; unassign it and save before removing the certificate", owners.join(", "));

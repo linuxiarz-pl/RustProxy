@@ -173,17 +173,17 @@ function applyDashboardLayout(order, hidden, sizes = null, heights = undefined) 
     }
     const currentNodes = [...grid.querySelectorAll("[data-dashboard-widget]")];
     if (orderedNodes.some((node, index) => node !== currentNodes[index])) grid.append(...orderedNodes);
-    window.rustProxyStreamDashboard?.syncVisibility?.([...hiddenSet]);
+    window.rustProxyStreamDashboard?.syncVisibility?.([...hiddenSet]); window.rustProxyDockerDashboard?.syncVisibility?.([...hiddenSet]);
     window.rustProxyBackendDashboard?.syncVisibility?.([...hiddenSet]);
     window.rustProxyMasonry?.refresh?.();
     if (heights !== undefined) window.rustProxyOverviewRows?.setHeights?.(normalizeDashboardWidgetHeights(heights));
     window.rustProxyOverviewRows?.schedule?.();
-    if (typeof latestStatus !== "undefined" && latestStatus && currentPanel === "overview") { window.rustProxyStreamDashboard?.render?.(latestStatus, [...hiddenSet], false); window.rustProxyBackendDashboard?.render?.(latestStatus, [...hiddenSet], false); window.rustProxyExtraOverview?.render?.(latestStatus, false); window.rustProxyWideOverview?.render?.(latestStatus, false); window.rustProxyWebOverview?.render?.(latestStatus, false); }
+    if (typeof latestStatus !== "undefined" && latestStatus && currentPanel === "overview") { window.rustProxyStreamDashboard?.render?.(latestStatus, [...hiddenSet], false); window.rustProxyDockerDashboard?.render?.(latestStatus, [...hiddenSet], false); window.rustProxyBackendDashboard?.render?.(latestStatus, [...hiddenSet], false); window.rustProxyExtraOverview?.render?.(latestStatus, false); window.rustProxyWideOverview?.render?.(latestStatus, false); window.rustProxyWebOverview?.render?.(latestStatus, false); }
     return { order: normalizedOrder, hidden: [...hiddenSet], sizes: widths };
 }
 function dashboardWidgetLabel(id) {
     const widget = ADMIN_DASHBOARD_BY_ID.get(id);
-    return widget ? t(widget.label_key) : id;
+    return widget ? `${t(widget.label_key)}${widget.instance > 1 ? ` #${widget.instance}` : ""}` : id;
 }
 const DASHBOARD_DISPLAY_TYPE_KEYS = Object.freeze({
     value: "overviewBlockTypeValue", value_chart: "overviewBlockTypeValueChart",

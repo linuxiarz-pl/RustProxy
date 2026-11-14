@@ -2292,13 +2292,15 @@
                                         <h2 data-i18n="dockerAgents">Docker agents</h2>
                                     </div><span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                 </div>
-                                <p class="fine" data-i18n="dockerAgentsHelp">Configure one agent per Docker host. HTTPS
-                                    with a persistent self-signed certificate is the default; pin its SHA-256
-                                    fingerprint in RustProxy. Each agent has its own base domain and optional default
-                                    backend IP.</p>
+                                <p class="fine" data-i18n="dockerAgentsHelp">Configure one agent per Docker or Podman host.
+                                    Paste the provisioning code printed by "rustproxy-docker-agent provision-code" to
+                                    fill in the endpoint, token and pinned certificate at once. Each agent has its own
+                                    domains, certificates and optional default backend IP.</p>
                                 <div class="docker-agent-settings-list" id="docker-agent-settings-list"></div>
-                                <button class="quiet" data-i18n="dockerAgentAdd" id="docker-agent-add" type="button">Add
-                                    Docker agent</button>
+                                <div class="docker-agent-add-actions"><button class="quiet" data-i18n="dockerAgentAdd" id="docker-agent-add" type="button">Add
+                                    Docker agent</button><button class="quiet" data-i18n="dockerProvisionAdd"
+                                    id="docker-agent-provision" type="button">Paste provisioning code</button></div>
+                                <div class="docker-alert-settings" id="docker-alert-settings"></div>
                                 <div class="form-actions"><button class="primary" data-i18n="dockerAgentsSave"
                                         type="submit">Save and connect agents</button></div>
                             </form>

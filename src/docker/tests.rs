@@ -11,6 +11,7 @@ mod tests {
             addresses,
             observed_at: "now".into(),
             services: vec![service],
+            system: None,
         };
         let mut observed = BTreeMap::new();
         observed.insert(
@@ -19,6 +20,7 @@ mod tests {
                 agent_id: "node1".into(),
                 ok: true,
                 checked_at_unix_ms: 1,
+                last_ok_unix_ms: Some(1),
                 error: None,
                 inventory: Some(inventory),
             },
@@ -41,6 +43,8 @@ mod tests {
             }],
             public_port: 0,
             bind_ip: String::new(),
+            labels: BTreeMap::new(),
+            container: None,
         }
     }
 
@@ -110,9 +114,11 @@ mod tests {
             endpoint: "http://10.0.0.2:9876".into(),
             token: "012345678901234567890123".into(),
             tls_fingerprint_sha256: None,
+            domains: Vec::new(),
             base_domain: "docker1.lab.local".into(),
             poll_interval_seconds: 30,
             certificate_id: Some("docker-cert".into()),
+            certificate_ids: Vec::new(),
             acl_profile_id: None,
             acl_profile_ids: Vec::new(),
             default_target_ip: None,
@@ -128,6 +134,7 @@ mod tests {
                 ..Default::default()
             }],
             enabled: true,
+            label_publish: false,
         });
         desired.docker_agents.agents[0].acl_profile_id = Some("office".into());
         let observed = observation(
@@ -158,10 +165,7 @@ mod tests {
             ]
         );
         assert_eq!(effective.vhosts[0].backends[0].url, "http://10.2.3.5:18080");
-        assert_eq!(
-            effective.vhosts[0].certificate_id.as_deref(),
-            Some("docker-cert")
-        );
+        assert_eq!(effective.vhosts[0].certificate_id, None);
         assert!(effective.vhosts[0].force_ssl);
         assert!(!effective.vhosts[0].websockets);
         assert!(effective.vhosts[0].cache.enabled.unwrap_or(false));
@@ -183,7 +187,11 @@ mod tests {
             aliases: (0..40).map(|index| format!("alias-{index}")).collect(),
             ..Default::default()
         };
-        let hosts = assignment_hosts(&assignment, "docker.example.test").unwrap();
+        let agent = Agent {
+            domains: vec!["docker.example.test".into()],
+            ..Default::default()
+        };
+        let hosts = assignment_hosts(&assignment, &agent).unwrap();
         assert_eq!(hosts.len(), 41);
         assert_eq!(hosts[0], "app.docker.example.test");
         assert_eq!(hosts[40], "alias-39.docker.example.test");
@@ -495,6 +503,7 @@ mod tests {
         };
         let mut valid = Settings {
             agents: vec![agent.clone()],
+            ..Default::default()
         };
         valid.validate(&listeners).unwrap();
         let mut invalid = Settings {
@@ -502,6 +511,7 @@ mod tests {
                 listener_ids: vec!["http".into()],
                 ..agent
             }],
+            ..Default::default()
         };
         assert!(invalid.validate(&listeners).is_err());
     }
@@ -605,5 +615,406 @@ mod tests {
         assert_eq!(assignment.acl_profile_id.as_deref(), Some("legacy"));
         assert!(assignment.acl_profile_ids.is_empty());
         assert!(!assignment.allow_certificate_mismatch);
+    }
+
+    fn stored_certificate(id: &str, names: &[&str]) -> crate::tls::Certificate {
+        crate::tls::Certificate {
+            issuer: None,
+            id: id.into(),
+            covered_hosts: names.iter().map(|name| name.to_string()).collect(),
+            hosts: Vec::new(),
+            cert_file: format!("{id}.pem"),
+            key_file: format!("{id}.key"),
+        }
+    }
+
+    #[test]
+    fn legacy_base_domain_and_certificate_migrate_to_lists() {
+        let mut agent: Agent = serde_json::from_value(serde_json::json!({
+            "id": "node1", "name": "Node 1", "endpoint": "https://10.0.0.2:9876",
+            "token": "012345678901234567890123", "base_domain": "Docker1.Lab.Local.",
+            "certificate_id": "wild", "listener_ids": ["http"],
+            "assignments": [{"service_key": "container:app:8080/tcp", "hostname": "app"}]
+        }))
+        .unwrap();
+        assert_eq!(agent.domain_list(), vec!["docker1.lab.local"]);
+        assert_eq!(agent.certificate_list(), vec!["wild"]);
+        let mut settings = Settings {
+            agents: vec![agent.clone()],
+            ..Default::default()
+        };
+        let listeners = crate::config::demo_config("127.0.0.1:9000".parse().unwrap()).listeners;
+        settings.validate(&listeners).unwrap();
+        agent = settings.agents.remove(0);
+        assert_eq!(agent.domains, vec!["docker1.lab.local"]);
+        assert!(agent.base_domain.is_empty());
+        assert_eq!(agent.certificate_ids, vec!["wild"]);
+        assert_eq!(agent.certificate_id, None);
+        assert_eq!(
+            agent.assignments[0].domain.as_deref(),
+            Some("docker1.lab.local")
+        );
+        let saved = serde_json::to_value(&agent).unwrap();
+        assert!(saved.get("base_domain").is_none());
+        assert!(saved.get("certificate_id").is_none());
+    }
+
+    #[test]
+    fn assignment_master_domain_must_belong_to_agent() {
+        let listeners = crate::config::demo_config("127.0.0.1:9000".parse().unwrap()).listeners;
+        let mut settings = Settings {
+            agents: vec![Agent {
+                id: "node1".into(),
+                name: "Node 1".into(),
+                endpoint: "https://10.0.0.2:9876".into(),
+                token: "012345678901234567890123".into(),
+                domains: vec!["example.com".into(), "app.example.net".into()],
+                listener_ids: vec!["http".into()],
+                assignments: vec![Assignment {
+                    service_key: "container:app:8080/tcp".into(),
+                    hostname: "web".into(),
+                    domain: Some("app.example.net".into()),
+                    aliases: vec!["www".into(), "web.example.com".into()],
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        settings.validate(&listeners).unwrap();
+        let agent = &settings.agents[0];
+        assert_eq!(
+            assignment_hosts(&agent.assignments[0], agent).unwrap(),
+            vec![
+                "web.app.example.net",
+                "www.app.example.net",
+                "web.example.com"
+            ]
+        );
+        settings.agents[0].assignments[0].domain = Some("other.test".into());
+        let error = settings.validate(&listeners).unwrap_err().to_string();
+        assert!(error.contains("not assigned"), "{error}");
+        settings.agents[0].assignments[0].domain = None;
+        settings.agents[0].domains.clear();
+        assert!(settings.validate(&listeners).is_err());
+    }
+
+    #[test]
+    fn certificate_list_prefers_matching_certificate_then_generic() {
+        let certificates = vec![
+            stored_certificate("wild", &["*.example.com", "example.com"]),
+            stored_certificate("exact", &["app.example.com"]),
+            stored_certificate("other", &["*.example.net"]),
+        ];
+        let all = vec!["wild".to_string(), "exact".to_string(), "other".to_string()];
+        let pick = |hosts: &[&str]| {
+            let hosts: Vec<String> = hosts.iter().map(|host| host.to_string()).collect();
+            select_certificate(&all, &certificates, &hosts)
+        };
+        assert_eq!(pick(&["app.example.com"]).as_deref(), Some("exact"));
+        assert_eq!(
+            pick(&["app.example.com", "www.example.com"]).as_deref(),
+            Some("wild")
+        );
+        assert_eq!(pick(&["a.b.example.com"]), None);
+        assert_eq!(pick(&["api.example.net"]).as_deref(), Some("other"));
+        assert_eq!(pick(&["app.example.com", "api.example.net"]), None);
+
+        let mut desired = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        desired.vhosts.clear();
+        desired.tls.certificates = certificates;
+        desired.docker_agents.agents.push(Agent {
+            id: "node1".into(),
+            name: "Node 1".into(),
+            domains: vec!["example.com".into(), "example.org".into()],
+            certificate_ids: all.clone(),
+            listener_ids: vec!["http".into()],
+            assignments: vec![
+                Assignment {
+                    service_key: "container:app:8080/tcp".into(),
+                    hostname: "app".into(),
+                    ..Default::default()
+                },
+                Assignment {
+                    service_key: "container:other:8080/tcp".into(),
+                    hostname: "other".into(),
+                    domain: Some("example.org".into()),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        });
+        let effective = effective_config(desired, &observation(service(), vec![])).unwrap();
+        assert_eq!(effective.vhosts[0].certificate_id.as_deref(), Some("exact"));
+        assert_eq!(
+            effective.vhosts[1].frontend.hosts,
+            vec!["other.example.org"]
+        );
+        assert_eq!(effective.vhosts[1].certificate_id, None);
+    }
+
+    #[test]
+    fn inventory_system_info_is_optional_and_sanitized() {
+        let mut inventory: Inventory = serde_json::from_value(serde_json::json!({
+            "agent_version": "1.1.0", "hostname": "node1", "observed_at": "now", "services": [],
+            "future_field": true,
+            "system": {"os": "Debian GNU/Linux 13\u{7}", "load1": -1.0, "cpu_percent": 250.0,
+                       "cpu_count": 0, "memory_total_bytes": 1024, "runtime": "podman", "future": 1}
+        }))
+        .unwrap();
+        normalize_inventory(&mut inventory);
+        validate_inventory(&inventory).unwrap();
+        let system = inventory.system.unwrap();
+        assert_eq!(system.os, "Debian GNU/Linux 13");
+        assert_eq!(system.load1, None);
+        assert_eq!(system.cpu_percent, Some(100.0));
+        assert_eq!(system.cpu_count, None);
+        assert_eq!(system.memory_total_bytes, Some(1024));
+        assert_eq!(system.runtime, "podman");
+        let legacy: Inventory = serde_json::from_value(serde_json::json!({
+            "agent_version": "1.0.1", "hostname": "node1", "observed_at": "now", "services": []
+        }))
+        .unwrap();
+        assert!(legacy.system.is_none());
+    }
+
+    fn labelled(name: &str, port: u16, labels: &[(&str, &str)]) -> Service {
+        Service {
+            key: format!("container:{name}:{port}/tcp"),
+            technical_name: name.into(),
+            private_port: port,
+            labels: labels
+                .iter()
+                .map(|(key, value)| (key.to_string(), value.to_string()))
+                .collect(),
+            ..service()
+        }
+    }
+
+    fn label_config(
+        services: Vec<Service>,
+    ) -> (crate::config::Config, BTreeMap<String, Observation>) {
+        let mut desired = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        desired.vhosts.clear();
+        desired.docker_agents.agents.push(Agent {
+            id: "node1".into(),
+            name: "Node 1".into(),
+            domains: vec!["lab.example.com".into(), "example.org".into()],
+            listener_ids: vec!["http".into()],
+            label_publish: true,
+            ..Default::default()
+        });
+        let mut observed = observation(service(), vec![]);
+        observed
+            .get_mut("node1")
+            .unwrap()
+            .inventory
+            .as_mut()
+            .unwrap()
+            .services = services;
+        (desired, observed)
+    }
+
+    #[test]
+    fn container_labels_publish_vhosts_inside_agent_domains_only() {
+        let (desired, observed) = label_config(vec![
+            labelled(
+                "web",
+                80,
+                &[
+                    ("rustproxy.enable", "true"),
+                    ("rustproxy.host", "shop"),
+                    ("rustproxy.domain", "example.org"),
+                    ("rustproxy.aliases", "www,shop.lab.example.com"),
+                    ("rustproxy.scheme", "https"),
+                ],
+            ),
+            labelled(
+                "api",
+                8080,
+                &[("rustproxy.enable", "yes"), ("rustproxy.port", "9999")],
+            ),
+            labelled(
+                "bad",
+                81,
+                &[
+                    ("rustproxy.enable", "true"),
+                    ("rustproxy.host", "evil.attacker.test"),
+                ],
+            ),
+            labelled("plain", 82, &[]),
+            labelled(
+                "dup",
+                83,
+                &[
+                    ("rustproxy.enable", "true"),
+                    ("rustproxy.host", "shop"),
+                    ("rustproxy.domain", "example.org"),
+                ],
+            ),
+        ]);
+        let (publications, issues) = label_publications(&desired, &observed);
+        assert_eq!(publications.len(), 1);
+        assert_eq!(
+            publications[0].hosts,
+            vec![
+                "shop.example.org",
+                "www.example.org",
+                "shop.lab.example.com"
+            ]
+        );
+        assert!(matches!(
+            publications[0].assignment.scheme,
+            BackendScheme::Https
+        ));
+        assert_eq!(issues.len(), 2, "{issues:?}");
+        assert!(issues.iter().any(|issue| issue.error.contains("outside")));
+        assert!(issues
+            .iter()
+            .any(|issue| issue.error.contains("already used")));
+        let effective = effective_config(desired.clone(), &observed).unwrap();
+        assert_eq!(effective.vhosts.len(), 1);
+        assert_eq!(effective.vhosts[0].frontend.hosts[0], "shop.example.org");
+
+        let mut disabled = desired.clone();
+        disabled.docker_agents.agents[0].label_publish = false;
+        assert!(label_publications(&disabled, &observed).0.is_empty());
+
+        let mut overridden = desired;
+        overridden.docker_agents.agents[0]
+            .assignments
+            .push(Assignment {
+                service_key: "container:web:80/tcp".into(),
+                hostname: "web".into(),
+                enabled: false,
+                ..Default::default()
+            });
+        assert!(!label_publications(&overridden, &observed)
+            .0
+            .iter()
+            .any(|item| item.assignment.service_key == "container:web:80/tcp"));
+    }
+
+    #[test]
+    fn alerts_cover_offline_resources_missing_and_unhealthy_services() {
+        let unhealthy = Service {
+            container: Some(ContainerState {
+                state: "running".into(),
+                health: "unhealthy".into(),
+                ..Default::default()
+            }),
+            ..labelled("web", 80, &[("rustproxy.enable", "true")])
+        };
+        let (mut desired, mut observed) = label_config(vec![unhealthy]);
+        desired.docker_agents.agents[0]
+            .assignments
+            .push(Assignment {
+                service_key: "container:gone:80/tcp".into(),
+                hostname: "gone".into(),
+                ..Default::default()
+            });
+        observed
+            .get_mut("node1")
+            .unwrap()
+            .inventory
+            .as_mut()
+            .unwrap()
+            .system = Some(SystemInfo {
+            disk_total_bytes: Some(100),
+            disk_free_bytes: Some(5),
+            memory_total_bytes: Some(100),
+            memory_available_bytes: Some(50),
+            load5: Some(9.0),
+            cpu_count: Some(2),
+            ..Default::default()
+        });
+        let kinds: Vec<_> = alerts(&desired, &observed)
+            .into_iter()
+            .map(|alert| alert.kind)
+            .collect();
+        assert!(kinds.contains(&"disk_high"));
+        assert!(!kinds.contains(&"memory_high"));
+        assert!(kinds.contains(&"load_high"));
+        assert!(kinds.contains(&"service_missing"));
+        assert!(kinds.contains(&"container_unhealthy"));
+
+        let observation = observed.get_mut("node1").unwrap();
+        observation.ok = false;
+        observation.error = Some("connection refused".into());
+        let offline = alerts(&desired, &observed);
+        assert_eq!(offline.len(), 1);
+        assert_eq!(offline[0].kind, "agent_offline");
+        assert_eq!(offline[0].severity, "error");
+        assert_eq!(offline[0].since_unix_ms, Some(1));
+
+        desired.docker_agents.alerts.enabled = false;
+        assert!(alerts(&desired, &observed).is_empty());
+    }
+
+    #[test]
+    fn alert_settings_are_validated_and_default_for_old_configs() {
+        let settings: Settings = serde_json::from_value(serde_json::json!({"agents": []})).unwrap();
+        assert_eq!(settings.alerts, AlertSettings::default());
+        let listeners = crate::config::demo_config("127.0.0.1:9000".parse().unwrap()).listeners;
+        let mut invalid = Settings {
+            alerts: AlertSettings {
+                disk_percent: 20,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(invalid.validate(&listeners).is_err());
+    }
+
+    #[test]
+    fn inventory_labels_are_limited_to_rustproxy_namespace() {
+        let mut inventory: Inventory = serde_json::from_value(serde_json::json!({
+            "agent_version": "1.1.0", "hostname": "node1", "observed_at": "now",
+            "services": [{"key": "container:web:80/tcp", "technical_name": "web", "container_id": "a",
+              "container_name": "web", "image": "nginx", "private_port": 80, "protocol": "tcp",
+              "bindings": [{"bind_ip": "", "public_port": 8080}],
+              "labels": {"rustproxy.enable": "true", "com.example.secret": "x"},
+              "container": {"state": "Running", "health": "healthy", "restart_count": 2, "cpu_percent": -1.0}}]
+        }))
+        .unwrap();
+        normalize_inventory(&mut inventory);
+        validate_inventory(&inventory).unwrap();
+        let service = &inventory.services[0];
+        assert_eq!(service.labels.len(), 1);
+        let container = service.container.as_ref().unwrap();
+        assert_eq!(container.state, "running");
+        assert_eq!(container.restart_count, Some(2));
+        assert_eq!(container.cpu_percent, None);
+    }
+
+    #[test]
+    fn containers_without_healthcheck_do_not_raise_alerts() {
+        let plain = Service {
+            container: Some(ContainerState {
+                state: "running".into(),
+                health: "none".into(),
+                ..Default::default()
+            }),
+            ..labelled("web", 80, &[("rustproxy.enable", "true")])
+        };
+        let (desired, observed) = label_config(vec![plain]);
+        assert!(alerts(&desired, &observed).is_empty());
+        let (desired, mut observed) =
+            label_config(vec![labelled("web", 80, &[("rustproxy.enable", "true")])]);
+        observed
+            .get_mut("node1")
+            .unwrap()
+            .inventory
+            .as_mut()
+            .unwrap()
+            .services[0]
+            .container = Some(ContainerState {
+            state: "restarting".into(),
+            health: "none".into(),
+            ..Default::default()
+        });
+        let found = alerts(&desired, &observed);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].message.as_deref(), Some("restarting"));
     }
 }

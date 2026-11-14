@@ -12,6 +12,29 @@ latency, backend health/EWMA latency/active work, traffic, probe age and upstrea
 variables **Docker agent** and **Docker service** filter only this section, which keeps
 multi-agent installations readable without changing the ordinary vhost panels.
 
+**Several RustProxy servers.** Every query filters by the **Job** and
+**RustProxy server** (`instance`) variables, both multi-select with *All*. Totals
+sum the selected servers; the **RustProxy servers** row at the top shows a table
+with one row per server (version, uptime, request and error rate, active
+exchanges, RSS, CPU), scrape targets that are down and per-server request,
+error, active, CPU and RSS time series. Scrape each server as its own target
+(same job, different `instance`), for example:
+
+```yaml
+scrape_configs:
+  - job_name: rustproxy
+    static_configs:
+      - targets: ["proxy-a.example.net:9191", "proxy-b.example.net:9191"]
+```
+
+The **Docker hosts and alerts** row (RustProxy 0.37.0+, Docker agent 1.1.0+)
+uses `rust_proxy_docker_agent_up`, `rust_proxy_docker_host_*`,
+`rust_proxy_docker_container_*` and `rust_proxy_docker_alert`: agents up,
+active alerts with a table (agent offline, disk/memory/load thresholds, missing
+published service, unhealthy container, invalid labels), host CPU, memory, load
+per CPU, disk, network and containers per agent, and the top containers by CPU
+and memory.
+
 The **Web Server** row adds header-ready request rates, status-class and
 static/PHP/other donut breakdowns, error percentage, response-header latency,
 payload byte rates, and downstream compression by codec. **PHP-FPM / FastCGI**

@@ -498,6 +498,7 @@ function applyBackendOverviewView() {
         cell.append(button);
       } else if (id === "identity") {
         cell.className = "bo-identity"; const name = el("div", visibleColumns.has("vhost") ? item.vhost : item.backend, "bo-name"); name.title = item.vhost; cell.append(name);
+        if (visibleColumns.has("vhost") && visibleColumns.has("backend")) { const identityTitle = `${t("vhVhost")}: ${item.vhost}\n${t("backend")}: ${item.backend}`; name.title = identityTitle; cell.title = identityTitle; cell.dataset.backendName = item.backend; }
         if (visibleColumns.has("vhost") && visibleColumns.has("backend")) { const sub = el("div", item.backend, "bo-sub"); sub.title = item.backend; cell.append(sub); }
       } else if (id === "status") {
         const badge = el("span", item.label, `bo-badge is-${item.tone}`); badge.title = item.title; badge.prepend(el("i")); cell.append(badge);

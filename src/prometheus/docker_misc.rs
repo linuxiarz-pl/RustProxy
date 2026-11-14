@@ -295,7 +295,12 @@ pub fn render(app: &App) -> String {
     render_traffic(app, &snapshot, &mut families);
     render_web_php(&snapshot, &mut families);
     render_backends(&snapshot, &docker_targets, &mut families);
-    render_docker(&snapshot, &docker_targets, &mut families);
+    render_docker(
+        &snapshot,
+        &docker_targets,
+        &app.docker.latest(),
+        &mut families,
+    );
     render_misc(app, &snapshot, &mut families);
     families.finish(&mut out);
     render_histograms(&snapshot, &docker_targets, &mut out);

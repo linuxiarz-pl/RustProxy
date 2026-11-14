@@ -182,7 +182,7 @@ fn status_payload(state: &App) -> Value {
             .iter()
             .filter(|assignment| assignment.enabled)
         {
-            if let Ok(hosts) = crate::docker::assignment_hosts(assignment, &agent.base_domain) {
+            if let Ok(hosts) = crate::docker::assignment_hosts(assignment, agent) {
                 if let Some(host) = hosts.first() {
                     backend_pool_domains.insert(
                         crate::docker::generated_id(&agent.id, &assignment.service_key),
@@ -193,6 +193,10 @@ fn status_payload(state: &App) -> Value {
         }
     }
     payload["backend_pool_domains"] = json!(backend_pool_domains);
+    payload["docker"] = json!(crate::docker::dashboard_summary(
+        &snapshot.envelope.config,
+        &state.docker.latest()
+    ));
     payload["backends"] = json!(snapshot
         .envelope
         .config
@@ -241,16 +245,25 @@ async fn backend_status(State(state): State<Arc<App>>) -> Json<Value> {
         "active_frontends":state.active_listeners, "desired_frontends":snapshot.listeners}),
     )
 }
-fn docker_runtime_views(state: &Arc<App>) -> (Vec<Value>, Vec<Value>) {
+fn docker_runtime_views(state: &Arc<App>) -> (Vec<Value>, Vec<Value>, Value) {
     let snapshot = state.config.load_full();
+    let config = &snapshot.envelope.config;
+    let observed = state.docker.latest();
+    let (publications, issues) = crate::docker::label_publications(config, &observed);
     let mut routes = Vec::new();
     let mut ids = std::collections::HashSet::new();
-    for agent in &snapshot.envelope.config.docker_agents.agents {
+    for agent in &config.docker_agents.agents {
         for assignment in &agent.assignments {
             let pool_id = crate::docker::generated_id(&agent.id, &assignment.service_key);
             ids.insert(pool_id.clone());
             routes.push(json!({"agent_id": &agent.id, "service_key": &assignment.service_key, "pool_id": pool_id}));
         }
+    }
+    for publication in &publications {
+        let pool_id =
+            crate::docker::generated_id(&publication.agent_id, &publication.assignment.service_key);
+        ids.insert(pool_id.clone());
+        routes.push(json!({"agent_id": &publication.agent_id, "service_key": &publication.assignment.service_key, "pool_id": pool_id, "source": "labels", "assignment": &publication.assignment, "hosts": &publication.hosts}));
     }
     let pools = snapshot
         .pools
@@ -258,20 +271,83 @@ fn docker_runtime_views(state: &Arc<App>) -> (Vec<Value>, Vec<Value>) {
         .filter(|pool| ids.contains(&pool.id))
         .map(|pool| pool.view())
         .collect();
-    (pools, routes)
+    let extras = json!({
+        "label_issues": issues,
+        "alerts": crate::docker::alerts(config, &observed),
+    });
+    (pools, routes, extras)
 }
 async fn docker_status(State(state): State<Arc<App>>) -> Json<Value> {
-    let (pools, pool_routes) = docker_runtime_views(&state);
+    let (pools, pool_routes, extras) = docker_runtime_views(&state);
     Json(
-        json!({"observations": state.docker.view().await, "pools": pools, "pool_routes": pool_routes}),
+        json!({"observations": state.docker.view().await, "pools": pools, "pool_routes": pool_routes, "label_issues": extras["label_issues"], "alerts": extras["alerts"]}),
     )
 }
 async fn docker_refresh(State(state): State<Arc<App>>) -> Result<Json<Value>, ApiError> {
     let observations = state.refresh_docker().await?;
-    let (pools, pool_routes) = docker_runtime_views(&state);
+    let (pools, pool_routes, extras) = docker_runtime_views(&state);
     Ok(Json(
-        json!({"observations": observations, "pools": pools, "pool_routes": pool_routes}),
+        json!({"observations": observations, "pools": pools, "pool_routes": pool_routes, "label_issues": extras["label_issues"], "alerts": extras["alerts"]}),
     ))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DockerTestRequest {
+    endpoint: String,
+    token: String,
+    #[serde(default)]
+    tls_fingerprint_sha256: Option<String>,
+}
+async fn docker_test(Json(input): Json<DockerTestRequest>) -> Result<Json<Value>, ApiError> {
+    if input.endpoint.len() > 2048 || input.token.len() > 512 {
+        return Err(ApiError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid Docker agent test request".into(),
+        ));
+    }
+    let started = std::time::Instant::now();
+    let result = crate::docker::probe(
+        &input.endpoint,
+        &input.token,
+        input.tls_fingerprint_sha256.as_deref(),
+    )
+    .await;
+    let elapsed_ms = started.elapsed().as_millis() as u64;
+    Ok(Json(match result {
+        Ok(inventory) => json!({
+            "ok": true,
+            "elapsed_ms": elapsed_ms,
+            "agent_version": inventory.agent_version,
+            "hostname": inventory.hostname,
+            "services": inventory.services.len(),
+            "certificate_sha256": inventory.certificate_sha256,
+            "runtime": inventory.system.as_ref().map(|system| system.runtime.clone()),
+        }),
+        Err(error) => json!({"ok": false, "elapsed_ms": elapsed_ms, "error": format!("{error:#}")}),
+    }))
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DockerEnrollRequest {
+    endpoint: String,
+    tls_fingerprint_sha256: String,
+    enrollment_token: String,
+}
+async fn docker_enroll(Json(input): Json<DockerEnrollRequest>) -> Result<Json<Value>, ApiError> {
+    if input.endpoint.len() > 2048 || input.enrollment_token.len() > 512 {
+        return Err(ApiError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid Docker agent enrollment request".into(),
+        ));
+    }
+    crate::docker::enroll(
+        &input.endpoint,
+        &input.tls_fingerprint_sha256,
+        &input.enrollment_token,
+    )
+    .await
+    .map(|token| Json(json!({"token": token})))
+    .map_err(|error| ApiError(StatusCode::BAD_GATEWAY, format!("{error:#}")))
 }
 async fn certificate_inventory(State(state): State<Arc<App>>) -> Json<Value> {
     let snapshot = state.config.load_full();

@@ -19,6 +19,9 @@ func tokenOK(got, expected string) bool {
 func handler(cfg config) http.Handler {
 	mux := http.NewServeMux()
 	detector := &ipDetector{}
+	collector := newSystemCollector()
+	stats := newContainerCollector()
+	mux.HandleFunc("/v1/enroll", enrollHandler(cfg))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -54,10 +57,24 @@ func handler(cfg config) http.Handler {
 		if cfg.Fingerprint != "" {
 			w.Header().Set("X-RustProxy-Agent-Certificate-SHA256", cfg.Fingerprint)
 		}
-		_ = json.NewEncoder(w).Encode(inventory{
+		result := inventory{
 			AgentVersion: version, Hostname: cfg.Hostname, PublicIP: primaryIP, PublicIPSource: primarySource, CertificateSHA256: cfg.Fingerprint,
 			Addresses: addresses, ObservedAt: time.Now().UTC().Format(time.RFC3339), Services: servicesFrom(containers),
-		})
+		}
+		extended := r.URL.Query().Get("system") == "1"
+		if extended && !cfg.DisableSystemInfo {
+			result.System = collector.collect(r.Context(), cfg.DockerSock)
+			stats.enrich(r.Context(), cfg.DockerSock, result.Services)
+		}
+		if !extended || cfg.DisableSystemInfo {
+			for i := range result.Services {
+				if !extended {
+					result.Services[i].Labels = nil
+				}
+				result.Services[i].Container = nil
+			}
+		}
+		_ = json.NewEncoder(w).Encode(result)
 	})
 	return mux
 }

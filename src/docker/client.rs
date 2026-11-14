@@ -1,5 +1,97 @@
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SystemInfo {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub os: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub kernel: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub arch: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub runtime: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub runtime_version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uptime_seconds: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub load1: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub load5: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub load15: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cpu_count: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cpu_percent: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub memory_total_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub memory_available_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub swap_total_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub swap_free_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disk_total_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disk_free_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network_rx_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network_tx_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network_rx_bytes_per_second: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network_tx_bytes_per_second: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub containers_running: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub containers_total: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub images: Option<u64>,
+}
+
+impl SystemInfo {
+    fn sanitize(&mut self) {
+        for value in [
+            &mut self.os,
+            &mut self.kernel,
+            &mut self.arch,
+            &mut self.runtime,
+            &mut self.runtime_version,
+        ] {
+            let clean: String = value
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(128)
+                .collect();
+            *value = clean.trim().to_string();
+        }
+        for value in [
+            &mut self.load1,
+            &mut self.load5,
+            &mut self.load15,
+            &mut self.cpu_percent,
+            &mut self.network_rx_bytes_per_second,
+            &mut self.network_tx_bytes_per_second,
+        ] {
+            if value.is_some_and(|number| !number.is_finite() || number < 0.0) {
+                *value = None;
+            }
+        }
+        if let Some(percent) = self.cpu_percent.as_mut() {
+            *percent = percent.min(100.0);
+        }
+        if self
+            .cpu_count
+            .is_some_and(|count| count == 0 || count > 65_536)
+        {
+            self.cpu_count = None;
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Inventory {
     pub agent_version: String,
     pub hostname: String,
@@ -13,6 +105,8 @@ pub struct Inventory {
     pub addresses: Vec<HostAddress>,
     pub observed_at: String,
     pub services: Vec<Service>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system: Option<SystemInfo>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -20,6 +114,7 @@ pub struct Observation {
     pub agent_id: String,
     pub ok: bool,
     pub checked_at_unix_ms: u64,
+    pub last_ok_unix_ms: Option<u64>,
     pub error: Option<String>,
     pub inventory: Option<Inventory>,
 }
@@ -27,6 +122,8 @@ pub struct Observation {
 #[derive(Default)]
 pub struct Manager {
     observations: RwLock<BTreeMap<String, Observation>>,
+    latest: arc_swap::ArcSwap<BTreeMap<String, Observation>>,
+    active_alerts: std::sync::Mutex<std::collections::BTreeSet<String>>,
 }
 
 impl Manager {
@@ -40,6 +137,31 @@ impl Manager {
 
     pub async fn snapshot(&self) -> BTreeMap<String, Observation> {
         self.observations.read().await.clone()
+    }
+
+    pub fn latest(&self) -> Arc<BTreeMap<String, Observation>> {
+        self.latest.load_full()
+    }
+
+    pub fn track_alerts(&self, alerts: &[Alert]) {
+        let Ok(mut active) = self.active_alerts.lock() else {
+            return;
+        };
+        let current: std::collections::BTreeSet<String> =
+            alerts.iter().map(|alert| alert.key.clone()).collect();
+        for alert in alerts.iter().filter(|alert| !active.contains(&alert.key)) {
+            tracing::warn!(
+                agent = %alert.agent_id,
+                kind = %alert.kind,
+                service = alert.service.as_deref().unwrap_or(""),
+                severity = %alert.severity,
+                "Docker alert raised"
+            );
+        }
+        for key in active.difference(&current) {
+            tracing::info!(alert = %key, "Docker alert cleared");
+        }
+        *active = current;
     }
 
     pub async fn refresh(&self, settings: &Settings, force: bool) -> (Vec<Observation>, bool) {
@@ -62,6 +184,9 @@ impl Manager {
             let previous_inventory = snapshot
                 .get(&agent.id)
                 .and_then(|observation| observation.inventory.clone());
+            let previous_ok = snapshot
+                .get(&agent.id)
+                .and_then(|observation| observation.last_ok_unix_ms);
             async move {
                 let checked_at_unix_ms = now_ms();
                 match fetch(&agent).await {
@@ -69,6 +194,7 @@ impl Manager {
                         agent_id: agent.id,
                         ok: true,
                         checked_at_unix_ms,
+                        last_ok_unix_ms: Some(checked_at_unix_ms),
                         error: None,
                         inventory: Some(inventory),
                     },
@@ -76,6 +202,7 @@ impl Manager {
                         agent_id: agent.id,
                         ok: false,
                         checked_at_unix_ms,
+                        last_ok_unix_ms: previous_ok,
                         error: Some(format!("{error:#}")),
                         inventory: previous_inventory,
                     },
@@ -96,6 +223,9 @@ impl Manager {
         for observation in refreshed {
             state.insert(observation.agent_id.clone(), observation);
             changed = true;
+        }
+        if changed {
+            self.latest.store(Arc::new(state.clone()));
         }
         (state.values().cloned().collect(), changed)
     }
@@ -190,9 +320,86 @@ fn client(agent: &Agent) -> Result<Client<hyper_rustls::HttpsConnector<HttpConne
     Ok(Client::builder(TokioExecutor::new()).build(connector))
 }
 
+pub async fn probe(endpoint: &str, token: &str, fingerprint: Option<&str>) -> Result<Inventory> {
+    let mut agent = Agent {
+        id: "probe".into(),
+        name: "probe".into(),
+        endpoint: endpoint.trim().trim_end_matches('/').to_string(),
+        token: token.to_string(),
+        tls_fingerprint_sha256: fingerprint
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string),
+        ..Default::default()
+    };
+    validate_endpoint(&mut agent)?;
+    fetch(&agent).await
+}
+
+#[derive(Deserialize)]
+struct EnrollResponse {
+    token: String,
+    #[serde(default)]
+    certificate_sha256: String,
+}
+
+pub async fn enroll(endpoint: &str, fingerprint: &str, enrollment_token: &str) -> Result<String> {
+    let mut agent = Agent {
+        id: "enroll".into(),
+        name: "enroll".into(),
+        endpoint: endpoint.trim().trim_end_matches('/').to_string(),
+        token: enrollment_token.to_string(),
+        tls_fingerprint_sha256: Some(fingerprint.trim().to_string()),
+        ..Default::default()
+    };
+    validate_endpoint(&mut agent)?;
+    ensure!(
+        agent.endpoint.starts_with("https://"),
+        "Docker agent enrollment requires an https endpoint with a pinned certificate"
+    );
+    let uri: Uri = format!("{}/v1/enroll", agent.endpoint)
+        .parse()
+        .context("invalid Docker enrollment URI")?;
+    let request = Request::builder()
+        .method(http::Method::POST)
+        .uri(uri)
+        .header(AUTHORIZATION, format!("Bearer {enrollment_token}"))
+        .header("accept", "application/json")
+        .body(Body::empty())?;
+    let response = tokio::time::timeout(REQUEST_TIMEOUT, client(&agent)?.request(request))
+        .await
+        .context("Docker agent enrollment timed out")??;
+    ensure!(
+        response.status().is_success(),
+        "Docker agent rejected the enrollment code ({}): it may be expired or already used",
+        response.status()
+    );
+    let bytes = Limited::new(response.into_body(), 16 * 1024)
+        .collect()
+        .await
+        .map_err(|error| anyhow::anyhow!("Docker agent body error: {error}"))?
+        .to_bytes();
+    let reply: EnrollResponse =
+        serde_json::from_slice(&bytes).context("invalid Docker enrollment response")?;
+    ensure!(
+        reply.token.len() >= 24
+            && reply.token.len() <= 512
+            && !reply.token.chars().any(char::is_control),
+        "Docker agent returned an invalid token"
+    );
+    if !reply.certificate_sha256.is_empty() {
+        ensure!(
+            normalize_fingerprint(&reply.certificate_sha256)?
+                == normalize_fingerprint(fingerprint)?,
+            "Docker agent enrollment certificate fingerprint does not match"
+        );
+    }
+    Ok(reply.token)
+}
+
 async fn fetch(agent: &Agent) -> Result<Inventory> {
     let base = agent.endpoint.trim_end_matches('/');
-    let uri: Uri = format!("{base}/v1/inventory")
+    let uri: Uri = format!("{base}/v1/inventory?system=1")
         .parse()
         .context("invalid Docker inventory URI")?;
     let request = Request::builder()
@@ -225,6 +432,27 @@ async fn fetch(agent: &Agent) -> Result<Inventory> {
 }
 
 fn normalize_inventory(inventory: &mut Inventory) {
+    if let Some(system) = inventory.system.as_mut() {
+        system.sanitize();
+    }
+    for service in &mut inventory.services {
+        service.labels.retain(|key, value| {
+            key.starts_with("rustproxy.")
+                && key.len() <= 64
+                && value.len() <= 512
+                && !key.chars().any(char::is_control)
+                && !value.chars().any(char::is_control)
+        });
+        while service.labels.len() > 32 {
+            let last = service.labels.keys().next_back().cloned();
+            if let Some(last) = last {
+                service.labels.remove(&last);
+            }
+        }
+        if let Some(container) = service.container.as_mut() {
+            container.sanitize();
+        }
+    }
     for service in &mut inventory.services {
         if service.bindings.is_empty() && service.public_port > 0 {
             service.bindings.push(Binding {

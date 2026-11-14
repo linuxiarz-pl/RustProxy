@@ -1093,9 +1093,10 @@ html[data-dashboard-density=compact] #panel-overview .dashboard-overview-grid>.c
   padding: 8px 0;
 }
 
-#docker-agent-add {
+#docker-agent-add,
+#docker-agent-provision {
   display: inline-flex;
-  margin-top: 14px;
+  margin: 0;
 }
 
 #docker-agents-form>.form-actions {

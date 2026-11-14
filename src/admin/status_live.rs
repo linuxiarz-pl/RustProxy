@@ -63,6 +63,7 @@ fn live_status_payload(state: &App) -> Value {
         "vhost_metrics": snapshot.vhost_metrics.iter().map(|(id, metrics)| (id.clone(), metrics.view())).collect::<std::collections::BTreeMap<_, _>>(),
         "vhost_cache_totals": state.cache.scope_totals(),
         "streams": {"metrics": stream_metrics},
+        "docker": crate::docker::dashboard_summary(&snapshot.envelope.config, &state.docker.latest()),
         "logging": {"sinks": state.logs.stats(), "error_file": crate::logging::error_log_stats()}
     })
 }

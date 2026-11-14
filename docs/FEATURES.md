@@ -92,7 +92,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Configuration stored in SQLite or in a JSON file, with validation before activation and hot reload.
 - Revision history with diff and one-click restore.
 - Encrypted full backups and validated offline restore; encrypted Secret Store for credentials.
-- Docker discovery through a separate agent: publish containers as Vhosts with one switch.
+- Docker and Podman discovery through a separate agent: publish containers as Vhosts with one switch, one-time agent provisioning codes, publishing from container labels, multiple domains and certificate lists per agent, host and container diagnostics with history, Docker alerts, Prometheus host metrics and optional Docker Overview cards; the Grafana dashboard covers several RustProxy servers.
 - Nginx Proxy Manager import with a dry-run plan.
 - Managed install/update scripts with rollback, DEB/RPM packages, Docker image and an OPNsense plugin.
 - Panel in English and Polish, light and dark themes, adjustable density and corner style, plus a default-on stable dialog position option for tabbed editors.

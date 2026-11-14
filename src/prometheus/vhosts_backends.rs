@@ -202,14 +202,267 @@ fn render_backends(
     }
 }
 
+fn render_docker_hosts(
+    config: &crate::config::Config,
+    observed: &BTreeMap<String, crate::docker::Observation>,
+    f: &mut Families,
+) {
+    for agent in &config.docker_agents.agents {
+        let Some(observation) = observed.get(&agent.id) else {
+            continue;
+        };
+        let agent_labels = labels(&[("agent", &agent.id)]);
+        f.add(
+            "rust_proxy_docker_agent_up",
+            "gauge",
+            "Last Docker agent poll succeeded.",
+            &agent_labels,
+            u8::from(observation.ok),
+        );
+        if let Some(last) = observation.last_ok_unix_ms {
+            f.add(
+                "rust_proxy_docker_agent_last_success_timestamp_seconds",
+                "gauge",
+                "Unix time of the last successful Docker agent poll.",
+                &agent_labels,
+                last / 1000,
+            );
+        }
+        let Some(inventory) = observation.inventory.as_ref() else {
+            continue;
+        };
+        f.add(
+            "rust_proxy_docker_agent_services",
+            "gauge",
+            "Published TCP services reported by the Docker agent.",
+            &agent_labels,
+            inventory.services.len(),
+        );
+        if let Some(system) = inventory.system.as_ref() {
+            f.add(
+                "rust_proxy_docker_host_info",
+                "gauge",
+                "Docker host operating system and container runtime.",
+                &labels(&[
+                    ("agent", &agent.id),
+                    ("os", &system.os),
+                    ("kernel", &system.kernel),
+                    ("arch", &system.arch),
+                    ("runtime", &system.runtime),
+                    ("runtime_version", &system.runtime_version),
+                ]),
+                1,
+            );
+            let gauges: [(&str, &'static str, Option<f64>); 13] = [
+                (
+                    "rust_proxy_docker_host_uptime_seconds",
+                    "Docker host uptime.",
+                    system.uptime_seconds.map(|v| v as f64),
+                ),
+                (
+                    "rust_proxy_docker_host_cpu_count",
+                    "Docker host logical CPUs.",
+                    system.cpu_count.map(f64::from),
+                ),
+                (
+                    "rust_proxy_docker_host_cpu_percent",
+                    "Docker host CPU usage between two polls.",
+                    system.cpu_percent,
+                ),
+                (
+                    "rust_proxy_docker_host_memory_total_bytes",
+                    "Docker host memory size.",
+                    system.memory_total_bytes.map(|v| v as f64),
+                ),
+                (
+                    "rust_proxy_docker_host_memory_available_bytes",
+                    "Docker host available memory.",
+                    system.memory_available_bytes.map(|v| v as f64),
+                ),
+                (
+                    "rust_proxy_docker_host_swap_total_bytes",
+                    "Docker host swap size.",
+                    system.swap_total_bytes.map(|v| v as f64),
+                ),
+                (
+                    "rust_proxy_docker_host_swap_free_bytes",
+                    "Docker host free swap.",
+                    system.swap_free_bytes.map(|v| v as f64),
+                ),
+                (
+                    "rust_proxy_docker_host_disk_total_bytes",
+                    "Container data filesystem size.",
+                    system.disk_total_bytes.map(|v| v as f64),
+                ),
+                (
+                    "rust_proxy_docker_host_disk_free_bytes",
+                    "Container data filesystem free space.",
+                    system.disk_free_bytes.map(|v| v as f64),
+                ),
+                (
+                    "rust_proxy_docker_host_network_receive_bytes_per_second",
+                    "Docker host network receive rate.",
+                    system.network_rx_bytes_per_second,
+                ),
+                (
+                    "rust_proxy_docker_host_network_transmit_bytes_per_second",
+                    "Docker host network transmit rate.",
+                    system.network_tx_bytes_per_second,
+                ),
+                (
+                    "rust_proxy_docker_host_containers_running",
+                    "Running containers on the Docker host.",
+                    system.containers_running.map(|v| v as f64),
+                ),
+                (
+                    "rust_proxy_docker_host_containers",
+                    "All containers on the Docker host.",
+                    system.containers_total.map(|v| v as f64),
+                ),
+            ];
+            for (name, help, value) in gauges {
+                if let Some(value) = value {
+                    f.add(name, "gauge", help, &agent_labels, value);
+                }
+            }
+            if let Some(images) = system.images {
+                f.add(
+                    "rust_proxy_docker_host_images",
+                    "gauge",
+                    "Container images on the Docker host.",
+                    &agent_labels,
+                    images,
+                );
+            }
+            for (period, value) in [
+                ("1m", system.load1),
+                ("5m", system.load5),
+                ("15m", system.load15),
+            ] {
+                if let Some(value) = value {
+                    f.add(
+                        "rust_proxy_docker_host_load",
+                        "gauge",
+                        "Docker host load average.",
+                        &format!("{agent_labels},period=\"{period}\""),
+                        value,
+                    );
+                }
+            }
+            for (name, value) in [
+                (
+                    "rust_proxy_docker_host_network_receive_bytes_total",
+                    system.network_rx_bytes,
+                ),
+                (
+                    "rust_proxy_docker_host_network_transmit_bytes_total",
+                    system.network_tx_bytes,
+                ),
+            ] {
+                if let Some(value) = value {
+                    f.add(
+                        name,
+                        "counter",
+                        "Docker host network bytes since boot (container links excluded).",
+                        &agent_labels,
+                        value,
+                    );
+                }
+            }
+        }
+        for service in &inventory.services {
+            let Some(container) = service.container.as_ref() else {
+                continue;
+            };
+            let service_labels = labels(&[
+                ("agent", &agent.id),
+                ("service", &service.key),
+                ("container", &service.container_name),
+            ]);
+            f.add(
+                "rust_proxy_docker_container_state_info",
+                "gauge",
+                "Container state and health reported by the Docker agent.",
+                &format!(
+                    "{service_labels},state=\"{}\",health=\"{}\"",
+                    escaped(&container.state),
+                    escaped(&container.health)
+                ),
+                1,
+            );
+            if let Some(value) = container.cpu_percent {
+                f.add(
+                    "rust_proxy_docker_container_cpu_percent",
+                    "gauge",
+                    "Container CPU usage (100 = one CPU).",
+                    &service_labels,
+                    value,
+                );
+            }
+            if let Some(value) = container.memory_bytes {
+                f.add(
+                    "rust_proxy_docker_container_memory_bytes",
+                    "gauge",
+                    "Container memory usage without page cache.",
+                    &service_labels,
+                    value,
+                );
+            }
+            if let Some(value) = container.memory_limit_bytes {
+                f.add(
+                    "rust_proxy_docker_container_memory_limit_bytes",
+                    "gauge",
+                    "Container memory limit.",
+                    &service_labels,
+                    value,
+                );
+            }
+            if let Some(value) = container.restart_count {
+                f.add(
+                    "rust_proxy_docker_container_restarts",
+                    "gauge",
+                    "Container restart count reported by the runtime.",
+                    &service_labels,
+                    value,
+                );
+            }
+        }
+    }
+    let alerts = crate::docker::alerts(config, observed);
+    f.add(
+        "rust_proxy_docker_alerts_active",
+        "gauge",
+        "Active Docker alerts.",
+        "",
+        alerts.len(),
+    );
+    for alert in alerts {
+        f.add(
+            "rust_proxy_docker_alert",
+            "gauge",
+            "Active Docker alert (agent offline, host resources, missing or unhealthy service, invalid labels).",
+            &labels(&[
+                ("agent", &alert.agent_id),
+                ("kind", alert.kind),
+                ("severity", alert.severity),
+                ("service", alert.service.as_deref().unwrap_or("")),
+            ]),
+            1,
+        );
+    }
+}
+
 fn render_docker(
     snapshot: &crate::config::Snapshot,
     docker_targets: &DockerTargets<'_>,
+    observed: &BTreeMap<String, crate::docker::Observation>,
     f: &mut Families,
 ) {
     let config = &snapshot.envelope.config;
     let settings = &config.prometheus;
     if settings.include_docker_vhosts {
+        render_docker_hosts(config, observed, f);
+        let (publications, _) = crate::docker::label_publications(config, observed);
         f.add(
             "rust_proxy_docker_agents_configured",
             "gauge",
@@ -240,15 +493,34 @@ fn render_docker(
                 &agent_labels,
                 agent.assignments.len(),
             );
-            for assignment in &agent.assignments {
+            let labelled: Vec<crate::docker::Assignment> = publications
+                .iter()
+                .filter(|item| item.agent_id == agent.id)
+                .map(|item| item.assignment.clone())
+                .collect();
+            for assignment in &labelled {
+                let vhost = crate::docker::generated_id(&agent.id, &assignment.service_key);
+                f.add(
+                    "rust_proxy_docker_vhost_label_published",
+                    "gauge",
+                    "Docker vhost published automatically from rustproxy.* container labels.",
+                    &labels(&[
+                        ("agent", &agent.id),
+                        ("vhost", &vhost),
+                        ("service", &assignment.service_key),
+                    ]),
+                    1,
+                );
+            }
+            for assignment in agent.assignments.iter().chain(labelled.iter()) {
                 let vhost = crate::docker::generated_id(&agent.id, &assignment.service_key);
                 let base_labels = labels(&[
                     ("agent", &agent.id),
                     ("vhost", &vhost),
                     ("service", &assignment.service_key),
                 ]);
-                let domains = crate::docker::assignment_hosts(assignment, &agent.base_domain)
-                    .unwrap_or_default();
+                let domains =
+                    crate::docker::assignment_hosts(assignment, agent).unwrap_or_default();
                 f.add(
                     "rust_proxy_docker_vhost_enabled",
                     "gauge",

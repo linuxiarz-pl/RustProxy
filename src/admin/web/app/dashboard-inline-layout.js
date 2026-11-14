@@ -44,7 +44,9 @@ window.rustProxyInlineLayout = (() => {
                 nodeFor(id)?.querySelector(".overview-inline-grip")?.focus();
             });
             const item = el("div", undefined, "overview-inline-hidden-item");
-            item.append(el("span", label(id)), dashboardWidgetTypeBadge(id), add);
+            item.append(el("span", label(id)), dashboardWidgetTypeBadge(id));
+            const scope = window.rustProxyDockerDashboard?.scopeControl?.(id); if (scope) item.append(scope);
+            item.append(add);
             return item;
         }) : [el("span", t("overviewLayoutInlineHiddenEmpty"), "fine")]));
     }

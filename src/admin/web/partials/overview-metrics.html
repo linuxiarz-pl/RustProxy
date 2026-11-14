@@ -124,6 +124,146 @@
     <small id="stream-dashboard-health-detail" data-i18n="streamWidgetUnavailable">No stream
         data</small>
 </article>
+<article class="stat" data-dashboard-widget="docker_agents" hidden>
+    <span data-i18n="dockerWidgetAgents">Docker agents</span><strong id="docker-dashboard-agents">-</strong>
+    <small id="docker-dashboard-agents-detail" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat" data-dashboard-widget="docker_apps" hidden>
+    <span data-i18n="dockerWidgetApps">Docker apps</span><strong id="docker-dashboard-apps">-</strong>
+    <small id="docker-dashboard-apps-detail" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat stat-chart" data-dashboard-widget="docker_requests" hidden>
+    <span data-i18n="dockerWidgetRequests">Docker app requests</span><strong id="docker-dashboard-requests">-</strong>
+    <svg preserveAspectRatio="none" data-i18n-aria="dockerWidgetRequests" role="img" viewBox="0 0 300 60">
+        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+        <polyline class="diagnostic-line proto-h2-line" id="docker-dashboard-requests-line" points="0,55 300,55"></polyline>
+    </svg><small id="docker-dashboard-requests-detail" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat stat-chart" data-dashboard-widget="docker_host_network" hidden>
+    <span data-i18n="dockerWidgetNetwork">Docker hosts network</span><strong id="docker-dashboard-network">-</strong>
+    <svg preserveAspectRatio="none" data-i18n-aria="dockerWidgetNetwork" role="img" viewBox="0 0 300 60">
+        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+        <polyline class="diagnostic-line stream-chart-rx" id="docker-dashboard-rx" points="0,55 300,55"></polyline>
+        <polyline class="diagnostic-line stream-chart-tx" id="docker-dashboard-tx" points="0,55 300,55"></polyline>
+    </svg><small class="stat-chart-legend stream-traffic-legend" id="docker-dashboard-network-detail">
+        <span class="legend-rx"><i></i>RX <b id="docker-dashboard-rx-rate">-</b></span>
+        <span class="legend-tx"><i></i>TX <b id="docker-dashboard-tx-rate">-</b></span>
+    </small>
+</article>
+<article class="stat docker-load-stat" data-dashboard-widget="docker_host_load" hidden>
+    <span data-i18n="dockerWidgetLoad">Docker hosts load</span><strong id="docker-dashboard-load">-</strong>
+    <div class="docker-load-list" id="docker-dashboard-load-list"></div>
+    <small id="docker-dashboard-load-detail" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat" data-dashboard-widget="docker_containers" hidden>
+    <span data-i18n="dockerWidgetContainers">Containers</span><strong id="docker-dashboard-containers">-</strong>
+    <small id="docker-dashboard-containers-detail" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat" data-dashboard-widget="docker_agents_2" hidden>
+    <span data-i18n="dockerWidgetAgents">Docker agents</span><strong id="docker-dashboard-agents-i2">-</strong>
+    <small id="docker-dashboard-agents-detail-i2" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat" data-dashboard-widget="docker_apps_2" hidden>
+    <span data-i18n="dockerWidgetApps">Docker apps</span><strong id="docker-dashboard-apps-i2">-</strong>
+    <small id="docker-dashboard-apps-detail-i2" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat stat-chart" data-dashboard-widget="docker_requests_2" hidden>
+    <span data-i18n="dockerWidgetRequests">Docker app requests</span><strong id="docker-dashboard-requests-i2">-</strong>
+    <svg preserveAspectRatio="none" data-i18n-aria="dockerWidgetRequests" role="img" viewBox="0 0 300 60">
+        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+        <polyline class="diagnostic-line proto-h2-line" id="docker-dashboard-requests-line-i2" points="0,55 300,55"></polyline>
+    </svg><small id="docker-dashboard-requests-detail-i2" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat stat-chart" data-dashboard-widget="docker_host_network_2" hidden>
+    <span data-i18n="dockerWidgetNetwork">Docker hosts network</span><strong id="docker-dashboard-network-i2">-</strong>
+    <svg preserveAspectRatio="none" data-i18n-aria="dockerWidgetNetwork" role="img" viewBox="0 0 300 60">
+        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+        <polyline class="diagnostic-line stream-chart-rx" id="docker-dashboard-rx-i2" points="0,55 300,55"></polyline>
+        <polyline class="diagnostic-line stream-chart-tx" id="docker-dashboard-tx-i2" points="0,55 300,55"></polyline>
+    </svg><small class="stat-chart-legend stream-traffic-legend" id="docker-dashboard-network-detail-i2">
+        <span class="legend-rx"><i></i>RX <b id="docker-dashboard-rx-rate-i2">-</b></span>
+        <span class="legend-tx"><i></i>TX <b id="docker-dashboard-tx-rate-i2">-</b></span>
+    </small>
+</article>
+<article class="stat docker-load-stat" data-dashboard-widget="docker_host_load_2" hidden>
+    <span data-i18n="dockerWidgetLoad">Docker hosts load</span><strong id="docker-dashboard-load-i2">-</strong>
+    <div class="docker-load-list" id="docker-dashboard-load-list-i2"></div>
+    <small id="docker-dashboard-load-detail-i2" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat" data-dashboard-widget="docker_containers_2" hidden>
+    <span data-i18n="dockerWidgetContainers">Containers</span><strong id="docker-dashboard-containers-i2">-</strong>
+    <small id="docker-dashboard-containers-detail-i2" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat" data-dashboard-widget="docker_agents_3" hidden>
+    <span data-i18n="dockerWidgetAgents">Docker agents</span><strong id="docker-dashboard-agents-i3">-</strong>
+    <small id="docker-dashboard-agents-detail-i3" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat" data-dashboard-widget="docker_apps_3" hidden>
+    <span data-i18n="dockerWidgetApps">Docker apps</span><strong id="docker-dashboard-apps-i3">-</strong>
+    <small id="docker-dashboard-apps-detail-i3" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat stat-chart" data-dashboard-widget="docker_requests_3" hidden>
+    <span data-i18n="dockerWidgetRequests">Docker app requests</span><strong id="docker-dashboard-requests-i3">-</strong>
+    <svg preserveAspectRatio="none" data-i18n-aria="dockerWidgetRequests" role="img" viewBox="0 0 300 60">
+        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+        <polyline class="diagnostic-line proto-h2-line" id="docker-dashboard-requests-line-i3" points="0,55 300,55"></polyline>
+    </svg><small id="docker-dashboard-requests-detail-i3" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat stat-chart" data-dashboard-widget="docker_host_network_3" hidden>
+    <span data-i18n="dockerWidgetNetwork">Docker hosts network</span><strong id="docker-dashboard-network-i3">-</strong>
+    <svg preserveAspectRatio="none" data-i18n-aria="dockerWidgetNetwork" role="img" viewBox="0 0 300 60">
+        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+        <polyline class="diagnostic-line stream-chart-rx" id="docker-dashboard-rx-i3" points="0,55 300,55"></polyline>
+        <polyline class="diagnostic-line stream-chart-tx" id="docker-dashboard-tx-i3" points="0,55 300,55"></polyline>
+    </svg><small class="stat-chart-legend stream-traffic-legend" id="docker-dashboard-network-detail-i3">
+        <span class="legend-rx"><i></i>RX <b id="docker-dashboard-rx-rate-i3">-</b></span>
+        <span class="legend-tx"><i></i>TX <b id="docker-dashboard-tx-rate-i3">-</b></span>
+    </small>
+</article>
+<article class="stat docker-load-stat" data-dashboard-widget="docker_host_load_3" hidden>
+    <span data-i18n="dockerWidgetLoad">Docker hosts load</span><strong id="docker-dashboard-load-i3">-</strong>
+    <div class="docker-load-list" id="docker-dashboard-load-list-i3"></div>
+    <small id="docker-dashboard-load-detail-i3" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat" data-dashboard-widget="docker_containers_3" hidden>
+    <span data-i18n="dockerWidgetContainers">Containers</span><strong id="docker-dashboard-containers-i3">-</strong>
+    <small id="docker-dashboard-containers-detail-i3" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat" data-dashboard-widget="docker_agents_4" hidden>
+    <span data-i18n="dockerWidgetAgents">Docker agents</span><strong id="docker-dashboard-agents-i4">-</strong>
+    <small id="docker-dashboard-agents-detail-i4" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat" data-dashboard-widget="docker_apps_4" hidden>
+    <span data-i18n="dockerWidgetApps">Docker apps</span><strong id="docker-dashboard-apps-i4">-</strong>
+    <small id="docker-dashboard-apps-detail-i4" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat stat-chart" data-dashboard-widget="docker_requests_4" hidden>
+    <span data-i18n="dockerWidgetRequests">Docker app requests</span><strong id="docker-dashboard-requests-i4">-</strong>
+    <svg preserveAspectRatio="none" data-i18n-aria="dockerWidgetRequests" role="img" viewBox="0 0 300 60">
+        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+        <polyline class="diagnostic-line proto-h2-line" id="docker-dashboard-requests-line-i4" points="0,55 300,55"></polyline>
+    </svg><small id="docker-dashboard-requests-detail-i4" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat stat-chart" data-dashboard-widget="docker_host_network_4" hidden>
+    <span data-i18n="dockerWidgetNetwork">Docker hosts network</span><strong id="docker-dashboard-network-i4">-</strong>
+    <svg preserveAspectRatio="none" data-i18n-aria="dockerWidgetNetwork" role="img" viewBox="0 0 300 60">
+        <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
+        <polyline class="diagnostic-line stream-chart-rx" id="docker-dashboard-rx-i4" points="0,55 300,55"></polyline>
+        <polyline class="diagnostic-line stream-chart-tx" id="docker-dashboard-tx-i4" points="0,55 300,55"></polyline>
+    </svg><small class="stat-chart-legend stream-traffic-legend" id="docker-dashboard-network-detail-i4">
+        <span class="legend-rx"><i></i>RX <b id="docker-dashboard-rx-rate-i4">-</b></span>
+        <span class="legend-tx"><i></i>TX <b id="docker-dashboard-tx-rate-i4">-</b></span>
+    </small>
+</article>
+<article class="stat docker-load-stat" data-dashboard-widget="docker_host_load_4" hidden>
+    <span data-i18n="dockerWidgetLoad">Docker hosts load</span><strong id="docker-dashboard-load-i4">-</strong>
+    <div class="docker-load-list" id="docker-dashboard-load-list-i4"></div>
+    <small id="docker-dashboard-load-detail-i4" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
+<article class="stat" data-dashboard-widget="docker_containers_4" hidden>
+    <span data-i18n="dockerWidgetContainers">Containers</span><strong id="docker-dashboard-containers-i4">-</strong>
+    <small id="docker-dashboard-containers-detail-i4" data-i18n="dockerWidgetUnavailable">No Docker agents</small>
+</article>
 <article class="stat" data-dashboard-widget="backend_health" hidden>
     <span data-i18n="backendWidgetHealth">Backend health</span><strong id="backend-dashboard-health">-</strong>
     <small id="backend-dashboard-health-detail">-</small>

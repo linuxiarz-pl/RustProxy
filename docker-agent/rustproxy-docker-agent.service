@@ -1,8 +1,7 @@
 [Unit]
 Description=RustProxy Docker discovery agent
-After=docker.service network-online.target
+After=docker.service podman.socket podman.service network-online.target
 Wants=network-online.target
-Requires=docker.service
 
 [Service]
 Type=simple

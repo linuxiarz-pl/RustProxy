@@ -361,7 +361,10 @@ fn dashboard_height_preferences_are_optional_bounded_and_reconciled() {
     assert!(validate_admin_preferences(&prefs).is_ok());
     let stored = serde_json::to_string(&prefs).unwrap();
     let recovered: AdminPreferences = serde_json::from_str(&stored).unwrap();
-    assert_eq!(recovered.dashboard_widget_heights, prefs.dashboard_widget_heights);
+    assert_eq!(
+        recovered.dashboard_widget_heights,
+        prefs.dashboard_widget_heights
+    );
     for rows in [0, 33] {
         prefs
             .dashboard_widget_heights
@@ -406,4 +409,24 @@ fn sidebar_collapsed_defaults_off_for_new_and_legacy_documents() {
     let on: AdminPreferences = serde_json::from_str(r#"{"sidebar_collapsed":true}"#).unwrap();
     assert!(on.sidebar_collapsed);
     assert!(validate_admin_preferences(&on).is_ok());
+}
+
+#[test]
+fn docker_widget_agents_accept_only_docker_cards_and_valid_ids() {
+    let legacy: AdminPreferences = serde_json::from_str("{}").unwrap();
+    assert!(legacy.docker_widget_agents.is_empty());
+    let mut prefs = AdminPreferences::default();
+    prefs
+        .docker_widget_agents
+        .insert("docker_host_load".into(), "node1".into());
+    assert!(validate_admin_preferences(&prefs).is_ok());
+    prefs
+        .docker_widget_agents
+        .insert("requests".into(), "node1".into());
+    assert!(validate_admin_preferences(&prefs).is_err());
+    prefs.docker_widget_agents.remove("requests");
+    prefs
+        .docker_widget_agents
+        .insert("docker_apps".into(), "bad id!".into());
+    assert!(validate_admin_preferences(&prefs).is_err());
 }

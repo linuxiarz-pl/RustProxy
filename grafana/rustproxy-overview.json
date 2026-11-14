@@ -10,9 +10,9 @@
   "liveNow": false,
   "panels": [
     {
-      "id": 1,
+      "id": 134,
       "type": "row",
-      "title": "Overview",
+      "title": "RustProxy servers",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -23,105 +23,17 @@
       "panels": []
     },
     {
-      "id": 2,
+      "id": 135,
       "type": "stat",
-      "title": "Request rate",
+      "title": "Servers reporting",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
       "gridPos": {
         "h": 5,
-        "w": 6,
+        "w": 4,
         "x": 0,
-        "y": 1
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {}
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "auto",
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(rate(rust_proxy_requests_total[$__rate_interval]))",
-          "legendFormat": "req/s",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 3,
-      "type": "stat",
-      "title": "5xx / errors rate",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 6,
-        "y": 1
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ops",
-          "custom": {}
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "auto",
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(rate(rust_proxy_errors_total[$__rate_interval]))",
-          "legendFormat": "errors/s",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 4,
-      "type": "stat",
-      "title": "Active exchanges",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 12,
         "y": 1
       },
       "fieldConfig": {
@@ -148,7 +60,673 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rust_proxy_requests_active)",
+          "expr": "count(rust_proxy_build_info{job=~\"$job\",instance=~\"$instance\"})",
+          "legendFormat": "",
+          "range": true
+        }
+      ],
+      "description": "RustProxy instances matching the Job/RustProxy server filters."
+    },
+    {
+      "id": 136,
+      "type": "stat",
+      "title": "Servers down",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(up{job=~\"$job\",instance=~\"$instance\"} == 0) or vector(0)",
+          "legendFormat": "",
+          "range": true
+        }
+      ],
+      "description": "Scrape targets of the selected jobs whose last scrape failed."
+    },
+    {
+      "id": 137,
+      "type": "table",
+      "title": "Servers",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 16,
+        "x": 8,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Uptime"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Requests/s"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "reqps"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Errors/s"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "reqps"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RSS"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU %"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (instance, version) (rust_proxy_build_info{job=~\"$job\",instance=~\"$instance\"})",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "expr": "max by (instance) (rust_proxy_uptime_seconds{job=~\"$job\",instance=~\"$instance\"})",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (instance) (rate(rust_proxy_requests_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "D",
+          "expr": "sum by (instance) (rate(rust_proxy_errors_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "E",
+          "expr": "sum by (instance) (rust_proxy_requests_active{job=~\"$job\",instance=~\"$instance\"})",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "F",
+          "expr": "max by (instance) (rust_proxy_process_rss_bytes{job=~\"$job\",instance=~\"$instance\"})",
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "G",
+          "expr": "max by (instance) (rust_proxy_process_cpu_percent{job=~\"$job\",instance=~\"$instance\"})",
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "Value #A": true
+            },
+            "renameByName": {
+              "instance": "Server",
+              "version": "Version",
+              "Value #A": "",
+              "Value #B": "Uptime",
+              "Value #C": "Requests/s",
+              "Value #D": "Errors/s",
+              "Value #E": "Active",
+              "Value #F": "RSS",
+              "Value #G": "CPU %"
+            }
+          }
+        }
+      ],
+      "description": "One row per RustProxy server; select servers with the RustProxy server variable."
+    },
+    {
+      "id": 138,
+      "type": "stat",
+      "title": "Total request rate",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 6
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(rust_proxy_requests_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 139,
+      "type": "timeseries",
+      "title": "Request rate by server",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 11
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance) (rate(rust_proxy_requests_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{instance}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 140,
+      "type": "timeseries",
+      "title": "Errors by server",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 11
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance) (rate(rust_proxy_errors_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "{{instance}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 141,
+      "type": "timeseries",
+      "title": "Active exchanges by server",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 19
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (instance) (rust_proxy_requests_active{job=~\"$job\",instance=~\"$instance\"})",
+          "legendFormat": "{{instance}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 142,
+      "type": "timeseries",
+      "title": "Process CPU by server",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 19
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (instance) (rust_proxy_process_cpu_percent{job=~\"$job\",instance=~\"$instance\"})",
+          "legendFormat": "{{instance}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 143,
+      "type": "timeseries",
+      "title": "Process RSS by server",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 19
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (instance) (rust_proxy_process_rss_bytes{job=~\"$job\",instance=~\"$instance\"})",
+          "legendFormat": "{{instance}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Overview",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 27
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Request rate",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 28
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(rust_proxy_requests_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "req/s",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "5xx / errors rate",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 28
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(rust_proxy_errors_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
+          "legendFormat": "errors/s",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Active exchanges",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 28
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rust_proxy_requests_active{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "active",
           "range": true
         }
@@ -166,7 +744,7 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 1
+        "y": 28
       },
       "fieldConfig": {
         "defaults": {
@@ -192,7 +770,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_process_rss_bytes",
+          "expr": "rust_proxy_process_rss_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "RSS",
           "range": true
         }
@@ -210,7 +788,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 6
+        "y": 33
       },
       "fieldConfig": {
         "defaults": {
@@ -241,25 +819,25 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_requests_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_requests_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "requests/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rate(rust_proxy_requests_completed_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_requests_completed_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "completed/s",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum(rate(rust_proxy_errors_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_errors_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "errors/s",
           "range": true
         },
         {
           "refId": "D",
-          "expr": "sum(rate(rust_proxy_requests_rejected_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_requests_rejected_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "rejected/s",
           "range": true
         }
@@ -277,7 +855,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 6
+        "y": 33
       },
       "fieldConfig": {
         "defaults": {
@@ -308,7 +886,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (class) (rate(rust_proxy_responses_total[$__rate_interval]))",
+          "expr": "sum by (class) (rate(rust_proxy_responses_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{class}}",
           "range": true
         }
@@ -326,7 +904,7 @@
         "h": 5,
         "w": 6,
         "x": 0,
-        "y": 13
+        "y": 40
       },
       "fieldConfig": {
         "defaults": {
@@ -352,7 +930,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by (version) (rust_proxy_build_info)",
+          "expr": "max by (version) (rust_proxy_build_info{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "{{version}}",
           "range": true
         }
@@ -371,7 +949,7 @@
         "h": 5,
         "w": 6,
         "x": 6,
-        "y": 13
+        "y": 40
       },
       "fieldConfig": {
         "defaults": {
@@ -397,7 +975,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "min(rust_proxy_uptime_seconds)",
+          "expr": "min(rust_proxy_uptime_seconds{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "uptime",
           "range": true
         }
@@ -416,7 +994,7 @@
         "h": 5,
         "w": 6,
         "x": 12,
-        "y": 13
+        "y": 40
       },
       "fieldConfig": {
         "defaults": {
@@ -447,7 +1025,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * (sum(rust_proxy_request_capacity) - sum(rust_proxy_request_permits_available)) / clamp_min(sum(rust_proxy_request_capacity), 1)",
+          "expr": "100 * (sum(rust_proxy_request_capacity{job=~\"$job\",instance=~\"$instance\"}) - sum(rust_proxy_request_permits_available{job=~\"$job\",instance=~\"$instance\"})) / clamp_min(sum(rust_proxy_request_capacity{job=~\"$job\",instance=~\"$instance\"}), 1)",
           "legendFormat": "in use",
           "range": true
         }
@@ -478,7 +1056,7 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 13
+        "y": 40
       },
       "fieldConfig": {
         "defaults": {
@@ -532,7 +1110,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(rust_proxy_restart_required)",
+          "expr": "max(rust_proxy_restart_required{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "required",
           "range": true
         }
@@ -548,7 +1126,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 18
+        "y": 45
       },
       "panels": []
     },
@@ -564,7 +1142,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 19
+        "y": 46
       },
       "fieldConfig": {
         "defaults": {
@@ -595,7 +1173,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (vhost) (rate(rust_proxy_vhost_requests_total[$__rate_interval]))",
+          "expr": "sum by (vhost) (rate(rust_proxy_vhost_requests_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{vhost}}",
           "range": true
         }
@@ -613,7 +1191,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 19
+        "y": 46
       },
       "fieldConfig": {
         "defaults": {
@@ -644,7 +1222,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le,vhost) (rate(rust_proxy_vhost_exchange_duration_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le,vhost) (rate(rust_proxy_vhost_exchange_duration_seconds_bucket{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])))",
           "legendFormat": "{{vhost}}",
           "range": true
         }
@@ -662,7 +1240,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 26
+        "y": 53
       },
       "fieldConfig": {
         "defaults": {
@@ -693,7 +1271,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_backend_up",
+          "expr": "rust_proxy_backend_up{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{vhost}} / {{backend}}",
           "range": true
         }
@@ -711,7 +1289,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 26
+        "y": 53
       },
       "fieldConfig": {
         "defaults": {
@@ -742,7 +1320,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_backend_latency_seconds",
+          "expr": "rust_proxy_backend_latency_seconds{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{vhost}} / {{backend}}",
           "range": true
         }
@@ -760,7 +1338,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 26
+        "y": 53
       },
       "fieldConfig": {
         "defaults": {
@@ -791,7 +1369,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_backend_active_exchanges",
+          "expr": "rust_proxy_backend_active_exchanges{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{vhost}} / {{backend}}",
           "range": true
         }
@@ -809,7 +1387,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 33
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -840,7 +1418,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_errors_total[$__rate_interval]))",
+          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_errors_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{vhost}} / {{backend}}",
           "range": true
         }
@@ -858,7 +1436,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 33
+        "y": 60
       },
       "fieldConfig": {
         "defaults": {
@@ -889,7 +1467,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_backend_traffic_bytes_per_second",
+          "expr": "rust_proxy_backend_traffic_bytes_per_second{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{vhost}} / {{backend}}",
           "range": true
         }
@@ -907,7 +1485,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 40
+        "y": 67
       },
       "fieldConfig": {
         "defaults": {
@@ -938,13 +1516,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_backend_upstream_client_generation",
+          "expr": "rust_proxy_backend_upstream_client_generation{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{vhost}} / {{backend}} generation",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_backend_upstream_client_generation_requests",
+          "expr": "rust_proxy_backend_upstream_client_generation_requests{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{vhost}} / {{backend}} requests",
           "range": true
         }
@@ -963,7 +1541,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 40
+        "y": 67
       },
       "fieldConfig": {
         "defaults": {
@@ -994,7 +1572,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_backend_upstream_client_generation_age_seconds",
+          "expr": "rust_proxy_backend_upstream_client_generation_age_seconds{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{vhost}} / {{backend}}",
           "range": true
         }
@@ -1013,7 +1591,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 40
+        "y": 67
       },
       "fieldConfig": {
         "defaults": {
@@ -1044,19 +1622,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_retry_attempts_total[$__rate_interval]))",
+          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_retry_attempts_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{vhost}} / {{backend}} retry attempts",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_retry_successes_total[$__rate_interval]))",
+          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_retry_successes_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{vhost}} / {{backend}} retry successes",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_upstream_client_rotations_total[$__rate_interval]))",
+          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_upstream_client_rotations_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{vhost}} / {{backend}} client rotations",
           "range": true
         }
@@ -1075,7 +1653,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 47
+        "y": 74
       },
       "fieldConfig": {
         "defaults": {
@@ -1106,13 +1684,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_queue_timeouts_total[$__rate_interval]))",
+          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_queue_timeouts_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{vhost}} / {{backend}} queue timeout",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_capacity_rejections_total[$__rate_interval]))",
+          "expr": "sum by (vhost,backend) (rate(rust_proxy_backend_capacity_rejections_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{vhost}} / {{backend}} capacity rejection",
           "range": true
         }
@@ -1131,7 +1709,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 47
+        "y": 74
       },
       "fieldConfig": {
         "defaults": {
@@ -1164,7 +1742,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(100 * rust_proxy_backend_active_exchanges / clamp_min(rust_proxy_backend_max_concurrent_requests,1)) and on(vhost,backend) (rust_proxy_backend_max_concurrent_requests > 0)",
+          "expr": "(100 * rust_proxy_backend_active_exchanges{job=~\"$job\",instance=~\"$instance\"} / clamp_min(rust_proxy_backend_max_concurrent_requests{job=~\"$job\",instance=~\"$instance\"},1)) and on(vhost,backend) (rust_proxy_backend_max_concurrent_requests{job=~\"$job\",instance=~\"$instance\"} > 0)",
           "legendFormat": "{{vhost}} / {{backend}}",
           "range": true
         }
@@ -1180,7 +1758,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 54
+        "y": 81
       },
       "panels": []
     },
@@ -1196,7 +1774,7 @@
         "h": 5,
         "w": 6,
         "x": 0,
-        "y": 55
+        "y": 82
       },
       "fieldConfig": {
         "defaults": {
@@ -1222,7 +1800,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_docker_agents_configured",
+          "expr": "rust_proxy_docker_agents_configured{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "value",
           "range": true
         }
@@ -1240,7 +1818,7 @@
         "h": 5,
         "w": 6,
         "x": 6,
-        "y": 55
+        "y": 82
       },
       "fieldConfig": {
         "defaults": {
@@ -1266,7 +1844,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_docker_vhosts_configured",
+          "expr": "rust_proxy_docker_vhosts_configured{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "value",
           "range": true
         }
@@ -1284,7 +1862,7 @@
         "h": 5,
         "w": 6,
         "x": 12,
-        "y": 55
+        "y": 82
       },
       "fieldConfig": {
         "defaults": {
@@ -1310,7 +1888,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rust_proxy_docker_vhost_enabled{agent=~\"$docker_agent\",service=~\"$docker_service\"})",
+          "expr": "sum(rust_proxy_docker_vhost_enabled{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"})",
           "legendFormat": "value",
           "range": true
         }
@@ -1328,7 +1906,7 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 55
+        "y": 82
       },
       "fieldConfig": {
         "defaults": {
@@ -1354,7 +1932,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rust_proxy_docker_backend_pool_ready{agent=~\"$docker_agent\",service=~\"$docker_service\"})",
+          "expr": "sum(rust_proxy_docker_backend_pool_ready{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"})",
           "legendFormat": "value",
           "range": true
         }
@@ -1372,7 +1950,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 60
+        "y": 87
       },
       "fieldConfig": {
         "defaults": {
@@ -1403,7 +1981,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (agent,service) (rate(rust_proxy_docker_vhost_requests_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "expr": "sum by (agent,service) (rate(rust_proxy_docker_vhost_requests_total{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
           "legendFormat": "{{agent}} / {{service}}",
           "range": true
         }
@@ -1421,7 +1999,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 60
+        "y": 87
       },
       "fieldConfig": {
         "defaults": {
@@ -1452,13 +2030,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (agent,service) (rate(rust_proxy_docker_vhost_errors_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "expr": "sum by (agent,service) (rate(rust_proxy_docker_vhost_errors_total{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
           "legendFormat": "{{agent}} / {{service}} errors",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum by (agent,service) (rate(rust_proxy_docker_vhost_rejected_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "expr": "sum by (agent,service) (rate(rust_proxy_docker_vhost_rejected_total{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
           "legendFormat": "{{agent}} / {{service}} rejected",
           "range": true
         }
@@ -1476,7 +2054,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 60
+        "y": 87
       },
       "fieldConfig": {
         "defaults": {
@@ -1507,7 +2085,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le,agent,service) (rate(rust_proxy_docker_vhost_exchange_duration_seconds_bucket{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le,agent,service) (rate(rust_proxy_docker_vhost_exchange_duration_seconds_bucket{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval])))",
           "legendFormat": "{{agent}} / {{service}}",
           "range": true
         }
@@ -1525,7 +2103,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 67
+        "y": 94
       },
       "fieldConfig": {
         "defaults": {
@@ -1556,7 +2134,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_docker_backend_up{agent=~\"$docker_agent\",service=~\"$docker_service\"}",
+          "expr": "rust_proxy_docker_backend_up{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}",
           "legendFormat": "{{agent}} / {{service}} / {{backend}}",
           "range": true
         }
@@ -1574,7 +2152,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 67
+        "y": 94
       },
       "fieldConfig": {
         "defaults": {
@@ -1605,7 +2183,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_docker_backend_ewma_latency_seconds{agent=~\"$docker_agent\",service=~\"$docker_service\"}",
+          "expr": "rust_proxy_docker_backend_ewma_latency_seconds{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}",
           "legendFormat": "{{agent}} / {{service}} / {{backend}}",
           "range": true
         }
@@ -1623,7 +2201,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 67
+        "y": 94
       },
       "fieldConfig": {
         "defaults": {
@@ -1654,7 +2232,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_docker_backend_active_exchanges{agent=~\"$docker_agent\",service=~\"$docker_service\"}",
+          "expr": "rust_proxy_docker_backend_active_exchanges{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}",
           "legendFormat": "{{agent}} / {{service}} / {{backend}}",
           "range": true
         }
@@ -1672,7 +2250,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 74
+        "y": 101
       },
       "fieldConfig": {
         "defaults": {
@@ -1703,7 +2281,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_errors_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_errors_total{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
           "legendFormat": "{{agent}} / {{service}} / {{backend}}",
           "range": true
         }
@@ -1721,7 +2299,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 74
+        "y": 101
       },
       "fieldConfig": {
         "defaults": {
@@ -1752,13 +2330,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_bytes_in_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_bytes_in_total{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
           "legendFormat": "{{agent}} / {{service}} / {{backend}} in",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_bytes_out_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_bytes_out_total{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
           "legendFormat": "{{agent}} / {{service}} / {{backend}} out",
           "range": true
         }
@@ -1776,7 +2354,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 74
+        "y": 101
       },
       "fieldConfig": {
         "defaults": {
@@ -1807,7 +2385,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - rust_proxy_docker_backend_last_probe_timestamp_seconds{agent=~\"$docker_agent\",service=~\"$docker_service\"}",
+          "expr": "time() - rust_proxy_docker_backend_last_probe_timestamp_seconds{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}",
           "legendFormat": "{{agent}} / {{service}} / {{backend}}",
           "range": true
         }
@@ -1825,7 +2403,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 81
+        "y": 108
       },
       "fieldConfig": {
         "defaults": {
@@ -1856,13 +2434,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_docker_backend_upstream_client_generation{agent=~\"$docker_agent\",service=~\"$docker_service\"}",
+          "expr": "rust_proxy_docker_backend_upstream_client_generation{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}",
           "legendFormat": "{{agent}} / {{service}} / {{backend}} generation",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_docker_backend_upstream_client_generation_requests{agent=~\"$docker_agent\",service=~\"$docker_service\"}",
+          "expr": "rust_proxy_docker_backend_upstream_client_generation_requests{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}",
           "legendFormat": "{{agent}} / {{service}} / {{backend}} requests",
           "range": true
         }
@@ -1881,7 +2459,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 81
+        "y": 108
       },
       "fieldConfig": {
         "defaults": {
@@ -1912,7 +2490,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_docker_backend_upstream_client_generation_age_seconds{agent=~\"$docker_agent\",service=~\"$docker_service\"}",
+          "expr": "rust_proxy_docker_backend_upstream_client_generation_age_seconds{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}",
           "legendFormat": "{{agent}} / {{service}} / {{backend}}",
           "range": true
         }
@@ -1931,7 +2509,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 81
+        "y": 108
       },
       "fieldConfig": {
         "defaults": {
@@ -1962,19 +2540,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_retry_attempts_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_retry_attempts_total{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
           "legendFormat": "{{agent}} / {{service}} / {{backend}} retry attempts",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_retry_successes_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_retry_successes_total{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
           "legendFormat": "{{agent}} / {{service}} / {{backend}} retry successes",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_upstream_client_rotations_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_upstream_client_rotations_total{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
           "legendFormat": "{{agent}} / {{service}} / {{backend}} client rotations",
           "range": true
         }
@@ -1993,7 +2571,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 88
+        "y": 115
       },
       "fieldConfig": {
         "defaults": {
@@ -2024,13 +2602,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_queue_timeouts_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_queue_timeouts_total{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
           "legendFormat": "{{agent}} / {{service}} / {{backend}} queue timeout",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_capacity_rejections_total{agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
+          "expr": "sum by (agent,service,backend) (rate(rust_proxy_docker_backend_capacity_rejections_total{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"}[$__rate_interval]))",
           "legendFormat": "{{agent}} / {{service}} / {{backend}} capacity rejection",
           "range": true
         }
@@ -2049,7 +2627,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 88
+        "y": 115
       },
       "fieldConfig": {
         "defaults": {
@@ -2082,7 +2660,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "(100 * rust_proxy_docker_backend_active_exchanges{agent=~\"$docker_agent\",service=~\"$docker_service\"} / clamp_min(rust_proxy_docker_backend_max_concurrent_requests{agent=~\"$docker_agent\",service=~\"$docker_service\"},1)) and on(agent,service,vhost,backend) (rust_proxy_docker_backend_max_concurrent_requests{agent=~\"$docker_agent\",service=~\"$docker_service\"} > 0)",
+          "expr": "(100 * rust_proxy_docker_backend_active_exchanges{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"} / clamp_min(rust_proxy_docker_backend_max_concurrent_requests{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"},1)) and on(agent,service,vhost,backend) (rust_proxy_docker_backend_max_concurrent_requests{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",service=~\"$docker_service\"} > 0)",
           "legendFormat": "{{agent}} / {{service}} / {{backend}}",
           "range": true
         }
@@ -2098,7 +2676,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 95
+        "y": 122
       },
       "panels": []
     },
@@ -2114,7 +2692,7 @@
         "h": 5,
         "w": 6,
         "x": 0,
-        "y": 96
+        "y": 123
       },
       "fieldConfig": {
         "defaults": {
@@ -2140,7 +2718,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_cache_resident_bytes",
+          "expr": "rust_proxy_cache_resident_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "hot",
           "range": true
         }
@@ -2158,7 +2736,7 @@
         "h": 5,
         "w": 6,
         "x": 6,
-        "y": 96
+        "y": 123
       },
       "fieldConfig": {
         "defaults": {
@@ -2184,7 +2762,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_cache_transient_bytes",
+          "expr": "rust_proxy_cache_transient_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "transient",
           "range": true
         }
@@ -2202,7 +2780,7 @@
         "h": 5,
         "w": 6,
         "x": 12,
-        "y": 96
+        "y": 123
       },
       "fieldConfig": {
         "defaults": {
@@ -2228,7 +2806,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_cache_cold_bytes",
+          "expr": "rust_proxy_cache_cold_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "cold",
           "range": true
         }
@@ -2246,7 +2824,7 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 96
+        "y": 123
       },
       "fieldConfig": {
         "defaults": {
@@ -2272,7 +2850,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_cache_entries",
+          "expr": "rust_proxy_cache_entries{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "hot objects",
           "range": true
         }
@@ -2290,7 +2868,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 101
+        "y": 128
       },
       "fieldConfig": {
         "defaults": {
@@ -2321,25 +2899,25 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(rust_proxy_cache_hits_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_hits_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "HIT/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(rust_proxy_cache_misses_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_misses_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "MISS/s",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "rate(rust_proxy_cache_bypasses_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_bypasses_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "BYPASS/s",
           "range": true
         },
         {
           "refId": "D",
-          "expr": "rate(rust_proxy_cache_rejected_fills_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_rejected_fills_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "rejected fills/s",
           "range": true
         }
@@ -2357,7 +2935,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 101
+        "y": 128
       },
       "fieldConfig": {
         "defaults": {
@@ -2388,25 +2966,25 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_cache_fill_bytes_active",
+          "expr": "rust_proxy_cache_fill_bytes_active{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "fill",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_cache_cold_queue_bytes",
+          "expr": "rust_proxy_cache_cold_queue_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "cold queue",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "rust_proxy_cache_cold_write_bytes_active",
+          "expr": "rust_proxy_cache_cold_write_bytes_active{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "cold write",
           "range": true
         },
         {
           "refId": "D",
-          "expr": "rust_proxy_cache_cold_read_bytes_active",
+          "expr": "rust_proxy_cache_cold_read_bytes_active{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "cold read",
           "range": true
         }
@@ -2424,7 +3002,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 108
+        "y": 135
       },
       "fieldConfig": {
         "defaults": {
@@ -2455,31 +3033,31 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(rust_proxy_cache_cold_hits_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_cold_hits_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "cold hits/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(rust_proxy_cache_cold_promotions_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_cold_promotions_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "cold->hot/s",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "rate(rust_proxy_cache_hot_demotions_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_hot_demotions_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "hot->cold/s",
           "range": true
         },
         {
           "refId": "D",
-          "expr": "rate(rust_proxy_cache_cold_evictions_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_cold_evictions_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "cold evictions/s",
           "range": true
         },
         {
           "refId": "E",
-          "expr": "rate(rust_proxy_cache_cold_errors_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_cold_errors_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "cold errors/s",
           "range": true
         }
@@ -2497,7 +3075,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 108
+        "y": 135
       },
       "fieldConfig": {
         "defaults": {
@@ -2528,7 +3106,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_cache_domain_hit_ratio",
+          "expr": "rust_proxy_cache_domain_hit_ratio{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{vhost}} / {{domain}}",
           "range": true
         }
@@ -2546,7 +3124,7 @@
         "h": 5,
         "w": 6,
         "x": 0,
-        "y": 115
+        "y": 142
       },
       "fieldConfig": {
         "defaults": {
@@ -2577,7 +3155,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum(rust_proxy_cache_resident_bytes) / clamp_min(sum(rust_proxy_cache_hot_limit_bytes),1)",
+          "expr": "100 * sum(rust_proxy_cache_resident_bytes{job=~\"$job\",instance=~\"$instance\"}) / clamp_min(sum(rust_proxy_cache_hot_limit_bytes{job=~\"$job\",instance=~\"$instance\"}),1)",
           "legendFormat": "used",
           "range": true
         }
@@ -2608,7 +3186,7 @@
         "h": 5,
         "w": 6,
         "x": 6,
-        "y": 115
+        "y": 142
       },
       "fieldConfig": {
         "defaults": {
@@ -2639,7 +3217,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum(rust_proxy_cache_transient_bytes) / clamp_min(sum(rust_proxy_cache_transient_limit_bytes),1)",
+          "expr": "100 * sum(rust_proxy_cache_transient_bytes{job=~\"$job\",instance=~\"$instance\"}) / clamp_min(sum(rust_proxy_cache_transient_limit_bytes{job=~\"$job\",instance=~\"$instance\"}),1)",
           "legendFormat": "used",
           "range": true
         }
@@ -2670,7 +3248,7 @@
         "h": 5,
         "w": 6,
         "x": 12,
-        "y": 115
+        "y": 142
       },
       "fieldConfig": {
         "defaults": {
@@ -2701,7 +3279,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum(rust_proxy_cache_cold_bytes) / clamp_min(sum(rust_proxy_cache_cold_limit_bytes),1)",
+          "expr": "100 * sum(rust_proxy_cache_cold_bytes{job=~\"$job\",instance=~\"$instance\"}) / clamp_min(sum(rust_proxy_cache_cold_limit_bytes{job=~\"$job\",instance=~\"$instance\"}),1)",
           "legendFormat": "used",
           "range": true
         }
@@ -2732,7 +3310,7 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 115
+        "y": 142
       },
       "fieldConfig": {
         "defaults": {
@@ -2763,7 +3341,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum(rust_proxy_cache_cold_queue_bytes) / clamp_min(sum(rust_proxy_cache_cold_queue_limit_bytes),1)",
+          "expr": "100 * sum(rust_proxy_cache_cold_queue_bytes{job=~\"$job\",instance=~\"$instance\"}) / clamp_min(sum(rust_proxy_cache_cold_queue_limit_bytes{job=~\"$job\",instance=~\"$instance\"}),1)",
           "legendFormat": "used",
           "range": true
         }
@@ -2794,7 +3372,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 120
+        "y": 147
       },
       "fieldConfig": {
         "defaults": {
@@ -2825,25 +3403,25 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_cache_memory_pressure_rejections_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_cache_memory_pressure_rejections_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "memory pressure rejects/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rate(rust_proxy_cache_hot_eviction_limited_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_cache_hot_eviction_limited_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "hot eviction limited/s",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum(rate(rust_proxy_cache_cold_queue_dropped_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_cache_cold_queue_dropped_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "cold queue drops/s",
           "range": true
         },
         {
           "refId": "D",
-          "expr": "sum(rate(rust_proxy_cache_collapse_timeouts_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_cache_collapse_timeouts_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "collapsed fill timeouts/s",
           "range": true
         }
@@ -2862,7 +3440,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 120
+        "y": 147
       },
       "fieldConfig": {
         "defaults": {
@@ -2893,25 +3471,25 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_cache_collapsed_fills_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_cache_collapsed_fills_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "collapsed fills/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rate(rust_proxy_cache_proactive_scheduled_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_cache_proactive_scheduled_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "proactive scheduled/s",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum(rate(rust_proxy_cache_proactive_started_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_cache_proactive_started_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "proactive started/s",
           "range": true
         },
         {
           "refId": "D",
-          "expr": "sum(rate(rust_proxy_cache_proactive_skipped_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_cache_proactive_skipped_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "proactive skipped/s",
           "range": true
         }
@@ -2927,7 +3505,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 127
+        "y": 154
       },
       "panels": []
     },
@@ -2943,7 +3521,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 128
+        "y": 155
       },
       "fieldConfig": {
         "defaults": {
@@ -2974,37 +3552,37 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_process_rss_bytes",
+          "expr": "rust_proxy_process_rss_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "RSS total",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_process_rss_anon_bytes",
+          "expr": "rust_proxy_process_rss_anon_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "RSS anon",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "rust_proxy_process_rss_file_bytes",
+          "expr": "rust_proxy_process_rss_file_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "RSS file",
           "range": true
         },
         {
           "refId": "D",
-          "expr": "rust_proxy_process_rss_shmem_bytes",
+          "expr": "rust_proxy_process_rss_shmem_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "RSS shmem",
           "range": true
         },
         {
           "refId": "E",
-          "expr": "rust_proxy_process_data_bytes",
+          "expr": "rust_proxy_process_data_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "VmData",
           "range": true
         },
         {
           "refId": "F",
-          "expr": "rust_proxy_process_swap_bytes",
+          "expr": "rust_proxy_process_swap_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "swap",
           "range": true
         }
@@ -3022,7 +3600,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 128
+        "y": 155
       },
       "fieldConfig": {
         "defaults": {
@@ -3053,13 +3631,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_cgroup_memory_current_bytes",
+          "expr": "rust_proxy_cgroup_memory_current_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "current",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_cgroup_memory_max_bytes",
+          "expr": "rust_proxy_cgroup_memory_max_bytes{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "max",
           "range": true
         }
@@ -3077,7 +3655,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 136
+        "y": 163
       },
       "fieldConfig": {
         "defaults": {
@@ -3108,13 +3686,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_process_cpu_percent",
+          "expr": "rust_proxy_process_cpu_percent{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "process",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_system_cpu_percent",
+          "expr": "rust_proxy_system_cpu_percent{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "system",
           "range": true
         }
@@ -3132,7 +3710,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 136
+        "y": 163
       },
       "fieldConfig": {
         "defaults": {
@@ -3163,19 +3741,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_system_load1",
+          "expr": "rust_proxy_system_load1{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "load1",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_system_load5",
+          "expr": "rust_proxy_system_load5{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "load5",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "rust_proxy_system_load15",
+          "expr": "rust_proxy_system_load15{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "load15",
           "range": true
         }
@@ -3193,7 +3771,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 136
+        "y": 163
       },
       "fieldConfig": {
         "defaults": {
@@ -3224,13 +3802,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_process_open_fds",
+          "expr": "rust_proxy_process_open_fds{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "open FDs",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_process_threads",
+          "expr": "rust_proxy_process_threads{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "threads",
           "range": true
         }
@@ -3248,7 +3826,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 143
+        "y": 170
       },
       "fieldConfig": {
         "defaults": {
@@ -3279,13 +3857,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_system_network_rx_bytes_per_second",
+          "expr": "rust_proxy_system_network_rx_bytes_per_second{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "RX",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_system_network_tx_bytes_per_second",
+          "expr": "rust_proxy_system_network_tx_bytes_per_second{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "TX",
           "range": true
         }
@@ -3303,7 +3881,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 143
+        "y": 170
       },
       "fieldConfig": {
         "defaults": {
@@ -3334,13 +3912,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "clamp_min(deriv(rust_proxy_process_read_bytes[$__rate_interval]), 0)",
+          "expr": "clamp_min(deriv(rust_proxy_process_read_bytes{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]), 0)",
           "legendFormat": "read",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "clamp_min(deriv(rust_proxy_process_write_bytes[$__rate_interval]), 0)",
+          "expr": "clamp_min(deriv(rust_proxy_process_write_bytes{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]), 0)",
           "legendFormat": "write",
           "range": true
         }
@@ -3356,7 +3934,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 150
+        "y": 177
       },
       "panels": []
     },
@@ -3372,7 +3950,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 151
+        "y": 178
       },
       "fieldConfig": {
         "defaults": {
@@ -3403,19 +3981,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(rust_proxy_http1_requests_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_http1_requests_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "HTTP/1.1",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(rust_proxy_http2_requests_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_http2_requests_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "HTTP/2",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "rate(rust_proxy_http3_requests_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_http3_requests_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "HTTP/3",
           "range": true
         }
@@ -3433,7 +4011,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 151
+        "y": 178
       },
       "fieldConfig": {
         "defaults": {
@@ -3464,13 +4042,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_connections_active",
+          "expr": "rust_proxy_connections_active{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "all active",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_http3_active_connections",
+          "expr": "rust_proxy_http3_active_connections{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "H3 active",
           "range": true
         }
@@ -3488,7 +4066,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 151
+        "y": 178
       },
       "fieldConfig": {
         "defaults": {
@@ -3519,13 +4097,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(rust_proxy_tls_handshake_errors_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_tls_handshake_errors_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "TLS handshake errors/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(rust_proxy_http3_rejected_connections_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_http3_rejected_connections_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "H3 rejects/s",
           "range": true
         }
@@ -3543,7 +4121,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 158
+        "y": 185
       },
       "fieldConfig": {
         "defaults": {
@@ -3574,7 +4152,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rust_proxy_websocket_tunnels_active)",
+          "expr": "sum(rust_proxy_websocket_tunnels_active{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "active",
           "range": true
         }
@@ -3593,7 +4171,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 158
+        "y": 185
       },
       "fieldConfig": {
         "defaults": {
@@ -3624,25 +4202,25 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(rust_proxy_compression_gzip_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_compression_gzip_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "gzip/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(rust_proxy_compression_br_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_compression_br_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "br/s",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "rate(rust_proxy_compression_zstd_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_compression_zstd_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "zstd/s",
           "range": true
         },
         {
           "refId": "D",
-          "expr": "rate(rust_proxy_compression_deflate_total[$__rate_interval])",
+          "expr": "rate(rust_proxy_compression_deflate_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "deflate/s",
           "range": true
         }
@@ -3660,7 +4238,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 165
+        "y": 192
       },
       "fieldConfig": {
         "defaults": {
@@ -3691,19 +4269,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_websocket_tunnels_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_websocket_tunnels_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "opened/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rate(rust_proxy_websocket_errors_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_websocket_errors_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "transport errors/s",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum(rate(rust_proxy_websocket_handshake_errors_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_websocket_handshake_errors_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "handshake errors/s",
           "range": true
         }
@@ -3722,7 +4300,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 165
+        "y": 192
       },
       "fieldConfig": {
         "defaults": {
@@ -3753,19 +4331,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rust_proxy_websocket_h1_tunnels_active)",
+          "expr": "sum(rust_proxy_websocket_h1_tunnels_active{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "HTTP/1.1",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rust_proxy_websocket_h2_rfc8441_tunnels_active)",
+          "expr": "sum(rust_proxy_websocket_h2_rfc8441_tunnels_active{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "HTTP/2 RFC 8441",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum(rust_proxy_websocket_h3_rfc9220_tunnels_active)",
+          "expr": "sum(rust_proxy_websocket_h3_rfc9220_tunnels_active{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "HTTP/3 RFC 9220",
           "range": true
         }
@@ -3781,7 +4359,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 172
+        "y": 199
       },
       "panels": []
     },
@@ -3797,7 +4375,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 173
+        "y": 200
       },
       "fieldConfig": {
         "defaults": {
@@ -3828,7 +4406,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (stream, protocol) (rust_proxy_stream_active)",
+          "expr": "sum by (stream, protocol) (rust_proxy_stream_active{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "{{stream}} ({{protocol}})",
           "range": true
         }
@@ -3847,7 +4425,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 173
+        "y": 200
       },
       "fieldConfig": {
         "defaults": {
@@ -3878,13 +4456,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (stream) (rate(rust_proxy_stream_bytes_in_total[$__rate_interval]))",
+          "expr": "sum by (stream) (rate(rust_proxy_stream_bytes_in_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{stream}} in",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum by (stream) (rate(rust_proxy_stream_bytes_out_total[$__rate_interval]))",
+          "expr": "sum by (stream) (rate(rust_proxy_stream_bytes_out_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{stream}} out",
           "range": true
         }
@@ -3902,7 +4480,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 180
+        "y": 207
       },
       "fieldConfig": {
         "defaults": {
@@ -3933,19 +4511,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (stream,protocol) (rate(rust_proxy_stream_sessions_total[$__rate_interval]))",
+          "expr": "sum by (stream,protocol) (rate(rust_proxy_stream_sessions_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{stream}} ({{protocol}}) started",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum by (stream,protocol) (rate(rust_proxy_stream_errors_total[$__rate_interval]))",
+          "expr": "sum by (stream,protocol) (rate(rust_proxy_stream_errors_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{stream}} ({{protocol}}) errors",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum by (stream,protocol) (rate(rust_proxy_stream_rejected_total[$__rate_interval]))",
+          "expr": "sum by (stream,protocol) (rate(rust_proxy_stream_rejected_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "{{stream}} ({{protocol}}) rejected",
           "range": true
         }
@@ -3964,7 +4542,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 180
+        "y": 207
       },
       "fieldConfig": {
         "defaults": {
@@ -4025,7 +4603,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_stream_backend_health_state",
+          "expr": "rust_proxy_stream_backend_health_state{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{stream}} ({{protocol}}) / {{backend}}",
           "range": true
         }
@@ -4044,7 +4622,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 180
+        "y": 207
       },
       "fieldConfig": {
         "defaults": {
@@ -4077,7 +4655,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * rust_proxy_stream_active / clamp_min(rust_proxy_stream_max_connections,1)",
+          "expr": "100 * rust_proxy_stream_active{job=~\"$job\",instance=~\"$instance\"} / clamp_min(rust_proxy_stream_max_connections{job=~\"$job\",instance=~\"$instance\"},1)",
           "legendFormat": "{{stream}} ({{protocol}})",
           "range": true
         }
@@ -4096,7 +4674,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 187
+        "y": 214
       },
       "fieldConfig": {
         "defaults": {
@@ -4127,7 +4705,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rust_proxy_log_sink_queue_capacity)",
+          "expr": "sum(rust_proxy_log_sink_queue_capacity{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "queue capacity",
           "range": true
         }
@@ -4146,7 +4724,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 187
+        "y": 214
       },
       "fieldConfig": {
         "defaults": {
@@ -4177,7 +4755,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_admin_requests_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_admin_requests_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "admin requests/s",
           "range": true
         }
@@ -4196,7 +4774,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 194
+        "y": 221
       },
       "fieldConfig": {
         "defaults": {
@@ -4227,19 +4805,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_log_sink_sent_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_log_sink_sent_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "delivered/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rate(rust_proxy_log_sink_queue_dropped_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_log_sink_queue_dropped_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "dropped/s",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum(rate(rust_proxy_log_sink_errors_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_log_sink_errors_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "delivery errors/s",
           "range": true
         }
@@ -4258,7 +4836,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 194
+        "y": 221
       },
       "fieldConfig": {
         "defaults": {
@@ -4289,19 +4867,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rust_proxy_request_capacity)",
+          "expr": "sum(rust_proxy_request_capacity{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "capacity",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rust_proxy_request_permits_available)",
+          "expr": "sum(rust_proxy_request_permits_available{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "available",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum(rust_proxy_request_capacity - rust_proxy_request_permits_available)",
+          "expr": "sum(rust_proxy_request_capacity{job=~\"$job\",instance=~\"$instance\"} - rust_proxy_request_permits_available{job=~\"$job\",instance=~\"$instance\"})",
           "legendFormat": "in use",
           "range": true
         }
@@ -4317,7 +4895,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 201
+        "y": 228
       },
       "panels": []
     },
@@ -4333,7 +4911,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 202
+        "y": 229
       },
       "fieldConfig": {
         "defaults": {
@@ -4364,43 +4942,43 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_vhosts_configured",
+          "expr": "rust_proxy_vhosts_configured{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "vhosts",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rust_proxy_redirect_hosts_configured",
+          "expr": "rust_proxy_redirect_hosts_configured{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "redirects",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "rust_proxy_not_found_hosts_configured",
+          "expr": "rust_proxy_not_found_hosts_configured{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "404 hosts",
           "range": true
         },
         {
           "refId": "D",
-          "expr": "rust_proxy_stream_hosts_configured",
+          "expr": "rust_proxy_stream_hosts_configured{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "streams",
           "range": true
         },
         {
           "refId": "E",
-          "expr": "rust_proxy_certificates_configured",
+          "expr": "rust_proxy_certificates_configured{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "certificates",
           "range": true
         },
         {
           "refId": "F",
-          "expr": "rust_proxy_acl_profiles_configured",
+          "expr": "rust_proxy_acl_profiles_configured{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "ACL profiles",
           "range": true
         },
         {
           "refId": "G",
-          "expr": "rust_proxy_web_services_configured",
+          "expr": "rust_proxy_web_services_configured{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "web services",
           "range": true
         }
@@ -4418,7 +4996,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 202
+        "y": 229
       },
       "fieldConfig": {
         "defaults": {
@@ -4449,7 +5027,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_listener_protocol_enabled",
+          "expr": "rust_proxy_listener_protocol_enabled{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{address}} / {{protocol}}",
           "range": true
         }
@@ -4464,7 +5042,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 209
+        "y": 236
       },
       "panels": []
     },
@@ -4506,13 +5084,13 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 210
+        "y": 237
       },
       "description": "Seconds until the observed certificate notAfter timestamp.",
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_certificate_renewal_not_after_timestamp_seconds - time()",
+          "expr": "rust_proxy_certificate_renewal_not_after_timestamp_seconds{job=~\"$job\",instance=~\"$instance\"} - time()",
           "legendFormat": "{{certificate}}",
           "range": true
         }
@@ -4556,12 +5134,12 @@
         "h": 7,
         "w": 6,
         "x": 12,
-        "y": 210
+        "y": 237
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_certificate_renewal_failures",
+          "expr": "rust_proxy_certificate_renewal_failures{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{certificate}}",
           "range": true
         }
@@ -4579,7 +5157,7 @@
         "h": 7,
         "w": 6,
         "x": 18,
-        "y": 210
+        "y": 237
       },
       "fieldConfig": {
         "defaults": {
@@ -4605,7 +5183,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_geoip_loaded",
+          "expr": "rust_proxy_geoip_loaded{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "loaded",
           "range": true
         }
@@ -4617,7 +5195,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 217
+        "y": 244
       },
       "id": 51,
       "panels": [],
@@ -4687,7 +5265,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 218
+        "y": 245
       },
       "id": 52,
       "options": {
@@ -4711,7 +5289,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "rust_proxy_backend_ewma_latency_seconds",
+          "expr": "rust_proxy_backend_ewma_latency_seconds{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{vhost}} / {{backend}}",
           "range": true,
           "refId": "A"
@@ -4783,7 +5361,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 218
+        "y": 245
       },
       "id": 53,
       "options": {
@@ -4807,7 +5385,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "rust_proxy_backend_passive_failures",
+          "expr": "rust_proxy_backend_passive_failures{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{vhost}} / {{backend}}",
           "range": true,
           "refId": "A"
@@ -4818,7 +5396,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "rust_proxy_backend_consecutive_failures",
+          "expr": "rust_proxy_backend_consecutive_failures{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "consecutive {{vhost}} / {{backend}}",
           "range": true,
           "refId": "B"
@@ -4890,7 +5468,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 218
+        "y": 245
       },
       "id": 54,
       "options": {
@@ -4914,7 +5492,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "time() - rust_proxy_backend_last_probe_timestamp_seconds",
+          "expr": "time() - rust_proxy_backend_last_probe_timestamp_seconds{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{vhost}} / {{backend}}",
           "range": true,
           "refId": "A"
@@ -4929,7 +5507,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 225
+        "y": 252
       },
       "id": 55,
       "panels": [],
@@ -4999,7 +5577,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 226
+        "y": 253
       },
       "id": 56,
       "options": {
@@ -5023,7 +5601,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "rust_proxy_certificate_renewal_next_check_timestamp_seconds - time()",
+          "expr": "rust_proxy_certificate_renewal_next_check_timestamp_seconds{job=~\"$job\",instance=~\"$instance\"} - time()",
           "legendFormat": "next check {{certificate}}",
           "range": true,
           "refId": "A"
@@ -5034,7 +5612,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "time() - rust_proxy_certificate_renewal_last_checked_timestamp_seconds",
+          "expr": "time() - rust_proxy_certificate_renewal_last_checked_timestamp_seconds{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "since check {{certificate}}",
           "range": true,
           "refId": "B"
@@ -5106,7 +5684,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 226
+        "y": 253
       },
       "id": 57,
       "options": {
@@ -5130,7 +5708,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "rust_proxy_certificate_renewal_status_info",
+          "expr": "rust_proxy_certificate_renewal_status_info{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "{{certificate}} / {{status}}",
           "range": true,
           "refId": "A"
@@ -5141,7 +5719,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "rust_proxy_certificate_auto_renew_enabled",
+          "expr": "rust_proxy_certificate_auto_renew_enabled{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "auto renew {{certificate}}",
           "range": true,
           "refId": "B"
@@ -5159,7 +5737,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 233
+        "y": 260
       },
       "panels": []
     },
@@ -5175,7 +5753,7 @@
         "h": 7,
         "w": 6,
         "x": 0,
-        "y": 234
+        "y": 261
       },
       "fieldConfig": {
         "defaults": {
@@ -5201,7 +5779,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_traffic_source_requests_total{vhost=~\"$traffic_vhost\",source=\"web_server\"}[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_traffic_source_requests_total{job=~\"$job\",instance=~\"$instance\",vhost=~\"$traffic_vhost\",source=\"web_server\"}[$__rate_interval]))",
           "legendFormat": "web server",
           "range": true
         }
@@ -5219,7 +5797,7 @@
         "h": 7,
         "w": 6,
         "x": 6,
-        "y": 234
+        "y": 261
       },
       "fieldConfig": {
         "defaults": {
@@ -5245,7 +5823,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rust_proxy_traffic_queue_dropped_total",
+          "expr": "rust_proxy_traffic_queue_dropped_total{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "dropped",
           "range": true
         }
@@ -5263,7 +5841,7 @@
         "h": 7,
         "w": 6,
         "x": 12,
-        "y": 234
+        "y": 261
       },
       "fieldConfig": {
         "defaults": {
@@ -5288,7 +5866,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (country) (rust_proxy_traffic_country_requests{vhost=~\"$traffic_vhost\"})",
+          "expr": "sum by (country) (rust_proxy_traffic_country_requests{job=~\"$job\",instance=~\"$instance\",vhost=~\"$traffic_vhost\"})",
           "legendFormat": "{{country}}",
           "range": false,
           "instant": true
@@ -5308,7 +5886,7 @@
         "h": 7,
         "w": 6,
         "x": 18,
-        "y": 234
+        "y": 261
       },
       "fieldConfig": {
         "defaults": {
@@ -5333,7 +5911,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (family) (rust_proxy_traffic_user_agent_family_requests_total{vhost=~\"$traffic_vhost\"})",
+          "expr": "sum by (family) (rust_proxy_traffic_user_agent_family_requests_total{job=~\"$job\",instance=~\"$instance\",vhost=~\"$traffic_vhost\"})",
           "legendFormat": "{{family}}",
           "range": false,
           "instant": true
@@ -5353,7 +5931,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 241
+        "y": 268
       },
       "fieldConfig": {
         "defaults": {
@@ -5384,7 +5962,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (source) (rate(rust_proxy_traffic_source_requests_total{vhost=~\"$traffic_vhost\"}[$__rate_interval]))",
+          "expr": "sum by (source) (rate(rust_proxy_traffic_source_requests_total{job=~\"$job\",instance=~\"$instance\",vhost=~\"$traffic_vhost\"}[$__rate_interval]))",
           "legendFormat": "{{source}}",
           "range": true
         }
@@ -5402,7 +5980,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 241
+        "y": 268
       },
       "fieldConfig": {
         "defaults": {
@@ -5433,7 +6011,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (method) (rate(rust_proxy_traffic_method_requests_total{vhost=~\"$traffic_vhost\"}[$__rate_interval]))",
+          "expr": "sum by (method) (rate(rust_proxy_traffic_method_requests_total{job=~\"$job\",instance=~\"$instance\",vhost=~\"$traffic_vhost\"}[$__rate_interval]))",
           "legendFormat": "{{method}}",
           "range": true
         }
@@ -5451,7 +6029,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 248
+        "y": 275
       },
       "fieldConfig": {
         "defaults": {
@@ -5482,7 +6060,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (class) (rate(rust_proxy_traffic_status_class_requests_total{vhost=~\"$traffic_vhost\"}[$__rate_interval]))",
+          "expr": "sum by (class) (rate(rust_proxy_traffic_status_class_requests_total{job=~\"$job\",instance=~\"$instance\",vhost=~\"$traffic_vhost\"}[$__rate_interval]))",
           "legendFormat": "{{class}}",
           "range": true
         }
@@ -5500,7 +6078,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 248
+        "y": 275
       },
       "fieldConfig": {
         "defaults": {
@@ -5531,7 +6109,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (cache) (rate(rust_proxy_traffic_cache_requests_total{vhost=~\"$traffic_vhost\"}[$__rate_interval]))",
+          "expr": "sum by (cache) (rate(rust_proxy_traffic_cache_requests_total{job=~\"$job\",instance=~\"$instance\",vhost=~\"$traffic_vhost\"}[$__rate_interval]))",
           "legendFormat": "{{cache}}",
           "range": true
         }
@@ -5549,7 +6127,7 @@
         "h": 5,
         "w": 12,
         "x": 0,
-        "y": 255
+        "y": 282
       },
       "fieldConfig": {
         "defaults": {
@@ -5576,14 +6154,14 @@
       },
       "targets": [
         {
-          "expr": "rust_proxy_traffic_country_capture_enabled",
+          "expr": "rust_proxy_traffic_country_capture_enabled{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "country capture",
           "refId": "A",
           "range": false,
           "instant": true
         },
         {
-          "expr": "rust_proxy_traffic_user_agent_capture_enabled",
+          "expr": "rust_proxy_traffic_user_agent_capture_enabled{job=~\"$job\",instance=~\"$instance\"}",
           "legendFormat": "User-Agent capture",
           "refId": "B",
           "range": false,
@@ -5604,7 +6182,7 @@
         "h": 5,
         "w": 12,
         "x": 12,
-        "y": 255
+        "y": 282
       },
       "fieldConfig": {
         "defaults": {
@@ -5628,7 +6206,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (route) (rust_proxy_traffic_route_requests{vhost=~\"$traffic_vhost\"})",
+          "expr": "sum by (route) (rust_proxy_traffic_route_requests{job=~\"$job\",instance=~\"$instance\",vhost=~\"$traffic_vhost\"})",
           "legendFormat": "{{route}}",
           "refId": "A",
           "range": false,
@@ -5646,7 +6224,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 260
+        "y": 287
       },
       "panels": []
     },
@@ -5662,7 +6240,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 261
+        "y": 288
       },
       "fieldConfig": {
         "defaults": {
@@ -5686,13 +6264,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_web_server_requests_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_web_server_requests_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "All WWW",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rate(rust_proxy_php_requests_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_php_requests_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "PHP",
           "range": true
         }
@@ -5722,7 +6300,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 261
+        "y": 288
       },
       "fieldConfig": {
         "defaults": {
@@ -5746,13 +6324,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "1e-3 * sum(rate(rust_proxy_web_server_response_header_duration_microseconds_total{web_service=~\"$web_service\"}[$__rate_interval])) / clamp_min(sum(rate(rust_proxy_web_server_requests_total{web_service=~\"$web_service\"}[$__rate_interval])), 1e-9)",
+          "expr": "1e-3 * sum(rate(rust_proxy_web_server_response_header_duration_microseconds_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval])) / clamp_min(sum(rate(rust_proxy_web_server_requests_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval])), 1e-9)",
           "legendFormat": "WWW mean",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "1e-3 * sum(rate(rust_proxy_php_response_header_duration_microseconds_total{web_service=~\"$web_service\"}[$__rate_interval])) / clamp_min(sum(rate(rust_proxy_php_requests_total{web_service=~\"$web_service\"}[$__rate_interval])), 1e-9)",
+          "expr": "1e-3 * sum(rate(rust_proxy_php_response_header_duration_microseconds_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval])) / clamp_min(sum(rate(rust_proxy_php_requests_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval])), 1e-9)",
           "legendFormat": "PHP mean",
           "range": true
         }
@@ -5782,7 +6360,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 268
+        "y": 295
       },
       "fieldConfig": {
         "defaults": {
@@ -5794,7 +6372,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (class) (rate(rust_proxy_web_server_responses_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum by (class) (rate(rust_proxy_web_server_responses_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "{{class}}",
           "range": true
         }
@@ -5839,7 +6417,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 268
+        "y": 295
       },
       "fieldConfig": {
         "defaults": {
@@ -5851,7 +6429,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (kind) (rate(rust_proxy_web_server_request_kind_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum by (kind) (rate(rust_proxy_web_server_request_kind_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "{{kind}}",
           "range": true
         }
@@ -5896,7 +6474,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 268
+        "y": 295
       },
       "fieldConfig": {
         "defaults": {
@@ -5910,7 +6488,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum(rate(rust_proxy_web_server_responses_total{web_service=~\"$web_service\",class=\"5xx\"}[$__rate_interval])) / clamp_min(sum(rate(rust_proxy_web_server_requests_total{web_service=~\"$web_service\"}[$__rate_interval])), 1e-9)",
+          "expr": "100 * sum(rate(rust_proxy_web_server_responses_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\",class=\"5xx\"}[$__rate_interval])) / clamp_min(sum(rate(rust_proxy_web_server_requests_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval])), 1e-9)",
           "legendFormat": "5xx share",
           "range": true
         }
@@ -5941,7 +6519,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 275
+        "y": 302
       },
       "fieldConfig": {
         "defaults": {
@@ -5965,13 +6543,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_web_server_response_body_bytes_total{web_service=~\"$web_service\"}[$__rate_interval])) - (sum(rate(rust_proxy_php_response_body_bytes_total{web_service=~\"$web_service\"}[$__rate_interval])) or vector(0))",
+          "expr": "sum(rate(rust_proxy_web_server_response_body_bytes_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval])) - (sum(rate(rust_proxy_php_response_body_bytes_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval])) or vector(0))",
           "legendFormat": "Non-PHP",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rate(rust_proxy_php_response_body_bytes_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_php_response_body_bytes_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "PHP",
           "range": true
         }
@@ -6001,7 +6579,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 275
+        "y": 302
       },
       "fieldConfig": {
         "defaults": {
@@ -6025,7 +6603,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (class) (rate(rust_proxy_web_server_responses_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum by (class) (rate(rust_proxy_web_server_responses_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "{{class}}",
           "range": true
         }
@@ -6052,7 +6630,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 282
+        "y": 309
       },
       "panels": []
     },
@@ -6068,7 +6646,7 @@
         "h": 6,
         "w": 6,
         "x": 0,
-        "y": 283
+        "y": 310
       },
       "fieldConfig": {
         "defaults": {
@@ -6080,7 +6658,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_php_requests_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_php_requests_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "PHP/s",
           "range": true
         }
@@ -6113,7 +6691,7 @@
         "h": 6,
         "w": 6,
         "x": 6,
-        "y": 283
+        "y": 310
       },
       "fieldConfig": {
         "defaults": {
@@ -6127,7 +6705,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum(rust_proxy_php_concurrency_in_use{web_service=~\"$web_service\"}) / clamp_min(sum(rust_proxy_php_concurrency_limit{web_service=~\"$web_service\"}),1)",
+          "expr": "100 * sum(rust_proxy_php_concurrency_in_use{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}) / clamp_min(sum(rust_proxy_php_concurrency_limit{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}),1)",
           "legendFormat": "RustProxy permits",
           "range": true
         }
@@ -6158,7 +6736,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 283
+        "y": 310
       },
       "fieldConfig": {
         "defaults": {
@@ -6182,19 +6760,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rust_proxy_php_concurrency_in_use{web_service=~\"$web_service\"})",
+          "expr": "sum(rust_proxy_php_concurrency_in_use{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"})",
           "legendFormat": "In use",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rust_proxy_php_concurrency_available{web_service=~\"$web_service\"})",
+          "expr": "sum(rust_proxy_php_concurrency_available{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"})",
           "legendFormat": "Available",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "sum(rust_proxy_php_concurrency_limit{web_service=~\"$web_service\"})",
+          "expr": "sum(rust_proxy_php_concurrency_limit{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"})",
           "legendFormat": "Limit",
           "range": true
         }
@@ -6224,7 +6802,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 289
+        "y": 316
       },
       "fieldConfig": {
         "defaults": {
@@ -6248,7 +6826,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (reason) (rate(rust_proxy_php_failures_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum by (reason) (rate(rust_proxy_php_failures_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "{{reason}}",
           "range": true
         }
@@ -6278,7 +6856,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 289
+        "y": 316
       },
       "fieldConfig": {
         "defaults": {
@@ -6290,7 +6868,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (class) (rate(rust_proxy_php_responses_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum by (class) (rate(rust_proxy_php_responses_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "{{class}}",
           "range": true
         }
@@ -6332,7 +6910,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 296
+        "y": 323
       },
       "panels": []
     },
@@ -6348,7 +6926,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 297
+        "y": 324
       },
       "fieldConfig": {
         "defaults": {
@@ -6360,7 +6938,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (web_service) (rate(rust_proxy_web_server_requests_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum by (web_service) (rate(rust_proxy_web_server_requests_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "{{web_service}}",
           "range": true
         }
@@ -6391,7 +6969,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 297
+        "y": 324
       },
       "fieldConfig": {
         "defaults": {
@@ -6415,7 +6993,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (method) (rate(rust_proxy_web_server_methods_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum by (method) (rate(rust_proxy_web_server_methods_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "{{method}}",
           "range": true
         }
@@ -6445,7 +7023,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 304
+        "y": 331
       },
       "fieldConfig": {
         "defaults": {
@@ -6469,7 +7047,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (status) (rate(rust_proxy_web_server_status_code_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum by (status) (rate(rust_proxy_web_server_status_code_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "{{status}}",
           "range": true
         }
@@ -6499,7 +7077,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 304
+        "y": 331
       },
       "fieldConfig": {
         "defaults": {
@@ -6523,7 +7101,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (web_service) (rate(rust_proxy_php_failures_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum by (web_service) (rate(rust_proxy_php_failures_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "{{web_service}}",
           "range": true
         }
@@ -6550,7 +7128,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 311
+        "y": 338
       },
       "panels": []
     },
@@ -6566,7 +7144,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 312
+        "y": 339
       },
       "fieldConfig": {
         "defaults": {
@@ -6590,13 +7168,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_cache_hits_total[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_cache_hits_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "Cache HIT/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rate(rust_proxy_php_requests_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_php_requests_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "PHP/s",
           "range": true
         }
@@ -6626,7 +7204,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 312
+        "y": 339
       },
       "fieldConfig": {
         "defaults": {
@@ -6650,13 +7228,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_web_server_responses_total{web_service=~\"$web_service\",class=\"5xx\"}[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_web_server_responses_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\",class=\"5xx\"}[$__rate_interval]))",
           "legendFormat": "WWW 5xx/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "sum(rate(rust_proxy_php_failures_total{web_service=~\"$web_service\",reason=~\".*timeout\"}[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_php_failures_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\",reason=~\".*timeout\"}[$__rate_interval]))",
           "legendFormat": "PHP timeouts/s",
           "range": true
         }
@@ -6686,7 +7264,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 319
+        "y": 346
       },
       "fieldConfig": {
         "defaults": {
@@ -6711,12 +7289,830 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (encoding) (rate(rust_proxy_web_server_compression_total{web_service=~\"$web_service\"}[$__rate_interval]))",
+          "expr": "sum by (encoding) (rate(rust_proxy_web_server_compression_total{job=~\"$job\",instance=~\"$instance\",web_service=~\"$web_service\"}[$__rate_interval]))",
           "legendFormat": "{{encoding}}",
           "range": true
         }
       ],
       "description": "Only downstream compression performed by RustProxy; already precompressed files are not counted."
+    },
+    {
+      "id": 144,
+      "type": "row",
+      "title": "Docker hosts and alerts",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 353
+      },
+      "panels": []
+    },
+    {
+      "id": 145,
+      "type": "stat",
+      "title": "Docker agents up",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 354
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rust_proxy_docker_agent_up{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"})",
+          "legendFormat": "",
+          "range": true
+        }
+      ],
+      "description": "Agents whose last poll succeeded."
+    },
+    {
+      "id": 146,
+      "type": "stat",
+      "title": "Active Docker alerts",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 354
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rust_proxy_docker_alerts_active{job=~\"$job\",instance=~\"$instance\"})",
+          "legendFormat": "",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 147,
+      "type": "stat",
+      "title": "Running containers",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 8,
+        "y": 354
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rust_proxy_docker_host_containers_running{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"})",
+          "legendFormat": "",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 148,
+      "type": "table",
+      "title": "Docker alerts",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 354
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (instance, agent, kind, severity, service) (rust_proxy_docker_alert{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"})",
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "Value": true
+            },
+            "renameByName": {
+              "instance": "RustProxy",
+              "agent": "Agent",
+              "kind": "Alert",
+              "severity": "Severity",
+              "service": "Service",
+              "Value": ""
+            }
+          }
+        }
+      ],
+      "description": "Agent offline, disk/memory/load thresholds, missing published service, unhealthy container and invalid labels."
+    },
+    {
+      "id": 149,
+      "type": "stat",
+      "title": "Busiest host CPU",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 359
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(rust_proxy_docker_host_cpu_percent{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"})",
+          "legendFormat": "",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 150,
+      "type": "stat",
+      "title": "Fullest disk",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 359
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(100 * (1 - rust_proxy_docker_host_disk_free_bytes{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"} / rust_proxy_docker_host_disk_total_bytes{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"}))",
+          "legendFormat": "",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 151,
+      "type": "timeseries",
+      "title": "Docker host CPU",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 364
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (agent) (rust_proxy_docker_host_cpu_percent{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"})",
+          "legendFormat": "{{agent}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 152,
+      "type": "timeseries",
+      "title": "Docker host memory used",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 364
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (agent) (100 * (1 - rust_proxy_docker_host_memory_available_bytes{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"} / rust_proxy_docker_host_memory_total_bytes{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"}))",
+          "legendFormat": "{{agent}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 153,
+      "type": "timeseries",
+      "title": "Docker host load per CPU",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 364
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (agent) (rust_proxy_docker_host_load{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",period=\"5m\"} / rust_proxy_docker_host_cpu_count{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"})",
+          "legendFormat": "{{agent}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 154,
+      "type": "timeseries",
+      "title": "Docker host disk used",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 372
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (agent) (100 * (1 - rust_proxy_docker_host_disk_free_bytes{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"} / rust_proxy_docker_host_disk_total_bytes{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"}))",
+          "legendFormat": "{{agent}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 155,
+      "type": "timeseries",
+      "title": "Docker host network",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 372
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (agent) (rust_proxy_docker_host_network_receive_bytes_per_second{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"})",
+          "legendFormat": "{{agent}} RX",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "-max by (agent) (rust_proxy_docker_host_network_transmit_bytes_per_second{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"})",
+          "legendFormat": "{{agent}} TX",
+          "range": true
+        }
+      ],
+      "description": "Receive positive, transmit negative."
+    },
+    {
+      "id": 156,
+      "type": "timeseries",
+      "title": "Containers by host",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 372
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (agent) (rust_proxy_docker_host_containers_running{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"})",
+          "legendFormat": "{{agent}} running",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "max by (agent) (rust_proxy_docker_host_containers{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"})",
+          "legendFormat": "{{agent}} total",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 157,
+      "type": "timeseries",
+      "title": "Top container CPU",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 380
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, max by (agent, container) (rust_proxy_docker_container_cpu_percent{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"}))",
+          "legendFormat": "{{agent}}/{{container}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 158,
+      "type": "timeseries",
+      "title": "Top container memory",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 380
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, max by (agent, container) (rust_proxy_docker_container_memory_bytes{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"}))",
+          "legendFormat": "{{agent}}/{{container}}",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 159,
+      "type": "table",
+      "title": "Unhealthy containers",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 380
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (agent, container, state, health) (rust_proxy_docker_container_state_info{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"}) and on (agent, container) (max by (agent, container, state, health) (rust_proxy_docker_container_state_info{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",health=\"unhealthy\"}) or max by (agent, container, state, health) (rust_proxy_docker_container_state_info{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\",state=~\"restarting|exited|dead\"}))",
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "Value": true
+            },
+            "renameByName": {
+              "agent": "Agent",
+              "container": "Container",
+              "state": "State",
+              "health": "Health",
+              "Value": ""
+            }
+          }
+        }
+      ]
     }
   ],
   "refresh": "15s",
@@ -6741,6 +8137,66 @@
         "refresh": 1
       },
       {
+        "name": "job",
+        "label": "Job",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "query": {
+          "qryType": 1,
+          "query": "rust_proxy_build_info",
+          "label": "job",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "definition": "label_values(rust_proxy_build_info, job)",
+        "current": {
+          "selected": false,
+          "text": "All",
+          "value": "$__all"
+        },
+        "hide": 0,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "options": [],
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1
+      },
+      {
+        "name": "instance",
+        "label": "RustProxy server",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${DS_PROMETHEUS}"
+        },
+        "query": {
+          "qryType": 1,
+          "query": "rust_proxy_build_info{job=~\"$job\"}",
+          "label": "instance",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "definition": "label_values(rust_proxy_build_info{job=~\"$job\"}, instance)",
+        "current": {
+          "selected": false,
+          "text": "All",
+          "value": "$__all"
+        },
+        "hide": 0,
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "options": [],
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1
+      },
+      {
         "name": "traffic_vhost",
         "label": "Traffic vhost",
         "type": "query",
@@ -6750,11 +8206,11 @@
         },
         "query": {
           "qryType": 1,
-          "query": "rust_proxy_traffic_requests_total",
+          "query": "rust_proxy_traffic_requests_total{job=~\"$job\",instance=~\"$instance\"}",
           "label": "vhost",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
-        "definition": "label_values(rust_proxy_traffic_requests_total, vhost)",
+        "definition": "label_values(rust_proxy_traffic_requests_total{job=~\"$job\",instance=~\"$instance\"}, vhost)",
         "current": {
           "selected": false,
           "text": "All",
@@ -6780,11 +8236,11 @@
         },
         "query": {
           "qryType": 1,
-          "query": "rust_proxy_docker_agent_enabled",
+          "query": "rust_proxy_docker_agent_enabled{job=~\"$job\",instance=~\"$instance\"}",
           "label": "agent",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
-        "definition": "label_values(rust_proxy_docker_agent_enabled, agent)",
+        "definition": "label_values(rust_proxy_docker_agent_enabled{job=~\"$job\",instance=~\"$instance\"}, agent)",
         "current": {
           "selected": false,
           "text": "All",
@@ -6810,11 +8266,11 @@
         },
         "query": {
           "qryType": 1,
-          "query": "rust_proxy_docker_vhost_enabled{agent=~\"$docker_agent\"}",
+          "query": "rust_proxy_docker_vhost_enabled{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"}",
           "label": "service",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
-        "definition": "label_values(rust_proxy_docker_vhost_enabled{agent=~\"$docker_agent\"}, service)",
+        "definition": "label_values(rust_proxy_docker_vhost_enabled{job=~\"$job\",instance=~\"$instance\",agent=~\"$docker_agent\"}, service)",
         "current": {
           "selected": false,
           "text": "All",
@@ -6840,11 +8296,11 @@
         },
         "query": {
           "qryType": 1,
-          "query": "rust_proxy_web_server_requests_total",
+          "query": "rust_proxy_web_server_requests_total{job=~\"$job\",instance=~\"$instance\"}",
           "label": "web_service",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
-        "definition": "label_values(rust_proxy_web_server_requests_total, web_service)",
+        "definition": "label_values(rust_proxy_web_server_requests_total{job=~\"$job\",instance=~\"$instance\"}, web_service)",
         "current": {
           "selected": false,
           "text": "All",
@@ -6870,7 +8326,7 @@
   "timezone": "browser",
   "title": "RustProxy 0.34.15 - Operations",
   "uid": "rustproxy-0170",
-  "version": 7,
+  "version": 8,
   "weekStart": "",
-  "description": "RustProxy 0.34.15 Prometheus operations dashboard: traffic and errors, vhosts and backends, Docker discovery, cache capacity and pressure, process and system diagnostics, HTTP/2, HTTP/3, TLS, WebSockets, Layer-4 streams, log sinks, Web Server and PHP-FPM. Some metrics are optional depending on exporter collector settings and enabled services."
+  "description": "RustProxy 0.34.15 Prometheus operations dashboard: traffic and errors, vhosts and backends, Docker discovery, cache capacity and pressure, process and system diagnostics, HTTP/2, HTTP/3, TLS, WebSockets, Layer-4 streams, log sinks, Web Server and PHP-FPM. Some metrics are optional depending on exporter collector settings and enabled services. Supports several RustProxy servers (Job / RustProxy server variables) and Docker/Podman host diagnostics and alerts."
 }

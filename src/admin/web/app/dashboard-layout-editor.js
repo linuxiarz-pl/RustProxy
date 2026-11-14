@@ -34,7 +34,7 @@ window.rustProxyDashboardLayout = (() => {
     }
     function label(id) {
         const widget = ADMIN_DASHBOARD_BY_ID.get(id);
-        return widget ? t(widget.label_key) : id;
+        return widget ? `${t(widget.label_key)}${widget.instance > 1 ? ` #${widget.instance}` : ""}` : id;
     }
     function visibleIds() {
         return dashboardVisualOrder(draft.order, draft.sizes)
@@ -196,7 +196,9 @@ window.rustProxyDashboardLayout = (() => {
             add.type = "button";
             add.setAttribute("aria-label", `${t("overviewLayoutEditorShow")}: ${label(id)}`);
             add.addEventListener("click", () => { draft.hidden.delete(id); render(); });
-            item.append(name, dashboardWidgetTypeBadge(id), add);
+            item.append(name, dashboardWidgetTypeBadge(id));
+            const scope = window.rustProxyDockerDashboard?.scopeControl?.(id); if (scope) item.append(scope);
+            item.append(add);
             return item;
         });
         hiddenRoot.replaceChildren(...(hiddenItems.length || query ? hiddenItems : [el("p", t("overviewLayoutEditorHiddenEmpty"), "fine")]));

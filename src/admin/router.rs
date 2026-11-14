@@ -73,6 +73,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/app/dashboard-presets.js"),
             include_str!("web/app/dashboard-inline-layout.js"),
             include_str!("web/app/stream-dashboard.js"),
+            include_str!("web/app/docker-dashboard.js"),
             include_str!("web/app/backend-dashboard.js"),
             include_str!("web/app/overview-extra-metrics.js"),
             include_str!("web/app/overview-wide-metrics.js"),
@@ -174,6 +175,8 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/api/backends", get(backend_status))
         .route("/api/docker", get(docker_status))
         .route("/api/docker/refresh", post(docker_refresh))
+        .route("/api/docker/test", post(docker_test))
+        .route("/api/docker/enroll", post(docker_enroll))
         .route("/api/certificates", get(certificate_inventory))
         .route(
             "/api/certificates/inspect",

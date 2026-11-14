@@ -188,6 +188,8 @@ struct AdminPreferences {
     stream_list_sort: String,
     #[serde(default)]
     stream_list_descending: bool,
+    #[serde(default)]
+    docker_widget_agents: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for AdminPreferences {
@@ -233,6 +235,7 @@ impl Default for AdminPreferences {
             notfound_list_descending: false,
             stream_list_sort: default_stream_list_sort(),
             stream_list_descending: false,
+            docker_widget_agents: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -414,6 +417,21 @@ fn validate_admin_preferences(preferences: &AdminPreferences) -> Result<(), ApiE
         return Err(ApiError(
             StatusCode::UNPROCESSABLE_ENTITY,
             "invalid dashboard card width preference".into(),
+        ));
+    }
+    if preferences.docker_widget_agents.len() > DASHBOARD_WIDGETS.len()
+        || preferences
+            .docker_widget_agents
+            .iter()
+            .any(|(widget, agent)| {
+                !widget.starts_with("docker_")
+                    || !DASHBOARD_WIDGETS.iter().any(|entry| entry.id == *widget)
+                    || !crate::config::valid_id(agent)
+            })
+    {
+        return Err(ApiError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid Docker dashboard card agent preference".into(),
         ));
     }
     if !valid_dashboard_heights(&preferences.dashboard_widget_heights) {

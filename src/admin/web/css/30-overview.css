@@ -2755,6 +2755,7 @@ html[data-table-density=normal] .bo-table td { padding-top: 10px; padding-bottom
 html[data-table-density=ultra] .bo-table th { padding: 4px 8px; }
 html[data-table-density=ultra] .bo-table td { padding-left: 8px; padding-right: 8px; }
 html[data-table-density=ultra] .bo-sub { display: none; }
+html[data-table-density=ultra] .bo-identity[data-backend-name] .bo-name { cursor: help; text-decoration: underline dotted color-mix(in srgb, var(--muted) 70%, transparent); text-underline-offset: 3px; }
 html[data-table-density=ultra] .bo-spark { height: 14px; }
 html[data-table-density=ultra] .bo-spark-latency { width: 80px; }
 html[data-table-density=ultra] .bo-spark-traffic { width: 64px; }
@@ -2880,3 +2881,24 @@ html[data-table-density=ultra] .bo-ring { width: 14px; height: 14px; }
 html[data-table-density=ultra] .bo-stack { margin-top: 2px; }
 html[data-table-density=compact] .bo-ring { width: 18px; height: 18px; }
 html[data-table-density=compact] .bo-stack { margin-top: 3px; }
+
+.docker-load-list { display: grid; gap: 4px; margin: 6px 0 4px; min-width: 0; }
+.docker-load-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, minmax(34px, 1fr)) auto; align-items: center; gap: 8px; min-width: 0; font-size: 11px; }
+.docker-load-name { overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.docker-load-bar { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px; min-width: 0; }
+.docker-load-bar>small { color: var(--muted); font: 9px var(--mono); }
+.docker-load-bar>i { display: block; height: 5px; overflow: hidden; border-radius: 3px; background: var(--line); }
+.docker-load-bar>i>b { display: block; height: 100%; border-radius: inherit; background: var(--green); }
+.docker-load-bar>i.is-warn>b { background: var(--accent); }
+.docker-load-bar>i.is-high>b { background: var(--red); }
+.docker-load-value { color: var(--muted); font: 10px var(--mono); text-align: right; }
+.docker-load-offline { grid-column: 2 / -1; color: var(--muted); font-size: 10px; }
+html[data-dashboard-density=ultra] #panel-overview .docker-load-list { gap: 2px; margin: 3px 0 2px; }
+#panel-overview [data-dashboard-widget^="docker_"] strong { white-space: nowrap; }
+.docker-load-stat .docker-load-list { grid-column: 1 / -1; width: 100%; }
+#panel-overview .stat>.docker-widget-scope { display: block; width: auto; max-width: 100%; min-height: 0; height: 20px; margin: 3px 0 0; padding: 0 4px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 10px; line-height: 18px; }
+#panel-overview .stats-grid>.stat.stat-chart[data-dashboard-widget^="docker_"]:has(>.docker-widget-scope) { grid-template-rows: auto auto auto 1fr !important; }
+#panel-overview .stats-grid>.stat[data-dashboard-widget^="docker_"]>.docker-widget-scope { grid-column: 1 / -1 !important; grid-row: 2 !important; justify-self: start; }
+#panel-overview .stats-grid>.stat.stat-chart[data-dashboard-widget^="docker_"]:has(>.docker-widget-scope)>:is(strong, small) { grid-row: 3 !important; }
+#panel-overview .stats-grid>.stat.stat-chart[data-dashboard-widget^="docker_"]:has(>.docker-widget-scope)>:is(svg:not(.ui-icon), .rp-chart-axis-host) { grid-row: 4 !important; }
+#panel-overview [data-dashboard-widget^="docker_"]>span[data-instance]::after { content: " #" attr(data-instance); color: var(--muted); font-weight: 400; }

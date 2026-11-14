@@ -35,9 +35,9 @@ pub fn compile_with_active(
         .map(|certificate| certificate.id.as_str())
         .collect();
     for agent in &config.docker_agents.agents {
-        if let Some(id) = agent.certificate_id.as_deref() {
+        for id in agent.certificate_list() {
             ensure!(
-                certificate_ids.contains(id),
+                certificate_ids.contains(id.as_str()),
                 "Docker agent {} references unknown certificate id {}",
                 agent.id,
                 id
