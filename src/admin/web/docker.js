@@ -405,7 +405,7 @@
           data.token = reply.token;
         }
         if (!name.value.trim() && data.name) { name.value = data.name; fire(name); }
-        endpoint.value = data.endpoint; token.value = data.token; fingerprint.value = data.fingerprint; [endpoint, token, fingerprint].forEach(fire);
+        endpoint.value = data.endpoint; token.value = data.token; fingerprint.value = data.fingerprint;[endpoint, token, fingerprint].forEach(fire);
         provisionInput.value = ""; provisionStatus.textContent = t("dockerProvisionApplied").replace("{endpoint}", data.endpoint); provisionStatus.classList.remove("is-error");
         updateSecurityBadge(row); setSettingsDirty("docker-agents-form");
       } catch (error) { provisionStatus.textContent = error.message; provisionStatus.classList.add("is-error"); }
@@ -683,9 +683,10 @@
     const ttl = input(assignment?.cache_default_ttl_seconds ?? "", "number", "docker-cache-ttl"); ttl.min = 0; ttl.max = 31536000; ttl.placeholder = String(envelope?.config?.cache?.default_ttl_seconds ?? "");
     grid.append(labeled("dockerCacheTtl", ttl, t("dockerCacheTtlHelp")));
     const vhostId = poolRoutes.find(item => item.agent_id === agent.id && item.service_key === key)?.pool_id || "";
-    const rules = window.rustProxyCacheRules?.create?.({ scope: "vhost", vhostId, rules: assignment?.cache_rules || [], ignoreGlobal: assignment?.cache_ignore_global_rules === true, ignoreId: "" });
+    const rules = window.rustProxyCacheRules?.create?.({ scope: "vhost", vhostId, rules: assignment?.cache_rules || [], ignoreGlobal: assignment?.cache_ignore_global_rules === true, ignoreId: "", autoLoadHits: false });
     if (rules?.node) { rules.node.classList.add("docker-cache-rules"); details._rules = rules; }
     details.append(grid); if (rules?.node) details.append(rules.node);
+    details.addEventListener("toggle", () => { if (details.open && !details.hidden) void rules?.refreshHits?.(); });
     const sync = () => { details.hidden = !enabled.checked; }; enabled.addEventListener("change", sync); sync();
     return details;
   }
