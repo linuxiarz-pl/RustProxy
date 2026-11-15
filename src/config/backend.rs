@@ -5,6 +5,17 @@ pub(crate) fn compile_backend_with_timeout(
     keepalive: &crate::balance::Keepalive,
     connect_timeout: std::time::Duration,
 ) -> Result<CompiledBackend> {
+    compile_backend_reusing(backend, policy, bindings, keepalive, connect_timeout, None)
+}
+
+pub(crate) fn compile_backend_reusing(
+    backend: &Backend,
+    policy: &ValidationPolicy,
+    bindings: &[SocketAddr],
+    keepalive: &crate::balance::Keepalive,
+    connect_timeout: std::time::Duration,
+    reuse: Option<&CompiledBackend>,
+) -> Result<CompiledBackend> {
     ensure!(valid_id(&backend.id), "invalid backend id");
     ensure!(backend.url.len() <= 512, "backend URL too long");
     let url = Url::parse(&backend.url).context("invalid backend URL")?;
@@ -70,23 +81,32 @@ pub(crate) fn compile_backend_with_timeout(
         .as_deref()
         .map(|name| format!("{name}:{port}"))
         .unwrap_or_else(|| authority.clone());
-    let client = crate::upstream::client_with_timeout(
-        backend,
-        address_policy.clone(),
-        false,
-        keepalive,
-        connect_timeout,
-    )?;
+    let build_client = |previous: Option<&crate::upstream::ProxyClient>, websocket: bool| {
+        let reusable = previous.filter(|client| {
+            client.built_with(
+                backend,
+                &address_policy,
+                websocket,
+                keepalive,
+                connect_timeout,
+            )
+        });
+        match reusable {
+            Some(client) => Ok(client.clone()),
+            None => crate::upstream::client_with_timeout(
+                backend,
+                address_policy.clone(),
+                websocket,
+                keepalive,
+                connect_timeout,
+            ),
+        }
+    };
+    let client = build_client(reuse.map(|item| &item.client), false)?;
     let websocket_client = if backend.protocol == UpstreamProtocol::Http1 {
         client.clone()
     } else {
-        crate::upstream::client_with_timeout(
-            backend,
-            address_policy.clone(),
-            true,
-            keepalive,
-            connect_timeout,
-        )?
+        build_client(reuse.map(|item| &item.websocket_client), true)?
     };
     let request_origin = format!("{}://{request_authority}", url.scheme());
     let request_origin_uri: http::Uri = request_origin.parse()?;

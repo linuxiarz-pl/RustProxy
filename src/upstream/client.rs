@@ -93,6 +93,22 @@ impl std::fmt::Debug for ProxyClient {
 }
 
 impl ProxyClient {
+    pub fn built_with(
+        &self,
+        backend: &Backend,
+        policy: &AddressPolicy,
+        websocket: bool,
+        keepalive: &crate::balance::Keepalive,
+        timeout: Duration,
+    ) -> bool {
+        let factory = &self.inner.factory;
+        factory.websocket == websocket
+            && factory.timeout == timeout
+            && factory.backend == *backend
+            && factory.policy == *policy
+            && factory.keepalive == *keepalive
+    }
+
     fn new(current: RawProxyClient, factory: ClientFactory) -> Self {
         Self {
             inner: Arc::new(RotatingClient {

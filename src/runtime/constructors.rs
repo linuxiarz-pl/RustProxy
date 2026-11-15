@@ -196,6 +196,7 @@ impl App {
             body_idle_timeout,
             config_file: Mutex::new(None),
             update_lock: Mutex::new(()),
+            docker_applied: std::sync::Mutex::new(None),
             update_slots: Arc::new(Semaphore::new(8)),
         });
         let weak = Arc::downgrade(&app);

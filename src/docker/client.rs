@@ -164,30 +164,38 @@ impl Manager {
         *active = current;
     }
 
-    pub async fn refresh(&self, settings: &Settings, force: bool) -> (Vec<Observation>, bool) {
+    pub async fn refresh(
+        &self,
+        settings: &Settings,
+        force: bool,
+    ) -> (Arc<BTreeMap<String, Observation>>, bool) {
         let now = now_ms();
-        let snapshot = self.observations.read().await.clone();
-        let due: Vec<_> = settings
-            .agents
-            .iter()
-            .filter(|agent| agent.enabled)
-            .filter(|agent| {
-                force
-                    || snapshot.get(&agent.id).is_none_or(|observation| {
-                        now.saturating_sub(observation.checked_at_unix_ms)
-                            >= agent.poll_interval_seconds.saturating_mul(1000)
+        let due: Vec<_> = {
+            let snapshot = self.observations.read().await;
+            settings
+                .agents
+                .iter()
+                .filter(|agent| agent.enabled)
+                .filter_map(|agent| {
+                    let previous = snapshot.get(&agent.id);
+                    let due = force
+                        || previous.is_none_or(|observation| {
+                            now.saturating_sub(observation.checked_at_unix_ms)
+                                >= agent.poll_interval_seconds.saturating_mul(1000)
+                        });
+                    due.then(|| {
+                        (
+                            agent.clone(),
+                            previous.and_then(|observation| observation.inventory.clone()),
+                            previous.and_then(|observation| observation.last_ok_unix_ms),
+                        )
                     })
-            })
-            .cloned()
-            .collect();
-        let futures = due.into_iter().map(|agent| {
-            let previous_inventory = snapshot
-                .get(&agent.id)
-                .and_then(|observation| observation.inventory.clone());
-            let previous_ok = snapshot
-                .get(&agent.id)
-                .and_then(|observation| observation.last_ok_unix_ms);
-            async move {
+                })
+                .collect()
+        };
+        let futures = due
+            .into_iter()
+            .map(|(agent, previous_inventory, previous_ok)| async move {
                 let checked_at_unix_ms = now_ms();
                 match fetch(&agent).await {
                     Ok(inventory) => Observation {
@@ -207,8 +215,7 @@ impl Manager {
                         inventory: previous_inventory,
                     },
                 }
-            }
-        });
+            });
         let refreshed = join_all(futures).await;
         let enabled: HashSet<_> = settings
             .agents
@@ -224,10 +231,12 @@ impl Manager {
             state.insert(observation.agent_id.clone(), observation);
             changed = true;
         }
-        if changed {
-            self.latest.store(Arc::new(state.clone()));
+        if !changed {
+            return (self.latest.load_full(), false);
         }
-        (state.values().cloned().collect(), changed)
+        let latest = Arc::new(state.clone());
+        self.latest.store(latest.clone());
+        (latest, true)
     }
 }
 

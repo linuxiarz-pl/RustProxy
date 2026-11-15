@@ -647,12 +647,13 @@ pub async fn poll_loop(
             break;
         };
         let settings = app.config.load().envelope.config.docker_agents.clone();
-        let had_observations = !app.docker.view().await.is_empty();
+        let had_observations = !app.docker.latest().is_empty();
         if !settings.agents.is_empty() || had_observations {
             let (_, changed) = app.docker.refresh(&settings, false).await;
-            let config = app.config.load().envelope.config.clone();
+            let snapshot = app.config.load_full();
             app.docker
-                .track_alerts(&alerts(&config, &app.docker.latest()));
+                .track_alerts(&alerts(&snapshot.envelope.config, &app.docker.latest()));
+            drop(snapshot);
             if changed {
                 if let Err(error) = app.reconcile_docker().await {
                     tracing::warn!(error = ?error, "Docker discovery reconcile failed");

@@ -121,8 +121,9 @@ impl App {
             .map_err(|error| ApiError(StatusCode::UNPROCESSABLE_ENTITY, format!("{error:#}")))?;
         crate::tls::validate_certificate_removals(&previous_config, &desired_config)
             .map_err(|error| ApiError(StatusCode::UNPROCESSABLE_ENTITY, format!("{error:#}")))?;
-        let (prepared, invalidation, slot) = tokio::task::spawn_blocking(move || {
+        let ((prepared, digest), invalidation, slot) = tokio::task::spawn_blocking(move || {
             let effective = crate::docker::effective_config(desired_config, &observed)?;
+            let digest = effective_digest(&effective, policy.cert_dir.as_deref());
             let mut prepared = config::compile_with_active(
                 effective,
                 revision,
@@ -137,7 +138,7 @@ impl App {
                 .vhosts
                 .truncate(desired_vhost_count);
             let invalidation = cache_invalidation(&previous_config, &prepared.envelope.config);
-            Ok::<_, anyhow::Error>((prepared, invalidation, slot))
+            Ok::<_, anyhow::Error>(((prepared, digest), invalidation, slot))
         })
         .await
         .map_err(|_| {
@@ -263,7 +264,7 @@ impl App {
             this.rate_limiter.reset();
             this.logs.configure(envelope.config.logging.clone());
             crate::logging::configure_error_log(envelope.config.error_log.clone());
-            this.config.store(Arc::new(prepared));
+            this.store_snapshot(prepared, digest);
             crate::acl::dynamic::config_changed();
             tracing::info!(revision, "configuration applied");
             Ok(envelope)

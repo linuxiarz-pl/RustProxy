@@ -45,6 +45,7 @@ impl App {
         let revision = previous.envelope.revision;
         let prepared = tokio::task::spawn_blocking(move || {
             let effective = crate::docker::effective_config(desired, &observed)?;
+            let digest = effective_digest(&effective, policy.cert_dir.as_deref());
             let mut prepared = config::compile_with_active(
                 effective,
                 revision,
@@ -58,7 +59,7 @@ impl App {
                 .config
                 .vhosts
                 .truncate(desired_vhost_count);
-            Ok::<_, anyhow::Error>(prepared)
+            Ok::<_, anyhow::Error>((prepared, digest))
         })
         .await
         .map_err(|_| {
@@ -68,7 +69,8 @@ impl App {
             )
         })?
         .map_err(|error| ApiError(StatusCode::UNPROCESSABLE_ENTITY, format!("{error:#}")))?;
-        self.config.store(Arc::new(prepared));
+        let (prepared, digest) = prepared;
+        self.store_snapshot(prepared, digest);
         crate::acl::dynamic::config_changed();
         if let Some(certificate_id) = certificate_id {
             tracing::info!(

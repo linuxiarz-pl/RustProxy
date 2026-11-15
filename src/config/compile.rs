@@ -353,7 +353,7 @@ pub fn compile_with_active(
         &web_services,
         previous,
         &effective_tls,
-        &tls,
+        (&tls, &tls_http1),
     )?;
     let quic_tls = tls
         .as_ref()

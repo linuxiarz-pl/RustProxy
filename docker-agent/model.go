@@ -1,6 +1,6 @@
 package main
 
-var version = "0.37.2" // overridden by the package builder using -ldflags -X main.version
+var version = "0.37.3" // overridden by the package builder using -ldflags -X main.version
 
 type config struct {
 	Listen            string

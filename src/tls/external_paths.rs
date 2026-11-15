@@ -156,3 +156,47 @@ fn read_pem_with_policy(
     );
     Ok(data)
 }
+
+pub fn certificate_file_stamps(settings: &Settings, directory: Option<&Path>) -> Vec<[i64; 4]> {
+    let Some(directory) = directory else {
+        return Vec::new();
+    };
+    settings
+        .certificates
+        .iter()
+        .flat_map(|item| [item.cert_file.as_str(), item.key_file.as_str()])
+        .map(|value| {
+            configured_certificate_path(directory, value)
+                .ok()
+                .and_then(|path| fs::metadata(path).ok())
+                .map(|meta| file_stamp(&meta))
+                .unwrap_or([-1; 4])
+        })
+        .collect()
+}
+
+#[cfg(unix)]
+fn file_stamp(meta: &fs::Metadata) -> [i64; 4] {
+    use std::os::unix::fs::MetadataExt;
+    [
+        meta.mtime(),
+        meta.mtime_nsec(),
+        meta.size() as i64,
+        meta.ino() as i64,
+    ]
+}
+
+#[cfg(not(unix))]
+fn file_stamp(meta: &fs::Metadata) -> [i64; 4] {
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .unwrap_or_default();
+    [
+        modified.as_secs() as i64,
+        modified.subsec_nanos() as i64,
+        meta.len() as i64,
+        0,
+    ]
+}

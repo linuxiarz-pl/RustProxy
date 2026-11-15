@@ -396,10 +396,10 @@ pub fn compile(settings: &Settings, directory: Option<&Path>) -> Result<Option<A
                 tracing::warn!(certificate = %cert.id, hostname = %host,
                     "Explicitly serving a TLS certificate without hostname verification; clients may reject it");
             }
-            names.insert(host, Arc::new(key.clone()));
+            names.insert(host, shared.clone());
         }
         if settings.default_certificate.as_deref() == Some(cert.id.as_str()) {
-            default = Some(Arc::new(key));
+            default = Some(shared.clone());
         }
     }
     if settings.default_certificate.is_some() {
