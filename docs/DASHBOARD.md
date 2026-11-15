@@ -46,6 +46,34 @@ After **Unlock layout**, every block shows a compact toolbar: the **⠿** handle
 
 **Dashboard Presets** supports up to **16 named layouts per administrator**. Save, load, rename, overwrite and delete presets; a factory layout can be restored. Presets preserve the dashboard arrangement, not the live traffic values. Interface theme, scale and other display settings are also account-scoped and do not alter proxy routing or rewrite shared configuration.
 
+### Built-in presets
+
+**Dashboard presets** also offers twelve ready-made layouts (since 0.38.1). They are part of the application, cannot be changed or deleted and do not count towards the 16 saved presets. Loading one shows only its cards in a fixed order and width, hides all other cards, switches back to automatic arrangement and sets the card density and the history length. To keep your adjustments, load a preset, change it, then save it under your own name.
+
+Laid out for a Full HD screen (1920×1080, 12-column grid, every row filled):
+
+| Preset | Cards | History |
+|---|---|---|
+| Operations (NOC) | requests, active exchanges, bandwidth, errors, process memory, latency; traffic and connection charts; backend health, errors, probe RTT, unhealthy history; backend table | 5 min |
+| Traffic and protocols | requests, requests/s, bandwidth, protocol mix, HTTP/2 and HTTP/3 share; protocol rates and traffic chart; HTTP/2, HTTP/3, TLS, WebSocket; connections | 5 min |
+| Cache and compression | cache, outcomes, hit and miss rate, HOT memory, COLD storage; cache activity and diagnostics; compression and transformations; COLD queue, bandwidth, latency | 5 min |
+| Backends and load balancing | health, healthy backends, capacity, queue, retries, rotations; requests, latency, errors, traffic, 5xx, timeouts; availability and latency charts; backend table | 5 min |
+| Resources and process | process CPU, RSS, file descriptors, connections, memory, exchanges; CPU and memory charts; system load and memory breakdown; process and network diagnostics | 10 min |
+| Errors and security | errors, error rate and share, rejected requests, TLS errors, certificate expiry; backend 5xx, errors, timeouts; traffic and latency charts | 5 min |
+| Docker | agents, applications, host load, containers; Docker requests and host network; requests, errors, backend health, latency; backend table | 5 min |
+| Web Server and PHP | status, kind, capacity, methods, error rate, PHP requests; requests, latency, traffic, failures, top services, status trend | 5 min |
+| TCP/UDP streams | stream overview, sessions, stream backend health, stream traffic; active exchanges, bandwidth; connection charts | 5 min |
+| Wall display | four large counters, a full-width traffic chart, backend health, latency, cache hit rate; normal density for reading from a distance | 10 min |
+
+For phones (on screens up to about 700 px the small counters sit two per row and charts and tables take the full width):
+
+| Preset | Cards | History |
+|---|---|---|
+| Phone: status | requests, errors, active exchanges, bandwidth, latency, cache hit rate; backend health; traffic chart | 1 min |
+| Phone: on call | errors, request error rate, unhealthy backends, certificate expiry; backend errors; compact backend list | 1 min |
+
+A preset only shows cards that have data on this installation; for example the Docker and Web Server presets stay mostly empty without Docker agents or Web services.
+
 ### SVG interface icons
 
 Under **Settings → Appearance → Interface**, enable **Show SVG interface icons** to add semantic line icons to the main navigation, action buttons, tabs and dialogs. The preference is stored per administrator as `interface_icons: true|false` in `/api/preferences` and is **off by default** for both new and upgraded accounts.

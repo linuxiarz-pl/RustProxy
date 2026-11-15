@@ -189,6 +189,19 @@ mod varnish_compatible_tests {
             ),
             RequestPolicy::Bypass("path_excluded")
         );
+        settings.bypass_prefixes = vec!["/api/".into()];
+        for path in ["/api/", "/api/health"] {
+            assert_eq!(
+                request_policy(&Method::GET, &HeaderMap::new(), true, path, false, &settings),
+                RequestPolicy::Bypass("path_excluded"),
+                "{path}"
+            );
+        }
+        assert_ne!(
+            request_policy(&Method::GET, &HeaderMap::new(), true, "/apix", false, &settings),
+            RequestPolicy::Bypass("path_excluded")
+        );
+        settings.bypass_prefixes = vec!["/private".into()];
         assert_eq!(
             request_policy(
                 &Method::POST,

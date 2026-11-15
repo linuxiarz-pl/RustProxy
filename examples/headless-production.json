@@ -53,8 +53,8 @@
     "max_ttl_seconds": 86400,
     "varnish_grace_seconds": 60,
     "bypass_prefixes": [
-      "/api/",
-      "/admin/",
+      "/api",
+      "/admin",
       "/login"
     ],
     "static_ignore_cookies": true,

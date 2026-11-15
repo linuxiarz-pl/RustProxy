@@ -24,6 +24,26 @@ mod cache_rules_tests {
     }
 
     #[test]
+    fn extension_values_with_a_leading_dot_or_capitals_match() {
+        let global = vec![rule(
+            serde_json::json!({"id": "assets", "conditions": [{"field": "extension", "operator": "equals", "values": [".CSS", " .js"]}], "actions": [{"type": "pass"}]}),
+        )];
+        validate_rules(&global, true).unwrap();
+        let rules = CompiledRules::compile("shop", &[], &global, false).unwrap();
+        for path in ["/app.css", "/theme/app.CSS", "/bundle.js"] {
+            assert_eq!(
+                rules.evaluate_request(&request(path, None, &[]), false).pass.as_deref(),
+                Some("assets"),
+                "{path}"
+            );
+        }
+        assert!(rules
+            .evaluate_request(&request("/app.json", None, &[]), false)
+            .pass
+            .is_none());
+    }
+
+    #[test]
     fn request_rules_pass_strip_cookies_query_and_hash() {
         let global = vec![
             rule(

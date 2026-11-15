@@ -2386,6 +2386,38 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   background: var(--panel);
 }
 
+.overview-presets-builtin {
+  display: grid;
+  gap: 8px;
+}
+
+.overview-presets-builtin h3,
+.overview-presets-own-title,
+.overview-presets-builtin-group h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.overview-presets-builtin-group {
+  display: grid;
+  gap: 6px;
+}
+
+.overview-presets-builtin-group h3 {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.overview-presets-builtin-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
 .overview-presets-row strong {
   font-size: 13px;
   overflow-wrap: anywhere;

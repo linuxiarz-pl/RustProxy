@@ -689,6 +689,10 @@ mod tests {
         assert!(prefix_matches("/api", "/api"));
         assert!(prefix_matches("/api", "/api/users"));
         assert!(!prefix_matches("/api", "/apix"));
+        assert!(prefix_matches("/api/", "/api/"));
+        assert!(prefix_matches("/api/", "/api/users"));
+        assert!(!prefix_matches("/api/", "/api"));
+        assert!(!prefix_matches("/api/", "/apix"));
         assert!(prefix_matches("/", "/anything"));
     }
     #[test]

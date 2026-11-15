@@ -1,6 +1,7 @@
 window.rustProxyDashboardLayout = (() => {
     const dialog = $("overview-presets-dialog");
     const list = $("overview-presets-list");
+    const builtinList = $("overview-presets-builtin");
     const input = $("overview-presets-name");
     const message = $("overview-presets-message");
     const save = $("overview-presets-save");
@@ -30,7 +31,7 @@ window.rustProxyDashboardLayout = (() => {
     }
     function lock(value) {
         busy = value;
-        for (const control of [save, factory, close, input, ...list.querySelectorAll("button")])
+        for (const control of [save, factory, close, input, ...list.querySelectorAll("button"), ...(builtinList?.querySelectorAll("button") || [])])
             if (control) control.disabled = value;
     }
     async function run(fn) {
@@ -58,7 +59,49 @@ window.rustProxyDashboardLayout = (() => {
         button.addEventListener("click", () => void run(fn));
         return button;
     }
+    function builtinLayout(preset) {
+        const visible = preset.widgets.map(([id]) => id).filter(id => ADMIN_DASHBOARD_BY_ID.has(id));
+        const sizes = {};
+        for (const [id, span] of preset.widgets) if (ADMIN_DASHBOARD_BY_ID.has(id)) sizes[id] = span;
+        return {
+            dashboard_widgets: normalizeDashboardWidgets(visible),
+            dashboard_hidden_widgets: ADMIN_DASHBOARD_WIDGETS.filter(id => !visible.includes(id)),
+            dashboard_widget_sizes: sizes,
+            dashboard_widget_heights: null,
+            dashboard_widget_positions: null,
+            dashboard_auto_fit: true,
+            dashboard_density: preset.dashboard_density,
+            overview_samples: preset.overview_samples,
+        };
+    }
+    function renderBuiltin() {
+        if (!builtinList) return;
+        const groups = [["desktop", "dashboardBuiltinDesktop"], ["mobile", "dashboardBuiltinMobile"]].map(([form, key]) => {
+            const items = ADMIN_DASHBOARD_BUILTIN_PRESETS.filter(preset => preset.form === form);
+            if (!items.length) return null;
+            const group = el("div", undefined, "overview-presets-builtin-group");
+            group.append(el("h3", t(key)));
+            for (const preset of items) {
+                const row = el("div", undefined, "overview-presets-row overview-presets-builtin-row");
+                row.setAttribute("role", "listitem");
+                row.dataset.builtinPreset = preset.id;
+                const text = el("div", undefined, "overview-presets-builtin-text");
+                text.append(el("strong", t(preset.name_key)), el("span", t(preset.description_key), "fine"));
+                const actions = el("div", undefined, "overview-presets-actions");
+                actions.append(entryButton("dashboardPresetsLoad", "primary", async () => {
+                    await apply(builtinLayout(preset));
+                    dialog.close();
+                    toast(translateName("dashboardBuiltinLoaded", t(preset.name_key)));
+                }, t(preset.name_key)));
+                row.append(text, actions);
+                group.append(row);
+            }
+            return group;
+        }).filter(Boolean);
+        builtinList.replaceChildren(...groups);
+    }
     function render() {
+        renderBuiltin();
         const elements = presets.map(preset => {
             const row = el("div", undefined, "overview-presets-row");
             row.setAttribute("role", "listitem");
@@ -100,6 +143,8 @@ window.rustProxyDashboardLayout = (() => {
             dashboard_widget_sizes: layout.dashboard_widget_sizes === null ? null : { ...layout.dashboard_widget_sizes },
             dashboard_widget_heights: normalizeDashboardWidgetHeights(layout.dashboard_widget_heights),
             dashboard_density: layout.dashboard_density,
+            ...("dashboard_widget_positions" in layout ? { dashboard_widget_positions: layout.dashboard_widget_positions } : {}),
+            ...("dashboard_auto_fit" in layout ? { dashboard_auto_fit: layout.dashboard_auto_fit } : {}),
         });
         window.rustProxyOverviewSamples.setLimit(layout.overview_samples, true);
     }

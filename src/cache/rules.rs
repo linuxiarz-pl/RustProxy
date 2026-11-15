@@ -416,10 +416,15 @@ fn compile_condition(condition: &RuleCondition, stage: RuleStage) -> Result<Comp
         .values
         .iter()
         .map(|value| {
+            let value = if condition.field == ConditionField::Extension {
+                value.trim().trim_start_matches('.')
+            } else {
+                value.as_str()
+            };
             if fold {
                 value.to_ascii_lowercase()
             } else {
-                value.clone()
+                value.to_owned()
             }
         })
         .collect();

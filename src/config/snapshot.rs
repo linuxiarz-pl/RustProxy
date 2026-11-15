@@ -401,7 +401,7 @@ pub fn prefix_matches(prefix: &str, path: &str) -> bool {
         || path == prefix
         || path
             .strip_prefix(prefix)
-            .is_some_and(|tail| tail.starts_with('/'))
+            .is_some_and(|tail| tail.starts_with('/') || prefix.ends_with('/'))
 }
 pub(crate) fn valid_id(id: &str) -> bool {
     !id.is_empty()

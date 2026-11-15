@@ -430,3 +430,66 @@ fn docker_widget_agents_accept_only_docker_cards_and_valid_ids() {
         .insert("docker_apps".into(), "bad id!".into());
     assert!(validate_admin_preferences(&prefs).is_err());
 }
+
+#[test]
+fn builtin_dashboard_presets_are_valid_layouts_with_translations() {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct BuiltinPreset {
+        id: String,
+        form: String,
+        name_key: String,
+        description_key: String,
+        dashboard_density: String,
+        overview_samples: u16,
+        widgets: Vec<(String, u8)>,
+    }
+    let presets: Vec<BuiltinPreset> =
+        serde_json::from_str(include_str!("web/dashboard-builtin-presets.json")).unwrap();
+    assert!(presets.len() >= 10);
+    assert!(presets.iter().any(|preset| preset.form == "mobile"));
+    let mut ids = std::collections::HashSet::new();
+    let languages: Vec<serde_json::Value> = [
+        include_str!("../../langs/en_US.json"),
+        include_str!("../../langs/pl_pl.json"),
+    ]
+    .into_iter()
+    .map(|pack| serde_json::from_str(pack).unwrap())
+    .collect();
+    for preset in &presets {
+        assert!(ids.insert(preset.id.as_str()), "{}", preset.id);
+        assert!(matches!(preset.form.as_str(), "desktop" | "mobile"));
+        for language in &languages {
+            for key in [&preset.name_key, &preset.description_key] {
+                assert!(
+                    language["translations"][key.as_str()].is_string(),
+                    "{} missing translation {key}",
+                    preset.id
+                );
+            }
+        }
+        let visible: Vec<String> = preset.widgets.iter().map(|(id, _)| id.clone()).collect();
+        let unique: std::collections::HashSet<&String> = visible.iter().collect();
+        assert_eq!(unique.len(), visible.len(), "{}", preset.id);
+        let hidden: Vec<String> = DASHBOARD_WIDGETS
+            .iter()
+            .map(|widget| widget.id.clone())
+            .filter(|id| !visible.contains(id))
+            .collect();
+        let mut order = visible.clone();
+        order.extend(hidden.iter().cloned());
+        let layout = DashboardPresetLayout {
+            dashboard_widgets: order,
+            dashboard_hidden_widgets: hidden,
+            dashboard_widget_sizes: Some(preset.widgets.iter().cloned().collect()),
+            dashboard_widget_heights: None,
+            dashboard_density: preset.dashboard_density.clone(),
+            overview_samples: preset.overview_samples,
+        };
+        assert!(
+            validate_dashboard_preset_layout(&layout).is_ok(),
+            "invalid built-in preset {}",
+            preset.id
+        );
+    }
+}
