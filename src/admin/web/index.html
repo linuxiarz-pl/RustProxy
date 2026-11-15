@@ -3008,6 +3008,9 @@
                                     <label class="check"><input id="cache-only-hits" type="checkbox" /><span
                                             data-i18n="cacheOnlyHits">Show RustProxy cache diagnostics only on HIT
                                             (retain origin headers)</span></label>
+                                    <label class="check"><input id="cache-detailed-status" type="checkbox" /><span
+                                            data-i18n="cacheDetailedStatus">X-Cache shows STALE and REVALIDATED
+                                            instead of HIT</span></label>
                                     <div class="cache-via-setting">
                                         <label class="check"><input id="cache-via-enabled" type="checkbox" /><span
                                                 data-i18n="cacheViaEnable">Add Via response header</span></label>
@@ -4394,6 +4397,8 @@
                         id="log-outcome">
                         <option data-i18n="allResults" value="all">All results</option>
                         <option value="HIT">HIT</option>
+                        <option value="STALE">STALE</option>
+                        <option value="REVALIDATED">REVALIDATED</option>
                         <option value="MISS">MISS</option>
                         <option value="BYPASS">BYPASS</option>
                         <option data-i18n="errors" value="errors">Errors</option>

@@ -95,7 +95,14 @@ impl DomainStats {
         for (label, counter) in self.reasons.load().iter() {
             reasons.insert((*label).to_owned(), load(counter));
         }
+        let sum = |labels: &[&str]| -> u64 {
+            labels.iter().filter_map(|label| reasons.get(*label)).sum()
+        };
+        let stale = sum(&STALE_REASONS);
+        let revalidated = sum(&REVALIDATED_REASONS);
         DomainCounters {
+            stale,
+            revalidated,
             hits: load(&self.hits),
             misses: load(&self.misses),
             bypasses: load(&self.bypasses),

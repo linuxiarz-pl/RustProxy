@@ -1,3 +1,21 @@
+pub const STALE_REASONS: [&str; 4] = [
+    "cache_stale_if_error",
+    "cache_stale_while_revalidate",
+    "cache_max_stale",
+    "cache_collapse_timeout_stale",
+];
+pub const REVALIDATED_REASONS: [&str; 2] = ["cache_revalidated", "cache_revalidated_uncached"];
+pub fn detailed_outcome(outcome: &'static str, reason: &str) -> &'static str {
+    if outcome != "HIT" {
+        outcome
+    } else if STALE_REASONS.contains(&reason) {
+        "STALE"
+    } else if REVALIDATED_REASONS.contains(&reason) {
+        "REVALIDATED"
+    } else {
+        "HIT"
+    }
+}
 impl Settings {
     pub fn validate(&self) -> Result<()> {
         validate_rules(&self.rules, true)?;
@@ -280,11 +298,15 @@ impl Settings {
             return;
         }
         if self.expose_status {
+            let shown = match reason {
+                Some(reason) if self.expose_detailed_status => detailed_outcome(outcome, reason),
+                _ => outcome,
+            };
             insert_cache_diagnostic(
                 headers,
                 "x-cache",
                 "x-upstream-cache",
-                HeaderValue::from_static(outcome),
+                HeaderValue::from_static(shown),
             );
             if let Some(reason) = reason {
                 insert_cache_diagnostic(
@@ -441,6 +463,7 @@ pub struct Overrides {
     pub expose_cache_status: Option<bool>,
     pub expose_resident_age: Option<bool>,
     pub expose_only_hits: Option<bool>,
+    pub expose_detailed_status: Option<bool>,
     pub unsafe_force: UnsafeForce,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<Rule>,
@@ -495,6 +518,9 @@ impl Overrides {
         }
         if let Some(value) = self.expose_only_hits {
             result.expose_only_hits = value;
+        }
+        if let Some(value) = self.expose_detailed_status {
+            result.expose_detailed_status = value;
         }
         result.validate()?;
         let compiled = CompiledRules::compile(
@@ -600,6 +626,8 @@ pub struct DomainCounters {
     pub bypasses: u64,
     pub stored: u64,
     pub saved_body_bytes: u64,
+    pub stale: u64,
+    pub revalidated: u64,
     pub reasons: BTreeMap<String, u64>,
 }
 #[derive(Debug, Clone, Copy, Default, Serialize, PartialEq, Eq)]

@@ -98,6 +98,7 @@ fn cache_revision(config: &config::Config) -> u64 {
     cache.expose_cache_status = false;
     cache.expose_resident_age = false;
     cache.expose_only_hits = false;
+    cache.expose_detailed_status = false;
     cache.via_header = None;
     let mut transform = config.transform.clone();
     transform.preset = None;
@@ -136,6 +137,8 @@ fn vhost_cache_revision(vhost: &crate::vhost::Vhost) -> u64 {
     view.www_redirect = false;
     view.www_redirect_target = None;
     view.timing_headers = false;
+    view.timing_header_names = Default::default();
+    view.timing_allow_origin.clear();
     view.backend_header = false;
     view.backend_timing_header = false;
     view.certificate_id = None;
@@ -155,6 +158,7 @@ fn vhost_cache_revision(vhost: &crate::vhost::Vhost) -> u64 {
     view.proxy_timeouts = Default::default();
     view.frontend.listener_ids.clear();
     view.cache.expose_only_hits = None;
+    view.cache.expose_detailed_status = None;
     view.load_balancing = Default::default();
     for member in &mut view.backends {
         member.weight = 1;

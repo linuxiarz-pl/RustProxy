@@ -206,6 +206,10 @@ impl Drop for Exchange {
         let request_bytes = self.request_bytes.load(Ordering::Relaxed);
         let response_bytes = self.response_bytes.load(Ordering::Relaxed);
         let duration_ms = duration.as_millis() as u64;
+        let cache_reason = *self
+            .cache_reason
+            .get_mut()
+            .unwrap_or_else(|e| e.into_inner());
         let cache = match self.cache_status.load(Ordering::Relaxed) {
             1 => "HIT",
             2 => "MISS",
@@ -251,10 +255,7 @@ impl Drop for Exchange {
             sni: None,
             authority: None,
             matched_by: None,
-            cache_reason: self
-                .cache_reason
-                .get_mut()
-                .unwrap_or_else(|e| e.into_inner()),
+            cache_reason,
             vhost: self.vhost.take(),
             route,
             cache_effective_enabled,
@@ -292,7 +293,7 @@ impl Drop for Exchange {
             country,
             status,
             duration_ms,
-            cache,
+            cache: crate::cache::detailed_outcome(cache, cache_reason),
             request_bytes,
             response_bytes,
             outcome,

@@ -27,7 +27,7 @@ async fn logs(
         || filter
             .cache
             .as_ref()
-            .is_some_and(|v| !matches!(v.as_str(), "HIT" | "MISS" | "BYPASS" | "-"))
+            .is_some_and(|v| !matches!(v.as_str(), "HIT" | "STALE" | "REVALIDATED" | "MISS" | "BYPASS" | "-"))
     {
         return Err(ApiError(
             StatusCode::BAD_REQUEST,

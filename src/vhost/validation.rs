@@ -251,6 +251,7 @@ impl Vhost {
         if let Some(server) = &self.server_header {
             server.validate()?;
         }
+        timing_allow_origin_value(&self.timing_allow_origin)?;
         self.basic_auth.compile()?;
         crate::auth_provider::Selection {
             choice: self.authentication,
@@ -510,4 +511,37 @@ pub fn listener_plan(config: &Config, policy: &ValidationPolicy) -> Result<Vec<L
     );
     result.sort_by_key(|l| (l.address, l.tls, l.http2, l.h2c));
     Ok(result)
+}
+
+pub fn timing_allow_origin_value(origins: &[String]) -> Result<Option<http::HeaderValue>> {
+    if origins.is_empty() {
+        return Ok(None);
+    }
+    ensure!(
+        origins.len() <= 16,
+        "Timing-Allow-Origin accepts at most 16 origins"
+    );
+    if origins.iter().any(|origin| origin == "*") {
+        ensure!(
+            origins.len() == 1,
+            "Timing-Allow-Origin \"*\" cannot be combined with other origins"
+        );
+        return Ok(Some(http::HeaderValue::from_static("*")));
+    }
+    for origin in origins {
+        let parsed = url::Url::parse(origin)
+            .with_context(|| format!("invalid Timing-Allow-Origin origin {origin:?}"))?;
+        ensure!(
+            matches!(parsed.scheme(), "http" | "https")
+                && parsed.host_str().is_some()
+                && parsed.username().is_empty()
+                && parsed.password().is_none()
+                && parsed.path() == "/"
+                && parsed.query().is_none()
+                && parsed.fragment().is_none()
+                && !origin.ends_with('/'),
+            "Timing-Allow-Origin {origin:?} must be an origin such as https://app.example.com"
+        );
+    }
+    Ok(Some(http::HeaderValue::from_str(&origins.join(", "))?))
 }

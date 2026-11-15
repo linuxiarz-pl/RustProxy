@@ -526,6 +526,11 @@ mod cache_fast_path_tests {
                 if parts.uri.path() == "/stale-no-validator" {
                     response.headers_mut().remove("etag");
                 }
+                if matches!(parts.uri.path(), "/server-timing" | "/stale-then-503") {
+                    response
+                        .headers_mut()
+                        .insert("server-timing", HeaderValue::from_static("app;dur=7"));
+                }
                 if parts.uri.path() == "/stale-then-503" && request_number > 1 {
                     *response.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
                     *response.body_mut() = Body::from("origin failed");
@@ -773,6 +778,125 @@ mod cache_fast_path_tests {
             Some("RustProxy; fwd=stale; fwd-status=503; detail=\"cache_stale_if_error\""),
         );
         assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
+        fixture.stop().await;
+    }
+
+    fn server_timing(headers: &HeaderMap) -> Vec<String> {
+        headers
+            .get_all("server-timing")
+            .iter()
+            .map(|value| value.to_str().unwrap().to_owned())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn server_timing_appends_to_origin_metrics_and_replaces_them_on_hits() {
+        let origin = origin().await;
+        let mut config = config_for(origin.addr, true);
+        config.vhosts[0].timing_headers = true;
+        let fixture = Fixture::new(config).await;
+        let miss = server_timing(&fixture.get("/server-timing", &[]).await.headers);
+        assert_eq!(miss.len(), 2, "{miss:?}");
+        assert_eq!(miss[0], "app;dur=7");
+        assert!(miss[1].starts_with("proxy;dur="), "{miss:?}");
+        assert!(miss[1].contains(", upstream;dur="), "{miss:?}");
+        assert!(miss[1].ends_with(", proxy-cache;desc=\"MISS\""), "{miss:?}");
+        let hit = server_timing(&fixture.get("/server-timing", &[]).await.headers);
+        assert_eq!(hit.len(), 1, "{hit:?}");
+        assert!(hit[0].starts_with("proxy;dur="), "{hit:?}");
+        assert!(!hit[0].contains("upstream;dur="), "{hit:?}");
+        assert!(hit[0].ends_with(", proxy-cache;desc=\"HIT\""), "{hit:?}");
+        fixture
+            .change(|config| {
+                config.vhosts[0].timing_header_names = crate::vhost::TimingHeaderNames::Cdn;
+                config.vhosts[0].timing_allow_origin = vec!["https://rum.example.com".into()];
+            })
+            .await;
+        let cdn = fixture.get("/server-timing", &[]).await.headers;
+        let cdn_timing = server_timing(&cdn);
+        assert!(cdn_timing[0].starts_with("edge;dur="), "{cdn_timing:?}");
+        assert!(cdn_timing[0].ends_with(", cdn-cache;desc=\"HIT\""), "{cdn_timing:?}");
+        assert_eq!(cdn["timing-allow-origin"], "https://rum.example.com");
+        fixture
+            .change(|config| {
+                config.vhosts[0].timing_header_names = crate::vhost::TimingHeaderNames::Legacy
+            })
+            .await;
+        let legacy = server_timing(&fixture.get("/server-timing", &[]).await.headers);
+        assert_eq!(legacy.len(), 1, "{legacy:?}");
+        assert!(legacy[0].starts_with("proxy;dur="), "{legacy:?}");
+        assert!(legacy[0].ends_with(", cache;desc=\"HIT\""), "{legacy:?}");
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
+    async fn server_timing_reports_stale_and_drops_cached_metrics_without_timing_headers() {
+        let origin = origin().await;
+        let mut config = config_for(origin.addr, true);
+        config.vhosts[0].timing_headers = true;
+        let fixture = Fixture::new(config).await;
+        fixture.get("/stale-then-503", &[]).await;
+        let stale = server_timing(&fixture.get("/stale-then-503", &[]).await.headers);
+        assert_eq!(stale.len(), 1, "{stale:?}");
+        assert!(stale[0].ends_with(", proxy-cache;desc=\"STALE\""), "{stale:?}");
+        fixture.get("/cache-headers-revalidate", &[]).await;
+        let revalidated =
+            server_timing(&fixture.get("/cache-headers-revalidate", &[]).await.headers);
+        assert_eq!(revalidated.len(), 1, "{revalidated:?}");
+        assert!(revalidated[0].contains(", upstream;dur="), "{revalidated:?}");
+        assert!(
+            revalidated[0].ends_with(", proxy-cache;desc=\"REVALIDATED\""),
+            "{revalidated:?}"
+        );
+        fixture.change(|config| config.vhosts[0].timing_headers = false).await;
+        let quiet = fixture.get("/server-timing", &[]).await;
+        assert_eq!(server_timing(&quiet.headers), vec!["app;dur=7".to_owned()]);
+        let cached = fixture.get("/server-timing", &[]).await;
+        assert_eq!(cached.headers["x-cache"], "HIT");
+        assert!(server_timing(&cached.headers).is_empty());
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
+    async fn detailed_cache_status_reaches_x_cache_logs_and_domain_counters() {
+        let origin = origin().await;
+        let mut config = config_for(origin.addr, true);
+        config.cache.expose_detailed_status = true;
+        let fixture = Fixture::new(config).await;
+        assert_eq!(fixture.get("/stale-then-503", &[]).await.headers["x-cache"], "MISS");
+        assert_eq!(fixture.get("/stale-then-503", &[]).await.headers["x-cache"], "STALE");
+        fixture.get("/cache-headers-revalidate", &[]).await;
+        let revalidated = fixture.get("/cache-headers-revalidate", &[]).await;
+        assert_eq!(revalidated.headers["x-cache"], "REVALIDATED");
+        assert_eq!(fixture.get("/server-timing", &[]).await.headers["x-cache"], "MISS");
+        assert_eq!(fixture.get("/server-timing", &[]).await.headers["x-cache"], "HIT");
+        let mut logged = Vec::new();
+        for _ in 0..50 {
+            logged = fixture
+                .app
+                .logs
+                .recent()
+                .into_iter()
+                .filter(|entry| entry.event == "request")
+                .map(|entry| entry.cache)
+                .collect();
+            if logged.len() >= 6 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(logged, ["HIT", "MISS", "REVALIDATED", "MISS", "STALE", "MISS"]);
+        let dashboard = fixture.app.cache.dashboard(None, 0, 10);
+        let stale: u64 = dashboard.domains.iter().map(|row| row.counters.stale).sum();
+        let revalidated: u64 = dashboard
+            .domains
+            .iter()
+            .map(|row| row.counters.revalidated)
+            .sum();
+        let hits: u64 = dashboard.domains.iter().map(|row| row.counters.hits).sum();
+        assert_eq!((stale, revalidated, hits), (1, 1, 3));
+        fixture.change(|config| config.cache.expose_detailed_status = false).await;
+        assert_eq!(fixture.get("/stale-then-503", &[]).await.headers["x-cache"], "HIT");
         fixture.stop().await;
     }
 

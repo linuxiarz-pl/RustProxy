@@ -49,6 +49,10 @@ html[data-theme=cream] :is(.card, .stat, dialog) {
   margin: 4px 0;
 }
 
+.status-stale {
+  color: var(--accent);
+}
+
 .status-good,
 .stat:first-child small,
 .acl-policy-preview-head .is-allow,

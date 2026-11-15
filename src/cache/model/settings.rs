@@ -188,6 +188,7 @@ pub struct Settings {
     pub expose_cache_status: bool,
     pub expose_resident_age: bool,
     pub expose_only_hits: bool,
+    pub expose_detailed_status: bool,
     pub via_header: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<Rule>,
@@ -256,6 +257,7 @@ impl Default for Settings {
             expose_cache_status: false,
             expose_resident_age: false,
             expose_only_hits: false,
+            expose_detailed_status: false,
             via_header: Some("RustProxy".into()),
             rules: Vec::new(),
             compiled_rules: None,

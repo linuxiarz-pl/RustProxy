@@ -287,6 +287,8 @@ pub struct CompiledFrontend {
     pub tls_http1: Option<Arc<rustls::ServerConfig>>,
     pub cloudflare_client_ip: bool,
     pub timing_headers: bool,
+    pub timing_header_names: crate::vhost::TimingHeaderNames,
+    pub timing_allow_origin: Option<http::HeaderValue>,
     pub backend_header: bool,
     pub backend_timing_header: bool,
     pub rate_limit: crate::rate_limit::Settings,

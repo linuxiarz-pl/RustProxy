@@ -251,6 +251,8 @@ fn compile_routing(
             tls_http1: frontend_tls_http1,
             cloudflare_client_ip: host.cloudflare_client_ip,
             timing_headers: host.timing_headers,
+            timing_header_names: host.timing_header_names,
+            timing_allow_origin: crate::vhost::timing_allow_origin_value(&host.timing_allow_origin)?,
             backend_header: host.backend_header,
             backend_timing_header: host.backend_timing_header,
             rate_limit: host.rate_limit.clone(),

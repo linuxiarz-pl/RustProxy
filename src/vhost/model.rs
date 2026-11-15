@@ -40,6 +40,14 @@ impl Default for ProxyTimeouts {
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
+pub enum TimingHeaderNames {
+    #[default]
+    Standard,
+    Cdn,
+    Legacy,
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
 pub enum MethodPolicyMode {
     #[default]
     Off,
@@ -315,6 +323,10 @@ pub struct Vhost {
     pub cloudflare_client_ip: bool,
     #[serde(default)]
     pub timing_headers: bool,
+    #[serde(default)]
+    pub timing_header_names: TimingHeaderNames,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timing_allow_origin: Vec<String>,
     #[serde(default)]
     pub backend_header: bool,
     #[serde(default)]

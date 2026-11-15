@@ -293,31 +293,58 @@ fn finish_headers(
         !frontend.is_some_and(|frontend| !frontend.http3_enabled),
     );
 }
+fn server_timing_cache_desc(status: u16, reason: &str) -> Option<&'static str> {
+    match status {
+        1 => Some(crate::cache::detailed_outcome("HIT", reason)),
+        2 => Some("MISS"),
+        3 => Some("BYPASS"),
+        _ => None,
+    }
+}
+fn server_timing_value(
+    names: crate::vhost::TimingHeaderNames,
+    total: Duration,
+    origin: Option<Duration>,
+    cache: Option<&str>,
+) -> String {
+    let (total_name, origin_name, cache_name) = match names {
+        crate::vhost::TimingHeaderNames::Standard => ("proxy", "upstream", "proxy-cache"),
+        crate::vhost::TimingHeaderNames::Cdn => ("edge", "origin", "cdn-cache"),
+        crate::vhost::TimingHeaderNames::Legacy => ("proxy", "origin", "cache"),
+    };
+    let mut values = vec![format!("{total_name};dur={:.2}", total.as_secs_f64() * 1000.0)];
+    if let Some(origin) = origin {
+        values.push(format!("{origin_name};dur={:.2}", origin.as_secs_f64() * 1000.0));
+    }
+    if let Some(cache) = cache {
+        values.push(format!("{cache_name};desc=\"{cache}\""));
+    }
+    values.join(", ")
+}
 fn apply_timing_headers(
     response: &mut Response,
     frontend: Option<&crate::config::CompiledFrontend>,
     exchange: &Exchange,
 ) {
-    if !frontend.is_some_and(|frontend| frontend.timing_headers) {
+    let status = exchange.cache_status.load(Ordering::Relaxed);
+    if status == 1 {
+        response.headers_mut().remove("server-timing");
+    }
+    let Some(frontend) = frontend.filter(|frontend| frontend.timing_headers) else {
         return;
-    }
-    let total_ms = exchange.started.elapsed().as_secs_f64() * 1000.0;
-    let mut values = vec![format!("proxy;dur={total_ms:.2}")];
-    if let Some(origin) = response.extensions().get::<OriginTiming>() {
-        values.push(format!("origin;dur={:.2}", origin.0.as_secs_f64() * 1000.0));
-    }
-    let cache = match exchange.cache_status.load(Ordering::Relaxed) {
-        1 => Some("HIT"),
-        2 => Some("MISS"),
-        3 => Some("BYPASS"),
-        _ => None,
     };
-    if let Some(cache) = cache {
-        values.push(format!("cache;desc=\"{cache}\""));
+    let reason = *exchange.cache_reason.lock().unwrap_or_else(|e| e.into_inner());
+    let value = server_timing_value(
+        frontend.timing_header_names,
+        exchange.started.elapsed(),
+        response.extensions().get::<OriginTiming>().map(|origin| origin.0),
+        server_timing_cache_desc(status, reason),
+    );
+    if let Ok(value) = HeaderValue::from_str(&value) {
+        response.headers_mut().append("server-timing", value);
     }
-    response.headers_mut().remove("server-timing");
-    if let Ok(value) = HeaderValue::from_str(&values.join(", ")) {
-        response.headers_mut().insert("server-timing", value);
+    if let Some(value) = &frontend.timing_allow_origin {
+        response.headers_mut().insert("timing-allow-origin", value.clone());
     }
 }
 
