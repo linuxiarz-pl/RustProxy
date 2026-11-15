@@ -389,10 +389,28 @@ fn build_vhost(
         "load_balancing": {
             "health_check": assignment.health_check.clone(),
             "passive_health": assignment.passive_health.clone()
-        }
+        },
+        "timing_headers": assignment.timing_headers,
+        "backend_header": assignment.backend_header,
+        "backend_timing_header": assignment.backend_timing_header,
+        "cloudflare_client_ip": assignment.cloudflare_client_ip,
+        "method_policy": &assignment.method_policy
     });
     let mut host: crate::vhost::Vhost =
         serde_json::from_value(value).context("build Docker vhost")?;
+    if let Some(rate_limit) = &assignment.rate_limit {
+        host.rate_limit = rate_limit.clone();
+    }
+    if let Some(security) = &assignment.security_headers {
+        host.security_headers = security.clone();
+    }
+    if let Some(basic) = assignment.basic_auth.as_ref().filter(|basic| basic.enabled) {
+        host.basic_auth = basic.clone();
+        host.authentication = Some(crate::auth_provider::Choice {
+            provider: crate::auth_provider::IdentityProvider::Basic,
+            method: crate::auth_provider::IntegrationMethod::Basic,
+        });
+    }
     host.transient_unavailable = target.is_none();
     Ok(host)
 }
@@ -418,10 +436,20 @@ pub fn effective_config(
             .iter()
             .filter(|assignment| assignment.enabled)
         {
-            generated.push(build_vhost(agent, assignment, inventory, &certificates)?);
+            generated.push(build_vhost(
+                agent,
+                assignment,
+                inventory,
+                &certificates,
+            )?);
         }
         for publication in publications.iter().filter(|item| item.agent_id == agent.id) {
-            match build_vhost(agent, &publication.assignment, inventory, &certificates) {
+            match build_vhost(
+                agent,
+                &publication.assignment,
+                inventory,
+                &certificates,
+            ) {
                 Ok(host) => generated.push(host),
                 Err(error) => tracing::warn!(
                     agent = %agent.id,

@@ -194,6 +194,27 @@ pub struct Assignment {
     pub proxy_timeouts: crate::vhost::ProxyTimeouts,
     pub health_check: crate::balance::HealthCheck,
     pub passive_health: crate::balance::PassiveHealth,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub timing_headers: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub backend_header: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub backend_timing_header: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cloudflare_client_ip: bool,
+    #[serde(default, skip_serializing_if = "is_default_method_policy")]
+    pub method_policy: crate::vhost::MethodPolicy,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_limit: Option<crate::rate_limit::Settings>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub security_headers: Option<crate::security::SecurityHeaders>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub basic_auth: Option<crate::basic_auth::Settings>,
+    #[serde(default, rename = "login_vhost_id", skip_serializing)]
+    pub legacy_login_vhost_id: Option<serde::de::IgnoredAny>,
+}
+fn is_default_method_policy(value: &crate::vhost::MethodPolicy) -> bool {
+    *value == crate::vhost::MethodPolicy::default()
 }
 impl Default for Assignment {
     fn default() -> Self {
@@ -228,6 +249,15 @@ impl Default for Assignment {
             proxy_timeouts: crate::vhost::ProxyTimeouts::default(),
             health_check: crate::balance::HealthCheck::default(),
             passive_health: crate::balance::PassiveHealth::default(),
+            timing_headers: false,
+            backend_header: false,
+            backend_timing_header: false,
+            cloudflare_client_ip: false,
+            method_policy: crate::vhost::MethodPolicy::default(),
+            rate_limit: None,
+            security_headers: None,
+            basic_auth: None,
+            legacy_login_vhost_id: None,
         }
     }
 }
@@ -543,6 +573,25 @@ impl Settings {
                     .proxy_timeouts
                     .validate()
                     .context("invalid Docker assignment proxy timeouts")?;
+                assignment
+                    .method_policy
+                    .validate()
+                    .context("invalid Docker assignment HTTP methods")?;
+                if let Some(rate_limit) = &mut assignment.rate_limit {
+                    rate_limit
+                        .validate()
+                        .context("invalid Docker assignment rate limit")?;
+                }
+                if let Some(security) = &assignment.security_headers {
+                    security
+                        .compile()
+                        .context("invalid Docker assignment security headers")?;
+                }
+                if let Some(basic) = &assignment.basic_auth {
+                    basic
+                        .compile()
+                        .context("invalid Docker assignment Basic Auth")?;
+                }
                 crate::balance::Settings {
                     health_check: assignment.health_check.clone(),
                     passive_health: assignment.passive_health.clone(),

@@ -358,6 +358,75 @@
     body.replaceChildren(el("p", t("dockerLabelHelpIntro"), "location-doc-intro"), table, exampleHead, pre, el("p", t("dockerLabelHelpNote"), "fine"), docs);
     dialog.showModal();
   }
+  function publishedApps() {
+    const agents = cfg().agents || [], out = [];
+    for (const route of poolRoutes) {
+      if (route.enabled === false || !(route.hosts || []).length) continue;
+      const agent = agents.find(item => item.id === route.agent_id); if (!agent) continue;
+      const service = (obs(agent.id)?.inventory?.services || []).find(item => item.key === route.service_key);
+      const member = poolIndex.get(route.pool_id)?.members?.[0];
+      out.push({ agent, route, service, member, hosts: route.hosts });
+    }
+    return out.sort((a, b) => `${a.agent.name}\u0000${a.hosts[0]}`.localeCompare(`${b.agent.name}\u0000${b.hosts[0]}`, locale(), { numeric: true, sensitivity: "base" }));
+  }
+  function revealService(agentId, serviceKey) {
+    const row = [...document.querySelectorAll("#docker-discovery-list .docker-service-row")].find(item => item.dataset.viewKey === viewKey(agentId, serviceKey)); if (!row) return;
+    const card = row.closest(".docker-agent-card"); if (card?.classList.contains("is-services-collapsed")) setAgentCollapsed(card, false);
+    const group = row.closest(".docker-service-group"); if (group) group.open = true;
+    if (row.hidden) { if ($("docker-search")) $("docker-search").value = ""; showHidden = true; applyViewFilters(); }
+    const editor = row.querySelector(".docker-service-editor"); if (editor) editor.open = true;
+    row.scrollIntoView({ block: "start", behavior: "smooth" }); row.classList.add("is-highlighted"); setTimeout(() => row.classList.remove("is-highlighted"), 2000);
+  }
+  function openPublishedList() {
+    const dialog = $("location-help-dialog"), title = $("location-help-title"), body = $("location-help-body"); if (!dialog || !title || !body) return;
+    const apps = publishedApps();
+    title.textContent = `${t("dockerPublishedTitle")} (${apps.length})`;
+    const search = el("input", "", "docker-published-search"); search.type = "search"; search.placeholder = t("dockerPublishedSearch"); search.setAttribute("aria-label", t("dockerPublishedSearch"));
+    const table = el("table", undefined, "docker-published-table"), head = el("thead"), headRow = el("tr"), tbody = el("tbody");
+    for (const key of ["dockerPublishedAddress", "dockerPublishedService", "dockerPublishedAgent", "dockerPublishedBackend", "status", ""]) headRow.append(el("th", key ? t(key) : ""));
+    head.append(headRow); table.append(head, tbody);
+    for (const item of apps) {
+      const tr = el("tr"), address = el("td", undefined, "docker-published-hosts"), url = proxiedUrl(item.agent, item.hosts[0], "");
+      const appLink = (host, cls) => { const node = el("a", host, cls); const target = proxiedUrl(item.agent, host, ""); node.href = target || "#"; node.target = "_blank"; node.rel = "noopener noreferrer"; node.title = t("dockerPublishedOpenNew"); return node; };
+      address.append(appLink(item.hosts[0], "docker-published-main"));
+      if (item.hosts.length > 1) { const aliases = el("small", undefined, "fine docker-published-aliases"); item.hosts.slice(1).forEach((host, index) => { if (index) aliases.append(", "); aliases.append(appLink(host)); }); address.append(aliases); }
+      const service = el("td"); service.append(el("b", item.service?.technical_name || item.route.service_key)); if (item.service) service.append(el("small", `${item.service.container_name} · ${item.service.image}`, "fine"));
+      if (item.route.source === "labels") service.append(el("span", t("dockerLabelPublished"), "pill live docker-label-badge"));
+      const statusKey = !item.service ? "dockerServiceMissing" : item.member?.status === "up" ? "dockerPublishedUp" : item.member?.status === "down" ? "dockerPublishedDown" : "dockerPublishedChecking";
+      const statusCls = !item.service || item.member?.status === "down" ? "danger" : item.member?.status === "up" ? "live" : "warn";
+      const status = el("td"); status.append(el("span", t(statusKey), `pill ${statusCls}`));
+      const actions = el("td", undefined, "docker-published-actions"), configure = el("button", t("dockerPublishedConfigure"), "quiet"); configure.type = "button"; configure.addEventListener("click", () => { dialog.close(); revealService(item.agent.id, item.route.service_key); });
+      const open = el("a", `${t("dockerOpenApp")} ↗`, "outline docker-published-open"); open.href = url || "#"; open.target = "_blank"; open.rel = "noopener noreferrer"; open.title = t("dockerPublishedOpenNew"); open.hidden = !url;
+      const actionRow = el("div"); actionRow.append(open, configure); actions.append(actionRow);
+      tr.append(address, service, el("td", item.agent.name || item.agent.id), el("td", item.member?.address || item.member?.url || "-", "mono"), status, actions);
+      tr.dataset.search = `${item.hosts.join(" ")} ${item.route.service_key} ${item.service?.container_name || ""} ${item.service?.image || ""} ${item.agent.name || ""} ${item.agent.id}`.toLowerCase();
+      tbody.append(tr);
+    }
+    const empty = el("p", t(apps.length ? "dockerPublishedNoMatches" : "dockerPublishedEmpty"), "fine docker-published-empty"); empty.hidden = !!apps.length;
+    search.addEventListener("input", () => { const query = search.value.trim().toLowerCase(); let visible = 0; for (const tr of tbody.children) { tr.hidden = !!query && !tr.dataset.search.includes(query); if (!tr.hidden) visible += 1; } empty.hidden = visible > 0; });
+    const wrap = el("div", undefined, "docker-published-wrap"); wrap.append(table);
+    body.replaceChildren(search, wrap, empty);
+    dialog.classList.add("is-wide"); dialog.addEventListener("close", () => dialog.classList.remove("is-wide"), { once: true });
+    dialog.showModal(); search.focus();
+  }
+  const AGENT_COLLAPSE_KEY = "rustproxy.docker.collapsedAgents";
+  function collapsedAgents() { try { return new Set(JSON.parse(localStorage.getItem(AGENT_COLLAPSE_KEY) || "[]")); } catch { return new Set(); } }
+  function setAgentCollapsed(card, collapsed) {
+    const set = collapsedAgents(); if (collapsed) set.add(card.dataset.agentId); else set.delete(card.dataset.agentId);
+    try { localStorage.setItem(AGENT_COLLAPSE_KEY, JSON.stringify([...set].slice(-64))); } catch { }
+    card.classList.toggle("is-services-collapsed", collapsed); card._syncCollapse?.(); applyViewFilters();
+  }
+  function agentCollapseControl(card, list) {
+    const button = el("button", "", "quiet docker-agent-collapse"), note = el("p", "", "fine docker-agent-collapsed-note"); button.type = "button";
+    card._syncCollapse = () => {
+      const collapsed = card.classList.contains("is-services-collapsed"), rows = [...list.querySelectorAll(".docker-service-row")], published = rows.filter(row => row.dockerSort?.published === 0).length;
+      button.textContent = t(collapsed ? "dockerAgentExpandServices" : "dockerAgentCollapseServices"); button.setAttribute("aria-expanded", String(!collapsed));
+      note.textContent = t("dockerAgentServicesCollapsed").replace("{count}", rows.length).replace("{published}", published); note.hidden = !collapsed;
+    };
+    button.addEventListener("click", () => setAgentCollapsed(card, !card.classList.contains("is-services-collapsed")));
+    card.classList.toggle("is-services-collapsed", collapsedAgents().has(card.dataset.agentId)); card._syncCollapse();
+    return { button, note };
+  }
   function agentSettingsRow(agent = null, options = {}) {
     const value = agent || { id: "", name: "", enabled: true, endpoint: "https://127.0.0.1:9876", token: "", tls_fingerprint_sha256: null, domains: [], poll_interval_seconds: 30, certificate_ids: [], acl_profile_id: null, default_target_ip: null, listener_ids: [firstListener()], assignments: [] };
     const row = el("div", undefined, "docker-agent-settings entity"); row.dataset.originalId = agent?.id || ""; row._assignments = structuredClone(value.assignments || []);
@@ -698,6 +767,113 @@
       cache_ignore_global_rules: details?._rules?.ignoreGlobal?.() === true,
     };
   }
+  function selectFrom(values, current, cls) { const control = el("select", undefined, cls); for (const [value, key] of values) { const option = el("option", t(key)); option.value = value; control.append(option); } control.value = current; return control; }
+  function basicAuthControls(assignment) {
+    const basic = assignment?.basic_auth || {}, enabled = input("", "checkbox", "docker-basic-enabled"); enabled.checked = basic.enabled === true;
+    const realm = input(basic.realm || "Restricted", "text", "docker-basic-realm"); realm.maxLength = 128;
+    const requireTls = input("", "checkbox", "docker-basic-tls"); requireTls.checked = basic.require_tls !== false;
+    const forward = input("", "checkbox", "docker-basic-forward"); forward.checked = basic.forward_credentials === true;
+    const users = el("div", undefined, "docker-basic-users docker-wide-field");
+    const addRow = (user = {}) => {
+      if (users.children.length >= 64) { toast(t("basic.too_many_users"), true); return; }
+      const row = el("div", undefined, "docker-basic-user"), name = input(user.username || "", "text", "docker-basic-username"), password = input("", "password", "docker-basic-password");
+      name.maxLength = 128; name.placeholder = t("username"); name.autocomplete = "off"; password.maxLength = 128; password.autocomplete = "new-password"; password.placeholder = user.password_hash ? t("basicKeepPassword") : t("basicPassword");
+      const state = el("small", t(user.password_hash ? "basicHashSaved" : "basicHashRequired"), "fine"), remove = el("button", t("remove"), "quiet"); remove.type = "button";
+      remove.addEventListener("click", () => { row.remove(); users.dispatchEvent(new Event("change", { bubbles: true })); });
+      row.userHash = user.password_hash || ""; row._state = state; row.append(name, password, state, remove); users.append(row);
+    };
+    for (const user of basic.users || []) addRow(user);
+    const add = el("button", t("basicAddUser"), "outline docker-basic-add"); add.type = "button"; add.addEventListener("click", () => { addRow(); users.dispatchEvent(new Event("change", { bubbles: true })); });
+    const fields = [checkboxField("dockerBasicEnabled", enabled), labeled("basicRealm", realm), checkboxField("basicRequireTls", requireTls), checkboxField("basicForward", forward), users, add, el("p", t("dockerBasicHelp"), "fine docker-wide-field")];
+    const sync = () => { for (const control of [realm, requireTls, forward, add, ...users.querySelectorAll("input, button")]) control.disabled = !enabled.checked; };
+    enabled.addEventListener("change", sync); users.addEventListener("change", sync); sync();
+    return { fields, enabled, count: () => users.children.length };
+  }
+  async function prepareBasicAuth(row) {
+    if (row.querySelector(".docker-basic-enabled")?.checked !== true) return;
+    for (const user of row.querySelectorAll(".docker-basic-user")) {
+      const name = user.querySelector(".docker-basic-username").value.trim(), password = user.querySelector(".docker-basic-password");
+      if (!name) throw new Error(t("basic.invalid_username"));
+      if (!password.value) { if (!user.userHash) throw new Error(t("basicHashRequired")); continue; }
+      const result = await api("/api/basic-auth/hash", { method: "POST", body: JSON.stringify({ username: name, password: password.value }) });
+      user.userHash = result.password_hash; password.value = ""; password.placeholder = t("basicKeepPassword"); user._state.textContent = t("basicHashSaved");
+    }
+    if (!row.querySelector(".docker-basic-user")) throw new Error(t("basic.users_required"));
+  }
+  function collectBasicAuth(row) {
+    const enabled = row.querySelector(".docker-basic-enabled")?.checked === true, users = [...row.querySelectorAll(".docker-basic-user")].map(user => ({ username: user.querySelector(".docker-basic-username").value.trim(), password_hash: user.userHash })).filter(user => user.username && user.password_hash);
+    if (!enabled && !users.length) return null;
+    return { enabled, realm: row.querySelector(".docker-basic-realm")?.value.trim() || "Restricted", require_tls: row.querySelector(".docker-basic-tls")?.checked === true, forward_credentials: row.querySelector(".docker-basic-forward")?.checked === true, users };
+  }
+  function securityEditor(assignment) {
+    const details = el("details", undefined, "docker-security-editor"), summary = el("summary"), state = el("small", "", "fine"); summary.append(el("span", t("dockerSecurity")), state); details.append(summary);
+    const grid = el("div", undefined, "field-grid docker-security-grid");
+    const method = assignment?.method_policy || {}, methodMode = selectFrom([["off", "vhOff"], ["allow", "locationMethodAllow"], ["block", "locationMethodBlock"]], method.mode || "off", "docker-method-mode");
+    const methodList = document.createElement("textarea"); methodList.className = "docker-method-list"; methodList.rows = 3; methodList.maxLength = 1024; methodList.value = (method.methods || []).join("\n");
+    const methodListField = labeled("vhMethodList", methodList); methodListField.classList.add("docker-wide-field");
+    const rate = assignment?.rate_limit || {}, access = rate.country_access || {};
+    const rateEnabled = input("", "checkbox", "docker-rate-enabled"); rateEnabled.checked = rate.enabled === true;
+    const requests = numberInput(rate.requests ?? 120, "docker-rate-requests", 1, 1000000), windowSeconds = numberInput(rate.window_seconds ?? 60, "docker-rate-window", 1, 3600), burst = numberInput(rate.burst ?? 30, "docker-rate-burst", 0, 1000000);
+    const countryMode = selectFrom([["off", "vhOff"], ["block", "vhCountryBlock"], ["allow", "vhCountryAllow"]], access.mode || "off", "docker-country-mode");
+    const countryList = document.createElement("textarea"); countryList.className = "docker-country-list"; countryList.rows = 2; countryList.maxLength = 1024; countryList.value = (access.countries || []).join("\n");
+    const countryListField = labeled("vhCountryList", countryList, t("dockerCountryHelp")); countryListField.classList.add("docker-wide-field");
+    const security = assignment?.security_headers || {}, hsts = security.hsts || {};
+    const hstsEnabled = input("", "checkbox", "docker-hsts"); hstsEnabled.checked = hsts.enabled === true;
+    const hstsAge = numberInput(hsts.max_age_seconds ?? 31536000, "docker-hsts-age", 0, 63072000), hstsSub = input("", "checkbox", "docker-hsts-sub"); hstsSub.checked = hsts.include_subdomains === true;
+    const nosniff = input("", "checkbox", "docker-nosniff"); nosniff.checked = security.nosniff === true;
+    const frame = selectFrom([["preserve", "vhPreserve"], ["deny", "vhDeny"], ["sameorigin", "vhSameorigin"]], security.frame_options || "preserve", "docker-frame");
+    const referrer = input(security.referrer_policy || "", "text", "docker-referrer"); referrer.maxLength = 256; referrer.placeholder = "strict-origin-when-cross-origin";
+    const cloudflare = input("", "checkbox", "docker-cloudflare-ip"); cloudflare.checked = assignment?.cloudflare_client_ip === true;
+    const heading = key => el("h4", t(key), "docker-subheading"), basic = basicAuthControls(assignment);
+    grid.append(heading("dockerBasicSection"), ...basic.fields,
+      heading("vhTrafficMethodsSection"), labeled("vhMethodMode", methodMode), methodListField,
+      heading("vhTrafficRateSection"), checkboxField("vhRateEnabled", rateEnabled), labeled("vhRateRequests", requests), labeled("vhRateWindow", windowSeconds), labeled("vhRateBurst", burst),
+      heading("vhTrafficCountrySection"), labeled("vhCountryMode", countryMode), countryListField,
+      heading("dockerSecurityHeaders"), checkboxField("vhHsts", hstsEnabled), labeled("vhHstsAge", hstsAge), checkboxField("vhHstsSub", hstsSub), checkboxField("vhNosniff", nosniff), labeled("vhFrame", frame), labeled("vhReferrer", referrer),
+      heading("dockerClientIp"), checkboxField("vhCloudflareClientIp", cloudflare));
+    details.append(grid);
+    window.rustProxyMethodPicker?.attach(methodList);
+    window.rustProxyCountryPicker?.attach(countryList);
+    const sync = () => {
+      methodList.disabled = methodMode.value === "off"; countryList.disabled = countryMode.value === "off";
+      for (const control of [requests, windowSeconds, burst]) control.disabled = !rateEnabled.checked;
+      for (const control of [hstsAge, hstsSub]) control.disabled = !hstsEnabled.checked;
+      const parts = [];
+      if (basic.enabled.checked) parts.push(`Basic Auth (${basic.count()})`);
+      if (methodMode.value !== "off") parts.push(t("dockerMethodsShort"));
+      if (rateEnabled.checked) parts.push(`${requests.value}/${windowSeconds.value}s`);
+      if (countryMode.value !== "off") parts.push(t("dockerCountriesShort"));
+      if (hstsEnabled.checked || nosniff.checked || frame.value !== "preserve" || referrer.value.trim()) parts.push(t("dockerHeadersShort"));
+      state.textContent = parts.length ? parts.join(" · ") : t("dockerSecurityNone");
+    };
+    details.addEventListener("input", sync); details.addEventListener("change", sync); sync();
+    return details;
+  }
+  function collectSecurity(row) {
+    const q = cls => row.querySelector(cls), lines = value => String(value || "").split(/[\s,;]+/).map(item => item.trim().toUpperCase()).filter(Boolean);
+    const methodMode = q(".docker-method-mode")?.value || "off", countryMode = q(".docker-country-mode")?.value || "off", rateEnabled = q(".docker-rate-enabled")?.checked === true;
+    const countries = countryMode === "off" ? [] : lines(q(".docker-country-list")?.value);
+    const rate = rateEnabled || countryMode !== "off" ? { enabled: rateEnabled, requests: Number(q(".docker-rate-requests").value), window_seconds: Number(q(".docker-rate-window").value), burst: Number(q(".docker-rate-burst").value), country_access: { mode: countryMode, countries } } : null;
+    const hsts = q(".docker-hsts")?.checked === true, nosniff = q(".docker-nosniff")?.checked === true, frame = q(".docker-frame")?.value || "preserve", referrer = q(".docker-referrer")?.value.trim() || "";
+    const security = hsts || nosniff || frame !== "preserve" || referrer ? { hsts: { enabled: hsts, max_age_seconds: Number(q(".docker-hsts-age").value), include_subdomains: q(".docker-hsts-sub")?.checked === true, preload: false }, nosniff, frame_options: frame, referrer_policy: referrer || null } : null;
+    return {
+      method_policy: { mode: methodMode, methods: methodMode === "off" ? [] : lines(q(".docker-method-list")?.value) },
+      rate_limit: rate, security_headers: security,
+      cloudflare_client_ip: q(".docker-cloudflare-ip")?.checked === true,
+      basic_auth: collectBasicAuth(row),
+    };
+  }
+  function diagnosticsEditor(assignment) {
+    const details = el("details", undefined, "docker-diagnostics-editor"), summary = el("summary"); summary.append(el("span", t("dockerDiagnostics")), el("small", t("dockerDiagnosticsHelp"), "fine")); details.append(summary);
+    const grid = el("div", undefined, "field-grid docker-diagnostics-grid");
+    const box = (cls, value) => { const node = input("", "checkbox", cls); node.checked = value === true; return node; };
+    grid.append(checkboxField("vhTimingHeaders", box("docker-timing-headers", assignment?.timing_headers)), checkboxField("vhBackendHeader", box("docker-backend-header", assignment?.backend_header)), checkboxField("vhBackendTimingHeader", box("docker-backend-timing-header", assignment?.backend_timing_header)));
+    details.append(grid); return details;
+  }
+  function collectDiagnostics(row) {
+    const on = cls => row.querySelector(cls)?.checked === true;
+    return { timing_headers: on(".docker-timing-headers"), backend_header: on(".docker-backend-header"), backend_timing_header: on(".docker-backend-timing-header") };
+  }
   function timeoutEditor(assignment) {
     const value = { ...defaultProxyTimeouts(), ...(assignment?.proxy_timeouts || {}) }, details = el("details", undefined, "docker-timeout-editor"), summary = el("summary"); summary.append(el("span", t("dockerProxyTimeouts")), el("small", t("dockerProxyTimeoutsHelp"), "fine")); details.append(summary);
     const grid = el("div", undefined, "field-grid docker-timeout-grid");
@@ -711,7 +887,7 @@
       service_key: row.dataset.key, hostname: row.querySelector(".docker-hostname").value.trim().toLowerCase().replace(/\.$/, ""), domain: row.querySelector(".docker-master-domain")?.value || null, aliases: row._readAliases?.() || [], target_ip: row.querySelector(".docker-target-ip").value || null,
       enabled: true, scheme: row.querySelector(".docker-scheme").value, preserve_host: row.querySelector(".docker-preserve-host").checked, force_ssl: row.querySelector(".docker-force-ssl").checked, websockets: row.querySelector(".docker-websockets").checked, http2_enabled: row.querySelector(".docker-http2-enabled").checked, http3_enabled: row.querySelector(".docker-http3-enabled").checked, cache_enabled: row.querySelector(".docker-cache-enabled").checked, transform_enabled: row.querySelector(".docker-transform-enabled").checked, compression_enabled: row.querySelector(".docker-compression-enabled").checked,
       compression_zstd: null, compression_br: null, compression_gzip: null, compression_deflate: null,
-      acl_profile_id: null, ...collectAcl(row), ...collectCache(row),
+      acl_profile_id: null, ...collectAcl(row), ...collectCache(row), ...collectSecurity(row), ...collectDiagnostics(row),
       allow_certificate_mismatch: row.querySelector(".docker-cert-mismatch")?.checked === true,
       acl: inline && row.querySelector(".docker-acl-public")?.checked !== true ? { default: row.querySelector(".docker-acl-default").value, rules: parseRules(row.querySelector(".docker-acl-rules").value) } : null,
       proxy_timeouts: { connect_timeout_seconds: Number(row.querySelector(".docker-proxy-connect").value), response_header_timeout_seconds: Number(row.querySelector(".docker-proxy-header").value), read_timeout_seconds: Number(row.querySelector(".docker-proxy-read").value), send_timeout_seconds: Number(row.querySelector(".docker-proxy-send").value) },
@@ -722,6 +898,7 @@
     const current = structuredClone(cfg()), agent = current.agents.find(item => item.id === agentId); if (!agent) return false;
     const index = (agent.assignments || []).findIndex(item => item.service_key === row.dataset.key);
     if (publish) {
+      await prepareBasicAuth(row);
       const assignment = collectAssignment(row); if (!assignment.hostname) throw new Error(t("dockerHostnameRequired"));
       const domains = agentDomains(agent);
       if (!assignment.domain && !assignment.hostname.includes(".")) throw new Error(t("dockerDomainsRequired"));
@@ -860,7 +1037,7 @@
     protocolOptions.append(h1, checkboxField("dockerHttp2Enabled", h2Enabled), checkboxField("dockerHttp3Enabled", h3Enabled));
     protocolBox.append(protocolSummary, protocolOptions);
     route.append(hostField, aliases.node, backendIpSettings, labeled("dockerBackendScheme", scheme), switches); syncHostHelp();
-    editor.append(route, protocolBox, aclEditor(assignment, agent), cacheEditor(assignment, agent, key, cacheEnabled), timeoutEditor(assignment), healthEditor(assignment), passiveHealthEditor(assignment));
+    editor.append(route, protocolBox, aclEditor(assignment, agent), securityEditor(assignment), cacheEditor(assignment, agent, key, cacheEnabled), diagnosticsEditor(assignment), timeoutEditor(assignment), healthEditor(assignment), passiveHealthEditor(assignment));
     const actions = el("div", undefined, "docker-service-actions"), apply = el("button", t("dockerApplyService"), "outline docker-apply"); apply.type = "button"; apply.disabled = !publish.checked; apply.addEventListener("click", async () => { apply.disabled = true; try { await saveAssignment(agent.id, row, true); } catch (error) { toast(error.message, true); } finally { if (row.isConnected) apply.disabled = !publish.checked; } }); actions.append(apply); editor.append(actions); row.append(editor);
     if (agent.enabled !== false && assignment && assignment.enabled !== false) row.append(statisticsSection(agent, key));
     function updateHint() { syncCertificateHint(); const targetLabel = target.selectedOptions?.[0]?.textContent || t("dockerBackendIpAuto"), aliasCount = aliases.count(); editorHint.textContent = `${expandedHost(host.value.trim() || technical, domainSelect.value) || host.value.trim() || technical} → ${scheme.value.toUpperCase()} · ${targetLabel} · H1${h2Enabled.checked ? "/H2" : ""}${h3Enabled.checked ? "/H3" : ""}${aliasCount ? ` · +${aliasCount} ${t("dockerAliasesShort")}` : ""}`; } updateHint();
@@ -910,7 +1087,7 @@
       box.append(agentDetails);
       const rows = el("div", undefined, "docker-service-list"), assignments = new Map((agent.assignments || []).map(item => [item.service_key, item]));
       for (const route of poolRoutes) if (route.agent_id === agent.id && route.source === "labels" && route.assignment && !assignments.has(route.service_key)) assignments.set(route.service_key, { ...route.assignment, from_labels: true });
-      for (const service of inv.services || []) rows.append(assignmentRow(agent, inv, service, assignments.get(service.key), false)); for (const item of agent.assignments || []) if (!(inv.services || []).some(service => service.key === item.service_key)) rows.append(assignmentRow(agent, inv, null, item, true)); if (!rows.children.length) rows.append(el("p", t("dockerNoPublishedPorts"), "empty")); groupServiceRows(agent, rows); box.append(rows); target.append(box);
+      for (const service of inv.services || []) rows.append(assignmentRow(agent, inv, service, assignments.get(service.key), false)); for (const item of agent.assignments || []) if (!(inv.services || []).some(service => service.key === item.service_key)) rows.append(assignmentRow(agent, inv, null, item, true)); if (!rows.children.length) rows.append(el("p", t("dockerNoPublishedPorts"), "empty")); groupServiceRows(agent, rows); const collapse = agentCollapseControl(box, rows); badges.prepend(collapse.button); box.append(collapse.note, rows); target.append(box);
     }
     applyViewFilters();
     renderDockerMetrics();
@@ -968,6 +1145,8 @@
       }
       for (const group of card.querySelectorAll(".docker-service-group")) group.hidden = ![...group.querySelectorAll(".docker-service-row")].some(row => !row.hidden);
       card.hidden = rows.length ? visible === 0 : (!!query && !(card.dataset.searchText || "").includes(query));
+      const list = card.querySelector(".docker-service-list"), collapsed = card.classList.contains("is-services-collapsed") && !query;
+      if (list) list.hidden = collapsed; const note = card.querySelector(".docker-agent-collapsed-note"); if (note) note.hidden = !collapsed;
     }
     const hideDisabled = $("docker-hide-disabled");
     if (hideDisabled) {
@@ -1035,6 +1214,7 @@
     applyViewFilters();
   });
   $("docker-show-hidden")?.addEventListener("click", () => { showHidden = !showHidden; applyViewFilters(); });
+  $("docker-published-open")?.addEventListener("click", openPublishedList);
   $("docker-agent-add")?.addEventListener("click", () => { const target = $("docker-agent-settings-list"); target.querySelector(".empty")?.remove(); target.append(agentSettingsRow()); setSettingsDirty("docker-agents-form"); });
   $("docker-agent-provision")?.addEventListener("click", () => { const target = $("docker-agent-settings-list"); target.querySelector(".empty")?.remove(); const row = agentSettingsRow(null, { provision: true }); target.append(row); setSettingsDirty("docker-agents-form"); row.scrollIntoView({ block: "nearest" }); row.focusProvision(); });
   $("docker-agents-form")?.addEventListener("input", () => setSettingsDirty("docker-agents-form")); $("docker-agents-form")?.addEventListener("change", () => setSettingsDirty("docker-agents-form"));

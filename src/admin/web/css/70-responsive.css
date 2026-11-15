@@ -1744,6 +1744,8 @@
 .docker-acl-editor>summary,
 .docker-cache-editor>summary,
 .docker-protocol-editor>summary,
+.docker-security-editor>summary,
+.docker-diagnostics-editor>summary,
 .docker-timeout-editor>summary,
 .docker-passive-health-editor>summary {
   list-style: none;
@@ -1754,6 +1756,8 @@
 .docker-acl-editor>summary::-webkit-details-marker,
 .docker-cache-editor>summary::-webkit-details-marker,
 .docker-protocol-editor>summary::-webkit-details-marker,
+.docker-security-editor>summary::-webkit-details-marker,
+.docker-diagnostics-editor>summary::-webkit-details-marker,
 .docker-timeout-editor>summary::-webkit-details-marker,
 .docker-passive-health-editor>summary::-webkit-details-marker {
   display: none;
@@ -1764,6 +1768,8 @@
 .docker-acl-editor>summary::before,
 .docker-cache-editor>summary::before,
 .docker-protocol-editor>summary::before,
+.docker-security-editor>summary::before,
+.docker-diagnostics-editor>summary::before,
 .docker-timeout-editor>summary::before,
 .docker-passive-health-editor>summary::before {
   content: "›";
@@ -1781,6 +1787,8 @@
 .docker-acl-editor[open]>summary::before,
 .docker-cache-editor[open]>summary::before,
 .docker-protocol-editor[open]>summary::before,
+.docker-security-editor[open]>summary::before,
+.docker-diagnostics-editor[open]>summary::before,
 .docker-timeout-editor[open]>summary::before,
 .docker-passive-health-editor[open]>summary::before {
   transform: rotate(90deg);
@@ -1811,6 +1819,8 @@
 .docker-service-editor[open]:not(.docker-service-metrics)>.docker-acl-editor,
 .docker-service-editor[open]:not(.docker-service-metrics)>.docker-cache-editor,
 .docker-service-editor[open]:not(.docker-service-metrics)>.docker-protocol-editor,
+.docker-service-editor[open]:not(.docker-service-metrics)>.docker-security-editor,
+.docker-service-editor[open]:not(.docker-service-metrics)>.docker-diagnostics-editor,
 .docker-service-editor[open]:not(.docker-service-metrics)>.docker-timeout-editor {
   margin-top: 10px;
 }
@@ -1819,6 +1829,8 @@
 .docker-acl-editor>summary:focus-visible,
 .docker-cache-editor>summary:focus-visible,
 .docker-protocol-editor>summary:focus-visible,
+.docker-security-editor>summary:focus-visible,
+.docker-diagnostics-editor>summary:focus-visible,
 .docker-timeout-editor>summary:focus-visible,
 .docker-health-editor>summary:focus-visible {
   outline: 2px solid var(--green);
@@ -1983,6 +1995,8 @@
 .docker-acl-editor>summary,
 .docker-cache-editor>summary,
 .docker-protocol-editor>summary,
+.docker-security-editor>summary,
+.docker-diagnostics-editor>summary,
 .docker-timeout-editor>summary,
 .docker-passive-health-editor>summary {
   justify-content: flex-start;
@@ -1994,6 +2008,8 @@
 .docker-acl-editor>summary>span,
 .docker-cache-editor>summary>span,
 .docker-protocol-editor>summary>span,
+.docker-security-editor>summary>span,
+.docker-diagnostics-editor>summary>span,
 .docker-timeout-editor>summary>span,
 .docker-passive-health-editor>summary>span {
   text-align: left;
@@ -2004,6 +2020,8 @@
 .docker-acl-editor>summary>small,
 .docker-cache-editor>summary>small,
 .docker-protocol-editor>summary>small,
+.docker-security-editor>summary>small,
+.docker-diagnostics-editor>summary>small,
 .docker-timeout-editor>summary>small,
 .docker-passive-health-editor>summary>small {
   flex: 1 1 auto;
@@ -2018,6 +2036,8 @@
   .docker-acl-editor>summary>span,
   .docker-cache-editor>summary>span,
   .docker-protocol-editor>summary>span,
+  .docker-security-editor>summary>span,
+  .docker-diagnostics-editor>summary>span,
   .docker-timeout-editor>summary>span,
   .docker-passive-health-editor>summary>span {
     flex: 0 0 190px;

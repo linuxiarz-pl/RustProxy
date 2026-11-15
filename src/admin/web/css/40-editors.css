@@ -1696,6 +1696,8 @@ html.app-loading,
 }
 
 .acl-picker-search,
+.vh-field .acl-picker-search,
+.docker-field .acl-picker-search,
 .docker-agent-grid .acl-picker-search {
   width: 100%;
   box-sizing: border-box;

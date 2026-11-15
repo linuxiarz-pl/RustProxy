@@ -257,7 +257,12 @@ fn docker_runtime_views(state: &Arc<App>) -> (Vec<Value>, Vec<Value>, Value) {
         for assignment in &agent.assignments {
             let pool_id = crate::docker::generated_id(&agent.id, &assignment.service_key);
             ids.insert(pool_id.clone());
-            routes.push(json!({"agent_id": &agent.id, "service_key": &assignment.service_key, "pool_id": pool_id}));
+            let hosts = if assignment.enabled {
+                crate::docker::assignment_hosts(assignment, agent).unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            routes.push(json!({"agent_id": &agent.id, "service_key": &assignment.service_key, "pool_id": pool_id, "enabled": assignment.enabled, "hosts": hosts}));
         }
     }
     for publication in &publications {

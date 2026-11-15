@@ -969,6 +969,11 @@ dialog .vh-form,
   max-height: calc((calc(min(82vh, 760px))) / var(--ui-scale, 1));
 }
 
+#location-help-dialog.is-wide {
+  width: calc((calc(min(1180px, 100vw - 28px))) / var(--ui-scale, 1));
+  max-height: calc((calc(min(88vh, 960px))) / var(--ui-scale, 1));
+}
+
 #location-help-body {
   display: grid;
   gap: 8px;
