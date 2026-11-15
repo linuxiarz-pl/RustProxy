@@ -79,7 +79,7 @@ fn signal_headless_reload(data_dir: &Path) -> Result<()> {
         .trim()
         .parse()
         .with_context(|| format!("invalid process id in {}", path.display()))?;
-    ensure!(pid > 1, "invalid process id in {}", path.display());
+    ensure!(pid > 0, "invalid process id in {}", path.display());
     #[cfg(target_os = "linux")]
     {
         let command = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
