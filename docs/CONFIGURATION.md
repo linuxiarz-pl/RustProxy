@@ -25,6 +25,8 @@ For a systemd deployment, use `systemctl edit rustproxy` to add `--config /etc/r
 Check the effective unit with `systemctl cat rustproxy`, paths/ACLs with `getfacl`, and storage mode under **Settings → Manual config**. Manual file edits require `systemctl reload rustproxy` to import changes; a successful panel save already updates the file. Listener binds/ALPN still require a restart. Back up both the JSON source **and** the SQLite database/other private state; history is not a complete backup.
 
 
+Without the panel: [Headless mode](HEADLESS.md) runs from a JSON file only, fills in listeners and `listener_ids` from the startup addresses and never writes the file.
+
 ## Configuration map
 
 | Panel area | Main settings | Operational note |

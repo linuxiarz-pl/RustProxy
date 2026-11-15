@@ -4,7 +4,7 @@ A **Vhost** publishes one or more hostnames on named HTTP/HTTPS listeners. Its s
 
 ## Publish a site
 
-1. Enter an ID and the exact domain (`app.example.com`) or supported wildcard (`*.example.com`). Exact names win over wildcards. Configure DNS independently.
+1. Enter an ID and the exact domain (`app.example.com`) or supported wildcard (`*.example.com`). Exact names win over wildcards. Configure DNS independently. A host of just `*` (since 0.38.0) is a catch-all: the Vhost answers every hostname and IP address on its listeners that no exact or wildcard host claims, which is handy for a server without a domain. Over HTTPS such requests receive the default certificate; a catch-all host is never assigned to a certificate.
 2. Choose the enabled HTTP/HTTPS frontend listeners. Select a certificate for HTTPS.
 3. Choose **Reverse Proxy** and add an upstream address such as `http://10.0.0.20:3000`, or select an existing **Web Service**.
 4. Check backend reachability and TLS policy; configure health checks and load balancing for multiple origins.

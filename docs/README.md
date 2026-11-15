@@ -16,6 +16,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 
 - [Installation and updates](INSTALL.md) — packages, source build, Docker image, first administrator, systemd and updates.
 - [Configuration](CONFIGURATION.md) — SQLite or JSON configuration source, configuration map and changes that need a restart.
+- [Headless mode](HEADLESS.md) — proxy and load balancer configured only from a JSON file, without the panel.
 - [Troubleshooting](TROUBLESHOOTING.md) — symptom-based checks and a rollout checklist.
 
 ## Publishing services

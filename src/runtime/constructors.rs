@@ -203,13 +203,15 @@ impl App {
         let shutdown = app.shutdown.clone();
         app.tunnels
             .spawn(crate::balance::health_loop(weak, shutdown));
-        app.tunnels.spawn(crate::acme::renewal_loop(
-            Arc::downgrade(&app),
-            app.shutdown.clone(),
-        ));
-        if !cfg!(test) {
-            app.tunnels
-                .spawn(crate::acme::runtime_setup_once(Arc::downgrade(&app)));
+        if !headless_enabled() {
+            app.tunnels.spawn(crate::acme::renewal_loop(
+                Arc::downgrade(&app),
+                app.shutdown.clone(),
+            ));
+            if !cfg!(test) {
+                app.tunnels
+                    .spawn(crate::acme::runtime_setup_once(Arc::downgrade(&app)));
+            }
         }
         app.tunnels.spawn(crate::docker::poll_loop(
             Arc::downgrade(&app),

@@ -619,7 +619,7 @@ function render() {
     identity.append(title, el("div", (v.frontend?.hosts || []).join(", ") || "-", "vhost-hosts")); head.append(identity);
     const actions = el("div", undefined, "entity-actions");
     const configuredHosts = (v.frontend?.hosts || []).filter(Boolean);
-    const browseHost = configuredHosts.find(host => !host.startsWith("*.")) || configuredHosts.find(host => host.startsWith("*."))?.slice(2) || null;
+    const browseHost = configuredHosts.find(host => !host.startsWith("*")) || configuredHosts.find(host => host.startsWith("*."))?.slice(2) || null;
     const configuredEndpoints = (v.frontend?.listener_ids || []).map(id => config.listeners?.endpoints?.find(endpoint => endpoint.id === id)).filter(Boolean);
     const browseTls = configuredEndpoints.some(endpoint => endpoint.binding?.tls === true);
     const openButton = button("vhOpenBrowser", () => { if (browseHost) window.open(`${browseTls ? "https" : "http"}://${browseHost}/`, "_blank", "noopener,noreferrer"); });
@@ -701,7 +701,7 @@ function render() {
     if (v.acl_profile_id) policy.append(el("small", `${t("vhAclProfile")}: ${v.acl_profile_id}`, "pill"));
     if (v.force_ssl) policy.append(el("small", t("vhForceSsl"), "pill"));
     if (v.www_redirect) {
-      const destination = v.www_redirect_target || (v.frontend?.hosts || []).find(host => !host.startsWith("*.")) || "";
+      const destination = v.www_redirect_target || (v.frontend?.hosts || []).find(host => !host.startsWith("*")) || "";
       policy.append(el("small", `WWW 308 \u2192 ${destination}`, "pill"));
     }
     if (v.forward_client_ip === false) policy.append(el("small", t("vhClientIpHidden"), "pill"));

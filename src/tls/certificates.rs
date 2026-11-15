@@ -253,7 +253,10 @@ pub fn for_all_frontends(
             certificate_ids.contains(id),
             "{owner} references unknown certificate id"
         );
-        for host in hosts {
+        for host in hosts
+            .iter()
+            .filter(|host| host.as_str() != crate::config::CATCH_ALL_HOST)
+        {
             if let Some(old) = assignments.insert(host.clone(), id.to_owned()) {
                 ensure!(
                     old == id,
@@ -268,7 +271,10 @@ pub fn for_all_frontends(
             let hosts = vhost.routing_hosts()?;
             assign(&hosts, id, "vhost")?;
             if vhost.allow_certificate_mismatch {
-                for host in hosts {
+                for host in hosts
+                    .into_iter()
+                    .filter(|host| host != crate::config::CATCH_ALL_HOST)
+                {
                     result.forced_mismatches.insert((id.clone(), host));
                 }
             }

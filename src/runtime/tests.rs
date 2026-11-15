@@ -215,3 +215,97 @@ mod cache_revision_tests {
         ));
     }
 }
+
+#[cfg(test)]
+mod headless_config_tests {
+    use super::*;
+
+    fn startup() -> crate::settings::Listeners {
+        crate::settings::Listeners::from_startup(
+            "127.0.0.1:8080".parse().unwrap(),
+            Some("127.0.0.1:8443".parse().unwrap()),
+        )
+    }
+
+    fn policy() -> ValidationPolicy {
+        ValidationPolicy {
+            tls_addr: Some("127.0.0.1:8443".parse().unwrap()),
+            cert_dir: None,
+            data_dir: None,
+            proxy_addr: "127.0.0.1:8080".parse().unwrap(),
+            admin_addr: "127.0.0.1:9090".parse().unwrap(),
+        }
+    }
+
+    #[test]
+    fn minimal_document_gets_startup_listeners_and_all_listener_ids() {
+        let document = br#"{"vhosts":[{"id":"app","frontend":{"hosts":["*"]},
+            "backends":[{"id":"a","url":"http://127.0.0.1:9001","allow_private":true}]}]}"#;
+        let config = external_config::headless_config(document, &startup()).unwrap();
+        let ids: Vec<_> = config
+            .listeners
+            .endpoints
+            .iter()
+            .map(|endpoint| endpoint.id.as_str())
+            .collect();
+        assert_eq!(ids, ["http", "https"]);
+        assert_eq!(config.vhosts[0].frontend.listener_ids, ["http", "https"]);
+        assert!(!config.geoip_updates.enabled);
+        let http_only =
+            crate::settings::Listeners::from_startup("127.0.0.1:8080".parse().unwrap(), None);
+        let config = external_config::headless_config(document, &http_only).unwrap();
+        let mut policy = policy();
+        policy.tls_addr = None;
+        let snapshot = config::compile(config, 1, &policy).unwrap();
+        assert!(snapshot
+            .frontend("10.1.2.3", "127.0.0.1:8080".parse().unwrap(), false)
+            .is_some());
+    }
+
+    #[test]
+    fn declared_listeners_and_explicit_choices_are_kept() {
+        let document = br#"{"listeners":{"endpoints":[
+              {"id":"web","name":"Web","scope":"internal","enabled":true,"binding":{"address":"127.0.0.1:8080","tls":false,"http2":false}},
+              {"id":"off","name":"Off","scope":"internal","enabled":false,"binding":{"address":"127.0.0.1:8081","tls":false,"http2":false}}]},
+            "geoip_updates":{"enabled":true},
+            "vhosts":[
+              {"id":"a","frontend":{"hosts":["a.example"]},"backends":[{"id":"a","url":"http://127.0.0.1:9001","allow_private":true}]},
+              {"id":"b","frontend":{"hosts":["b.example"],"listener_ids":["web"]},"backends":[{"id":"b","url":"http://127.0.0.1:9002","allow_private":true}]}]}"#;
+        let config = external_config::headless_config(document, &startup()).unwrap();
+        assert_eq!(config.listeners.endpoints.len(), 2);
+        assert_eq!(config.vhosts[0].frontend.listener_ids, ["web"]);
+        assert_eq!(config.vhosts[1].frontend.listener_ids, ["web"]);
+        assert!(config.geoip_updates.enabled);
+        assert!(config::compile(config, 1, &policy()).is_ok());
+    }
+
+    #[test]
+    fn non_object_documents_are_rejected() {
+        assert!(external_config::headless_config(b"[]", &startup()).is_err());
+        assert!(external_config::headless_config(b"{\"vhosts\": [", &startup()).is_err());
+    }
+
+    #[test]
+    fn acme_auto_renewal_is_refused_in_headless_mode() {
+        let mut config = config::Config::default();
+        config.tls.certificates.push(crate::tls::Certificate {
+            id: "site".into(),
+            covered_hosts: Vec::new(),
+            hosts: vec!["example.org".into()],
+            cert_file: "site.pem".into(),
+            key_file: "site.key".into(),
+            issuer: Some(crate::tls::Issuer {
+                provider: "cloudflare".into(),
+                environment: "staging".into(),
+                auto_renew: true,
+            }),
+        });
+        assert!(ensure_headless_supported(&config).is_err());
+        config.tls.certificates[0]
+            .issuer
+            .as_mut()
+            .unwrap()
+            .auto_renew = false;
+        assert!(ensure_headless_supported(&config).is_ok());
+    }
+}

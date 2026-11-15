@@ -10,6 +10,77 @@ use std::{
 pub type Fingerprint = [u8; 32];
 
 pub fn read(path: &Path) -> Result<(Config, Fingerprint)> {
+    let (contents, fingerprint) = read_bytes(path)?;
+    let config = serde_json::from_slice(&contents).context("invalid --config JSON")?;
+    Ok((config, fingerprint))
+}
+
+pub fn fingerprint(path: &Path) -> Result<Fingerprint> {
+    Ok(read_bytes(path)?.1)
+}
+
+pub fn read_headless(
+    path: &Path,
+    listeners: &crate::settings::Listeners,
+) -> Result<(Config, Fingerprint)> {
+    let (contents, fingerprint) = read_bytes(path)?;
+    Ok((headless_config(&contents, listeners)?, fingerprint))
+}
+
+pub fn headless_config(contents: &[u8], listeners: &crate::settings::Listeners) -> Result<Config> {
+    let mut value: serde_json::Value =
+        serde_json::from_slice(contents).context("invalid --config JSON")?;
+    let object = value
+        .as_object_mut()
+        .context("configuration file must contain a JSON object")?;
+    let declared = object
+        .get("listeners")
+        .and_then(|item| item.get("endpoints"))
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|endpoints| !endpoints.is_empty());
+    if !declared {
+        object.insert("listeners".into(), serde_json::to_value(listeners)?);
+    }
+    let listener_ids: Vec<serde_json::Value> = object
+        .get("listeners")
+        .and_then(|item| item.get("endpoints"))
+        .and_then(serde_json::Value::as_array)
+        .map(|endpoints| {
+            endpoints
+                .iter()
+                .filter(|endpoint| {
+                    endpoint
+                        .get("enabled")
+                        .and_then(serde_json::Value::as_bool)
+                        .unwrap_or(true)
+                })
+                .filter_map(|endpoint| endpoint.get("id").cloned())
+                .collect()
+        })
+        .unwrap_or_default();
+    for section in ["vhosts", "redirects", "not_found_hosts"] {
+        let Some(items) = object
+            .get_mut(section)
+            .and_then(serde_json::Value::as_array_mut)
+        else {
+            continue;
+        };
+        for frontend in items.iter_mut().filter_map(|item| {
+            item.get_mut("frontend")
+                .and_then(serde_json::Value::as_object_mut)
+        }) {
+            frontend
+                .entry("listener_ids")
+                .or_insert_with(|| serde_json::Value::Array(listener_ids.clone()));
+        }
+    }
+    object
+        .entry("geoip_updates")
+        .or_insert_with(|| serde_json::json!({ "enabled": false }));
+    serde_json::from_value(value).context("invalid --config JSON")
+}
+
+fn read_bytes(path: &Path) -> Result<(Vec<u8>, Fingerprint)> {
     ensure!(path.is_absolute(), "--config requires an absolute filename");
     let mut options = fs::OpenOptions::new();
     options.read(true);
@@ -33,12 +104,16 @@ pub fn read(path: &Path) -> Result<(Config, Fingerprint)> {
         contents.len() <= MAX_CONFIG_BYTES,
         "configuration file exceeds size limit"
     );
-    let config = serde_json::from_slice(&contents).context("invalid --config JSON")?;
-    Ok((config, Sha256::digest(&contents).into()))
+    let fingerprint = Sha256::digest(&contents).into();
+    Ok((contents, fingerprint))
 }
 
 pub fn save(path: &Path, expected: Fingerprint, config: &Config) -> Result<Fingerprint> {
-    let (_, actual) = read(path)?;
+    ensure!(
+        !crate::runtime::headless_enabled(),
+        "headless mode never writes the configuration file"
+    );
+    let actual = fingerprint(path)?;
     if actual != expected {
         bail!("configuration file changed externally; reload before saving");
     }
@@ -69,7 +144,7 @@ pub fn save(path: &Path, expected: Fingerprint, config: &Config) -> Result<Finge
         let mut file = options.open(&temp)?;
         file.write_all(&bytes)?;
         file.sync_all()?;
-        if read(path)?.1 != expected {
+        if fingerprint(path)? != expected {
             bail!("configuration file changed during save");
         }
         fs::rename(&temp, path)?;

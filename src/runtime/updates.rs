@@ -30,10 +30,17 @@ impl App {
                 .await;
         };
         let (config, fingerprint) =
-            tokio::task::spawn_blocking(move || external_config::read(&file))
-                .await
-                .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            tokio::task::spawn_blocking(move || match headless_listeners() {
+                Some(listeners) => external_config::read_headless(&file, listeners),
+                None => external_config::read(&file),
+            })
+            .await
+            .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")))?;
+        if headless_enabled() {
+            ensure_headless_supported(&config)
                 .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")))?;
+        }
         self.update_as_action(
             Update {
                 expected_revision,
@@ -98,6 +105,12 @@ impl App {
         source_revision: Option<u64>,
         reload_hash: Option<external_config::Fingerprint>,
     ) -> Result<config::Envelope, ApiError> {
+        if headless_enabled() && reload_hash.is_none() {
+            return Err(ApiError(
+                StatusCode::FORBIDDEN,
+                "headless mode: the configuration file is read-only for RustProxy; edit it and reload".into(),
+            ));
+        }
         let slot = self.update_slots.clone().try_acquire_owned().map_err(|_| {
             ApiError(
                 StatusCode::TOO_MANY_REQUESTS,
@@ -164,7 +177,7 @@ impl App {
                     let target = path.clone();
                     let result = tokio::task::spawn_blocking(move || {
                         if let Some(reloaded) = reload_hash {
-                            if external_config::read(&target)?.1 != reloaded {
+                            if external_config::fingerprint(&target)? != reloaded {
                                 anyhow::bail!("configuration file changed during reload");
                             }
                             Ok(reloaded)

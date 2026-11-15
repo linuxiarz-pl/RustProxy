@@ -178,7 +178,7 @@ fn compile_routing(
                     .hosts
                     .iter()
                     .find(|name| {
-                        !name.starts_with("*.") && name.parse::<std::net::IpAddr>().is_err()
+                        !name.starts_with('*') && name.parse::<std::net::IpAddr>().is_err()
                     })
                     .cloned();
             }

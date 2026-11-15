@@ -26,6 +26,33 @@ mod tests {
     }
 
     #[test]
+    fn catch_all_host_serves_unmatched_names_after_exact_and_wildcard_hosts() {
+        let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        let mut catch_all = config.vhosts[0].clone();
+        catch_all.id = "catch-all".into();
+        catch_all.frontend.hosts = vec![" * ".into()];
+        config.vhosts.push(catch_all);
+        let snapshot = compile(config, 1, &policy()).unwrap();
+        let local = "127.0.0.1:8080".parse().unwrap();
+        let vhost = |host: &str| snapshot.frontend(host, local, false).map(|f| f.id.clone());
+        assert_eq!(vhost("localhost").as_deref(), Some("demo"));
+        assert_eq!(vhost("demo.localhost").as_deref(), Some("demo"));
+        for host in ["192.168.1.50", "app.example.org", "intranet"] {
+            assert_eq!(vhost(host).as_deref(), Some("catch-all"), "{host}");
+            assert!(snapshot.select_on(host, "/", local, false).is_some());
+        }
+    }
+
+    #[test]
+    fn catch_all_host_is_only_valid_alone() {
+        let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        config.vhosts[0].frontend.hosts = vec!["*.*".into()];
+        assert!(compile(config.clone(), 1, &policy()).is_err());
+        config.vhosts[0].frontend.hosts = vec!["*".into(), "*".into()];
+        assert!(compile(config, 1, &policy()).is_err());
+    }
+
+    #[test]
     fn configuration_above_legacy_limit_compiles() {
         let config = config_with_large_responses(5);
         let bytes = serde_json::to_vec(&config).unwrap().len();

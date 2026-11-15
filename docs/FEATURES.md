@@ -91,6 +91,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 ## Operations
 
 - Configuration stored in SQLite or in a JSON file, with validation before activation and hot reload.
+- Headless mode without the panel: configuration from a read-only JSON file, catch-all `*` host, reload by `SIGHUP`/`systemctl reload` and a `/healthz` endpoint ([Headless mode](HEADLESS.md)).
 - Revision history with diff and one-click restore.
 - Encrypted full backups and validated offline restore; encrypted Secret Store for credentials.
 - Docker and Podman discovery through a separate agent: publish containers as Vhosts with one switch, one-time agent provisioning codes, publishing from container labels, multiple domains and certificate lists per agent, host and container diagnostics with history, Docker alerts, Prometheus host metrics and optional Docker Overview cards; the Grafana dashboard covers several RustProxy servers.

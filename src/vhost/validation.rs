@@ -77,7 +77,7 @@ impl Vhost {
         );
         let mut hosts = std::collections::HashSet::new();
         for host in &mut self.frontend.hosts {
-            *host = crate::config::normalize_host_pattern(host)?;
+            *host = crate::config::normalize_frontend_host(host)?;
             ensure!(
                 hosts.insert(host.clone()),
                 "hostname {} is listed twice in this vhost",
