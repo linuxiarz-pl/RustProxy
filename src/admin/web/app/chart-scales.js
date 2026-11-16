@@ -50,6 +50,45 @@ window.rustProxyChartScale = (() => {
         }
         return `${format(n)}${unit === "percent" ? "%" : unit === "ms" ? " ms" : unit === "rate" ? "/s" : ""}`;
     }
+    // Crosshair: with axes enabled, dashed guide lines follow the pointer and
+    // label the Y value and X sample under it. Values come from the same
+    // axis data the overlay uses, so they match the drawn scale.
+    function crosshairValues(svg, event) {
+        const data = svg.rustProxyAxisData, box = svg.getBoundingClientRect();
+        if (!data || !box.width || !box.height) return null;
+        const fx = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
+        const fy = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
+        const span = data.bottom - data.top || 1, ratio = Math.max(0, (data.bottom - fy) / span);
+        const sample = data.count > 1 ? Math.round(fx * (data.count - 1)) + 1 : data.count;
+        const scales = Array.isArray(data.seriesScales) && data.seriesScales.length ? data.seriesScales : null;
+        const y = scales ? scales.map(([name, peak]) => `${name}: ${axisValue(peak * ratio, data.unit)}`).join(" · ") : `Y ${axisValue(data.peak * ratio, data.unit)}`;
+        return { box, fx, fy, y, x: data.count ? `X ${sample}/${data.count}` : "X –" };
+    }
+    function attachCrosshair(host, svg) {
+        const cross = document.createElement("div"); cross.className = "rp-chart-crosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true");
+        const vertical = document.createElement("i"), horizontal = document.createElement("i"), yLabel = document.createElement("span"), xLabel = document.createElement("span");
+        vertical.className = "rp-chart-crosshair-v"; horizontal.className = "rp-chart-crosshair-h"; yLabel.className = "rp-chart-crosshair-y"; xLabel.className = "rp-chart-crosshair-x";
+        cross.append(vertical, horizontal, yLabel, xLabel); host.append(cross);
+        let frame = 0, last = null;
+        const draw = () => {
+            frame = 0; if (!last || !host.isConnected) return;
+            const values = crosshairValues(svg, last); if (!values) { cross.hidden = true; return; }
+            // Client rectangles include the interface-scale transform; the
+            // overlay is positioned in the host's own (unscaled) pixels.
+            const hostBox = host.getBoundingClientRect(), scale = host.offsetWidth ? hostBox.width / host.offsetWidth : 1;
+            const left = (values.box.left - hostBox.left) / scale, top = (values.box.top - hostBox.top) / scale, width = values.box.width / scale, height = values.box.height / scale;
+            const x = left + values.fx * width, y = top + values.fy * height;
+            cross.style.setProperty("--rp-cross-left", `${left}px`); cross.style.setProperty("--rp-cross-top", `${top}px`);
+            cross.style.setProperty("--rp-cross-width", `${width}px`); cross.style.setProperty("--rp-cross-height", `${height}px`);
+            cross.style.setProperty("--rp-cross-x", `${x}px`); cross.style.setProperty("--rp-cross-y", `${y}px`);
+            cross.classList.toggle("is-right", values.fx > .6); cross.classList.toggle("is-low", values.fy > .7);
+            yLabel.textContent = values.y; xLabel.textContent = values.x; cross.hidden = false;
+        };
+        const move = event => { if (event.target.closest?.(".rp-chart-axis-x, .rp-chart-axis-series")) { cross.hidden = true; return; } last = event; if (!frame) frame = requestAnimationFrame(draw); };
+        const leave = () => { last = null; cross.hidden = true; };
+        host.addEventListener("pointermove", move); host.addEventListener("pointerdown", move);
+        host.addEventListener("pointerleave", leave); host.addEventListener("pointercancel", leave);
+    }
     function setAxisText(node, value) {
         if (node.textContent !== value) node.textContent = value;
     }
@@ -81,6 +120,7 @@ window.rustProxyChartScale = (() => {
                 x.append(tick);
             }
             host.append(overlay, perSeries, x);
+            attachCrosshair(host, svg);
         }
         const { peak: maximum, unit, count, top, bottom, clipped, seriesScales } = svg.rustProxyAxisData;
         const compact = svg.closest(".stat-chart") !== null;

@@ -983,7 +983,7 @@
     "vhTimingHeaderNames": "Nazwy metryk Server-Timing",
     "vhTimingHeaderNamesStandard": "Reverse proxy (proxy, upstream, proxy-cache)",
     "vhTimingHeaderNamesCdn": "Brzeg CDN (edge, origin, cdn-cache)",
-    "vhTimingHeaderNamesLegacy": "Sprzed 0.38.2 (proxy, origin, cache)",
+    "vhTimingHeaderNamesLegacy": "Tryb zgodności (proxy, origin, cache)",
     "vhTimingAllowOrigin": "Timing-Allow-Origin (originy, które mogą czytać czasy, albo *)",
     "vhRateEnabled": "Włącz limit żądań per IP klienta",
     "vhRateRequests": "Żądania na okno",

@@ -2,6 +2,16 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.38.6 — chart crosshair and editor layout
+
+Panel-only release: no configuration, API or proxy behavior changes.
+
+- **Chart crosshair:** with **Settings → Appearance → Show X/Y scales on charts** on, pointing at a chart (or touching it) shows dashed guide lines through the pointer with the Y value in the chart's unit and the X sample number; charts with one scale per series show each series' value. It follows the interface scale and corner style and is hidden when axes are off.
+- **Switches never share a row with fields:** in the vhost, stream, redirect and Web Service editors a switch that enables fields now takes its own row and a switch after fields starts a new row, so the fields below line up (for example HSTS, security headers, per-client IP rate limit, response identity and diagnostics, WebSocket, retries, keep-alive, passive health, .htaccess). **Override global TLS policy** has its own row above the TLS versions.
+- **Aligned fields:** fields in one row of an editor or settings form now start their inputs and drop-downs on the same line even when one caption wraps to more lines (for example Tinyauth URL / public login URL, passive health thresholds, Prometheus address / path); multi-line text areas take the whole row. Stacked switches no longer leave large gaps between them, most visible on phones.
+- **Server-Timing metric names:** the option for the pre-0.38.2 names is now labelled **Legacy (proxy, origin, cache)**; the stored value `legacy` is unchanged.
+- **Risk settings as switches:** **Force an incompatible certificate**, **Allow private origin IP** (backends and authentication providers) and **Allow local RustProxy listener as backend** are switches like the other settings, also in the Docker app editor. One-off confirmations before an action (ACME terms, production issuance, cache cleanup option) stay checkboxes.
+
 ## 0.38.5 — instant panel
 
 Panel-only release: no configuration, API or proxy behavior changes. Measured on a replay of a production installation with 50 Docker apps (same data before and after): page elements 116 000 → 20 000, tab switches typically 110–310 ms → 12–50 ms, opening **Docker vhosts** about 1.6 s of blocked page → under 100 ms, work per live update 50–135 ms → 10–45 ms.

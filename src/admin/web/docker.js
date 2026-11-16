@@ -1030,7 +1030,7 @@
       const transformEnabled = input("", "checkbox", "docker-transform-enabled switch"); transformEnabled.checked = assignment?.transform_enabled === true; const transformField = checkboxField("dockerTransform", transformEnabled);
       const compressionEnabled = input("", "checkbox", "docker-compression-enabled switch"); compressionEnabled.checked = assignment?.compression_enabled !== false; const compressionField = checkboxField("dockerCompression", compressionEnabled); compressionField.title = t("dockerCompressionHelp");
       const switches = el("div", undefined, "docker-switch-row"); switches.append(preserveLabel, forceSslField, websocketField, cacheField, compressionField, transformField);
-      const certMismatch = input("", "checkbox", "docker-cert-mismatch"); certMismatch.checked = assignment?.allow_certificate_mismatch === true;
+      const certMismatch = input("", "checkbox", "docker-cert-mismatch switch"); certMismatch.checked = assignment?.allow_certificate_mismatch === true;
       certMismatch.disabled = !agentCertificates(agent).length;
       if (certMismatch.disabled) certMismatch.checked = false;
       const mismatchLabel = el("label", undefined, "check");

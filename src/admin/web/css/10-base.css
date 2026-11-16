@@ -494,6 +494,13 @@ button.is-saving {
   font-size: 11px;
 }
 
+/* The 13px top margin lines a single toggle up with labelled fields above
+   it; stacked toggles only need a small step, and toggles laid out in rows
+   or editor grids use the container gap instead. */
+.check+.check {
+  margin-top: 6px !important;
+}
+
 .form-actions {
   display: flex;
   align-items: center;
