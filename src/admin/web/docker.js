@@ -367,7 +367,7 @@
       const member = poolIndex.get(route.pool_id)?.members?.[0];
       out.push({ agent, route, service, member, hosts: route.hosts });
     }
-    return out.sort((a, b) => `${a.agent.name}\u0000${a.hosts[0]}`.localeCompare(`${b.agent.name}\u0000${b.hosts[0]}`, locale(), { numeric: true, sensitivity: "base" }));
+    return out.sort((a, b) => compareText(`${a.agent.name}\u0000${a.hosts[0]}`, `${b.agent.name}\u0000${b.hosts[0]}`));
   }
   function revealService(agentId, serviceKey) {
     const row = [...document.querySelectorAll("#docker-discovery-list .docker-service-row")].find(item => item.dataset.viewKey === viewKey(agentId, serviceKey)); if (!row) return;
@@ -1119,14 +1119,14 @@
   }
   function sortRowsIn(holder) {
     const rows = [...holder.querySelectorAll(":scope > .docker-service-row")];
-    rows.sort((left, right) => { const a = left.dockerSort?.[listPrefs.sort] ?? "", b = right.dockerSort?.[listPrefs.sort] ?? ""; const result = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), locale(), { numeric: true, sensitivity: "base" }); return listPrefs.descending ? -result : result; });
+    rows.sort((left, right) => { const a = left.dockerSort?.[listPrefs.sort] ?? "", b = right.dockerSort?.[listPrefs.sort] ?? ""; const result = typeof a === "number" && typeof b === "number" ? a - b : compareText(a, b); return listPrefs.descending ? -result : result; });
     for (const row of rows) holder.append(row);
   }
   function sortServiceRows(card) {
     const holder = card.querySelector(".docker-service-list"); if (!holder) return;
     for (const group of holder.querySelectorAll(":scope > .docker-service-group")) { const body = group.querySelector(".docker-service-group-rows"); sortRowsIn(body); group.dockerSort = body.querySelector(".docker-service-row")?.dockerSort; }
     const rows = [...holder.querySelectorAll(":scope > .docker-service-row, :scope > .docker-service-group")];
-    rows.sort((left, right) => { const a = left.dockerSort?.[listPrefs.sort] ?? "", b = right.dockerSort?.[listPrefs.sort] ?? ""; const result = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), locale(), { numeric: true, sensitivity: "base" }); return listPrefs.descending ? -result : result; });
+    rows.sort((left, right) => { const a = left.dockerSort?.[listPrefs.sort] ?? "", b = right.dockerSort?.[listPrefs.sort] ?? ""; const result = typeof a === "number" && typeof b === "number" ? a - b : compareText(a, b); return listPrefs.descending ? -result : result; });
     for (const row of rows) holder.append(row);
   }
   function applyViewFilters() {

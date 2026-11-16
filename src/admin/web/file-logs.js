@@ -126,7 +126,7 @@
     }
     function orderedColumns() {
         const preferred = defaultColumnIds.filter(id => availableColumns.has(id));
-        const rest = [...availableColumns].filter(id => !defaultColumnIds.includes(id)).sort((a, b) => a.localeCompare(b, locale(), { sensitivity: "base" }));
+        const rest = [...availableColumns].filter(id => !defaultColumnIds.includes(id)).sort((a, b) => compareText(a, b, false));
         return [...preferred, ...rest];
     }
     function applyFields(fields = []) {

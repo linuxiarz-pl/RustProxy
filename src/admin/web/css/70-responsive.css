@@ -1115,12 +1115,26 @@
 
   .docker-agent-security,
   .docker-toolbar,
-  .docker-service-editor>summary,
   .security-editor>summary,
   .function-live-chart-footer,
   .certificate-api-credential-row {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  /* Keep the disclosure arrow and the title on one line; the route hint
+     wraps below them. A column layout put the arrow on its own row and let
+     the summary items spread vertically, leaving large empty gaps. */
+  details.docker-service-editor>summary {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 2px;
+  }
+
+  details.docker-service-editor>summary .docker-config-hint {
+    flex: 1 1 100%;
+    padding-left: 28px;
   }
 
   .docker-toolbar input[type=search],
