@@ -126,6 +126,10 @@ Under **Settings → Appearance → Charts**, turn on **Show X/Y scales on chart
 
 If axis labels look crowded in a small card or on mobile, disable the setting; the default presentation is unchanged.
 
+## Value tooltips on charts
+
+Under **Settings → Appearance → Charts**, **Show values on hover** is **off by default** and stored per administrator as `chart_tooltips: true|false` in `/api/preferences`. When it is on, pointing at a sampled line chart (or touching it) shows a dashed vertical line at the nearest sample, a dot on each series and a tooltip with the sample number and every series' name, colour and value at that sample, in the chart's unit. Values are read from the plotted lines with the chart's own scale. It works with or without **Show X/Y scales on charts**; with the scales on, a dashed horizontal line also marks the Y value under the pointer.
+
 ## Interpreting charts
 
 - The **Cache hit ratio** donut shows cumulative `HIT / (HIT + MISS)`: BYPASS and requests outside cache are deliberately excluded from its denominator.

@@ -45,6 +45,7 @@ fn overview_factory_preset_matches_registry_and_operator_visibility() {
     assert!(hidden.iter().all(|id| order.contains(id)));
     assert!(validate_admin_preferences(&AdminPreferences::default()).is_ok());
     assert!(!AdminPreferences::default().chart_axes);
+    assert!(!AdminPreferences::default().chart_tooltips);
     assert!(!AdminPreferences::default().interface_icons);
     assert!(!AdminPreferences::default().logo_animation);
     assert!(AdminPreferences::default().stable_dialog_position);
@@ -103,6 +104,19 @@ fn optional_interface_icons_preference_is_backward_compatible_and_off_by_default
     assert!(stored.contains("\"interface_icons\":true"));
     let recovered: AdminPreferences = serde_json::from_str(&stored).unwrap();
     assert!(recovered.interface_icons);
+}
+
+#[test]
+fn optional_chart_tooltips_preference_is_backward_compatible_and_off_by_default() {
+    let legacy: AdminPreferences = serde_json::from_str(r#"{"chart_axes":true}"#).unwrap();
+    assert!(!legacy.chart_tooltips);
+    let mut enabled = legacy.clone();
+    enabled.chart_tooltips = true;
+    assert!(validate_admin_preferences(&enabled).is_ok());
+    let stored = serde_json::to_string(&enabled).unwrap();
+    assert!(stored.contains("\"chart_tooltips\":true"));
+    let recovered: AdminPreferences = serde_json::from_str(&stored).unwrap();
+    assert!(recovered.chart_tooltips);
 }
 
 #[test]

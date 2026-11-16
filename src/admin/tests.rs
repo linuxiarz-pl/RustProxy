@@ -2174,6 +2174,7 @@ mod tests {
         assert_eq!(initial["time_format"], "24h");
         assert_eq!(initial["chart_style"], "default");
         assert_eq!(initial["chart_axes"], false);
+        assert_eq!(initial["chart_tooltips"], false);
         assert_eq!(initial["interface_icons"], false);
         assert_eq!(initial["logo_animation"], false);
         assert_eq!(initial["stable_dialog_position"], true);
@@ -2225,6 +2226,7 @@ mod tests {
         assert_eq!(legacy["time_format"], "24h");
         assert_eq!(legacy["chart_style"], "default");
         assert_eq!(legacy["chart_axes"], false);
+        assert_eq!(legacy["chart_tooltips"], false);
         assert_eq!(legacy["interface_icons"], false);
         assert_eq!(legacy["logo_animation"], false);
         assert_eq!(legacy["stable_dialog_position"], true);
@@ -2251,6 +2253,7 @@ mod tests {
             "time_format":"12h",
             "chart_style":"neon",
             "chart_axes":true,
+            "chart_tooltips":true,
             "interface_icons":true,
             "logo_animation":true,
             "stable_dialog_position":false,

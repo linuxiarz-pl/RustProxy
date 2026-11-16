@@ -487,11 +487,26 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
 }
 
 .cache-queue-key {
-  color: var(--blue);
+  color: var(--chart-tertiary);
 }
 
 .cache-io-key {
-  color: var(--transform-chart);
+  color: var(--chart-quaternary);
+}
+
+/* Legend keys use the same chart palette variables as their lines, so they
+   still match when a chart style (for example colour-blind) is selected. */
+.cache-hit-key,
+.cache-fill-key {
+  color: var(--chart-secondary);
+}
+
+.cache-miss-key {
+  color: var(--chart-accent);
+}
+
+.cache-bypass-key {
+  color: var(--chart-tertiary);
 }
 
 .config-history-dialog {

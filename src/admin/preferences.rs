@@ -158,6 +158,8 @@ struct AdminPreferences {
     #[serde(default)]
     chart_axes: bool,
     #[serde(default)]
+    chart_tooltips: bool,
+    #[serde(default)]
     interface_icons: bool,
     #[serde(default)]
     logo_animation: bool,
@@ -237,6 +239,7 @@ impl Default for AdminPreferences {
             time_format: default_admin_time_format(),
             chart_style: default_admin_chart_style(),
             chart_axes: false,
+            chart_tooltips: false,
             interface_icons: false,
             logo_animation: false,
             stable_dialog_position: default_admin_stable_dialog_position(),

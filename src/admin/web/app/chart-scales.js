@@ -50,25 +50,79 @@ window.rustProxyChartScale = (() => {
         }
         return `${format(n)}${unit === "percent" ? "%" : unit === "ms" ? " ms" : unit === "rate" ? "/s" : ""}`;
     }
-    // Crosshair: with axes enabled, dashed guide lines follow the pointer and
-    // label the Y value and X sample under it. Values come from the same
-    // axis data the overlay uses, so they match the drawn scale.
+    // Crosshair (Grafana-style): with value tooltips enabled, a dashed vertical line
+    // snaps to the nearest sample, each series gets a dot, and a tooltip lists
+    // every series' value at that sample; a dashed horizontal line marks the
+    // Y value under the pointer. Values are read back from the drawn lines
+    // with the chart's own axis scale, so they match what is plotted.
+    function lineSeries(svg) {
+        const box = svg.viewBox?.baseVal, height = box?.height || svg.clientHeight || 1;
+        return [...svg.querySelectorAll("polyline, path")].filter(node => !node.classList.contains("chart-grid") && !node.closest(".rp-chart-crosshair")).map(node => {
+            const style = getComputedStyle(node);
+            if (style.display === "none" || style.visibility === "hidden" || style.stroke === "none" || Number(style.strokeOpacity) === 0) return null;
+            const numbers = (node.getAttribute(node.tagName.toLowerCase() === "polyline" ? "points" : "d") || "").match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];
+            const points = []; for (let i = 0; i + 1 < numbers.length; i += 2) points.push([Number(numbers[i]), Number(numbers[i + 1])]);
+            return points.length ? { node, points, color: style.stroke, height } : null;
+        }).filter(Boolean);
+    }
+    function legendItems(svg) {
+        const card = svg.closest(".card, .stat, .mini-live-chart, .vhost-chart, .docker-service-metrics, article") || svg.parentElement?.parentElement;
+        if (!card) return [];
+        const swatch = item => {
+            const key = item.querySelector(":scope > i");
+            for (const [node, pseudo] of [[key, null], [item, "::before"], [key, "::before"]]) {
+                if (!node) continue;
+                const style = getComputedStyle(node, pseudo), visible = value => value && value !== "rgba(0, 0, 0, 0)" && value !== "transparent";
+                if (visible(style.backgroundColor)) return style.backgroundColor;
+                for (const side of ["Top", "Left", "Bottom"]) if (parseFloat(style[`border${side}Width`]) > 0 && visible(style[`border${side}Color`])) return style[`border${side}Color`];
+            }
+            return "";
+        };
+        return [...card.querySelectorAll("[class*=legend] > span, [class*=legend] > *[class*=key], [class*=-key]")].filter(item => !item.closest("svg, .rp-chart-axis-host") && (item.querySelector(":scope > i") || /(^|\s)\S*(key|legend-)\S*/.test(item.className))).map(item => {
+            const label = [...item.childNodes].filter(node => node.nodeType === 3 || (node.nodeType === 1 && !["B", "STRONG", "I"].includes(node.tagName))).map(node => node.textContent).join(" ").replace(/\s+/g, " ").trim();
+            return label ? { label, color: swatch(item) } : null;
+        }).filter(Boolean);
+    }
+    function seriesName(svg, series, index, legend, scales, total) {
+        if (total < 2) return "";
+        if (scales?.[index]) return scales[index][0];
+        const byColor = legend.filter(item => item.color === series.color);
+        if (byColor.length === 1) return byColor[0].label;
+        if (legend.length === total) return legend[index].label;
+        const token = `${series.node.id || ""} ${series.node.getAttribute("class") || ""}`.match(/(?:-|^)(h1|h2|h3|total|transform|hit|miss|bypass|open|exchange|rx|tx|[a-z0-9_]+?)-(?:line|sparkline)\b/i)?.[1];
+        return token ? token.replace(/_/g, " ").toUpperCase() : "";
+    }
     function crosshairValues(svg, event) {
         const data = svg.rustProxyAxisData, box = svg.getBoundingClientRect();
         if (!data || !box.width || !box.height) return null;
         const fx = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
         const fy = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
-        const span = data.bottom - data.top || 1, ratio = Math.max(0, (data.bottom - fy) / span);
-        const sample = data.count > 1 ? Math.round(fx * (data.count - 1)) + 1 : data.count;
+        const span = data.bottom - data.top || 1, ratio = y => Math.max(0, (data.bottom - y) / span);
         const scales = Array.isArray(data.seriesScales) && data.seriesScales.length ? data.seriesScales : null;
-        const y = scales ? scales.map(([name, peak]) => `${name}: ${axisValue(peak * ratio, data.unit)}`).join(" · ") : `Y ${axisValue(data.peak * ratio, data.unit)}`;
-        return { box, fx, fy, y, x: data.count ? `X ${sample}/${data.count}` : "X –" };
+        const series = lineSeries(svg), width = svg.viewBox?.baseVal?.width || box.width;
+        let snap = fx, sample = data.count > 1 ? Math.round(fx * (data.count - 1)) + 1 : data.count;
+        const rows = [];
+        if (series.length) {
+            const xs = series[0].points.map(([x]) => x), target = fx * width;
+            let index = 0; for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - target) < Math.abs(xs[index] - target)) index = i;
+            snap = xs[index] / width;
+            sample = data.count ? Math.min(data.count, Math.max(1, data.count - (xs.length - 1 - index))) : index + 1;
+            const legend = legendItems(svg);
+            series.forEach((line, i) => {
+                const point = line.points.reduce((best, current) => Math.abs(current[0] - xs[index]) < Math.abs(best[0] - xs[index]) ? current : best, line.points[0]);
+                const peak = scales?.[i]?.[1] ?? data.peak, fraction = point[1] / line.height;
+                rows.push({ name: seriesName(svg, line, i, legend, scales, series.length), color: line.color, value: axisValue(peak * ratio(fraction), data.unit), fy: fraction });
+            });
+        }
+        const y = scales ? "" : `Y ${axisValue(data.peak * ratio(fy), data.unit)}`;
+        return { box, fx, fy, snap, y, sample, count: data.count, rows };
     }
+    let activeCrosshair = null;
     function attachCrosshair(host, svg) {
         const cross = document.createElement("div"); cross.className = "rp-chart-crosshair"; cross.hidden = true; cross.setAttribute("aria-hidden", "true");
-        const vertical = document.createElement("i"), horizontal = document.createElement("i"), yLabel = document.createElement("span"), xLabel = document.createElement("span");
-        vertical.className = "rp-chart-crosshair-v"; horizontal.className = "rp-chart-crosshair-h"; yLabel.className = "rp-chart-crosshair-y"; xLabel.className = "rp-chart-crosshair-x";
-        cross.append(vertical, horizontal, yLabel, xLabel); host.append(cross);
+        const vertical = document.createElement("i"), horizontal = document.createElement("i"), yLabel = document.createElement("span"), dots = document.createElement("div"), tip = document.createElement("div");
+        vertical.className = "rp-chart-crosshair-v"; horizontal.className = "rp-chart-crosshair-h"; yLabel.className = "rp-chart-crosshair-y"; dots.className = "rp-chart-crosshair-dots"; tip.className = "rp-chart-tooltip";
+        cross.append(vertical, horizontal, yLabel, dots, tip); host.append(cross);
         let frame = 0, last = null;
         const draw = () => {
             frame = 0; if (!last || !host.isConnected) return;
@@ -77,14 +131,24 @@ window.rustProxyChartScale = (() => {
             // overlay is positioned in the host's own (unscaled) pixels.
             const hostBox = host.getBoundingClientRect(), scale = host.offsetWidth ? hostBox.width / host.offsetWidth : 1;
             const left = (values.box.left - hostBox.left) / scale, top = (values.box.top - hostBox.top) / scale, width = values.box.width / scale, height = values.box.height / scale;
-            const x = left + values.fx * width, y = top + values.fy * height;
+            const x = left + values.snap * width, y = top + values.fy * height, pointerX = left + values.fx * width;
             cross.style.setProperty("--rp-cross-left", `${left}px`); cross.style.setProperty("--rp-cross-top", `${top}px`);
             cross.style.setProperty("--rp-cross-width", `${width}px`); cross.style.setProperty("--rp-cross-height", `${height}px`);
             cross.style.setProperty("--rp-cross-x", `${x}px`); cross.style.setProperty("--rp-cross-y", `${y}px`);
-            cross.classList.toggle("is-right", values.fx > .6); cross.classList.toggle("is-low", values.fy > .7);
-            yLabel.textContent = values.y; xLabel.textContent = values.x; cross.hidden = false;
+            yLabel.textContent = values.y; yLabel.hidden = !values.y;
+            dots.replaceChildren(...values.rows.map(row => { const dot = document.createElement("i"); dot.style.left = `${x}px`; dot.style.top = `${top + row.fy * height}px`; dot.style.background = row.color; return dot; }));
+            const head = document.createElement("b"); head.textContent = values.count ? `${t("chartAxisSample")} ${values.sample}/${values.count}` : "–";
+            tip.replaceChildren(head, ...values.rows.map(row => {
+                const line = document.createElement("span"), key = document.createElement("i"), name = document.createElement("span"), value = document.createElement("strong");
+                key.style.background = row.color; name.textContent = row.name; value.textContent = row.value; line.append(key, name, value); return line;
+            }));
+            tip.hidden = !values.rows.length; cross.hidden = false;
+            if (activeCrosshair && activeCrosshair !== cross) activeCrosshair.hidden = true; activeCrosshair = cross;
+            const hostWidth = host.offsetWidth, tipWidth = tip.offsetWidth || 160, tipHeight = tip.offsetHeight || 40;
+            const tipLeft = pointerX + 14 + tipWidth > hostWidth ? Math.max(0, pointerX - 14 - tipWidth) : pointerX + 14;
+            tip.style.left = `${tipLeft}px`; tip.style.top = `${Math.max(0, Math.min(top + height - tipHeight, y - tipHeight / 2))}px`;
         };
-        const move = event => { if (event.target.closest?.(".rp-chart-axis-x, .rp-chart-axis-series")) { cross.hidden = true; return; } last = event; if (!frame) frame = requestAnimationFrame(draw); };
+        const move = event => { if (!tooltipsOn() || event.target.closest?.(".rp-chart-axis-x, .rp-chart-axis-series")) { cross.hidden = true; return; } last = event; if (!frame) frame = requestAnimationFrame(draw); };
         const leave = () => { last = null; cross.hidden = true; };
         host.addEventListener("pointermove", move); host.addEventListener("pointerdown", move);
         host.addEventListener("pointerleave", leave); host.addEventListener("pointercancel", leave);
@@ -92,6 +156,11 @@ window.rustProxyChartScale = (() => {
     function setAxisText(node, value) {
         if (node.textContent !== value) node.textContent = value;
     }
+    // The overlay host is needed for X/Y scales and for value tooltips; each
+    // is a separate appearance preference, both off by default.
+    const axesOn = () => document.documentElement.dataset.chartAxes === "true";
+    const tooltipsOn = () => document.documentElement.dataset.chartTooltips === "true";
+    const axesWanted = () => axesOn() || tooltipsOn();
     function renderAxes(svg) {
         if (!svg?.isConnected || !svg.rustProxyAxisData) return;
         let host = svg.parentElement;
@@ -123,6 +192,7 @@ window.rustProxyChartScale = (() => {
             attachCrosshair(host, svg);
         }
         const { peak: maximum, unit, count, top, bottom, clipped, seriesScales } = svg.rustProxyAxisData;
+        host.classList.toggle("rp-chart-axis-off", !axesOn());
         const compact = svg.closest(".stat-chart") !== null;
         host.classList.toggle("rp-chart-axis-compact", compact);
         const multi = Array.isArray(seriesScales) && seriesScales.length > 0;
@@ -163,10 +233,10 @@ window.rustProxyChartScale = (() => {
             seriesScales: Array.isArray(seriesScales) ? seriesScales.filter(row =>
                 Array.isArray(row) && typeof row[0] === "string" && Number.isFinite(row[1]) && row[1] >= 0) : null,
         };
-        if (document.documentElement.dataset.chartAxes === "true") renderAxes(svg);
+        if (axesWanted()) renderAxes(svg);
     }
     function refreshAxes() {
-        const show = document.documentElement.dataset.chartAxes === "true";
+        const show = axesWanted();
         for (const svg of document.querySelectorAll("svg:not(.ui-icon)")) {
             if (show && svg.rustProxyAxisData) renderAxes(svg);
             else if (!show && svg.parentElement?.classList.contains("rp-chart-axis-host")) {

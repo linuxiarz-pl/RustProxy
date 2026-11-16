@@ -4159,6 +4159,11 @@
             "default": false,
             "description": "Account-scoped optional X/Y scales on sampled time-series charts. Shows the same Y range used to draw each SVG and X sample indices rather than inferred elapsed time; does not change adaptive scaling."
           },
+          "chart_tooltips": {
+            "type": "boolean",
+            "default": false,
+            "description": "Since 0.38.6. Account-scoped optional value tooltips on sampled time-series charts: pointing at a chart snaps a dashed line to the nearest sample and lists every series' value there. Independent of chart_axes; presentation only."
+          },
           "interface_icons": {
             "type": "boolean",
             "default": false,

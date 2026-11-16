@@ -456,7 +456,7 @@ function renderNetworkInterfaceCharts(interfaces, appendSample) {
     if (children.length !== target.children.length || children.some((node, index) => node !== target.children[index])) {
         target.replaceChildren(...children);
 
-        if (document.documentElement.dataset.chartAxes === "true") window.rustProxyChartScale.refreshAxes();
+        if (document.documentElement.dataset.chartAxes === "true" || document.documentElement.dataset.chartTooltips === "true") window.rustProxyChartScale.refreshAxes();
     }
 }
 

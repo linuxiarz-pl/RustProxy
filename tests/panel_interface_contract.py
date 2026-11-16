@@ -89,6 +89,11 @@ assert 'html[data-stable-dialog-position="true"] dialog.vhost-dialog[open]' in e
 assert openapi["components"]["schemas"]["AdminPreferences"]["properties"]["stable_dialog_position"]["default"] is True
 assert pl.get("stableDialogPosition") and pl.get("stableDialogPositionHelp")
 assert "ui-switch-controls" in id_set, "Appearance must expose the switch controls toggle"
+assert "ui-chart-tooltips" in id_set, "Appearance must expose the chart value tooltip toggle"
+assert re.search(r"chart_tooltips:\s*false", preferences_js), "chart tooltips must default off in the panel"
+assert "saveAppearancePreference({ chart_tooltips: next }" in preferences_js
+assert openapi["components"]["schemas"]["AdminPreferences"]["properties"]["chart_tooltips"]["default"] is False
+assert pl.get("chartTooltips") and pl.get("chartTooltipsHelp")
 assert re.search(r"switch_controls:\s*true", preferences_js), "switch controls must default on in the panel"
 assert "applyAdminSwitchControls(value.switch_controls)" in preferences_js
 assert "saveAppearancePreference({ switch_controls: next }" in preferences_js

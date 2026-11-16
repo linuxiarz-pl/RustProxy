@@ -83,7 +83,8 @@
 .appearance-logo-animation-setting,
 .appearance-stable-dialog-position-setting,
 .appearance-switch-controls-setting,
-.appearance-chart-axes-setting {
+.appearance-chart-axes-setting,
+.appearance-chart-tooltips-setting {
   align-self: center;
   min-width: 0;
 }
@@ -92,17 +93,20 @@
 .appearance-logo-animation-setting>span,
 .appearance-stable-dialog-position-setting>span,
 .appearance-switch-controls-setting>span,
-.appearance-chart-axes-setting>span {
+.appearance-chart-axes-setting>span,
+.appearance-chart-tooltips-setting>span {
   display: grid;
   gap: 4px;
   min-width: 0;
 }
 
-.appearance-chart-axes-setting>span b {
+.appearance-chart-axes-setting>span b,
+.appearance-chart-tooltips-setting>span b {
   font-weight: 600;
 }
 
-.appearance-chart-axes-setting>span small {
+.appearance-chart-axes-setting>span small,
+.appearance-chart-tooltips-setting>span small {
   color: var(--muted);
   font-size: 10px;
   line-height: 1.45;
