@@ -38,8 +38,8 @@ window.rustProxyChartScale = (() => {
     function axisValue(value, unit) {
         if (value === 0) return "0";
         const n = Number(value);
-        const format = v => v.toLocaleString(typeof locale === "function" ? locale() : undefined,
-            { maximumFractionDigits: v < 1 ? 3 : v < 10 ? 2 : 1 });
+        const digits = v => v < 1 ? 3 : v < 10 ? 2 : 1;
+        const format = v => typeof formatNumber === "function" ? formatNumber(v, digits(v)) : v.toLocaleString(undefined, { maximumFractionDigits: digits(v) });
         if (unit === "bytes" || unit === "bytes/s") {
             let magnitude = n, suffix = "B";
             for (const next of ["KiB", "MiB", "GiB", "TiB"]) {

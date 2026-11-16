@@ -51,8 +51,13 @@ window.rustProxyOverviewRows = (() => {
             if (needed > spanOf(card)) setSpan(node, needed, columns);
         }
     }
+    // Measuring forces a layout of the whole document. While Overview is
+    // hidden there is nothing to measure; remember it and re-run once the
+    // grid is shown again (the ResizeObserver below fires on that change).
+    let hiddenPending = false;
     function apply() {
         frame = 0;
+        if (grid.closest(".panel")?.hidden) { hiddenPending = true; return; }
         if (!grid.getClientRects().length || grid.classList.contains("is-overview-sorting") || grid.classList.contains("is-manual-dragging")) return;
         if (!enabled()) { if (grid.classList.contains("has-row-units")) clear(); return; }
         lastRun = performance.now();
@@ -389,7 +394,7 @@ window.rustProxyOverviewRows = (() => {
     }
     if (typeof ResizeObserver === "function") {
         new ResizeObserver(() => {
-            if (grid.clientWidth && grid.clientWidth !== lastWidth) { shrinkVotes.clear(); schedule(true); }
+            if (grid.clientWidth && (grid.clientWidth !== lastWidth || hiddenPending)) { hiddenPending = false; shrinkVotes.clear(); schedule(true); }
         }).observe(grid);
     }
     document.fonts?.ready?.then(() => schedule(true));

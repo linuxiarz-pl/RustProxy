@@ -254,7 +254,7 @@ function syncSettingsDirtyIndicators() {
 }
 function setSettingsDirty(id, dirty = true) { if (dirty) settingsDirty.add(id); else settingsDirty.delete(id); syncSettingsDirtyIndicators(); }
 function clearSettingsDirty() { settingsDirty.clear(); syncSettingsDirtyIndicators(); }
-const fmt = (value, digits = 0) => value == null ? t("unavailable") : Number(value).toLocaleString(locale(), { maximumFractionDigits: digits });
+const fmt = (value, digits = 0) => value == null ? t("unavailable") : formatNumber(value, digits);
 const fmtBytes = value => value == null ? t("unavailable") : bytes(value);
 function setOptionalMetric(id, supported, text) {
     const node = $(id); if (!node) return;

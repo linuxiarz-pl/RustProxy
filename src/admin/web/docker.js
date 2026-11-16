@@ -584,6 +584,14 @@
     control.disabled = sections.length === 0; control.dataset.i18n = key; control.textContent = t(key);
     control.setAttribute("aria-expanded", String(allOpen));
   }
+  // Only statistics sections near the viewport are redrawn on live updates;
+  // a section scrolled into view is refreshed right away.
+  let metricsFrame = 0;
+  const metricsObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver(entries => {
+    let revealed = false;
+    for (const entry of entries) { const wasOut = entry.target.dockerInView === false; entry.target.dockerInView = entry.isIntersecting; if (entry.isIntersecting && wasOut) revealed = true; }
+    if (revealed && !metricsFrame) metricsFrame = requestAnimationFrame(() => { metricsFrame = 0; renderDockerMetrics(); });
+  }, { rootMargin: "300px 0px" }) : null;
   function statisticsSection(agent, serviceKey) {
     const section = el("details", undefined, "docker-service-editor docker-service-metrics");
     section.dataset.viewKey = viewKey(agent.id, serviceKey);
@@ -602,11 +610,11 @@
     svg.setAttribute("viewBox", "0 0 320 54"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-label", t("vhLifetimeChart"));
     const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline"); line.setAttribute("class", "vhost-chart-line");
     svg.append(line); chart.append(svg); section.append(chart);
-    section.dockerMetricView = { fields, chartValue, line };
+    section.dockerMetricView = { fields, chartValue, line }; metricsObserver?.observe(section);
     section.addEventListener("toggle", () => {
       if (section.open) collapsedMetrics.delete(section.dataset.viewKey);
       else collapsedMetrics.add(section.dataset.viewKey);
-      syncMetricsToggle();
+      syncMetricsToggle(); if (section.open) renderDockerMetrics();
     });
     return section;
   }
@@ -634,7 +642,11 @@
         history.snapshot = value; history.metrics = value; metricHistory.set(route.pool_id, history);
       }
     }
+    // History is sampled always; the DOM is touched only for open sections of
+    // the visible panel (a section is refreshed when it is opened).
+    if (typeof currentPanel !== "undefined" && currentPanel !== "docker-vhosts") return;
     for (const section of document.querySelectorAll("#docker-discovery-list .docker-service-metrics")) {
+      if (!section.open || section.dockerInView === false) continue;
       const [agentId, serviceKey] = [section.dataset.agentId, section.dataset.serviceKey];
       const route = poolRoutes.find(item => item.agent_id === agentId && item.service_key === serviceKey);
       const history = route && metricHistory.get(route.pool_id), metrics = history?.metrics;
@@ -895,6 +907,7 @@
     };
   }
   async function saveAssignment(agentId, row, publish) {
+    row._ensureEditor?.();
     const current = structuredClone(cfg()), agent = current.agents.find(item => item.id === agentId); if (!agent) return false;
     const index = (agent.assignments || []).findIndex(item => item.service_key === row.dataset.key);
     if (publish) {
@@ -988,68 +1001,86 @@
     const headActions = el("div", undefined, "docker-service-head-actions"); headActions.append(runtimeSummary(runtime, assignment, stale), quickActions, visibility); top.append(publishLabel, meta, headActions); row.append(top);
 
     const editor = el("details", undefined, "docker-service-editor"), editorSummary = el("summary"), editorTitle = el("span", t("dockerConfigureService")), editorHint = el("small", "", "fine docker-config-hint"); editorSummary.append(editorTitle, editorHint); editor.append(editorSummary);
-    const route = el("div", undefined, "docker-route-grid"), host = input(assignment?.hostname || service?.technical_name || "", "text", "docker-hostname"); host.maxLength = 253; host.placeholder = service?.technical_name || "app1";
-    row.dockerSyncActions = () => syncOpenActions(host.value);
-    let aliases; const aliasChanged = () => { updateHint?.(); row.dispatchEvent(new Event("input", { bubbles: true })); }; aliases = aliasEditor(assignment?.aliases || [], aliasChanged, { domains, master: () => domainSelect.value }); row._readAliases = aliases.read;
-    const hostField = el("label", undefined, "docker-field docker-hostname-field"), hostRow = el("div", undefined, "docker-hostname-row"), hostHelp = el("small", "", "fine");
-    hostRow.append(host, domainSelect); hostField.append(el("span", t("dockerHostname")), hostRow, hostHelp);
-    const syncHostHelp = () => { const full = expandedHost(host.value, domainSelect.value); hostHelp.textContent = `${t("dockerHostnameHelp").replace("{domain}", domainSelect.value || "-")}${full ? ` → ${full}` : ""}`; };
-    domainSelect.addEventListener("change", () => { syncHostHelp(); aliases.refresh(); syncOpenActions(host.value); updateHint(); }); host.addEventListener("input", syncHostHelp);
-    const target = el("select", undefined, "docker-target-ip"), auto = el("option", agent.default_target_ip ? `${t("dockerBackendIpAuto")} (${agent.default_target_ip})` : t("dockerBackendIpAuto")); auto.value = ""; target.append(auto); for (const [ip, label] of targetOptions(inventory, service, assignment, agent)) { const option = el("option", label); option.value = ip; target.append(option); } target.value = assignment?.target_ip || "";
-    const scheme = el("select", undefined, "docker-scheme"); for (const name of ["http", "https"]) { const option = el("option", name.toUpperCase()); option.value = name; scheme.append(option); } scheme.value = assignment?.scheme || "http";
-    const preserve = input("", "checkbox", "docker-preserve-host switch"); preserve.checked = assignment?.preserve_host !== false; const preserveLabel = checkboxField("dockerPreserveHost", preserve); preserveLabel.classList.add("docker-preserve-field");
-    const forceSsl = input("", "checkbox", "docker-force-ssl switch"), forceCapable = canForceSsl(agent); forceSsl.checked = assignment ? assignment.force_ssl === true : forceCapable; forceSsl.disabled = !forceCapable; const forceSslField = checkboxField("dockerForceSsl", forceSsl); if (!forceCapable) forceSslField.append(el("small", t("dockerForceSslUnavailable"), "fine"));
-    const websockets = input("", "checkbox", "docker-websockets switch"); websockets.checked = assignment?.websockets !== false; const websocketField = checkboxField("dockerWebsockets", websockets);
-    const cacheEnabled = input("", "checkbox", "docker-cache-enabled switch"); cacheEnabled.checked = assignment?.cache_enabled === true; const cacheField = checkboxField("dockerCache", cacheEnabled);
-    const transformEnabled = input("", "checkbox", "docker-transform-enabled switch"); transformEnabled.checked = assignment?.transform_enabled === true; const transformField = checkboxField("dockerTransform", transformEnabled);
-    const compressionEnabled = input("", "checkbox", "docker-compression-enabled switch"); compressionEnabled.checked = assignment?.compression_enabled !== false; const compressionField = checkboxField("dockerCompression", compressionEnabled); compressionField.title = t("dockerCompressionHelp");
-    const switches = el("div", undefined, "docker-switch-row"); switches.append(preserveLabel, forceSslField, websocketField, cacheField, compressionField, transformField);
-    const certMismatch = input("", "checkbox", "docker-cert-mismatch"); certMismatch.checked = assignment?.allow_certificate_mismatch === true;
-    certMismatch.disabled = !agentCertificates(agent).length;
-    if (certMismatch.disabled) certMismatch.checked = false;
-    const mismatchLabel = el("label", undefined, "check");
-    mismatchLabel.append(certMismatch, el("span", t("dockerCertMismatchForce")));
-    mismatchLabel.title = t(certMismatch.disabled ? "dockerCertMismatchUnavailable" : "dockerCertMismatchWarning");
-    const certificateBar = el("div", undefined, "docker-service-certificate-bar");
-    const certificateHint = el("small", "", "fine docker-certificate-hint"); certificateBar.append(mismatchLabel, certificateHint);
-    const syncCertificateHint = () => {
-      const ids = agentCertificates(agent), hosts = [expandedHost(host.value.trim() || technical, domainSelect.value), ...aliases.peek().map(alias => expandedHost(alias, domainSelect.value))].filter(Boolean);
-      certificateHint.classList.remove("is-warn");
-      if (!ids.length) {
-        const all = (envelope?.config?.tls?.certificates || []).map(cert => cert.id), uncovered = hosts.filter(name => !pickCertificate(all, [name])), picked = hosts.length ? pickCertificate(all, hosts.slice(0, 1)) : "";
-        if (uncovered.length) { certificateHint.textContent = t("dockerCertificateHintAutoMissing").replace("{hosts}", uncovered.join(", ")); certificateHint.classList.add("is-warn"); }
-        else certificateHint.textContent = picked ? t("dockerCertificateHintAutoMatched").replace("{id}", picked) : t("dockerCertificateHintAuto");
-        return;
-      }
-      const picked = pickCertificate(ids, hosts);
-      certificateHint.textContent = picked ? t("dockerCertificateHintMatched").replace("{id}", picked) : t(certMismatch.checked ? "dockerCertificateHintForced" : "dockerCertificateHintGeneric").replace("{id}", ids[0]);
-    };
-    const backendIpSettings = el("div", undefined, "docker-backend-ip-settings");
-    backendIpSettings.append(labeled("dockerBackendIp", target), certificateBar);
+    // The editor is the largest part of a service card (hundreds of elements
+    // each); build it on first open, or right before saving, instead of for
+    // every service on every render. Until then the summary, search and quick
+    // actions use the stored assignment.
+    const hintFor = ({ hostname, domain, targetLabel, scheme, h2, h3, aliasCount }) => `${expandedHost(hostname || technical, domain) || hostname || technical} → ${String(scheme || "http").toUpperCase()} · ${targetLabel} · H1${h2 ? "/H2" : ""}${h3 ? "/H3" : ""}${aliasCount ? ` · +${aliasCount} ${t("dockerAliasesShort")}` : ""}`;
+    const initialHost = assignment?.hostname || service?.technical_name || "";
+    let host = null, apply = null, editorBuilt = false;
+    const hostValue = () => host ? host.value : initialHost;
+    row.dockerSyncActions = () => syncOpenActions(hostValue());
+    const initialTargetLabel = () => { const ip = assignment?.target_ip || ""; if (!ip) return agent.default_target_ip ? `${t("dockerBackendIpAuto")} (${agent.default_target_ip})` : t("dockerBackendIpAuto"); return targetOptions(inventory, service, assignment, agent).find(([value]) => value === ip)?.[1] || ip; };
+    editorHint.textContent = hintFor({ hostname: initialHost.trim(), domain: masterDomain(agent, assignment), targetLabel: initialTargetLabel(), scheme: assignment?.scheme, h2: assignment?.http2_enabled !== false, h3: assignment ? assignment.http3_enabled !== false : false, aliasCount: (assignment?.aliases || []).length });
+    row.dockerSearchText = [initialHost, ...(assignment?.aliases || []), assignment?.target_ip || "", assignment?.scheme || "http"].join(" ").toLowerCase();
+    const buildEditor = () => {
+      if (editorBuilt) return; editorBuilt = true;
+      const route = el("div", undefined, "docker-route-grid"); host = input(initialHost, "text", "docker-hostname"); host.maxLength = 253; host.placeholder = service?.technical_name || "app1";
+      let aliases; const aliasChanged = () => { updateHint?.(); row.dispatchEvent(new Event("input", { bubbles: true })); }; aliases = aliasEditor(assignment?.aliases || [], aliasChanged, { domains, master: () => domainSelect.value }); row._readAliases = aliases.read;
+      const hostField = el("label", undefined, "docker-field docker-hostname-field"), hostRow = el("div", undefined, "docker-hostname-row"), hostHelp = el("small", "", "fine");
+      hostRow.append(host, domainSelect); hostField.append(el("span", t("dockerHostname")), hostRow, hostHelp);
+      const syncHostHelp = () => { const full = expandedHost(host.value, domainSelect.value); hostHelp.textContent = `${t("dockerHostnameHelp").replace("{domain}", domainSelect.value || "-")}${full ? ` → ${full}` : ""}`; };
+      domainSelect.addEventListener("change", () => { syncHostHelp(); aliases.refresh(); syncOpenActions(host.value); updateHint(); }); host.addEventListener("input", syncHostHelp);
+      const target = el("select", undefined, "docker-target-ip"), auto = el("option", agent.default_target_ip ? `${t("dockerBackendIpAuto")} (${agent.default_target_ip})` : t("dockerBackendIpAuto")); auto.value = ""; target.append(auto); for (const [ip, label] of targetOptions(inventory, service, assignment, agent)) { const option = el("option", label); option.value = ip; target.append(option); } target.value = assignment?.target_ip || "";
+      const scheme = el("select", undefined, "docker-scheme"); for (const name of ["http", "https"]) { const option = el("option", name.toUpperCase()); option.value = name; scheme.append(option); } scheme.value = assignment?.scheme || "http";
+      const preserve = input("", "checkbox", "docker-preserve-host switch"); preserve.checked = assignment?.preserve_host !== false; const preserveLabel = checkboxField("dockerPreserveHost", preserve); preserveLabel.classList.add("docker-preserve-field");
+      const forceSsl = input("", "checkbox", "docker-force-ssl switch"), forceCapable = canForceSsl(agent); forceSsl.checked = assignment ? assignment.force_ssl === true : forceCapable; forceSsl.disabled = !forceCapable; const forceSslField = checkboxField("dockerForceSsl", forceSsl); if (!forceCapable) forceSslField.append(el("small", t("dockerForceSslUnavailable"), "fine"));
+      const websockets = input("", "checkbox", "docker-websockets switch"); websockets.checked = assignment?.websockets !== false; const websocketField = checkboxField("dockerWebsockets", websockets);
+      const cacheEnabled = input("", "checkbox", "docker-cache-enabled switch"); cacheEnabled.checked = assignment?.cache_enabled === true; const cacheField = checkboxField("dockerCache", cacheEnabled);
+      const transformEnabled = input("", "checkbox", "docker-transform-enabled switch"); transformEnabled.checked = assignment?.transform_enabled === true; const transformField = checkboxField("dockerTransform", transformEnabled);
+      const compressionEnabled = input("", "checkbox", "docker-compression-enabled switch"); compressionEnabled.checked = assignment?.compression_enabled !== false; const compressionField = checkboxField("dockerCompression", compressionEnabled); compressionField.title = t("dockerCompressionHelp");
+      const switches = el("div", undefined, "docker-switch-row"); switches.append(preserveLabel, forceSslField, websocketField, cacheField, compressionField, transformField);
+      const certMismatch = input("", "checkbox", "docker-cert-mismatch"); certMismatch.checked = assignment?.allow_certificate_mismatch === true;
+      certMismatch.disabled = !agentCertificates(agent).length;
+      if (certMismatch.disabled) certMismatch.checked = false;
+      const mismatchLabel = el("label", undefined, "check");
+      mismatchLabel.append(certMismatch, el("span", t("dockerCertMismatchForce")));
+      mismatchLabel.title = t(certMismatch.disabled ? "dockerCertMismatchUnavailable" : "dockerCertMismatchWarning");
+      const certificateBar = el("div", undefined, "docker-service-certificate-bar");
+      const certificateHint = el("small", "", "fine docker-certificate-hint"); certificateBar.append(mismatchLabel, certificateHint);
+      const syncCertificateHint = () => {
+        const ids = agentCertificates(agent), hosts = [expandedHost(host.value.trim() || technical, domainSelect.value), ...aliases.peek().map(alias => expandedHost(alias, domainSelect.value))].filter(Boolean);
+        certificateHint.classList.remove("is-warn");
+        if (!ids.length) {
+          const all = (envelope?.config?.tls?.certificates || []).map(cert => cert.id), uncovered = hosts.filter(name => !pickCertificate(all, [name])), picked = hosts.length ? pickCertificate(all, hosts.slice(0, 1)) : "";
+          if (uncovered.length) { certificateHint.textContent = t("dockerCertificateHintAutoMissing").replace("{hosts}", uncovered.join(", ")); certificateHint.classList.add("is-warn"); }
+          else certificateHint.textContent = picked ? t("dockerCertificateHintAutoMatched").replace("{id}", picked) : t("dockerCertificateHintAuto");
+          return;
+        }
+        const picked = pickCertificate(ids, hosts);
+        certificateHint.textContent = picked ? t("dockerCertificateHintMatched").replace("{id}", picked) : t(certMismatch.checked ? "dockerCertificateHintForced" : "dockerCertificateHintGeneric").replace("{id}", ids[0]);
+      };
+      const backendIpSettings = el("div", undefined, "docker-backend-ip-settings");
+      backendIpSettings.append(labeled("dockerBackendIp", target), certificateBar);
 
-    const h2Enabled = input("", "checkbox", "docker-http2-enabled switch"); h2Enabled.checked = assignment?.http2_enabled !== false;
-    const h3Enabled = input("", "checkbox", "docker-http3-enabled switch"); h3Enabled.checked = assignment ? assignment.http3_enabled !== false : false;
-    const protocolBox = el("details", undefined, "docker-protocol-editor"), protocolSummary = el("summary");
-    protocolSummary.append(el("span", t("dockerFrontendProtocols")), el("small", t("dockerFrontendProtocolsHelp"), "fine"));
-    const protocolOptions = el("div", undefined, "docker-protocol-options");
-    const h1 = el("span", undefined, "docker-protocol-fixed");
-    h1.append(el("strong", "HTTP/1.1"), el("small", t("dockerHttp1Always"), "fine"));
-    protocolOptions.append(h1, checkboxField("dockerHttp2Enabled", h2Enabled), checkboxField("dockerHttp3Enabled", h3Enabled));
-    protocolBox.append(protocolSummary, protocolOptions);
-    route.append(hostField, aliases.node, backendIpSettings, labeled("dockerBackendScheme", scheme), switches); syncHostHelp();
-    editor.append(route, protocolBox, aclEditor(assignment, agent), securityEditor(assignment), cacheEditor(assignment, agent, key, cacheEnabled), diagnosticsEditor(assignment), timeoutEditor(assignment), healthEditor(assignment), passiveHealthEditor(assignment));
-    const actions = el("div", undefined, "docker-service-actions"), apply = el("button", t("dockerApplyService"), "outline docker-apply"); apply.type = "button"; apply.disabled = !publish.checked; apply.addEventListener("click", async () => { apply.disabled = true; try { await saveAssignment(agent.id, row, true); } catch (error) { toast(error.message, true); } finally { if (row.isConnected) apply.disabled = !publish.checked; } }); actions.append(apply); editor.append(actions); row.append(editor);
+      const h2Enabled = input("", "checkbox", "docker-http2-enabled switch"); h2Enabled.checked = assignment?.http2_enabled !== false;
+      const h3Enabled = input("", "checkbox", "docker-http3-enabled switch"); h3Enabled.checked = assignment ? assignment.http3_enabled !== false : false;
+      const protocolBox = el("details", undefined, "docker-protocol-editor"), protocolSummary = el("summary");
+      protocolSummary.append(el("span", t("dockerFrontendProtocols")), el("small", t("dockerFrontendProtocolsHelp"), "fine"));
+      const protocolOptions = el("div", undefined, "docker-protocol-options");
+      const h1 = el("span", undefined, "docker-protocol-fixed");
+      h1.append(el("strong", "HTTP/1.1"), el("small", t("dockerHttp1Always"), "fine"));
+      protocolOptions.append(h1, checkboxField("dockerHttp2Enabled", h2Enabled), checkboxField("dockerHttp3Enabled", h3Enabled));
+      protocolBox.append(protocolSummary, protocolOptions);
+      route.append(hostField, aliases.node, backendIpSettings, labeled("dockerBackendScheme", scheme), switches); syncHostHelp();
+      editor.append(route, protocolBox, aclEditor(assignment, agent), securityEditor(assignment), cacheEditor(assignment, agent, key, cacheEnabled), diagnosticsEditor(assignment), timeoutEditor(assignment), healthEditor(assignment), passiveHealthEditor(assignment));
+      const actions = el("div", undefined, "docker-service-actions"); apply = el("button", t("dockerApplyService"), "outline docker-apply"); apply.type = "button"; apply.disabled = !publish.checked; apply.addEventListener("click", async () => { apply.disabled = true; try { await saveAssignment(agent.id, row, true); } catch (error) { toast(error.message, true); } finally { if (row.isConnected) apply.disabled = !publish.checked; } }); actions.append(apply); editor.append(actions);
+      function updateHint() { syncCertificateHint(); editorHint.textContent = hintFor({ hostname: host.value.trim(), domain: domainSelect.value, targetLabel: target.selectedOptions?.[0]?.textContent || t("dockerBackendIpAuto"), scheme: scheme.value, h2: h2Enabled.checked, h3: h3Enabled.checked, aliasCount: aliases.count() }); } updateHint();
+      for (const control of [host, aliases.input, target, scheme]) { control.addEventListener("input", updateHint); control.addEventListener("change", updateHint); }
+      for (const control of [h2Enabled, h3Enabled, certMismatch]) control.addEventListener("change", updateHint);
+      host.addEventListener("input", () => syncOpenActions(host.value));
+      host.addEventListener("input", () => { row.dockerSearchText = ""; });
+    };
+    row._ensureEditor = buildEditor;
+    editor.addEventListener("toggle", () => { if (editor.open) buildEditor(); });
+    row.append(editor);
     if (agent.enabled !== false && assignment && assignment.enabled !== false) row.append(statisticsSection(agent, key));
-    function updateHint() { syncCertificateHint(); const targetLabel = target.selectedOptions?.[0]?.textContent || t("dockerBackendIpAuto"), aliasCount = aliases.count(); editorHint.textContent = `${expandedHost(host.value.trim() || technical, domainSelect.value) || host.value.trim() || technical} → ${scheme.value.toUpperCase()} · ${targetLabel} · H1${h2Enabled.checked ? "/H2" : ""}${h3Enabled.checked ? "/H3" : ""}${aliasCount ? ` · +${aliasCount} ${t("dockerAliasesShort")}` : ""}`; } updateHint();
-    for (const control of [host, aliases.input, target, scheme]) { control.addEventListener("input", updateHint); control.addEventListener("change", updateHint); }
-    for (const control of [h2Enabled, h3Enabled, certMismatch]) control.addEventListener("change", updateHint);
-    host.addEventListener("input", () => syncOpenActions(host.value));
     row.addEventListener("input", event => { if (!event.target.classList.contains("docker-publish")) row.classList.add("is-dirty"); }); row.addEventListener("change", event => { if (!event.target.classList.contains("docker-publish")) row.classList.add("is-dirty"); });
     publish.addEventListener("change", async () => {
-      const wanted = publish.checked; publish.disabled = true; apply.disabled = true;
-      syncOpenActions(host.value);
+      const wanted = publish.checked; publish.disabled = true; if (apply) apply.disabled = true;
+      syncOpenActions(hostValue());
       try { const saved = await saveAssignment(agent.id, row, wanted); if (!saved) publish.checked = !wanted; } catch (error) { publish.checked = !wanted; toast(error.message, true); }
-      finally { publish.setAttribute("aria-checked", String(publish.checked)); if (row.isConnected) { publish.disabled = false; apply.disabled = !publish.checked; row.classList.toggle("is-unpublished", !publish.checked); syncOpenActions(host.value); } }
+      finally { publish.setAttribute("aria-checked", String(publish.checked)); if (row.isConnected) { publish.disabled = false; if (apply) apply.disabled = !publish.checked; row.classList.toggle("is-unpublished", !publish.checked); syncOpenActions(hostValue()); } }
     });
     row.classList.toggle("is-unpublished", !publish.checked); return row;
   }
@@ -1064,7 +1095,7 @@
     box.append(summary, list); box.open = dockerAlerts.length <= 5; target.append(box);
   }
   function renderDiscovery() {
-    const target = $("docker-discovery-list"); if (!target || !envelope) return; target.replaceChildren(); const agents = cfg().agents || [];
+    const target = $("docker-discovery-list"); if (!target || !envelope) return; metricsObserver?.disconnect(); target.replaceChildren(); const agents = cfg().agents || [];
     renderAlertsBanner(target);
     if (!agents.length) { target.append(el("p", t("dockerNoAgentsConfigured"), "card empty")); applyViewFilters(); return; }
     for (const agent of agents) {
@@ -1137,8 +1168,7 @@
       const rows = [...card.querySelectorAll(".docker-service-row")]; let visible = 0;
       for (const row of rows) {
         const viewHidden = hiddenVhosts.has(row.dataset.viewKey);
-        const values = [...row.querySelectorAll("input, select")].map(control => control.value || "").join(" ");
-        const matches = !query || agentMatch || `${row.textContent} ${values}`.toLowerCase().includes(query);
+        const matches = !query || agentMatch || `${row.textContent} ${row.dockerSearchText || ""} ${[...row.querySelectorAll("input, select")].map(control => control.value || "").join(" ")}`.toLowerCase().includes(query);
         row.classList.toggle("is-view-hidden", viewHidden);
         row.hidden = (!showHidden && viewHidden) || !matches;
         if (!row.hidden) visible += 1;

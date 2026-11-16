@@ -234,6 +234,10 @@
   min-width: 0;
   gap: 8px;
   padding: 10px 12px;
+  /* Many service cards: skip layout and paint of cards outside the
+     viewport; the browser remembers each card's last rendered size. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
 }
 
 .docker-service-row.is-unpublished {

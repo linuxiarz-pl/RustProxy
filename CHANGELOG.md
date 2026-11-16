@@ -2,6 +2,15 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.38.5 — instant panel
+
+Panel-only release: no configuration, API or proxy behavior changes. Measured on a replay of a production installation with 50 Docker apps (same data before and after): page elements 116 000 → 20 000, tab switches typically 110–310 ms → 12–50 ms, opening **Docker vhosts** about 1.6 s of blocked page → under 100 ms, work per live update 50–135 ms → 10–45 ms.
+
+- **Docker vhosts render only what you look at:** a service's **Configure vhost** editor is built when it is first opened (or right before a change is saved), not for every service on every refresh; its summary line, search and quick actions use the stored settings until then. Service cards outside the viewport are not laid out, and traffic statistics are redrawn only for open sections on screen.
+- **Hidden panels stay idle:** live updates no longer rebuild the Overview backend tables, Overview history charts or the Settings forms while another panel is shown; they are brought up to date once when you return. The Overview layout is not re-measured while it is hidden.
+- **Faster formatting:** numbers, times, dates, chart axis labels and sorted lists reuse cached `Intl` formatters and collators instead of creating new ones for every value.
+- **Fix:** rebuilding the backend overview table no longer forces a page layout on every live update.
+
 ## 0.38.4 — on/off switches in the panel
 
 - **Switches for on/off settings:** a setting that turns a feature or a whole section on or off is now a switch instead of a checkbox, with the same rule in every editor: **Enabled** of vhosts, backends, locations, streams, listeners, redirect and 404 hosts, cache rules and PHP profiles; per-host features (WebSockets, Force HTTPS, www redirect, HTTP/2, HTTP/3, keep-alive, client IP forwarding, Cloudflare client IP, diagnostic headers, passive health checks, Content-Type denylist, rate limit, HSTS, User-Agent blocking, cache, transformations, compression, PQC key exchange) in the vhost and Docker app editors alike; the "custom"/"inherit" overrides; and global features (ACL countries, cache and its subsystems, Varnish-compatible policy, Via header, transformations, logging outputs and captured fields, GeoIP, Prometheus, alerts, trusted X-Forwarded-Proto, admin TLS, Web Server directory listing, .htaccess, precompressed files, PHP and hardening, default certificate), plus live refresh, appearance and layout preferences.

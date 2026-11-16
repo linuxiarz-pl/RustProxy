@@ -7,7 +7,7 @@
   const na = () => t("unavailable");
   const size = value => known(value) ? bytes(Number(value)) : na();
   const count = value => known(value) ? Number(value).toLocaleString(locale()) : na();
-  const percent = value => known(value) ? `${Number(value).toLocaleString(locale(), { maximumFractionDigits: 1 })}%` : na();
+  const percent = value => known(value) ? `${formatNumber(value, 1)}%` : na();
   const ratio = (part, whole) => known(part) && known(whole) && Number(whole) > 0 ? Math.max(0, Math.min(100, Number(part) / Number(whole) * 100)) : 0;
   const rate = value => known(value) ? `${bytes(Number(value))}/s` : na();
   const setText = (id, value) => { const node = $(id); if (node) node.textContent = value ?? na(); };
