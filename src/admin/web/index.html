@@ -2152,7 +2152,7 @@
                                                     data-i18n="switchControls">Show on/off settings as
                                                     switches</b><small data-i18n="switchControlsHelp">Draws settings
                                                     that turn a feature or section on or off as switches instead of
-                                                    checkboxes. Option lists keep checkboxes.</small></span></label>
+                                                    checkboxes. Column pickers, bulk selection and risk confirmations keep checkboxes.</small></span></label>
                                         <label><span data-i18n="cornerStyle">Corner rounding</span><select
                                                 id="ui-corner-style">
                                                 <option data-i18n="cornerStyleDefault" value="default">Original
@@ -2708,12 +2708,12 @@
                                                 type="checkbox" /><span>X-Request-ID</span></label>
                                     </div>
                                     <h3 class="subheading" data-i18n="compression">Streaming compression</h3>
-                                    <div class="switch-grid"><label class="check"><input id="compress-gzip"
-                                                type="checkbox" /><span>gzip</span></label><label class="check"><input
+                                    <div class="switch-grid"><label class="check"><input class="switch" id="compress-gzip"
+                                                type="checkbox" /><span>gzip</span></label><label class="check"><input class="switch"
                                                 id="compress-br" type="checkbox" /><span>Brotli
-                                                (br)</span></label><label class="check"><input id="compress-zstd"
+                                                (br)</span></label><label class="check"><input class="switch" id="compress-zstd"
                                                 type="checkbox" /><span>Zstandard
-                                                (zstd)</span></label><label class="check"><input id="compress-deflate"
+                                                (zstd)</span></label><label class="check"><input class="switch" id="compress-deflate"
                                                 type="checkbox" /><span>deflate</span></label></div>
                                     <label data-i18n="compressionMin" for="compress-min">Minimum response size
                                         (bytes)</label><input id="compress-min" max="1048576" min="32" required=""
@@ -2894,13 +2894,13 @@
                                     </div>
                                     <h3 class="subheading" data-i18n="cacheStaleErrorTitle">Stale-if-error policy</h3>
                                     <div class="switch-grid">
-                                        <label class="check"><input id="cache-sie-timeout" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="cache-sie-timeout" type="checkbox" /><span
                                                 data-i18n="cacheSieTimeout">Timeout</span></label>
-                                        <label class="check"><input id="cache-sie-connection" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="cache-sie-connection" type="checkbox" /><span
                                                 data-i18n="cacheSieConnection">Connection failure</span></label>
-                                        <label class="check"><input id="cache-sie-dns" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="cache-sie-dns" type="checkbox" /><span
                                                 data-i18n="cacheSieDns">DNS failure</span></label>
-                                        <label class="check"><input id="cache-sie-tls" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="cache-sie-tls" type="checkbox" /><span
                                                 data-i18n="cacheSieTls">TLS failure</span></label>
                                     </div>
                                     <label data-i18n="cacheSieStatuses" for="cache-sie-statuses">HTTP 5xx statuses
@@ -2947,16 +2947,16 @@
                                     <p class="fine" data-i18n="cacheColdHelp">Idle and LRU hot objects are demoted to
                                         disk. A cold hit is read asynchronously and promoted back to RAM. Metadata is
                                         readable JSON; bodies are stored as raw .body files.</p>
-                                    <label class="check"><input id="cache-cold-on-idle" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-cold-on-idle" type="checkbox" /><span
                                             data-i18n="cacheColdOnIdle">Move old/idle objects to cold
                                             storage</span></label>
-                                    <label class="check"><input id="cache-cold-on-age" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-cold-on-age" type="checkbox" /><span
                                             data-i18n="cacheColdOnAge">Move objects after their maximum hot-tier
                                             age</span></label>
-                                    <label class="check"><input id="cache-cold-on-lru" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-cold-on-lru" type="checkbox" /><span
                                             data-i18n="cacheColdOnLru">Move hot LRU evictions to cold
                                             storage</span></label>
-                                    <label class="check"><input id="cache-cold-on-shutdown" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-cold-on-shutdown" type="checkbox" /><span
                                             data-i18n="cacheColdOnShutdown">Flush hot cache to cold storage during
                                             graceful shutdown</span></label>
                                     <div class="field-grid">
@@ -3004,13 +3004,13 @@
                                         extensions. Response privacy rules still apply.</p>
                                     <h3 class="subheading cache-header-settings-heading"
                                         data-i18n="cacheHeadersSection">Cache response headers</h3>
-                                    <div class="switch-grid"><label class="check"><input id="cache-status-header"
+                                    <div class="switch-grid"><label class="check"><input class="switch" id="cache-status-header"
                                                 type="checkbox" /><span>X-Cache: HIT / MISS /
-                                                BYPASS</span></label><label class="check"><input id="cache-hits-header"
+                                                BYPASS</span></label><label class="check"><input class="switch" id="cache-hits-header"
                                                 type="checkbox" /><span>X-Cache-Hits</span></label><label
-                                            class="check"><input id="cache-rfc-header"
+                                            class="check"><input class="switch" id="cache-rfc-header"
                                                 type="checkbox" /><span>Cache-Status (RFC 9211)</span></label><label
-                                            class="check"><input id="cache-resident-age-header"
+                                            class="check"><input class="switch" id="cache-resident-age-header"
                                                 type="checkbox" /><span>X-Cache-Resident-Age</span></label></div>
                                     <label class="check"><input class="switch" id="cache-only-hits" type="checkbox" /><span
                                             data-i18n="cacheOnlyHits">Show RustProxy cache diagnostics only on HIT
@@ -3115,15 +3115,15 @@
                                 <h3 class="subheading transform-operations-title" data-i18n="transformOperationsTitle">
                                     Content transformations</h3>
                                 <div class="switch-grid transform-operations-grid">
-                                    <label class="check"><input id="transform-javascript" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="transform-javascript" type="checkbox" /><span
                                             data-i18n="transformJavascript">JavaScript minification</span></label>
-                                    <label class="check"><input id="transform-css" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="transform-css" type="checkbox" /><span
                                             data-i18n="transformCss">CSS minification</span></label>
-                                    <label class="check"><input id="transform-html" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="transform-html" type="checkbox" /><span
                                             data-i18n="transformHtml">HTML minification</span></label>
-                                    <label class="check"><input id="transform-svg" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="transform-svg" type="checkbox" /><span
                                             data-i18n="transformSvg">SVG optimization</span></label>
-                                    <label class="check"><input id="transform-json" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="transform-json" type="checkbox" /><span
                                             data-i18n="transformJson">JSON compaction</span></label>
                                 </div>
                                 <label data-i18n="transformExtensions" for="transform-extensions">Allowed file
@@ -3410,21 +3410,21 @@
                                 <section class="settings-section">
                                     <h3 class="subheading" data-i18n="prometheusCollectors"></h3>
                                     <div class="switch-grid">
-                                        <label class="check"><input checked="" id="prom-system" type="checkbox" /><span
+                                        <label class="check"><input class="switch" checked="" id="prom-system" type="checkbox" /><span
                                                 data-i18n="systemDiagnostics"></span></label>
-                                        <label class="check"><input checked="" id="prom-vhosts" type="checkbox" /><span
+                                        <label class="check"><input class="switch" checked="" id="prom-vhosts" type="checkbox" /><span
                                                 data-i18n="vhosts"></span></label>
-                                        <label class="check"><input checked="" id="prom-traffic" type="checkbox" /><span
+                                        <label class="check"><input class="switch" checked="" id="prom-traffic" type="checkbox" /><span
                                                 data-i18n="traffic"></span></label>
-                                        <label class="check"><input checked="" id="prom-backends"
+                                        <label class="check"><input class="switch" checked="" id="prom-backends"
                                                 type="checkbox" /><span data-i18n="vhBackendPool"></span></label>
-                                        <label class="check"><input checked="" id="prom-docker-vhosts"
+                                        <label class="check"><input class="switch" checked="" id="prom-docker-vhosts"
                                                 type="checkbox" /><span data-i18n="docker-vhosts"></span></label>
-                                        <label class="check"><input checked="" id="prom-domains" type="checkbox" /><span
+                                        <label class="check"><input class="switch" checked="" id="prom-domains" type="checkbox" /><span
                                                 data-i18n="cacheDomains"></span></label>
-                                        <label class="check"><input checked="" id="prom-streams" type="checkbox" /><span
+                                        <label class="check"><input class="switch" checked="" id="prom-streams" type="checkbox" /><span
                                                 data-i18n="streams"></span></label>
-                                        <label class="check"><input checked="" id="prom-logging" type="checkbox" /><span
+                                        <label class="check"><input class="switch" checked="" id="prom-logging" type="checkbox" /><span
                                                 data-i18n="logging"></span></label>
                                     </div>
                                 </section>
@@ -3461,7 +3461,7 @@
                                 </section>
                                 <section class="settings-section alerts-settings-group">
                                     <h3 class="subheading" data-i18n="alertSettingsCertificates">Certificates</h3>
-                                    <label class="check"><input id="alerts-certificate-expiry" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="alerts-certificate-expiry" type="checkbox" /><span
                                             data-i18n="alertSettingsCertificateExpiry">Expired or expiring certificates</span></label>
                                     <div class="field-grid">
                                         <label><span data-i18n="alertSettingsWarningDays">Warning (days before expiry)</span><input
@@ -3470,15 +3470,15 @@
                                                 id="alerts-certificate-error" max="89" min="0" type="number" /></label>
                                     </div>
                                     <div class="switch-grid">
-                                        <label class="check"><input id="alerts-certificate-renewal" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="alerts-certificate-renewal" type="checkbox" /><span
                                                 data-i18n="alertSettingsRenewal">Failed ACME renewals</span></label>
-                                        <label class="check"><input id="alerts-acme-runtime" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="alerts-acme-runtime" type="checkbox" /><span
                                                 data-i18n="alertSettingsAcmeRuntime">ACME environment not ready</span></label>
                                     </div>
                                 </section>
                                 <section class="settings-section alerts-settings-group">
                                     <h3 class="subheading" data-i18n="alertSettingsResources">Resources</h3>
-                                    <label class="check"><input id="alerts-file-descriptors" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="alerts-file-descriptors" type="checkbox" /><span
                                             data-i18n="alertSettingsFileDescriptors">File descriptors of RustProxy</span></label>
                                     <div class="field-grid">
                                         <label><span data-i18n="alertSettingsWarningPercent">Warning (% of limit)</span><input
@@ -3490,11 +3490,11 @@
                                 <section class="settings-section alerts-settings-group">
                                     <h3 class="subheading" data-i18n="alertSettingsConfiguration">Configuration and updates</h3>
                                     <div class="switch-grid">
-                                        <label class="check"><input id="alerts-geoip" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="alerts-geoip" type="checkbox" /><span
                                                 data-i18n="alertSettingsGeoip">Country rules without a GeoIP database</span></label>
-                                        <label class="check"><input id="alerts-prometheus" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="alerts-prometheus" type="checkbox" /><span
                                                 data-i18n="alertSettingsPrometheus">Prometheus exporter open without token</span></label>
-                                        <label class="check"><input id="alerts-update" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="alerts-update" type="checkbox" /><span
                                                 data-i18n="alertSettingsUpdate">New RustProxy version (information)</span></label>
                                     </div>
                                     <p class="fine"><span data-i18n="alertSettingsDockerHint">Docker alerts are configured in</span>
@@ -3554,11 +3554,11 @@
                                     absolute 7–30 day lifetime.</p>
                                 <h3 class="subheading" data-i18n="panelCompressionTitle">Panel content compression</h3>
                                 <div class="switch-grid">
-                                    <label class="check"><input id="admin-compression-zstd" type="checkbox"
+                                    <label class="check"><input class="switch" id="admin-compression-zstd" type="checkbox"
                                             checked /><span>Zstd</span></label>
-                                    <label class="check"><input id="admin-compression-br" type="checkbox"
+                                    <label class="check"><input class="switch" id="admin-compression-br" type="checkbox"
                                             checked /><span>Brotli (br)</span></label>
-                                    <label class="check"><input id="admin-compression-gzip" type="checkbox"
+                                    <label class="check"><input class="switch" id="admin-compression-gzip" type="checkbox"
                                             checked /><span>gzip</span></label>
                                 </div>
                                 <p class="fine" data-i18n="panelCompressionHelp">The browser negotiates the best
@@ -3914,8 +3914,8 @@
                                 </div>
                                 <p class="fine" data-i18n="tlsPolicyHelp">Global defaults for TLS frontends. Per-vhost
                                     overrides can narrow versions/ciphers. HTTP/3 requires TLS 1.3.</p>
-                                <div class="switch-grid"><label class="check"><input id="tls-policy-12"
-                                            type="checkbox" /><span>TLS 1.2</span></label><label class="check"><input
+                                <div class="switch-grid"><label class="check"><input class="switch" id="tls-policy-12"
+                                            type="checkbox" /><span>TLS 1.2</span></label><label class="check"><input class="switch"
                                             id="tls-policy-13" type="checkbox" /><span>TLS 1.3</span></label></div>
                                 <label><span data-i18n="tlsCiphers">Cipher suites (one per line; empty = rustls
                                         defaults)</span><textarea id="tls-policy-ciphers" rows="8"
@@ -4631,9 +4631,9 @@
                         <div class="vh-grid">
                             <label class="check"><input class="switch" id="web-service-precompressed" type="checkbox" /><span
                                     data-i18n="webServicePrecompressed">Serve precompressed sidecars</span></label>
-                            <label class="check"><input id="web-service-precompressed-br" type="checkbox" /><span
+                            <label class="check"><input class="switch" id="web-service-precompressed-br" type="checkbox" /><span
                                     data-i18n="webServicePrecompressedBr">Brotli (.br)</span></label>
-                            <label class="check"><input id="web-service-precompressed-gzip" type="checkbox" /><span
+                            <label class="check"><input class="switch" id="web-service-precompressed-gzip" type="checkbox" /><span
                                     data-i18n="webServicePrecompressedGzip">Gzip (.gz)</span></label>
                         </div>
                     </section>

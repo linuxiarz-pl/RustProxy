@@ -100,7 +100,7 @@ Under **Settings → Appearance → Interface**, **Keep dialogs at a stable top 
 
 ### Switches for on/off settings
 
-Under **Settings → Appearance → Interface**, **Show on/off settings as switches** is **on by default**. Settings that turn a feature or a whole section on or off (for example a vhost's **Enabled**, HSTS, rate limit, cache, Prometheus or alerts) are drawn as switches. Every standalone on/off setting, including options inside a section, is a switch. Choices from a set (TLS versions, compression algorithms, alert types, metric groups), row and column selection, cache-rule modifiers and risk confirmations stay checkboxes. Turning the preference off draws every control as an ordinary checkbox. The account preference is `switch_controls: true|false` in `/api/preferences`; it changes only panel presentation.
+Under **Settings → Appearance → Interface**, **Show on/off settings as switches** is **on by default**. Settings that turn a feature or a whole section on or off (for example a vhost's **Enabled**, HSTS, rate limit, cache, Prometheus or alerts) are drawn as switches. Every on/off setting is a switch, including options inside a section and option sets such as TLS versions, cipher suites, compression algorithms, alert types and listener selection. Column pickers, selecting items for a bulk action, the cache-rule condition negation and risk confirmations stay checkboxes. Turning the preference off draws every control as an ordinary checkbox. The account preference is `switch_controls: true|false` in `/api/preferences`; it changes only panel presentation.
 
 ## Editing configuration safely
 

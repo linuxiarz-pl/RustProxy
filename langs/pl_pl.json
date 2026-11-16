@@ -2524,7 +2524,7 @@
     "stableDialogPosition": "Stabilna pozycja okien dialogowych",
     "stableDialogPositionHelp": "Utrzymuje edytory blisko górnej krawędzi widoku, dzięki czemu przełączanie między kartami o różnej wysokości nie przesuwa okna.",
     "switchControls": "Przełączniki zamiast pól wyboru",
-    "switchControlsHelp": "Ustawienia włączające lub wyłączające funkcję albo sekcję są pokazywane jako przełączniki zamiast pól wyboru. Listy opcji zostają polami wyboru.",
+    "switchControlsHelp": "Ustawienia włączające lub wyłączające funkcję albo sekcję są pokazywane jako przełączniki zamiast pól wyboru. Wybór kolumn, zaznaczanie elementów i potwierdzenia ryzyka zostają polami wyboru.",
     "entityEnableHint": "Określa, czy ten element jest aktywny.",
     "setupCommandExample": "Przykład dla standardowej instalacji usługi:",
     "certificateRuntimeTitle": "Środowisko ACME",

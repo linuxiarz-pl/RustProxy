@@ -69,7 +69,7 @@ window.rustProxyTlsConfigurator = (() => {
         cell.append(el("strong", label), el("span", enabled ? t("tlsVersionOn") : t("tlsVersionOff"), `pill ${enabled ? "live" : ""}`.trim()));
         group.append(cell); body.append(group);
         for (const name of names.filter(item => meta(item).tls13 === version)) {
-          const info = meta(name), row = el("tr"), check = el("input"); check.type = "checkbox"; check.checked = active.has(name); check.disabled = !enabled; check.dataset.suite = name;
+          const info = meta(name), row = el("tr"), check = el("input", undefined, "switch"); check.type = "checkbox"; check.checked = active.has(name); check.disabled = !enabled; check.dataset.suite = name;
           check.setAttribute("aria-label", name);
           const first = el("td"); first.append(check);
           const nameCell = el("td"); nameCell.append(el("code", name));

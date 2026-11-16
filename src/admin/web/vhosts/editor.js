@@ -252,11 +252,11 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const passiveEnabled = field(g, "passive-enabled", "vhPassiveEnabled", passive.enabled === true, "checkbox", { switch: true });
   note(g, "vhPassiveHelp");
   const passiveFields = [
-    field(g, "passive-connect", "vhPassiveConnect", passive.count_connect_errors !== false, "checkbox"),
-    field(g, "passive-timeouts", "vhPassiveTimeouts", passive.count_timeouts !== false, "checkbox"),
-    field(g, "passive-io", "vhPassiveIo", passive.count_io_errors !== false, "checkbox"),
-    field(g, "passive-5xx", "vhPassive5xx", passive.count_http_5xx !== false, "checkbox"),
-    field(g, "passive-slow", "vhPassiveSlow", passive.count_slow_responses === true, "checkbox"),
+    field(g, "passive-connect", "vhPassiveConnect", passive.count_connect_errors !== false, "checkbox", { switch: true }),
+    field(g, "passive-timeouts", "vhPassiveTimeouts", passive.count_timeouts !== false, "checkbox", { switch: true }),
+    field(g, "passive-io", "vhPassiveIo", passive.count_io_errors !== false, "checkbox", { switch: true }),
+    field(g, "passive-5xx", "vhPassive5xx", passive.count_http_5xx !== false, "checkbox", { switch: true }),
+    field(g, "passive-slow", "vhPassiveSlow", passive.count_slow_responses === true, "checkbox", { switch: true }),
     field(g, "passive-fall", "vhPassiveFall", passive.fall ?? "", "number", { min: 1, max: 20 }),
     field(g, "passive-rise", "vhPassiveRise", passive.rise ?? "", "number", { min: 1, max: 20 })
   ];
@@ -362,8 +362,8 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const inheritedTlsPolicy = envelope?.config.tls?.policy || { tls12: true, tls13: true, cipher_suites: [] };
   const tlsPolicy = value.tls_policy || inheritedTlsPolicy;
   const customTlsPolicy = field(g, "tls-policy-custom", "vhTlsOverride", value.tls_policy != null, "checkbox", { switch: true });
-  const tls12 = field(g, "tls-policy-12", "tls12", tlsPolicy.tls12 !== false, "checkbox");
-  const tls13 = field(g, "tls-policy-13", "tls13", tlsPolicy.tls13 !== false, "checkbox");
+  const tls12 = field(g, "tls-policy-12", "tls12", tlsPolicy.tls12 !== false, "checkbox", { switch: true });
+  const tls13 = field(g, "tls-policy-13", "tls13", tlsPolicy.tls13 !== false, "checkbox", { switch: true });
   const tlsCiphers = field(g, "tls-policy-ciphers", "tlsCiphers", (tlsPolicy.cipher_suites || []).join("\n"), "textarea", { rows: 7, maxLength: 8192 });
   const tlsPqc = field(g, "tls-policy-pqc", "tlsPqcLabel", tlsPolicy.post_quantum === true, "checkbox", { switch: true });
   const syncTlsPolicy = () => { for (const input of [tls12, tls13, tlsCiphers, tlsPqc]) input.disabled = !customTlsPolicy.checked; };
@@ -409,7 +409,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
     }
     const options = el("div", undefined, "vh-wide auth-provider-options"); primary.append(options);
     field(options, `${id}-private`, "vhPrivate", current.allow_private, "checkbox");
-    field(options, `${id}-redirect-forbidden`, "taRedirectForbidden", current.redirect_forbidden === true, "checkbox");
+    field(options, `${id}-redirect-forbidden`, "taRedirectForbidden", current.redirect_forbidden === true, "checkbox", { switch: true });
     note(body, id === "authelia" ? "autheliaHelp" : "authentikHelp");
     const advanced = el("details", undefined, "vh-wide auth-advanced"); advanced.append(text("summary", "forwardAuthAdvanced"));
     const details = el("div", undefined, "vh-grid"); advanced.append(details); body.append(advanced);
@@ -486,7 +486,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const serverValue = field(g, "server-value", "serverValue", server?.value || "RustProxy", "text", { maxLength: 256 });
   const syncServer = () => { serverValue.disabled = serverMode.value !== "custom"; serverValue.required = !serverValue.disabled; }; serverMode.addEventListener("change", syncServer); syncServer();
   const inheritDiagnostics = field(g, "diag-inherit", "diagInherit", !diagnostics, "checkbox", { switch: true }), diagInputs = [];
-  for (const [name, key] of [["request_id", "diagRequestId"]]) diagInputs.push(field(g, `diag-${name}`, key, diagnostics?.[name] ?? envelope?.config.diagnostic_headers?.[name], "checkbox"));
+  for (const [name, key] of [["request_id", "diagRequestId"]]) diagInputs.push(field(g, `diag-${name}`, key, diagnostics?.[name] ?? envelope?.config.diagnostic_headers?.[name], "checkbox", { switch: true }));
   const syncDiag = () => { for (const input of diagInputs) input.disabled = inheritDiagnostics.checked; }; inheritDiagnostics.addEventListener("change", syncDiag); syncDiag(); note(g, "diagHelp");
   g = group("vhCompression"); const compression = value.compression || {};
   const compressionTri = (parent, name, key, current) => field(parent, name, key, current === true ? "on" : current === false ? "off" : "", "select", { values: [["", "inherit"], ["on", "enabled"], ["off", "notEnabled"]] });

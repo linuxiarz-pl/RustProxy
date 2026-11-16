@@ -532,8 +532,8 @@
       labeled("dockerAlertDisk", num("docker-alert-disk", value.disk_percent, 50, 100)),
       labeled("dockerAlertMemory", num("docker-alert-memory", value.memory_percent, 50, 100)),
       labeled("dockerAlertLoad", num("docker-alert-load", value.load_per_cpu, 0.1, 64, 0.1)),
-      checkboxField("dockerAlertServiceMissing", check("docker-alert-missing", value.service_missing !== false)),
-      checkboxField("dockerAlertUnhealthy", check("docker-alert-unhealthy", value.container_unhealthy !== false)));
+      checkboxField("dockerAlertServiceMissing", check("docker-alert-missing switch", value.service_missing !== false)),
+      checkboxField("dockerAlertUnhealthy", check("docker-alert-unhealthy switch", value.container_unhealthy !== false)));
     box.append(grid); holder.replaceChildren(box);
   }
   function collectAlertSettings() {
@@ -676,11 +676,11 @@
     summary.append(el("span", t("dockerPassiveHealth")), el("small", t("dockerPassiveHealthSummary"), "fine")); details.append(summary);
     const grid = el("div", undefined, "field-grid docker-health-grid");
     const enabled = input("", "checkbox", "docker-passive-enabled switch"); enabled.checked = passive.enabled === true;
-    const connect = input("", "checkbox", "docker-passive-connect"); connect.checked = passive.count_connect_errors !== false;
-    const timeouts = input("", "checkbox", "docker-passive-timeouts"); timeouts.checked = passive.count_timeouts !== false;
-    const io = input("", "checkbox", "docker-passive-io"); io.checked = passive.count_io_errors !== false;
-    const http5xx = input("", "checkbox", "docker-passive-5xx"); http5xx.checked = passive.count_http_5xx !== false;
-    const slow = input("", "checkbox", "docker-passive-slow"); slow.checked = passive.count_slow_responses === true;
+    const connect = input("", "checkbox", "docker-passive-connect switch"); connect.checked = passive.count_connect_errors !== false;
+    const timeouts = input("", "checkbox", "docker-passive-timeouts switch"); timeouts.checked = passive.count_timeouts !== false;
+    const io = input("", "checkbox", "docker-passive-io switch"); io.checked = passive.count_io_errors !== false;
+    const http5xx = input("", "checkbox", "docker-passive-5xx switch"); http5xx.checked = passive.count_http_5xx !== false;
+    const slow = input("", "checkbox", "docker-passive-slow switch"); slow.checked = passive.count_slow_responses === true;
     const fall = numberInput(passive.fall, "docker-passive-fall", 1, 20, true), rise = numberInput(passive.rise, "docker-passive-rise", 1, 20, true);
     const optional = [connect, timeouts, io, http5xx, slow, fall, rise];
     const optionalFields = [checkboxField("vhPassiveConnect", connect), checkboxField("vhPassiveTimeouts", timeouts), checkboxField("vhPassiveIo", io), checkboxField("vhPassive5xx", http5xx), checkboxField("vhPassiveSlow", slow), labeled("vhPassiveFall", fall), labeled("vhPassiveRise", rise)];
