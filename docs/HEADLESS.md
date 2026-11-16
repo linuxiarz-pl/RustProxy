@@ -196,7 +196,7 @@ In a container, mount the file read-only (RustProxy never writes it) and keep `/
 `GET /healthz` on `--health-listen` answers `200` while every vhost with backends has at least one healthy backend and `503` otherwise:
 
 ```json
-{"status":"ok","mode":"headless","version":"0.38.3","revision":4,"uptime_seconds":120,
+{"status":"ok","mode":"headless","version":"0.38.4","revision":4,"uptime_seconds":120,
  "last_reload":{"ok":true,"at_unix":1794743660,"error":null},
  "vhosts_without_healthy_backends":[],
  "pools":[{"vhost":"app","healthy":3,"backends":3}]}

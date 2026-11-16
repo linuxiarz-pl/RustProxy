@@ -58,6 +58,7 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
       const labelEl = toggle ? el("label", undefined, "check php-switch-label") : wrapper;
       const input = document.createElement(kind === "textarea" ? "textarea" : "input");
       if (kind !== "textarea") input.type = kind;
+      if (toggle) input.classList.add("switch");
       const caption = el("span", t(label));
       if (toggle) labelEl.append(input, caption); else labelEl.append(caption, input);
       if (toggle) input.checked = profile.php?.[key] === true;

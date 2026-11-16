@@ -228,7 +228,7 @@ window.rustProxyCacheRules = (() => {
     const exportButton = el("button", t("cacheRulesExportVcl"), "outline"); exportButton.type = "button";
     const addButton = el("button", t("cacheRulesAdd"), "primary"); addButton.type = "button";
     toolbar.append(templates, importButton, exportButton, addButton);
-    const ignoreWrap = el("label", undefined, "check cache-rules-ignore"), ignoreBox = el("input"); ignoreBox.type = "checkbox"; ignoreBox.checked = ignoreGlobal; if (options.ignoreId !== "") ignoreBox.id = options.ignoreId || "vh-cache-ignore-global-rules";
+    const ignoreWrap = el("label", undefined, "check cache-rules-ignore"), ignoreBox = el("input", undefined, "switch"); ignoreBox.type = "checkbox"; ignoreBox.checked = ignoreGlobal; if (options.ignoreId !== "") ignoreBox.id = options.ignoreId || "vh-cache-ignore-global-rules";
     ignoreWrap.append(ignoreBox, el("span", t("cacheRulesIgnoreGlobal")));
     const notices = el("div", undefined, "cache-rules-notices");
     const list = el("div", undefined, "cache-rules-list");
@@ -284,7 +284,7 @@ window.rustProxyCacheRules = (() => {
       card.addEventListener("drop", event => { event.preventDefault(); card.classList.remove("is-drop"); const from = Number(event.dataTransfer.getData("text/plain")); if (Number.isInteger(from) && from !== index) move(from, index); });
       const head = el("div", undefined, "cache-rule-head");
       const grip = el("span", "⠿", "cache-rule-grip"); grip.title = t("cacheRulesDrag");
-      const toggle = el("input"); toggle.type = "checkbox"; toggle.checked = rule.enabled; toggle.setAttribute("aria-label", t("enabled"));
+      const toggle = el("input", undefined, "switch"); toggle.type = "checkbox"; toggle.checked = rule.enabled; toggle.setAttribute("aria-label", t("enabled"));
       toggle.addEventListener("change", () => { rule.enabled = toggle.checked; card.classList.toggle("is-disabled", !rule.enabled); exportPre.textContent = exportVcl(rules); changed(); });
       const title = el("button", undefined, "cache-rule-title"); title.type = "button"; title.dataset.uiIconName = "none";
       title.append(el("b", rule.name || rule.id), el("span", t(STAGE_KEYS[rule.stage]), "pill cache-rule-stage"), el("span", summary(rule), "fine cache-rule-summary"));

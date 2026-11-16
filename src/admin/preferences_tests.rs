@@ -48,6 +48,21 @@ fn overview_factory_preset_matches_registry_and_operator_visibility() {
     assert!(!AdminPreferences::default().interface_icons);
     assert!(!AdminPreferences::default().logo_animation);
     assert!(AdminPreferences::default().stable_dialog_position);
+    assert!(AdminPreferences::default().switch_controls);
+}
+
+#[test]
+fn switch_controls_default_on_for_new_and_legacy_documents() {
+    assert!(AdminPreferences::default().switch_controls);
+    let legacy: AdminPreferences = serde_json::from_str(r#"{"theme":"light"}"#).unwrap();
+    assert!(legacy.switch_controls);
+    let mut disabled = legacy.clone();
+    disabled.switch_controls = false;
+    assert!(validate_admin_preferences(&disabled).is_ok());
+    let stored = serde_json::to_string(&disabled).unwrap();
+    assert!(stored.contains("\"switch_controls\":false"));
+    let recovered: AdminPreferences = serde_json::from_str(&stored).unwrap();
+    assert!(!recovered.switch_controls);
 }
 
 #[test]

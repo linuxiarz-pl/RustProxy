@@ -431,7 +431,7 @@
     const value = agent || { id: "", name: "", enabled: true, endpoint: "https://127.0.0.1:9876", token: "", tls_fingerprint_sha256: null, domains: [], poll_interval_seconds: 30, certificate_ids: [], acl_profile_id: null, default_target_ip: null, listener_ids: [firstListener()], assignments: [] };
     const row = el("div", undefined, "docker-agent-settings entity"); row.dataset.originalId = agent?.id || ""; row._assignments = structuredClone(value.assignments || []);
     const head = el("div", undefined, "card-heading"), title = el("div"), titleText = el("h3", value.name || value.id || t("dockerAgentNew")); title.append(el("span", t("dockerAgent"), "small-label"), titleText);
-    const enabled = input("", "checkbox", "docker-agent-enabled"); enabled.checked = value.enabled !== false;
+    const enabled = input("", "checkbox", "docker-agent-enabled switch"); enabled.checked = value.enabled !== false;
     const enabledLabel = el("label", undefined, "check"); enabledLabel.append(enabled, el("span", t("enabled")));
     const state = agent ? obs(agent.id) : null, stateBadge = el("span", state?.ok ? t("dockerConnected") : state ? t("dockerError") : t("dockerWaiting"), `pill docker-agent-status-badge ${state?.ok ? "live" : ""}`.trim());
     const remove = action(t("remove"), () => { row.remove(); setSettingsDirty("docker-agents-form"); }), actions = el("div", undefined, "entity-actions docker-agent-heading-actions");
@@ -484,7 +484,7 @@
     provisionInput.addEventListener("change", () => void applyProvision());
     provisionInput.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); void applyProvision(); } });
     row.focusProvision = () => { provision.open = true; provisionInput.focus(); };
-    const labelPublish = input("", "checkbox", "docker-agent-label-publish"); labelPublish.checked = value.label_publish === true;
+    const labelPublish = input("", "checkbox", "docker-agent-label-publish switch"); labelPublish.checked = value.label_publish === true;
     const labelField = checkboxField("dockerLabelPublish", labelPublish), labelHelp = el("small", undefined, "fine docker-label-help"), labelInfo = el("button", "?", "docker-label-info"); labelInfo.type = "button"; labelInfo.dataset.uiIconName = "none"; labelInfo.title = t("dockerLabelHelpTitle"); labelInfo.setAttribute("aria-label", t("dockerLabelHelpTitle")); labelInfo.addEventListener("click", openLabelHelp);
     labelHelp.append(el("span", t("dockerLabelPublishHelp")), labelInfo); labelField.append(labelHelp);
     let closeBubble = null;
@@ -528,7 +528,7 @@
     summary.append(el("span", t("dockerAlertSettings")), el("small", t("dockerAlertSettingsHelp"), "fine")); box.append(summary);
     const grid = el("div", undefined, "field-grid docker-alert-grid"), check = (cls, checked) => { const node = input("", "checkbox", cls); node.checked = checked; return node; };
     const num = (cls, val, min, max, step = 1) => { const node = input(val, "number", cls); node.min = min; node.max = max; node.step = step; node.required = true; return node; };
-    grid.append(checkboxField("dockerAlertEnabled", check("docker-alert-enabled", value.enabled !== false)),
+    grid.append(checkboxField("dockerAlertEnabled", check("docker-alert-enabled switch", value.enabled !== false)),
       labeled("dockerAlertDisk", num("docker-alert-disk", value.disk_percent, 50, 100)),
       labeled("dockerAlertMemory", num("docker-alert-memory", value.memory_percent, 50, 100)),
       labeled("dockerAlertLoad", num("docker-alert-load", value.load_per_cpu, 0.1, 64, 0.1)),
@@ -675,7 +675,7 @@
     const passive = { ...defaultPassiveHealth(), ...(assignment?.passive_health || {}) }, details = el("details", undefined, "docker-health-editor docker-passive-health-editor"), summary = el("summary");
     summary.append(el("span", t("dockerPassiveHealth")), el("small", t("dockerPassiveHealthSummary"), "fine")); details.append(summary);
     const grid = el("div", undefined, "field-grid docker-health-grid");
-    const enabled = input("", "checkbox", "docker-passive-enabled"); enabled.checked = passive.enabled === true;
+    const enabled = input("", "checkbox", "docker-passive-enabled switch"); enabled.checked = passive.enabled === true;
     const connect = input("", "checkbox", "docker-passive-connect"); connect.checked = passive.count_connect_errors !== false;
     const timeouts = input("", "checkbox", "docker-passive-timeouts"); timeouts.checked = passive.count_timeouts !== false;
     const io = input("", "checkbox", "docker-passive-io"); io.checked = passive.count_io_errors !== false;
@@ -716,9 +716,9 @@
     details._inheritedProfiles = inheritedProfiles;
     const help = el("small", "", "fine"), profileControl = el("div", undefined, "docker-field docker-profile-field");
     profileControl.append(el("span", t("dockerAclProfile")), profile, help, profileWarning(profile, 0));
-    const publicAccess = input("", "checkbox", "docker-acl-public"); publicAccess.checked = !explicit.length && !inherit && !assignment?.acl;
+    const publicAccess = input("", "checkbox", "docker-acl-public switch"); publicAccess.checked = !explicit.length && !inherit && !assignment?.acl;
     const publicLabel = checkboxField("dockerAclPublic", publicAccess); publicLabel.append(el("small", t("dockerAclPublicHelp"), "fine"));
-    const inline = input("", "checkbox", "docker-acl-inline"); inline.checked = !!assignment?.acl; const inlineLabel = checkboxField("dockerAclInline", inline); inlineLabel.classList.add("docker-acl-inline-row");
+    const inline = input("", "checkbox", "docker-acl-inline switch"); inline.checked = !!assignment?.acl; const inlineLabel = checkboxField("dockerAclInline", inline); inlineLabel.classList.add("docker-acl-inline-row");
     const defaultAction = el("select", undefined, "docker-acl-default"); for (const value of ["deny", "allow"]) { const option = el("option", t(value)); option.value = value; defaultAction.append(option); } defaultAction.value = assignment?.acl?.default || "deny";
     const rules = document.createElement("textarea"); rules.className = "docker-acl-rules"; rules.rows = 4; rules.maxLength = 32768; rules.spellcheck = false; rules.value = rulesText(assignment?.acl); rules.placeholder = "allow 10.0.0.0/8\ndeny 0.0.0.0/0";
     const sameSet = (a, b) => a.length === b.length && a.every(id => b.includes(id));
@@ -769,10 +769,10 @@
   }
   function selectFrom(values, current, cls) { const control = el("select", undefined, cls); for (const [value, key] of values) { const option = el("option", t(key)); option.value = value; control.append(option); } control.value = current; return control; }
   function basicAuthControls(assignment) {
-    const basic = assignment?.basic_auth || {}, enabled = input("", "checkbox", "docker-basic-enabled"); enabled.checked = basic.enabled === true;
+    const basic = assignment?.basic_auth || {}, enabled = input("", "checkbox", "docker-basic-enabled switch"); enabled.checked = basic.enabled === true;
     const realm = input(basic.realm || "Restricted", "text", "docker-basic-realm"); realm.maxLength = 128;
-    const requireTls = input("", "checkbox", "docker-basic-tls"); requireTls.checked = basic.require_tls !== false;
-    const forward = input("", "checkbox", "docker-basic-forward"); forward.checked = basic.forward_credentials === true;
+    const requireTls = input("", "checkbox", "docker-basic-tls switch"); requireTls.checked = basic.require_tls !== false;
+    const forward = input("", "checkbox", "docker-basic-forward switch"); forward.checked = basic.forward_credentials === true;
     const users = el("div", undefined, "docker-basic-users docker-wide-field");
     const addRow = (user = {}) => {
       if (users.children.length >= 64) { toast(t("basic.too_many_users"), true); return; }
@@ -812,18 +812,18 @@
     const methodList = document.createElement("textarea"); methodList.className = "docker-method-list"; methodList.rows = 3; methodList.maxLength = 1024; methodList.value = (method.methods || []).join("\n");
     const methodListField = labeled("vhMethodList", methodList); methodListField.classList.add("docker-wide-field");
     const rate = assignment?.rate_limit || {}, access = rate.country_access || {};
-    const rateEnabled = input("", "checkbox", "docker-rate-enabled"); rateEnabled.checked = rate.enabled === true;
+    const rateEnabled = input("", "checkbox", "docker-rate-enabled switch"); rateEnabled.checked = rate.enabled === true;
     const requests = numberInput(rate.requests ?? 120, "docker-rate-requests", 1, 1000000), windowSeconds = numberInput(rate.window_seconds ?? 60, "docker-rate-window", 1, 3600), burst = numberInput(rate.burst ?? 30, "docker-rate-burst", 0, 1000000);
     const countryMode = selectFrom([["off", "vhOff"], ["block", "vhCountryBlock"], ["allow", "vhCountryAllow"]], access.mode || "off", "docker-country-mode");
     const countryList = document.createElement("textarea"); countryList.className = "docker-country-list"; countryList.rows = 2; countryList.maxLength = 1024; countryList.value = (access.countries || []).join("\n");
     const countryListField = labeled("vhCountryList", countryList, t("dockerCountryHelp")); countryListField.classList.add("docker-wide-field");
     const security = assignment?.security_headers || {}, hsts = security.hsts || {};
-    const hstsEnabled = input("", "checkbox", "docker-hsts"); hstsEnabled.checked = hsts.enabled === true;
-    const hstsAge = numberInput(hsts.max_age_seconds ?? 31536000, "docker-hsts-age", 0, 63072000), hstsSub = input("", "checkbox", "docker-hsts-sub"); hstsSub.checked = hsts.include_subdomains === true;
-    const nosniff = input("", "checkbox", "docker-nosniff"); nosniff.checked = security.nosniff === true;
+    const hstsEnabled = input("", "checkbox", "docker-hsts switch"); hstsEnabled.checked = hsts.enabled === true;
+    const hstsAge = numberInput(hsts.max_age_seconds ?? 31536000, "docker-hsts-age", 0, 63072000), hstsSub = input("", "checkbox", "docker-hsts-sub switch"); hstsSub.checked = hsts.include_subdomains === true;
+    const nosniff = input("", "checkbox", "docker-nosniff switch"); nosniff.checked = security.nosniff === true;
     const frame = selectFrom([["preserve", "vhPreserve"], ["deny", "vhDeny"], ["sameorigin", "vhSameorigin"]], security.frame_options || "preserve", "docker-frame");
     const referrer = input(security.referrer_policy || "", "text", "docker-referrer"); referrer.maxLength = 256; referrer.placeholder = "strict-origin-when-cross-origin";
-    const cloudflare = input("", "checkbox", "docker-cloudflare-ip"); cloudflare.checked = assignment?.cloudflare_client_ip === true;
+    const cloudflare = input("", "checkbox", "docker-cloudflare-ip switch"); cloudflare.checked = assignment?.cloudflare_client_ip === true;
     const heading = key => el("h4", t(key), "docker-subheading"), basic = basicAuthControls(assignment);
     grid.append(heading("dockerBasicSection"), ...basic.fields,
       heading("vhTrafficMethodsSection"), labeled("vhMethodMode", methodMode), methodListField,
@@ -866,7 +866,7 @@
   function diagnosticsEditor(assignment) {
     const details = el("details", undefined, "docker-diagnostics-editor"), summary = el("summary"); summary.append(el("span", t("dockerDiagnostics")), el("small", t("dockerDiagnosticsHelp"), "fine")); details.append(summary);
     const grid = el("div", undefined, "field-grid docker-diagnostics-grid");
-    const box = (cls, value) => { const node = input("", "checkbox", cls); node.checked = value === true; return node; };
+    const box = (cls, value) => { const node = input("", "checkbox", `${cls} switch`); node.checked = value === true; return node; };
     grid.append(checkboxField("vhTimingHeaders", box("docker-timing-headers", assignment?.timing_headers)), checkboxField("vhBackendHeader", box("docker-backend-header", assignment?.backend_header)), checkboxField("vhBackendTimingHeader", box("docker-backend-timing-header", assignment?.backend_timing_header)));
     details.append(grid); return details;
   }
@@ -950,7 +950,7 @@
       status: stale ? 4 : assignment?.enabled === false || !assignment ? 3 : member?.status === "up" ? 0 : member?.status === "down" ? 1 : 2,
       backend: String(assignment?.target_ip || agent.default_target_ip || inventory?.public_ip || "").toLowerCase(), scheme: String(assignment?.scheme || "http"), published: assignment && assignment.enabled !== false ? 0 : 1,
     };
-    const top = el("div", undefined, "docker-service-head"), publish = input("", "checkbox", "docker-publish"); publish.checked = !!assignment && assignment.enabled !== false;
+    const top = el("div", undefined, "docker-service-head"), publish = input("", "checkbox", "docker-publish switch"); publish.checked = !!assignment && assignment.enabled !== false;
     publish.setAttribute("role", "switch");
     publish.setAttribute("aria-checked", String(publish.checked));
     const publishLabel = el("label", undefined, "docker-publish-field");
@@ -997,12 +997,12 @@
     domainSelect.addEventListener("change", () => { syncHostHelp(); aliases.refresh(); syncOpenActions(host.value); updateHint(); }); host.addEventListener("input", syncHostHelp);
     const target = el("select", undefined, "docker-target-ip"), auto = el("option", agent.default_target_ip ? `${t("dockerBackendIpAuto")} (${agent.default_target_ip})` : t("dockerBackendIpAuto")); auto.value = ""; target.append(auto); for (const [ip, label] of targetOptions(inventory, service, assignment, agent)) { const option = el("option", label); option.value = ip; target.append(option); } target.value = assignment?.target_ip || "";
     const scheme = el("select", undefined, "docker-scheme"); for (const name of ["http", "https"]) { const option = el("option", name.toUpperCase()); option.value = name; scheme.append(option); } scheme.value = assignment?.scheme || "http";
-    const preserve = input("", "checkbox", "docker-preserve-host"); preserve.checked = assignment?.preserve_host !== false; const preserveLabel = checkboxField("dockerPreserveHost", preserve); preserveLabel.classList.add("docker-preserve-field");
-    const forceSsl = input("", "checkbox", "docker-force-ssl"), forceCapable = canForceSsl(agent); forceSsl.checked = assignment ? assignment.force_ssl === true : forceCapable; forceSsl.disabled = !forceCapable; const forceSslField = checkboxField("dockerForceSsl", forceSsl); if (!forceCapable) forceSslField.append(el("small", t("dockerForceSslUnavailable"), "fine"));
-    const websockets = input("", "checkbox", "docker-websockets"); websockets.checked = assignment?.websockets !== false; const websocketField = checkboxField("dockerWebsockets", websockets);
-    const cacheEnabled = input("", "checkbox", "docker-cache-enabled"); cacheEnabled.checked = assignment?.cache_enabled === true; const cacheField = checkboxField("dockerCache", cacheEnabled);
-    const transformEnabled = input("", "checkbox", "docker-transform-enabled"); transformEnabled.checked = assignment?.transform_enabled === true; const transformField = checkboxField("dockerTransform", transformEnabled);
-    const compressionEnabled = input("", "checkbox", "docker-compression-enabled"); compressionEnabled.checked = assignment?.compression_enabled !== false; const compressionField = checkboxField("dockerCompression", compressionEnabled); compressionField.title = t("dockerCompressionHelp");
+    const preserve = input("", "checkbox", "docker-preserve-host switch"); preserve.checked = assignment?.preserve_host !== false; const preserveLabel = checkboxField("dockerPreserveHost", preserve); preserveLabel.classList.add("docker-preserve-field");
+    const forceSsl = input("", "checkbox", "docker-force-ssl switch"), forceCapable = canForceSsl(agent); forceSsl.checked = assignment ? assignment.force_ssl === true : forceCapable; forceSsl.disabled = !forceCapable; const forceSslField = checkboxField("dockerForceSsl", forceSsl); if (!forceCapable) forceSslField.append(el("small", t("dockerForceSslUnavailable"), "fine"));
+    const websockets = input("", "checkbox", "docker-websockets switch"); websockets.checked = assignment?.websockets !== false; const websocketField = checkboxField("dockerWebsockets", websockets);
+    const cacheEnabled = input("", "checkbox", "docker-cache-enabled switch"); cacheEnabled.checked = assignment?.cache_enabled === true; const cacheField = checkboxField("dockerCache", cacheEnabled);
+    const transformEnabled = input("", "checkbox", "docker-transform-enabled switch"); transformEnabled.checked = assignment?.transform_enabled === true; const transformField = checkboxField("dockerTransform", transformEnabled);
+    const compressionEnabled = input("", "checkbox", "docker-compression-enabled switch"); compressionEnabled.checked = assignment?.compression_enabled !== false; const compressionField = checkboxField("dockerCompression", compressionEnabled); compressionField.title = t("dockerCompressionHelp");
     const switches = el("div", undefined, "docker-switch-row"); switches.append(preserveLabel, forceSslField, websocketField, cacheField, compressionField, transformField);
     const certMismatch = input("", "checkbox", "docker-cert-mismatch"); certMismatch.checked = assignment?.allow_certificate_mismatch === true;
     certMismatch.disabled = !agentCertificates(agent).length;
@@ -1027,8 +1027,8 @@
     const backendIpSettings = el("div", undefined, "docker-backend-ip-settings");
     backendIpSettings.append(labeled("dockerBackendIp", target), certificateBar);
 
-    const h2Enabled = input("", "checkbox", "docker-http2-enabled"); h2Enabled.checked = assignment?.http2_enabled !== false;
-    const h3Enabled = input("", "checkbox", "docker-http3-enabled"); h3Enabled.checked = assignment ? assignment.http3_enabled !== false : false;
+    const h2Enabled = input("", "checkbox", "docker-http2-enabled switch"); h2Enabled.checked = assignment?.http2_enabled !== false;
+    const h3Enabled = input("", "checkbox", "docker-http3-enabled switch"); h3Enabled.checked = assignment ? assignment.http3_enabled !== false : false;
     const protocolBox = el("details", undefined, "docker-protocol-editor"), protocolSummary = el("summary");
     protocolSummary.append(el("span", t("dockerFrontendProtocols")), el("small", t("dockerFrontendProtocolsHelp"), "fine"));
     const protocolOptions = el("div", undefined, "docker-protocol-options");

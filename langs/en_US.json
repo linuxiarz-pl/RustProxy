@@ -2523,6 +2523,8 @@
     "logoAnimationHelp": "Plays short, subtle animations of the sidebar logo from time to time and on hover.",
     "stableDialogPosition": "Keep dialogs at a stable top position",
     "stableDialogPositionHelp": "Keeps editor dialogs anchored near the top of the viewport so switching between tabs with different content heights does not move the dialog.",
+    "switchControls": "Show on/off settings as switches",
+    "switchControlsHelp": "Draws settings that turn a feature or section on or off as switches instead of checkboxes. Option lists keep checkboxes.",
     "entityEnableHint": "Controls whether this item is active.",
     "setupCommandExample": "Standard service installation example:",
     "certificateRuntimeTitle": "ACME runtime",

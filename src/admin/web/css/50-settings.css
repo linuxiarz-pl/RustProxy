@@ -82,6 +82,7 @@
 .appearance-interface-icons-setting,
 .appearance-logo-animation-setting,
 .appearance-stable-dialog-position-setting,
+.appearance-switch-controls-setting,
 .appearance-chart-axes-setting {
   align-self: center;
   min-width: 0;
@@ -90,6 +91,7 @@
 .appearance-interface-icons-setting>span,
 .appearance-logo-animation-setting>span,
 .appearance-stable-dialog-position-setting>span,
+.appearance-switch-controls-setting>span,
 .appearance-chart-axes-setting>span {
   display: grid;
   gap: 4px;
@@ -612,52 +614,13 @@
   cursor: pointer;
 }
 
-.docker-publish-field input[type=checkbox].docker-publish {
-  -webkit-appearance: none;
-  position: relative;
-  flex: 0 0 30px;
-  width: 30px;
-  height: 16px;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--field-line);
-  border-radius: min(3px, var(--rp-radius-control, 3px));
-  background: var(--field-bg);
-  cursor: pointer;
-  vertical-align: middle;
-}
-
-.docker-publish-field .docker-publish::before {
-  content: "";
-  position: absolute;
-  inset: 2px auto 2px 2px;
-  width: 10px;
-  background: var(--muted);
-  border-radius: min(1px, var(--rp-radius-control, 1px));
-  transition: transform .12s ease;
-}
-
-.docker-publish-field .docker-publish:checked {
-  background: var(--field-bg);
-  border-color: var(--accent);
-}
-
-.docker-publish-field .docker-publish:checked::before {
-  transform: translateX(14px);
-  background: var(--accent);
-}
-
-.docker-publish-field .docker-publish:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
 .docker-publish-field:has(.docker-publish:disabled) {
   opacity: .55;
   cursor: wait;
 }
 
-.docker-publish-field .docker-publish:disabled {
+html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publish:disabled {
+  opacity: 1;
   cursor: wait;
 }
 

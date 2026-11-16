@@ -17,6 +17,7 @@
     else input.type = type;
     if (type === "checkbox") input.checked = Boolean(value); else input.value = value ?? "";
     for (const attr of ["min", "max", "step", "maxLength", "required", "pattern", "readOnly"]) if (Object.hasOwn(options, attr)) input[attr] = options[attr];
+    if (options.switch) input.classList.add("switch");
     if (type === "checkbox") label.append(input, text("span", key)); else label.append(text("span", key), input);
     parent.append(label); return input;
   };
@@ -73,8 +74,8 @@
     field(connectionFields, "backend-address", "streamBackendAddress", backend.address, "text", { required: true, maxLength: 128 });
     field(connectionFields, "backend-weight", "streamBackendWeight", backend.weight ?? 1, "number", { min: 1, max: 16, required: true });
     field(connectionFields, "backend-max", "streamBackendMaxSessions", backend.max_sessions ?? "", "number", { min: 1, max: 65535 });
-    field(connectionFields, "backend-enabled", "vhEnabled", backend.enabled !== false, "checkbox");
-    field(connectionFields, "backend-drain", "streamBackendDrain", backend.drain === true, "checkbox");
+    field(connectionFields, "backend-enabled", "vhEnabled", backend.enabled !== false, "checkbox", { switch: true });
+    field(connectionFields, "backend-drain", "streamBackendDrain", backend.drain === true, "checkbox", { switch: true });
     const detail = backend.metrics_enabled == null ? "inherit" : String(backend.metrics_enabled);
     field(connectionFields, "backend-metrics", "streamBackendDetailMetrics", detail, "select", { values: [["inherit", "streamMetricsFromStream"], ["true", "streamMetricsOn"], ["false", "streamMetricsOff"]] });
     const hc = backend.health || backendDefaults().health;
@@ -131,7 +132,7 @@
     const streamIdInput = field(g, "id", "streamId", value.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_\\-]{1,64}", readOnly: Boolean(editing) });
     window.rustProxyAutoId.attach(streamIdInput, { elements: [streamName], taken: () => (envelope?.config.streams || []).map(item => item.id) });
     const protocol = field(g, "protocol", "streamProtocol", value.protocol || "tcp", "select", { values: [["tcp", "streamTcp"], ["udp", "streamUdp"]] });
-    const enabledControl = field(g, "enabled", "vhEnabled", value.enabled !== false, "checkbox");
+    const enabledControl = field(g, "enabled", "vhEnabled", value.enabled !== false, "checkbox", { switch: true });
     window.rustProxyEnableControl(enabledControl);
     const enabledLabel = enabledControl.closest("label");
     enabledLabel?.querySelector(".vh-enable-hint")?.remove();

@@ -1,6 +1,6 @@
 function basicAuthEditor(parent, settings = {}) {
   const realm = field(parent, "basic-realm", "basicRealm", settings.realm || "Restricted", "text", { maxLength: 128 });
-  const secure = field(parent, "basic-tls", "basicRequireTls", settings.require_tls !== false, "checkbox"), forward = field(parent, "basic-forward", "basicForward", settings.forward_credentials, "checkbox");
+  const secure = field(parent, "basic-tls", "basicRequireTls", settings.require_tls !== false, "checkbox", { switch: true }), forward = field(parent, "basic-forward", "basicForward", settings.forward_credentials, "checkbox", { switch: true });
   const rows = el("div", undefined, "vh-wide basic-users"); parent.append(rows); let sequence = 0;
   function add(user = {}) {
     if (rows.children.length >= 64) { toast(t("basic.too_many_users"), true); return; } const row = el("div", undefined, "basic-user");
@@ -72,7 +72,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const vhostIdInput = field(basicFields, "id", "vhId", value.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_\\-]{1,64}" }); if (editing) note(basicFields, "vhIdRenameHelp");
   let refreshCanonical = () => { }, vhostAutoId = null, vhostAutoCertificate = null;
   vhostAutoId = window.rustProxyAutoId.attach(vhostIdInput, { text: () => lines(read("hosts")?.value || "")[0] || "", taken: () => (envelope?.config.vhosts || []).map(item => item.id), resettable: !editing });
-  const enabledControl = field(basicFields, "enabled", "vhEnabled", value.enabled !== false, "checkbox");
+  const enabledControl = field(basicFields, "enabled", "vhEnabled", value.enabled !== false, "checkbox", { switch: true });
   window.rustProxyEnableControl(enabledControl, "vhEnableHint");
   const enabledLabel = enabledControl.closest("label");
   enabledLabel?.querySelector(".vh-enable-hint")?.remove();
@@ -82,24 +82,24 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const syncMainSource = () => { const web = mainSource.value === "web_server"; mainWebService.disabled = !web; mainWebService.required = web; }; mainSource.addEventListener("change", syncMainSource); syncMainSource();
   note(basicFields, "sourceHelp");
   const websocketFields = subsection(g, "vhWebsocketOptionsSection");
-  const websocketEnabled = field(websocketFields, "websockets", "vhWebsockets", value.websockets !== false, "checkbox");
+  const websocketEnabled = field(websocketFields, "websockets", "vhWebsockets", value.websockets !== false, "checkbox", { switch: true });
   const websocketModeValue = value.websocket_rfc8441 === true && value.websocket_rfc9220 === true ? "h2h3" : value.websocket_rfc8441 === true ? "h2" : value.websocket_rfc9220 === true ? "h3" : "h1";
   const websocketMode = field(websocketFields, "websocket-mode", "vhWebsocketMode", websocketModeValue, "select", { values: [["h1", "vhWebsocketH1"], ["h2", "vhWebsocketH2Fallback"], ["h3", "vhWebsocketH3Fallback"], ["h2h3", "vhWebsocketH2H3Fallback"]] });
   note(websocketFields, "vhWebsocketTransportHelp");
-  const websocketLegacy = field(websocketFields, "websocket-legacy-support", "vhWebsocketLegacySupport", value.websocket_legacy_support === true, "checkbox");
+  const websocketLegacy = field(websocketFields, "websocket-legacy-support", "vhWebsocketLegacySupport", value.websocket_legacy_support === true, "checkbox", { switch: true });
   note(websocketFields, "vhWebsocketLegacySupportHelp");
   g = group("vhFrontends");
   readHosts = hostTagEditor(g, value.frontend?.hosts || [], hosts => { refreshCanonical(hosts); vhostAutoId?.refresh(); vhostAutoCertificate?.refresh(hosts); });
   if (!editing) g.lastElementChild?.after(vhostIdInput.closest("label"));
   const bindingControl = window.rustProxyIntegrations.bindings(g, value.frontend?.listener_ids || [], !editing); readBindings = bindingControl.read;
   note(g, "listenerDefaultPortsHint");
-  field(g, "force-ssl", "vhForceSsl", value.force_ssl === true, "checkbox");
+  field(g, "force-ssl", "vhForceSsl", value.force_ssl === true, "checkbox", { switch: true });
   note(g, "vhForceSslHelp");
   const wwwPanel = el("section", undefined, "vh-wide vh-www-panel");
   const wwwHeader = el("div", undefined, "vh-www-header");
   const wwwTitle = text("strong", "vhWwwPanelTitle", "vh-www-title");
   const wwwHostCount = el("span", "", "vh-www-host-count");
-  const wwwRedirect = field(wwwHeader, "www-redirect", "vhWwwEnable", value.www_redirect === true, "checkbox");
+  const wwwRedirect = field(wwwHeader, "www-redirect", "vhWwwEnable", value.www_redirect === true, "checkbox", { switch: true });
   wwwRedirect.closest("label").classList.add("vh-www-toggle");
   wwwHeader.prepend(wwwTitle, wwwHostCount);
   const wwwInactive = text("p", "vhWwwInactive", "fine vh-www-inactive");
@@ -170,12 +170,12 @@ function load(value = defaults(), migrationIds = [], show = true) {
   refreshCanonical = syncCanonical;
   wwwRedirect.addEventListener("change", () => { syncCanonical(); changed(); });
   syncCanonical();
-  field(g, "forward-client-ip", "vhForwardClientIp", value.forward_client_ip !== false, "checkbox");
+  field(g, "forward-client-ip", "vhForwardClientIp", value.forward_client_ip !== false, "checkbox", { switch: true });
   note(g, "vhForwardClientIpHelp");
-  field(g, "cloudflare-client-ip", "vhCloudflareClientIp", value.cloudflare_client_ip === true, "checkbox");
+  field(g, "cloudflare-client-ip", "vhCloudflareClientIp", value.cloudflare_client_ip === true, "checkbox", { switch: true });
   const protocolRow = el("div", undefined, "vh-wide protocol-toggle-row"); g.append(protocolRow);
-  const h2Enabled = field(protocolRow, "http2-enabled", "vhHttp2Enabled", value.http2_enabled !== false, "checkbox");
-  const h3Enabled = field(protocolRow, "http3-enabled", "vhHttp3Enabled", value.http3_enabled !== false, "checkbox");
+  const h2Enabled = field(protocolRow, "http2-enabled", "vhHttp2Enabled", value.http2_enabled !== false, "checkbox", { switch: true });
+  const h3Enabled = field(protocolRow, "http3-enabled", "vhHttp3Enabled", value.http3_enabled !== false, "checkbox", { switch: true });
   note(g, "vhFrontendProtocolsHelp"); note(g, "vhFrontendSelectionOnly");
   const syncFrontendTransports = () => {
     const capabilities = bindingControl.capabilities();
@@ -205,11 +205,11 @@ function load(value = defaults(), migrationIds = [], show = true) {
   g = group("vhBackendPool"); const members = el("div", undefined, "vh-wide vh-members"); g.append(members);
   (value.backends || []).forEach(m => memberRow(members, m)); g.append(button("vhAddBackend", () => { memberRow(members); changed(); }));
   g = group("vhBackendDiagnostics");
-  field(g, "timing-headers", "vhTimingHeaders", value.timing_headers === true, "checkbox");
+  field(g, "timing-headers", "vhTimingHeaders", value.timing_headers === true, "checkbox", { switch: true });
   field(g, "timing-header-names", "vhTimingHeaderNames", value.timing_header_names || "standard", "select", { values: [["standard", "vhTimingHeaderNamesStandard"], ["cdn", "vhTimingHeaderNamesCdn"], ["legacy", "vhTimingHeaderNamesLegacy"]] });
   field(g, "timing-allow-origin", "vhTimingAllowOrigin", (value.timing_allow_origin || []).join(", "), "text", { maxLength: 2048 }).placeholder = "https://app.example.com";
-  field(g, "backend-header", "vhBackendHeader", value.backend_header === true, "checkbox");
-  field(g, "backend-timing-header", "vhBackendTimingHeader", value.backend_timing_header === true, "checkbox");
+  field(g, "backend-header", "vhBackendHeader", value.backend_header === true, "checkbox", { switch: true });
+  field(g, "backend-timing-header", "vhBackendTimingHeader", value.backend_timing_header === true, "checkbox", { switch: true });
   note(g, "vhBackendDiagnosticsHelp");
   const proxyTimeouts = { ...defaultProxyTimeouts(), ...(value.proxy_timeouts || {}) };
   g = group("vhProxyTimeouts");
@@ -225,12 +225,12 @@ function load(value = defaults(), migrationIds = [], show = true) {
   field(schedulingFields, "slow-start", "vhSlowStart", settings.slow_start_seconds ?? 10, "number", { required: true, min: 0, max: 300 });
   const retryFields = subsection(g, "vhBalancerRetrySection");
   field(retryFields, "retry-max", "vhRetryMax", retry.max_retries ?? 1, "number", { required: true, min: 0, max: 3 });
-  field(retryFields, "retry-connect", "vhRetryConnect", retry.retry_connect_errors !== false, "checkbox");
-  field(retryFields, "retry-timeouts", "vhRetryTimeouts", retry.retry_timeouts !== false, "checkbox");
+  field(retryFields, "retry-connect", "vhRetryConnect", retry.retry_connect_errors !== false, "checkbox", { switch: true });
+  field(retryFields, "retry-timeouts", "vhRetryTimeouts", retry.retry_timeouts !== false, "checkbox", { switch: true });
   field(retryFields, "retry-statuses", "vhRetryStatuses", (retry.retry_statuses || [502, 503, 504]).join(", "), "text", { maxLength: 64 });
   note(retryFields, "vhRetryHelp");
   const keepaliveFields = subsection(g, "vhBalancerKeepaliveSection");
-  field(keepaliveFields, "keepalive", "vhKeepalive", keepalive.enabled !== false, "checkbox");
+  field(keepaliveFields, "keepalive", "vhKeepalive", keepalive.enabled !== false, "checkbox", { switch: true });
   field(keepaliveFields, "idle-timeout", "vhIdleTimeout", keepalive.idle_timeout_seconds ?? 30, "number", { required: true, min: 1, max: 3600 });
   field(keepaliveFields, "max-idle", "vhMaxIdle", keepalive.max_idle_per_host ?? 64, "number", { required: true, min: 1, max: 64 });
   field(keepaliveFields, "tcp-keepalive", "vhTcpKeepalive", keepalive.tcp_keepalive_seconds ?? 30, "number", { required: true, min: 1, max: 3600 });
@@ -249,7 +249,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
   note(g, "backendHealthOverridesHelp");
   const passive = settings.passive_health || {};
   g = group("vhPassiveHealth");
-  const passiveEnabled = field(g, "passive-enabled", "vhPassiveEnabled", passive.enabled === true, "checkbox");
+  const passiveEnabled = field(g, "passive-enabled", "vhPassiveEnabled", passive.enabled === true, "checkbox", { switch: true });
   note(g, "vhPassiveHelp");
   const passiveFields = [
     field(g, "passive-connect", "vhPassiveConnect", passive.count_connect_errors !== false, "checkbox"),
@@ -298,7 +298,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
 
   const mimePolicy = value.content_type_policy || {};
   const mimeFields = subsection(g, "vhContentTypeSection");
-  const mimeEnabled = field(mimeFields, "content-type-block-enabled", "vhContentTypeBlock", mimePolicy.enabled === true, "checkbox");
+  const mimeEnabled = field(mimeFields, "content-type-block-enabled", "vhContentTypeBlock", mimePolicy.enabled === true, "checkbox", { switch: true });
   const mimeList = field(mimeFields, "content-type-block-list", "vhContentTypeList", (mimePolicy.blocked || []).join("\n"), "textarea", { rows: 3, maxLength: 8192 });
   mimeList.placeholder = "multipart/form-data\napplication/*";
   const syncMime = () => { mimeList.disabled = !mimeEnabled.checked; };
@@ -306,7 +306,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
   note(mimeFields, "vhContentTypeHelp");
 
   const rateFields = subsection(g, "vhTrafficRateSection");
-  field(rateFields, "rate-enabled", "vhRateEnabled", rate.enabled === true, "checkbox");
+  field(rateFields, "rate-enabled", "vhRateEnabled", rate.enabled === true, "checkbox", { switch: true });
   field(rateFields, "rate-requests", "vhRateRequests", rate.requests ?? 120, "number", { required: true, min: 1, max: 1000000 });
   field(rateFields, "rate-window", "vhRateWindow", rate.window_seconds ?? 60, "number", { required: true, min: 1, max: 3600 });
   field(rateFields, "rate-burst", "vhRateBurst", rate.burst ?? 30, "number", { required: true, min: 0, max: 1000000 });
@@ -324,19 +324,19 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const security = value.security_headers || {}, hsts = security.hsts || {};
   g = group("vhSecurity");
   const hstsFields = subsection(g, "vhSecurityHstsSection");
-  field(hstsFields, "hsts", "vhHsts", hsts.enabled, "checkbox");
+  field(hstsFields, "hsts", "vhHsts", hsts.enabled, "checkbox", { switch: true });
   field(hstsFields, "hsts-age", "vhHstsAge", hsts.max_age_seconds ?? 31536000, "number", { required: true, min: 0, max: 63072000 });
-  field(hstsFields, "hsts-sub", "vhHstsSub", hsts.include_subdomains, "checkbox");
-  field(hstsFields, "hsts-preload", "vhHstsPreload", hsts.preload, "checkbox");
+  field(hstsFields, "hsts-sub", "vhHstsSub", hsts.include_subdomains, "checkbox", { switch: true });
+  field(hstsFields, "hsts-preload", "vhHstsPreload", hsts.preload, "checkbox", { switch: true });
   const headersFields = subsection(g, "vhSecurityHeadersSection");
-  field(headersFields, "nosniff", "vhNosniff", security.nosniff, "checkbox");
+  field(headersFields, "nosniff", "vhNosniff", security.nosniff, "checkbox", { switch: true });
   field(headersFields, "frame", "vhFrame", security.frame_options || "preserve", "select", { values: [["preserve", "vhPreserve"], ["deny", "vhDeny"], ["sameorigin", "vhSameorigin"]] });
   field(headersFields, "referrer", "vhReferrer", security.referrer_policy || "", "text", { maxLength: 8192 });
   field(headersFields, "csp", "vhCsp", security.content_security_policy || "", "textarea", { rows: 2, maxLength: 8192 });
   field(headersFields, "permissions", "vhPermissions", security.permissions_policy || "", "text", { maxLength: 8192 });
   const uaBlock = value.user_agent_blocking || {};
   const uaBlockingFields = subsection(g, "vhUaBlockSection");
-  field(uaBlockingFields, "ua-block-enabled", "vhUaBlockEnabled", uaBlock.enabled === true, "checkbox");
+  field(uaBlockingFields, "ua-block-enabled", "vhUaBlockEnabled", uaBlock.enabled === true, "checkbox", { switch: true });
   field(uaBlockingFields, "ua-block-patterns", "vhUaBlockPatterns", (uaBlock.patterns || []).join("\n"), "textarea", { rows: 4, maxLength: 32768 });
   note(uaBlockingFields, "vhUaBlockHelp");
   g = group("vhAdvanced", true); field(g, "paths", "vhPaths", JSON.stringify(value.routes || [], null, 2), "textarea", { rows: 5, maxLength: 131072 });
@@ -361,11 +361,11 @@ function load(value = defaults(), migrationIds = [], show = true) {
   g = group("vhSslSettings");
   const inheritedTlsPolicy = envelope?.config.tls?.policy || { tls12: true, tls13: true, cipher_suites: [] };
   const tlsPolicy = value.tls_policy || inheritedTlsPolicy;
-  const customTlsPolicy = field(g, "tls-policy-custom", "vhTlsOverride", value.tls_policy != null, "checkbox");
+  const customTlsPolicy = field(g, "tls-policy-custom", "vhTlsOverride", value.tls_policy != null, "checkbox", { switch: true });
   const tls12 = field(g, "tls-policy-12", "tls12", tlsPolicy.tls12 !== false, "checkbox");
   const tls13 = field(g, "tls-policy-13", "tls13", tlsPolicy.tls13 !== false, "checkbox");
   const tlsCiphers = field(g, "tls-policy-ciphers", "tlsCiphers", (tlsPolicy.cipher_suites || []).join("\n"), "textarea", { rows: 7, maxLength: 8192 });
-  const tlsPqc = field(g, "tls-policy-pqc", "tlsPqcLabel", tlsPolicy.post_quantum === true, "checkbox");
+  const tlsPqc = field(g, "tls-policy-pqc", "tlsPqcLabel", tlsPolicy.post_quantum === true, "checkbox", { switch: true });
   const syncTlsPolicy = () => { for (const input of [tls12, tls13, tlsCiphers, tlsPqc]) input.disabled = !customTlsPolicy.checked; };
   customTlsPolicy.addEventListener("change", syncTlsPolicy); syncTlsPolicy(); note(g, "vhTlsOverrideHelp"); note(g, "tlsPqcVhostHelp");
   g = group("vhTinyauth"); const auth = value.tinyauth || {};
@@ -382,7 +382,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
   authUrl.placeholder = "http://10.87.7.99:3000"; loginUrl.placeholder = "https://auth.example.com/login";
   const taOptions = el("div", undefined, "vh-wide auth-provider-options"); taPrimary.append(taOptions);
   field(taOptions, "auth-private", "vhPrivate", auth.allow_private, "checkbox");
-  field(taOptions, "auth-redirect-forbidden", "taRedirectForbidden", auth.redirect_forbidden !== false, "checkbox");
+  field(taOptions, "auth-redirect-forbidden", "taRedirectForbidden", auth.redirect_forbidden !== false, "checkbox", { switch: true });
   note(taBody, "taHelp");
 
   const taAdvanced = el("details", undefined, "vh-wide auth-advanced"); taAdvanced.append(text("summary", "taAdvanced"));
@@ -485,7 +485,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const serverMode = field(g, "server-mode", "serverHeader", server?.mode || "inherit", "select", { values: [["inherit", "vhInherit"], ["preserve", "serverPreserve"], ["hide", "serverHide"], ["custom", "serverCustom"]] });
   const serverValue = field(g, "server-value", "serverValue", server?.value || "RustProxy", "text", { maxLength: 256 });
   const syncServer = () => { serverValue.disabled = serverMode.value !== "custom"; serverValue.required = !serverValue.disabled; }; serverMode.addEventListener("change", syncServer); syncServer();
-  const inheritDiagnostics = field(g, "diag-inherit", "diagInherit", !diagnostics, "checkbox"), diagInputs = [];
+  const inheritDiagnostics = field(g, "diag-inherit", "diagInherit", !diagnostics, "checkbox", { switch: true }), diagInputs = [];
   for (const [name, key] of [["request_id", "diagRequestId"]]) diagInputs.push(field(g, `diag-${name}`, key, diagnostics?.[name] ?? envelope?.config.diagnostic_headers?.[name], "checkbox"));
   const syncDiag = () => { for (const input of diagInputs) input.disabled = inheritDiagnostics.checked; }; inheritDiagnostics.addEventListener("change", syncDiag); syncDiag(); note(g, "diagHelp");
   g = group("vhCompression"); const compression = value.compression || {};
@@ -516,17 +516,17 @@ function load(value = defaults(), migrationIds = [], show = true) {
   tri(cacheOptions, "vh-cache-query", "cacheBypassQuery", cache.bypass_query);
   tri(cacheOptions, "vh-cache-static-cookie", "vhCacheStaticCookie", cache.static_ignore_cookies);
   const staticExtensionFields = el("div", undefined, "vh-wide vh-override-fields"); cacheOptions.append(staticExtensionFields);
-  const customStatic = field(staticExtensionFields, "vh-cache-static-custom", "vhCacheStaticCustom", cache.static_extensions != null, "checkbox");
+  const customStatic = field(staticExtensionFields, "vh-cache-static-custom", "vhCacheStaticCustom", cache.static_extensions != null, "checkbox", { switch: true });
   const staticExtensions = field(staticExtensionFields, "vh-cache-static-extensions", "vhCacheStaticExtensions", (cache.static_extensions || envelope?.config.cache?.static_extensions || []).join("\n"), "textarea", { rows: 5, maxLength: 2048 });
   const syncStatic = () => { staticExtensions.disabled = !customStatic.checked; }; customStatic.addEventListener("change", syncStatic); syncStatic(); note(staticExtensionFields, "vhCacheStaticHelp");
   tri(cacheOptions, "vh-cache-status", "cacheStatusHeader", cache.expose_status); tri(cacheOptions, "vh-cache-hits", "cacheHitsHeader", cache.expose_hits); tri(cacheOptions, "vh-cache-rfc", "cacheRfcHeader", cache.expose_cache_status); tri(cacheOptions, "vh-cache-resident-age", "cacheResidentAge", cache.expose_resident_age); tri(cacheOptions, "vh-cache-only-hits", "cacheOnlyHits", cache.expose_only_hits); tri(cacheOptions, "vh-cache-detailed-status", "cacheDetailedStatus", cache.expose_detailed_status);
   const bypassFields = el("div", undefined, "vh-wide vh-override-fields"); cacheOptions.append(bypassFields);
-  const customCachePrefixes = field(bypassFields, "vh-cache-prefix-custom", "vhCacheCustomPrefixes", cache.bypass_prefixes != null, "checkbox");
+  const customCachePrefixes = field(bypassFields, "vh-cache-prefix-custom", "vhCacheCustomPrefixes", cache.bypass_prefixes != null, "checkbox", { switch: true });
   const bypassPrefixes = field(bypassFields, "vh-cache-prefixes", "cacheBypassPrefixes", (cache.bypass_prefixes || []).join("\n"), "textarea", { rows: 2, maxLength: 32768 });
   const syncBypassPrefixes = () => { bypassPrefixes.disabled = !customCachePrefixes.checked; };
   customCachePrefixes.addEventListener("change", syncBypassPrefixes); syncBypassPrefixes(); note(bypassFields, "vhCacheHint");
   const unsafeCacheFields = el("div", undefined, "vh-wide vh-override-fields"); cacheOptions.append(unsafeCacheFields);
-  const forceCache = field(unsafeCacheFields, "vh-cache-force-enabled", "vhCacheForceEnabled", cache.unsafe_force?.enabled === true, "checkbox");
+  const forceCache = field(unsafeCacheFields, "vh-cache-force-enabled", "vhCacheForceEnabled", cache.unsafe_force?.enabled === true, "checkbox", { switch: true });
   const forceTargets = field(unsafeCacheFields, "vh-cache-force-targets", "vhCacheForceTargets", (cache.unsafe_force?.targets || []).join("\n"), "textarea", { rows: 3, maxLength: 65536 });
   const syncForceCache = () => { forceTargets.disabled = !forceCache.checked; }; forceCache.addEventListener("change", async () => { if (forceCache.checked && !(await appConfirm(t("vhCacheForceConfirm"), { danger: true }))) forceCache.checked = false; syncForceCache(); }); syncForceCache();
   note(unsafeCacheFields, "vhCacheForceHelp");
@@ -541,11 +541,11 @@ function load(value = defaults(), migrationIds = [], show = true) {
   };
   cacheToggle.addEventListener("change", syncCacheVisibility); syncCacheVisibility();
   g = group("vhTransform"); const transform = value.transform || { enabled: false };
-  const transformEnabled = field(g, "vh-transform-enabled", "vhTransformEnable", transform.enabled === true, "checkbox");
+  const transformEnabled = field(g, "vh-transform-enabled", "vhTransformEnable", transform.enabled === true, "checkbox", { switch: true });
   const transformOptions = el("div", undefined, "vh-wide vh-grid vh-transform-options"); g.append(transformOptions);
   for (const [name, key] of [["javascript", "transformJavascript"], ["css", "transformCss"], ["html", "transformHtml"], ["svg", "transformSvg"], ["json", "transformJson"]]) tri(transformOptions, `vh-transform-${name}`, key, transform[name]);
   const transformExtensionFields = el("div", undefined, "vh-wide vh-override-fields"); transformOptions.append(transformExtensionFields);
-  const customTransformExtensions = field(transformExtensionFields, "vh-transform-extensions-custom", "vhTransformExtensionsCustom", transform.extensions != null, "checkbox");
+  const customTransformExtensions = field(transformExtensionFields, "vh-transform-extensions-custom", "vhTransformExtensionsCustom", transform.extensions != null, "checkbox", { switch: true });
   const transformExtensions = field(transformExtensionFields, "vh-transform-extensions", "transformExtensions", (transform.extensions || envelope?.config.transform?.extensions || []).join("\n"), "textarea", { rows: 5, maxLength: 2048 });
   const syncTransform = () => {
     transformOptions.hidden = !transformEnabled.checked;

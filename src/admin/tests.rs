@@ -2177,6 +2177,7 @@ mod tests {
         assert_eq!(initial["interface_icons"], false);
         assert_eq!(initial["logo_animation"], false);
         assert_eq!(initial["stable_dialog_position"], true);
+        assert_eq!(initial["switch_controls"], true);
         assert_eq!(initial["button_style"], "normal");
         assert_eq!(initial["corner_style"], "default");
         assert_eq!(
@@ -2227,6 +2228,7 @@ mod tests {
         assert_eq!(legacy["interface_icons"], false);
         assert_eq!(legacy["logo_animation"], false);
         assert_eq!(legacy["stable_dialog_position"], true);
+        assert_eq!(legacy["switch_controls"], true);
         assert_eq!(legacy["button_style"], "normal");
         assert_eq!(legacy["corner_style"], "default");
         assert_eq!(
@@ -2252,6 +2254,7 @@ mod tests {
             "interface_icons":true,
             "logo_animation":true,
             "stable_dialog_position":false,
+            "switch_controls":false,
             "button_style":"compact",
             "corner_style":"rounded",
             "table_density":"ultra",

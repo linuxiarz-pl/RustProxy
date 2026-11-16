@@ -32,7 +32,7 @@
     const response = pageEditor(parent, "pageStaticHost", values.response), fallback = pageEditor(parent, "pageMissingPath", values.fallback);
     const interception = el("section", undefined, "php-origin-errors");
     const toggle = el("label", undefined, "check"), enabled = document.createElement("input");
-    enabled.type = "checkbox"; enabled.checked = (values.intercept_statuses || []).length > 0;
+    enabled.type = "checkbox"; enabled.className = "switch"; enabled.checked = (values.intercept_statuses || []).length > 0;
     toggle.append(enabled, label("span", "vhostInterceptOriginErrors"));
     const codesLabel = el("label"), codesCaption = label("span", "vhostInterceptOriginStatuses"), statuses = document.createElement("input");
     statuses.type = "text"; statuses.maxLength = 64;

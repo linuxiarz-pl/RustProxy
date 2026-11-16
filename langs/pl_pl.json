@@ -2523,6 +2523,8 @@
     "logoAnimationHelp": "Od czasu do czasu (i po najechaniu kursorem) odtwarza krótkie, subtelne animacje logo w panelu bocznym.",
     "stableDialogPosition": "Stabilna pozycja okien dialogowych",
     "stableDialogPositionHelp": "Utrzymuje edytory blisko górnej krawędzi widoku, dzięki czemu przełączanie między kartami o różnej wysokości nie przesuwa okna.",
+    "switchControls": "Przełączniki zamiast pól wyboru",
+    "switchControlsHelp": "Ustawienia włączające lub wyłączające funkcję albo sekcję są pokazywane jako przełączniki zamiast pól wyboru. Listy opcji zostają polami wyboru.",
     "entityEnableHint": "Określa, czy ten element jest aktywny.",
     "setupCommandExample": "Przykład dla standardowej instalacji usługi:",
     "certificateRuntimeTitle": "Środowisko ACME",

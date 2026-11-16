@@ -152,12 +152,12 @@
                                     title="Move blocks into empty grid space once">Fill gaps</button>
                                 <label class="overview-inline-autofit" id="overview-inline-autofit-label"
                                     title="Re-flow this layout for the current screen width">
-                                    <input id="overview-inline-autofit" type="checkbox" checked>
+                                    <input class="switch" id="overview-inline-autofit" type="checkbox" checked>
                                     <span data-i18n="overviewLayoutAutoFit">Fit to screen</span>
                                 </label>
                                 <label class="overview-inline-autofit" id="overview-inline-manual-label"
                                     title="Blocks stay in place while dragging; the drop position is only marked">
-                                    <input id="overview-inline-manual" type="checkbox">
+                                    <input class="switch" id="overview-inline-manual" type="checkbox">
                                     <span data-i18n="overviewLayoutManual">Arrange manually</span>
                                 </label>
                                 <button class="quiet" id="overview-inline-cancel" type="button"
@@ -949,7 +949,7 @@
                                 </select></label><button class="quiet backend-sort-direction"
                                 data-i18n-aria="backendSortAscending" id="docker-vhost-sort-direction"
                                 type="button">↑</button><label class="check compact-check docker-live-switch"
-                                title="Refresh this view from RustProxy memory every 5 seconds"><input
+                                title="Refresh this view from RustProxy memory every 5 seconds"><input class="switch"
                                     id="docker-live-refresh" type="checkbox" /><span data-i18n="dockerLiveView">Live
                                     view</span></label><button class="primary" data-i18n="dockerPublishedOpen"
                                 id="docker-published-open" type="button">Published apps</button><button class="outline" data-i18n="dockerRefresh"
@@ -1159,7 +1159,7 @@
                                         <div><strong data-i18n="aclProfileCountryExceptions">Country exceptions</strong>
                                             <p class="fine" id="acl-profile-country-help"></p>
                                         </div>
-                                    </div><label class="acl-policy-switch"><input id="acl-profile-country-enabled"
+                                    </div><label class="acl-policy-switch"><input class="switch" id="acl-profile-country-enabled"
                                             type="checkbox" /><span data-i18n="aclProfileUseCountries">Use
                                             countries</span></label>
                                 </div>
@@ -1354,7 +1354,7 @@
                                                         data-i18n="acmePropagation"></span><input id="acme-propagation"
                                                         max="900" min="10" required="" type="number"
                                                         value="60" /></label>
-                                                <label class="check" data-acme-provider="rfc2136"><input
+                                                <label class="check" data-acme-provider="rfc2136"><input class="switch"
                                                         id="acme-sign-query" type="checkbox" /><span
                                                         data-i18n="acmeSignQuery"></span></label>
                                                 <label class="check vh-wide"><input id="acme-tos" required=""
@@ -1405,7 +1405,7 @@
                                             accept=".pem,.crt,.cer" id="cert-import-pem" required="" type="file" />
                                         <label data-i18n="vhPrivateKeyFile" for="cert-import-key"></label><input
                                             accept=".key,.pem" id="cert-import-key" required="" type="file" />
-                                        <label class="check"><input id="cert-import-default" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="cert-import-default" type="checkbox" /><span
                                                 data-i18n="defaultCertificate"></span></label>
                                         <button class="primary" data-i18n="certImportSave" type="submit"></button>
                                         <p class="fine" data-i18n="certAcmeLater"></p>
@@ -1439,7 +1439,7 @@
                                             </div>
                                             <p class="fine" id="certificate-inspect-status" role="status"
                                                 aria-live="polite"></p>
-                                            <label class="check"><input id="certificate-default" type="checkbox" /><span
+                                            <label class="check"><input class="switch" id="certificate-default" type="checkbox" /><span
                                                     data-i18n="defaultCertificate"></span></label>
                                             <div class="form-actions"><button class="primary"
                                                     data-i18n="saveCertificate" type="submit"></button>
@@ -1462,7 +1462,7 @@
                         <button class="quiet" data-i18n="settings" id="traffic-settings" type="button">Settings</button>
                         <div class="cache-toolbar-status"><span class="fine" id="traffic-panel-state"
                                 role="status"></span>
-                            <label class="check cache-live-toggle"><input checked="" id="traffic-live"
+                            <label class="check cache-live-toggle"><input class="switch" checked="" id="traffic-live"
                                     type="checkbox" />
                                 <span data-i18n="refreshViewLive">Auto in this view</span></label>
                         </div>
@@ -1617,7 +1617,7 @@
                             Ban</button><button class="outline" data-i18n="cacheBanListOpen" id="cache-bans-open"
                             type="button">Active BANs</button>
                         <div class="cache-toolbar-status"><span class="fine" id="cache-panel-state"
-                                role="status"></span><label class="check cache-live-toggle"><input checked=""
+                                role="status"></span><label class="check cache-live-toggle"><input class="switch" checked=""
                                     id="cache-live" type="checkbox" /><span data-i18n="refreshViewLive">Auto in this
                                     view</span></label></div>
                         <p class="operation-message cache-toolbar-message" id="cache-toolbar-operation-status"
@@ -1774,7 +1774,7 @@
                             type="button">Refresh</button><button class="quiet" data-i18n="settings"
                             id="transform-panel-settings" type="button">Settings</button>
                         <div class="cache-toolbar-status"><span class="fine" id="transform-panel-state"
-                                role="status"></span><label class="check cache-live-toggle"><input checked=""
+                                role="status"></span><label class="check cache-live-toggle"><input class="switch" checked=""
                                     id="transform-live" type="checkbox" /><span data-i18n="refreshViewLive">Auto in this
                                     view</span></label></div>
                     </div>
@@ -1918,7 +1918,7 @@
                                         <code>error:"connection reset"</code>
                                     </div>
                                 </details>
-                                <label class="file-log-consolidate" title="Consolidate vhost log rotations"><input
+                                <label class="file-log-consolidate" title="Consolidate vhost log rotations"><input class="switch"
                                         checked id="file-log-consolidate-vhosts" type="checkbox" /><span
                                         data-i18n="fileLogsConsolidateShort">Merge rotations</span></label>
                                 <button class="outline" data-i18n="refresh" id="file-logs-refresh"
@@ -2129,24 +2129,30 @@
                                             </select><small class="fine" data-i18n="buttonStyleHelp">Normal uses the
                                                 refreshed controls; Compact restores the smaller source-style buttons
                                                 across all actions and dialog tabs.</small></label>
-                                        <label class="check appearance-interface-icons-setting"><input
+                                        <label class="check appearance-interface-icons-setting"><input class="switch"
                                                 id="ui-interface-icons" type="checkbox" /><span><b
                                                     data-i18n="interfaceIcons">Show SVG interface icons</b><small
                                                     data-i18n="interfaceIconsHelp">Adds semantic SVG icons to
                                                     navigation,
                                                     actions, tabs and dialogs.</small></span></label>
-                                        <label class="check appearance-logo-animation-setting"><input
+                                        <label class="check appearance-logo-animation-setting"><input class="switch"
                                                 id="ui-logo-animation" type="checkbox" /><span><b
                                                     data-i18n="logoAnimation">Animate logo</b><small
                                                     data-i18n="logoAnimationHelp">Plays short, subtle animations of
                                                     the sidebar logo from time to time and on
                                                     hover.</small></span></label>
-                                        <label class="check appearance-stable-dialog-position-setting"><input
+                                        <label class="check appearance-stable-dialog-position-setting"><input class="switch"
                                                 id="ui-stable-dialog-position" type="checkbox" /><span><b
                                                     data-i18n="stableDialogPosition">Keep dialogs at a stable top
                                                     position</b><small data-i18n="stableDialogPositionHelp">Prevents
                                                     editor dialogs from moving vertically when switching between tabs
                                                     with different content heights.</small></span></label>
+                                        <label class="check appearance-switch-controls-setting"><input class="switch"
+                                                id="ui-switch-controls" type="checkbox" checked /><span><b
+                                                    data-i18n="switchControls">Show on/off settings as
+                                                    switches</b><small data-i18n="switchControlsHelp">Draws settings
+                                                    that turn a feature or section on or off as switches instead of
+                                                    checkboxes. Option lists keep checkboxes.</small></span></label>
                                         <label><span data-i18n="cornerStyle">Corner rounding</span><select
                                                 id="ui-corner-style">
                                                 <option data-i18n="cornerStyleDefault" value="default">Original
@@ -2195,7 +2201,7 @@
                                                 <option data-i18n="chartStyleColorblind" value="colorblind">Colorblind
                                                     safe</option>
                                             </select></label>
-                                        <label class="check appearance-chart-axes-setting"><input id="ui-chart-axes"
+                                        <label class="check appearance-chart-axes-setting"><input class="switch" id="ui-chart-axes"
                                                 type="checkbox" /><span><b data-i18n="chartAxes">Show X/Y scales on
                                                     charts</b><small data-i18n="chartAxesHelp">Keep automatic scaling;
                                                     show Y values and sample indices on X (not elapsed
@@ -2301,7 +2307,7 @@
                                     <p class="fine" data-i18n="refreshHelp">Per-account refresh intervals. Off pauses
                                         all automatic sources; manual refresh remains available.</p>
                                     <div class="appearance-settings-grid refresh-settings-grid">
-                                        <label class="check"><input type="checkbox" checked id="refresh-live-enabled"
+                                        <label class="check"><input class="switch" type="checkbox" checked id="refresh-live-enabled"
                                                 data-refresh-preference="live_enabled" />
                                             <span data-i18n="refreshLiveEnabled">Automatic refresh
                                                 enabled</span></label>
@@ -2511,7 +2517,7 @@
                                             <p class="fine" data-i18n="uaBlockPatternHelp">Case-insensitive substring
                                                 matching; * is a wildcard. A missing User-Agent is not blocked.</p>
                                         </div>
-                                        <label class="check"><input id="global-ua-block-enabled" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="global-ua-block-enabled" type="checkbox" /><span
                                                 data-i18n="globalUaEnabled">Block matching User-Agents</span></label>
                                         <label><span data-i18n="uaBlockPatterns">Blocked patterns, one per
                                                 line</span><textarea id="global-ua-block-patterns" rows="4"
@@ -2525,7 +2531,7 @@
                                                 by IPv4/IPv6 address, CIDR or allow-only DNS name. Default allow with no
                                                 rules leaves access unrestricted.</p>
                                         </div>
-                                        <label class="check"><input id="global-ip-enabled" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="global-ip-enabled" type="checkbox" /><span
                                                 data-i18n="globalIpEnabled">Enable global IP rules</span></label>
                                         <div class="global-policy-fields">
                                             <label><span data-i18n="aclDefault">Default action</span><select
@@ -2567,7 +2573,7 @@
                                                 (exact or type/*) with 403. This is a header rule, not body inspection.
                                             </p>
                                         </div>
-                                        <label class="check"><input id="global-content-type-enabled"
+                                        <label class="check"><input class="switch" id="global-content-type-enabled"
                                                 type="checkbox" /><span data-i18n="globalContentTypeEnabled">Enable
                                                 Content-Type denylist</span></label>
                                         <label><span data-i18n="globalContentTypeList">Blocked MIME types, one per
@@ -2582,7 +2588,7 @@
                                                 shared by all public vhosts. Runs in addition to per-vhost limits; use
                                                 conservative values to avoid blocking legitimate shared clients.</p>
                                         </div>
-                                        <label class="check"><input id="global-rate-enabled" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="global-rate-enabled" type="checkbox" /><span
                                                 data-i18n="globalRateEnabled">Enable global request rate
                                                 limit</span></label>
                                         <div class="global-rate-fields">
@@ -2615,21 +2621,21 @@
                                         carefully before rollout.</p>
                                     <section class="global-policy-section">
                                         <h3 data-i18n="vhSecurityHstsSection">HTTP Strict Transport Security (HSTS)</h3>
-                                        <label class="check"><input id="global-hsts-enabled" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="global-hsts-enabled" type="checkbox" /><span
                                                 data-i18n="vhHsts">Enable HSTS</span></label>
                                         <div class="global-rate-fields">
                                             <label><span data-i18n="vhHstsAge">Max age (seconds)</span><input
                                                     id="global-hsts-age" type="number" min="0" max="63072000" required
                                                     value="31536000" /></label>
-                                            <label class="check"><input id="global-hsts-sub" type="checkbox" /><span
+                                            <label class="check"><input class="switch" id="global-hsts-sub" type="checkbox" /><span
                                                     data-i18n="vhHstsSub">Include subdomains</span></label>
-                                            <label class="check"><input id="global-hsts-preload" type="checkbox" /><span
+                                            <label class="check"><input class="switch" id="global-hsts-preload" type="checkbox" /><span
                                                     data-i18n="vhHstsPreload">Preload</span></label>
                                         </div>
                                     </section>
                                     <section class="global-policy-section">
                                         <h3 data-i18n="vhSecurityHeadersSection">Response security headers</h3>
-                                        <label class="check"><input id="global-nosniff" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="global-nosniff" type="checkbox" /><span
                                                 data-i18n="vhNosniff">X-Content-Type-Options: nosniff</span></label>
                                         <label><span data-i18n="vhFrame">X-Frame-Options</span><select
                                                 id="global-frame">
@@ -2698,7 +2704,7 @@
                                         spellcheck="false" />
                                     <h3 class="subheading" data-i18n="diagnosticHeaders">Diagnostic headers</h3>
                                     <div class="switch-grid">
-                                        <label class="check"><input id="expose-request-id"
+                                        <label class="check"><input class="switch" id="expose-request-id"
                                                 type="checkbox" /><span>X-Request-ID</span></label>
                                     </div>
                                     <h3 class="subheading" data-i18n="compression">Streaming compression</h3>
@@ -2755,14 +2761,14 @@
                                 <div data-cache-settings-page="general">
                                     <h3 class="subheading cache-section-title" data-i18n="cacheSectionBehavior">Behavior
                                     </h3>
-                                    <label class="check"><input id="cache-enabled" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-enabled" type="checkbox" /><span
                                             data-i18n="enableCache">Enable shared cache</span></label>
                                     <p class="fine" data-i18n="cacheSafety">Only complete public-safe GET responses.
                                         Authorization, cookies and private/no-store responses still bypass the cache.
                                         One byte range can be served from a complete cached object;
                                         multipart/unsupported ranges pass through.</p>
                                     <div class="cache-varnish-setting">
-                                        <label class="check"><input id="cache-varnish-compatible"
+                                        <label class="check"><input class="switch" id="cache-varnish-compatible"
                                                 type="checkbox" /><span
                                                 data-i18n="cacheVarnishCompatible">Varnish-compatible cache policy
                                                 (recommended; enabled by default)</span></label>
@@ -2803,7 +2809,7 @@
                                     <label data-i18n="cacheDefaultTtl" for="cache-default-ttl">Fallback TTL for public
                                         responses (0 = off)</label><input id="cache-default-ttl" max="604800" min="0"
                                         required="" type="number" />
-                                    <label class="check"><input id="cache-query" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-query" type="checkbox" /><span
                                             data-i18n="bypassQuery">Bypass URLs with a query string</span></label>
                                     <label data-i18n="cachePrefixes" for="cache-prefixes">Bypass path prefixes, one per
                                         line</label><textarea id="cache-prefixes" placeholder="/api/private" rows="3"
@@ -2859,7 +2865,7 @@
                                                 (seconds)</label><input id="cache-ttl" max="604800" min="1" required=""
                                                 type="number" /></div>
                                     </div>
-                                    <label class="check"><input id="cache-auto-trim-enabled" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-auto-trim-enabled" type="checkbox" /><span
                                             data-i18n="cacheAutoTrimEnabled">Automatically release idle HOT cache
                                             memory</span></label>
                                     <p class="fine" data-i18n="cacheAutoTrimHelp">When HOT memory is above the target,
@@ -2869,7 +2875,7 @@
                                 </div>
                                 <div data-cache-settings-page="resilience" hidden>
                                     <h3 class="subheading" data-i18n="cacheCollapseTitle">Request collapsing</h3>
-                                    <label class="check"><input id="cache-collapse-enabled" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-collapse-enabled" type="checkbox" /><span
                                             data-i18n="cacheCollapseEnable">Collapse concurrent fills for one cache
                                             key</span></label>
                                     <div class="field-grid">
@@ -2901,7 +2907,7 @@
                                         eligible for stale fallback</label><input id="cache-sie-statuses"
                                         maxlength="127" placeholder="500, 502, 503, 504" required="" />
                                     <h3 class="subheading" data-i18n="cacheProactiveTitle">Proactive refresh</h3>
-                                    <label class="check"><input id="cache-proactive-enabled" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-proactive-enabled" type="checkbox" /><span
                                             data-i18n="cacheProactiveEnable">Refresh sampled cached objects before
                                             expiry</span></label>
                                     <div class="field-grid">
@@ -2936,7 +2942,7 @@
                                                 data-i18n="cachePresetRecommended" type="button">Recommended</button>
                                         </div>
                                     </div>
-                                    <label class="check"><input id="cache-cold-enabled" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-cold-enabled" type="checkbox" /><span
                                             data-i18n="cacheColdEnable">Enable persistent disk tier</span></label>
                                     <p class="fine" data-i18n="cacheColdHelp">Idle and LRU hot objects are demoted to
                                         disk. A cold hit is read asynchronously and promoted back to RAM. Metadata is
@@ -2987,7 +2993,7 @@
                                 </div>
                                 <div data-cache-settings-page="diagnostics" hidden>
                                     <h3 class="subheading" data-i18n="cacheStaticTitle">Static asset cache boost</h3>
-                                    <label class="check"><input id="cache-static-cookie" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-static-cookie" type="checkbox" /><span
                                             data-i18n="cacheStaticCookie">Ignore request cookies for static
                                             files</span></label>
                                     <label data-i18n="cacheStaticExtensions" for="cache-static-extensions">Global static
@@ -3006,14 +3012,14 @@
                                                 type="checkbox" /><span>Cache-Status (RFC 9211)</span></label><label
                                             class="check"><input id="cache-resident-age-header"
                                                 type="checkbox" /><span>X-Cache-Resident-Age</span></label></div>
-                                    <label class="check"><input id="cache-only-hits" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-only-hits" type="checkbox" /><span
                                             data-i18n="cacheOnlyHits">Show RustProxy cache diagnostics only on HIT
                                             (retain origin headers)</span></label>
-                                    <label class="check"><input id="cache-detailed-status" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="cache-detailed-status" type="checkbox" /><span
                                             data-i18n="cacheDetailedStatus">X-Cache shows STALE and REVALIDATED
                                             instead of HIT</span></label>
                                     <div class="cache-via-setting">
-                                        <label class="check"><input id="cache-via-enabled" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="cache-via-enabled" type="checkbox" /><span
                                                 data-i18n="cacheViaEnable">Add Via response header</span></label>
                                         <label><span data-i18n="cacheViaValue">Via header value</span><input
                                                 id="cache-via-value" maxlength="256" placeholder="RustProxy" required=""
@@ -3066,7 +3072,7 @@
                                     <h2 data-i18n="transformSettings">Static response transformation</h2><span
                                         class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                 </div>
-                                <label class="check"><input id="transform-enabled" type="checkbox" /><span
+                                <label class="check"><input class="switch" id="transform-enabled" type="checkbox" /><span
                                         data-i18n="transformEnable">Enable transformation engine globally</span></label>
                                 <p class="fine" data-i18n="transformHelp">Transformation happens after upstream decoding
                                     and before cache storage and client compression. Each vhost must opt in separately.
@@ -3137,7 +3143,7 @@
                                 <p class="fine" data-i18n="forwardingHelp"></p><label data-i18n="trustedProxies"
                                     for="trusted-proxies"></label><textarea id="trusted-proxies"
                                     placeholder="10.0.0.5/32" rows="3" spellcheck="false"></textarea><label
-                                    class="check"><input id="trusted-proto" type="checkbox" /><span
+                                    class="check"><input class="switch" id="trusted-proto" type="checkbox" /><span
                                         data-i18n="trustForwardedProto"></span></label>
                                 <p class="fine" data-i18n="forwardingCanonical"></p><button class="primary"
                                     data-i18n="apply" type="submit"></button>
@@ -3192,10 +3198,10 @@
                                         <article class="card soft-card">
                                             <h3 class="subheading" data-i18n="loggingCaptureTitle">Captured request
                                                 dimensions</h3>
-                                            <label class="check"><input id="log-capture-user-agent"
+                                            <label class="check"><input class="switch" id="log-capture-user-agent"
                                                     type="checkbox" /><span data-i18n="loggingCaptureUserAgent">Capture
                                                     User-Agent</span></label>
-                                            <label class="check"><input id="log-capture-country" type="checkbox" /><span
+                                            <label class="check"><input class="switch" id="log-capture-country" type="checkbox" /><span
                                                     data-i18n="loggingCaptureCountry">Capture country from
                                                     GeoIP</span></label>
                                             <p class="fine" data-i18n="loggingCaptureCountryHelp">Country lookup is
@@ -3206,10 +3212,10 @@
                                         <div class="logging-grid">
                                             <article class="card">
                                                 <h3 class="subheading" data-i18n="loggingFile">JSON file</h3>
-                                                <label class="check"><input id="log-file-enabled"
+                                                <label class="check"><input class="switch" id="log-file-enabled"
                                                         type="checkbox" /><span
                                                         data-i18n="enabled">Enabled</span></label>
-                                                <label class="check"><input id="log-file-per-vhost"
+                                                <label class="check"><input class="switch" id="log-file-per-vhost"
                                                         type="checkbox" /><span data-i18n="loggingPerVhost">Separate
                                                         file per vhost</span></label>
                                                 <label><span data-i18n="loggingPath">File path</span><input
@@ -3225,7 +3231,7 @@
                                             </article>
                                             <article class="card">
                                                 <h3 class="subheading">Logstash</h3>
-                                                <label class="check"><input id="log-logstash-enabled"
+                                                <label class="check"><input class="switch" id="log-logstash-enabled"
                                                         type="checkbox" /><span
                                                         data-i18n="enabled">Enabled</span></label>
                                                 <label><span data-i18n="loggingAddress">TCP address</span><input
@@ -3234,7 +3240,7 @@
                                             </article>
                                             <article class="card">
                                                 <h3 class="subheading">Loki</h3>
-                                                <label class="check"><input id="log-loki-enabled"
+                                                <label class="check"><input class="switch" id="log-loki-enabled"
                                                         type="checkbox" /><span
                                                         data-i18n="enabled">Enabled</span></label>
                                                 <label><span data-i18n="loggingPushUrl">Push URL</span><input
@@ -3294,7 +3300,7 @@
                                 <form class="logging-settings-subform" data-logging-settings-page="errors" hidden
                                     id="error-log-form">
                                     <h3 class="subheading" data-i18n="errorLogTitle">Error file</h3>
-                                    <label class="check"><input id="error-log-enabled" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="error-log-enabled" type="checkbox" /><span
                                             data-i18n="enabled">Enabled</span></label>
                                     <p class="fine" data-i18n="errorLogRoutingHelp">Warnings, errors and worker panics
                                         go to this file when enabled, or to the console/systemd journal when disabled.
@@ -3322,7 +3328,7 @@
                                     <h2 data-i18n="geoipUpdatesTitle"></h2><span class="pill">AUTO</span>
                                 </div>
                                 <p class="fine" data-i18n="geoipUpdatesHelp"></p>
-                                <label class="check"><input id="geoip-enabled" type="checkbox" /><span
+                                <label class="check"><input class="switch" id="geoip-enabled" type="checkbox" /><span
                                         data-i18n="geoipUpdatesEnable"></span></label>
                                 <div class="field-grid">
                                     <label><span data-i18n="geoipFormat"></span><select id="geoip-format">
@@ -3368,7 +3374,7 @@
                                 <p class="fine" data-i18n="prometheusHelp"></p>
                                 <section class="settings-section">
                                     <h3 class="subheading" data-i18n="prometheusEndpoint">Endpoint</h3>
-                                    <label class="check" data-restart=""><input id="prom-enabled"
+                                    <label class="check" data-restart=""><input class="switch" id="prom-enabled"
                                             type="checkbox" /><span data-i18n="prometheusEnable"></span></label>
                                     <div class="field-grid"><label data-restart=""><span
                                                 data-i18n="prometheusListen"></span><input id="prom-listen"
@@ -3397,7 +3403,7 @@
                                         <pre class="metrics-example" id="prom-token-secret"></pre>
                                         <p class="fine" data-i18n="promTokenCopyNow">Copy the token now.</p>
                                     </div>
-                                    <label class="check"><input id="prom-trusted-no-token" type="checkbox" /><span
+                                    <label class="check"><input class="switch" id="prom-trusted-no-token" type="checkbox" /><span
                                             data-i18n="prometheusTrustedNoToken"></span></label>
                                     <p class="fine" data-i18n="prometheusTrustedNoTokenHelp"></p>
                                 </section>
@@ -3446,9 +3452,9 @@
                                 <section class="settings-section">
                                     <h3 class="subheading" data-i18n="alertSettingsGeneral">General</h3>
                                     <div class="switch-grid">
-                                        <label class="check"><input id="alerts-enabled" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="alerts-enabled" type="checkbox" /><span
                                                 data-i18n="alertSettingsEnabled">Alerts enabled</span></label>
-                                        <label class="check"><input id="alerts-notifications" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="alerts-notifications" type="checkbox" /><span
                                                 data-i18n="alertSettingsNotifications">Show notifications for new alerts</span></label>
                                     </div>
                                     <p class="fine" id="alerts-active" role="status"></p>
@@ -3516,7 +3522,7 @@
                                 <p class="fine" id="admin-listen-lock-note" hidden
                                     data-i18n="administrationStartupLocked">This address is fixed by the process
                                     startup/systemd configuration and cannot be changed here.</p>
-                                <label class="check" data-restart=""><input id="admin-tls" type="checkbox" /><span
+                                <label class="check" data-restart=""><input class="switch" id="admin-tls" type="checkbox" /><span
                                         data-i18n="administrationHttps">Enable HTTPS for administration</span></label>
                                 <label data-restart=""><span
                                         data-i18n="administrationCertificate">Certificate</span><select
@@ -3915,7 +3921,7 @@
                                         defaults)</span><textarea id="tls-policy-ciphers" rows="8"
                                         spellcheck="false"></textarea></label>
                                 <div class="tls-pqc-control">
-                                    <label class="check"><input id="tls-policy-pqc" type="checkbox" />
+                                    <label class="check"><input class="switch" id="tls-policy-pqc" type="checkbox" />
                                         <span data-i18n="tlsPqcLabel">Experimental post-quantum key exchange
                                             (PQC)</span>
                                     </label>
@@ -4473,9 +4479,9 @@
                                     action</span><button class="outline" data-i18n="webServicePresetApply"
                                     id="web-service-preset-apply" type="button">Apply preset</button></div>
                             <div class="vh-wide web-service-preset-toggles">
-                                <label class="check"><input id="web-service-hardening-attacks" type="checkbox" /><span
+                                <label class="check"><input class="switch" id="web-service-hardening-attacks" type="checkbox" /><span
                                         data-i18n="webServiceHardeningAttacks">Block common attack probes</span></label>
-                                <label class="check"><input id="web-service-hardening-headers" type="checkbox" /><span
+                                <label class="check"><input class="switch" id="web-service-hardening-headers" type="checkbox" /><span
                                         data-i18n="webServiceHardeningHeaders">Strip unnecessary fingerprint
                                         headers</span></label>
                             </div>
@@ -4495,7 +4501,7 @@
                             id="web-service-index" maxlength="4096" rows="5" spellcheck="false"></textarea><small
                             class="fine" data-i18n="webServiceIndexHelp">Optional ordered index list. index.php may be
                             used when PHP-FPM is enabled.</small></label>
-                    <label class="check"><input id="web-service-listing" type="checkbox" /><span
+                    <label class="check"><input class="switch" id="web-service-listing" type="checkbox" /><span
                             data-i18n="webServiceDirectoryListing">Directory listing</span></label>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="routing" hidden>
@@ -4511,13 +4517,13 @@
                             /target for an internal rewrite or pattern =&gt; 301:/target for a redirect.</small></label>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="htaccess" hidden>
-                    <label class="check"><input id="web-service-htaccess-enabled" type="checkbox" /><span
+                    <label class="check"><input class="switch" id="web-service-htaccess-enabled" type="checkbox" /><span
                             data-i18n="webServiceHtaccessEnabled">Enable .htaccess compatibility</span></label>
                     <label><span data-i18n="webServiceHtaccessFilename">Configuration file</span><input
                             id="web-service-htaccess-filename" maxlength="64" value=".htaccess" /></label>
-                    <label class="check"><input id="web-service-htaccess-recursive" type="checkbox" checked /><span
+                    <label class="check"><input class="switch" id="web-service-htaccess-recursive" type="checkbox" checked /><span
                             data-i18n="webServiceHtaccessRecursive">Scan subdirectories</span></label>
-                    <label class="check"><input id="web-service-htaccess-strict" type="checkbox" /><span
+                    <label class="check"><input class="switch" id="web-service-htaccess-strict" type="checkbox" /><span
                             data-i18n="webServiceHtaccessStrict">Strict unsupported-directive mode</span></label>
                     <div class="vh-wide"><button class="outline" id="web-service-htaccess-help"
                             data-i18n="webServiceHtaccessDocs" type="button">Compatibility documentation</button></div>
@@ -4623,7 +4629,7 @@
                     <section class="vh-wide vh-setting-section web-service-setting-section">
                         <h3 data-i18n="webServiceSidecarsSection">Precompressed assets</h3>
                         <div class="vh-grid">
-                            <label class="check"><input id="web-service-precompressed" type="checkbox" /><span
+                            <label class="check"><input class="switch" id="web-service-precompressed" type="checkbox" /><span
                                     data-i18n="webServicePrecompressed">Serve precompressed sidecars</span></label>
                             <label class="check"><input id="web-service-precompressed-br" type="checkbox" /><span
                                     data-i18n="webServicePrecompressedBr">Brotli (.br)</span></label>
@@ -4647,7 +4653,7 @@
                             </label>
                             <div class="vh-wide"><button type="button" class="outline" id="web-service-php-profiles"
                                     data-i18n="phpProfileManage">Manage PHP-FPM profiles</button></div>
-                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input
+                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input class="switch"
                                         id="web-service-php-enabled" type="checkbox" /><span
                                         data-i18n="webServicePhpEnabled">Enable PHP-FPM / FastCGI</span></label>
                                 <details class="metric-info php-field-info">
@@ -4677,7 +4683,7 @@
                     <section class="vh-wide vh-setting-section web-service-setting-section">
                         <h3 data-i18n="webServicePhpRequestSection">Request handling</h3>
                         <div class="vh-grid">
-                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input
+                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input class="switch"
                                         id="web-service-php-pass-authorization" type="checkbox" /><span
                                         data-i18n="webServicePhpPassAuthorization">Forward Authorization
                                         header</span></label>
@@ -4693,7 +4699,7 @@
                                     </div>
                                 </details>
                             </div>
-                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input
+                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input class="switch"
                                         id="web-service-php-path-info" type="checkbox" /><span
                                         data-i18n="webServicePhpPathInfo">Enable PHP PATH_INFO splitting</span></label>
                                 <details class="metric-info php-field-info">
@@ -4981,7 +4987,7 @@ log_errors = On</code></pre>
                             maxlength="96" /></label>
                     <label class="auto-id-field"><span data-i18n="redirectId">Redirect ID</span><input id="redirect-id"
                             maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
-                    <label class="check"><input id="redirect-enabled" type="checkbox" /><span
+                    <label class="check"><input class="switch" id="redirect-enabled" type="checkbox" /><span
                             data-i18n="enabled">Enabled</span></label>
                     <div class="vh-wide" id="redirect-hosts-editor"></div>
                 </div>
@@ -4999,9 +5005,9 @@ log_errors = On</code></pre>
                 <div class="redirect-listeners" id="redirect-listeners"></div>
                 <div class="frontend-protocol-controls">
                     <span class="small-label" data-i18n="vhProtocols">Protocols</span>
-                    <div class="protocol-toggle-row"><label class="check"><input id="redirect-http2"
+                    <div class="protocol-toggle-row"><label class="check"><input class="switch" id="redirect-http2"
                                 type="checkbox" /><span data-i18n="vhHttp2Enabled">Enable HTTP/2 for this
-                                host</span></label><label class="check"><input id="redirect-http3"
+                                host</span></label><label class="check"><input class="switch" id="redirect-http3"
                                 type="checkbox" /><span data-i18n="vhHttp3Enabled">Enable HTTP/3 for this
                                 host</span></label></div>
                 </div>
@@ -5040,7 +5046,7 @@ log_errors = On</code></pre>
                             maxlength="96" /></label>
                     <label class="auto-id-field"><span data-i18n="notfoundId">Host ID</span><input id="notfound-id"
                             maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
-                    <label class="check"><input id="notfound-enabled" type="checkbox" /><span
+                    <label class="check"><input class="switch" id="notfound-enabled" type="checkbox" /><span
                             data-i18n="enabled">Enabled</span></label>
                     <div class="vh-wide" id="notfound-hosts-editor"></div>
                 </div>
@@ -5058,9 +5064,9 @@ log_errors = On</code></pre>
                 <div id="notfound-listeners"></div>
                 <div class="frontend-protocol-controls">
                     <span class="small-label" data-i18n="vhProtocols">Protocols</span>
-                    <div class="protocol-toggle-row"><label class="check"><input id="notfound-http2"
+                    <div class="protocol-toggle-row"><label class="check"><input class="switch" id="notfound-http2"
                                 type="checkbox" /><span data-i18n="vhHttp2Enabled">Enable HTTP/2 for this
-                                host</span></label><label class="check"><input id="notfound-http3"
+                                host</span></label><label class="check"><input class="switch" id="notfound-http3"
                                 type="checkbox" /><span data-i18n="vhHttp3Enabled">Enable HTTP/3 for this
                                 host</span></label></div>
                 </div>

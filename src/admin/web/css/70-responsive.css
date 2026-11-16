@@ -1558,8 +1558,8 @@
 
 @media (prefers-reduced-motion:reduce) {
 
-  .docker-publish-field .docker-publish,
-  .docker-publish-field .docker-publish::before,
+  html:not([data-switch-controls="false"]) input[type=checkbox].switch,
+  html:not([data-switch-controls="false"]) input[type=checkbox].switch::before,
   #panel-overview .overview-meter-fill,
   #panel-overview .www-segmented span {
     transition: none;
