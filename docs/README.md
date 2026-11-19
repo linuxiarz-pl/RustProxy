@@ -46,7 +46,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 - [Logs](LOGS.md) — live, stored and error logs.
 - [Backup and recovery](BACKUP.md) — encrypted backups, restore and the Secret Store.
 - [Migration](MIGRATION.md) — upgrades and Nginx Proxy Manager import.
-- [Docker discovery](DOCKER_DISCOVERY.md) — Docker agent and generated Vhosts.
+- [Docker discovery](DOCKER_DISCOVERY.md) — Docker agent, generated Vhosts, agent resource limits and process diagnostics.
 - [Administration API](API.md) — authentication, tokens, endpoints, lightweight polling views and configuration sections.
 
 ## Integrations
