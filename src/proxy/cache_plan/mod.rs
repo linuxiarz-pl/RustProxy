@@ -7,6 +7,7 @@ pub(super) enum CachePlan {
     Enabled {
         force_cache: bool,
         ignore_cookie: bool,
+        vcl_cookie_lookup: bool,
     },
 }
 
@@ -24,7 +25,19 @@ impl CachePlan {
         Self::Enabled {
             force_cache,
             ignore_cookie: !force_cache && settings.ignore_cookie_for_path(path),
+            vcl_cookie_lookup: false,
         }
+    }
+
+    pub(super) fn with_vcl_cookie_lookup(mut self, allowed: bool) -> Self {
+        if let Self::Enabled { vcl_cookie_lookup, .. } = &mut self {
+            *vcl_cookie_lookup = allowed;
+        }
+        self
+    }
+
+    pub(super) fn vcl_cookie_lookup(self) -> bool {
+        matches!(self, Self::Enabled { vcl_cookie_lookup: true, .. })
     }
 
     pub(super) fn force_cache(self) -> bool {
@@ -61,8 +74,10 @@ impl CachePlan {
             Self::Enabled {
                 force_cache: true, ..
             } => crate::cache::forced_request_policy(method, headers, body_empty),
-            Self::Enabled { .. } => {
-                crate::cache::request_policy(method, headers, body_empty, path, has_query, settings)
+            Self::Enabled { vcl_cookie_lookup, .. } => {
+                crate::cache::request_policy_with_vcl_cookie(
+                    method, headers, body_empty, path, has_query, settings, vcl_cookie_lookup,
+                )
             }
         }
     }

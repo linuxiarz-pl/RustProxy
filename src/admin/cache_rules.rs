@@ -145,6 +145,7 @@ async fn cache_rules_test(
         client_ip,
     };
     let request_outcome = rules.evaluate_request(&request, false);
+    request_outcome.apply_headers(&mut headers);
     request_outcome.rewrite_cookies(&mut headers);
     let query = match request_outcome.rewrite_query(uri.query()) {
         Some(rewritten) => rewritten,
@@ -161,7 +162,10 @@ async fn cache_rules_test(
     } else if !settings.enabled {
         Some("cache_disabled")
     } else {
-        crate::cache::request_policy(&method, &headers, true, &path, query.is_some(), &settings)
+        crate::cache::request_policy_with_vcl_cookie(
+            &method, &headers, true, &path, query.is_some(), &settings,
+            request_outcome.lookup.is_some(),
+        )
             .bypass_reason()
     };
     let mut response_value = Value::Null;
@@ -175,9 +179,7 @@ async fn cache_rules_test(
         })?;
         let mut response_headers = cache_rule_headers(&response.headers)?;
         let outcome = rules.evaluate_response(&request, status, &response_headers, false);
-        if outcome.overrides.strip_set_cookie {
-            response_headers.remove(http::header::SET_COOKIE);
-        }
+        outcome.overrides.apply_headers(&mut response_headers);
         let plan = if request_policy.is_none() {
             crate::cache::plan_with(
                 status,
@@ -220,6 +222,8 @@ async fn cache_rules_test(
             "matched": request_outcome.matched,
             "overridden": request_outcome.overridden,
             "pass": request_outcome.pass,
+            "lookup": request_outcome.lookup,
+            "header_edits": request_outcome.header_edits,
             "target": target,
             "cookie": headers.get(http::header::COOKIE).and_then(|v| v.to_str().ok()),
             "variant": request_outcome.hash,

@@ -23,6 +23,30 @@ const PROTECTED_RULE_HEADERS: &[&str] = &[
     "alt-svc",
 ];
 
+/// Restrict request-side VCL mutations to representation headers. Identity,
+/// authorization, cache directives and transport framing must remain under
+/// RustProxy's normal request/security policy.
+fn request_rule_header_name(value: &str) -> Result<http::HeaderName> {
+    let header = rule_header_name(value)?;
+    let name = header.as_str();
+    ensure!(
+        !PROTECTED_RULE_HEADERS.contains(&name)
+            && !matches!(name,
+                "authorization" | "cookie" | "cache-control" | "pragma" |
+                "range" | "if-match" | "if-none-match" | "if-modified-since" |
+                "if-unmodified-since" | "if-range" | "forwarded" | "via" |
+                "x-real-ip" | "x-client-ip" | "true-client-ip" | "cf-connecting-ip" |
+                "content-type" | "expect")
+            && !name.starts_with("x-forwarded-")
+            && !name.starts_with("proxy-")
+            && !name.starts_with("x-rustproxy-")
+            && !name.starts_with("sec-")
+            && !name.starts_with("if-"),
+        "request header {header} cannot be changed by cache rules"
+    );
+    Ok(header)
+}
+
 fn yes_rule() -> bool {
     true
 }
@@ -122,6 +146,10 @@ pub struct RuleCondition {
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RuleAction {
     Pass,
+    /// Explicit VCL return(hash): allow a Cookie-bearing request to reach lookup.
+    Lookup,
+    SetRequestHeader { name: String, value: String },
+    RemoveRequestHeader { name: String },
     StripCookies {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         keep: Vec<String>,
@@ -145,8 +173,13 @@ pub enum RuleAction {
         seconds: u64,
     },
     NoStore,
+    /// Reverse an earlier rule NoStore without bypassing origin privacy guards.
+    AllowStore,
     IgnoreCacheControl,
     StripSetCookie,
+    /// Rewrite a backend header before determining cacheability and delivery.
+    SetBackendHeader { name: String, value: String },
+    RemoveBackendHeader { name: String },
     SetHeader {
         name: String,
         value: String,
@@ -164,6 +197,9 @@ impl RuleAction {
     fn stage(&self) -> RuleStage {
         match self {
             Self::Pass
+            | Self::Lookup
+            | Self::SetRequestHeader { .. }
+            | Self::RemoveRequestHeader { .. }
             | Self::StripCookies { .. }
             | Self::StripQuery { .. }
             | Self::HashHeader { .. }
@@ -171,8 +207,11 @@ impl RuleAction {
             Self::Ttl { .. }
             | Self::Grace { .. }
             | Self::NoStore
+            | Self::AllowStore
             | Self::IgnoreCacheControl
-            | Self::StripSetCookie => RuleStage::Response,
+            | Self::StripSetCookie
+            | Self::SetBackendHeader { .. }
+            | Self::RemoveBackendHeader { .. } => RuleStage::Response,
             Self::SetHeader { .. } | Self::RemoveHeader { .. } | Self::DefaultHeader { .. } => {
                 RuleStage::Deliver
             }
@@ -180,10 +219,12 @@ impl RuleAction {
     }
     fn aspect(&self) -> Option<&'static str> {
         match self {
-            Self::Pass => Some("pass"),
+            Self::Pass | Self::Lookup => Some("request_routing"),
+            Self::StripCookies { .. } => Some("request_cookies"),
+            Self::StripQuery { .. } => Some("request_query"),
             Self::Ttl { .. } => Some("ttl"),
             Self::Grace { .. } => Some("grace"),
-            Self::NoStore => Some("store"),
+            Self::NoStore | Self::AllowStore => Some("store"),
             _ => None,
         }
     }
@@ -206,6 +247,9 @@ pub struct Rule {
     pub actions: Vec<RuleAction>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stop: bool,
+    /// Imported vcl_hash actions run after vcl_recv (even after return(hash)).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hash_stage: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub vhosts: Vec<String>,
 }
@@ -365,6 +409,7 @@ pub struct CompiledRule {
     conditions: Vec<CompiledCondition>,
     actions: Vec<RuleAction>,
     stop: bool,
+    hash_stage: bool,
     counter: Arc<AtomicU64>,
 }
 
@@ -516,6 +561,16 @@ fn compile_condition(condition: &RuleCondition, stage: RuleStage) -> Result<Comp
 
 fn validate_action(action: &RuleAction) -> Result<()> {
     match action {
+        RuleAction::SetRequestHeader { name, value } => {
+            request_rule_header_name(name)?;
+            ensure!(
+                value.len() <= 1024 && HeaderValue::from_str(value).is_ok(),
+                "invalid request header value"
+            );
+        }
+        RuleAction::RemoveRequestHeader { name } => {
+            request_rule_header_name(name)?;
+        }
         RuleAction::StripCookies { keep } => {
             ensure!(keep.len() <= MAX_RULE_VALUES, "too many cookie names");
             ensure!(
@@ -537,8 +592,8 @@ fn validate_action(action: &RuleAction) -> Result<()> {
         RuleAction::HashHeader { name } => {
             let header = rule_header_name(name)?;
             ensure!(
-                header != http::header::COOKIE && header != http::header::AUTHORIZATION,
-                "use hash cookie instead of hashing the whole Cookie or Authorization header"
+                header != http::header::AUTHORIZATION,
+                "Authorization cannot be added to a shared cache key"
             );
         }
         RuleAction::HashCookie { name } => ensure!(valid_cookie_name(name), "invalid cookie name"),
@@ -548,7 +603,9 @@ fn validate_action(action: &RuleAction) -> Result<()> {
                 "TTL and grace are limited to one year"
             )
         }
-        RuleAction::SetHeader { name, value } | RuleAction::DefaultHeader { name, value } => {
+        RuleAction::SetBackendHeader { name, value }
+        | RuleAction::SetHeader { name, value }
+        | RuleAction::DefaultHeader { name, value } => {
             let header = rule_header_name(name)?;
             ensure!(
                 !PROTECTED_RULE_HEADERS.contains(&header.as_str()),
@@ -559,7 +616,7 @@ fn validate_action(action: &RuleAction) -> Result<()> {
                 "invalid header value"
             );
         }
-        RuleAction::RemoveHeader { name } => {
+        RuleAction::RemoveBackendHeader { name } | RuleAction::RemoveHeader { name } => {
             let header = rule_header_name(name)?;
             ensure!(
                 !PROTECTED_RULE_HEADERS.contains(&header.as_str()),
@@ -567,7 +624,9 @@ fn validate_action(action: &RuleAction) -> Result<()> {
             );
         }
         RuleAction::Pass
+        | RuleAction::Lookup
         | RuleAction::NoStore
+        | RuleAction::AllowStore
         | RuleAction::IgnoreCacheControl
         | RuleAction::StripSetCookie => {}
     }
@@ -617,8 +676,13 @@ fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<Compiled
         rule.id
     );
     ensure!(
-        !rule.actions.is_empty() && rule.actions.len() <= MAX_RULE_ACTIONS,
-        "cache rule {} needs 1-{MAX_RULE_ACTIONS} actions",
+        (!rule.actions.is_empty() || rule.stop) && rule.actions.len() <= MAX_RULE_ACTIONS,
+        "cache rule {} needs 1-{MAX_RULE_ACTIONS} actions, or a terminal return",
+        rule.id
+    );
+    ensure!(
+        !rule.hash_stage || rule.stage == RuleStage::Request,
+        "cache rule {}: hash_stage requires the request stage",
         rule.id
     );
     for action in &rule.actions {
@@ -646,6 +710,7 @@ fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<Compiled
         conditions,
         actions: rule.actions.clone(),
         stop: rule.stop,
+        hash_stage: rule.hash_stage,
         counter: rule_counter(origin, scope, &rule.id),
     })
 }
@@ -653,6 +718,7 @@ fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<Compiled
 #[derive(Debug, Default)]
 pub struct CompiledRules {
     request: Vec<CompiledRule>,
+    hash: Vec<CompiledRule>,
     response: Vec<CompiledRule>,
     deliver: Vec<CompiledRule>,
 }
@@ -682,6 +748,7 @@ impl CompiledRules {
             }
             let item = compile_rule(rule, origin, vhost_id)?;
             match item.stage {
+                RuleStage::Request if item.hash_stage => compiled.hash.push(item),
                 RuleStage::Request => compiled.request.push(item),
                 RuleStage::Response => compiled.response.push(item),
                 RuleStage::Deliver => compiled.deliver.push(item),
@@ -690,7 +757,8 @@ impl CompiledRules {
         Ok(compiled)
     }
     pub fn is_empty(&self) -> bool {
-        self.request.is_empty() && self.response.is_empty() && self.deliver.is_empty()
+        self.request.is_empty() && self.hash.is_empty()
+            && self.response.is_empty() && self.deliver.is_empty()
     }
     pub fn has_deliver_rules(&self) -> bool {
         !self.deliver.is_empty()
@@ -871,11 +939,22 @@ pub struct RuleOverride {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct RequestRuleOutcome {
     pub pass: Option<String>,
+    pub lookup: Option<String>,
+    /// Ordered, validated edits applied to the forwarded request as well as
+    /// to the rule evaluation copy.
+    pub header_edits: Vec<BackendHeaderEdit>,
     pub strip_cookies: Option<Vec<String>>,
     pub query_edits: Vec<(Vec<String>, bool)>,
     pub hash: Vec<String>,
     pub matched: Vec<RuleMatchInfo>,
     pub overridden: Vec<RuleOverride>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum BackendHeaderEdit {
+    Set { name: String, value: String },
+    Remove { name: String },
 }
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
@@ -885,6 +964,8 @@ pub struct ResponseOverrides {
     pub no_store: bool,
     pub ignore_cache_control: bool,
     pub strip_set_cookie: bool,
+    /// Ordered backend header mutations. Global rules cannot replace vhost edits.
+    pub header_edits: Vec<BackendHeaderEdit>,
 }
 
 impl ResponseOverrides {
@@ -894,9 +975,30 @@ impl ResponseOverrides {
         no_store: false,
         ignore_cache_control: false,
         strip_set_cookie: false,
+        header_edits: Vec::new(),
     };
     pub fn is_none(&self) -> bool {
         *self == Self::NONE
+    }
+    pub fn apply_headers(&self, headers: &mut HeaderMap) {
+        for edit in &self.header_edits {
+            match edit {
+                BackendHeaderEdit::Set { name, value } => {
+                    if let (Ok(header), Ok(value)) = (
+                        http::HeaderName::from_bytes(name.as_bytes()),
+                        HeaderValue::from_str(value),
+                    ) {
+                        headers.insert(header, value);
+                    }
+                }
+                BackendHeaderEdit::Remove { name } => {
+                    headers.remove(name.as_str());
+                }
+            }
+        }
+        if self.strip_set_cookie {
+            headers.remove(http::header::SET_COOKIE);
+        }
     }
 }
 
@@ -913,6 +1015,8 @@ pub struct DeliverRuleOutcome {
     pub defaults: Vec<(String, String)>,
     pub remove: Vec<String>,
     pub matched: Vec<RuleMatchInfo>,
+    #[serde(skip)]
+    edits: Vec<(u8, String, String)>,
 }
 
 fn info(rule: &CompiledRule) -> RuleMatchInfo {
@@ -939,17 +1043,17 @@ fn claim(
         rule.id
     );
     match owners.get(aspect) {
-        Some(winner) => {
-            if winner != &label {
-                overridden.push(RuleOverride {
-                    aspect,
-                    winner: winner.clone(),
-                    ignored: label,
-                });
-            }
+        Some(winner) if winner.starts_with("vhost:") && rule.origin == RuleOrigin::Global => {
+            overridden.push(RuleOverride {
+                aspect,
+                winner: winner.clone(),
+                ignored: label,
+            });
             false
         }
-        None => {
+        _ => {
+            // Last matching assignment wins within the same scope; vhost
+            // priority is preserved over later global rules.
             owners.insert(aspect, label);
             true
         }
@@ -960,58 +1064,97 @@ impl CompiledRules {
     pub fn evaluate_request(&self, request: &RuleRequest, count: bool) -> RequestRuleOutcome {
         let mut outcome = RequestRuleOutcome::default();
         let mut owners = HashMap::new();
-        for rule in &self.request {
-            if !rule.matches(request, None) {
-                continue;
-            }
-            if count {
-                rule.counter.fetch_add(1, Ordering::Relaxed);
-            }
-            outcome.matched.push(info(rule));
-            for action in &rule.actions {
-                if let Some(aspect) = action.aspect() {
-                    if !claim(&mut owners, &mut outcome.overridden, aspect, rule) {
-                        continue;
-                    }
-                }
-                match action {
-                    RuleAction::Pass => outcome.pass = Some(rule.id.clone()),
-                    RuleAction::StripCookies { keep } => match &mut outcome.strip_cookies {
-                        Some(existing) => existing.retain(|name| keep.contains(name)),
-                        None => outcome.strip_cookies = Some(keep.clone()),
-                    },
-                    RuleAction::StripQuery { params, keep_only } => {
-                        outcome.query_edits.push((params.clone(), *keep_only))
-                    }
-                    RuleAction::HashHeader { name } => {
-                        let value = rule_header_name(name)
-                            .ok()
-                            .map(|header| {
-                                request
-                                    .headers
-                                    .get_all(&header)
-                                    .iter()
-                                    .filter_map(|v| v.to_str().ok())
-                                    .collect::<Vec<_>>()
-                                    .join(",")
-                            })
-                            .unwrap_or_default();
-                        outcome
-                            .hash
-                            .push(format!("h:{}={value}", name.to_ascii_lowercase()));
-                    }
-                    RuleAction::HashCookie { name } => {
-                        let value = cookie_values(&request.headers)
-                            .find(|(key, _)| key == name)
-                            .map(|(_, value)| value)
-                            .unwrap_or("");
-                        outcome.hash.push(format!("c:{name}={value}"));
-                    }
-                    _ => {}
-                }
-            }
-            if rule.stop {
+        let mut header_owners: HashMap<String, RuleOrigin> = HashMap::new();
+        let mut current = request.clone();
+        // In Varnish, vcl_hash runs after vcl_recv's return(hash), not as
+        // ordinary statements after it. Preserve that ordering in imported VCL.
+        for (is_hash_stage, rules) in [(false, &self.request), (true, &self.hash)] {
+            if is_hash_stage && outcome.pass.is_some() {
                 break;
+            }
+            for rule in rules.iter() {
+                if !rule.matches(&current, None) {
+                    continue;
+                }
+                if count {
+                    rule.counter.fetch_add(1, Ordering::Relaxed);
+                }
+                outcome.matched.push(info(rule));
+                for action in &rule.actions {
+                    if let Some(aspect) = action.aspect() {
+                        if !claim(&mut owners, &mut outcome.overridden, aspect, rule) {
+                            continue;
+                        }
+                    }
+                    match action {
+                        RuleAction::Pass => {
+                            outcome.pass = Some(rule.id.clone());
+                            outcome.lookup = None;
+                        }
+                        RuleAction::Lookup => {
+                            outcome.lookup = Some(rule.id.clone());
+                            outcome.pass = None;
+                        },
+                        RuleAction::SetRequestHeader { name, value } => {
+                            let key = name.to_ascii_lowercase();
+                            if header_owners.get(&key) == Some(&RuleOrigin::Vhost)
+                                && rule.origin != RuleOrigin::Vhost
+                            { continue; }
+                            header_owners.insert(key.clone(), rule.origin);
+                            let header = http::HeaderName::from_bytes(key.as_bytes())
+                                .expect("validated request header");
+                            let value_header = HeaderValue::from_str(value)
+                                .expect("validated request header value");
+                            current.headers.insert(header, value_header);
+                            outcome.header_edits.push(BackendHeaderEdit::Set {
+                                name: key, value: value.clone(),
+                            });
+                        }
+                        RuleAction::RemoveRequestHeader { name } => {
+                            let key = name.to_ascii_lowercase();
+                            if header_owners.get(&key) == Some(&RuleOrigin::Vhost)
+                                && rule.origin != RuleOrigin::Vhost
+                            { continue; }
+                            header_owners.insert(key.clone(), rule.origin);
+                            current.headers.remove(key.as_str());
+                            outcome.header_edits.push(BackendHeaderEdit::Remove { name: key });
+                        }
+                        RuleAction::StripCookies { keep } => {
+                            match &mut outcome.strip_cookies {
+                                Some(existing) => existing.retain(|name| keep.contains(name)),
+                                None => outcome.strip_cookies = Some(keep.clone()),
+                            }
+                            outcome.rewrite_cookies(&mut current.headers);
+                        }
+                        RuleAction::StripQuery { params, keep_only } => {
+                            outcome.query_edits.push((params.clone(), *keep_only));
+                            if let Some(rewritten) = outcome.rewrite_query(current.query.as_deref()) {
+                                current.query = rewritten;
+                            }
+                        }
+                        RuleAction::HashHeader { name } => {
+                            let value = rule_header_name(name)
+                                .ok()
+                                .map(|header| {
+                                    current.headers.get_all(&header).iter()
+                                        .filter_map(|v| v.to_str().ok())
+                                        .collect::<Vec<_>>().join(",")
+                                })
+                                .unwrap_or_default();
+                            outcome.hash.push(format!("h:{}={value}", name.to_ascii_lowercase()));
+                        }
+                        RuleAction::HashCookie { name } => {
+                            let value = cookie_values(&current.headers)
+                                .find(|(key, _)| key == name)
+                                .map(|(_, value)| value).unwrap_or("");
+                            outcome.hash.push(format!("c:{name}={value}"));
+                        }
+                        _ => {}
+                    }
+                }
+                if rule.stop {
+                    break;
+                }
             }
         }
         outcome
@@ -1026,8 +1169,10 @@ impl CompiledRules {
     ) -> ResponseRuleOutcome {
         let mut outcome = ResponseRuleOutcome::default();
         let mut owners = HashMap::new();
+        let mut header_owners: HashMap<String, RuleOrigin> = HashMap::new();
+        let mut current = headers.clone();
         for rule in &self.response {
-            if !rule.matches(request, Some((status, headers))) {
+            if !rule.matches(request, Some((status, &current))) {
                 continue;
             }
             if count {
@@ -1044,8 +1189,41 @@ impl CompiledRules {
                     RuleAction::Ttl { seconds } => outcome.overrides.ttl = Some(*seconds),
                     RuleAction::Grace { seconds } => outcome.overrides.grace = Some(*seconds),
                     RuleAction::NoStore => outcome.overrides.no_store = true,
+                    RuleAction::AllowStore => outcome.overrides.no_store = false,
                     RuleAction::IgnoreCacheControl => outcome.overrides.ignore_cache_control = true,
-                    RuleAction::StripSetCookie => outcome.overrides.strip_set_cookie = true,
+                    RuleAction::StripSetCookie => {
+                        if header_owners.get("set-cookie") != Some(&RuleOrigin::Vhost)
+                            || rule.origin == RuleOrigin::Vhost
+                        {
+                            header_owners.insert("set-cookie".into(), rule.origin);
+                            outcome.overrides.strip_set_cookie = true;
+                            current.remove(http::header::SET_COOKIE);
+                        }
+                    }
+                    RuleAction::SetBackendHeader { name, value } => {
+                        let key = name.to_ascii_lowercase();
+                        if header_owners.get(&key) == Some(&RuleOrigin::Vhost)
+                            && rule.origin != RuleOrigin::Vhost
+                        { continue; }
+                        header_owners.insert(key.clone(), rule.origin);
+                        if let (Ok(header), Ok(value_header)) = (
+                            http::HeaderName::from_bytes(key.as_bytes()), HeaderValue::from_str(value)
+                        ) {
+                            current.insert(header, value_header);
+                            outcome.overrides.header_edits.push(BackendHeaderEdit::Set {
+                                name: key, value: value.clone(),
+                            });
+                        }
+                    }
+                    RuleAction::RemoveBackendHeader { name } => {
+                        let key = name.to_ascii_lowercase();
+                        if header_owners.get(&key) == Some(&RuleOrigin::Vhost)
+                            && rule.origin != RuleOrigin::Vhost
+                        { continue; }
+                        header_owners.insert(key.clone(), rule.origin);
+                        current.remove(key.as_str());
+                        outcome.overrides.header_edits.push(BackendHeaderEdit::Remove { name: key });
+                    }
                     _ => {}
                 }
             }
@@ -1064,37 +1242,72 @@ impl CompiledRules {
         count: bool,
     ) -> DeliverRuleOutcome {
         let mut outcome = DeliverRuleOutcome::default();
+        let mut ownership: HashMap<String, RuleOrigin> = HashMap::new();
+        let mut current = headers.clone();
         for rule in &self.deliver {
-            if !rule.matches(request, Some((status, headers))) {
+            if !rule.matches(request, Some((status, &current))) {
                 continue;
             }
-            if count {
-                rule.counter.fetch_add(1, Ordering::Relaxed);
-            }
+            if count { rule.counter.fetch_add(1, Ordering::Relaxed); }
             outcome.matched.push(info(rule));
             for action in &rule.actions {
-                match action {
-                    RuleAction::SetHeader { name, value } => {
-                        outcome.set.push((name.to_ascii_lowercase(), value.clone()))
+                let (kind, name, value) = match action {
+                    RuleAction::SetHeader { name, value } => (1, name, value.as_str()),
+                    RuleAction::DefaultHeader { name, value } => (2, name, value.as_str()),
+                    RuleAction::RemoveHeader { name } => (3, name, ""),
+                    _ => continue,
+                };
+                let name = name.to_ascii_lowercase();
+                if ownership.get(&name) == Some(&RuleOrigin::Vhost)
+                    && rule.origin != RuleOrigin::Vhost
+                { continue; }
+                // A default (set-if-missing) does not claim an existing header.
+                if kind == 2 && current.contains_key(name.as_str()) { continue; }
+                ownership.insert(name.clone(), rule.origin);
+                match kind {
+                    1 => {
+                        outcome.set.push((name.clone(), value.to_owned()));
+                        current.insert(http::HeaderName::from_bytes(name.as_bytes()).expect("validated name"),
+                            HeaderValue::from_str(value).expect("validated value"));
                     }
-                    RuleAction::RemoveHeader { name } => {
-                        outcome.remove.push(name.to_ascii_lowercase())
+                    2 => {
+                        outcome.defaults.push((name.clone(), value.to_owned()));
+                        current.insert(http::HeaderName::from_bytes(name.as_bytes()).expect("validated name"),
+                            HeaderValue::from_str(value).expect("validated value"));
                     }
-                    RuleAction::DefaultHeader { name, value } => outcome
-                        .defaults
-                        .push((name.to_ascii_lowercase(), value.clone())),
-                    _ => {}
+                    _ => {
+                        outcome.remove.push(name.clone());
+                        current.remove(name.as_str());
+                    }
                 }
+                outcome.edits.push((kind, name, value.to_owned()));
             }
-            if rule.stop {
-                break;
-            }
+            if rule.stop { break; }
         }
         outcome
     }
+
 }
 
 impl RequestRuleOutcome {
+    pub fn apply_headers(&self, headers: &mut HeaderMap) {
+        for edit in &self.header_edits {
+            match edit {
+                BackendHeaderEdit::Set { name, value } => {
+                    // Names and values were validated when the rule was compiled.
+                    if let (Ok(name), Ok(value)) = (
+                        http::HeaderName::from_bytes(name.as_bytes()),
+                        HeaderValue::from_str(value),
+                    ) {
+                        headers.insert(name, value);
+                    }
+                }
+                BackendHeaderEdit::Remove { name } => {
+                    headers.remove(name.as_str());
+                }
+            }
+        }
+    }
     pub fn rewrite_cookies(&self, headers: &mut HeaderMap) {
         let Some(keep) = &self.strip_cookies else {
             return;
@@ -1151,30 +1364,26 @@ impl RequestRuleOutcome {
 
 impl DeliverRuleOutcome {
     pub fn apply(&self, headers: &mut HeaderMap) {
-        for name in &self.remove {
-            if let Ok(header) = http::HeaderName::from_bytes(name.as_bytes()) {
-                headers.remove(header);
-            }
-        }
-        for (name, value) in &self.set {
-            if let (Ok(header), Ok(value)) = (
-                http::HeaderName::from_bytes(name.as_bytes()),
-                HeaderValue::from_str(value),
-            ) {
-                headers.insert(header, value);
-            }
-        }
-        for (name, value) in &self.defaults {
-            if let (Ok(header), Ok(value)) = (
-                http::HeaderName::from_bytes(name.as_bytes()),
-                HeaderValue::from_str(value),
-            ) {
-                if !headers.contains_key(&header) {
-                    headers.insert(header, value);
+        for (kind, name, value) in &self.edits {
+            let Ok(header) = http::HeaderName::from_bytes(name.as_bytes()) else { continue; };
+            match kind {
+                1 => {
+                    if let Ok(value) = HeaderValue::from_str(value) {
+                        headers.insert(header, value);
+                    }
                 }
+                2 => {
+                    if !headers.contains_key(&header) {
+                        if let Ok(value) = HeaderValue::from_str(value) {
+                            headers.insert(header, value);
+                        }
+                    }
+                }
+                _ => { headers.remove(header); }
             }
         }
     }
+
 }
 
 #[derive(Debug, Clone)]

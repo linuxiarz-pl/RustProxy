@@ -127,26 +127,11 @@ let mut cache_rule_context: Option<Arc<crate::cache::RuleContext>> = None;
 let mut cache_rule_query: Option<Option<String>> = None;
 let mut cache_rule_variant = String::new();
 let mut cache_rule_pass = false;
-if !admin_control_plane && !cache_settings.active_for(route.cache) {
-    if let Some(rules) = cache_settings
-        .compiled_rules
-        .clone()
-        .filter(|rules| rules.has_deliver_rules())
-    {
-        let rule_request = crate::cache::RuleRequest {
-            host: host.clone(),
-            path: path.to_string(),
-            query: request.uri().query().map(str::to_owned),
-            method: request.method().clone(),
-            headers: request.headers().clone(),
-            client_ip: Some(context.client_ip),
-        };
-        if let Some(sink) = request.extensions().get::<crate::cache::RuleSink>() {
-            sink.set(Arc::new(crate::cache::RuleContext { rules, request: rule_request }));
-        }
-    }
-}
-if !admin_control_plane && cache_settings.active_for(route.cache) {
+let mut cache_rule_lookup = false;
+// VCL request mutations (cookie/query edits) still affect the origin when
+// cache storage is disabled for this route. Storage eligibility is evaluated
+// separately below; administrative/control-plane traffic remains excluded.
+if !admin_control_plane {
     if let Some(rules) = cache_settings.compiled_rules.clone() {
         let mut rule_request = crate::cache::RuleRequest {
             host: host.clone(),
@@ -158,6 +143,7 @@ if !admin_control_plane && cache_settings.active_for(route.cache) {
         };
         let outcome = rules.evaluate_request(&rule_request, true);
         if !outcome.matched.is_empty() {
+            outcome.apply_headers(request.headers_mut());
             outcome.rewrite_cookies(request.headers_mut());
             cache_rule_query = outcome.rewrite_query(request.uri().query());
             if let Some(query) = &cache_rule_query {
@@ -175,6 +161,7 @@ if !admin_control_plane && cache_settings.active_for(route.cache) {
             }
             cache_rule_variant = outcome.hash_variant();
             cache_rule_pass = outcome.pass.is_some();
+            cache_rule_lookup = outcome.lookup.is_some();
             rule_request.headers = request.headers().clone();
             rule_request.query = request.uri().query().map(str::to_owned);
         }
@@ -239,9 +226,10 @@ let cache_plan = cache_plan::CachePlan::new(policy_reason, cache_settings, &path
         .frontend
         .as_ref()
         .is_some_and(|frontend| frontend.force_cache.matches(&path, &public_suffix))
-});
+}).with_vcl_cookie_lookup(cache_rule_lookup && cache_settings.varnish_compatible);
 let force_cache = cache_plan.force_cache();
-let ignore_static_cookie = cache_plan.ignore_cookie();
+// Explicit VCL hash takes precedence over the static cookie shortcut.
+let ignore_static_cookie = cache_plan.ignore_cookie() && !cache_plan.vcl_cookie_lookup();
 let original_policy = cache_plan.request_policy(
     request.method(), request.headers(), body_empty, &path,
     request.uri().query().is_some(), cache_settings,
@@ -333,7 +321,10 @@ let effective_policy = cache_plan::combine_policy(original_policy, || {
         request.uri().query().is_some(), cache_settings,
     )
 });
-let force_vary_cookie = force_cache && request.headers().contains_key(::http::header::COOKIE);
+// Cookies admitted through explicit VCL lookup must not be shared between
+// different Cookie values unless the rule removed Cookie before this point.
+let force_vary_cookie = (force_cache || cache_plan.vcl_cookie_lookup())
+    && request.headers().contains_key(::http::header::COOKIE);
 let force_vary_authorization = force_cache && request.headers().contains_key(::http::header::AUTHORIZATION);
 let effective_reason = effective_policy.bypass_reason();
 let revalidation_reason = effective_policy.revalidation_reason();

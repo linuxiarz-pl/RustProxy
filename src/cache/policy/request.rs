@@ -216,6 +216,20 @@ pub fn request_policy(
     has_query: bool,
     settings: &Settings,
 ) -> RequestPolicy {
+    request_policy_with_vcl_cookie(method, headers, empty_body, path, has_query, settings, false)
+}
+
+/// VCL return(hash) may override the built-in Cookie pass only in compatibility
+/// mode. Authorization, no-store, invalid methods and other guards remain.
+pub fn request_policy_with_vcl_cookie(
+    method: &Method,
+    headers: &HeaderMap,
+    empty_body: bool,
+    path: &str,
+    has_query: bool,
+    settings: &Settings,
+    allow_cookie: bool,
+) -> RequestPolicy {
     if method != Method::GET && method != Method::HEAD {
         return RequestPolicy::Bypass("request_method");
     }
@@ -246,7 +260,8 @@ pub fn request_policy(
         ("upgrade", "request_upgrade"),
     ] {
         if headers.contains_key(key) {
-            if key == "cookie" && settings.ignore_cookie_for_path(path) {
+            if key == "cookie" && (settings.ignore_cookie_for_path(path)
+                || (settings.varnish_compatible && allow_cookie)) {
                 continue;
             }
             return RequestPolicy::Bypass(reason);

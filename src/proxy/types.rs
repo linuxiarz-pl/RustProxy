@@ -386,9 +386,7 @@ async fn refresh_cache_once(
         .map(|rules| rules.response_overrides(origin.status(), origin.headers()))
         .unwrap_or(crate::cache::ResponseOverrides::NONE);
     let mut origin = origin;
-    if rule_overrides.strip_set_cookie {
-        origin.headers_mut().remove(::http::header::SET_COOKIE);
-    }
+    rule_overrides.apply_headers(origin.headers_mut());
     let Some(origin_plan) = crate::cache::plan_with(
         origin.status(),
         origin.headers(),

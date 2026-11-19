@@ -66,13 +66,14 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Shared HTTP cache with a memory tier (HOT) and an optional disk tier (COLD).
 - RFC 9111 freshness, validators and `Vary` with conservative header-aware normalization (known comma-list fields, language/encoding/charset qualities and media types), while preserving opaque values and quoted strings; stale-while-revalidate, stale-if-error and request coalescing. Configurable static-extension exception for cookie-independent assets: omit `Vary: Cookie` only for explicitly public cacheable responses, preserving all other Vary dimensions.
 - Varnish-compatible policy option, forced caching rules and per-location cache switches.
-- Graphical [cache rules](CACHE.md#cache-rules-vcl-style) in the spirit of VCL (bypass, cookies, query parameters, cache-key variants, TTL/grace, headers) per vhost and globally, with a request tester and VCL import.
+- Graphical [cache rules](CACHE.md#cache-rules-vcl-style) with global and per-Vhost precedence, terminal VCL pass/hash behavior, ordered safe request-header/cookie/query rewrites, vcl_hash variants, reversible rule-only no-store decisions, backend-response header edits before cache policy, and delivery header overrides; includes a shared, responsive two-section tester in global, ordinary vhost and Docker vhost editors, a scope-aware in-panel VCL guide, and a warning-reporting VCL subset importer. The exact VCL syntax, backend vs deliver `Vary`/header mutations and safety restrictions are listed in [VCL compatibility](VCL.md).
 - RFC 9211 `Cache-Status` and optional `X-Cache` diagnostics.
 - Purge and ban from the panel, the API or HTTP PURGE/BAN from allowlisted addresses.
 - Live compression with gzip, Brotli, Zstandard and deflate.
 - Optional minification of JavaScript, CSS, HTML, SVG and JSON with memory budgets.
 
 ![Cache](images/cache.png)
+- **VCL subset only:** graphical rules are the canonical configuration. Partial imports require review; the VCL text shown in the editor is an approximate preview. Cache storage is restricted to HTTP 200 (non-200 responses can still receive deliver-header rules). See [VCL import](VCL.md).
 
 ## Monitoring and logs
 

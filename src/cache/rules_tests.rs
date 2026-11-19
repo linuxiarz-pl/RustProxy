@@ -346,6 +346,8 @@ sub vcl_deliver {
             .find(|rule| rule.actions.contains(&RuleAction::Ttl { seconds: 3600 }))
             .unwrap();
         assert!(else_rule.conditions[0].negate);
+        assert!(imported.warnings.iter().any(|warning| warning.contains("regsuball(req.url")));
+        assert!(imported.warnings.iter().any(|warning| warning.contains("empty values")));
         assert!(imported
             .warnings
             .iter()
@@ -356,5 +358,379 @@ sub vcl_deliver {
             .any(|warning| warning.contains("backend")));
         assert!(import_vcl("sub vcl_recv { if (").is_err());
         assert!(import_vcl("vcl 4.1;").is_err());
+    }
+
+    #[test]
+    fn imported_vcl_cookie_pass_and_hash_stages_obey_terminal_returns() {
+        let imported = import_vcl(r#"
+            vcl 4.1;
+            sub vcl_recv {
+                if (req.http.Cookie ~ "sid=") { return(pass); }
+                if (req.http.Cookie) { return(hash); }
+                return(hash);
+            }
+            sub vcl_hash { hash_data(req.http.Cookie); }
+        "#).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        let compiled = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+        let session = request("/home", None, &[("cookie", "sid=123; lang=pl")]);
+        let session_out = compiled.evaluate_request(&session, false);
+        assert!(session_out.pass.is_some());
+        assert!(session_out.lookup.is_none());
+        assert!(session_out.hash.is_empty(), "vcl_hash cannot run after pass");
+        let language = request("/home", None, &[("cookie", "lang=pl")]);
+        let out = compiled.evaluate_request(&language, false);
+        assert!(out.pass.is_none());
+        assert!(out.lookup.is_some());
+        assert_eq!(out.hash_variant(), "h:cookie=lang=pl");
+        let mut compatible = Settings::default();
+        assert_eq!(
+            request_policy_with_vcl_cookie(&Method::GET, &language.headers, true, "/home", false, &compatible, true),
+            RequestPolicy::Use
+        );
+        assert_eq!(
+            request_policy(&Method::GET, &language.headers, true, "/home", false, &compatible),
+            RequestPolicy::Bypass("request_cookie")
+        );
+        compatible.varnish_compatible = false;
+        assert_eq!(
+            request_policy_with_vcl_cookie(&Method::GET, &language.headers, true, "/home", false, &compatible, true),
+            RequestPolicy::Bypass("request_cookie")
+        );
+        let with_authorization = request("/home", None, &[("cookie", "lang=pl"), ("authorization", "Basic user")]);
+        compatible.varnish_compatible = true;
+        assert_eq!(
+            request_policy_with_vcl_cookie(&Method::GET, &with_authorization.headers, true, "/home", false, &compatible, true),
+            RequestPolicy::Bypass("request_authorization")
+        );
+    }
+
+    #[test]
+    fn imported_vcl_nested_elsif_else_and_earlier_cookie_unset_are_visible() {
+        let imported = import_vcl(r#"
+            sub vcl_recv {
+                if (req.url ~ "^/static") {
+                    unset req.http.Cookie;
+                    if (req.http.Cookie) { return(pass); }
+                    else { return(hash); }
+                } elsif (req.url ~ "^/private") { return(pass); }
+                else { return(hash); }
+            }
+        "#).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        let compiled = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+        let asset = request("/static/index.html", None, &[("cookie", "lang=pl; sid=7")]);
+        let matched = compiled.evaluate_request(&asset, false);
+        assert!(matched.lookup.is_some());
+        assert!(matched.pass.is_none());
+        let mut headers = asset.headers.clone();
+        matched.rewrite_cookies(&mut headers);
+        assert!(!headers.contains_key("cookie"));
+        assert!(compiled.evaluate_request(&request("/private/a", None, &[]), false).pass.is_some());
+        assert!(compiled.evaluate_request(&request("/other", None, &[]), false).lookup.is_some());
+    }
+
+    #[test]
+    fn imported_backend_header_edits_change_policy_before_cache_admission() {
+        let imported = import_vcl(r#"
+            sub vcl_backend_response {
+                unset beresp.http.Cache-Control;
+                set beresp.http.Cache-Control = "public, max-age=77";
+                if (beresp.http.Cache-Control == "public, max-age=77") {
+                    set beresp.ttl = 88s;
+                }
+            }
+        "#).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        let compiled = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+        let mut response = HeaderMap::new();
+        response.insert("cache-control", HeaderValue::from_static("private, no-store"));
+        let out = compiled.evaluate_response(&request("/", None, &[]), StatusCode::OK, &response, false);
+        assert_eq!(out.overrides.ttl, Some(88));
+        out.overrides.apply_headers(&mut response);
+        assert_eq!(response["cache-control"], "public, max-age=77");
+        let strict = Settings {varnish_compatible: false, ..Default::default()};
+        assert!(plan_with(StatusCode::OK, &response, &strict, std::time::Duration::ZERO, &out.overrides).is_some());
+    }
+
+    #[test]
+    fn vhost_backend_header_wins_and_subsequent_rule_sees_mutation() {
+        let local = vec![
+            rule(serde_json::json!({"id":"local", "stage":"response", "actions":[{"type":"set_backend_header","name":"Cache-Control","value":"public, max-age=120"}]})),
+            rule(serde_json::json!({"id":"local-second", "stage":"response", "conditions":[{"field":"response_header","name":"Cache-Control","operator":"equals","values":["public, max-age=120"]}], "actions":[{"type":"ttl","seconds":125}]})),
+        ];
+        let global = vec![rule(serde_json::json!({"id":"global", "stage":"response", "actions":[{"type":"remove_backend_header","name":"Cache-Control"}, {"type":"ttl","seconds":5}]}))];
+        let compiled = CompiledRules::compile("shop", &local, &global, false).unwrap();
+        let original = HeaderMap::new();
+        let outcome = compiled.evaluate_response(&request("/", None, &[]), StatusCode::OK, &original, false);
+        let mut rewritten = original;
+        outcome.overrides.apply_headers(&mut rewritten);
+        assert_eq!(rewritten["cache-control"], "public, max-age=120");
+        assert_eq!(outcome.overrides.ttl, Some(125));
+        assert!(outcome.overridden.iter().any(|entry| entry.ignored == "global:global"));
+    }
+
+    #[test]
+    fn vhost_delivery_mutations_remain_ordered_and_global_cannot_unset() {
+        let local = vec![
+            rule(serde_json::json!({"id":"first", "stage":"deliver", "actions":[{"type":"set_header","name":"X-Decision","value":"first"}]})),
+            rule(serde_json::json!({"id":"second", "stage":"deliver", "conditions":[{"field":"response_header","name":"X-Decision","operator":"equals","values":["first"]}], "actions":[{"type":"remove_header","name":"X-Decision"}, {"type":"default_header","name":"X-Decision","value":"second"}]})),
+        ];
+        let global = vec![rule(serde_json::json!({"id":"global", "stage":"deliver", "actions":[{"type":"remove_header","name":"X-Decision"}]}))];
+        let compiled = CompiledRules::compile("shop", &local, &global, false).unwrap();
+        let mut headers = HeaderMap::new();
+        let outcome = compiled.evaluate_deliver(&request("/", None, &[]), StatusCode::OK, &headers, false);
+        outcome.apply(&mut headers);
+        assert_eq!(headers["x-decision"], "second");
+    }
+
+    #[test]
+    fn imported_terminal_deliver_does_not_run_following_rules() {
+        let imported = import_vcl(r#"
+            sub vcl_deliver {
+                if (req.url ~ "^/private") { return(deliver); }
+                set resp.http.X-Later = "yes";
+            }
+        "#).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        let compiled = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+        let mut response = HeaderMap::new();
+        compiled.evaluate_deliver(&request("/private", None, &[]), StatusCode::OK, &response, false).apply(&mut response);
+        assert!(!response.contains_key("x-later"));
+        compiled.evaluate_deliver(&request("/public", None, &[]), StatusCode::OK, &response, false).apply(&mut response);
+        assert_eq!(response["x-later"], "yes");
+    }
+
+    #[test]
+    fn vcl_request_header_edits_are_visible_to_later_guards_hash_and_origin() {
+        let imported = import_vcl(r#"
+            sub vcl_recv {
+                set req.http.X-Device = "mobile";
+                if (req.http.X-Device == "mobile") {
+                    unset req.http.X-Tracking;
+                    return(hash);
+                }
+            }
+            sub vcl_hash { hash_data(req.http.X-Device); }
+        "#).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        let compiled = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+        let original = request("/catalog", None, &[("x-tracking", "secret"), ("cookie", "lang=pl")]);
+        let outcome = compiled.evaluate_request(&original, false);
+        assert!(outcome.pass.is_none());
+        assert!(outcome.lookup.is_some());
+        assert_eq!(outcome.hash_variant(), "h:x-device=mobile");
+        assert_eq!(original.headers.get("x-tracking").unwrap(), "secret");
+        let mut forwarded = original.headers.clone();
+        outcome.apply_headers(&mut forwarded);
+        outcome.rewrite_cookies(&mut forwarded);
+        assert_eq!(forwarded["x-device"], "mobile");
+        assert!(!forwarded.contains_key("x-tracking"));
+        assert_eq!(forwarded["cookie"], "lang=pl");
+    }
+
+    #[test]
+    fn request_header_overrides_respect_vhost_priority_but_allow_other_globals() {
+        let local = vec![rule(serde_json::json!({
+            "id": "local-header", "actions": [{"type":"set_request_header", "name":"X-Device", "value":"local"}]
+        }))];
+        let global = vec![
+            rule(serde_json::json!({
+                "id": "global-header", "actions": [
+                    {"type":"set_request_header", "name":"X-Device", "value":"global"},
+                    {"type":"set_request_header", "name":"X-Public-View", "value":"yes"}
+                ]
+            })),
+            rule(serde_json::json!({
+                "id": "global-match", "conditions": [{"field":"header", "name":"X-Device", "operator":"equals", "values":["local"]}],
+                "actions": [{"type":"hash_header", "name":"X-Public-View"}]
+            })),
+        ];
+        let compiled = CompiledRules::compile("shop", &local, &global, false).unwrap();
+        let outcome = compiled.evaluate_request(&request("/", None, &[]), false);
+        let mut forwarded = HeaderMap::new();
+        outcome.apply_headers(&mut forwarded);
+        assert_eq!(forwarded["x-device"], "local");
+        assert_eq!(forwarded["x-public-view"], "yes");
+        assert_eq!(outcome.hash_variant(), "h:x-public-view=yes");
+    }
+
+    #[test]
+    fn unsafe_request_edits_are_rejected_without_discarding_valid_neighbors() {
+        for name in ["Authorization", "Cookie", "Cache-Control", "X-Forwarded-For", "If-None-Match", "Host", "Content-Length"] {
+            let rules = vec![rule(serde_json::json!({
+                "id": "unsafe", "actions": [{"type":"remove_request_header", "name":name}]
+            }))];
+            assert!(validate_rules(&rules, true).is_err(), "must protect {name}");
+        }
+        let imported = import_vcl(r#"
+            sub vcl_recv {
+                set req.http.X-Safe = "one";
+                unset req.http.Authorization;
+                set req.http.X-Safe = "two";
+            }
+        "#).unwrap();
+        assert_eq!(imported.warnings.len(), 1, "{:?}", imported.warnings);
+        let compiled = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+        let outcome = compiled.evaluate_request(&request("/", None, &[("authorization", "Bearer x")]), false);
+        let mut headers = HeaderMap::new();
+        headers.insert("authorization", HeaderValue::from_static("Bearer x"));
+        outcome.apply_headers(&mut headers);
+        assert_eq!(headers["x-safe"], "two");
+        assert_eq!(headers["authorization"], "Bearer x");
+    }
+
+    #[test]
+    fn uncacheable_false_reverses_only_previous_rule_no_store() {
+        let imported = import_vcl(r#"
+            sub vcl_backend_response {
+                set beresp.uncacheable = true;
+                set beresp.uncacheable = false;
+                set beresp.ttl = 60s;
+            }
+        "#).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        let compiled = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+        let mut response = HeaderMap::new();
+        response.insert("cache-control", HeaderValue::from_static("max-age=30"));
+        let outcome = compiled.evaluate_response(&request("/", None, &[]), StatusCode::OK, &response, false);
+        assert!(!outcome.overrides.no_store);
+        assert_eq!(outcome.overrides.ttl, Some(60));
+        let strict = Settings { varnish_compatible: false, ..Default::default() };
+        assert!(plan_with(StatusCode::OK, &response, &strict, std::time::Duration::ZERO, &outcome.overrides).is_some());
+        response.insert("cache-control", HeaderValue::from_static("private, no-store"));
+        assert!(plan_with(StatusCode::OK, &response, &strict, std::time::Duration::ZERO, &outcome.overrides).is_none());
+        response.remove("cache-control");
+        response.insert("set-cookie", HeaderValue::from_static("sid=1"));
+        assert!(plan_with(StatusCode::OK, &response, &strict, std::time::Duration::ZERO, &outcome.overrides).is_none());
+    }
+
+    #[test]
+    fn vhost_allow_store_overrides_global_no_store() {
+        let local = vec![rule(serde_json::json!({"id":"local-store", "stage":"response", "actions":[{"type":"allow_store"}]}))];
+        let global = vec![rule(serde_json::json!({"id":"global-store", "stage":"response", "actions":[{"type":"no_store"}]}))];
+        let rules = CompiledRules::compile("shop", &local, &global, false).unwrap();
+        let outcome = rules.evaluate_response(&request("/", None, &[]), StatusCode::OK, &HeaderMap::new(), false);
+        assert!(!outcome.overrides.no_store);
+        assert!(outcome.overridden.iter().any(|entry| entry.aspect == "store" && entry.ignored == "global:global-store"));
+    }
+
+    #[test]
+    fn unsupported_url_regex_is_warned_not_misconverted_to_query_removal() {
+        let imported = import_vcl(r#"
+            sub vcl_recv {
+                set req.url = regsub(req.url, "^/utm_foo", "/other");
+                set req.url = regsuball(req.url, "^/utm_foo", "\\1");
+                set req.url = regsuball(req.url, "(\\?|&)(utm_foo)=[^&]*", "deleted");
+            }
+        "#).unwrap();
+        assert!(imported.rules.is_empty(), "unsupported VCL must never strip unrelated query parameters");
+        assert_eq!(imported.warnings.len(), 3, "{:?}", imported.warnings);
+    }
+
+    #[test]
+    fn valid_vcl_import_flushes_long_action_blocks_instead_of_dropping_them() {
+        let mut source = String::from("sub vcl_recv {\n");
+        for id in 1..=20 { source.push_str(&format!("set req.http.X-Rule-{id} = \"ok\";\n")); }
+        source.push_str("}");
+        let imported = import_vcl(&source).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        let rules = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+        let outcome = rules.evaluate_request(&request("/", None, &[]), false);
+        let mut headers = HeaderMap::new();
+        outcome.apply_headers(&mut headers);
+        assert_eq!(headers["x-rule-1"], "ok");
+        assert_eq!(headers["x-rule-20"], "ok");
+    }
+
+    #[test]
+    fn vcl_builtin_hash_fields_are_already_in_rustproxy_key() {
+        let imported = import_vcl(r#"
+            sub vcl_recv {
+                set req.http.X-Device = "mobile";
+                return(hash);
+            }
+            sub vcl_hash {
+                hash_data(req.url);
+                hash_data(req.http.Host);
+                hash_data(req.http.X-Device);
+                return(lookup);
+            }
+        "#).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        validate_rules(&imported.rules, true).unwrap();
+        let rules = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+        let outcome = rules.evaluate_request(&request("/catalog", Some("lang=pl"), &[]), false);
+        assert!(outcome.lookup.is_some());
+        assert!(outcome.pass.is_none());
+        // The path, query and authority already form the base cache key.
+        assert_eq!(outcome.hash, vec!["h:x-device=mobile"]);
+    }
+
+    #[test]
+    fn vcl_quoted_strings_support_escaped_quotes_and_backslashes() {
+        let imported = import_vcl(r#"
+            sub vcl_recv {
+                set req.http.X-Note = "quote: \" and slash: \\";
+            }
+            sub vcl_deliver {
+                set resp.http.X-Note = "a \"quote\" and a \\ slash";
+            }
+        "#).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        let rules = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+        let mut headers = HeaderMap::new();
+        rules.evaluate_request(&request("/", None, &[]), false).apply_headers(&mut headers);
+        assert_eq!(headers["x-note"], "quote: \" and slash: \\");
+        let mut response_headers = HeaderMap::new();
+        rules.evaluate_deliver(&request("/", None, &[]), StatusCode::OK, &response_headers, false)
+            .apply(&mut response_headers);
+        assert_eq!(response_headers["x-note"], "a \"quote\" and a \\ slash");
+    }
+
+    #[test]
+    fn malformed_vcl_statements_are_warned_and_do_not_apply_partial_actions() {
+        let imported = import_vcl(r#"
+            sub vcl_recv {
+                return(hash, pass);
+                hash_data(req.http.X-Should-Not-Hash);
+                set req.http.X-Allowed = "yes";
+            }
+            sub vcl_hash {
+                hash_data(req.http.X-Extra, req.http.X-Another);
+                hash_data(req.http.X-Allowed);
+            }
+            sub vcl_backend_response {
+                set beresp.ttl = 90s + 20s;
+                unset beresp.http.Vary extra;
+                set beresp.ttl = 30s;
+            }
+            sub vcl_deliver {
+                set resp.http.X-Bad + "no";
+                unset resp.http.Vary extra;
+                unset resp.http.X-Trace;
+            }
+        "#).unwrap();
+        assert!(imported.warnings.iter().any(|warning| warning.contains("return requires")), "{:?}", imported.warnings);
+        assert!(imported.warnings.iter().any(|warning| warning.contains("hash_data is only supported inside")));
+        assert!(imported.warnings.iter().any(|warning| warning.contains("hash_data supports")));
+        assert!(imported.warnings.iter().any(|warning| warning.contains("set beresp requires")));
+        assert!(imported.warnings.iter().any(|warning| warning.contains("unset beresp requires")));
+        assert!(imported.warnings.iter().any(|warning| warning.contains("unset resp requires")));
+        validate_rules(&imported.rules, true).unwrap();
+        let rules = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+        let outcome = rules.evaluate_request(&request("/", None, &[]), false);
+        assert!(outcome.pass.is_none());
+        assert!(outcome.lookup.is_none());
+        assert_eq!(outcome.hash, vec!["h:x-allowed=yes"]);
+        let response = rules.evaluate_response(&request("/", None, &[]), StatusCode::OK, &HeaderMap::new(), false);
+        assert_eq!(response.overrides.ttl, Some(30));
+        assert!(response.overrides.header_edits.is_empty());
+    }
+
+    #[test]
+    fn vcl_tokenizer_rejects_unclosed_quotes_and_comments() {
+        assert!(import_vcl("sub vcl_recv { set req.http.X-A = \"missing; }").is_err());
+        assert!(import_vcl("sub vcl_recv { /* missing */ set req.http.X-A = \"x\"; /*").is_err());
     }
 }

@@ -2700,35 +2700,184 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   font-size: 13px;
 }
 
+/* Shared compact rule tester (global Cache, Vhosts and Docker vhosts).
+   Keep controls aligned without the vhost editor's two-row subgrid. */
+.cache-rules-vhost-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.cache-rules-vhost-links>.cache-guide-trigger {
+  width: auto;
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
 .cache-rules-tester {
-  padding: 10px 12px;
+  width: 100%;
+  max-width: 1120px;
+  min-width: 0;
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
+  container-type: inline-size;
+}
+
+.cache-rules-tester>summary {
+  padding: 9px 12px;
+  font-weight: 600;
+}
+
+.cache-rules-tester[open]>summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.cache-rules-tester-body {
+  display: grid;
+  gap: 10px;
+  padding: 11px 12px 12px;
+}
+
+.cache-rules-tester-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+.cache-rules-tester-pane {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel2);
+}
+
+.cache-rules-tester-heading {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .cache-rules-tester-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px 14px;
-  margin-top: 8px;
+  grid-template-columns: minmax(100px, .65fr) repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  margin: 0;
+  align-items: start;
+}
+
+.cache-rules-tester-grid>.cache-rule-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  grid-row: auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.cache-rules-tester-grid>.cache-rule-field>span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.cache-rules-tester-grid :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  font-size: 12px;
+}
+
+.cache-rules-tester-grid :is(input, select) {
+  height: 34px;
+  min-height: 34px;
 }
 
 .cache-rules-tester-grid textarea {
+  min-height: 52px;
   font-family: var(--mono);
-  font-size: 12px;
+  line-height: 1.35;
+  resize: vertical;
+}
+
+.cache-rules-tester-request-grid>.is-url,
+.cache-rules-tester-request-grid>.is-vhost {
+  grid-column: span 2;
+}
+
+.cache-rules-tester-request-grid>.is-headers {
+  grid-column: 1 / -1;
+}
+
+.cache-rules-tester-response-grid {
+  grid-template-columns: 110px minmax(0, 1fr);
+}
+
+.cache-rules-tester-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.cache-rules-tester-footer>.fine {
+  flex: 1 1 370px;
+  min-width: 0;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.cache-rules-tester-footer>button {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 32px;
+  padding: 6px 13px;
 }
 
 .cache-rules-tester-result {
   display: grid;
   gap: 4px;
-  margin-top: 8px;
+  min-width: 0;
 }
+
+.cache-rules-tester-result:empty { display: none; }
 
 .cache-rules-result-line {
   display: grid;
-  grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: minmax(120px, 190px) minmax(0, 1fr);
+  gap: 8px 10px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
   overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.cache-rules-result-line>strong { min-width: 0; }
+
+@container (max-width: 550px) {
+  .cache-rules-tester-body { padding: 9px; }
+  .cache-rules-tester-pane { padding: 9px; }
+  .cache-rules-tester-request-grid { grid-template-columns: minmax(105px, 1fr) minmax(0, 1fr); }
+  .cache-rules-tester-request-grid>.is-url,
+  .cache-rules-tester-request-grid>.is-vhost { grid-column: 1 / -1; }
+  .cache-rules-tester-request-grid>.is-ip { grid-column: span 1; }
+  .cache-rules-tester-response-grid { grid-template-columns: minmax(0, 1fr); }
+  .cache-rules-tester-response-grid>.is-status { max-width: 170px; }
+  .cache-rules-tester-response-grid>.is-response-headers { grid-column: 1 / -1; }
+  .cache-rules-result-line { grid-template-columns: minmax(0, 1fr); gap: 3px; }
 }
 
 .cache-rules-result-line.is-ok>strong {
@@ -3403,4 +3552,72 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   .docker-basic-user {
     grid-template-columns: 1fr;
   }
+}
+
+/* Contextual cache / VCL help in Settings -> Cache. */
+.cache-guide-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+#cache-form .cache-guide-trigger { width: auto; }
+#cache-form [data-cache-settings-page=rules]>.cache-guide-trigger { margin-left: 10px; }
+.cache-vcl-guide-dialog {
+  width: calc(min(980px, 100vw - 24px) / var(--ui-scale, 1));
+  max-height: calc((100dvh - 28px) / var(--ui-scale, 1));
+  overflow: hidden;
+}
+.cache-guide-dialog-heading { justify-content: space-between; }
+.cache-guide-dialog-heading h2 { margin: 3px 0 0; }
+.cache-guide-content {
+  overflow-y: auto;
+  max-height: calc((100dvh - 110px) / var(--ui-scale, 1));
+  padding: 14px;
+}
+.cache-guide-content>.fine { margin: 0 0 12px; }
+.cache-guide-current {
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.cache-guide-current-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }
+.cache-guide-current p { margin: 5px 0 0; }
+.cache-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 10px;
+}
+.cache-guide-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 13px;
+}
+.cache-guide-card h3 { margin: 0 0 8px; font-size: 14px; }
+.cache-guide-card p { font-size: 12px; line-height: 1.55; margin: 0; }
+.cache-guide-card p+p { margin-top: 9px; }
+.cache-guide-card pre {
+  margin: 9px 0;
+  padding: 10px;
+  max-width: 100%;
+  overflow: auto;
+  color: var(--text);
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 1.5;
+  tab-size: 2;
+}
+.cache-guide-card pre code { white-space: pre; }
+.cache-guide-import-example { margin-top: 4px; width: auto; }
+.cache-guide-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 13px; }
+.cache-guide-footer>.fine { flex: 1 1 100%; margin: 0; }
+@media (max-width: 720px) {
+  .cache-guide-grid { grid-template-columns: minmax(0, 1fr); }
+  .cache-guide-content { padding: 10px; }
+  .cache-guide-card { padding: 11px; }
 }

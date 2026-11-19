@@ -2739,8 +2739,12 @@
                             hidden="" id="settings-page-cache" role="tabpanel">
                             <form class="card edit-form" id="cache-form">
                                 <div class="card-heading">
-                                    <h2 data-i18n="cacheSettings">Cache</h2><span class="pill live"
-                                        data-i18n="hotApply">LIVE APPLY</span>
+                                    <h2 data-i18n="cacheSettings">Cache</h2>
+                                    <div class="cache-guide-heading-actions">
+                                        <button class="outline cache-guide-trigger" type="button"
+                                            data-i18n="cacheGuideOpen">Cache &amp; VCL guide</button>
+                                        <span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
+                                    </div>
                                 </div>
                                 <nav aria-label="Cache settings" class="settings-tabs sub-tabs" id="cache-settings-tabs"
                                     role="tablist">
@@ -2761,6 +2765,8 @@
                                         href="/docs#doc=docs%2FCACHE.md&amp;section=cache-rules-vcl-style"
                                         target="_blank" rel="noopener noreferrer" data-i18n="cacheRulesDocs">Cache rules
                                         documentation</a>
+                                    <button class="outline cache-guide-trigger" type="button"
+                                        data-i18n="cacheGuideOpen">Cache &amp; VCL guide</button>
                                     <div id="cache-rules-root"></div>
                                 </div>
                                 <div data-cache-settings-page="general">
@@ -2768,10 +2774,10 @@
                                     </h3>
                                     <label class="check"><input class="switch" id="cache-enabled" type="checkbox" /><span
                                             data-i18n="enableCache">Enable shared cache</span></label>
-                                    <p class="fine" data-i18n="cacheSafety">Only complete public-safe GET responses.
-                                        Authorization, cookies and private/no-store responses still bypass the cache.
-                                        One byte range can be served from a complete cached object;
-                                        multipart/unsupported ranges pass through.</p>
+                                    <p class="fine" data-i18n="cacheSafety">Only eligible GET/HEAD responses.
+                                        Authorization and private/no-store responses bypass storage. Cookies normally
+                                        bypass unless an eligible compatible VCL rule explicitly opts in. A single range
+                                        may use a complete cached object; unsupported ranges bypass.</p>
                                     <div class="cache-varnish-setting">
                                         <label class="check"><input class="switch" id="cache-varnish-compatible"
                                                 type="checkbox" /><span
@@ -2790,12 +2796,15 @@
                                                     during grace); existing cookie rules, Authorization, Vary,
                                                     PURGE/BAN, HOT/COLD and transformations stay active.</p>
                                                 <p class="fine" data-i18n="cacheVarnishCompatibleBackendHelp">Origin
-                                                    no-cache with a validator remains revalidatable. If an explicit
-                                                    fallback TTL is set, public no-cache responses may instead be reused
-                                                    for that TTL, even without a validator. Private/no-store/Set-Cookie
-                                                    and Surrogate-Control: no-store remain blocked. Zero-TTL objects may
-                                                    be retained for stale-if-error or revalidation; explicit
-                                                    stale-while-revalidate=0 is respected.</p>
+                                                    no-cache with ETag/Last-Modified remains revalidatable. With a
+                                                    positive fallback TTL, compatible mode can cache eligible no-cache
+                                                    responses even without public or a validator. Private, no-store,
+                                                    Set-Cookie and Surrogate-Control: no-store remain blocked.
+                                                    This is a configured override, not vanilla Varnish behavior.</p>
+                                                <p class="fine" data-i18n="cacheVarnishCompatibleVclHelp">Use
+                                                    return(pass) for session cookies before return(hash) for selected
+                                                    public routes. In Rules, the Cache &amp; VCL guide explains Vary,
+                                                    header edits and importer limits. Per-vhost overrides take precedence.</p>
                                                 <p class="fine" data-i18n="cacheVarnishCompatibleModeHelp">Implicit
                                                     grace (60 seconds by default, configurable below) only applies to
                                                     eligible fresh-at-storage responses without an explicit
@@ -2811,8 +2820,7 @@
                                         <input id="cache-varnish-grace" type="number" min="0" max="604800" step="1"
                                             required />
                                     </div>
-                                    <label data-i18n="cacheDefaultTtl" for="cache-default-ttl">Fallback TTL for public
-                                        responses (0 = off)</label><input id="cache-default-ttl" max="604800" min="0"
+                                    <label data-i18n="cacheDefaultTtl" for="cache-default-ttl">Fallback TTL (seconds): public, or headerless/no-cache in compatibility mode (0 = off)</label><input id="cache-default-ttl" max="604800" min="0"
                                         required="" type="number" />
                                     <label class="check"><input class="switch" id="cache-query" type="checkbox" /><span
                                             data-i18n="bypassQuery">Bypass URLs with a query string</span></label>
@@ -4126,6 +4134,122 @@
             </div>
         </main>
     </div>
+    <dialog aria-labelledby="cache-vcl-guide-title" aria-modal="true"
+        class="vhost-dialog cache-vcl-guide-dialog" id="cache-vcl-guide-dialog">
+        <div class="window-heading cache-guide-dialog-heading">
+            <div>
+                <span class="small-label" data-i18n="cacheGuideEyebrow">CACHE SETTINGS · VCL SUBSET</span>
+                <h2 data-i18n="cacheGuideTitle" id="cache-vcl-guide-title">Practical cache &amp; VCL guide</h2>
+            </div>
+            <button class="outline" data-i18n="close" id="cache-vcl-guide-close" type="button">Close</button>
+        </div>
+        <div class="cache-guide-content">
+            <p class="fine" data-i18n="cacheGuideIntro">Practical notes for RustProxy, not a promise of complete Varnish VCL compatibility. Only imported and accepted rules are executed.</p>
+            <div class="cache-guide-current" role="status" aria-live="polite">
+                <div class="cache-guide-current-pills">
+                    <span class="pill" id="cache-guide-mode"></span>
+                    <span class="pill" id="cache-guide-ttl"></span>
+                    <span class="pill" id="cache-guide-grace"></span>
+                    <span class="pill" id="cache-guide-context"></span>
+                </div>
+                <p class="fine" id="cache-guide-current-note"></p>
+                <p class="fine" id="cache-guide-scope-note"></p>
+                <p class="fine" data-i18n="cacheGuideUnsaved">Values reflect the current form, which may contain unsaved changes.</p>
+            </div>
+            <div class="cache-guide-grid">
+                <section class="cache-guide-card">
+                    <h3 data-i18n="cacheGuideFreshnessTitle">no-cache, TTL and grace</h3>
+                    <p data-i18n="cacheGuideFreshnessText">With Varnish compatibility and a positive fallback TTL, an eligible Cache-Control: no-cache response can be served as HIT for that TTL without public. With compatibility off, no-cache requires validation before reuse. Grace is a separate stale-response window, not a fallback TTL.</p>
+                    <pre><code>Cache-Control: no-cache
+Fallback TTL: 60 s
+Varnish-compatible: ON</code></pre>
+                    <p class="fine" data-i18n="cacheGuideFreshnessWarning">Do not expect a HIT for private/no-store/Set-Cookie or when the request is BYPASS. This override is not the default Varnish VCL behavior.</p>
+                </section>
+                <section class="cache-guide-card">
+                    <h3 data-i18n="cacheGuideCookieTitle">Cookie and return(hash)</h3>
+                    <p data-i18n="cacheGuideCookieText">Cookies normally trigger BYPASS. In compatible mode, an explicit return(hash) can admit eligible Cookie requests; the full Cookie remains on the backend request and partitions the cache. Catch session cookies with return(pass) first.</p>
+                    <pre><code>sub vcl_recv {
+  if (req.http.Cookie ~ "session=") {
+    return (pass);
+  }
+  if (req.url ~ "^/public/") {
+    return (hash);
+  }
+}</code></pre>
+                    <button class="outline cache-guide-import-example" type="button"
+                        data-i18n="cacheGuideInsert">Insert into VCL importer</button>
+                    <p class="fine" data-i18n="cacheGuideCookieWarning">unset req.http.Cookie removes ALL cookies, including from the request sent to the backend. Authorization and authentication protections still apply.</p>
+                </section>
+                <section class="cache-guide-card">
+                    <h3 data-i18n="cacheGuideVaryTitle">Vary and cache variants</h3>
+                    <p data-i18n="cacheGuideVaryText">set/unset beresp.http.Vary changes variant selection before storing. set/unset resp.http.Vary only changes what the client sees; it does not repair the stored cache key. An assignment replaces the whole Vary list.</p>
+                    <pre><code>sub vcl_backend_response {
+  set beresp.http.Vary =
+    "Accept-Encoding, Accept-Language";
+}
+sub vcl_deliver {
+  unset resp.http.X-Powered-By;
+}</code></pre>
+                    <button class="outline cache-guide-import-example" type="button"
+                        data-i18n="cacheGuideInsert">Insert into VCL importer</button>
+                    <p class="fine" data-i18n="cacheGuideVaryWarning">Never remove a required Vary dimension for a personalized or encoded response. RustProxy may restore Vary: Cookie for cookie-partitioned objects; static Ignore Vary: Cookie requires public and other safety checks.</p>
+                </section>
+                <section class="cache-guide-card">
+                    <h3 data-i18n="cacheGuideHeadersTitle">set/unset headers</h3>
+                    <p data-i18n="cacheGuideHeadersText">beresp.http.* edits the backend response before the cache decision; resp.http.* edits only the delivered response. Removing beresp.http.Cache-Control can change cache eligibility, while removing resp.http.Cache-Control cannot.</p>
+                    <pre><code>sub vcl_backend_response {
+  unset beresp.http.X-Debug;
+  set beresp.http.Cache-Control =
+    "public, max-age=60";
+}
+sub vcl_deliver {
+  unset resp.http.X-Powered-By;
+}</code></pre>
+                    <button class="outline cache-guide-import-example" type="button"
+                        data-i18n="cacheGuideInsert">Insert into VCL importer</button>
+                    <p class="fine" data-i18n="cacheGuideHeadersWarning">Only literal string assignments are imported; protected transport/body headers cannot be edited. Removing Set-Cookie requires a dedicated backend action and is unsafe for session responses.</p>
+                </section>
+                <section class="cache-guide-card">
+                    <h3 data-i18n="cacheGuideRequestTitle">Request headers and storage overrides</h3>
+                    <p data-i18n="cacheGuideRequestText">Safe set/unset req.http headers are applied before subsequent rules, hashing and forwarding to the origin. beresp.uncacheable = false reverses an earlier rule's no-store decision, but does not override origin private/no-store/Set-Cookie.</p>
+                    <pre><code>sub vcl_recv {
+  unset req.http.X-Tracking;
+  set req.http.X-Device = "mobile";
+}
+sub vcl_backend_response {
+  set beresp.uncacheable = false;
+}</code></pre>
+                    <button class="outline cache-guide-import-example" type="button"
+                        data-i18n="cacheGuideInsert">Insert into VCL importer</button>
+                    <p class="fine" data-i18n="cacheGuideRequestWarning">Authorization, Cookie (except dedicated unset), Cache-Control and forwarding/transport headers are protected in request rules. Complex URL rewrites are warned about, not guessed. Always review import warnings.</p>
+                    <p class="fine" data-i18n="cacheGuideUncacheableDifference">RustProxy's beresp.uncacheable = false applies only to a previous cache-rule restriction; this is not Varnish's exact behavior. The backend's private/no-store and Set-Cookie protections remain unless deliberately rewritten by a separate trusted rule.</p>
+                </section>
+                <section class="cache-guide-card">
+                    <h3 data-i18n="cacheGuideStagesTitle">VCL stages and rule precedence</h3>
+                    <p data-i18n="cacheGuideStagesText">vcl_recv handles pass/hash and request rewrites; vcl_hash supports selected hash_data(req.http.X); vcl_backend_response handles TTL, grace and backend headers; vcl_deliver edits final headers, even on HIT or BYPASS.</p>
+                    <p class="fine" data-i18n="cacheGuidePrecedenceText">Rules for the vhost are evaluated before matching global rules. Per-vhost changes win on conflicting supported settings and headers, or global rules may be disabled for the vhost. Importing VCL converts it into graphical rules; review warnings and the resulting order before saving.</p>
+                    <p class="fine" data-i18n="cacheGuideUnsupportedText">Not yet a full Varnish interpreter: vcl_hit/vcl_miss/vcl_pass hooks, arbitrary sub/call, VMOD, ACL expressions, beresp.keep, hit-for-miss/pass, restart, retry, synth and purge are not executed as VCL.</p>
+                    <p class="fine" data-i18n="cacheGuideBuiltInHash">hash_data(req.url) and hash_data(req.http.Host) are already included in the internal cache key. vcl_hash can add one extra req.http.* header, but it does not automatically generate a matching Vary header.</p>
+                    <p class="fine" data-i18n="cacheGuideStatusRestriction">RustProxy currently stores only HTTP 200 responses. A TTL rule for 404/301 does not enable caching of those statuses; the former 404 template was removed to avoid suggesting otherwise.</p>
+                    <p class="fine" data-i18n="cacheGuideVclPreviewWarning">VCL export is a readable preview, not a lossless round-trip. If import reports warnings, rules are not added until you explicitly accept the partial result. Editing the source or closing the importer discards any pending import.</p>
+                </section>
+                <section class="cache-guide-card">
+                    <h3 data-i18n="cacheGuideDiagnoseTitle">Why isn't it a HIT?</h3>
+                    <p data-i18n="cacheGuideDiagnoseText">Enable X-Cache and detailed reason headers; disable Only on HIT while debugging. Send two identical GET requests with curl (not a browser hard reload), then compare the cache outcome and origin headers.</p>
+                    <pre><code>curl -sS -D - -o /dev/null \
+  https://example.com/public/page
+curl -sS -D - -o /dev/null \
+  https://example.com/public/page</code></pre>
+                    <p class="fine" data-i18n="cacheGuideDiagnoseReasons">BYPASS usually means request exclusion (Cookie, Authorization, route or query). MISS means the backend was contacted, but does not prove that the response was stored. Check X-Cache-Reason, Cache-Control, Set-Cookie, Vary and Age.</p>
+                </section>
+            </div>
+            <div class="cache-guide-footer">
+                <p class="fine" data-i18n="cacheGuideScope">These VCL rules affect reverse-proxy vhosts; they do not execute on the embedded administration panel or all Web Server sources. Test on a non-production vhost first.</p>
+                <a class="docs-link" href="/docs#doc=docs%2FVCL.md" target="_blank" rel="noopener noreferrer" data-i18n="cacheGuideDocsVcl">Complete supported VCL syntax and limits</a>
+                <a class="docs-link" href="/docs#doc=docs%2FCACHE.md" target="_blank" rel="noopener noreferrer" data-i18n="cacheGuideDocsCache">HTTP cache policy and diagnostics</a>
+            </div>
+        </div>
+    </dialog>
     <dialog aria-labelledby="cache-invalidation-title" class="vhost-dialog cache-operation-dialog"
         id="cache-invalidation-dialog">
         <article class="card">

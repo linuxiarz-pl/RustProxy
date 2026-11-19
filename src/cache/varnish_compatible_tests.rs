@@ -257,13 +257,11 @@ mod varnish_compatible_tests {
         assert_eq!(fallback_plan.ttl, 42);
         assert!(!fallback_plan.requires_revalidation);
         let nonpublic_no_cache = headers("no-cache, max-age=60");
-        assert!(plan(
-            StatusCode::OK,
-            &nonpublic_no_cache,
-            &fallback,
-            Duration::ZERO
-        )
-        .is_none());
+        let nonpublic_plan = plan(StatusCode::OK, &nonpublic_no_cache, &fallback, Duration::ZERO)
+            .expect("compatible fallback overrides no-cache without public");
+        assert_eq!(nonpublic_plan.ttl, 42);
+        assert!(!nonpublic_plan.requires_revalidation);
+        assert!(plan(StatusCode::OK, &nonpublic_no_cache, &strict, Duration::ZERO).is_none());
         let mut surrogate = public_no_cache.clone();
         surrogate.insert(
             "surrogate-control",
@@ -306,6 +304,36 @@ mod varnish_compatible_tests {
         let mut vary = headers("max-age=60");
         vary.insert("vary", HeaderValue::from_static("*"));
         assert!(plan(StatusCode::OK, &vary, &fallback, Duration::ZERO).is_none());
+    }
+
+    #[test]
+    fn compatibility_fallback_and_explicit_vcl_ttl_keep_strict_revalidation() {
+        let mut compatible = Settings::default();
+        compatible.default_ttl_seconds = 60;
+        let mut strict = compatible.clone();
+        strict.varnish_compatible = false;
+        let response = headers("no-cache");
+        assert_eq!(plan(StatusCode::OK, &response, &compatible, Duration::ZERO).unwrap().ttl, 60);
+        assert!(plan(StatusCode::OK, &response, &strict, Duration::ZERO).is_none());
+
+        compatible.default_ttl_seconds = 0;
+        let mut overrides = ResponseOverrides::NONE;
+        overrides.ttl = Some(25);
+        let custom = plan_with(StatusCode::OK, &response, &compatible, Duration::ZERO, &overrides)
+            .expect("explicit vcl ttl in compatibility mode overrides no-cache");
+        assert_eq!(custom.ttl, 25);
+        assert!(!custom.requires_revalidation);
+        assert!(plan_with(StatusCode::OK, &response, &strict, Duration::ZERO, &overrides).is_none());
+
+        let empty_headers = HeaderMap::new();
+        compatible.default_ttl_seconds = 40;
+        let default_plan = plan(StatusCode::OK, &empty_headers, &compatible, Duration::ZERO)
+            .expect("compatible default ttl also applies to otherwise eligible headerless 200");
+        assert_eq!(default_plan.ttl, 40);
+        assert!(plan(StatusCode::OK, &empty_headers, &strict, Duration::ZERO).is_none());
+        for blocked in ["no-store", "private"] {
+            assert!(plan(StatusCode::OK, &headers(blocked), &compatible, Duration::ZERO).is_none());
+        }
     }
 
     #[test]
@@ -425,7 +453,7 @@ mod varnish_compatible_tests {
     }
 
     #[tokio::test]
-    async fn positive_fallback_ttl_reuses_only_public_no_cache_entries() {
+    async fn positive_fallback_ttl_reuses_no_cache_even_without_public() {
         let cache = Cache::new(1);
         let settings = Settings {
             default_ttl_seconds: 75,
@@ -442,7 +470,7 @@ mod varnish_compatible_tests {
             )
             .unwrap();
         let mut response = Response::new(Body::from("public css"));
-        *response.headers_mut() = headers("public, no-cache");
+        *response.headers_mut() = headers("no-cache");
         let p = plan(
             StatusCode::OK,
             response.headers(),
@@ -460,7 +488,7 @@ mod varnish_compatible_tests {
             .unwrap();
         let hit = cache
             .get(&ticket)
-            .expect("explicit public override allows fresh HIT without ETag");
+            .expect("explicit compatible override allows fresh HIT without public or ETag");
         assert!(hit.remaining_ttl > 0);
     }
 
