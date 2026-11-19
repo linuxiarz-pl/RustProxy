@@ -211,10 +211,12 @@ where
 }
 
 fn collect_network_sysinfo() -> Vec<NetworkInterfaceView> {
-    let networks = sysinfo::Networks::new_with_refreshed_list();
+    let Ok(networks) = sysinfo::Networks::new_with_refreshed_list() else {
+        return Vec::new();
+    };
     normalize_network_interfaces(networks.iter().map(|(name, data)| {
         (
-            name.clone(),
+            name.to_string_lossy().into_owned(),
             data.total_received(),
             data.total_transmitted(),
         )

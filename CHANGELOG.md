@@ -2,6 +2,35 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.39.0 — Dependency security refresh and compatibility fixes (source release)
+
+### Changed
+
+- **Dependency updates:** upgraded compatible Rust dependencies, including:
+  - **TLS and cryptography:** `rustls 0.23.46`, `rustls-webpki 0.103.17`, `tokio-rustls 0.26.6`, `sha2 0.11.1`.
+  - **Networking and HTTP/3:** `tokio 1.54.1`, `hpx-h3 2.6.1`, `quinn-proto 0.11.19`.
+  - **Database:** `sqlx 0.9.1`, `libsqlite3-sys 0.40.0`.
+  - **Compression and system:** `zstd 0.14.4`, `systemstat 0.2.8`.
+- Updated additional networking, compression, cryptography, and utility dependencies.
+- Regenerated `Cargo.lock` and synchronized the package version to `0.39.0`.
+
+### Security
+
+- Updated TLS certificate validation, QUIC, SQLite, and asynchronous I/O dependencies to versions containing published security fixes.
+- Refreshed TLS and QUIC protocol components for security and stability.
+- A complete vulnerability review with `cargo-audit` is still pending; successful tests do not replace a dependency audit.
+
+### Fixed
+
+- Adapted SHA-256 hexadecimal encoding to the `sha2 0.11` API while preserving existing checksum formats.
+- Fixed VCL import diagnostics to report unsupported `client.ip` conditions alongside unsupported actions, without accepting unsupported rules.
+- Added regression coverage for SHA-256 encoding and VCL import warnings.
+
+### Verification
+
+- On the source baseline prior to the version-only bump: **981 library tests and 7 CLI tests passed**, with **0 failures** and **2 ignored**.
+- The Rust test suite has not been rerun after the release metadata change.
+
 ## 0.38.10 — Cache/VCL guide and targeted rule compatibility fixes (source release)
 
 - **Cache settings help modal:** a single in-app guide opens from Settings → Cache (header and Rules subtab). It provides concrete `Cookie`, `return(hash)`, `Vary`, `beresp`/`resp` header and TTL examples, with buttons that paste safe starting points into the *unsaved* graphical VCL importer; stage order, global/per-vhost precedence, unsupported VCL features and diagnostics. Its status line reads the current form values (including unsaved changes) and warns when storage is off, the TTL is zero or RFC mode is selected.
@@ -92,7 +121,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 ## 0.38.1 — built-in dashboard presets and matching fixes
 
 - **Path prefixes with a trailing slash:** a cache bypass prefix or forced-cache target written as `/api/` now also matches the paths below it (`/api/health`); before, it matched only the exact path `/api/`, so such responses were cached when their headers allowed it. `/api` (without the slash) already covered `/api` and `/api/…` and still does not match `/apix`.
-- **Cache rule extensions:** an `extension` condition value written with a leading dot or spaces (`.css`, ` .JS`) now matches like `css`; before, it never matched.
+- **Cache rule extensions:** an `extension` condition value written with a leading dot or spaces (`.css`, `.JS`) now matches like `css`; before, it never matched.
 - **Headless reload in containers:** `rust-proxy --headless reload` also signals RustProxy running as process 1, the usual case in a container.
 - **Built-in dashboard presets:** **Dashboard presets** now offers twelve ready-made Overview layouts next to your own: ten for a Full HD screen (Operations/NOC, Traffic and protocols, Cache and compression, Backends and load balancing, Resources and process, Errors and security, Docker, Web Server and PHP, TCP/UDP streams, Wall display) and two for phones (status, on call). They set card order, widths, visibility, density and history length, cannot be deleted and do not count towards the 16 saved presets; see [Dashboard](docs/DASHBOARD.md).
 - **Docs:** the headless production example uses `/api`, `/admin`, `/login` as cache bypass prefixes.

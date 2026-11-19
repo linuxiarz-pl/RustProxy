@@ -60,7 +60,7 @@ pub fn random_secret() -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 pub fn secret_hash(secret: &str) -> String {
-    format!("{:x}", Sha256::digest(secret.as_bytes()))
+    crate::hex::encode_lower(&Sha256::digest(secret.as_bytes()))
 }
 pub fn equal_secret(candidate: &str, expected: &str) -> bool {
     candidate.len() == expected.len() && bool::from(candidate.as_bytes().ct_eq(expected.as_bytes()))

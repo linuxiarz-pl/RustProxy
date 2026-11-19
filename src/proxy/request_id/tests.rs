@@ -3,10 +3,14 @@ mod request_id_tests {
     use sha2::{Digest, Sha256};
 
     #[test]
-    fn hexadecimal_encoding_matches_previous_sha256_display() {
+    fn hexadecimal_encoding_matches_standard_lowercase_hex_formatting() {
         for byte in 0u8..=255 {
             let digest = Sha256::digest([byte; 32]);
-            assert_eq!(request_id_hex(&digest), format!("{digest:x}"));
+            let formatted = digest
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>();
+            assert_eq!(request_id_hex(&digest), formatted);
         }
         assert_eq!(
             request_id_hex(&[0, 1, 15, 16, 127, 128, 254, 255]),
@@ -54,7 +58,10 @@ mod request_id_tests {
                     let value = if candidate {
                         request_id_hex(black_box(&digest))
                     } else {
-                        format!("{:x}", black_box(&digest))
+                        black_box(&digest)
+                            .iter()
+                            .map(|byte| format!("{byte:02x}"))
+                            .collect::<String>()
                     };
                     black_box(value);
                 }

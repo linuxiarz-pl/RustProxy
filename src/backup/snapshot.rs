@@ -80,7 +80,7 @@ fn copy_snapshot_file(source: &Path, target: &Path) -> Result<(u64, String)> {
         "durable file changed while backup snapshot was being captured: {}",
         source.display()
     );
-    Ok((size, format!("{:x}", hasher.finalize())))
+    Ok((size, crate::hex::encode_lower(&hasher.finalize())))
 }
 
 fn symlink_target_bytes(target: &Path) -> Result<Vec<u8>> {

@@ -9,9 +9,10 @@ fn os_release() -> Option<&'static str> {
     VALUE
         .get_or_init(|| {
             sysinfo::System::long_os_version()
+                .ok()
                 .or_else(|| {
-                    let name = sysinfo::System::name()?;
-                    Some(match sysinfo::System::os_version() {
+                    let name = sysinfo::System::name().ok()?;
+                    Some(match sysinfo::System::os_version().ok() {
                         Some(version) if !version.is_empty() => format!("{name} {version}"),
                         _ => name,
                     })
@@ -24,7 +25,7 @@ fn os_release() -> Option<&'static str> {
 fn kernel_release() -> Option<&'static str> {
     static VALUE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
     VALUE
-        .get_or_init(|| sysinfo::System::kernel_version().and_then(valid_host_text))
+        .get_or_init(|| sysinfo::System::kernel_version().ok().and_then(valid_host_text))
         .as_deref()
 }
 

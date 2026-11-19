@@ -13,6 +13,7 @@ pub mod config;
 pub mod db;
 pub mod demo;
 pub mod headers;
+mod hex;
 pub mod logging;
 pub mod metrics;
 pub mod not_found;

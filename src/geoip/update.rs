@@ -503,7 +503,7 @@ fn file_digest(path: &Path, max_bytes: u64) -> Result<Option<String>> {
         }
         digest.update(&buffer[..read]);
     }
-    Ok(Some(format!("{:x}", digest.finalize())))
+    Ok(Some(crate::hex::encode_lower(&digest.finalize())))
 }
 
 fn copy_private(source: &Path, target: &Path, max_bytes: u64) -> Result<()> {

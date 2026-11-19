@@ -224,7 +224,7 @@ fn extract_inner_archive(path: &Path, stage: &Path) -> Result<(Manifest, Vec<u8>
             }
         }
         ensure!(
-            format!("{:x}", hasher.finalize()) == expected.sha256,
+            crate::hex::encode_lower(&hasher.finalize()) == expected.sha256,
             "backup entry checksum mismatch"
         );
     }

@@ -185,7 +185,7 @@ async fn stream_to_file(
     }
     output.flush().await?;
     output.sync_all().await?;
-    let actual = format!("{:x}", digest.finalize());
+    let actual = crate::hex::encode_lower(&digest.finalize());
     if let Some(expected) = expected_digest {
         ensure!(
             actual == expected,

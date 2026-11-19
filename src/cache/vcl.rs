@@ -865,7 +865,21 @@ impl VclBuilder {
                             if guards.is_empty() { break; }
                         }
                     }
-                    Err(error) => self.warnings.push(format!("line {line}: {error}")),
+                    Err(error) => {
+                        self.warnings.push(format!("line {line}: {error}"));
+                        // An unsupported action may be the only statement in
+                        // a conditional block. No rule is pushed in that case,
+                        // so validate its guards here as well; otherwise an
+                        // unsupported condition could be silently omitted.
+                        for guard in guards {
+                            if let Err(error) = vcl_clauses(guard, stage, false) {
+                                let warning = format!("line {line}: {error}");
+                                if !self.warnings.contains(&warning) {
+                                    self.warnings.push(warning);
+                                }
+                            }
+                        }
+                    }
                 },
                 VclStatement::If(branches, _line) => {
                     if !pending.is_empty() {
