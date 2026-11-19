@@ -1357,9 +1357,9 @@
                                                 <label class="check" data-acme-provider="rfc2136"><input class="switch"
                                                         id="acme-sign-query" type="checkbox" /><span
                                                         data-i18n="acmeSignQuery"></span></label>
-                                                <label class="check vh-wide"><input id="acme-tos" required=""
+                                                <label class="check vh-wide"><input class="switch" id="acme-tos" required=""
                                                         type="checkbox" /><span data-i18n="acmeTos"></span></label>
-                                                <label class="check vh-wide"><input id="acme-confirm-production"
+                                                <label class="check vh-wide"><input class="switch" id="acme-confirm-production"
                                                         type="checkbox" /><span
                                                         data-i18n="acmeConfirmProduction"></span></label>
                                                 <label class="vh-wide" data-acme-provider="cloudflare"><span
@@ -3001,12 +3001,15 @@
                                     <label class="check"><input class="switch" id="cache-static-cookie" type="checkbox" /><span
                                             data-i18n="cacheStaticCookie">Ignore request cookies for static
                                             files</span></label>
+                                    <label class="check"><input class="switch" id="cache-static-vary-cookie" type="checkbox" checked /><span
+                                            data-i18n="cacheStaticVaryCookie">Ignore Vary: Cookie for public static assets</span></label>
                                     <label data-i18n="cacheStaticExtensions" for="cache-static-extensions">Global static
                                         extensions</label><textarea id="cache-static-extensions" rows="5"
                                         spellcheck="false"></textarea>
-                                    <p class="fine cache-static-guidance" data-i18n="cacheStaticHelp">Cookie bypass is
-                                        limited to these file
-                                        extensions. Response privacy rules still apply.</p>
+                                    <p class="fine cache-static-guidance" data-i18n="cacheStaticHelp">Use only for
+                                        static assets that never depend on user sessions. Cookie is removed from Vary
+                                        only for explicitly public, cacheable responses; private, no-store and
+                                        Set-Cookie still prevent caching.</p>
                                     <h3 class="subheading cache-header-settings-heading"
                                         data-i18n="cacheHeadersSection">Cache response headers</h3>
                                     <div class="switch-grid"><label class="check"><input class="switch" id="cache-status-header"

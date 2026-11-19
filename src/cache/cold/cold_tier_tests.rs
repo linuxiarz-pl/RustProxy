@@ -63,6 +63,86 @@ mod cold_tier_tests {
     }
 
     #[tokio::test]
+    async fn normalized_vary_keys_work_after_cold_demotion() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = cold_settings();
+        let shutdown = CancellationToken::new();
+        let cache = Cache::start(
+            11,
+            Some(dir.path().to_path_buf()),
+            settings.clone(),
+            shutdown.clone(),
+        );
+        let mut original = HeaderMap::new();
+        original.insert("accept-language", HeaderValue::from_static("en,pl;q=0.5"));
+        let original_ticket = cache
+            .ticket_scoped(
+                11,
+                "cold-test",
+                "http",
+                "cold.example",
+                "origin@127.0.0.1:8080",
+                "/vary-cold",
+                &original,
+            )
+            .unwrap();
+        let mut response = Response::new(Body::from("cold-language-variant"));
+        response.headers_mut().insert(
+            "cache-control",
+            HeaderValue::from_static("public, max-age=120"),
+        );
+        response
+            .headers_mut()
+            .insert("vary", HeaderValue::from_static("Accept-Language"));
+        let policy = plan(StatusCode::OK, response.headers(), &settings, Duration::ZERO)
+            .expect("cacheable Vary response");
+        cache
+            .wrap(response, original_ticket, policy, &settings)
+            .into_body()
+            .collect()
+            .await
+            .unwrap();
+        fill(&cache, &settings, "/second", "demote-the-first-object").await;
+        wait_for_cold(&cache, 1).await;
+
+        let mut equivalent = HeaderMap::new();
+        equivalent.append("accept-language", HeaderValue::from_static("EN;q=1"));
+        equivalent.append("accept-language", HeaderValue::from_static("pl;q=0.500"));
+        let lookup = cache
+            .ticket_scoped(
+                11,
+                "cold-test",
+                "http",
+                "cold.example",
+                "origin@127.0.0.1:8080",
+                "/vary-cold",
+                &equivalent,
+            )
+            .unwrap();
+        let hit = cache.get_tiered(&lookup, &settings).await.expect("COLD Vary HIT");
+        assert_eq!(
+            hit.response.into_body().collect().await.unwrap().to_bytes(),
+            Bytes::from_static(b"cold-language-variant")
+        );
+
+        let mut different = HeaderMap::new();
+        different.insert("accept-language", HeaderValue::from_static("de"));
+        let mismatch = cache
+            .ticket_scoped(
+                11,
+                "cold-test",
+                "http",
+                "cold.example",
+                "origin@127.0.0.1:8080",
+                "/vary-cold",
+                &different,
+            )
+            .unwrap();
+        assert!(cache.get_tiered(&mismatch, &settings).await.is_none());
+        shutdown.cancel();
+    }
+
+    #[tokio::test]
     async fn upstream_cache_headers_survive_cold_demotion_and_hit_annotation() {
         let dir = tempfile::tempdir().unwrap();
         let settings = cold_settings();

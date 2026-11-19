@@ -36,7 +36,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 
 ## Performance and delivery
 
-- [Cache](CACHE.md) — HOT (memory) and COLD (disk) cache, freshness, `Cache-Status` and invalidation.
+- [Cache](CACHE.md) — HOT/COLD cache, RFC 9111 `Vary` matching/normalization, safe static-asset cookie exceptions, freshness, `Cache-Status` and invalidation.
 - [Response delivery](RESPONSE_DELIVERY.md) — compression, transformations and response headers.
 
 ## Operations

@@ -119,6 +119,11 @@ let cache_rule_overrides = match (&cache_rule_context, cache_ticket.is_some()) {
 if cache_rule_overrides.strip_set_cookie {
     response.headers_mut().remove(::http::header::SET_COOKIE);
 }
+let origin_status = response.status();
+crate::cache::normalize_static_cookie_vary(
+    origin_status, response.headers_mut(), cache_settings,
+    upstream_started.elapsed(), ignore_static_cookie, &cache_rule_overrides,
+);
 let origin_plan = if cache_ticket.is_some()
     && !(ignore_static_cookie && crate::cache::varies_on(response.headers(), "cookie"))
 {
@@ -171,6 +176,10 @@ if let Some(pool) = &route.pool {
 if let Some(cookie) = active_affinity_cookie {
     parts.headers.append(::http::header::SET_COOKIE, cookie);
 }
+crate::cache::normalize_static_cookie_vary(
+    parts.status, &mut parts.headers, cache_settings,
+    upstream_started.elapsed(), ignore_static_cookie, &cache_rule_overrides,
+);
 let h3_tunnel = handshake.as_ref().is_some_and(|handshake| handshake.h3())
     && upgraded.is_some();
 let h2_bridge_tunnel = handshake.as_ref().is_some_and(|handshake| handshake.h2())
@@ -400,5 +409,10 @@ if !range_requested && handshake.is_none() {
     };
     }
 }
+    let transformed_status = response.status();
+    crate::cache::normalize_static_cookie_vary(
+        transformed_status, response.headers_mut(), cache_settings,
+        upstream_started.elapsed(), ignore_static_cookie, &cache_rule_overrides,
+    );
     (origin_validation_headers, origin_plan, origin_reason, response, cache_rule_overrides)
 }

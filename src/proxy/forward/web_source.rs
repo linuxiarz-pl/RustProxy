@@ -206,6 +206,11 @@
     response.extensions_mut().insert(ResponseRulesApplied);
     response.extensions_mut().insert(StaticSourceResponse);
 
+    let response_status = response.status();
+    crate::cache::normalize_static_cookie_vary(
+        response_status, response.headers_mut(), cache_settings,
+        started.elapsed(), ignore_cookie, &crate::cache::ResponseOverrides::NONE,
+    );
     let origin_eligible_plan = if origin_safe
         && !(ignore_cookie && crate::cache::varies_on(response.headers(), "cookie"))
     {

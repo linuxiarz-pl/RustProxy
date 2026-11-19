@@ -3,7 +3,12 @@ if response.status() == StatusCode::NOT_MODIFIED && revalidation_sent {
     if let (Some(ticket), Some(cached)) =
         (cache_ticket.as_ref(), cached_revalidation.as_ref())
     {
-        let merged = cached.merge_validation_headers(response.headers());
+        let mut merged = cached.merge_validation_headers(response.headers());
+        crate::cache::normalize_static_cookie_vary(
+            StatusCode::OK, &mut merged, cache_settings,
+            upstream_started.elapsed(), ignore_static_cookie,
+            &crate::cache::ResponseOverrides::NONE,
+        );
         let client_not_modified =
             crate::cache::conditional_not_modified(&client_conditionals, &merged);
         let mut revalidated = if let Some(mut hit) = state.cache.publish_revalidated(

@@ -483,6 +483,52 @@ mod authority_tests {
     }
 
     #[test]
+    fn docker_backend_diagnostic_header_is_short_but_retains_agent_and_service_identity() {
+        let mut response = Response::new(Body::empty());
+        let raw_id = "docker-edge-node-012345abcdef/docker";
+        response
+            .extensions_mut()
+            .insert(OriginBackend(raw_id.into()));
+        response
+            .extensions_mut()
+            .insert(OriginTiming(Duration::from_millis(7)));
+
+        // The header is opt-in, including for Docker-generated vhosts.
+        apply_backend_diagnostic_values(&mut response, false, false);
+        assert!(response.headers().get("x-rust-proxy-backend").is_none());
+
+        apply_backend_diagnostic_values(&mut response, true, true);
+        assert_eq!(response.headers()["x-rust-proxy-backend"], "edge-node/012345abcdef");
+        assert_eq!(response.headers()["x-rustproxy-backend-time"], "7.00ms");
+        assert_eq!(response.extensions().get::<OriginBackend>().unwrap().0, raw_id);
+
+        // For cached responses the same OriginBackend extension is used.
+        let mut cached = Response::new(Body::empty());
+        cached.extensions_mut().insert(OriginBackend(raw_id.into()));
+        apply_backend_diagnostic_values(&mut cached, true, false);
+        assert_eq!(cached.headers()["x-rust-proxy-backend"], "edge-node/012345abcdef");
+        assert!(cached.headers().get("x-rustproxy-backend-time").is_none());
+    }
+
+    #[test]
+    fn ordinary_and_unrecognized_backend_ids_are_not_rewritten() {
+        for id in [
+            "app-primary/backend-1",
+            "docker-edge-node-012345abcdef/backend-1",
+            "docker-edge-node-not-a-hash/docker",
+            "docker-edge-node-012345abcdeg/docker",
+            "docker--012345abcdef/docker",
+            "docker-edge-node-012345abcdef/docker#health",
+        ] {
+            assert_eq!(backend_diagnostic_label(id).as_ref(), id);
+        }
+        assert_eq!(
+            backend_diagnostic_label("docker-docker-agent-012345abcdef/docker").as_ref(),
+            "docker-agent/012345abcdef"
+        );
+    }
+
+    #[test]
     fn encoded_slash_routes_on_normalized_path_but_preserves_upstream_target() {
         let config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
         let snapshot = crate::config::compile(config, 1, &validation_policy()).unwrap();

@@ -457,6 +457,7 @@ pub struct Overrides {
     pub bypass_query: Option<bool>,
     pub bypass_prefixes: Option<Vec<String>>,
     pub static_ignore_cookies: Option<bool>,
+    pub static_ignore_vary_cookie: Option<bool>,
     pub static_extensions: Option<Vec<String>>,
     pub expose_status: Option<bool>,
     pub expose_hits: Option<bool>,
@@ -500,6 +501,9 @@ impl Overrides {
         }
         if let Some(value) = self.static_ignore_cookies {
             result.static_ignore_cookies = value;
+        }
+        if let Some(value) = self.static_ignore_vary_cookie {
+            result.static_ignore_vary_cookie = value;
         }
         if let Some(value) = &self.static_extensions {
             result.static_extensions = value.clone();

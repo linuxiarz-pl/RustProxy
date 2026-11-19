@@ -348,6 +348,24 @@ fn apply_timing_headers(
     }
 }
 
+// Docker publications use "docker-<agent>-<service hash>/docker" internally.
+// Keep those stable internal IDs for routing, logs, and metrics, but avoid
+// repeating the Docker marker in the opt-in response diagnostic header.
+fn backend_diagnostic_label(id: &str) -> std::borrow::Cow<'_, str> {
+    let Some(name) = id.strip_prefix("docker-").and_then(|id| id.strip_suffix("/docker")) else {
+        return std::borrow::Cow::Borrowed(id);
+    };
+    let Some((agent, hash)) = name.rsplit_once('-') else {
+        return std::borrow::Cow::Borrowed(id);
+    };
+    // The generated Docker vhost ID ends in a 12-character SHA-256 prefix.
+    // Do not rewrite ordinary or malformed backend identifiers.
+    if agent.is_empty() || hash.len() != 12 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return std::borrow::Cow::Borrowed(id);
+    }
+    std::borrow::Cow::Owned(format!("{agent}/{hash}"))
+}
+
 fn apply_backend_diagnostic_values(
     response: &mut Response,
     backend_header: bool,
@@ -366,7 +384,7 @@ fn apply_backend_diagnostic_values(
     }
     if backend_header {
         if let Some(origin) = response.extensions().get::<OriginBackend>() {
-            if let Ok(value) = HeaderValue::from_str(&origin.0) {
+            if let Ok(value) = HeaderValue::from_str(&backend_diagnostic_label(&origin.0)) {
                 response.headers_mut().insert(LEGACY_BACKEND, value);
             }
         }

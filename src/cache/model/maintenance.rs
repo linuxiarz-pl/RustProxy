@@ -332,21 +332,214 @@ fn vary_names(headers: &HeaderMap) -> Option<Vec<String>> {
     (names.len() <= 64).then_some(names)
 }
 
+// RFC 9111 section 4.1 permits only semantics-preserving Vary comparisons.
+// In particular, Cookie and arbitrary extension fields are NOT comma lists.
+fn trim_vary_ows(mut value: &[u8]) -> &[u8] {
+    while value.first().is_some_and(|byte| matches!(*byte, b' ' | b'\t')) {
+        value = &value[1..];
+    }
+    while value.last().is_some_and(|byte| matches!(*byte, b' ' | b'\t')) {
+        value = &value[..value.len() - 1];
+    }
+    value
+}
+
+fn split_vary_unquoted(value: &[u8], separator: u8) -> Option<Vec<&[u8]>> {
+    let mut parts = Vec::new();
+    let mut start = 0;
+    let mut quoted = false;
+    let mut escaped = false;
+    for (index, &byte) in value.iter().enumerate() {
+        if quoted {
+            if escaped {
+                escaped = false;
+            } else if byte == b'\\' {
+                escaped = true;
+            } else if byte == b'"' {
+                quoted = false;
+            }
+        } else if byte == b'"' {
+            quoted = true;
+        } else if byte == separator {
+            parts.push(trim_vary_ows(&value[start..index]));
+            start = index + 1;
+        }
+    }
+    if quoted || escaped {
+        return None;
+    }
+    parts.push(trim_vary_ows(&value[start..]));
+    Some(parts)
+}
+
+fn is_http_token(value: &[u8]) -> bool {
+    !value.is_empty()
+        && value.iter().all(|byte| {
+            byte.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(byte)
+        })
+}
+
+fn is_language_range(value: &[u8]) -> bool {
+    if value == b"*" {
+        return true;
+    }
+    let mut parts = value.split(|byte| *byte == b'-');
+    let Some(primary) = parts.next() else {
+        return false;
+    };
+    (1..=8).contains(&primary.len())
+        && primary.iter().all(u8::is_ascii_alphabetic)
+        && parts.all(|subtag| {
+            (1..=8).contains(&subtag.len()) && subtag.iter().all(u8::is_ascii_alphanumeric)
+        })
+}
+
+// qvalue is 0..1, expressed with at most three fractional digits (RFC 9110).
+fn parse_vary_quality(value: &[u8]) -> Option<u16> {
+    let (&whole, rest) = value.split_first()?;
+    if whole != b'0' && whole != b'1' {
+        return None;
+    }
+    let fraction = if rest.is_empty() {
+        rest
+    } else if rest[0] == b'.' {
+        &rest[1..]
+    } else {
+        return None;
+    };
+    if fraction.len() > 3
+        || !fraction.iter().all(u8::is_ascii_digit)
+        || (whole == b'1' && fraction.iter().any(|digit| *digit != b'0'))
+    {
+        return None;
+    }
+    if whole == b'1' {
+        return Some(1000);
+    }
+    let mut result = 0;
+    for (digit, factor) in fraction.iter().zip([100, 10, 1]) {
+        result += u16::from(*digit - b'0') * factor;
+    }
+    Some(result)
+}
+
+fn normalize_vary_weighted(name: &str, member: &[u8]) -> Option<Vec<u8>> {
+    let parts = split_vary_unquoted(member, b';')?;
+    if parts.is_empty() || parts.len() > 2 {
+        return None;
+    }
+    let token = parts[0];
+    if !(if name == "accept-language" {
+        is_language_range(token)
+    } else {
+        is_http_token(token)
+    }) {
+        return None;
+    }
+    let quality = if parts.len() == 2 {
+        let weight = parts[1];
+        if weight.len() < 2 || !weight[..2].eq_ignore_ascii_case(b"q=") {
+            return None;
+        }
+        parse_vary_quality(&weight[2..])?
+    } else {
+        1000
+    };
+    let mut canonical = token.to_ascii_lowercase();
+    canonical.extend_from_slice(b";q=");
+    canonical.extend_from_slice(quality.to_string().as_bytes());
+    Some(canonical)
+}
+
+fn normalize_vary_accept(member: &[u8]) -> Option<Vec<u8>> {
+    let parts = split_vary_unquoted(member, b';')?;
+    let media_range = *parts.first()?;
+    let slash = media_range.iter().position(|byte| *byte == b'/')?;
+    if !is_http_token(&media_range[..slash]) || !is_http_token(&media_range[slash + 1..]) {
+        return None;
+    }
+    // Media type/subtype is case-insensitive; parameter values need not be.
+    let mut canonical = media_range.to_ascii_lowercase();
+    for param in parts.iter().skip(1) {
+        if param.is_empty() {
+            return None;
+        }
+        canonical.push(b';');
+        canonical.extend_from_slice(param);
+    }
+    Some(canonical)
+}
+
+fn normalize_vary_list(name: &str, values: &[&[u8]]) -> Option<Vec<u8>> {
+    let known_list = matches!(
+        name,
+        "accept" | "accept-charset" | "accept-encoding" | "accept-language"
+            | "cache-control" | "if-match" | "if-none-match" | "pragma" | "te"
+    );
+    if !known_list || values.is_empty() {
+        return None;
+    }
+    let mut canonical = Vec::new();
+    let mut first = true;
+    for value in values {
+        // Commas inside a quoted-string are data, not list separators.
+        for member in split_vary_unquoted(value, b',')? {
+            let normalized = match name {
+                "accept-language" | "accept-encoding" | "accept-charset" => {
+                    // Empty list elements are kept distinct. Never confuse an
+                    // explicitly empty field with an absent header field.
+                    if member.is_empty() {
+                        Vec::new()
+                    } else {
+                        normalize_vary_weighted(name, member)?
+                    }
+                }
+                "accept" if !member.is_empty() => normalize_vary_accept(member)?,
+                _ => member.to_vec(),
+            };
+            if !first {
+                canonical.push(b',');
+            }
+            first = false;
+            canonical.extend_from_slice(&normalized);
+        }
+    }
+    Some(canonical)
+}
+
 fn variant_key(base_key: &Key, vary: &[String], headers: &HeaderMap) -> Key {
     if vary.is_empty() {
         return *base_key;
     }
     let mut digest = Sha256::new();
-    digest.update(b"RustProxy-Vary-v1");
+    // The v2 domain deliberately makes old COLD variant hashes miss instead
+    // of reusing entries that were indexed with the previous bytewise keys.
+    digest.update(b"RustProxy-Vary-v2");
     digest.update(base_key);
     for name in vary {
         digest.update((name.len() as u64).to_be_bytes());
         digest.update(name.as_bytes());
-        let values = headers.get_all(name.as_str());
-        digest.update((values.iter().count() as u64).to_be_bytes());
-        for value in values.iter() {
-            digest.update((value.as_bytes().len() as u64).to_be_bytes());
-            digest.update(value.as_bytes());
+        let header_values = headers.get_all(name.as_str());
+        let values: Vec<&[u8]> = header_values.iter().map(HeaderValue::as_bytes).collect();
+        if let Some(value) = normalize_vary_list(name, &values) {
+            // Separate normalized values from raw fallback values: a malformed
+            // literal such as "gzip;q=1000" must not match canonical gzip.
+            digest.update([1_u8]);
+            // RFC 9110 allows combining multiple lines for known list fields.
+            digest.update(1_u64.to_be_bytes());
+            digest.update((value.len() as u64).to_be_bytes());
+            digest.update(&value);
+        } else {
+            // Unknown fields are opaque: no comma splitting, token case-folding
+            // or quote rewriting. Leading/trailing HTTP OWS is insignificant.
+            // The count also distinguishes an absent field from an empty one.
+            digest.update([0_u8]);
+            digest.update((values.len() as u64).to_be_bytes());
+            for value in values {
+                let value = trim_vary_ows(value);
+                digest.update((value.len() as u64).to_be_bytes());
+                digest.update(value);
+            }
         }
     }
     digest.finalize().into()

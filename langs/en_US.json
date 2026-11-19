@@ -1015,11 +1015,11 @@
     "vhCacheStaticCookie": "Ignore request cookies for selected static file extensions",
     "vhCacheStaticCustom": "Use a custom static extension list",
     "vhCacheStaticExtensions": "Static extensions (one per line, without dot)",
-    "vhCacheStaticHelp": "Inherit the global policy or override it for this vhost. Ignore Cookie only for files whose bytes do not depend on the session; Set-Cookie, private/no-store and Vary: Cookie still block shared storage.",
+    "vhCacheStaticHelp": "Inherited by default. Use cookie-independent static assets only: the global or vhost Vary: Cookie option can remove that field from public cacheable responses. Set-Cookie, private and no-store still prevent storage.",
     "cacheStaticTitle": "Static asset cache boost",
     "cacheStaticCookie": "Ignore request cookies for static files",
     "cacheStaticExtensions": "Global static extensions (one per line, without dot)",
-    "cacheStaticHelp": "Enable this only for files whose bytes do not depend on the session. Request Cookie then does not affect the shared cache key for these extensions; responses with Set-Cookie, private/no-store or Vary: Cookie are still never stored.",
+    "cacheStaticHelp": "Only enable these options if static file bytes never depend on a session. With the Vary: Cookie option (on by default), an explicitly public, cacheable response may omit Cookie from Vary while retaining other Vary fields. Set-Cookie, private, no-store and missing freshness still prevent storage.",
     "vhHttp2Enabled": "Enable HTTP/2 for this vhost",
     "vhFrontendProtocolsHelp": "H2 and H3 are per-vhost opt-outs. A switch is available only when at least one selected listener has that protocol enabled in Settings > Listeners.",
     "administration": "Administration",
@@ -3699,6 +3699,8 @@
     "alertSettingsDockerLink": "Settings → Docker agents",
     "alertSettingsNumberInvalid": "Enter a whole number.",
     "alertSettingsCertificateOrder": "The error threshold must be fewer days than the warning threshold.",
-    "alertSettingsPercentOrder": "The error threshold must be higher than the warning threshold."
+    "alertSettingsPercentOrder": "The error threshold must be higher than the warning threshold.",
+    "vhCacheStaticVaryCookie": "Ignore Vary: Cookie for public static assets (inherit/on/off)",
+    "cacheStaticVaryCookie": "Ignore Vary: Cookie for public static assets"
   }
 }

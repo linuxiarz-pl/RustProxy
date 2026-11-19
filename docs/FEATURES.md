@@ -52,7 +52,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 ## Access and security
 
 - IP/CIDR and DNS/DDNS allow/deny rules, reusable ACL profiles (up to eight per Vhost).
-- Country allow/deny lists with automatic GeoIP database updates.
+- Country allow/deny lists with automatic GeoIP database updates and a searchable country picker in global and Vhost security settings.
 - Request rate limiting per Vhost and globally, with burst and `Retry-After`.
 - HTTP method policy, request Content-Type denylist and User-Agent blocking.
 - Security headers: HSTS, CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy, `nosniff`.
@@ -64,7 +64,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 ## Cache and delivery
 
 - Shared HTTP cache with a memory tier (HOT) and an optional disk tier (COLD).
-- RFC 9111 freshness, validators and `Vary`; stale-while-revalidate, stale-if-error and request coalescing.
+- RFC 9111 freshness, validators and `Vary` with conservative header-aware normalization (known comma-list fields, language/encoding/charset qualities and media types), while preserving opaque values and quoted strings; stale-while-revalidate, stale-if-error and request coalescing. Configurable static-extension exception for cookie-independent assets: omit `Vary: Cookie` only for explicitly public cacheable responses, preserving all other Vary dimensions.
 - Varnish-compatible policy option, forced caching rules and per-location cache switches.
 - Graphical [cache rules](CACHE.md#cache-rules-vcl-style) in the spirit of VCL (bypass, cookies, query parameters, cache-key variants, TTL/grace, headers) per vhost and globally, with a request tester and VCL import.
 - RFC 9211 `Cache-Status` and optional `X-Cache` diagnostics.

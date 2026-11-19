@@ -162,3 +162,7 @@ X-RustProxy-Certificate-Key: <key-id>
 ```
 
 The credential can be used only for allowed certificate reload/deploy operations, not configuration, users, metrics or secret management. Non-loopback use requires the appropriate administration HTTPS security boundary. Rotate broad or legacy credentials. See [Certificates](CERTIFICATES.md).
+
+## Static cache Vary controls
+
+The global `cache.static_ignore_vary_cookie` boolean defaults to `true` and can be overridden per Vhost by `cache.static_ignore_vary_cookie` (`null` inherits). This option works only with `static_ignore_cookies` and configured static extensions. For otherwise cacheable, explicitly `public` responses, RustProxy removes `Cookie` from `Vary`, preserving all other Vary dimensions; Set-Cookie, private and no-store responses are not eligible. Use only for responses independent of Cookie. Details are in [Cache](CACHE.md#cache-controls-in-settings).

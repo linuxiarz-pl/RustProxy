@@ -170,6 +170,7 @@ pub struct Settings {
     pub bypass_prefixes: Vec<String>,
     pub http_invalidation_allowed_cidrs: Vec<String>,
     pub static_ignore_cookies: bool,
+    pub static_ignore_vary_cookie: bool,
     pub static_extensions: Vec<String>,
     pub collapse_enabled: bool,
     pub collapse_wait_timeout_ms: u64,
@@ -230,6 +231,7 @@ impl Default for Settings {
             bypass_prefixes: Vec::new(),
             http_invalidation_allowed_cidrs: Vec::new(),
             static_ignore_cookies: true,
+            static_ignore_vary_cookie: true,
             static_extensions: vec![
                 "css", "js", "mjs", "cjs", "wasm", "png", "jpg", "jpeg", "jfif", "jxl", "gif",
                 "webp", "avif", "apng", "svg", "ico", "cur", "bmp", "tif", "tiff", "heic", "heif",

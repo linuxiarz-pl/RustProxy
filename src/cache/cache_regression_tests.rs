@@ -958,6 +958,144 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn vary_keys_normalize_only_known_equivalent_header_values() {
+        fn keyed(name: &str, fields: &[&str]) -> Key {
+            let mut request = HeaderMap::new();
+            let header_name = http::HeaderName::from_bytes(name.as_bytes()).unwrap();
+            for field in fields {
+                request.append(
+                    header_name.clone(),
+                    HeaderValue::from_str(field).unwrap(),
+                );
+            }
+            variant_key(&[0x52; 32], &[name.to_owned()], &request)
+        }
+
+        // RFC 9111 section 4.1: OWS, equivalent repeated list fields,
+        // case-insensitive language tags and equivalent qvalues.
+        assert_eq!(
+            keyed("accept-language", &["en,pl;q=0.5"]),
+            keyed("accept-language", &["EN ; q=1.0", " PL ; Q=0.500"])
+        );
+        assert_eq!(
+            keyed("accept-encoding", &["GZIP ; q=1, BR;q=0.800"]),
+            keyed("accept-encoding", &["gzip", "br;q=0.8"])
+        );
+        assert_eq!(
+            keyed("accept-charset", &["UTF-8, iso-8859-1;q=0.8"]),
+            keyed("accept-charset", &["utf-8;q=1.000", "ISO-8859-1 ;q=0.80"])
+        );
+        assert_eq!(
+            keyed("accept", &["TEXT/HTML ;level=One, application/json"]),
+            keyed("accept", &["text/html;level=One", "application/json"])
+        );
+        assert_eq!(
+            keyed("accept", &["text/plain;profile=\"a,b\", application/json"]),
+            keyed("accept", &["text/plain;profile=\"a,b\"", "application/json"])
+        );
+        assert_eq!(
+            keyed("if-none-match", &["\"tag,a\", W/\"tag-b\""]),
+            keyed("if-none-match", &["\"tag,a\"", "W/\"tag-b\""])
+        );
+
+        // Header order remains significant unless a field's specification
+        // guarantees otherwise; opaque and session-related values stay exact.
+        assert_ne!(
+            keyed("accept-language", &["en,pl"]),
+            keyed("accept-language", &["pl,en"])
+        );
+        assert_ne!(
+            keyed("accept-encoding", &["gzip;q=0.5"]),
+            keyed("accept-encoding", &["gzip;q=0.6"])
+        );
+        assert_ne!(
+            keyed("accept", &["text/plain;profile=Case"]),
+            keyed("accept", &["text/plain;profile=case"])
+        );
+        assert_ne!(
+            keyed("accept", &["text/plain;profile=\"a, b\""]),
+            keyed("accept", &["text/plain;profile=\"a,b\""])
+        );
+        assert_ne!(
+            keyed("x-custom", &["foo, bar"]),
+            keyed("x-custom", &["foo,bar"])
+        );
+        assert_eq!(keyed("x-custom", &["  token "]), keyed("x-custom", &["token"]));
+        assert_ne!(
+            keyed("x-custom", &["foo", "bar"]),
+            keyed("x-custom", &["foo,bar"])
+        );
+        assert_ne!(keyed("user-agent", &["Agent"]), keyed("user-agent", &["agent"]));
+        assert_ne!(
+            keyed("cookie", &["session=one; theme=dark"]),
+            keyed("cookie", &["session=two; theme=dark"])
+        );
+        assert_ne!(keyed("user-agent", &[]), keyed("user-agent", &[""]));
+        assert_ne!(
+            keyed("accept-encoding", &["gzip;q=invalid"]),
+            keyed("accept-encoding", &["gzip"])
+        );
+        // Invalid raw fields cannot collide with a valid canonical value.
+        assert_ne!(
+            keyed("accept-encoding", &["gzip;q=1000"]),
+            keyed("accept-encoding", &["gzip"])
+        );
+        assert_ne!(
+            keyed("accept-language", &["en;q=1000"]),
+            keyed("accept-language", &["en"])
+        );
+    }
+
+    #[tokio::test]
+    async fn hot_vary_hit_uses_semantic_header_normalization() {
+        let cache = Cache::new(1);
+        let settings = settings();
+        let mut original = HeaderMap::new();
+        original.insert("accept-language", "en,pl;q=0.5".parse().unwrap());
+        original.insert("user-agent", "AgentOne".parse().unwrap());
+        let original_ticket = ticket(&cache, &original);
+
+        let mut response = Response::new(Body::from("public-variant"));
+        *response.headers_mut() = headers("public, max-age=60");
+        response.headers_mut().insert(
+            "vary",
+            HeaderValue::from_static("Accept-Language, User-Agent"),
+        );
+        let policy = plan(
+            StatusCode::OK,
+            response.headers(),
+            &settings,
+            Duration::ZERO,
+        )
+        .unwrap();
+        cache
+            .wrap(response, original_ticket.clone(), policy, &settings)
+            .into_body()
+            .collect()
+            .await
+            .unwrap();
+
+        let mut equivalent = HeaderMap::new();
+        equivalent.append("accept-language", HeaderValue::from_static("EN"));
+        equivalent.append("accept-language", HeaderValue::from_static("PL;q=0.500"));
+        equivalent.insert("user-agent", HeaderValue::from_static("AgentOne"));
+        let equivalent_ticket = ticket(&cache, &equivalent);
+        assert_eq!(original_ticket.key, equivalent_ticket.key);
+        let hit = cache.get(&equivalent_ticket).expect("semantically equivalent Vary HIT");
+        assert_eq!(
+            hit.response.into_body().collect().await.unwrap().to_bytes(),
+            Bytes::from_static(b"public-variant")
+        );
+
+        let mut different = equivalent.clone();
+        different.insert("user-agent", HeaderValue::from_static("AgentTwo"));
+        assert!(cache.get(&ticket(&cache, &different)).is_none());
+        different.insert("user-agent", HeaderValue::from_static("AgentOne"));
+        different.insert("accept-language", HeaderValue::from_static("de"));
+        assert!(cache.get(&ticket(&cache, &different)).is_none());
+    }
+
     #[tokio::test]
     async fn canonical_identity_drops_accept_encoding_as_a_cache_variant() {
         let cache = Cache::new(1);
@@ -1272,6 +1410,7 @@ mod tests {
         let settings = Settings::default();
         assert!(settings.enabled);
         assert!(settings.static_ignore_cookies);
+        assert!(settings.static_ignore_vary_cookie);
         for path in [
             "/asset.jpg",
             "/asset.jpeg",
@@ -1302,6 +1441,115 @@ mod tests {
             Some("request_cookie")
         );
     }
+    #[test]
+    fn static_vary_cookie_is_stripped_only_for_explicitly_public_cacheable_assets() {
+        let settings = Settings::default();
+        let mut h = headers("public, max-age=120");
+        h.append("vary", HeaderValue::from_static("Cookie, Accept-Language"));
+        h.append("vary", HeaderValue::from_static("X-Theme, cookie"));
+        assert!(normalize_static_cookie_vary(
+            StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
+            &ResponseOverrides::NONE,
+        ));
+        assert_eq!(h["vary"], "Accept-Language, X-Theme");
+        assert_eq!(
+            plan(StatusCode::OK, &h, &settings, Duration::ZERO).unwrap().vary,
+            vec!["accept-language".to_owned(), "x-theme".to_owned()]
+        );
+        assert!(!normalize_static_cookie_vary(
+            StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
+            &ResponseOverrides::NONE,
+        ));
+    }
+
+    #[test]
+    fn static_vary_cookie_never_overrides_privacy_or_malformed_vary() {
+        for (policy, has_cookie, vary) in [
+            ("private, max-age=120", false, "Cookie"),
+            ("public, no-store, max-age=120", false, "Cookie"),
+            ("max-age=120", false, "Cookie"),
+            ("public, max-age=120", true, "Cookie"),
+            ("public, max-age=120", false, "Cookie, *"),
+            ("public, max-age=120", false, "Cookie, Broken Header"),
+            ("public", false, "Cookie"),
+            ("public, max-age=0", false, "Cookie"),
+        ] {
+            let settings = Settings::default();
+            let mut h = headers(policy);
+            h.insert("vary", vary.parse().unwrap());
+            if has_cookie { h.insert("set-cookie", HeaderValue::from_static("session=secret")); }
+            let original = h.clone();
+            assert!(!normalize_static_cookie_vary(
+                StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
+                &ResponseOverrides::NONE,
+            ), "{policy}, {vary}");
+            assert_eq!(h, original, "{policy}, {vary}");
+        }
+        let mut settings = Settings::default();
+        let mut h = headers("public, max-age=120");
+        h.insert("vary", HeaderValue::from_static("Cookie"));
+        settings.static_ignore_vary_cookie = false;
+        assert!(!normalize_static_cookie_vary(
+            StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
+            &ResponseOverrides::NONE,
+        ));
+        settings.static_ignore_vary_cookie = true;
+        assert!(!normalize_static_cookie_vary(
+            StatusCode::OK, &mut h, &settings, Duration::ZERO, false,
+            &ResponseOverrides::NONE,
+        ));
+        assert!(!normalize_static_cookie_vary(
+            StatusCode::NOT_MODIFIED, &mut h, &settings, Duration::ZERO, true,
+            &ResponseOverrides::NONE,
+        ));
+        assert_eq!(h["vary"], "Cookie");
+    }
+
+    #[test]
+    fn static_vary_cookie_requires_freshness_without_revalidation() {
+        let settings = Settings::default();
+        for (policy, age, needs_validator) in [
+            ("public, max-age=120", Some("120"), false),
+            ("public, no-cache, max-age=120", None, true),
+        ] {
+            let mut h = headers(policy);
+            h.insert("vary", HeaderValue::from_static("Cookie"));
+            if let Some(age) = age {
+                h.insert("age", age.parse().unwrap());
+            }
+            if needs_validator {
+                h.insert("etag", HeaderValue::from_static("\"asset\""));
+            }
+            let original = h.clone();
+            assert!(!normalize_static_cookie_vary(
+                StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
+                &ResponseOverrides::NONE,
+            ), "{policy}");
+            assert_eq!(h, original, "{policy}");
+        }
+
+        // A positive administrator-configured fallback does make `public`
+        // without an explicit max-age a reusable static response.
+        let mut settings = Settings::default();
+        settings.default_ttl_seconds = 60;
+        let mut h = headers("public");
+        h.insert("vary", HeaderValue::from_static("Cookie"));
+        assert!(normalize_static_cookie_vary(
+            StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
+            &ResponseOverrides::NONE,
+        ));
+        assert!(!h.contains_key("vary"));
+    }
+
+    #[test]
+    fn static_vary_cookie_vhost_override_inherits_and_can_disable() {
+        let global = Settings::default();
+        let mut overrides = Overrides::default();
+        assert!(overrides.resolve(&global).unwrap().static_ignore_vary_cookie);
+        overrides.static_ignore_vary_cookie = Some(false);
+        assert!(!overrides.resolve(&global).unwrap().static_ignore_vary_cookie);
+    }
+
     #[test]
     fn age_uses_corrected_received_age_plus_response_delay_without_rounding_up() {
         let settings = settings();

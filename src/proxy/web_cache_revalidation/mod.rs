@@ -56,11 +56,27 @@ pub(super) fn finish_web_revalidation(
     force_cache: bool,
     apply_rules: impl FnOnce(&mut HeaderMap),
 ) -> Option<WebRevalidated> {
-    let origin_merged = web_merged_validation_headers(cached, validation);
+    let mut origin_merged = web_merged_validation_headers(cached, validation);
+    crate::cache::normalize_static_cookie_vary(
+        StatusCode::OK,
+        &mut origin_merged,
+        settings,
+        elapsed,
+        ignore_cookie,
+        &crate::cache::ResponseOverrides::NONE,
+    );
     let origin_safe =
         crate::cache::plan(StatusCode::OK, &origin_merged, settings, elapsed).is_some();
     let mut merged = origin_merged;
     apply_rules(&mut merged);
+    crate::cache::normalize_static_cookie_vary(
+        StatusCode::OK,
+        &mut merged,
+        settings,
+        elapsed,
+        ignore_cookie,
+        &crate::cache::ResponseOverrides::NONE,
+    );
     if force_cache {
         if client.contains_key(::http::header::COOKIE) {
             merged.append(::http::header::VARY, HeaderValue::from_static("Cookie"));

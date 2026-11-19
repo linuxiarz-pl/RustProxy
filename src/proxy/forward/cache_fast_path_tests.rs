@@ -471,7 +471,7 @@ mod cache_fast_path_tests {
                 response.headers_mut().insert(
                     "cache-control",
                     HeaderValue::from_static(match parts.uri.path() {
-                        "/private" => "private, max-age=600",
+                        "/private" | "/vary-cookie-private.css" => "private, max-age=600",
                         "/backend-no-cache" | "/cache-headers-revalidate" => {
                             "public, no-cache, max-age=600"
                         }
@@ -484,7 +484,14 @@ mod cache_fast_path_tests {
                 );
                 response
                     .headers_mut()
-                    .insert("vary", HeaderValue::from_static("X-Variant"));
+                    .insert("vary", HeaderValue::from_static(if parts.uri.path().starts_with("/vary-cookie") {
+                        "Cookie, X-Variant"
+                    } else {
+                        "X-Variant"
+                    }));
+                if parts.uri.path() == "/vary-cookie-set.css" {
+                    response.headers_mut().insert("set-cookie", HeaderValue::from_static("session=private"));
+                }
                 response
                     .headers_mut()
                     .insert("content-type", HeaderValue::from_static("text/plain"));
@@ -518,6 +525,11 @@ mod cache_fast_path_tests {
                     "authorization",
                     "x-request-id",
                 ] {
+                    // Static asset responses in this fixture must not echo a
+                    // request cookie into a publicly shared response header.
+                    if name == "cookie" && parts.uri.path().starts_with("/vary-cookie") {
+                        continue;
+                    }
                     if let Some(value) = parts.headers.get(name) {
                         let echoed: http::HeaderName = format!("x-seen-{name}").parse().unwrap();
                         response.headers_mut().insert(echoed, value.clone());
@@ -917,6 +929,52 @@ mod cache_fast_path_tests {
             .unwrap()
             .starts_with("RustProxy; fwd=stale"),);
         assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
+    async fn public_static_vary_cookie_is_shared_but_other_vary_fields_remain() {
+        let origin = origin().await;
+        let mut config = config_for(origin.addr, true);
+        config.cache.static_ignore_cookies = true;
+        config.cache.static_ignore_vary_cookie = true;
+        let fixture = Fixture::new(config).await;
+        let first = fixture.get("/vary-cookie.css", &[("cookie", "session=alpha"), ("x-variant", "a")]).await;
+        assert_eq!(first.headers["x-cache"], "MISS");
+        assert_eq!(first.headers["vary"], "X-Variant");
+        assert_eq!(first.body, "origin-a");
+        let second = fixture.get("/vary-cookie.css", &[("cookie", "session=beta"), ("x-variant", "a")]).await;
+        assert_eq!(second.headers["x-cache"], "HIT");
+        assert_eq!(second.headers["vary"], "X-Variant");
+        assert_eq!(second.body, "origin-a");
+        let other = fixture.get("/vary-cookie.css", &[("cookie", "session=gamma"), ("x-variant", "b")]).await;
+        assert_eq!(other.headers["x-cache"], "MISS");
+        assert_eq!(other.body, "origin-b");
+        assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
+    async fn static_vary_cookie_can_be_disabled_per_vhost_and_private_stays_private() {
+        let origin = origin().await;
+        let mut config = config_for(origin.addr, true);
+        config.cache.static_ignore_cookies = true;
+        config.cache.static_ignore_vary_cookie = true;
+        config.vhosts[0].cache.static_ignore_vary_cookie = Some(false);
+        let fixture = Fixture::new(config).await;
+        let first = fixture.get("/vary-cookie.css", &[("cookie", "session=alpha")]).await;
+        assert_eq!(first.headers["x-cache-reason"], "response_vary_cookie");
+        assert_eq!(first.headers["vary"], "Cookie, X-Variant");
+        let second = fixture.get("/vary-cookie.css", &[("cookie", "session=beta")]).await;
+        assert_eq!(second.headers["x-cache"], "MISS");
+        assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
+        fixture.change(|config| { config.vhosts[0].cache.static_ignore_vary_cookie = None; }).await;
+        let private = fixture.get("/vary-cookie-private.css", &[]).await;
+        assert_eq!(private.headers["vary"], "Cookie, X-Variant");
+        assert_eq!(private.headers["x-cache"], "MISS");
+        let set_cookie = fixture.get("/vary-cookie-set.css", &[]).await;
+        assert_eq!(set_cookie.headers["vary"], "Cookie, X-Variant");
+        assert!(set_cookie.headers.contains_key("set-cookie"));
         fixture.stop().await;
     }
 
