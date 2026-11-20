@@ -24,3 +24,6 @@ include!("varnish_compatible_tests.rs");
 
 #[cfg(test)]
 include!("rules_tests.rs");
+
+#[cfg(test)]
+include!("policy/decision_tests.rs");

@@ -597,6 +597,8 @@ async fn forward_request(
         pending_revalidation,
         mut miss_recorded,
         cache_rule_context,
+        static_cookie_relaxed,
+        shared_static_cookie_fill,
     ) = include!("forward/route_cache.rs");
 
     let (serve_stale, mut fill_leader) = include!("forward/cache_lookup.rs");

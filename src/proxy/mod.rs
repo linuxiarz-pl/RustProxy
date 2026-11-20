@@ -18,3 +18,5 @@ include!("forward/h3_navigation_tests.rs");
 include!("cache_http_invalidation_tests.rs");
 #[cfg(test)]
 include!("forward/cache_fast_path_tests.rs");
+#[cfg(test)]
+include!("forward/static_cookie_policy_tests.rs");

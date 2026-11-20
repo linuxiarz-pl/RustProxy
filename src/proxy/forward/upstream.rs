@@ -126,7 +126,13 @@ if websocket_upstream_h2 {
 }
 let request_body_empty = request.body().size_hint().exact() == Some(0);
 let proactive_base_headers = if cache_ticket.is_some() && cache_settings.proactive_refresh_enabled {
-    request.headers().clone()
+    let mut headers = request.headers().clone();
+    // A cookie-independent static entry is refreshed as an anonymous
+    // request; never replay one client's session to fill a shared object.
+    if shared_static_cookie_fill {
+        headers.remove(::http::header::COOKIE);
+    }
+    headers
 } else { HeaderMap::new() };
 let response_header_timeout = frontend
     .and_then(|frontend| frontend.proxy_timeouts.response_header_timeout())

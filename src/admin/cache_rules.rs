@@ -144,7 +144,16 @@ async fn cache_rules_test(
         headers: headers.clone(),
         client_ip,
     };
-    let request_outcome = rules.evaluate_request(&request, false);
+    let mut request_outcome = rules.evaluate_request(&request, false);
+    let mut rule_gate = crate::cache::RuleGate::from_outcome(&request_outcome);
+    if rule_gate == crate::cache::RuleGate::CookieGuard && settings.enabled {
+        if let Some(relaxed) =
+            crate::cache::static_cookie_guard_relaxation(&rules, &request, &request_outcome, &settings)
+        {
+            request_outcome = relaxed.outcome;
+            rule_gate = crate::cache::RuleGate::CookieGuardRelaxed;
+        }
+    }
     request_outcome.apply_headers(&mut headers);
     request_outcome.rewrite_cookies(&mut headers);
     let query = match request_outcome.rewrite_query(uri.query()) {
@@ -157,17 +166,24 @@ async fn cache_rules_test(
         Some(query) => format!("{path}?{query}"),
         None => path.clone(),
     };
-    let request_policy = if request_outcome.pass.is_some() {
-        Some("cache_rule")
-    } else if !settings.enabled {
-        Some("cache_disabled")
-    } else {
+    // Same precedence as live traffic (cache::request_gate). Vhost security
+    // gates (Basic auth, providers, sticky pools) are not simulated here.
+    let request_policy = crate::cache::request_gate(
+        crate::cache::GateInput { cache_enabled: settings.enabled, ..Default::default() },
+        rule_gate,
+    )
+    .or_else(|| {
         crate::cache::request_policy_with_vcl_cookie(
             &method, &headers, true, &path, query.is_some(), &settings,
             request_outcome.lookup.is_some(),
         )
-            .bypass_reason()
-    };
+        .bypass_reason()
+    });
+    let vcl_cookie_lookup = request_outcome.lookup.is_some() && settings.varnish_compatible;
+    let shared_static_cookie_fill = request_policy.is_none()
+        && !vcl_cookie_lookup
+        && settings.ignore_cookie_for_path(&path)
+        && headers.contains_key(http::header::COOKIE);
     let mut response_value = Value::Null;
     let mut deliver_value = Value::Null;
     if let Some(response) = input.response {
@@ -178,9 +194,14 @@ async fn cache_rules_test(
             )
         })?;
         let mut response_headers = cache_rule_headers(&response.headers)?;
+        let shared_static_reason = if shared_static_cookie_fill {
+            crate::cache::shared_static_response_reason(status, &response_headers, &settings)
+        } else {
+            None
+        };
         let outcome = rules.evaluate_response(&request, status, &response_headers, false);
         outcome.overrides.apply_headers(&mut response_headers);
-        let plan = if request_policy.is_none() {
+        let plan = if request_policy.is_none() && shared_static_reason.is_none() {
             crate::cache::plan_with(
                 status,
                 &response_headers,
@@ -193,6 +214,8 @@ async fn cache_rules_test(
         };
         let store_reason = if request_policy.is_some() {
             None
+        } else if shared_static_reason.is_some() {
+            shared_static_reason
         } else if outcome.overrides.no_store {
             Some("cache_rule_no_store")
         } else if plan.is_none() {
@@ -212,6 +235,7 @@ async fn cache_rules_test(
             "ttl": plan.as_ref().map(|plan| plan.ttl()),
             "grace": plan.as_ref().map(|plan| plan.grace()),
             "reason": store_reason,
+            "reason_class": store_reason.map(|reason| crate::cache::reason_class(reason).as_str()),
         });
         let deliver = rules.evaluate_deliver(&request, status, &response_headers, false);
         deliver_value = json!({"matched": deliver.matched, "set": deliver.set, "remove": deliver.remove, "defaults": deliver.defaults});
@@ -229,6 +253,11 @@ async fn cache_rules_test(
             "variant": request_outcome.hash,
             "cacheable": request_policy.is_none(),
             "reason": request_policy,
+            "reason_class": request_policy.map(|reason| crate::cache::reason_class(reason).as_str()),
+            "cookie_guard": request_outcome.pass_cookie_guard
+                || rule_gate == crate::cache::RuleGate::CookieGuardRelaxed,
+            "static_cookie_relaxed": rule_gate == crate::cache::RuleGate::CookieGuardRelaxed,
+            "shared_static_check": shared_static_cookie_fill,
         },
         "response": response_value,
         "deliver": deliver_value,

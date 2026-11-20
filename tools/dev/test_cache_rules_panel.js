@@ -37,4 +37,24 @@ for (const statement of [
 ]) assert.ok(vcl.includes(statement), `missing in VCL export: ${statement}`);
 assert.ok(!vcl.includes("return (lookup);"), "should not generate lookup in recv");
 assert.equal((vcl.match(/return \(deliver\);/g) || []).length, 1, "single terminal deliver");
+// Cookie/session guards: templates emit cookie_pass, explicit guards keep pass.
+sandbox.t = key => key;
+const actionsOf = key => JSON.parse(JSON.stringify(editor.TEMPLATES[key]().map(rule => rule.actions.map(a => a.type).join(","))));
+for (const key of ["cookiepass", "sessioncookies", "django", "laravel", "authjs", "aspnet", "drupal"])
+  assert.deepEqual(actionsOf(key), ["cookie_pass"], key);
+assert.deepEqual(actionsOf("wordpress"), ["pass", "cookie_pass"]);
+assert.deepEqual(actionsOf("woocommerce"), ["pass", "cookie_pass"]);
+assert.deepEqual(actionsOf("cdn"), ["pass", "pass", "pass", "strip_cookies", "cookie_pass"]);
+for (const key of ["safemethods", "authbypass", "checkout", "preview", "webhooks", "graphql", "signedurls"])
+  assert.deepEqual(actionsOf(key), ["pass"], key);
+for (const key of ["privateroutes", "privateapi"])
+  assert.equal(actionsOf(key)[0], "pass", key);
+// Every cookie_pass template rule has a non-negated Cookie condition (server validation).
+for (const key of Object.keys(editor.TEMPLATES)) for (const rule of editor.TEMPLATES[key]())
+  if (rule.actions.some(a => a.type === "cookie_pass"))
+    assert.ok(rule.conditions.some(c => !c.negate && (c.field === "cookie" || (c.field === "header" && String(c.name).toLowerCase() === "cookie"))), key);
+const guardVcl = editor.exportVcl([{ id: "g", stage: "request", match: "all", conditions: [{ field: "header", name: "Cookie", operator: "exists", values: [] }], actions: [{ type: "cookie_pass" }], stop: true }]);
+assert.ok(guardVcl.includes("return (cookie_pass);"), guardVcl);
+assert.ok(guardVcl.includes("RustProxy extension (Cookie guard)"), guardVcl);
 console.log("PASS: cache rules JS export, request headers, store override, vcl_hash and terminal deliver");
+console.log("PASS: cookie_pass templates and VCL export");

@@ -6,7 +6,7 @@ The built-in Web Server serves local files and, optionally, passes PHP scripts t
 
 1. Open **Web Server → New Web Service**. Choose an ID/name and an absolute document root readable by the RustProxy service account.
 2. Set index files (default `index.html`, `index.htm`), whether directory listing is allowed (off by default), MIME handling and download extensions.
-3. Add `try_files`, rewrites, response headers and cache rules only if your application requires them.
+3. Add `try_files`, rewrites and response headers only if your application requires them. VCL-style cache rules (including `pass` / `cookie_pass`) are **not** evaluated for Web Server sources; the static-extension Cookie option and the regular cache policy still apply to local files.
 4. Enable PHP only if you have a reachable, protected PHP-FPM endpoint; otherwise static files do not need any PHP runtime.
 5. Save, create or edit a **Vhost**, select **Web Server** as source and choose the service ID.
 6. Test index files, static assets, missing files, direct directory access, downloads and headers.

@@ -558,6 +558,9 @@ fn vcl_actions(
             };
             match (stage, target.as_str()) {
                 (RuleStage::Request, "pass") => Ok(vec![RuleAction::Pass]),
+                // RustProxy extension: Cookie/session guard that the static
+                // cookie policy may relax for public static assets.
+                (RuleStage::Request, "cookie_pass") => Ok(vec![RuleAction::CookiePass]),
                 (RuleStage::Request, "hash") => Ok(vec![RuleAction::Lookup]),
                 (RuleStage::Request, "lookup") => Ok(vec![RuleAction::Lookup]),
                 (RuleStage::Response, "pass" | "hit_for_pass" | "uncacheable") => {
@@ -615,7 +618,7 @@ fn vcl_actions(
                 return Err("remove_req_cookies requires quoted cookie names or prefix* selectors".into());
             }
             let args = &tokens[2..tokens.len() - 1];
-            if args.len() % 2 == 0 {
+            if args.len().is_multiple_of(2) {
                 return Err("remove_req_cookies expects comma-separated quoted names".into());
             }
             let mut names = Vec::new();

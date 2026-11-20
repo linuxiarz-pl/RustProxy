@@ -145,7 +145,15 @@ pub struct RuleCondition {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RuleAction {
+    /// Explicit VCL `return(pass)`. Never relaxed by any global cache option.
     Pass,
+    /// Cookie/session guard: BYPASS a request because it carries cookies.
+    /// Unlike `pass`, the central cache decision may let a *public static
+    /// asset* reach the cache when the global "Ignore request cookies for
+    /// static files" option is on and no other rule would bypass the same
+    /// request (see `cache::static_cookie_guard_relaxation`).
+    /// VCL: `return(cookie_pass)` (RustProxy extension).
+    CookiePass,
     /// Explicit VCL return(hash): allow a Cookie-bearing request to reach lookup.
     Lookup,
     SetRequestHeader { name: String, value: String },
@@ -200,6 +208,7 @@ impl RuleAction {
     fn stage(&self) -> RuleStage {
         match self {
             Self::Pass
+            | Self::CookiePass
             | Self::Lookup
             | Self::SetRequestHeader { .. }
             | Self::RemoveRequestHeader { .. }
@@ -223,7 +232,7 @@ impl RuleAction {
     }
     fn aspect(&self) -> Option<&'static str> {
         match self {
-            Self::Pass | Self::Lookup => Some("request_routing"),
+            Self::Pass | Self::CookiePass | Self::Lookup => Some("request_routing"),
             Self::StripCookies { .. } | Self::RemoveNamedCookies { .. } => Some("request_cookies"),
             Self::StripQuery { .. } => Some("request_query"),
             Self::Ttl { .. } => Some("ttl"),
@@ -655,6 +664,7 @@ fn validate_action(action: &RuleAction) -> Result<()> {
             );
         }
         RuleAction::Pass
+        | RuleAction::CookiePass
         | RuleAction::Lookup
         | RuleAction::NoStore
         | RuleAction::AllowStore
@@ -691,6 +701,19 @@ pub fn rule_hit_counts() -> BTreeMap<String, u64> {
         .collect()
 }
 
+/// A positive condition on the request Cookie header or on one cookie name.
+fn condition_tests_cookie(condition: &RuleCondition) -> bool {
+    !condition.negate
+        && match condition.field {
+            ConditionField::Cookie => true,
+            ConditionField::Header => condition
+                .name
+                .as_deref()
+                .is_some_and(|name| name.trim().eq_ignore_ascii_case("cookie")),
+            _ => false,
+        }
+}
+
 fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<CompiledRule> {
     ensure!(
         crate::config::valid_id(&rule.id),
@@ -725,6 +748,13 @@ fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<Compiled
         );
         validate_action(action)
             .map_err(|error| anyhow::anyhow!("cache rule {}: {error}", rule.id))?;
+    }
+    if rule.actions.iter().any(|action| matches!(action, RuleAction::CookiePass)) {
+        ensure!(
+            rule.conditions.iter().any(condition_tests_cookie),
+            "cache rule {}: cookie_pass needs at least one non-negated Cookie condition; use pass for other bypass rules",
+            rule.id
+        );
     }
     let conditions = rule
         .conditions
@@ -986,6 +1016,10 @@ pub struct RuleOverride {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct RequestRuleOutcome {
     pub pass: Option<String>,
+    /// True when the winning `pass` came from a `cookie_pass` guard rather
+    /// than from an explicit `pass`. Only such a bypass can be relaxed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pass_cookie_guard: bool,
     pub lookup: Option<String>,
     /// Ordered, validated edits applied to the forwarded request as well as
     /// to the rule evaluation copy.
@@ -1111,6 +1145,29 @@ fn claim(
 
 impl CompiledRules {
     pub fn evaluate_request(&self, request: &RuleRequest, count: bool) -> RequestRuleOutcome {
+        self.evaluate_request_mode(request, count, false)
+    }
+
+    /// Evaluate request rules as if every `cookie_pass` guard were absent:
+    /// the guard action is skipped and its rule does not stop evaluation, so
+    /// any later explicit `pass` (or request edit) is still observed. Used by
+    /// the central static-cookie decision; never counts rule hits.
+    pub fn evaluate_request_without_cookie_guards(&self, request: &RuleRequest) -> RequestRuleOutcome {
+        self.evaluate_request_mode(request, false, true)
+    }
+
+    pub fn has_cookie_guards(&self) -> bool {
+        self.request.iter().chain(self.hash.iter()).any(|rule| {
+            rule.actions.iter().any(|action| matches!(action, RuleAction::CookiePass))
+        })
+    }
+
+    fn evaluate_request_mode(
+        &self,
+        request: &RuleRequest,
+        count: bool,
+        skip_cookie_guards: bool,
+    ) -> RequestRuleOutcome {
         let mut outcome = RequestRuleOutcome::default();
         let mut owners = HashMap::new();
         let mut header_owners: HashMap<String, RuleOrigin> = HashMap::new();
@@ -1129,7 +1186,12 @@ impl CompiledRules {
                     rule.counter.fetch_add(1, Ordering::Relaxed);
                 }
                 outcome.matched.push(info(rule));
+                let mut guard_skipped = false;
                 for action in &rule.actions {
+                    if skip_cookie_guards && matches!(action, RuleAction::CookiePass) {
+                        guard_skipped = true;
+                        continue;
+                    }
                     if let Some(aspect) = action.aspect() {
                         if !claim(&mut owners, &mut outcome.overridden, aspect, rule) {
                             continue;
@@ -1138,11 +1200,18 @@ impl CompiledRules {
                     match action {
                         RuleAction::Pass => {
                             outcome.pass = Some(rule.id.clone());
+                            outcome.pass_cookie_guard = false;
+                            outcome.lookup = None;
+                        }
+                        RuleAction::CookiePass => {
+                            outcome.pass = Some(rule.id.clone());
+                            outcome.pass_cookie_guard = true;
                             outcome.lookup = None;
                         }
                         RuleAction::Lookup => {
                             outcome.lookup = Some(rule.id.clone());
                             outcome.pass = None;
+                            outcome.pass_cookie_guard = false;
                         },
                         RuleAction::SetRequestHeader { name, value } => {
                             let key = name.to_ascii_lowercase();
@@ -1209,7 +1278,7 @@ impl CompiledRules {
                         _ => {}
                     }
                 }
-                if rule.stop {
+                if rule.stop && !guard_skipped {
                     break;
                 }
             }

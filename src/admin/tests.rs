@@ -4366,6 +4366,59 @@ mod tests {
         ));
     }
 
+    #[tokio::test]
+    async fn cache_rule_tester_reports_cookie_guard_relaxation_and_shared_static_guard() {
+        let (router, store, _dir, secret, csrf) = fixture().await;
+        let cookie = format!("{}={secret}", auth::COOKIE_NAME);
+        let rules = serde_json::json!([
+            {"id": "private", "conditions": [{"field": "path", "operator": "prefix", "values": ["/user/"]}], "actions": [{"type": "pass"}], "stop": true},
+            {"id": "sessions", "conditions": [{"field": "header", "name": "Cookie", "operator": "exists"}], "actions": [{"type": "cookie_pass"}], "stop": true}
+        ]);
+        let run = |url: &str, response_headers: serde_json::Value| {
+            let body = serde_json::json!({
+                "global_rules": rules,
+                "request": {"method": "GET", "url": url, "headers": [["Cookie", "session=1"]]},
+                "response": {"status": 200, "headers": response_headers}
+            });
+            request("/api/cache/rules/test")
+                .method("POST")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("x-csrf-token", csrf.as_str())
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap()
+        };
+        let read = |response: axum::response::Response| async move {
+            assert_eq!(response.status(), StatusCode::OK);
+            let body = axum::body::to_bytes(response.into_body(), 1 << 20).await.unwrap();
+            serde_json::from_slice::<serde_json::Value>(&body).unwrap()
+        };
+        let public = serde_json::json!([["Cache-Control", "public, max-age=600"], ["Content-Type", "text/css"]]);
+        let data = read(router.clone().oneshot(run("https://localhost/assets/app.css?v=2", public.clone())).await.unwrap()).await;
+        assert_eq!(data["request"]["cacheable"], true, "{data}");
+        assert_eq!(data["request"]["static_cookie_relaxed"], true);
+        assert_eq!(data["request"]["shared_static_check"], true);
+        assert_eq!(data["response"]["stored"], true);
+
+        let html = serde_json::json!([["Cache-Control", "public, max-age=600"], ["Content-Type", "text/html"]]);
+        let data = read(router.clone().oneshot(run("https://localhost/", html)).await.unwrap()).await;
+        assert_eq!(data["request"]["reason"], "cache_rule_cookie");
+        assert_eq!(data["request"]["reason_class"], "vcl_cookie_guard");
+
+        let data = read(router.clone().oneshot(run("https://localhost/user/a.png", public)).await.unwrap()).await;
+        assert_eq!(data["request"]["reason"], "cache_rule");
+        assert_eq!(data["request"]["reason_class"], "vcl_rule");
+
+        let private = serde_json::json!([["Cache-Control", "private, max-age=600"]]);
+        let data = read(router.clone().oneshot(run("https://localhost/assets/app.css", private)).await.unwrap()).await;
+        assert_eq!(data["response"]["stored"], false);
+        assert_eq!(data["response"]["reason"], "response_cache_control");
+        assert_eq!(data["response"]["reason_class"], "response");
+        store.close().await;
+    }
+
     include!("certificate_inspection_tests.rs");
     include!("preferences_tests.rs");
 }
