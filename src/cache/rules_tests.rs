@@ -1063,68 +1063,120 @@ sub vcl_deliver {
     }
 
     #[test]
-    fn vcl_public_vhost_template_strips_inherited_cookies_only_on_public_get_head() {
-        let vcl = include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/examples/vcl/public-vhost-ignore-cookies.vcl"
-        ));
-        let imported = import_vcl(vcl).unwrap();
-        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
-        assert!(!imported.rules.is_empty());
-        validate_rules(&imported.rules, false).unwrap();
-        let compiled = CompiledRules::compile("public", &imported.rules, &[], false).unwrap();
+    fn vcl_parent_cookie_names_run_before_separate_cdn_template_without_losing_sessions() {
+        let parent = include_str!(concat!(env!("CARGO_MANIFEST_DIR"),
+            "/examples/vcl/public-vhost-remove-parent-cookies.vcl"))
+            .replace("REPLACE_WITH_VERIFIED_PARENT_COOKIE_NAME", "parent_marketing");
+        let cdn = include_str!(concat!(env!("CARGO_MANIFEST_DIR"),
+            "/examples/vcl/cdn-technical-cookies.vcl"));
+        let imported_parent = import_vcl(&parent).unwrap();
+        assert!(imported_parent.warnings.is_empty(), "{:?}", imported_parent.warnings);
+        validate_rules(&imported_parent.rules, false).unwrap();
+        assert!(imported_parent.rules.iter().any(|rule| rule.actions.iter().any(|action|
+            matches!(action, RuleAction::RemoveNamedCookies { names }
+                if names.len() == 1 && names[0] == "parent_marketing"))));
+        assert!(!imported_parent.rules.iter().any(|rule|
+            rule.actions.iter().any(|action| matches!(action, RuleAction::Lookup | RuleAction::StripCookies { .. }))));
 
-        for cookie in [
-            "sso_session=secret",
-            "sso_session=secret; marketing_id=xyz",
-            "tracking=one; unknown=two",
+        // Combine the *separate* examples in the same Vhost rule order. A
+        // parent+CDN mix must cache, while a parent+session mix must pass.
+        let combined = import_vcl(&format!("{parent}\n{cdn}")).unwrap();
+        assert!(combined.warnings.is_empty(), "{:?}", combined.warnings);
+        validate_rules(&combined.rules, false).unwrap();
+        let compiled = CompiledRules::compile("public", &combined.rules, &[], false).unwrap();
+
+        for (cookie, forwarded_cookie, bypass) in [
+            ("parent_marketing=1", None, false),
+            ("parent_marketing=1; __cf_bm=2", None, false),
+            ("__cf_bm=2; parent_marketing=1", None, false),
+            ("parent_marketing=1; app_session=abc", Some("app_session=abc"), true),
+            ("__cf_bm=2; parent_marketing=1; app_session=abc", Some("__cf_bm=2; app_session=abc"), true),
+            ("app_session=abc", Some("app_session=abc"), true),
+            ("unknown=1", Some("unknown=1"), true),
+            ("__cf_bm=2", None, false),
         ] {
             let input = request("/rezerwa/15", None, &[("cookie", cookie)]);
             let outcome = compiled.evaluate_request(&input, false);
-            assert!(outcome.pass.is_none(), "unexpected pass on {cookie}");
-            assert!(outcome.lookup.is_some(), "missing hash on {cookie}");
+            assert_eq!(outcome.pass.is_some(), bypass, "Cookie: {cookie}");
+            assert_eq!(outcome.lookup.is_some(), !bypass, "Cookie: {cookie}");
             let mut forwarded = input.headers.clone();
             outcome.rewrite_cookies(&mut forwarded);
-            assert!(!forwarded.contains_key(http::header::COOKIE), "{cookie}");
+            assert_eq!(forwarded.get("cookie").and_then(|value| value.to_str().ok()),
+                forwarded_cookie, "Cookie: {cookie}");
         }
-        // Cookie can be split across fields; both must be dropped only here.
-        let split = request("/", None, &[
-            ("cookie", "parent_session=one"),
-            ("cookie", "preference=two"),
+
+        // Multiple physical Cookie fields are handled without deleting sessions.
+        let split = request("/rezerwa/15", None, &[
+            ("cookie", "parent_marketing=1"),
+            ("cookie", "app_session=abc"),
         ]);
         let outcome = compiled.evaluate_request(&split, false);
+        assert!(outcome.pass.is_some());
         let mut forwarded = split.headers.clone();
         outcome.rewrite_cookies(&mut forwarded);
-        assert!(!forwarded.contains_key(http::header::COOKIE));
+        assert_eq!(forwarded.get("cookie").unwrap(), "app_session=abc");
 
-        let anonymous = request("/rezerwa/15", None, &[]);
-        assert!(compiled.evaluate_request(&anonymous, false).lookup.is_none());
-        for path in [
-            "/admin", "/admin/users", "/api/orders", "/auth/callback",
-            "/login", "/login/callback", "/account", "/profile",
-            "/checkout", "/cart", "/konto", "/wp-admin",
-        ] {
-            let input = request(path, None, &[("cookie", "session=secret")]);
+        // Malformed or non-UTF8 Cookie fields must be preserved and bypassed.
+        for malformed in [&b"parent_marketing=1; BROKEN"[..],
+                          &b"parent_marketing=1;"[..],
+                          &b"parent_marketing =1"[..],
+                          &b"parent_marketing=1; app_session=\xff"[..]] {
+            let mut input = request("/rezerwa/15", None, &[]);
+            input.headers.insert(http::header::COOKIE, HeaderValue::from_bytes(malformed).unwrap());
             let outcome = compiled.evaluate_request(&input, false);
-            assert!(outcome.lookup.is_none(), "private path must not hash: {path}");
-            assert!(outcome.strip_cookies.is_none(), "private cookie stripped: {path}");
+            assert!(outcome.pass.is_some());
+            let mut forwarded = input.headers.clone();
+            outcome.rewrite_cookies(&mut forwarded);
+            assert_eq!(forwarded.get("cookie"), input.headers.get("cookie"));
+        }
+        for path in ["/admin", "/admin/users", "/api/orders", "/auth/callback",
+                     "/login", "/account", "/profile", "/checkout", "/cart", "/konto"] {
+            let input = request(path, None, &[("cookie", "parent_marketing=1")]);
+            let outcome = compiled.evaluate_request(&input, false);
+            assert!(outcome.pass.is_some(), "{path}");
+            assert!(outcome.remove_named_cookies.is_empty(), "{path}");
         }
         let with_auth = request("/rezerwa/15", None, &[
-            ("cookie", "session=secret"), ("authorization", "Bearer access"),
+            ("cookie", "parent_marketing=1"), ("authorization", "Bearer access"),
         ]);
         let outcome = compiled.evaluate_request(&with_auth, false);
-        assert!(outcome.lookup.is_none());
-        assert!(outcome.strip_cookies.is_none());
+        assert!(outcome.pass.is_some());
+        assert!(outcome.remove_named_cookies.is_empty());
         for method in [Method::POST, Method::PUT, Method::DELETE] {
-            let mut input = request("/rezerwa/15", None, &[("cookie", "session=secret")]);
+            let mut input = request("/rezerwa/15", None, &[("cookie", "parent_marketing=1")]);
             input.method = method;
             let outcome = compiled.evaluate_request(&input, false);
-            assert!(outcome.lookup.is_none());
-            assert!(outcome.strip_cookies.is_none());
+            assert!(outcome.pass.is_some());
+            assert!(outcome.remove_named_cookies.is_empty());
         }
-        let mut head = request("/rezerwa/15", None, &[("cookie", "parent=secret")]);
+        let mut head = request("/rezerwa/15", None, &[("cookie", "parent_marketing=1")]);
         head.method = Method::HEAD;
-        assert!(compiled.evaluate_request(&head, false).lookup.is_some());
+        let outcome = compiled.evaluate_request(&head, false);
+        assert!(outcome.lookup.is_some());
+        let mut forwarded = head.headers.clone();
+        outcome.rewrite_cookies(&mut forwarded);
+        assert!(!forwarded.contains_key(http::header::COOKIE));
+    }
+
+    #[test]
+    fn selective_cookie_remove_vcl_import_rejects_bad_grammar_and_names() {
+        for vcl in [
+            "sub vcl_recv { remove_req_cookies(); }",
+            "sub vcl_recv { remove_req_cookies(parent); }",
+            r#"sub vcl_recv { remove_req_cookies("parent",); }"#,
+            r#"sub vcl_recv { remove_req_cookies("parent" "other"); }"#,
+        ] {
+            let result = import_vcl(vcl).unwrap();
+            assert!(!result.warnings.is_empty(), "{vcl}");
+            assert!(result.rules.is_empty(), "{vcl}");
+        }
+        for bad in [serde_json::json!({"id": "bad", "actions": [{"type": "remove_named_cookies", "names": []}]}),
+                    serde_json::json!({"id": "bad", "actions": [{"type": "remove_named_cookies", "names": ["bad;name"]}]})] {
+            assert!(validate_rules(&[rule(bad)], false).is_err());
+        }
+        let good = import_vcl(r#"sub vcl_recv { remove_req_cookies("parent_a", "parent_b"); }"#).unwrap();
+        assert!(good.warnings.is_empty());
+        validate_rules(&good.rules, false).unwrap();
     }
 
 }

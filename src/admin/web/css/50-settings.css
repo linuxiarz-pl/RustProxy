@@ -2470,6 +2470,65 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   margin-left: auto;
 }
 
+
+/* Searchable, grouped one-click cache/VCL rule library. The native select
+   above remains for quick keyboard access and existing editor workflows. */
+.cache-rule-catalog {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel2);
+  min-width: 0;
+}
+
+.cache-rule-catalog>h4,
+.cache-rule-catalog>p,
+.cache-rule-catalog-card p { margin: 0; }
+
+.cache-rule-catalog-search { width: min(100%, 480px); }
+
+.cache-rule-catalog-groups {
+  max-height: 540px;
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+  padding-right: 4px;
+}
+
+.cache-rule-catalog-group { display: grid; gap: 7px; min-width: 0; }
+.cache-rule-catalog-group>h5 { margin: 0; font-size: 13px; }
+
+.cache-rule-catalog-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel);
+  min-width: 0;
+}
+
+.cache-rule-catalog-card-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cache-rule-catalog-card-copy strong { font-size: 13px; line-height: 1.4; }
+.cache-rule-catalog-card-copy p { font-size: 12px; }
+.cache-rule-catalog-review { color: var(--accent); font-size: 11px; }
+.cache-rule-catalog-card>button { flex: 0 0 auto; }
+
+@media (max-width: 540px) {
+  .cache-rule-catalog { padding: 9px; }
+  .cache-rule-catalog-card { align-items: flex-start; }
+}
+
 .cache-rules-notices {
   display: grid;
   gap: 4px;

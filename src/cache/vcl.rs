@@ -606,6 +606,31 @@ fn vcl_actions(
                 Err(format!("set {target} is not supported"))
             }
         }
+        // RustProxy-specific, safe exact-name Cookie removal (not stock Varnish VCL).
+        (RuleStage::Request, "remove_req_cookies") => {
+            if tokens.len() < 4
+                || !matches!(tokens.get(1), Some(VclToken::Sym("(")))
+                || !matches!(tokens.last(), Some(VclToken::Sym(")")))
+            {
+                return Err("remove_req_cookies requires quoted cookie names".into());
+            }
+            let args = &tokens[2..tokens.len() - 1];
+            if args.len() % 2 == 0 {
+                return Err("remove_req_cookies expects comma-separated quoted names".into());
+            }
+            let mut names = Vec::new();
+            for (index, arg) in args.iter().enumerate() {
+                if index % 2 == 0 {
+                    match arg {
+                        VclToken::Str(name) => names.push(name.clone()),
+                        _ => return Err("remove_req_cookies names must be quoted".into()),
+                    }
+                } else if !matches!(arg, VclToken::Sym(",")) {
+                    return Err("remove_req_cookies expects commas".into());
+                }
+            }
+            Ok(vec![RuleAction::RemoveNamedCookies { names }])
+        }
         (RuleStage::Request, "hash_data") => match tokens {
             [VclToken::Ident(_), VclToken::Sym("("), VclToken::Ident(value), VclToken::Sym(")")]
                 if value.eq_ignore_ascii_case("req.url") =>

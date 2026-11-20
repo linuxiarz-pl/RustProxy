@@ -154,6 +154,8 @@ pub enum RuleAction {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         keep: Vec<String>,
     },
+    /// Remove only explicitly named cookies; retain unknown/session cookies.
+    RemoveNamedCookies { names: Vec<String> },
     StripQuery {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         params: Vec<String>,
@@ -201,6 +203,7 @@ impl RuleAction {
             | Self::SetRequestHeader { .. }
             | Self::RemoveRequestHeader { .. }
             | Self::StripCookies { .. }
+            | Self::RemoveNamedCookies { .. }
             | Self::StripQuery { .. }
             | Self::HashHeader { .. }
             | Self::HashCookie { .. } => RuleStage::Request,
@@ -220,7 +223,7 @@ impl RuleAction {
     fn aspect(&self) -> Option<&'static str> {
         match self {
             Self::Pass | Self::Lookup => Some("request_routing"),
-            Self::StripCookies { .. } => Some("request_cookies"),
+            Self::StripCookies { .. } | Self::RemoveNamedCookies { .. } => Some("request_cookies"),
             Self::StripQuery { .. } => Some("request_query"),
             Self::Ttl { .. } => Some("ttl"),
             Self::Grace { .. } => Some("grace"),
@@ -577,6 +580,12 @@ fn validate_action(action: &RuleAction) -> Result<()> {
                 keep.iter().all(|name| valid_cookie_name(name)),
                 "invalid cookie name"
             );
+        }
+        RuleAction::RemoveNamedCookies { names } => {
+            ensure!(!names.is_empty() && names.len() <= MAX_RULE_VALUES,
+                "remove_named_cookies requires 1 to 64 exact cookie names");
+            ensure!(names.iter().all(|name| valid_cookie_name(name)),
+                "invalid cookie name");
         }
         RuleAction::StripQuery { params, keep_only } => {
             ensure!(
@@ -960,6 +969,8 @@ pub struct RequestRuleOutcome {
     /// to the rule evaluation copy.
     pub header_edits: Vec<BackendHeaderEdit>,
     pub strip_cookies: Option<Vec<String>>,
+    /// Exact names removed without discarding unrelated session cookies.
+    pub remove_named_cookies: Vec<String>,
     pub query_edits: Vec<(Vec<String>, bool)>,
     pub hash: Vec<String>,
     pub matched: Vec<RuleMatchInfo>,
@@ -1139,6 +1150,14 @@ impl CompiledRules {
                             match &mut outcome.strip_cookies {
                                 Some(existing) => existing.retain(|name| keep.contains(name)),
                                 None => outcome.strip_cookies = Some(keep.clone()),
+                            }
+                            outcome.rewrite_cookies(&mut current.headers);
+                        }
+                        RuleAction::RemoveNamedCookies { names } => {
+                            for name in names {
+                                if !outcome.remove_named_cookies.contains(name) {
+                                    outcome.remove_named_cookies.push(name.clone());
+                                }
                             }
                             outcome.rewrite_cookies(&mut current.headers);
                         }
@@ -1325,24 +1344,54 @@ impl RequestRuleOutcome {
         }
     }
     pub fn rewrite_cookies(&self, headers: &mut HeaderMap) {
-        let Some(keep) = &self.strip_cookies else {
-            return;
-        };
-        let kept: Vec<String> = cookie_values(headers)
-            .filter(|(name, _)| keep.iter().any(|item| item == name))
-            .map(|(name, value)| {
-                if value.is_empty() {
-                    name.to_owned()
-                } else {
-                    format!("{name}={value}")
+        if self.remove_named_cookies.is_empty() {
+            // Preserve the pre-existing keep-list behavior for unchanged rules.
+            let Some(keep) = &self.strip_cookies else { return; };
+            let kept: Vec<String> = cookie_values(headers)
+                .filter(|(name, _)| keep.iter().any(|item| item == name))
+                .map(|(name, value)| {
+                    if value.is_empty() { name.to_owned() }
+                    else { format!("{name}={value}") }
+                })
+                .collect();
+            headers.remove(http::header::COOKIE);
+            if !kept.is_empty() {
+                if let Ok(value) = HeaderValue::from_str(&kept.join("; ")) {
+                    headers.insert(http::header::COOKIE, value);
                 }
-            })
-            .collect();
-        headers.remove(http::header::COOKIE);
-        if !kept.is_empty() {
-            if let Ok(value) = HeaderValue::from_str(&kept.join("; ")) {
-                headers.insert(http::header::COOKIE, value);
             }
+            return;
+        }
+
+        // Fail closed: never delete an unknown or malformed Cookie field while
+        // removing selected parent-domain names. Leave it for later pass rules
+        // or RustProxy's request_cookie policy to reject.
+        let mut kept = Vec::new();
+        for header in headers.get_all(http::header::COOKIE).iter() {
+            let Ok(raw) = header.to_str() else { return; };
+            for part in raw.split(';') {
+                let Some((name, value)) = part.trim().split_once('=') else { return; };
+                // Do not normalize whitespace *inside* a cookie name: a
+                // malformed/lookalike name must stay present and bypass.
+                if !valid_cookie_name(name) { return; }
+                if self.remove_named_cookies.iter().any(|removed| removed == name) {
+                    continue;
+                }
+                if self.strip_cookies.as_ref().is_some_and(|allow| !allow.iter().any(|item| item == name)) {
+                    continue;
+                }
+                kept.push(format!("{name}={value}"));
+            }
+        }
+        let replacement = if kept.is_empty() { None } else {
+            match HeaderValue::from_str(&kept.join("; ")) {
+                Ok(value) => Some(value),
+                Err(_) => return,
+            }
+        };
+        headers.remove(http::header::COOKIE);
+        if let Some(value) = replacement {
+            headers.insert(http::header::COOKIE, value);
         }
     }
     pub fn rewrite_query(&self, query: Option<&str>) -> Option<Option<String>> {
