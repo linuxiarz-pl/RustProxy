@@ -41,6 +41,38 @@ fn should_replace_error_page(response: &Response, minimal_welcome: bool) -> bool
             .is_none()
 }
 
+// A cacheable HEAD miss is sent to the origin as GET. The resulting body
+// must be read to EOF for FillBody to publish the entry; dropping it here
+// would turn every cold HEAD into another MISS. Only drain bodies explicitly
+// marked by the cache layer. Enforce byte and wall-clock limits so a broken
+// origin cannot leave unbounded detached work after the HEAD response.
+fn strip_head_response_body(response: &mut Response) {
+    let fill = response.extensions_mut().remove::<crate::cache::PendingFill>();
+    let body = std::mem::replace(response.body_mut(), Body::empty());
+    if let Some(fill) = fill {
+        tokio::spawn(async move {
+            let _ = tokio::time::timeout(Duration::from_secs(30), async move {
+                let mut body = body;
+                let mut received = 0usize;
+                while let Some(frame) = body.frame().await {
+                    match frame {
+                        Ok(frame) => {
+                            if let Some(data) = frame.data_ref() {
+                                received = received.saturating_add(data.len());
+                                if received > fill.max_body_bytes {
+                                    break;
+                                }
+                            }
+                        }
+                        Err(_) => break,
+                    }
+                }
+            })
+            .await;
+        });
+    }
+}
+
 async fn observe(state: Arc<App>, mut request: Request) -> Response {
     let snapshot = state.config.load_full();
     let selected = response_context(&snapshot, &request);
@@ -478,7 +510,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
             .fetch_add(1, Ordering::Relaxed);
     }
     if is_head {
-        *response.body_mut() = Body::empty();
+        strip_head_response_body(&mut response);
     }
     let response_read_timeout = frontend_context
         .as_ref()
@@ -515,6 +547,101 @@ fn effective_host(request: &Request, tls: bool) -> Result<HeaderValue, ()> {
             return Err(());
         }
         request.headers().get(HOST).cloned().ok_or(())
+    }
+}
+
+#[cfg(test)]
+mod head_cache_fill_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn head_miss_finishes_cache_fill_without_delivering_body() {
+        let cache = crate::cache::Cache::new(1);
+        let settings = crate::cache::Settings {
+            enabled: true,
+            varnish_compatible: false,
+            ..Default::default()
+        };
+        let ticket = cache
+            .ticket(1, "https", "example.test", "app", "/head", &HeaderMap::new())
+            .expect("valid cache ticket");
+        let mut origin = Response::new(Body::from("cached from HEAD"));
+        origin.headers_mut().insert(
+            ::http::header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=60"),
+        );
+        origin.headers_mut().insert(
+            ::http::header::CONTENT_LENGTH,
+            HeaderValue::from_static("16"),
+        );
+        let plan = crate::cache::plan(
+            StatusCode::OK,
+            origin.headers(),
+            &settings,
+            Duration::ZERO,
+        )
+        .expect("cacheable GET representation");
+        let mut head = cache.wrap(origin, ticket.clone(), plan, &settings);
+        assert!(head.extensions().get::<crate::cache::PendingFill>().is_some());
+        strip_head_response_body(&mut head);
+        assert_eq!(head.headers()[::http::header::CONTENT_LENGTH], "16");
+        assert!(head.body().is_end_stream(), "HEAD must have no response body");
+        assert!(head.extensions().get::<crate::cache::PendingFill>().is_none());
+
+        // The cache fill is detached from the HEAD response. It must finish
+        // independently, allowing a later GET or HEAD to reuse this object.
+        let hit = tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                if let Some(hit) = cache.get(&ticket) {
+                    break hit;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("HEAD fill should populate cache");
+        assert_eq!(
+            hit.response.into_body().collect().await.unwrap().to_bytes(),
+            Bytes::from_static(b"cached from HEAD")
+        );
+    }
+
+    #[tokio::test]
+    async fn oversized_head_fill_is_not_published() {
+        let cache = crate::cache::Cache::new(1);
+        let settings = crate::cache::Settings {
+            enabled: true,
+            varnish_compatible: false,
+            max_object_bytes: 1024,
+            ..Default::default()
+        };
+        let ticket = cache
+            .ticket(1, "https", "example.test", "app", "/too-big", &HeaderMap::new())
+            .expect("valid cache ticket");
+        let mut origin = Response::new(Body::from(Bytes::from(vec![b'x'; 1025])));
+        origin.headers_mut().insert(
+            ::http::header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=60"),
+        );
+        let plan = crate::cache::plan(
+            StatusCode::OK,
+            origin.headers(),
+            &settings,
+            Duration::ZERO,
+        )
+        .expect("cacheable headers, unknown body length");
+        let mut head = cache.wrap(origin, ticket.clone(), plan, &settings);
+        strip_head_response_body(&mut head);
+        assert!(head.body().is_end_stream());
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        assert!(cache.get(&ticket).is_none(), "oversized HEAD must not be cached");
+    }
+
+    #[tokio::test]
+    async fn head_without_cache_fill_drops_body() {
+        let mut response = Response::new(Body::from("not cacheable"));
+        strip_head_response_body(&mut response);
+        assert!(response.body().is_end_stream());
     }
 }
 

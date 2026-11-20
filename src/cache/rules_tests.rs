@@ -1061,4 +1061,70 @@ sub vcl_deliver {
         post.method = Method::POST;
         assert!(compiled.evaluate_request(&post, false).pass.is_some());
     }
+
+    #[test]
+    fn vcl_public_vhost_template_strips_inherited_cookies_only_on_public_get_head() {
+        let vcl = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/examples/vcl/public-vhost-ignore-cookies.vcl"
+        ));
+        let imported = import_vcl(vcl).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        assert!(!imported.rules.is_empty());
+        validate_rules(&imported.rules, false).unwrap();
+        let compiled = CompiledRules::compile("public", &imported.rules, &[], false).unwrap();
+
+        for cookie in [
+            "sso_session=secret",
+            "sso_session=secret; marketing_id=xyz",
+            "tracking=one; unknown=two",
+        ] {
+            let input = request("/rezerwa/15", None, &[("cookie", cookie)]);
+            let outcome = compiled.evaluate_request(&input, false);
+            assert!(outcome.pass.is_none(), "unexpected pass on {cookie}");
+            assert!(outcome.lookup.is_some(), "missing hash on {cookie}");
+            let mut forwarded = input.headers.clone();
+            outcome.rewrite_cookies(&mut forwarded);
+            assert!(!forwarded.contains_key(http::header::COOKIE), "{cookie}");
+        }
+        // Cookie can be split across fields; both must be dropped only here.
+        let split = request("/", None, &[
+            ("cookie", "parent_session=one"),
+            ("cookie", "preference=two"),
+        ]);
+        let outcome = compiled.evaluate_request(&split, false);
+        let mut forwarded = split.headers.clone();
+        outcome.rewrite_cookies(&mut forwarded);
+        assert!(!forwarded.contains_key(http::header::COOKIE));
+
+        let anonymous = request("/rezerwa/15", None, &[]);
+        assert!(compiled.evaluate_request(&anonymous, false).lookup.is_none());
+        for path in [
+            "/admin", "/admin/users", "/api/orders", "/auth/callback",
+            "/login", "/login/callback", "/account", "/profile",
+            "/checkout", "/cart", "/konto", "/wp-admin",
+        ] {
+            let input = request(path, None, &[("cookie", "session=secret")]);
+            let outcome = compiled.evaluate_request(&input, false);
+            assert!(outcome.lookup.is_none(), "private path must not hash: {path}");
+            assert!(outcome.strip_cookies.is_none(), "private cookie stripped: {path}");
+        }
+        let with_auth = request("/rezerwa/15", None, &[
+            ("cookie", "session=secret"), ("authorization", "Bearer access"),
+        ]);
+        let outcome = compiled.evaluate_request(&with_auth, false);
+        assert!(outcome.lookup.is_none());
+        assert!(outcome.strip_cookies.is_none());
+        for method in [Method::POST, Method::PUT, Method::DELETE] {
+            let mut input = request("/rezerwa/15", None, &[("cookie", "session=secret")]);
+            input.method = method;
+            let outcome = compiled.evaluate_request(&input, false);
+            assert!(outcome.lookup.is_none());
+            assert!(outcome.strip_cookies.is_none());
+        }
+        let mut head = request("/rezerwa/15", None, &[("cookie", "parent=secret")]);
+        head.method = Method::HEAD;
+        assert!(compiled.evaluate_request(&head, false).lookup.is_some());
+    }
+
 }

@@ -2,6 +2,13 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.39.1 — HEAD cache-fill and public Vhost cookie template (source-only changes)
+
+- **Public Vhost inherited-cookie opt-in template:** added a disabled-by-default per-Vhost graphical rule and importable VCL example for entirely public, cookie-independent GET/HEAD pages receiving unrelated cookies from a parent domain. A combined method/Cookie/no-Authorization/non-private-path guard drops the incoming Cookie before cache lookup and origin forwarding, retaining normal origin privacy and Vary rules. No global template is offered. Documented the unavoidable limitation that HTTP Cookie contains no setting Domain, and recommended host-only `Set-Cookie` at the issuer as the primary fix. Added source-level JS and Rust VCL importer regression tests (Rust compilation pending).
+
+- **HEAD on a cold cache:** when HEAD is forwarded as GET for a cache-eligible response, keep consuming the upstream body asynchronously so HOT/COLD can publish the object. Return an empty HEAD body immediately; limit detached reads by the cache object size and a 30-second deadline. Non-cacheable HEAD requests are not drained. This fixes an incomplete cache fill on HEAD without weakening request privacy, Cookie, or Vary safeguards.
+- **Regression coverage and diagnostics:** added tests for HEAD filling vs non-cacheable HEAD bodies, and documented why browser requests with Cookie, reload directives or distinct `Vary` dimensions differ from anonymous curl GETs. Rust binary and real-origin verification are still required before production use.
+
 ## 0.39.0 — Docker Cache/Traffic and CDN VCL patch (source-only changes)
 
 - **Cache and Traffic Docker scopes:** added Docker-generated Vhosts to both selectors, with readable container/hostname/agent labels. Added a Docker-inventory `catalog_version` so refreshes update the list even when the persisted configuration revision is unchanged. Cache purge and invalidation accept these IDs.

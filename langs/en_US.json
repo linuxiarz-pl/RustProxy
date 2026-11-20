@@ -3573,6 +3573,7 @@
         "cacheRuleTplCdnAuth": "CDN: bypass Authorization",
         "cacheRuleTplCdnStrip": "CDN: remove ONLY technical cookies",
         "cacheRuleTplCdnRemaining": "CDN: bypass remaining cookies",
+        "cacheRuleTplPubliccookies": "Public vhost: ignore inherited cookies (enable after review)",
         "cacheRuleTplTracking": "Ignore tracking parameters (utm_*, fbclid, gclid)",
         "cacheRuleTplApi": "API: bypass cache",
         "cacheRuleTplLanguage": "Separate cache per language cookie",

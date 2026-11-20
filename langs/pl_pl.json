@@ -3573,6 +3573,7 @@
         "cacheRuleTplCdnAuth": "CDN: omijaj Authorization",
         "cacheRuleTplCdnStrip": "CDN: usuwaj tylko ciasteczka techniczne",
         "cacheRuleTplCdnRemaining": "CDN: pomijaj pozostałe ciasteczka",
+        "cacheRuleTplPubliccookies": "Publiczny vhost: ignoruj odziedziczone cookies (wymaga włączenia)",
         "cacheRuleTplTracking": "Ignoruj parametry śledzące (utm_*, fbclid, gclid)",
         "cacheRuleTplApi": "API: pomiń cache",
         "cacheRuleTplLanguage": "Osobny cache dla ciasteczka języka",

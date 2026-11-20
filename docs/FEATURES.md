@@ -73,6 +73,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Optional minification of JavaScript, CSS, HTML, SVG and JSON with memory budgets.
 
 ![Cache](images/cache.png)
+- Opt-in disabled-by-default per-Vhost template for fully public pages to ignore all inherited parent-domain cookies on GET/HEAD (with Authorization/private-path guards); no global cookie strip or source-domain guessing.
 - CDN security-cookie template (Cloudflare and Akamai) that strips whole Cookie headers only when every cookie is allowlisted, with session/Authorization/path bypass; opt-in for verified public content. The [VCL support matrix](VCL_SUPPORT_MATRIX.md) documents supported and deliberately excluded constructs.
 - **VCL subset only:** graphical rules are the canonical configuration. Partial imports require review; the VCL text shown in the editor is an approximate preview. Cache storage is restricted to HTTP 200 (non-200 responses can still receive deliver-header rules). See [VCL import](VCL.md).
 

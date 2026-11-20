@@ -20,6 +20,7 @@ Start with a reproducible request, its hostname/path and the exact listener. Com
 | WebSocket handshake fails or disconnects | Vhost WebSockets flag, backend Upgrade support, TLS/frontend protocol path, WebSocket idle limits and auth redirect. |
 | `403` / `405` / `429` | Applicable IP/ACL/country policy, HTTP methods, rate limit, GeoIP availability, Basic/Tinyauth permissions. |
 | Cache always BYPASS or MISS | Global + Vhost enablement, cookies/login, origin `Cache-Control`, `Set-Cookie`, `Vary`, TTL, size and exclusion rules. |
+| Browser misses cache while curl gets HIT | Inspect browser request `Cookie`, `Authorization`, `Cache-Control`, URL/query and `Accept-Encoding`; read `X-Cache-Reason`. Browser cookie bypass and `Vary: Cookie` variants differ from an anonymous curl GET. Do not strip application cookies from HTML to force sharing. |
 | Content remains stale | Cache Age/resident age, origin validator, policy changes, matching scheme/Host/query and selected purge scope. |
 | Static file not found | Document root, process read permissions, index files, symlink policy, `try_files` and rewrite ordering. |
 | PHP returns errors or another site's PHP settings | FPM endpoint/socket permission, distinct pool/INI settings, pool restart, PHP `PATH_INFO`, application logs. |

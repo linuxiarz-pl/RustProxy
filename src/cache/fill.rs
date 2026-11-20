@@ -190,6 +190,13 @@ impl Candidate {
     }
 }
 
+/// A response body still owns an active cache fill. The proxy uses this
+/// marker to finish filling a cacheable HEAD miss without sending a body.
+#[derive(Clone, Copy)]
+pub(crate) struct PendingFill {
+    pub max_body_bytes: usize,
+}
+
 struct FillBody {
     inner: Body,
     candidate: Option<Candidate>,

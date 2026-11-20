@@ -205,13 +205,20 @@ impl Cache {
             candidate.finish();
             return Response::from_parts(parts, body);
         }
-        Response::from_parts(
+        // A HEAD miss is fetched upstream as GET. The proxy must still consume
+        // the GET body to publish this candidate before stripping the body for
+        // the HEAD client. Mark *only* responses with a live fill candidate.
+        let mut response = Response::from_parts(
             parts,
             Body::new(FillBody {
                 inner: body,
                 candidate: Some(candidate),
                 done: false,
             }),
-        )
+        );
+        response.extensions_mut().insert(PendingFill {
+            max_body_bytes: settings.max_object_bytes,
+        });
+        response
     }
 }
