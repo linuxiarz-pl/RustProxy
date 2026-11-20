@@ -100,6 +100,45 @@ fn cache_revision(config: &config::Config) -> u64 {
     cache.expose_only_hits = false;
     cache.expose_detailed_status = false;
     cache.via_header = None;
+    // Operational tuning: memory/eviction limits, COLD demotion and GC,
+    // request coalescing, stale-if-error triggers and proactive refresh.
+    // They change how the cache is run, not what a stored object contains or
+    // who may receive it, so changing them must not purge HOT/COLD. New limits
+    // apply immediately (`Cache::configure` evicts above a lowered limit).
+    // Representation/privacy fields (enabled, varnish_compatible, TTL/grace,
+    // static Cookie policy, rules, cold_enabled/cold_path) stay in the digest.
+    let neutral = crate::cache::Settings::default();
+    cache.max_bytes = neutral.max_bytes;
+    cache.max_object_bytes = neutral.max_object_bytes;
+    cache.max_entries = neutral.max_entries;
+    cache.transient_max_bytes = neutral.transient_max_bytes;
+    cache.cold_queue_max_bytes = neutral.cold_queue_max_bytes;
+    cache.hot_eviction_max_objects = neutral.hot_eviction_max_objects;
+    cache.hot_auto_trim_enabled = neutral.hot_auto_trim_enabled;
+    cache.hot_auto_trim_after_seconds = neutral.hot_auto_trim_after_seconds;
+    cache.hot_auto_trim_target_percent = neutral.hot_auto_trim_target_percent;
+    cache.cold_max_bytes = neutral.cold_max_bytes;
+    cache.cold_max_entries = neutral.cold_max_entries;
+    cache.cold_gc_interval_seconds = neutral.cold_gc_interval_seconds;
+    cache.cold_gc_max_delete = neutral.cold_gc_max_delete;
+    cache.cold_after_seconds = neutral.cold_after_seconds;
+    cache.cold_on_idle = neutral.cold_on_idle;
+    cache.cold_max_hot_seconds = neutral.cold_max_hot_seconds;
+    cache.cold_on_age = neutral.cold_on_age;
+    cache.cold_on_lru = neutral.cold_on_lru;
+    cache.cold_on_shutdown = neutral.cold_on_shutdown;
+    cache.collapse_enabled = neutral.collapse_enabled;
+    cache.collapse_wait_timeout_ms = neutral.collapse_wait_timeout_ms;
+    cache.collapse_timeout_fallback = neutral.collapse_timeout_fallback;
+    cache.stale_if_error_timeout = neutral.stale_if_error_timeout;
+    cache.stale_if_error_connection = neutral.stale_if_error_connection;
+    cache.stale_if_error_dns = neutral.stale_if_error_dns;
+    cache.stale_if_error_tls = neutral.stale_if_error_tls;
+    cache.stale_if_error_statuses = neutral.stale_if_error_statuses;
+    cache.proactive_refresh_enabled = neutral.proactive_refresh_enabled;
+    cache.proactive_refresh_before_expiry_seconds = neutral.proactive_refresh_before_expiry_seconds;
+    cache.proactive_refresh_percent = neutral.proactive_refresh_percent;
+    cache.proactive_refresh_max_inflight = neutral.proactive_refresh_max_inflight;
     let mut transform = config.transform.clone();
     transform.preset = None;
     transform.memory_budget_bytes = 0;

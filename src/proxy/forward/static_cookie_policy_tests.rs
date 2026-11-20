@@ -109,6 +109,19 @@ mod static_cookie_policy_tests {
             self.request(Method::GET, path, headers).await
         }
 
+        async fn change(&self, edit: impl FnOnce(&mut Config)) {
+            let current = self.app.config.load_full();
+            let mut config = current.envelope.config.clone();
+            edit(&mut config);
+            self.app
+                .update(crate::config::Update {
+                    expected_revision: current.envelope.revision,
+                    config,
+                })
+                .await
+                .unwrap();
+        }
+
         async fn stop(self) {
             self.app.shutdown.cancel();
             self.app.tunnels.close();
@@ -665,6 +678,64 @@ mod static_cookie_policy_tests {
             (logged.cache(), logged.reason()),
             ("BYPASS", "request_cookie")
         );
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
+    async fn cache_tuning_saves_keep_objects_but_policy_saves_purge() {
+        let origin = start_origin().await;
+        let fixture = Fixture::new(test_config(origin.addr, shipped_rules())).await;
+        assert_eq!(fixture.get("/assets/app.css", &[]).await.cache(), "MISS");
+        assert_eq!(
+            fixture
+                .get("/assets/auth.css", &[("cookie", SESSION)])
+                .await
+                .cache(),
+            "MISS"
+        );
+        fixture
+            .change(|config| {
+                config.cache.max_entries = 2048;
+                config.cache.max_bytes *= 2;
+                config.cache.collapse_enabled = true;
+                config.cache.stale_if_error_statuses = vec![503];
+                config.cache.proactive_refresh_enabled = true;
+                config.cache.hot_auto_trim_after_seconds = 600;
+            })
+            .await;
+        assert_eq!(fixture.get("/assets/app.css", &[]).await.cache(), "HIT");
+        assert_eq!(
+            fixture
+                .get("/assets/auth.css", &[("cookie", SESSION)])
+                .await
+                .cache(),
+            "HIT"
+        );
+        // A lowered entry limit evicts instead of purging.
+        fixture.change(|config| config.cache.max_entries = 1).await;
+        let kept = [
+            fixture.get("/assets/app.css", &[]).await.cache().to_owned(),
+            fixture
+                .get("/assets/auth.css", &[])
+                .await
+                .cache()
+                .to_owned(),
+        ];
+        assert!(kept.iter().filter(|c| *c == "HIT").count() <= 1, "{kept:?}");
+        fixture
+            .change(|config| config.cache.max_entries = 4096)
+            .await;
+        assert_eq!(fixture.get("/fonts/site.woff2", &[]).await.cache(), "MISS");
+        assert_eq!(fixture.get("/fonts/site.woff2", &[]).await.cache(), "HIT");
+        // Representation/privacy changes still purge.
+        fixture
+            .change(|config| config.cache.default_ttl_seconds = 30)
+            .await;
+        assert_eq!(fixture.get("/fonts/site.woff2", &[]).await.cache(), "MISS");
+        fixture
+            .change(|config| config.cache.static_ignore_vary_cookie = false)
+            .await;
+        assert_eq!(fixture.get("/fonts/site.woff2", &[]).await.cache(), "MISS");
         fixture.stop().await;
     }
 }
