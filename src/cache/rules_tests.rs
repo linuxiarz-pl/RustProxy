@@ -1179,4 +1179,95 @@ sub vcl_deliver {
         validate_rules(&good.rules, false).unwrap();
     }
 
+
+    #[test]
+    fn drupal6_parent_cookie_prefixes_are_removed_without_removing_local_session() {
+        let drupal = include_str!(concat!(env!("CARGO_MANIFEST_DIR"),
+            "/examples/vcl/drupal6-parent-session-cookies.vcl"));
+        let cdn = include_str!(concat!(env!("CARGO_MANIFEST_DIR"),
+            "/examples/vcl/cdn-technical-cookies.vcl"));
+        let imported = import_vcl(&format!("{drupal}\n{cdn}")).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        validate_rules(&imported.rules, false).unwrap();
+        let compiled = CompiledRules::compile("z", &imported.rules, &[], false).unwrap();
+
+        // Exact names and suffix-* prefixes are case-sensitive. The local
+        // "session" cookie must survive and force pass regardless of order.
+        for (cookie, forwarded, pass) in [
+            ("SESSabcdef1234=parent", None, false),
+            ("SSESSabcdef1234=parent", None, false),
+            ("SESSabcdef1234=parent; _ga_4TEST=x", None, false),
+            ("SESSabcdef1234=parent; __cf_bm=cdn", None, false),
+            ("__cf_bm=cdn; SESSdifferenthash=parent", None, false),
+            ("SESSabcdef=parent; session=app", Some("SESSabcdef=parent; session=app"), true),
+            ("session=app; SESSabcdef=parent", Some("session=app; SESSabcdef=parent"), true),
+            ("SESSabcdef=parent; other=unknown", Some("other=unknown"), true),
+            ("sessionid=abc", Some("sessionid=abc"), true),
+            ("sessabcdef=other", Some("sessabcdef=other"), true),
+            ("XSESSabcdef=other", Some("XSESSabcdef=other"), true),
+            ("SESS=parent", None, false),
+        ] {
+            let input = request("/rezerwa/15", None, &[("cookie", cookie)]);
+            let result = compiled.evaluate_request(&input, false);
+            assert_eq!(result.pass.is_some(), pass, "Cookie: {cookie}");
+            let mut headers = input.headers.clone();
+            result.rewrite_cookies(&mut headers);
+            assert_eq!(headers.get("cookie").and_then(|v| v.to_str().ok()), forwarded,
+                "Cookie: {cookie}");
+        }
+
+        let separate = request("/rezerwa/15", None, &[
+            ("cookie", "SESSabc=parent"), ("cookie", "session=app")]);
+        let result = compiled.evaluate_request(&separate, false);
+        assert!(result.pass.is_some());
+        let mut headers = separate.headers.clone();
+        result.rewrite_cookies(&mut headers);
+        assert!(headers.get_all("cookie").iter().any(|v| v.to_str().ok() == Some("session=app")));
+
+        for path in ["/admin", "/login", "/account", "/api/orders"] {
+            let input = request(path, None, &[("cookie", "SESSabcdef=parent")]);
+            let result = compiled.evaluate_request(&input, false);
+            assert!(result.pass.is_some(), "{path}");
+            assert!(result.remove_named_cookies.is_empty(), "{path}");
+        }
+        let authorized = request("/rezerwa/15", None, &[
+            ("cookie", "SESSabcdef=parent"), ("authorization", "Bearer token")]);
+        assert!(compiled.evaluate_request(&authorized, false).pass.is_some());
+
+        let mut post = request("/rezerwa/15", None, &[("cookie", "SESSabcdef=parent")]);
+        post.method = Method::POST;
+        assert!(compiled.evaluate_request(&post, false).pass.is_some());
+
+        let mut malformed = request("/rezerwa/15", None, &[]);
+        malformed.headers.insert(http::header::COOKIE,
+            HeaderValue::from_static("SESSabc=parent; BROKEN"));
+        let result = compiled.evaluate_request(&malformed, false);
+        assert!(result.pass.is_some());
+        let mut forwarded = malformed.headers.clone();
+        result.rewrite_cookies(&mut forwarded);
+        assert_eq!(forwarded.get("cookie"), malformed.headers.get("cookie"));
+    }
+
+    #[test]
+    fn cookie_prefix_selectors_reject_unsafe_wildcard_syntax() {
+        let vcl = import_vcl(r#"sub vcl_recv {
+            remove_req_cookies("SESS*", "SSESS*", "_ga");
+        }"#).unwrap();
+        assert!(vcl.warnings.is_empty());
+        validate_rules(&vcl.rules, false).unwrap();
+
+        // A dot in a selector is a literal cookie-name character, not a regex.
+        let literal_dot = import_vcl(r#"sub vcl_recv {
+            remove_req_cookies("SESS.*");
+        }"#).unwrap();
+        validate_rules(&literal_dot.rules, false).unwrap();
+
+        for invalid in ["*", "s*", "se*", "SE*SS", "SESS**", "SESS?", "SESS[0-9]*", ""] {
+            let rule_json = serde_json::json!({"id": "invalid", "actions": [
+                {"type": "remove_named_cookies", "names": [invalid]}
+            ]});
+            assert!(validate_rules(&[rule(rule_json)], false).is_err(), "{invalid}");
+        }
+    }
+
 }

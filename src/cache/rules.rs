@@ -154,7 +154,8 @@ pub enum RuleAction {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         keep: Vec<String>,
     },
-    /// Remove only explicitly named cookies; retain unknown/session cookies.
+    /// Remove explicitly named cookies or names matching a trailing-* prefix.
+    /// Unknown cookies remain available for session checks and cache bypass.
     RemoveNamedCookies { names: Vec<String> },
     StripQuery {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -269,6 +270,27 @@ fn valid_cookie_name(value: &str) -> bool {
         && value
             .bytes()
             .all(|byte| byte.is_ascii_graphic() && !b"()<>@,;:\\\"/[]?={}".contains(&byte))
+}
+
+// Selective Cookie removal accepts exact names or a single trailing '*'.
+// No interior wildcards, '?' patterns, empty prefixes or general regexes:
+// a broad match here could expose a logged-in page from shared cache.
+fn valid_cookie_remove_selector(value: &str) -> bool {
+    if value.len() > 128 {
+        return false;
+    }
+    match value.strip_suffix('*') {
+        // Avoid accidentally stripping huge sets of cookies with "a*" / "s*".
+        Some(prefix) => prefix.len() >= 3 && !prefix.contains('*') && valid_cookie_name(prefix),
+        None => !value.contains('*') && valid_cookie_name(value),
+    }
+}
+
+fn cookie_remove_selector_matches(selector: &str, name: &str) -> bool {
+    match selector.strip_suffix('*') {
+        Some(prefix) => name.starts_with(prefix),
+        None => selector == name,
+    }
 }
 
 fn valid_query_pattern(value: &str) -> bool {
@@ -583,9 +605,9 @@ fn validate_action(action: &RuleAction) -> Result<()> {
         }
         RuleAction::RemoveNamedCookies { names } => {
             ensure!(!names.is_empty() && names.len() <= MAX_RULE_VALUES,
-                "remove_named_cookies requires 1 to 64 exact cookie names");
-            ensure!(names.iter().all(|name| valid_cookie_name(name)),
-                "invalid cookie name");
+                "remove_named_cookies requires 1 to 64 cookie names or prefix* selectors");
+            ensure!(names.iter().all(|name| valid_cookie_remove_selector(name)),
+                "invalid cookie removal selector (use an exact name or prefix*)");
         }
         RuleAction::StripQuery { params, keep_only } => {
             ensure!(
@@ -1374,7 +1396,7 @@ impl RequestRuleOutcome {
                 // Do not normalize whitespace *inside* a cookie name: a
                 // malformed/lookalike name must stay present and bypass.
                 if !valid_cookie_name(name) { return; }
-                if self.remove_named_cookies.iter().any(|removed| removed == name) {
+                if self.remove_named_cookies.iter().any(|selector| cookie_remove_selector_matches(selector, name)) {
                     continue;
                 }
                 if self.strip_cookies.as_ref().is_some_and(|allow| !allow.iter().any(|item| item == name)) {

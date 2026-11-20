@@ -606,13 +606,13 @@ fn vcl_actions(
                 Err(format!("set {target} is not supported"))
             }
         }
-        // RustProxy-specific, safe exact-name Cookie removal (not stock Varnish VCL).
+        // RustProxy-specific exact-name / trailing-* Cookie removal (not stock Varnish VCL).
         (RuleStage::Request, "remove_req_cookies") => {
             if tokens.len() < 4
                 || !matches!(tokens.get(1), Some(VclToken::Sym("(")))
                 || !matches!(tokens.last(), Some(VclToken::Sym(")")))
             {
-                return Err("remove_req_cookies requires quoted cookie names".into());
+                return Err("remove_req_cookies requires quoted cookie names or prefix* selectors".into());
             }
             let args = &tokens[2..tokens.len() - 1];
             if args.len() % 2 == 0 {
