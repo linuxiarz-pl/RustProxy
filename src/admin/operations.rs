@@ -62,14 +62,7 @@ async fn cache_purge(
     Query(scope): Query<PurgeScope>,
 ) -> Result<Json<Value>, ApiError> {
     if let Some(id) = &scope.vhost {
-        if !state
-            .config
-            .load()
-            .envelope
-            .config
-            .vhosts
-            .iter()
-            .any(|host| &host.id == id)
+        if !cache_rule_vhosts(&state).iter().any(|host| &host.id == id)
         {
             return Err(ApiError(
                 StatusCode::NOT_FOUND,
@@ -119,14 +112,7 @@ async fn cache_invalidate(
 ) -> Result<Json<Value>, ApiError> {
     let Json(request) = input.map_err(public::invalid_json)?;
     if let Some(id) = &request.vhost {
-        if !state
-            .config
-            .load()
-            .envelope
-            .config
-            .vhosts
-            .iter()
-            .any(|host| &host.id == id)
+        if !cache_rule_vhosts(&state).iter().any(|host| &host.id == id)
         {
             return Err(ApiError(
                 StatusCode::NOT_FOUND,

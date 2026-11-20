@@ -37,6 +37,8 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 ## Performance and delivery
 
 - [Cache](CACHE.md) — scope-aware Cache & VCL help modal from global/Vhost/Docker editors, a compact rule tester, HOT/COLD cache, RFC 9111 `Vary` matching/normalization, safe static-asset cookie exceptions, freshness, `Cache-Status` and invalidation.
+- [VCL traffic cookbook](VCL_TRAFFIC_COOKBOOK.md) — 11 ready-to-import examples, public/private HTTP traffic cases, Cookie/`Vary` variants, `curl` verification and failure modes.
+- [Complete VCL support matrix](VCL_SUPPORT_MATRIX.md) — line-by-line supported, restricted, graphical-only, intentionally excluded and missing instructions, with test scenarios.
 - [VCL compatibility and header overrides](VCL.md) — supported VCL import syntax, safe request-header edits, `beresp.uncacheable` precedence, `Vary`, cookies, approval of partial imports and storage limits.
 - [Response delivery](RESPONSE_DELIVERY.md) — compression, transformations and response headers.
 

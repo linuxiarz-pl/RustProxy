@@ -848,6 +848,22 @@ impl CompiledCondition {
                 .header
                 .as_ref()
                 .map(|header| {
+                    if header.as_str() == http::header::COOKIE.as_str() {
+                        // Cookie can appear in several field lines. An anchored
+                        // allowlist must match all of them, not just one. Bad
+                        // UTF-8 or an empty field must still count as present
+                        // so subsequent `if (req.http.Cookie) return(pass)`
+                        // remains fail-closed.
+                        let mut parts = Vec::new();
+                        for value in request.headers.get_all(header).iter() {
+                            match value.to_str() {
+                                Ok(text) => parts.push(text),
+                                Err(_) => return vec![Cow::Borrowed("")],
+                            }
+                        }
+                        return if parts.is_empty() { Vec::new() }
+                            else { vec![Cow::Owned(parts.join("; "))] };
+                    }
                     request
                         .headers
                         .get_all(header)

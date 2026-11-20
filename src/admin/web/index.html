@@ -4225,6 +4225,36 @@ sub vcl_backend_response {
                     <p class="fine" data-i18n="cacheGuideUncacheableDifference">RustProxy's beresp.uncacheable = false applies only to a previous cache-rule restriction; this is not Varnish's exact behavior. The backend's private/no-store and Set-Cookie protections remain unless deliberately rewritten by a separate trusted rule.</p>
                 </section>
                 <section class="cache-guide-card">
+                    <h3 data-i18n="cacheGuideCdnTitle">Cloudflare and Akamai technical Cookie template</h3>
+                    <p data-i18n="cacheGuideCdnText">Only strip the Cookie header when every cookie is a known technical CDN cookie. Any session or unknown cookie, Authorization, private path or non-GET/HEAD method bypasses cache.</p>
+                    <pre><code>// Optional template: only shared/public content independent of these cookies.
+// Cloudflare: __cf_bm, cf_clearance, _cfuvid, __cfruid, __cfseq
+// Akamai: _abck, ak_bmsc, bm_sz, bm_sv
+// Security cookies can be needed for bot challenges; review before enabling.
+sub vcl_recv {
+    if (req.method != "GET" &amp;&amp; req.method != "HEAD") {
+        return(pass);
+    }
+    if (req.url ~ "^/(admin|api|auth|login|logout|panel|konto|dashboard)(/|[?]|$)") {
+        return(pass);
+    }
+    if (req.http.Authorization) {
+        return(pass);
+    }
+    // Match the complete Cookie header, not one cookie within it.
+    if (req.http.Cookie ~ "^(?:__cf_bm|cf_clearance|_cfuvid|__cfruid|__cfseq|_abck|ak_bmsc|bm_sz|bm_sv)=[^;]*(?:;[ \t]*(?:__cf_bm|cf_clearance|_cfuvid|__cfruid|__cfseq|_abck|ak_bmsc|bm_sz|bm_sv)=[^;]*)*$") {
+        unset req.http.Cookie;
+    }
+    if (req.http.Cookie) {
+        return(pass);
+    }
+    return(hash);
+}</code></pre>
+                    <button class="outline cache-guide-import-example" type="button"
+                        data-i18n="cacheGuideInsert">Insert into VCL importer</button>
+                    <p class="fine" data-i18n="cacheGuideCdnWarning">Optional policy: some CDN challenge cookies are required at the origin. Verify public pages and the challenge flow before using this template. It does not override Cache-Control and Vary admission safeguards.</p>
+                </section>
+                <section class="cache-guide-card">
                     <h3 data-i18n="cacheGuideStagesTitle">VCL stages and rule precedence</h3>
                     <p data-i18n="cacheGuideStagesText">vcl_recv handles pass/hash and request rewrites; vcl_hash supports selected hash_data(req.http.X); vcl_backend_response handles TTL, grace and backend headers; vcl_deliver edits final headers, even on HIT or BYPASS.</p>
                     <p class="fine" data-i18n="cacheGuidePrecedenceText">Rules for the vhost are evaluated before matching global rules. Per-vhost changes win on conflicting supported settings and headers, or global rules may be disabled for the vhost. Importing VCL converts it into graphical rules; review warnings and the resulting order before saving.</p>
@@ -4245,6 +4275,7 @@ curl -sS -D - -o /dev/null \
             </div>
             <div class="cache-guide-footer">
                 <p class="fine" data-i18n="cacheGuideScope">These VCL rules affect reverse-proxy vhosts; they do not execute on the embedded administration panel or all Web Server sources. Test on a non-production vhost first.</p>
+                <a class="docs-link" href="/docs#doc=docs%2FVCL_SUPPORT_MATRIX.md" target="_blank" rel="noopener noreferrer" data-i18n="cacheGuideDocsMatrix">VCL support: implemented vs unsupported</a>
                 <a class="docs-link" href="/docs#doc=docs%2FVCL.md" target="_blank" rel="noopener noreferrer" data-i18n="cacheGuideDocsVcl">Complete supported VCL syntax and limits</a>
                 <a class="docs-link" href="/docs#doc=docs%2FCACHE.md" target="_blank" rel="noopener noreferrer" data-i18n="cacheGuideDocsCache">HTTP cache policy and diagnostics</a>
             </div>

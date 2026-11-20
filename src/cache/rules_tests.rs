@@ -993,4 +993,72 @@ sub vcl_deliver {
         assert!(import_vcl("sub vcl_recv { set req.http.X-A = \"missing; }").is_err());
         assert!(import_vcl("sub vcl_recv { /* missing */ set req.http.X-A = \"x\"; /*").is_err());
     }
+
+    #[test]
+    fn vcl_cdn_template_strips_only_complete_technical_cookie_headers() {
+        let vcl = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/examples/vcl/cdn-technical-cookies.vcl"
+        ));
+        let imported = import_vcl(vcl).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        assert!(!imported.rules.is_empty());
+        validate_rules(&imported.rules, true).unwrap();
+        let compiled = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+
+        for cookie in [
+            "__cf_bm=token",
+            "cf_clearance=token; _cfuvid=id",
+            "_abck=abc; ak_bmsc=def; bm_sz=xyz",
+            "__cfseq=token; __cfruid=other; bm_sv=third",
+        ] {
+            let input = request("/", None, &[("cookie", cookie)]);
+            let result = compiled.evaluate_request(&input, false);
+            assert!(result.pass.is_none(), "unexpected pass on {cookie}");
+            assert!(result.lookup.is_some(), "missing lookup on {cookie}");
+            let mut forwarded = input.headers.clone();
+            result.rewrite_cookies(&mut forwarded);
+            assert!(!forwarded.contains_key(http::header::COOKIE), "{cookie}");
+        }
+        for cookie in [
+            "session=secret",
+            "__cf_bm=token; session=secret",
+            "session=secret; cf_clearance=token",
+            "__cf_bm=token; XSRF-TOKEN=csrf",
+            "cf_clearance=token; unknown_cookie=x",
+        ] {
+            let input = request("/", None, &[("cookie", cookie)]);
+            let result = compiled.evaluate_request(&input, false);
+            assert!(result.pass.is_some(), "missing pass on {cookie}");
+            let mut forwarded = input.headers.clone();
+            result.rewrite_cookies(&mut forwarded);
+            assert_eq!(forwarded.get(http::header::COOKIE).unwrap(), cookie);
+        }
+        // Cookie may be split across multiple HTTP header field lines.
+        // Matching any single field line would discard a real session cookie.
+        let split = request("/", None, &[
+            ("cookie", "__cf_bm=token"),
+            ("cookie", "session=secret"),
+        ]);
+        let result = compiled.evaluate_request(&split, false);
+        assert!(result.pass.is_some());
+        assert!(result.strip_cookies.is_none());
+
+        let mut invalid_cookie = request("/", None, &[]);
+        invalid_cookie.headers.insert(http::header::COOKIE,
+            HeaderValue::from_bytes(b"__cf_bm=\xff").unwrap());
+        let result = compiled.evaluate_request(&invalid_cookie, false);
+        assert!(result.pass.is_some());
+        assert!(result.strip_cookies.is_none());
+
+        for path in ["/admin", "/admin/settings", "/login", "/api/profile", "/konto"] {
+            let input = request(path, None, &[("cookie", "__cf_bm=token")]);
+            assert!(compiled.evaluate_request(&input, false).pass.is_some(), "{path}");
+        }
+        let input = request("/", None, &[("Authorization", "Bearer test")]);
+        assert!(compiled.evaluate_request(&input, false).pass.is_some());
+        let mut post = request("/", None, &[]);
+        post.method = Method::POST;
+        assert!(compiled.evaluate_request(&post, false).pass.is_some());
+    }
 }

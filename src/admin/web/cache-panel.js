@@ -135,7 +135,7 @@
     }
     function configure() {
         const selected = scope(); const items = [el("option", t("logAllVhosts"))]; items[0].value = "*";
-        for (const host of envelope?.config.vhosts || []) { const item = el("option", `${host.id} / ${host.frontend.hosts.join(", ")}`); item.value = host.id; items.push(item); }
+        for (const host of staticData?.vhosts || []) { const item = el("option", host.label || `${host.id} / ${(host.hosts || []).join(", ")}`); item.value = host.id; item.title = host.id; items.push(item); }
         $("cache-scope").replaceChildren(...items); $("cache-scope").value = items.some(e => e.value === selected) ? selected : "*";
     }
     function render(data) {
@@ -255,11 +255,24 @@
         try {
             const base = `/api/cache?${query}`;
             if (staticData) query.set("view", "live");
-            let data = await api(`/api/cache?${query}`, { signal });
-            if (staticData && data.revision !== staticRevision) data = await api(base, { signal });
+            let data;
+            try {
+                data = await api(`/api/cache?${query}`, { signal });
+            } catch (error) {
+                // A label-only Docker publication can disappear from the
+                // effective catalog. Recover from its now-invalid scope.
+                if (error?.status !== 404 || scope() === "*") throw error;
+                $("cache-scope").value = "*";
+                offset = 0; resetLiveChart("*");
+                staticData = null; staticRevision = null;
+                query.delete("vhost"); query.delete("view"); query.set("offset", "0");
+                data = await api(`/api/cache?${query}`, { signal });
+            }
+            if (staticData && (data.revision !== staticRevision || data.catalog_version !== staticData.catalog_version)) data = await api(base, { signal });
             if (data.settings && Array.isArray(data.vhosts)) {
-                staticData = { settings: data.settings, vhosts: data.vhosts };
+                staticData = { settings: data.settings, vhosts: data.vhosts, catalog_version: data.catalog_version };
                 staticRevision = data.revision;
+                configure(); // Effective Docker vhosts can change without a saved config revision.
             } else if (staticData) {
                 data = { ...staticData, ...data };
             }

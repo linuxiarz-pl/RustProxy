@@ -2,6 +2,13 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.39.0 — Docker Cache/Traffic and CDN VCL patch (source-only changes)
+
+- **Cache and Traffic Docker scopes:** added Docker-generated Vhosts to both selectors, with readable container/hostname/agent labels. Added a Docker-inventory `catalog_version` so refreshes update the list even when the persisted configuration revision is unchanged. Cache purge and invalidation accept these IDs.
+- **CDN technical-cookie rules:** optional VCL example and graphical template for Cloudflare/Akamai cookies. Only a complete Cookie-header allowlist is stripped; other cookies, Authorization, sensitive paths and non-GET/HEAD methods bypass cache. Matching now checks multiple physical Cookie header lines as one logical condition, preventing accidental session-cookie removal.
+- **VCL implementation reference:** new exhaustive support/limitation matrix and operational guidance for Docker configuration persistence and safe `Vary` handling. Added a source-reviewed **VCL traffic cookbook** with 11 ready-to-import examples, a request/response behavior matrix, operational `curl` checks and troubleshooting. The guide is included in the embedded Reader, and standalone VCL examples are under `examples/vcl/`. No general-purpose `Ignore Vary` override was introduced.
+- **Verification:** Node template checks added; Rust importer tests added but require a Rust toolchain and real proxy tests before production use.
+
 ## 0.39.0 — Dependency security refresh and compatibility fixes (source release)
 
 ### Changed

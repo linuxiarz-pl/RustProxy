@@ -368,6 +368,59 @@ mod tests {
     }
 
     #[test]
+    fn docker_cache_settings_and_id_survive_container_disappearance_and_return() {
+        let mut desired = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        desired.vhosts.clear();
+        desired.docker_agents.agents.push(Agent {
+            id: "node1".into(),
+            name: "Node 1".into(),
+            base_domain: "docker1.lab.local".into(),
+            listener_ids: vec!["http".into()],
+            assignments: vec![Assignment {
+                service_key: "container:app:8080/tcp".into(),
+                hostname: "app".into(),
+                cache_enabled: true,
+                cache_default_ttl_seconds: Some(180),
+                cache_rules: vec![serde_json::from_value(serde_json::json!({
+                    "id": "no-admin-cache",
+                    "conditions": [{"field": "path", "operator": "prefix", "values": ["/admin"]}],
+                    "actions": [{"type": "pass"}]
+                })).unwrap()],
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        let persisted = serde_json::to_value(&desired.docker_agents.agents[0].assignments[0])
+            .unwrap();
+        let restored: Assignment = serde_json::from_value(persisted).unwrap();
+        assert_eq!(restored.cache_default_ttl_seconds, Some(180));
+        assert_eq!(restored.cache_rules.len(), 1);
+
+        let found = observation(service(), vec![HostAddress {
+            ip: "10.2.3.4".into(),
+            source: "interface".into(),
+            interface: "eth0".into(),
+            scope: "private".into(),
+        }]);
+        let before = effective_config(desired.clone(), &found).unwrap();
+        assert!(!before.vhosts[0].transient_unavailable);
+
+        let mut missing = found.clone();
+        missing.get_mut("node1").unwrap().inventory.as_mut().unwrap().services.clear();
+        let offline = effective_config(desired.clone(), &missing).unwrap();
+        assert_eq!(offline.vhosts.len(), 1);
+        assert!(offline.vhosts[0].transient_unavailable);
+        assert_eq!(offline.vhosts[0].id, before.vhosts[0].id);
+        assert_eq!(offline.vhosts[0].cache.default_ttl_seconds, Some(180));
+        assert_eq!(offline.vhosts[0].cache.rules.len(), 1);
+
+        let returned = effective_config(desired, &found).unwrap();
+        assert!(!returned.vhosts[0].transient_unavailable);
+        assert_eq!(returned.vhosts[0].id, before.vhosts[0].id);
+        assert_eq!(returned.vhosts[0].cache.rules.len(), 1);
+    }
+
+    #[test]
     fn failed_agent_observation_with_last_inventory_keeps_backend_materialized() {
         let mut desired = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
         desired.vhosts.clear();
@@ -930,6 +983,25 @@ mod tests {
             .0
             .iter()
             .any(|item| item.assignment.service_key == "container:web:80/tcp"));
+    }
+
+    #[test]
+    fn label_only_publications_reappear_without_becoming_persisted_assignments() {
+        let (desired, found) = label_config(vec![labelled(
+            "web", 80, &[("rustproxy.enable", "true"), ("rustproxy.host", "web")],
+        )]);
+        assert!(desired.docker_agents.agents[0].assignments.is_empty());
+        let before = effective_config(desired.clone(), &found).unwrap();
+        assert_eq!(before.vhosts.len(), 1);
+
+        let mut missing = found.clone();
+        missing.get_mut("node1").unwrap().inventory.as_mut().unwrap().services.clear();
+        assert!(effective_config(desired.clone(), &missing).unwrap().vhosts.is_empty());
+
+        let again = effective_config(desired.clone(), &found).unwrap();
+        assert_eq!(again.vhosts.len(), 1);
+        assert_eq!(again.vhosts[0].id, before.vhosts[0].id);
+        assert!(desired.docker_agents.agents[0].assignments.is_empty());
     }
 
     #[test]

@@ -238,6 +238,50 @@ async fn events(
         .into_response())
 }
 
+/// List the effective (compiled) reverse-proxy vhosts, including Docker
+/// assignments. The persisted config deliberately excludes generated routes.
+/// Catalog fingerprints also change when Docker inventory changes without
+/// increasing the persisted configuration revision.
+fn monitored_vhost_catalog(state: &Arc<App>) -> (Vec<crate::vhost::Vhost>, Vec<Value>, String) {
+    let snapshot = state.config.load_full();
+    let desired = &snapshot.envelope.config;
+    let observed = state.docker.latest();
+    let (publications, _) = crate::docker::label_publications(desired, &observed);
+    let mut docker_labels = std::collections::HashMap::new();
+    for agent in &desired.docker_agents.agents {
+        let inventory = observed.get(&agent.id).and_then(|item| item.inventory.as_ref());
+        let assignments = agent.assignments.iter().filter(|assignment| assignment.enabled)
+            .chain(publications.iter().filter(|entry| entry.agent_id == agent.id)
+                .map(|entry| &entry.assignment));
+        for assignment in assignments {
+            let service = inventory.and_then(|inventory| inventory.services.iter()
+                .find(|service| service.key == assignment.service_key));
+            let name = service.map(|service| service.container_name.as_str())
+                .filter(|name| !name.is_empty())
+                .unwrap_or(assignment.hostname.as_str());
+            docker_labels.insert(crate::docker::generated_id(&agent.id, &assignment.service_key),
+                (name.to_owned(), agent.name.clone()));
+        }
+    }
+    let vhosts: Vec<_> = cache_rule_vhosts(state).into_iter()
+        .filter(|vhost| snapshot.vhost_metrics.contains_key(&vhost.id))
+        .collect();
+    let options: Vec<Value> = vhosts.iter().map(|vhost| {
+        let host = vhost.frontend.hosts.first().map(String::as_str).unwrap_or(&vhost.id);
+        let docker = docker_labels.get(&vhost.id);
+        let label = match docker {
+            Some((name, agent)) => format!("{name} - {host} (Docker: {agent})"),
+            None => format!("{} / {}", vhost.id, vhost.frontend.hosts.join(", ")),
+        };
+        json!({"id": vhost.id, "hosts": vhost.frontend.hosts,
+            "docker": docker.is_some(), "label": label})
+    }).collect();
+    let bytes = serde_json::to_vec(&options).unwrap_or_default();
+    let digest = <sha2::Sha256 as sha2::Digest>::digest(&bytes);
+    let catalog_version: String = digest[..12].iter().map(|byte| format!("{byte:02x}")).collect();
+    (vhosts, options, catalog_version)
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct TrafficQuery {
@@ -259,23 +303,16 @@ async fn traffic_status(
         }
     };
     let snapshot = state.config.load_full();
+    let (vhosts, options, catalog_version) = monitored_vhost_catalog(&state);
     if query.vhost.as_ref().is_some_and(|id| {
-        id != "*"
-            && !snapshot
-                .envelope
-                .config
-                .vhosts
-                .iter()
-                .any(|vhost| &vhost.id == id)
+        id != "*" && !vhosts.iter().any(|vhost| &vhost.id == id)
     }) {
-        return Err(ApiError(
-            StatusCode::NOT_FOUND,
-            "unknown vhost traffic scope".into(),
-        ));
+        return Err(ApiError(StatusCode::NOT_FOUND, "unknown vhost traffic scope".into()));
     }
     let scope = query.vhost.as_deref().unwrap_or("*");
     let mut payload = json!({
         "revision": snapshot.envelope.revision,
+        "catalog_version": catalog_version,
         "scope": scope,
         "since": "process_start",
         "settings": {
@@ -288,13 +325,7 @@ async fn traffic_status(
     if live {
         return Ok(Json(payload));
     }
-    payload["vhosts"] = json!(snapshot
-        .envelope
-        .config
-        .vhosts
-        .iter()
-        .map(|vhost| json!({"id": vhost.id, "hosts": vhost.frontend.hosts}))
-        .collect::<Vec<_>>());
+    payload["vhosts"] = json!(options);
     Ok(Json(payload))
 }
 
@@ -321,15 +352,9 @@ async fn cache_status(
         }
     };
     let snapshot = state.config.load_full();
-    if query
-        .vhost
-        .as_ref()
-        .is_some_and(|id| !snapshot.envelope.config.vhosts.iter().any(|v| &v.id == id))
-    {
-        return Err(ApiError(
-            StatusCode::NOT_FOUND,
-            "unknown vhost cache scope".into(),
-        ));
+    let (vhosts, options, catalog_version) = monitored_vhost_catalog(&state);
+    if query.vhost.as_ref().is_some_and(|id| !vhosts.iter().any(|vhost| &vhost.id == id)) {
+        return Err(ApiError(StatusCode::NOT_FOUND, "unknown vhost cache scope".into()));
     }
     let dashboard = state.cache.dashboard(
         query.vhost.as_deref(),
@@ -338,6 +363,7 @@ async fn cache_status(
     );
     let mut payload = json!({
         "revision": snapshot.envelope.revision,
+        "catalog_version": catalog_version,
         "metrics": state.cache.view(),
         "dashboard": dashboard,
         "bans": state.cache.bans()
@@ -346,9 +372,11 @@ async fn cache_status(
         return Ok(Json(payload));
     }
     payload["settings"] = json!(snapshot.envelope.config.cache);
-    payload["vhosts"] = json!(snapshot.envelope.config.vhosts.iter().map(|vhost| {
-        json!({"id":vhost.id, "hosts":vhost.frontend.hosts, "metrics":state.cache.scope_view(&vhost.id),
-            "settings":vhost.cache.resolve(&snapshot.envelope.config.cache).ok()})
+    payload["vhosts"] = json!(vhosts.iter().zip(options.iter()).map(|(vhost, option)| {
+        let mut item = option.clone();
+        item["metrics"] = json!(state.cache.scope_view(&vhost.id));
+        item["settings"] = json!(vhost.cache.resolve(&snapshot.envelope.config.cache).ok());
+        item
     }).collect::<Vec<_>>());
     Ok(Json(payload))
 }
