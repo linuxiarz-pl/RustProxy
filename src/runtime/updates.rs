@@ -17,6 +17,31 @@ impl App {
             .await
             .as_ref()
             .map(|(path, _)| path.clone());
+        if let Some(listeners) = headless_listeners() {
+            // Headless: the file (or, with only --route, an empty document)
+            // plus the command-line and "headless" TLS sources.
+            let load = tokio::task::spawn_blocking(move || {
+                external_config::load_headless(file.as_deref(), listeners)
+            })
+            .await
+            .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")))?;
+            ensure_headless_supported(&load.config)
+                .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")))?;
+            let envelope = self
+                .update_as_action(
+                    Update {
+                        expected_revision,
+                        config: load.config,
+                    },
+                    "file-reload".into(),
+                    None,
+                    Some(load.fingerprint),
+                )
+                .await?;
+            publish_headless_tls(load.tls, load.watch);
+            return Ok(envelope);
+        }
         let Some(file) = file else {
             let config = self.config.load().envelope.config.clone();
             return self
@@ -30,17 +55,10 @@ impl App {
                 .await;
         };
         let (config, fingerprint) =
-            tokio::task::spawn_blocking(move || match headless_listeners() {
-                Some(listeners) => external_config::read_headless(&file, listeners),
-                None => external_config::read(&file),
-            })
-            .await
-            .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
-            .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")))?;
-        if headless_enabled() {
-            ensure_headless_supported(&config)
+            tokio::task::spawn_blocking(move || external_config::read(&file))
+                .await
+                .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
                 .map_err(|e| ApiError(StatusCode::UNPROCESSABLE_ENTITY, format!("{e:#}")))?;
-        }
         self.update_as_action(
             Update {
                 expected_revision,

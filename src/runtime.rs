@@ -5,7 +5,10 @@ include!("runtime/updates.rs");
 include!("runtime/certificates.rs");
 include!("runtime/docker.rs");
 include!("runtime/headless.rs");
+include!("runtime/headless_tls.rs");
 include!("runtime/health_endpoint.rs");
 
 #[cfg(test)]
 include!("runtime/tests.rs");
+#[cfg(test)]
+include!("runtime/headless_tls_tests.rs");

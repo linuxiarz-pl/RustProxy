@@ -23,16 +23,106 @@ pub fn read_headless(
     path: &Path,
     listeners: &crate::settings::Listeners,
 ) -> Result<(Config, Fingerprint)> {
-    let (contents, fingerprint) = read_bytes(path)?;
-    Ok((headless_config(&contents, listeners)?, fingerprint))
+    let load = load_headless(Some(path), listeners)?;
+    Ok((load.config, load.fingerprint))
 }
 
+/// A headless configuration with every command-line and file TLS source applied.
+pub struct HeadlessLoad {
+    pub config: Config,
+    pub fingerprint: Fingerprint,
+    /// Effective TLS sources (command line + `"headless"` section of the file).
+    pub tls: crate::runtime::HeadlessTls,
+    /// Number of certificates the TLS sources added.
+    pub added_certificates: usize,
+    /// Automatic reload on file changes (`--watch` or `"headless": {"watch": true}`).
+    pub watch: bool,
+}
+
+/// Loads the headless configuration with the options registered at start.
+/// Without a file (only `--route`) an empty document is used.
+pub fn load_headless(
+    path: Option<&Path>,
+    listeners: &crate::settings::Listeners,
+) -> Result<HeadlessLoad> {
+    let default = crate::runtime::HeadlessOptions::default();
+    let options = crate::runtime::headless_options().unwrap_or(&default);
+    load_headless_with(
+        path,
+        listeners,
+        options,
+        crate::runtime::headless_cert_dir(),
+    )
+}
+
+pub fn load_headless_with(
+    path: Option<&Path>,
+    listeners: &crate::settings::Listeners,
+    options: &crate::runtime::HeadlessOptions,
+    cert_dir: Option<&Path>,
+) -> Result<HeadlessLoad> {
+    let (contents, fingerprint) = match path {
+        Some(path) => read_bytes(path)?,
+        None => {
+            let contents = b"{}".to_vec();
+            let fingerprint = Sha256::digest(&contents).into();
+            (contents, fingerprint)
+        }
+    };
+    let (mut config, file) = headless_document(&contents, listeners, options)?;
+    let base = match path.and_then(Path::parent) {
+        Some(parent) => parent.to_owned(),
+        None => std::env::current_dir()?,
+    };
+    let tls = options.resolve(&file, &base)?;
+    let added_certificates = crate::runtime::apply_headless_tls(&mut config, &tls, cert_dir)?;
+    Ok(HeadlessLoad {
+        config,
+        fingerprint,
+        tls,
+        added_certificates,
+        watch: options.watch || file.watch,
+    })
+}
+
+/// Reads a headless document without command-line options; the `"headless"`
+/// section is accepted and ignored.
 pub fn headless_config(contents: &[u8], listeners: &crate::settings::Listeners) -> Result<Config> {
+    Ok(headless_document(contents, listeners, &Default::default())?.0)
+}
+
+fn headless_document(
+    contents: &[u8],
+    listeners: &crate::settings::Listeners,
+    options: &crate::runtime::HeadlessOptions,
+) -> Result<(Config, crate::runtime::HeadlessFileSettings)> {
     let mut value: serde_json::Value =
         serde_json::from_slice(contents).context("invalid --config JSON")?;
     let object = value
         .as_object_mut()
         .context("configuration file must contain a JSON object")?;
+    let settings: crate::runtime::HeadlessFileSettings = match object.remove("headless") {
+        Some(section) => serde_json::from_value(section).context("invalid \"headless\" section")?,
+        None => Default::default(),
+    };
+    if !options.routes.is_empty() {
+        let vhosts = object
+            .entry("vhosts")
+            .or_insert_with(|| serde_json::Value::Array(Vec::new()))
+            .as_array_mut()
+            .context("\"vhosts\" must be an array")?;
+        for route in &options.routes {
+            let id = route.id();
+            ensure!(
+                !vhosts
+                    .iter()
+                    .any(|vhost| vhost.get("id").and_then(serde_json::Value::as_str)
+                        == Some(id.as_str())),
+                "--route vhost id {id} is already used in the configuration file"
+            );
+            vhosts.push(route.vhost_json(options.force_https));
+        }
+    }
     let declared = object
         .get("listeners")
         .and_then(|item| item.get("endpoints"))
@@ -77,7 +167,8 @@ pub fn headless_config(contents: &[u8], listeners: &crate::settings::Listeners) 
     object
         .entry("geoip_updates")
         .or_insert_with(|| serde_json::json!({ "enabled": false }));
-    serde_json::from_value(value).context("invalid --config JSON")
+    let config = serde_json::from_value(value).context("invalid --config JSON")?;
+    Ok((config, settings))
 }
 
 fn read_bytes(path: &Path) -> Result<(Vec<u8>, Fingerprint)> {

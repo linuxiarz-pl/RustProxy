@@ -40,7 +40,8 @@ async fn read_external_pem(file: PathBuf, private: bool) -> Result<Zeroizing<Vec
 }
 async fn config_command(dir: PathBuf, addr: SocketAddr, action: ConfigCommand) -> Result<()> {
     let action = match action {
-        ConfigCommand::Validate { file } => {
+        ConfigCommand::Validate { file, tls } => {
+            tls.resolve(false)?;
             let config = read_config_file(file).await?;
             let proxy_addr = std::env::var("RUST_PROXY_PROXY_LISTEN")
                 .unwrap_or_else(|_| "127.0.0.1:8080".into())

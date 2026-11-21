@@ -1,0 +1,22 @@
+{
+  "headless": {
+    "acme": {
+      "email": "ops@example.com",
+      "agree_tos": true,
+      "provider": "cloudflare",
+      "dns_credentials": "/etc/rustproxy/cloudflare.ini",
+      "propagation_seconds": 30,
+      "domains": ["example.com,*.example.com"]
+    }
+  },
+  "vhosts": [
+    {
+      "id": "apps",
+      "force_ssl": true,
+      "frontend": { "hosts": ["*.example.com", "example.com"] },
+      "backends": [
+        { "id": "ingress", "url": "http://127.0.0.1:3000", "allow_private": true }
+      ]
+    }
+  ]
+}

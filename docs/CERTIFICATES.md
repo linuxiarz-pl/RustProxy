@@ -11,6 +11,8 @@ ancestor even though it can host a Web Server document root. See
 [Installation: external paths](INSTALL.md#linux-debrpm-read-only-access-to-external-paths)
 for scoped ACLs and Certbot renewal handling.
 
+**Headless mode (no panel):** since 0.40.0 certificate files and whole directories (Certbot `live/`, acme.sh, flat `name.crt`+`name.key`) can be given in the `"headless"` section of the JSON file or with `--tls-cert-file`/`--tls-cert-dir`, and DV certificates can be issued and renewed automatically (`headless.acme` / `--acme-domains`, or `auto` for every vhost host; HTTP-01 or DNS-01 through the same Certbot worker and providers as the panel). Host names are taken from the certificate SAN. See [Headless mode: HTTPS](HEADLESS.md#https-certificate-files-and-automatic-certificates).
+
 ### Certificate file permission command preview
 The permissions explanation now appears next to generated read/traversal ACL commands, rather than alongside the path inputs. The **Copy commands** action is offered only after a valid path selection produces a command preview. These commands grant read access to the certificate/private key and traversal of parent directories; they do not grant write permission.
 
