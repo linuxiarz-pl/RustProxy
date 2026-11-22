@@ -31,7 +31,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 ## Security and access
 
 - [Access and authentication](ACCESS.md) — ACLs, countries, rate limits, Basic Auth, Forward Auth and OIDC.
-- [Certificates](CERTIFICATES.md) — PEM import, ACME HTTP-01/DNS-01, external Certbot files and automatic renewal.
+- [Certificates](CERTIFICATES.md) — PEM import, ACME HTTP-01/DNS-01, external Certbot files, automatic and forced renewal.
 - [Security model](SECURITY.md) — trust boundaries and deployment recommendations.
 
 ## Performance and delivery

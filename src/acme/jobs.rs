@@ -24,8 +24,15 @@ impl Manager {
         id: &str,
         actor: String,
         dry_run: bool,
+        force: bool,
         automatic: bool,
     ) -> Result<Job, ApiError> {
+        if force && (dry_run || automatic) {
+            return Err(ApiError(
+                StatusCode::BAD_REQUEST,
+                "acme.force_invalid".into(),
+            ));
+        }
         let directory = state.policy.cert_dir.clone().ok_or_else(|| {
             ApiError(StatusCode::CONFLICT, "acme.no_certificate_directory".into())
         })?;
@@ -74,6 +81,8 @@ impl Manager {
             status: "running",
             kind: if dry_run {
                 "renewal-dry-run"
+            } else if force {
+                "renewal-forced"
             } else {
                 "renewal"
             },
@@ -86,7 +95,12 @@ impl Manager {
             provider: issuer.provider.clone(),
             domains,
             environment: issuer.environment.clone(),
-            message: "acme.renewing".into(),
+            message: if force {
+                "acme.renewing_forced"
+            } else {
+                "acme.renewing"
+            }
+            .into(),
             certificate: None,
         };
         state
@@ -95,6 +109,8 @@ impl Manager {
                 &actor,
                 if dry_run {
                     "acme.renew_dry_run"
+                } else if force {
+                    "acme.renew_forced"
                 } else {
                     "acme.renew"
                 },
@@ -104,7 +120,7 @@ impl Manager {
             .map_err(crate::auth::internal)?;
         *state.acme.job.lock().unwrap_or_else(|e| e.into_inner()) = Some(job.clone());
         let mut request = serde_json::json!({"action":"renew","certificate_id":cert.id,"provider":issuer.provider,
-            "environment":issuer.environment,"cert_file":cert.cert_file,"key_file":cert.key_file,"dry_run":dry_run});
+            "environment":issuer.environment,"cert_file":cert.cert_file,"key_file":cert.key_file,"dry_run":dry_run,"force":force});
         if issuer.provider != "http01" {
             let data_dir = state.policy.data_dir.as_ref().ok_or_else(|| {
                 ApiError(StatusCode::CONFLICT, "acme.secret_store_unavailable".into())
@@ -155,6 +171,8 @@ impl Manager {
                             "acme.renewal_test_ok"
                         } else if changed {
                             "acme.renewed"
+                        } else if force {
+                            "acme.force_unchanged"
                         } else {
                             "acme.not_due"
                         }
@@ -312,6 +330,7 @@ pub async fn renewal_loop(
                 state.clone(),
                 &cert.id,
                 "system:certificate-renewal".into(),
+                false,
                 false,
                 true,
             )

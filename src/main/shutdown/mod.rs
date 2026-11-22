@@ -108,6 +108,49 @@ async fn config_command(dir: PathBuf, addr: SocketAddr, action: ConfigCommand) -
 }
 
 async fn tls_command(dir: PathBuf, addr: SocketAddr, action: TlsCommand) -> Result<()> {
+    if let TlsCommand::Renew { ids, force, dry_run } = &action {
+        ensure!(
+            ids.len() == 1,
+            "panel mode renews one managed certificate: pass exactly one --id (see Settings → Certificates → Automatic renewal)"
+        );
+        let id = ids[0].clone();
+        auth::prepare_directory(&dir)?;
+        let path = dir.join("config.sqlite3");
+        ensure!(
+            path.is_file(),
+            "database does not exist at {}; start rust-proxy serve first",
+            path.display()
+        );
+        auth::prepare_database(&path)?;
+        let store = Store::open(&path, &Config::default()).await?;
+        let admin = LocalAdminClient::connect(&dir, addr).await?;
+        let (force, dry_run) = (*force, *dry_run);
+        let result = async {
+            let record = store.admin_record().await?.context("create the administrator first")?;
+            let session = store.create_session(record.generation, "cli", None).await?.context("credentials changed; retry CLI operation")?;
+            let body = serde_json::json!({"certificate_id": id, "dry_run": dry_run, "force": force}).to_string();
+            let response = api(&admin, &session, Method::POST, "/api/acme/renew", Some(body)).await;
+            if let Err(error) = store.end_session(&session.session).await {
+                tracing::warn!(%error, "CLI session cleanup failed; the capability expires after 60 seconds");
+            }
+            let payload: serde_json::Value = serde_json::from_str(&response?)?;
+            let what = if dry_run {
+                "Renewal validation (dry run)"
+            } else if force {
+                "Forced renewal"
+            } else {
+                "Renewal check"
+            };
+            println!(
+                "{what} of certificate {id} started (job {}). Certbot runs in the background; the result appears in the panel under Automatic renewal and in the audit log.",
+                payload["job"]["id"].as_str().unwrap_or("?")
+            );
+            Ok::<_, anyhow::Error>(())
+        }
+        .await;
+        store.close().await;
+        return result;
+    }
     if matches!(&action, TlsCommand::Reload) {
         auth::prepare_directory(&dir)?;
         let path = dir.join("config.sqlite3");
@@ -227,6 +270,7 @@ async fn tls_command(dir: PathBuf, addr: SocketAddr, action: TlsCommand) -> Resu
             }
             TlsCommand::Deploy { .. } => unreachable!("handled above"),
             TlsCommand::Reload => unreachable!("handled above"),
+            TlsCommand::Renew { .. } => unreachable!("handled above"),
         }
         Ok::<_, anyhow::Error>(())
     })

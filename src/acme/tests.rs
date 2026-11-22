@@ -5,7 +5,7 @@ mod renewal_regressions {
         config::{self, Config, ValidationPolicy},
         db::Store,
     };
-    async fn configured(automatic: bool) -> (Arc<App>, tempfile::TempDir, Certificate, Value) {
+    pub(super) async fn configured(automatic: bool) -> (Arc<App>, tempfile::TempDir, Certificate, Value) {
         let directory = tempfile::tempdir().unwrap();
         let cert_dir = directory.path().join("certs");
         crate::tls::initialize_default(&cert_dir).unwrap();
@@ -251,5 +251,69 @@ mod runtime_metadata_tests {
             "Name: pip\nVersion: 25.0\n",
         );
         assert!(runtime_versions(&executable, true, None).pip.is_none());
+    }
+}
+
+mod forced_renewal {
+    use super::*;
+
+    fn request(force: bool, targets: &[&str], requested_at: i64) -> HeadlessRenewRequest {
+        HeadlessRenewRequest {
+            force,
+            targets: targets.iter().map(|t| t.to_string()).collect(),
+            requested_at,
+        }
+    }
+
+    #[test]
+    fn headless_renew_request_round_trips_and_is_consumed_once() {
+        let temp = tempfile::tempdir().unwrap();
+        let now = crate::auth::now();
+        let written = request(true, &["example.com"], now);
+        let path = write_headless_renew_request(temp.path(), &written).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        assert_eq!(take_headless_renew_request(temp.path(), now).unwrap(), Some(written));
+        assert!(!path.exists());
+        assert_eq!(take_headless_renew_request(temp.path(), now).unwrap(), None);
+    }
+
+    #[test]
+    fn stale_or_invalid_headless_renew_requests_are_discarded() {
+        let temp = tempfile::tempdir().unwrap();
+        let now = crate::auth::now();
+        write_headless_renew_request(temp.path(), &request(true, &[], now - 3600)).unwrap();
+        assert!(take_headless_renew_request(temp.path(), now).is_err());
+        assert!(!temp.path().join(HEADLESS_ACME_RENEW_FILE).exists());
+
+        assert!(write_headless_renew_request(temp.path(), &request(true, &["a b"], now)).is_err());
+        std::fs::write(temp.path().join(HEADLESS_ACME_RENEW_FILE), b"{\"force\":1}").unwrap();
+        assert!(take_headless_renew_request(temp.path(), now).is_err());
+        assert!(!temp.path().join(HEADLESS_ACME_RENEW_FILE).exists());
+    }
+
+    #[test]
+    fn headless_renew_request_selects_by_id_or_domain() {
+        let names = vec!["example.com".to_owned(), "www.example.com".to_owned()];
+        let id = crate::runtime::headless_acme_certificate_id(&names);
+        assert!(request(true, &[], 0).selects(&id, &names));
+        assert!(request(true, &["WWW.example.com"], 0).selects(&id, &names));
+        assert!(request(true, &[id.as_str()], 0).selects(&id, &names));
+        assert!(!request(true, &["other.example"], 0).selects(&id, &names));
+    }
+
+    #[tokio::test]
+    async fn forced_renewal_cannot_be_a_dry_run_or_automatic() {
+        let (app, _directory, cert, _) = super::renewal_regressions::configured(true).await;
+        for (dry_run, automatic) in [(true, false), (false, true)] {
+            let error = Manager::renew(app.clone(), &cert.id, "test".into(), dry_run, true, automatic)
+                .await
+                .unwrap_err();
+            assert_eq!(error.0, StatusCode::BAD_REQUEST);
+            assert_eq!(error.1, "acme.force_invalid");
+        }
     }
 }

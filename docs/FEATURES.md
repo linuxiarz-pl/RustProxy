@@ -42,7 +42,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 ## Certificates
 
 - Self-signed certificates, PEM import and externally managed certificate paths (for example Certbot).
-- Managed ACME with HTTP-01 and DNS-01 (Cloudflare, OVH, RFC 2136), automatic renewal and job history.
+- Managed ACME with HTTP-01 and DNS-01 (Cloudflare, OVH, RFC 2136), automatic renewal, on-demand check, forced renewal (panel, API, `tls renew --force`) and job history.
 - Certificate inventory with expiry, coverage check and bulk assignment to Vhosts.
 - Restricted certificate API keys for deploy/reload from external systems such as OPNsense.
 - Prometheus metrics for the expiry date and remaining days of every installed certificate, ready for alerting.
@@ -97,7 +97,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 
 - Configuration stored in SQLite or in a JSON file, with validation before activation and hot reload.
 - Headless mode without the panel: configuration from a read-only JSON file, catch-all `*` host, reload by `SIGHUP`/`systemctl reload` and a `/healthz` endpoint ([Headless mode](HEADLESS.md)).
-- Headless HTTPS and Traefik-style operation: certificate files or directories (Certbot/acme.sh layouts) and automatic DV certificates with renewal (HTTP-01 or DNS-01 with Cloudflare, OVH, RFC 2136, wildcards), `acme.auto` for every vhost host, configured in a `"headless"` JSON section or on the command line; `--route HOST=URL` without a configuration file, `--force-https`, automatic reload on file changes (`watch`) and a `/certificates` status endpoint ([Headless mode](HEADLESS.md#https-certificate-files-and-automatic-certificates)).
+- Headless HTTPS and Traefik-style operation: certificate files or directories (Certbot/acme.sh layouts) and automatic DV certificates with renewal (HTTP-01 or DNS-01 with Cloudflare, OVH, RFC 2136, wildcards), `acme.auto` for every vhost host, configured in a `"headless"` JSON section or on the command line; `--route HOST=URL` without a configuration file, `--force-https`, automatic reload on file changes (`watch`), forced re-issue of ACME certificates on demand (`rust-proxy --headless tls renew --force`) and a `/certificates` status endpoint ([Headless mode](HEADLESS.md#https-certificate-files-and-automatic-certificates)).
 - Revision history with diff and one-click restore.
 - Encrypted full backups and validated offline restore; encrypted Secret Store for credentials.
 - Docker and Podman discovery through a separate agent: publish containers as Vhosts with one switch, one-time agent provisioning codes, publishing from container labels, multiple domains and certificate lists per agent, per-app HTTP Basic Auth, method policy, rate limit, country access, security and diagnostic headers, a searchable list of published apps, host and container diagnostics with history, authenticated agent process diagnostics and bounded inventory polling, Docker alerts, Prometheus host metrics and optional Docker Overview cards; the Grafana dashboard covers several RustProxy servers.

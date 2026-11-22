@@ -8,6 +8,7 @@ async fn acme_renew(
         &input.certificate_id,
         session.username,
         input.dry_run,
+        input.force,
         false,
     )
     .await?;

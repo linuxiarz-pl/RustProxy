@@ -1458,6 +1458,11 @@
           "dry_run": {
             "type": "boolean",
             "default": false
+          },
+          "force": {
+            "type": "boolean",
+            "default": false,
+            "description": "Request a new certificate now even if Certbot does not consider it due (certbot --force-renewal). Cannot be combined with dry_run. Counts against CA rate limits."
           }
         },
         "additionalProperties": false,
@@ -10781,7 +10786,7 @@
     },
     "/api/acme/renew": {
       "post": {
-        "summary": "Check/renew a managed certificate",
+        "summary": "Check, test or force renewal of a managed certificate",
         "tags": [
           "Certificates"
         ],

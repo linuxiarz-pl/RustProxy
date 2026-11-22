@@ -547,6 +547,7 @@ async fn run(
                     acme.provider,
                     data_dir.join("certs").join(rust_proxy::runtime::HEADLESS_ACME_STATE).display()
                 );
+                println!("  Renew:  rust-proxy --headless tls renew [--force] [--id NAME]");
                 if acme.provider == "http01" && !state.active_listeners.iter().any(|listener| !listener.tls) {
                     tracing::warn!("ACME HTTP-01 needs a plain HTTP listener reachable on port 80");
                 }

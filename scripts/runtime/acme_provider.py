@@ -321,7 +321,7 @@ def certificate_dates(pem: bytes, executable: str | None = None) -> dict:
 
 
 def renewal_request(raw: object) -> dict:
-    if not isinstance(raw, dict) or set(raw) - {"action", "certificate_id", "provider", "environment", "cert_file", "key_file", "dry_run", "credential_ini_b64"}:
+    if not isinstance(raw, dict) or set(raw) - {"action", "certificate_id", "provider", "environment", "cert_file", "key_file", "dry_run", "force", "credential_ini_b64"}:
         raise AcmeError("acme.invalid_renewal_request")
     if raw.get("action") != "renew" or raw.get("provider") not in PROVIDERS or raw.get("environment") not in DIRECTORIES:
         raise AcmeError("acme.invalid_renewal_request")
@@ -331,7 +331,9 @@ def renewal_request(raw: object) -> dict:
         value = raw.get(name)
         if not isinstance(value, str) or not re.fullmatch(r"acme-[A-Za-z0-9_-]{1,80}" + re.escape(suffix), value):
             raise AcmeError("acme.invalid_renewal_request")
-    if type(raw.get("dry_run", False)) is not bool:
+    if type(raw.get("dry_run", False)) is not bool or type(raw.get("force", False)) is not bool:
+        raise AcmeError("acme.invalid_renewal_request")
+    if raw.get("dry_run", False) and raw.get("force", False):
         raise AcmeError("acme.invalid_renewal_request")
     if raw["provider"] != "http01":
         encoded = raw.get("credential_ini_b64")
@@ -343,16 +345,17 @@ def renewal_request(raw: object) -> dict:
             raise AcmeError("acme.invalid_api_credential")
     else:
         credential_ini = b""
-    value = dict(raw, dry_run=raw.get("dry_run", False))
+    value = dict(raw, dry_run=raw.get("dry_run", False), force=raw.get("force", False))
     value["credential_ini"] = credential_ini
     value.pop("credential_ini_b64", None)
     return value
 
 
 def renew(raw: dict, certificate_directory: Path, executable: str | None = None) -> dict:
-    """Renew ONE existing, consented lineage; never force issuance or create a profile.
+    """Renew ONE existing, consented lineage; never create a profile.
 
-    Certbot decides when a certificate is due (including its ARI support). A zero
+    Certbot decides when a certificate is due (including its ARI support) unless
+    the operator explicitly forces a renewal (`--force-renewal`). A zero
     exit status alone does not prove a renewal: compare actual certificate/key
     bytes with the installed generation, so crash-after-renewal is recoverable.
     Dry-run validates challenge access but never stages/deploys its test output.
@@ -406,6 +409,8 @@ def renew(raw: dict, certificate_directory: Path, executable: str | None = None)
                     "--config-dir", str(work / "config"), "--work-dir", str(work / "work"), "--logs-dir", str(work / "logs")]
             if value["dry_run"]:
                 args.append("--dry-run")
+            elif value["force"]:
+                args.append("--force-renewal")
             try:
                 result = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                         stderr=subprocess.DEVNULL, timeout=2100, check=False)

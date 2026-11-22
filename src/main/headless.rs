@@ -33,9 +33,13 @@ async fn headless_reload_loop(
     #[cfg(unix)]
     {
         let mut hangup = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::hangup())?;
+        // SIGUSR1: `rust-proxy --headless tls renew` left a renewal request.
+        let mut renew =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::user_defined1())?;
         loop {
             tokio::select! {
                 _ = shutdown.cancelled() => return Ok(()),
+                _ = renew.recv() => rust_proxy::acme::request_headless_acme_renewal(),
                 _ = hangup.recv() => {
                     let revision = state.config.load().envelope.revision;
                     match state.reload_from_file(revision).await {
@@ -66,7 +70,8 @@ async fn headless_reload_loop(
     }
 }
 
-fn signal_headless_reload(data_dir: &Path) -> Result<()> {
+/// Process id of the running headless service, from `<data-dir>/rustproxy.pid`.
+fn headless_service_pid(data_dir: &Path) -> Result<i32> {
     let path = data_dir.join(HEADLESS_PID_FILE);
     let text = std::fs::read_to_string(&path).with_context(|| {
         format!(
@@ -89,14 +94,25 @@ fn signal_headless_reload(data_dir: &Path) -> Result<()> {
             path.display()
         );
     }
+    Ok(pid)
+}
+
+#[cfg(unix)]
+fn signal_headless_service(pid: i32, signal: libc::c_int) -> Result<()> {
+    let result = unsafe { libc::kill(pid, signal) };
+    ensure!(
+        result == 0,
+        "cannot signal RustProxy process {pid}: {}",
+        io::Error::last_os_error()
+    );
+    Ok(())
+}
+
+fn signal_headless_reload(data_dir: &Path) -> Result<()> {
+    let pid = headless_service_pid(data_dir)?;
     #[cfg(unix)]
     {
-        let result = unsafe { libc::kill(pid, libc::SIGHUP) };
-        ensure!(
-            result == 0,
-            "cannot signal RustProxy process {pid}: {}",
-            io::Error::last_os_error()
-        );
+        signal_headless_service(pid, libc::SIGHUP)?;
         println!(
             "Reload requested (SIGHUP to process {pid}); the result is written to the service log."
         );
@@ -106,6 +122,70 @@ fn signal_headless_reload(data_dir: &Path) -> Result<()> {
     {
         let _ = pid;
         bail!("headless reload by signal is only available on Unix")
+    }
+}
+
+/// Whether the process handles SIGUSR1 (0.40.1+). Older services would be
+/// terminated by it, so the request is refused instead.
+#[cfg(target_os = "linux")]
+fn headless_service_handles_renew(pid: i32) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/status"))
+        .ok()
+        .and_then(|status| {
+            status
+                .lines()
+                .find_map(|line| line.strip_prefix("SigCgt:"))
+                .and_then(|mask| u64::from_str_radix(mask.trim(), 16).ok())
+        })
+        .is_some_and(|mask| mask & (1 << (libc::SIGUSR1 - 1)) != 0)
+}
+
+/// `rust-proxy --headless tls renew [--force] [--id ID|DOMAIN ...]`: asks the
+/// running headless service to check (or re-issue) its ACME certificates now.
+fn signal_headless_renew(data_dir: &Path, targets: Vec<String>, force: bool) -> Result<()> {
+    let pid = headless_service_pid(data_dir)?;
+    #[cfg(target_os = "linux")]
+    ensure!(
+        headless_service_handles_renew(pid),
+        "the running RustProxy (process {pid}) does not accept renewal requests; restart it with version 0.40.1 or newer"
+    );
+    #[cfg(unix)]
+    {
+        let targets: Vec<String> = targets
+            .into_iter()
+            .map(|target| target.trim().to_ascii_lowercase())
+            .filter(|target| !target.is_empty())
+            .collect();
+        let request = rust_proxy::acme::HeadlessRenewRequest {
+            force,
+            targets: targets.clone(),
+            requested_at: rust_proxy::auth::now(),
+        };
+        let path = rust_proxy::acme::write_headless_renew_request(data_dir, &request)?;
+        if let Err(error) = signal_headless_service(pid, libc::SIGUSR1) {
+            let _ = std::fs::remove_file(path);
+            return Err(error);
+        }
+        let scope = if targets.is_empty() {
+            "all headless ACME certificates".to_owned()
+        } else {
+            targets.join(", ")
+        };
+        if force {
+            println!(
+                "Forced renewal requested for {scope} (SIGUSR1 to process {pid}). New certificates are requested from the CA even if not due; progress is written to the service log and /certificates on the health listener."
+            );
+        } else {
+            println!(
+                "Renewal check requested for {scope} (SIGUSR1 to process {pid}). Certificates that are due are renewed; progress is written to the service log and /certificates on the health listener."
+            );
+        }
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (pid, targets, force);
+        bail!("headless renewal requests are only available on Unix")
     }
 }
 

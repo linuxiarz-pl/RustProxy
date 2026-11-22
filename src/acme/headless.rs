@@ -6,6 +6,137 @@
 const HEADLESS_ACME_ACTOR: &str = "system:headless-acme";
 const HEADLESS_ACME_CHECK_SECONDS: i64 = 12 * 3600;
 const HEADLESS_ACME_RETRY_SECONDS: [i64; 6] = [600, 1800, 3600, 3 * 3600, 6 * 3600, 12 * 3600];
+/// Renewal request left in the data directory by `rust-proxy --headless tls renew`.
+pub const HEADLESS_ACME_RENEW_FILE: &str = "headless-acme-renew.json";
+/// Requests older than this (for example written while the service was down)
+/// are discarded instead of forcing a renewal after a later restart.
+const HEADLESS_ACME_RENEW_MAX_AGE: i64 = 600;
+const HEADLESS_ACME_RENEW_MAX_TARGETS: usize = 64;
+
+static HEADLESS_ACME_RENEW: std::sync::LazyLock<tokio::sync::Notify> =
+    std::sync::LazyLock::new(tokio::sync::Notify::new);
+
+/// Operator request to check (or, with `force`, re-issue) headless ACME
+/// certificates now. An empty target list means every headless ACME certificate;
+/// a target is a certificate id (`hl-acme-…`) or one of its domain names.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeadlessRenewRequest {
+    #[serde(default)]
+    pub force: bool,
+    #[serde(default)]
+    pub targets: Vec<String>,
+    pub requested_at: i64,
+}
+
+impl HeadlessRenewRequest {
+    fn validate(&self) -> Result<(), String> {
+        if self.targets.len() > HEADLESS_ACME_RENEW_MAX_TARGETS {
+            return Err("too many renewal targets".into());
+        }
+        for target in &self.targets {
+            if target.is_empty()
+                || target.len() > 253
+                || !target
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'*'))
+            {
+                return Err(format!("invalid renewal target {target:?}"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether this request selects the certificate `id` covering `names`.
+    pub fn selects(&self, id: &str, names: &[String]) -> bool {
+        self.targets.is_empty()
+            || self.targets.iter().any(|target| {
+                target == id || names.iter().any(|name| name.eq_ignore_ascii_case(target))
+            })
+    }
+}
+
+/// Writes a renewal request for the running headless service (atomically,
+/// mode 0600, owned by the owner of the data directory).
+pub fn write_headless_renew_request(
+    data_dir: &std::path::Path,
+    request: &HeadlessRenewRequest,
+) -> anyhow::Result<std::path::PathBuf> {
+    request.validate().map_err(anyhow::Error::msg)?;
+    let path = data_dir.join(HEADLESS_ACME_RENEW_FILE);
+    let temporary = data_dir.join(format!(".{HEADLESS_ACME_RENEW_FILE}.{}", std::process::id()));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    }
+    let _ = std::fs::remove_file(&temporary);
+    let result = (|| {
+        let mut file = options.open(&temporary)?;
+        std::io::Write::write_all(&mut file, &serde_json::to_vec(request)?)?;
+        file.sync_all()?;
+        #[cfg(unix)]
+        {
+            // The CLI usually runs as root while the service runs as its own user.
+            use std::os::unix::fs::MetadataExt;
+            let owner = std::fs::metadata(data_dir)?;
+            if owner.uid() != unsafe { libc::geteuid() } {
+                std::os::unix::fs::chown(&temporary, Some(owner.uid()), Some(owner.gid()))?;
+            }
+        }
+        std::fs::rename(&temporary, &path)?;
+        Ok::<_, anyhow::Error>(())
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    result.map(|()| path)
+}
+
+/// Reads and removes a pending renewal request. Invalid or stale requests are
+/// removed and reported as errors.
+pub fn take_headless_renew_request(
+    data_dir: &std::path::Path,
+    now: i64,
+) -> Result<Option<HeadlessRenewRequest>, String> {
+    let path = data_dir.join(HEADLESS_ACME_RENEW_FILE);
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW);
+    }
+    let file = match options.open(&path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            let _ = std::fs::remove_file(&path);
+            return Err(format!("cannot read {}: {error}", path.display()));
+        }
+    };
+    let mut text = Vec::new();
+    let read = std::io::Read::read_to_end(&mut std::io::Read::take(file, 65_537), &mut text);
+    let _ = std::fs::remove_file(&path);
+    read.map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    if text.len() > 65_536 {
+        return Err("renewal request is too large".into());
+    }
+    let request: HeadlessRenewRequest =
+        serde_json::from_slice(&text).map_err(|error| format!("invalid renewal request: {error}"))?;
+    request.validate()?;
+    if request.requested_at + HEADLESS_ACME_RENEW_MAX_AGE < now || request.requested_at > now + 60 {
+        return Err("renewal request is stale (written while the service was not running?)".into());
+    }
+    Ok(Some(request))
+}
+
+/// Wakes the headless ACME task to process a renewal request (SIGUSR1).
+pub fn request_headless_acme_renewal() {
+    HEADLESS_ACME_RENEW.notify_one();
+}
 
 fn headless_acme_due(
     directory: &std::path::Path,
@@ -289,6 +420,7 @@ pub async fn headless_loop(
     let mut next: std::collections::HashMap<String, i64> = Default::default();
     let mut failures: std::collections::HashMap<String, usize> = Default::default();
     let mut fingerprint: Option<(String, String)> = None;
+    let mut forced: std::collections::HashSet<String> = Default::default();
     loop {
         let Some(state) = weak.upgrade() else {
             return;
@@ -298,6 +430,25 @@ pub async fn headless_loop(
             return;
         };
         let acme = crate::runtime::headless_tls().and_then(|tls| tls.acme);
+        let renew_request = match state.policy.data_dir.clone() {
+            Some(data_dir) => {
+                let now = crate::auth::now();
+                tokio::task::spawn_blocking(move || take_headless_renew_request(&data_dir, now))
+                    .await
+                    .unwrap_or_else(|_| Err("acme.validation_worker_failed".into()))
+            }
+            None => Ok(None),
+        };
+        let renew_request = match renew_request {
+            Ok(request) => request,
+            Err(error) => {
+                tracing::error!(%error, "headless ACME renewal request ignored");
+                None
+            }
+        };
+        if renew_request.is_some() && acme.is_none() {
+            tracing::warn!("headless ACME renewal requested, but no ACME certificates are configured");
+        }
         if let Some(acme) = acme.clone() {
             // A changed provider/environment makes every certificate due again.
             let current = (acme.provider.clone(), acme.environment.clone());
@@ -329,6 +480,36 @@ pub async fn headless_loop(
             if let Ok(mut status) = HEADLESS_ACME_STATUS.lock() {
                 status.retain(|id, _| ids.contains(id));
             }
+            forced.retain(|id| ids.contains(id));
+            if let Some(request) = &renew_request {
+                let selected: Vec<String> = wanted
+                    .iter()
+                    .map(|(names, _)| (crate::runtime::headless_acme_certificate_id(names), names))
+                    .filter(|(id, names)| request.selects(id, names))
+                    .map(|(id, _)| id)
+                    .collect();
+                for target in &request.targets {
+                    let known = wanted.iter().any(|(names, _)| {
+                        HeadlessRenewRequest {
+                            targets: vec![target.clone()],
+                            ..Default::default()
+                        }
+                        .selects(&crate::runtime::headless_acme_certificate_id(names), names)
+                    });
+                    if !known {
+                        tracing::warn!(%target, "headless ACME renewal target matches no ACME certificate");
+                    }
+                }
+                for id in &selected {
+                    next.remove(id);
+                    failures.remove(id);
+                    if request.force {
+                        forced.insert(id.clone());
+                    }
+                }
+                tracing::info!(certificates = ?selected, force = request.force,
+                    "headless ACME renewal requested by the operator");
+            }
             for (names, auto) in &wanted {
                 if shutdown.is_cancelled() {
                     return;
@@ -342,15 +523,21 @@ pub async fn headless_loop(
                 if next.get(&id).is_some_and(|at| *at > now) {
                     continue;
                 }
+                let force = forced.contains(&id);
                 let dir = directory.clone();
                 let check_acme = acme.clone();
                 let check_id = id.clone();
                 let check_names = names.clone();
-                let due = tokio::task::spawn_blocking(move || {
-                    headless_acme_due(&dir, &check_acme, &check_id, &check_names)
-                })
-                .await
-                .unwrap_or_else(|_| Err("acme.validation_worker_failed".into()));
+                let due = if force {
+                    tracing::info!(certificate = %id, domains = ?names, "forced ACME renewal");
+                    Ok(true)
+                } else {
+                    tokio::task::spawn_blocking(move || {
+                        headless_acme_due(&dir, &check_acme, &check_id, &check_names)
+                    })
+                    .await
+                    .unwrap_or_else(|_| Err("acme.validation_worker_failed".into()))
+                };
                 match due {
                     Ok(false) => {
                         next.insert(id.clone(), now + HEADLESS_ACME_CHECK_SECONDS);
@@ -377,6 +564,9 @@ pub async fn headless_loop(
                     Err(error) => Err(error),
                 };
                 let now = crate::auth::now();
+                if result.as_ref().err().is_none_or(|error| error != "acme.job_busy") {
+                    forced.remove(&id);
+                }
                 match result {
                     Ok(()) => {
                         failures.remove(&id);
@@ -437,6 +627,7 @@ pub async fn headless_loop(
         tokio::select! {
             _ = shutdown.cancelled() => return,
             _ = crate::runtime::headless_changed() => {}
+            _ = HEADLESS_ACME_RENEW.notified() => {}
             _ = tokio::time::sleep(Duration::from_secs(wait as u64)) => {}
         }
     }
