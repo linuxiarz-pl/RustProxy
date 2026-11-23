@@ -1,6 +1,6 @@
 "use strict";
 let vhostCacheRulesEditor = null;
-let basicEditor = null, locationsReader = () => [], aclControl = null, editing = null, revision = null, dirty = false, initialized = false, readBindings = () => [], readHosts = () => [], countryRatesReader = () => [], uaRatesReader = () => [], pagesEditor = null, stagedCertificates = [], uploading = false, draftEpoch = 0, backendHealthEditorControl = null;
+let basicEditor = null, locationsReader = () => [], aclControl = null, editing = null, revision = null, dirty = false, initialized = false, readBindings = () => [], readHosts = () => [], countryRatesReader = () => [], uaRatesReader = () => [], pagesEditor = null, stagedCertificates = [], uploading = false, draftEpoch = 0, backendHealthEditorControl = null, vhostBalancingControl = null;
 const chartHistory = new Map();
 const backendTrafficHistory = new Map();
 const backendRequestHistory = new Map();
@@ -345,22 +345,31 @@ function openLocationHelp(topic = "locations") {
   }
   dialog.showModal();
 }
+const LOCATION_GROUP = "__group__";
 function locationsEditor(parent, values) {
   const toolbar = el("div", undefined, "vh-wide location-toolbar"), rows = el("div", undefined, "vh-wide vh-locations");
   const addTop = button("locationAdd", () => { add(); sync(); }, "primary");
-  toolbar.append(addTop, button("documentation", () => openLocationHelp("locations")));
-  parent.append(toolbar); note(parent, "locationHelp"); parent.append(rows); let reloading = false;
+  const addHostRule = button("rtAddHostRule", () => { add({ id: nextId("host-rule"), match_type: "any", conditions: [{ source: "header", name: "", operator: "equals", values: [] }] }, true); sync(); });
+  toolbar.append(addTop, addHostRule, button("documentation", () => openLocationHelp("locations")));
+  parent.append(toolbar); note(parent, "locationHelp"); note(parent, "rtOrderHelp");
+  const tester = routingTester(parent, () => readRows());
+  parent.append(rows); let reloading = false;
+  const nextId = base => { const used = new Set([...rows.children].map(r => str("location-id", r))); let n = 1; while (used.has(`${base}-${n}`)) n++; return `${base}-${n}`; };
   function readRows() {
     return [...rows.children].map(r => {
       const action = str("location-action", r), rewriteMode = str("location-rewrite-mode", r);
       const handled = action === "proxy" || action === "web_server";
       const internal = yes("location-internal", r), fallbackTarget = str("location-error-target", r);
       const fallbackStatuses = lines(str("location-error-statuses", r)).map(value => Number(value));
+      const matchType = internal ? "prefix" : str("location-match", r), conditions = internal ? [] : r.readConditions();
       return {
-        id: str("location-id", r), internal, path_prefix: internal ? "/" : str("location-path", r), match_type: internal ? "prefix" : str("location-match", r),
+        id: str("location-id", r), internal, path_prefix: internal || matchType === "any" ? "/" : str("location-path", r), match_type: matchType,
+        ...(conditions.length ? { conditions } : {}),
         source: action === "web_server" ? { type: "web_server", web_service_id: str("location-web-service", r) } : { type: "reverse_proxy" },
-        backend_id: action === "proxy" ? (str("location-backend", r) || null) : null,
-        enabled: yes("location-enabled", r), cache: action === "proxy" ? (str("location-cache", r) === "" ? null : str("location-cache", r) === "on") : false,
+        backend_id: action === "proxy" && !["", LOCATION_GROUP].includes(str("location-backend", r)) ? str("location-backend", r) : null,
+        backend_ids: action === "proxy" && str("location-backend", r) === LOCATION_GROUP ? r.groupIds() : [],
+        load_balancing: action === "proxy" && ["", LOCATION_GROUP].includes(str("location-backend", r)) ? r.readBalancing() : null,
+        enabled: yes("location-enabled", r), cache: action === "proxy" && !conditions.length ? (str("location-cache", r) === "" ? null : str("location-cache", r) === "on") : conditions.length ? null : false,
         acl_profile_id: str("location-acl-profile", r) || null,
         acl: r.readAcl(),
         country_access: { mode: str("location-country-mode", r), countries: lines(str("location-country-list", r)).map(value => value.toUpperCase()) },
@@ -373,24 +382,57 @@ function locationsEditor(parent, values) {
       };
     });
   }
-  function sync() { if (reloading) return; try { read("paths").value = JSON.stringify(readRows(), null, 2); changed(); } catch { } }
-  function memberOptions(select, chosen = select.value) { const base = text("option", "locationPool"); base.value = ""; select.replaceChildren(base, ...[...form.querySelectorAll(".vh-member")].map(m => { const id = str("member-id", m), o = el("option", `${id} / ${str("member-url", m)}`); o.value = id; return o; })); if (chosen && !Array.from(select.options).some(o => o.value === chosen)) { const o = el("option", `${chosen} / ${t("locationMissing")}`); o.value = chosen; select.append(o); } select.value = chosen; }
-  function add(value = {}) {
+  function sync() { if (reloading) return; try { read("paths").value = JSON.stringify(readRows(), null, 2); changed(); } catch { } tester?.run(); }
+  function memberOptions(select, chosen = select.value) { const base = text("option", "locationPool"); base.value = ""; const groupOption = text("option", "locationBackendGroup"); groupOption.value = LOCATION_GROUP; select.replaceChildren(base, groupOption, ...[...form.querySelectorAll(".vh-member")].map(m => { const id = str("member-id", m), o = el("option", `${id} / ${str("member-url", m)}`); o.value = id; return o; })); if (chosen && !Array.from(select.options).some(o => o.value === chosen)) { const o = el("option", `${chosen} / ${t("locationMissing")}`); o.value = chosen; select.append(o); } select.value = chosen; }
+  function add(value = {}, openConditions = false) {
     if (rows.children.length >= 64) { toast(t("locationLimit"), true); return; }
     const row = el("details", undefined, "vh-location"); row.open = true;
     const summary = el("summary", undefined, "location-summary"), body = el("div", undefined, "vh-grid location-body"); row.append(summary, body);
     const used = new Set([...rows.children].map(r => str("location-id", r))); let suffix = 1; while (used.has(`location-${suffix}`)) suffix++;
     field(body, "location-id", "locationId", value.id || `location-${suffix}`, "text", { required: true, pattern: "[A-Za-z0-9_\\-]{1,64}", maxLength: 64 });
-    const match = field(body, "location-match", "locationMatchType", value.match_type || "prefix", "select", { values: [["prefix", "locationMatchPrefix"], ["prefix_priority", "locationMatchPriority"], ["exact", "locationMatchExact"], ["regex", "locationMatchRegex"], ["regex_insensitive", "locationMatchRegexI"]] });
+    const match = field(body, "location-match", "locationMatchType", value.match_type || "prefix", "select", { values: [["prefix", "locationMatchPrefix"], ["prefix_priority", "locationMatchPriority"], ["exact", "locationMatchExact"], ["regex", "locationMatchRegex"], ["regex_insensitive", "locationMatchRegexI"], ["any", "locationMatchAny"]] });
     const path = field(body, "location-path", "locationPathPattern", value.path_prefix || "/", "text", { required: true, maxLength: 1024 }); path.placeholder = "/api or ^/api/v[0-9]+/";
     const internal = field(body, "location-internal", "locationInternal", value.internal === true, "checkbox", { switch: true });
     const initialAction = value.response ? "return" : value.redirect ? "redirect" : value.source?.type === "web_server" ? "web_server" : "proxy";
     const action = field(body, "location-action", "locationAction", initialAction, "select", { values: [["proxy", "locationProxyAction"], ["web_server", "locationWebServerAction"], ["redirect", "locationRedirectAction"], ["return", "locationReturnAction"]] });
-    const backend = field(body, "location-backend", "backend", value.backend_id || "", "select"); memberOptions(backend, value.backend_id || "");
+    const initialTarget = value.backend_ids?.length ? LOCATION_GROUP : value.backend_id || "";
+    const backend = field(body, "location-backend", "locationTarget", initialTarget, "select"); memberOptions(backend, initialTarget);
     const webService = field(body, "location-web-service", "webService", value.source?.web_service_id || "", "select"); fillWebServices(webService, value.source?.web_service_id || "");
     field(body, "location-enabled", "enabled", value.enabled !== false, "checkbox", { switch: true });
     const cache = field(body, "location-cache", "cacheEnabled", value.cache === true ? "on" : value.cache === false ? "off" : "", "select", { values: [["", "inherit"], ["on", "enabled"], ["off", "notEnabled"]] });
 
+    const conditionBox = el("details", undefined, "vh-wide location-section location-conditions"), conditionBody = el("div", undefined, "vh-grid"); conditionBox.append(text("summary", "rtConditions"), conditionBody); body.append(conditionBox);
+    conditionBox.open = openConditions || Boolean(value.conditions?.length);
+    note(conditionBody, "rtConditionsHelp");
+    const conditions = conditionsEditor(conditionBody, value.conditions || [], () => { syncUi(); sync(); }); row.readConditions = conditions.read;
+    const conditionCacheNote = text("p", "rtNotCachedHelp", "fine vh-wide"); conditionBody.append(conditionCacheNote);
+    const balancing = el("details", undefined, "vh-wide location-section location-balancing"), balancingBody = el("div", undefined, "vh-grid"); balancing.append(text("summary", "locationBalancing"), balancingBody); body.append(balancing);
+    balancing.open = Boolean(value.backend_ids?.length || value.load_balancing);
+    const groupBox = el("div", undefined, "vh-wide location-group"); groupBox.append(text("span", "locationGroupMembers", "location-group-title"));
+    const groupList = el("div", undefined, "location-group-list"); groupBox.append(groupList, text("p", "locationGroupHelp", "fine")); balancingBody.append(groupBox);
+    const groupSelected = new Set(value.backend_ids || []);
+    const renderGroup = () => {
+      const all = balancingMembers(); for (const id of [...groupSelected]) if (!all.some(m => m.id === id)) groupSelected.delete(id);
+      groupList.replaceChildren(...all.filter(m => m.id).map(member => {
+        const label = el("label", undefined, "check location-group-member"), box = document.createElement("input"); box.type = "checkbox"; box.checked = groupSelected.has(member.id);
+        box.addEventListener("change", () => { if (box.checked) groupSelected.add(member.id); else groupSelected.delete(member.id); balancingControl.refresh(); });
+        const tags = [member.pool_eligible ? "" : t("locationOnlyTag"), member.backup ? t("vhBackup") : "", member.enabled ? "" : t("vhOff")].filter(Boolean).join(" · ");
+        label.append(box, el("span", member.id), el("small", tags ? ` ${tags}` : "", "fine")); return label;
+      }));
+    };
+    row.groupIds = () => { const ids = balancingMembers().map(m => m.id).filter(id => groupSelected.has(id)); if (!ids.length) throw new Error(t("locationGroupEmpty").replace("{location}", str("location-id", row))); return ids; };
+    backend.addEventListener("change", () => { if (backend.value === LOCATION_GROUP) balancing.open = true; });
+    const ownBalancing = field(balancingBody, "location-lb-custom", "lbLocationOwn", Boolean(value.load_balancing), "checkbox", { switch: true });
+    const balancingSlot = el("div", undefined, "vh-wide vh-grid"); balancingBody.append(balancingSlot);
+    const balancingControl = balancingEditor(balancingSlot, {
+      names: "location-lb-", value: value.load_balancing || { algorithm: "hash", hash: { source: "path" } }, stickyField: true,
+      members: () => backend.value === LOCATION_GROUP ? balancingMembers().filter(m => groupSelected.has(m.id)) : balancingMembers(),
+      explicit: () => backend.value === LOCATION_GROUP, poolId: () => str("id"), onChange: sync
+    });
+    const inheritNote = text("p", "lbLocationInherit", "fine vh-wide"); balancingBody.append(inheritNote);
+    row.readBalancing = () => { if (!ownBalancing.checked) return null; balancingControl.validate(); const hash = balancingControl.hash(); return { algorithm: balancingControl.algorithm(), ...(hash ? { hash } : {}), sticky: balancingControl.sticky() }; };
+    row.refreshBalancing = () => { renderGroup(); balancingControl.refresh(); };
+    renderGroup();
     const handling = el("details", undefined, "vh-wide location-section"), handlingBody = el("div", undefined, "vh-grid"); handling.append(text("summary", "locationHandling"), handlingBody); body.append(handling);
     field(handlingBody, "location-error-target", "locationErrorFallbackTarget", value.error_fallback?.target || "", "text", { maxLength: 64, pattern: "[A-Za-z0-9_\\-]{0,64}" });
     field(handlingBody, "location-error-statuses", "locationErrorFallbackStatuses", (value.error_fallback?.statuses || [404]).join(", "), "text", { maxLength: 64 });
@@ -442,23 +484,32 @@ function locationsEditor(parent, values) {
     preview.append(previewGrid); body.append(preview);
 
     const actions = el("div", undefined, "vh-wide location-actions");
-    const dedicated = button("locationAddBackend", () => { const members = form.querySelector(".vh-members"); let i = 1; const ids = new Set([...members.children].map(r => str("member-id", r))); while (ids.has(`location-origin-${i}`)) i++; const id = `location-origin-${i}`; memberRow(members, { id, url: "http://127.0.0.1:9001", weight: 1, enabled: true, pool_eligible: false, allow_private: false }); memberOptions(backend, id); sync(); activateTab("backends"); });
-    actions.append(dedicated, button("remove", () => { row.remove(); sync(); })); body.append(actions);
+    const dedicated = button("locationAddBackend", () => { const members = form.querySelector(".vh-members"); let i = 1; const ids = new Set([...members.children].map(r => str("member-id", r))); while (ids.has(`location-origin-${i}`)) i++; const id = `location-origin-${i}`; memberRow(members, { id, url: "http://127.0.0.1:9001", weight: 1, enabled: true, pool_eligible: false, allow_private: false }); if (backend.value === LOCATION_GROUP) { groupSelected.add(id); memberOptions(backend, LOCATION_GROUP); row.refreshBalancing(); } else memberOptions(backend, id); sync(); activateTab("backends"); });
+    const moveUp = button("rtMoveUp", () => { if (row.previousElementSibling) { rows.insertBefore(row, row.previousElementSibling); sync(); } });
+    const moveDown = button("rtMoveDown", () => { if (row.nextElementSibling) { rows.insertBefore(row.nextElementSibling, row); sync(); } });
+    actions.append(moveUp, moveDown, dedicated, button("remove", () => { row.remove(); sync(); })); body.append(actions);
 
     const syncUi = () => {
       const isReturn = action.value === "return", isRedirect = action.value === "redirect", isWeb = action.value === "web_server", isProxy = action.value === "proxy", isRegex = match.value === "regex" || match.value === "regex_insensitive";
-      match.disabled = path.disabled = internal.checked;
-      backend.disabled = !isProxy; cache.disabled = !isProxy; dedicated.disabled = !isProxy;
+      match.disabled = internal.checked; path.disabled = internal.checked || match.value === "any";
+      const conditional = !internal.checked && conditions.count() > 0;
+      conditionBox.hidden = internal.checked; conditionCacheNote.hidden = !conditional;
+      if (conditional) cache.value = "";
+      backend.disabled = !isProxy; cache.disabled = !isProxy || conditional; dedicated.disabled = !isProxy;
+      const isGroup = isProxy && backend.value === LOCATION_GROUP, pinned = isProxy && !["", LOCATION_GROUP].includes(backend.value);
+      balancing.hidden = !isProxy || pinned; groupBox.hidden = !isGroup;
+      ownBalancing.disabled = !isProxy || pinned; balancingSlot.hidden = !ownBalancing.checked; inheritNote.hidden = ownBalancing.checked;
       webService.disabled = !isWeb; webService.required = isWeb;
       returnBox.hidden = !isReturn; redirectBox.hidden = !isRedirect; rewriteMode.disabled = isReturn || isRedirect; rewriteValue.disabled = isReturn || isRedirect || rewriteMode.value === "preserve" || rewriteMode.value === "strip_prefix";
       for (const option of rewriteMode.options) if (option.value === "regex") option.disabled = !isRegex;
       if (!isRegex && rewriteMode.value === "regex") rewriteMode.value = "preserve";
       path.placeholder = isRegex ? "^/api/v[0-9]+/" : "/api/";
-      const id = str("location-id", row) || t("locationId"), pattern = internal.checked ? `@${id}` : (str("location-path", row) || "/");
-      summary.textContent = `${id} · ${internal.checked ? t("locationInternal") : t(`locationMatch_${match.value}`)} · ${pattern} · ${t(isReturn ? "locationReturnShort" : isRedirect ? "locationRedirectShort" : isWeb ? "locationWebServerShort" : "locationProxyShort")}`;
+      const id = str("location-id", row) || t("locationId"), pattern = internal.checked ? `@${id}` : match.value === "any" ? "*" : (str("location-path", row) || "/");
+      const conditionNote = conditional ? ` · ${t("rtConditionCount").replace("{count}", String(conditions.count()))}` : "";
+      summary.textContent = `${id} · ${internal.checked ? t("locationInternal") : t(`locationMatch_${match.value}`)} · ${pattern} · ${t(isReturn ? "locationReturnShort" : isRedirect ? "locationRedirectShort" : isWeb ? "locationWebServerShort" : "locationProxyShort")}${conditionNote}`;
 
       previewStatus.hidden = yes("location-enabled", row);
-      previewValues.match.textContent = `${t(`locationMatch_${match.value}`)} · ${pattern}`;
+      previewValues.match.textContent = `${t(`locationMatch_${match.value}`)} · ${pattern}${conditionNote}`;
       if (isReturn) {
         const status = str("location-response-status", row) || "200", type = str("location-response-type", row) || "text/plain";
         previewValues.handling.textContent = `${t("locationReturnAction")}: HTTP ${status} · ${type} · ${t("locationPreviewBackendSkipped")}`;
@@ -475,8 +526,9 @@ function locationsEditor(parent, values) {
           previewValues.handling.textContent = `${t("locationWebServerAction")}: ${selected}`;
           previewValues.cache.textContent = t("notEnabled");
         } else {
-          const selected = backend.selectedOptions?.[0]?.textContent || t("locationPool");
-          previewValues.handling.textContent = `${t("locationProxyAction")}: ${selected}`;
+          const selected = backend.value === LOCATION_GROUP ? `${t("locationBackendGroup")} (${[...groupSelected].join(", ") || "-"})` : backend.selectedOptions?.[0]?.textContent || t("locationPool");
+          const algorithmLabel = ownBalancing.checked && !balancing.hidden ? ` · ${t(LB_ALGORITHMS.find(([v]) => v === balancingControl.algorithm())?.[1] || "vhAlgorithm")}${balancingControl.algorithm() === "hash" ? ` (${t(LB_SOURCES.find(([v]) => v === balancingControl.hash().source)?.[1] || "lbHash")})` : ""}` : "";
+          previewValues.handling.textContent = `${t("locationProxyAction")}: ${selected}${algorithmLabel}`;
           previewValues.cache.textContent = t(cache.value === "on" ? "enabled" : cache.value === "off" ? "notEnabled" : "inherit");
         }
         const rewriteLabels = { preserve: "locationRewritePreserve", strip_prefix: "locationRewriteStrip", replace_prefix: "locationRewriteReplace", regex: "locationRewriteRegex" };
@@ -499,7 +551,8 @@ function locationsEditor(parent, values) {
   }
   for (const value of values) add(value);
   const bottom = el("div", undefined, "vh-wide location-toolbar location-toolbar-bottom"); bottom.append(button("locationAdd", () => { add(); sync(); }, "primary")); parent.append(bottom);
-  form.querySelector(".vh-members").addEventListener("input", () => { for (const select of rows.querySelectorAll('[name="location-backend"]')) memberOptions(select); });
+  const refreshMembers = () => { for (const select of rows.querySelectorAll('[name="location-backend"]')) memberOptions(select); for (const row of rows.children) row.refreshBalancing?.(); };
+  form.querySelector(".vh-members").addEventListener("input", refreshMembers); form.querySelector(".vh-members").addEventListener("change", refreshMembers);
   read("paths").addEventListener("change", () => { try { const data = JSON.parse(str("paths")); if (!Array.isArray(data) || data.length > 64) return; reloading = true; rows.replaceChildren(); for (const value of data) add(value); } catch { } finally { reloading = false; } });
   sync(); return readRows;
 }

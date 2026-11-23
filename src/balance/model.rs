@@ -29,6 +29,257 @@ pub enum Algorithm {
     LeastTraffic,
     Adaptive,
     IpHash,
+    /// Consistent (rendezvous) hash of a request attribute selected by [`HashSettings`].
+    Hash,
+    /// Power of two random choices: two random members, the less loaded one wins.
+    Random,
+}
+impl Algorithm {
+    /// Algorithms usable when a hash key is missing from a request.
+    pub fn valid_hash_fallback(self) -> bool {
+        matches!(
+            self,
+            Self::RoundRobin | Self::LeastConnections | Self::LeastTraffic | Self::Adaptive | Self::Random
+        )
+    }
+}
+/// Request attribute used as the key of the `hash` algorithm.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HashSource {
+    /// Request path without the query string (HAProxy `balance hash path` / `balance uri`).
+    #[default]
+    Path,
+    /// Path and query string (HAProxy `balance uri whole`).
+    Uri,
+    /// Request host name without the port.
+    Host,
+    /// Client address as seen by RustProxy (same input as `ip_hash`).
+    Ip,
+    /// Value of one request header (`name`).
+    Header,
+    /// Value of one request cookie (`name`).
+    Cookie,
+    /// Value of one query string parameter (`name`).
+    Query,
+}
+impl HashSource {
+    pub fn needs_name(self) -> bool {
+        matches!(self, Self::Header | Self::Cookie | Self::Query)
+    }
+}
+fn default_hash_fallback() -> Algorithm {
+    Algorithm::RoundRobin
+}
+/// Settings of the `hash` algorithm. Hashing is always consistent: members are ranked
+/// with weighted rendezvous hashing, so adding, removing or ejecting a member only moves
+/// the keys that belong to that member.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HashSettings {
+    pub source: HashSource,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Number of leading path directories to hash; 0 hashes the whole path.
+    pub path_depth: u8,
+    pub ignore_case: bool,
+    /// Consistent hashing with bounded loads (percent of the average load per member);
+    /// 0 disables the bound, otherwise 101..=1000.
+    pub balance_factor: u16,
+    /// Algorithm used when the request has no value for the key.
+    #[serde(default = "default_hash_fallback")]
+    pub fallback: Algorithm,
+}
+impl Default for HashSettings {
+    fn default() -> Self {
+        Self {
+            source: HashSource::Path,
+            name: None,
+            path_depth: 0,
+            ignore_case: false,
+            balance_factor: 0,
+            fallback: default_hash_fallback(),
+        }
+    }
+}
+impl HashSettings {
+    pub fn is_default(&self) -> bool {
+        self == &Self::default()
+    }
+    pub fn validate(&self) -> Result<()> {
+        if self.source.needs_name() {
+            let name = self.name.as_deref().unwrap_or("");
+            ensure!(
+                !name.is_empty() && name.len() <= 128,
+                "hash key name is required for header, cookie and query keys (1..128 characters)"
+            );
+            if self.source == HashSource::Header {
+                ensure!(
+                    http::HeaderName::from_bytes(name.as_bytes()).is_ok(),
+                    "hash header name is not a valid HTTP header name"
+                );
+            } else {
+                ensure!(
+                    name.bytes()
+                        .all(|b| b.is_ascii_graphic() && !matches!(b, b';' | b'=' | b'&' | b',')),
+                    "hash cookie/query name must be printable ASCII without ; = & or ,"
+                );
+            }
+        } else {
+            ensure!(
+                self.name.as_deref().is_none_or(str::is_empty),
+                "hash key name is only used with header, cookie and query keys"
+            );
+        }
+        ensure!(self.path_depth <= 32, "hash path_depth must be 0..32");
+        ensure!(
+            self.balance_factor == 0 || (101..=1000).contains(&self.balance_factor),
+            "hash balance_factor must be 0 (off) or 101..1000"
+        );
+        ensure!(
+            self.fallback.valid_hash_fallback(),
+            "hash fallback must be round_robin, least_connections, least_traffic, adaptive or random"
+        );
+        Ok(())
+    }
+    /// Extracts the hash key for a request; `None` when the request has no value.
+    pub fn key(&self, peer: IpAddr, headers: &HeaderMap, uri: Option<&http::Uri>) -> Option<String> {
+        let raw: String = match self.source {
+            HashSource::Ip => return Some(crate::vhost::canonical_ip(peer).to_string()),
+            HashSource::Path => {
+                let path = uri.map(http::Uri::path).filter(|p| !p.is_empty())?;
+                limit_path_depth(path, self.path_depth).to_owned()
+            }
+            HashSource::Uri => {
+                let uri = uri?;
+                let path = limit_path_depth(uri.path(), self.path_depth);
+                match uri.query() {
+                    Some(query) => format!("{path}?{query}"),
+                    None => path.to_owned(),
+                }
+            }
+            HashSource::Host => {
+                let host = uri
+                    .and_then(http::Uri::host)
+                    .map(|h| h.trim_start_matches('[').trim_end_matches(']').to_owned())
+                    .or_else(|| {
+                        headers
+                            .get(http::header::HOST)
+                            .and_then(|v| v.to_str().ok())
+                            .map(|v| strip_port(v).to_owned())
+                    })?;
+                let host = host.trim_end_matches('.').to_ascii_lowercase();
+                if host.is_empty() {
+                    return None;
+                }
+                return Some(host);
+            }
+            HashSource::Header => {
+                let name = self.name.as_deref()?;
+                let values: Vec<&str> = headers
+                    .get_all(name)
+                    .iter()
+                    .filter_map(|v| v.to_str().ok())
+                    .map(str::trim)
+                    .collect();
+                let joined = values.join(",");
+                if joined.is_empty() {
+                    return None;
+                }
+                joined
+            }
+            HashSource::Cookie => {
+                let name = self.name.as_deref()?;
+                headers
+                    .get_all(http::header::COOKIE)
+                    .iter()
+                    .filter_map(|v| v.to_str().ok())
+                    .flat_map(|v| v.split(';'))
+                    .filter_map(|pair| pair.trim().split_once('='))
+                    .find(|(n, _)| *n == name)
+                    .map(|(_, v)| v.trim().to_owned())
+                    .filter(|v| !v.is_empty())?
+            }
+            HashSource::Query => {
+                let name = self.name.as_deref()?;
+                uri?.query()?
+                    .split('&')
+                    .map(|pair| pair.split_once('=').unwrap_or((pair, "")))
+                    .find(|(n, _)| *n == name)
+                    .map(|(_, v)| v.to_owned())
+                    .filter(|v| !v.is_empty())?
+            }
+        };
+        Some(if self.ignore_case {
+            raw.to_lowercase()
+        } else {
+            raw
+        })
+    }
+}
+fn strip_port(host: &str) -> &str {
+    if let Some(rest) = host.strip_prefix('[') {
+        return rest.split_once(']').map_or(host, |(inner, _)| inner);
+    }
+    match host.rsplit_once(':') {
+        Some((name, port)) if !name.contains(':') && port.bytes().all(|b| b.is_ascii_digit()) => name,
+        _ => host,
+    }
+}
+/// Keeps the first `depth` directories of a path (`/a/b/c.mp3`, depth 2 → `/a/b`).
+fn limit_path_depth(path: &str, depth: u8) -> &str {
+    if depth == 0 {
+        return path;
+    }
+    let mut seen = 0u8;
+    for (index, byte) in path.bytes().enumerate() {
+        if byte == b'/' && index > 0 {
+            seen += 1;
+            if seen == depth {
+                return &path[..index];
+            }
+        }
+    }
+    path
+}
+/// Rendezvous score of one member for a key; the lowest score wins.
+pub(crate) fn rendezvous_score(pool_id: &str, key: &str, member_id: &str, weight: u16) -> f64 {
+    let mut hash = Sha256::new();
+    hash.update(pool_id.as_bytes());
+    hash.update(b"|");
+    hash.update(key.as_bytes());
+    hash.update(b"|");
+    hash.update(member_id.as_bytes());
+    let digest = hash.finalize();
+    let n = u64::from_be_bytes([
+        digest[0], digest[1], digest[2], digest[3], digest[4], digest[5], digest[6], digest[7],
+    ]);
+    let unit = (n as f64 + 1.0) / (u64::MAX as f64 + 2.0);
+    -unit.max(f64::MIN_POSITIVE).ln() / f64::from(weight.max(1))
+}
+/// Per-location balancing override: the location uses its own algorithm over its
+/// backend group while sharing health state with the vhost pool.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RouteBalancing {
+    pub algorithm: Algorithm,
+    #[serde(skip_serializing_if = "HashSettings::is_default")]
+    pub hash: HashSettings,
+    pub sticky: StickyMode,
+}
+impl Default for RouteBalancing {
+    fn default() -> Self {
+        Self {
+            algorithm: Algorithm::Hash,
+            hash: HashSettings::default(),
+            sticky: StickyMode::Off,
+        }
+    }
+}
+impl RouteBalancing {
+    pub fn validate(&self) -> Result<()> {
+        self.hash.validate()
+    }
 }
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -197,6 +448,8 @@ pub struct Settings {
     pub retry: RetryPolicy,
     pub sticky: Sticky,
     pub slow_start_seconds: u64,
+    #[serde(skip_serializing_if = "HashSettings::is_default")]
+    pub hash: HashSettings,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -208,6 +461,7 @@ impl Default for Settings {
             retry: RetryPolicy::default(),
             sticky: Sticky::default(),
             slow_start_seconds: 10,
+            hash: HashSettings::default(),
         }
     }
 }
@@ -233,6 +487,7 @@ impl Settings {
         passive
     }
     pub fn validate(&self) -> Result<()> {
+        self.hash.validate()?;
         let h = &self.health_check;
         let k = &self.keepalive;
         ensure!(

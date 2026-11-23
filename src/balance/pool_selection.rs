@@ -1,6 +1,15 @@
 impl Pool {
     pub fn select(&self, peer: IpAddr, headers: &HeaderMap, tls: bool) -> Option<Selection> {
-        self.select_excluding(peer, headers, tls, &[])
+        self.select_excluding(peer, headers, None, tls, &[])
+    }
+    pub fn select_uri(
+        &self,
+        peer: IpAddr,
+        headers: &HeaderMap,
+        uri: Option<&http::Uri>,
+        tls: bool,
+    ) -> Option<Selection> {
+        self.select_excluding(peer, headers, uri, tls, &[])
     }
     pub fn select_retry(
         &self,
@@ -9,17 +18,14 @@ impl Pool {
         tls: bool,
         excluded: &[String],
     ) -> Option<Selection> {
-        self.select_excluding(peer, headers, tls, excluded)
+        self.select_excluding(peer, headers, None, tls, excluded)
     }
     fn eligible_healthy_excluding(&self, excluded: &[String]) -> Vec<&Arc<Member>> {
         let all: Vec<_> = self
             .members
             .iter()
             .filter(|m| {
-                m.definition.pool_eligible
-                    && m.definition.enabled
-                    && !m.definition.drain
-                    && m.state.healthy()
+                self.member_selectable(m)
                     && !excluded.iter().any(|id| id == &m.definition.id)
             })
             .collect();
@@ -65,7 +71,17 @@ impl Pool {
         headers: &HeaderMap,
         tls: bool,
     ) -> Result<Selection, SelectionFailure> {
-        self.select_retry_wait(peer, headers, tls, &[]).await
+        self.select_retry_wait_uri(peer, headers, None, tls, &[]).await
+    }
+    /// Like [`Pool::select_wait`], with the request URI for path/URI/host/query hashing.
+    pub async fn select_wait_uri(
+        &self,
+        peer: IpAddr,
+        headers: &HeaderMap,
+        uri: Option<&http::Uri>,
+        tls: bool,
+    ) -> Result<Selection, SelectionFailure> {
+        self.select_retry_wait_uri(peer, headers, uri, tls, &[]).await
     }
     pub async fn select_member_wait(&self, id: &str) -> Result<Selection, SelectionFailure> {
         let Some(member) = self.members.iter().find(|m| {
@@ -108,7 +124,18 @@ impl Pool {
         tls: bool,
         excluded: &[String],
     ) -> Result<Selection, SelectionFailure> {
-        if let Some(selection) = self.select_retry(peer, headers, tls, excluded) {
+        self.select_retry_wait_uri(peer, headers, None, tls, excluded)
+            .await
+    }
+    pub async fn select_retry_wait_uri(
+        &self,
+        peer: IpAddr,
+        headers: &HeaderMap,
+        uri: Option<&http::Uri>,
+        tls: bool,
+        excluded: &[String],
+    ) -> Result<Selection, SelectionFailure> {
+        if let Some(selection) = self.select_excluding(peer, headers, uri, tls, excluded) {
             return Ok(selection);
         }
         let Some(wait_ms) = self.capacity_wait_ms(excluded) else {
@@ -119,7 +146,7 @@ impl Pool {
             if self.eligible_healthy_excluding(excluded).is_empty() {
                 return Err(SelectionFailure::Unavailable);
             }
-            if let Some(selection) = self.select_retry(peer, headers, tls, excluded) {
+            if let Some(selection) = self.select_excluding(peer, headers, uri, tls, excluded) {
                 return Ok(selection);
             }
             if wait_ms == 0 || started.elapsed() >= Duration::from_millis(wait_ms) {

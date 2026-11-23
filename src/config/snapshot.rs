@@ -72,6 +72,17 @@ impl Snapshot {
         local: SocketAddr,
         tls: bool,
     ) -> Option<&Arc<CompiledRoute>> {
+        self.select_on_request(host, path, local, tls, None)
+    }
+    /// Route selection with request facts, so locations with conditions can match.
+    pub fn select_on_request(
+        &self,
+        host: &str,
+        path: &str,
+        local: SocketAddr,
+        tls: bool,
+        request: Option<&crate::vhost::RouteRequest<'_>>,
+    ) -> Option<&Arc<CompiledRoute>> {
         Self::find_host_pattern(host, |pattern| {
             let fallback = self.fallbacks.get(pattern).and_then(|routes| {
                 routes
@@ -81,9 +92,12 @@ impl Snapshot {
             self.routes
                 .get(pattern)
                 .and_then(|routes| {
-                    select_route(routes, path, |r| {
-                        r.bindings.iter().any(|l| l.matches(local, tls))
-                    })
+                    select_route(
+                        routes,
+                        path,
+                        |r| r.bindings.iter().any(|l| l.matches(local, tls)),
+                        request,
+                    )
                 })
                 .or(Some(fallback))
         })
@@ -263,7 +277,7 @@ impl Snapshot {
                 .and_then(|routes| routes.first())?;
             self.routes
                 .get(pattern)
-                .and_then(|routes| select_route(routes, path, |_| true))
+                .and_then(|routes| select_route(routes, path, |_| true, None))
                 .or(Some(fallback))
                 .map(Arc::as_ref)
         })
@@ -276,48 +290,77 @@ fn host_pattern_rank(pattern: &str, host: &str) -> usize {
         pattern.len()
     }
 }
+/// Location selection. Order: exact → prefix-priority → regex and any-path rules (list
+/// order) → longest prefix. A location with `conditions` is a candidate only when all of
+/// them hold for `request`; without request facts (cache refresh, early response
+/// handling) conditional locations are skipped. Among equal candidates a conditional
+/// location wins over an unconditional one (exact paths, prefixes of equal length).
 fn select_route<'a, F>(
     routes: &'a [Arc<CompiledRoute>],
     path: &str,
     allowed: F,
+    request: Option<&crate::vhost::RouteRequest<'_>>,
 ) -> Option<&'a Arc<CompiledRoute>>
 where
     F: Fn(&CompiledRoute) -> bool,
 {
-    if let Some(exact) = routes.iter().find(|route| {
+    let usable = |route: &CompiledRoute| {
         !route.internal
             && allowed(route)
-            && route.match_type == crate::vhost::PathMatch::Exact
+            && route
+                .conditions
+                .as_ref()
+                .is_none_or(|conditions| request.is_some_and(|r| conditions.matches(r)))
+    };
+    let exact = |route: &&Arc<CompiledRoute>| {
+        route.match_type == crate::vhost::PathMatch::Exact
             && route.path_prefix == path
-    }) {
+            && usable(route)
+    };
+    if let Some(exact) = routes
+        .iter()
+        .filter(|route| route.conditions.is_some())
+        .find(exact)
+        .or_else(|| routes.iter().find(exact))
+    {
         return Some(exact);
     }
-    let prefix = routes
-        .iter()
-        .filter(|route| {
-            !route.internal
-                && allowed(route)
-                && matches!(
-                    route.match_type,
-                    crate::vhost::PathMatch::Prefix | crate::vhost::PathMatch::PrefixPriority
-                )
-                && prefix_matches(&route.path_prefix, path)
-        })
-        .max_by_key(|route| route.path_prefix.len());
+    let mut prefix: Option<&Arc<CompiledRoute>> = None;
+    for route in routes {
+        if !matches!(
+            route.match_type,
+            crate::vhost::PathMatch::Prefix | crate::vhost::PathMatch::PrefixPriority
+        ) || !prefix_matches(&route.path_prefix, path)
+            || !usable(route)
+        {
+            continue;
+        }
+        let better = match prefix {
+            None => true,
+            Some(best) => {
+                route.path_prefix.len() > best.path_prefix.len()
+                    || (route.path_prefix.len() == best.path_prefix.len()
+                        && route.conditions.is_some()
+                        && best.conditions.is_none())
+            }
+        };
+        if better {
+            prefix = Some(route);
+        }
+    }
     if prefix.is_some_and(|route| route.match_type == crate::vhost::PathMatch::PrefixPriority) {
         return prefix;
     }
     if let Some(regex) = routes.iter().find(|route| {
-        !route.internal
-            && allowed(route)
-            && matches!(
-                route.match_type,
-                crate::vhost::PathMatch::Regex | crate::vhost::PathMatch::RegexInsensitive
-            )
-            && route
+        let path_matches = match route.match_type {
+            crate::vhost::PathMatch::Regex | crate::vhost::PathMatch::RegexInsensitive => route
                 .path_regex
                 .as_ref()
-                .is_some_and(|regex| regex.is_match(path))
+                .is_some_and(|regex| regex.is_match(path)),
+            crate::vhost::PathMatch::Any => true,
+            _ => false,
+        };
+        path_matches && usable(route)
     }) {
         return Some(regex);
     }

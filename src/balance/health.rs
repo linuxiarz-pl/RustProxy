@@ -464,6 +464,14 @@ pub struct Pool {
     cookie_name: String,
     cursor: AtomicU64,
     scheduling: Mutex<std::collections::HashMap<String, f64>>,
+    /// Location backend group: members were chosen explicitly, so `pool_eligible`
+    /// (which only controls membership of the vhost-wide pool) is ignored.
+    explicit_members: bool,
+    /// Location id for a pool derived from the vhost pool.
+    pub route: Option<String>,
+    /// Shared by a vhost pool and its location pools: set when any of them issues an
+    /// affinity cookie, so every one of them strips those cookies.
+    affinity_cookies: Arc<AtomicBool>,
 }
 #[derive(Debug)]
 pub struct Lease {

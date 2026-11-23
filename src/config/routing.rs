@@ -235,6 +235,17 @@ fn compile_routing(
             .map(|entry| (entry.acl.clone(), entry.countries.clone()))
             .unwrap_or_else(|| (None, crate::rate_limit::CountryAccess::default()));
         let frontend = Arc::new(CompiledFrontend {
+            conditional_routes: host
+                .routes
+                .iter()
+                .any(|route| route.enabled && !route.conditions.is_empty()),
+            route_conditions_country: host.routes.iter().any(|route| {
+                route.enabled
+                    && route
+                        .conditions
+                        .iter()
+                        .any(|c| c.source == crate::vhost::ConditionSource::Country)
+            }),
             metrics,
             websockets: host.websockets,
             websocket_legacy_support: host.websocket_legacy_support,
@@ -315,6 +326,7 @@ fn compile_routing(
                 ),
             };
             let fallback = Arc::new(CompiledRoute {
+                conditions: None,
                 backend_id: None,
                 bindings: frontend.bindings.clone(),
                 frontend: Some(frontend.clone()),
@@ -395,11 +407,33 @@ fn compile_routing(
                     normalize_prefix(&mut route.path_prefix)?;
                     None
                 }
+                crate::vhost::PathMatch::Any => {
+                    route.path_prefix = "/".into();
+                    None
+                }
             };
-            if !route.internal {
+            let route_conditions = crate::vhost::CompiledConditions::compile(&route.conditions)
+                .with_context(|| format!("vhost {} location {}", host.id, route.id))?
+                .map(Arc::new);
+            // Locations with conditions may share a path: the first whose conditions
+            // hold is used, the others are skipped.
+            if !route.internal && route.conditions.is_empty() {
                 ensure!(
                     path_bindings.insert((route.match_type, route.path_prefix.clone())),
                     "location {}: another location already uses the same path and match type",
+                    route.id
+                );
+            } else if !route.internal
+                && matches!(
+                    route.match_type,
+                    crate::vhost::PathMatch::Regex | crate::vhost::PathMatch::RegexInsensitive
+                )
+            {
+                // Regular expressions are tried in list order, so a conditional copy of an
+                // earlier unconditional pattern could never be reached.
+                ensure!(
+                    !path_bindings.contains(&(route.match_type, route.path_prefix.clone())),
+                    "location {}: an earlier location without conditions already uses this regular expression, so this one would never match; move it above that location",
                     route.id
                 );
             }
@@ -443,6 +477,22 @@ fn compile_routing(
                                     route.id
                                 )
                                 })?;
+                                let pool = if route.backend_ids.is_empty()
+                                    && route.load_balancing.is_none()
+                                {
+                                    pool.clone()
+                                } else {
+                                    Arc::new(
+                                        pool.derive(
+                                            &route.id,
+                                            &route.backend_ids,
+                                            route.load_balancing.as_ref(),
+                                        )
+                                        .with_context(|| {
+                                            format!("vhost {} location {}", host.id, route.id)
+                                        })?,
+                                    )
+                                };
                                 let backend = if let Some(id) = route.backend_id.as_deref() {
                                     pool.members
                                         .iter()
@@ -452,11 +502,7 @@ fn compile_routing(
                                 } else {
                                     pool.members[0].backend.clone()
                                 };
-                                (
-                                    CompiledSource::ReverseProxy,
-                                    Some(pool.clone()),
-                                    Some(backend),
-                                )
+                                (CompiledSource::ReverseProxy, Some(pool), Some(backend))
                             }
                             crate::vhost::Source::WebServer { web_service_id } => (
                                 CompiledSource::WebServer(web_services[web_service_id].clone()),
@@ -466,11 +512,18 @@ fn compile_routing(
                         }
                     };
                 let compiled = Arc::new(CompiledRoute {
+                    conditions: route_conditions,
                     backend_id: route.backend_id.clone(),
                     bindings: frontend.bindings.clone(),
                     frontend: Some(frontend.clone()),
                     pool: route_pool,
-                    cache: route.cache,
+                    // Responses of a conditional location depend on request attributes
+                    // outside the cache key, so they are never cached.
+                    cache: if route.conditions.is_empty() {
+                        route.cache
+                    } else {
+                        Some(false)
+                    },
                     name: route.id.clone(),
                     id: format!("{}/{}", host.id, route.id),
                     internal: route.internal,

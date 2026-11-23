@@ -22,7 +22,8 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 ## Publishing services
 
 - [Vhosts and backends](VHOSTS.md) — domains, listeners, backends, balancing, health checks and redirects.
-- [Custom locations](CUSTOM_LOCATIONS.md) — path routing, rewrites, local responses and error fallbacks.
+- [Custom locations](CUSTOM_LOCATIONS.md) — path routing, request conditions (header, cookie, IP, method, country), whole-host rules, rewrites, local responses and error fallbacks.
+- [Load balancing](LOAD_BALANCING.md) — algorithms, consistent hashing by path/header/cookie/query/IP, location backend groups and the distribution simulator.
 - [Web Server](WEB_SERVER.md) — static sites, downloads, `try_files`, rewrites, `.htaccess` subset and error pages.
 - [PHP-FPM](PHP_FPM.md) — PHP profiles, pool isolation and application examples.
 - [HTTP transport and TLS](TRANSPORT.md) — HTTPS, HTTP/2, HTTP/3, WebSockets, backend protocols and post-quantum key exchange.

@@ -213,9 +213,10 @@ let upstream_result = loop {
         break result;
     };
     let selection = match pool
-        .select_retry_wait(
+        .select_retry_wait_uri(
             context.client_ip,
             retry_headers,
+            balance_uri.as_ref(),
             tls,
             &attempted_backends,
         )

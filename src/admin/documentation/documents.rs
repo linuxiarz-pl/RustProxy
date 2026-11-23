@@ -20,6 +20,7 @@ pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
     reader_doc!("docs/HEADLESS.md", "guides"),
     reader_doc!("docs/VHOSTS.md", "guides"),
     reader_doc!("docs/CUSTOM_LOCATIONS.md", "guides"),
+    reader_doc!("docs/LOAD_BALANCING.md", "guides"),
     reader_doc!("docs/ACCESS.md", "guides"),
     reader_doc!("docs/WEB_SERVER.md", "guides"),
     reader_doc!("docs/PHP_FPM.md", "guides"),

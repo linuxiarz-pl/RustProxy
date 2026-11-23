@@ -53,6 +53,9 @@ pub struct Exchange {
     pub vhost_metrics: Option<Arc<crate::metrics::VhostMetrics>>,
     pub vhost: Option<String>,
     pub route: Mutex<Option<String>>,
+    /// Location chosen by conditional routing when it differs from the route the
+    /// response layer saw before the request was forwarded.
+    pub routed: Mutex<Option<Arc<crate::config::CompiledRoute>>>,
     pub source: AtomicU8,
     pub cache_effective_enabled: AtomicU8,
     pub transform_effective_enabled: AtomicU8,

@@ -11,6 +11,7 @@ mod tests {
             vhost_metrics: None,
             vhost: None,
             route: Mutex::new(None),
+            routed: Mutex::new(None),
             source: AtomicU8::new(ExchangeSource::Unresolved as u8),
             cache_effective_enabled: AtomicU8::new(0),
             transform_effective_enabled: AtomicU8::new(0),

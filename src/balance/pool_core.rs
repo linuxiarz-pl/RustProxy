@@ -10,6 +10,7 @@ impl Pool {
             "invalid compiled pool"
         );
         let fingerprint = Sha256::digest(serde_json::to_vec(&(definitions, &settings))?).to_vec();
+        let settings_cookie = settings.sticky.mode == StickyMode::Cookie;
         let cookie_name = settings
             .sticky
             .cookie_name
@@ -45,7 +46,84 @@ impl Pool {
             cookie_name,
             cursor: AtomicU64::new(0),
             scheduling: Mutex::new(std::collections::HashMap::new()),
+            explicit_members: false,
+            route: None,
+            affinity_cookies: Arc::new(AtomicBool::new(settings_cookie)),
         })
+    }
+    /// Builds the pool of one location from this (vhost) pool. Members are shared, so
+    /// health checks, passive ejection, concurrency limits and statistics stay common;
+    /// only the selection (members, algorithm, hash key, affinity) is location-specific.
+    /// `member_ids` empty means every member of the vhost pool.
+    pub fn derive(
+        &self,
+        route_id: &str,
+        member_ids: &[String],
+        balancing: Option<&RouteBalancing>,
+    ) -> Result<Self> {
+        let members: Vec<Arc<Member>> = if member_ids.is_empty() {
+            self.members.clone()
+        } else {
+            member_ids
+                .iter()
+                .map(|id| {
+                    self.members
+                        .iter()
+                        .find(|m| &m.definition.id == id)
+                        .cloned()
+                        .ok_or_else(|| anyhow::anyhow!("location {route_id} references unknown backend {id}"))
+                })
+                .collect::<Result<_>>()?
+        };
+        ensure!(!members.is_empty(), "location {route_id} has an empty backend group");
+        let mut settings = self.settings.clone();
+        if let Some(balancing) = balancing {
+            balancing.validate()?;
+            settings.algorithm = balancing.algorithm;
+            settings.hash = balancing.hash.clone();
+            settings.sticky.mode = balancing.sticky;
+        }
+        if settings.sticky.mode == StickyMode::Cookie {
+            self.affinity_cookies.store(true, Ordering::Relaxed);
+        }
+        let fingerprint = Sha256::digest(serde_json::to_vec(&(
+            &self.fingerprint,
+            route_id,
+            member_ids,
+            balancing,
+        ))?)
+        .to_vec();
+        Ok(Self {
+            id: self.id.clone(),
+            settings,
+            members,
+            fingerprint,
+            cookie_name: format!("{}__{}", self.cookie_name, route_id),
+            cursor: AtomicU64::new(0),
+            scheduling: Mutex::new(std::collections::HashMap::new()),
+            explicit_members: !member_ids.is_empty(),
+            route: Some(route_id.to_owned()),
+            affinity_cookies: self.affinity_cookies.clone(),
+        })
+    }
+    fn affinity_cookie_name(&self, name: &str) -> bool {
+        // A location pool strips the vhost cookie too, and the vhost pool strips the
+        // cookies of its locations (`<vhost cookie>__<location>`), so affinity tokens
+        // never reach an origin.
+        let base = self
+            .route
+            .as_ref()
+            .and_then(|route| self.cookie_name.strip_suffix(&format!("__{route}")))
+            .unwrap_or(&self.cookie_name);
+        name == self.cookie_name
+            || name == base
+            || name.strip_prefix(base).is_some_and(|rest| rest.starts_with("__"))
+    }
+    fn member_selectable(&self, m: &Member) -> bool {
+        (self.explicit_members || m.definition.pool_eligible)
+            && m.definition.enabled
+            && !m.definition.drain
+            && m.state.healthy()
     }
     pub fn reuse_observations(&mut self, previous: &Pool) {
         for member in &mut self.members {
@@ -92,10 +170,7 @@ impl Pool {
             .members
             .iter()
             .filter(|m| {
-                m.definition.pool_eligible
-                    && m.definition.enabled
-                    && !m.definition.drain
-                    && m.state.healthy()
+                self.member_selectable(m)
                     && m.state.has_capacity(m.definition.max_concurrent_requests)
                     && !excluded.iter().any(|id| id == &m.definition.id)
             })
@@ -107,6 +182,15 @@ impl Pool {
     }
     pub fn ready(&self) -> bool {
         !self.eligible_healthy_excluding(&[]).is_empty()
+    }
+    /// True when selection reads the request URI (path, URI, host or query hashing).
+    pub fn hashes_request_uri(&self) -> bool {
+        self.settings.algorithm == Algorithm::Hash
+            && self.settings.sticky.mode != StickyMode::IpHash
+            && matches!(
+                self.settings.hash.source,
+                HashSource::Path | HashSource::Uri | HashSource::Host | HashSource::Query
+            )
     }
     pub fn cookie_affinity(&self) -> bool {
         self.settings.sticky.mode == StickyMode::Cookie
@@ -128,7 +212,7 @@ impl Pool {
         }
     }
     pub fn strip_affinity_response(&self, headers: &mut HeaderMap) {
-        if !self.cookie_affinity() {
+        if !self.cookie_affinity() && !self.affinity_cookies.load(Ordering::Relaxed) {
             return;
         }
         let retained: Vec<_> = headers
@@ -139,7 +223,7 @@ impl Pool {
                     .to_str()
                     .ok()
                     .and_then(|v| v.split_once('='))
-                    .is_none_or(|(name, _)| name.trim() != self.cookie_name)
+                    .is_none_or(|(name, _)| !self.affinity_cookie_name(name.trim()))
             })
             .cloned()
             .collect();
@@ -149,7 +233,7 @@ impl Pool {
         }
     }
     pub fn strip_affinity(&self, headers: &mut HeaderMap) {
-        if !self.cookie_affinity() {
+        if !self.cookie_affinity() && !self.affinity_cookies.load(Ordering::Relaxed) {
             return;
         }
         let values: Vec<HeaderValue> = headers
@@ -164,7 +248,7 @@ impl Pool {
                     .filter(|part| {
                         part.trim()
                             .split_once('=')
-                            .is_none_or(|(n, _)| n != self.cookie_name)
+                            .is_none_or(|(n, _)| !self.affinity_cookie_name(n))
                     })
                     .map(str::trim)
                     .collect::<Vec<_>>()
@@ -208,15 +292,13 @@ impl Pool {
         &self,
         peer: IpAddr,
         headers: &HeaderMap,
+        uri: Option<&http::Uri>,
         tls: bool,
         excluded: &[String],
     ) -> Option<Selection> {
         if self.members.len() == 1 && !self.cookie_affinity() {
             let member = &self.members[0];
-            if !member.definition.pool_eligible
-                || !member.definition.enabled
-                || member.definition.drain
-                || !member.state.healthy()
+            if !self.member_selectable(member)
                 || excluded.iter().any(|id| id == &member.definition.id)
                 || !member
                     .state
@@ -243,7 +325,7 @@ impl Pool {
         let matched = existing.and_then(|token| {
             self.members.iter().find(|m| {
                 m.token == token
-                    && m.definition.pool_eligible
+                    && (self.explicit_members || m.definition.pool_eligible)
                     && m.definition.enabled
                     && m.state.healthy()
                     && m.state.has_capacity(m.definition.max_concurrent_requests)
@@ -253,94 +335,9 @@ impl Pool {
         if members.is_empty() && matched.is_none() {
             return None;
         }
-        let cursor = self.cursor.fetch_add(1, Ordering::Relaxed);
-        let selected = if let Some(member) = matched {
-            member
-        } else {
-            if self.settings.algorithm == Algorithm::RoundRobin
-                && self.settings.sticky.mode != StickyMode::IpHash
-            {
-                let mut scheduling = lock(&self.scheduling);
-                let mut chosen = members[0];
-                let mut best = f64::NEG_INFINITY;
-                let mut total = 0.0;
-                for member in &members {
-                    let weight = member
-                        .state
-                        .weight(member.definition.weight, self.settings.slow_start_seconds);
-                    let current =
-                        if let Some(current) = scheduling.get_mut(member.definition.id.as_str()) {
-                            current
-                        } else {
-                            scheduling
-                                .entry(member.definition.id.clone())
-                                .or_insert(0.0)
-                        };
-                    *current += weight;
-                    total += weight;
-                    if *current > best {
-                        best = *current;
-                        chosen = *member;
-                    }
-                }
-                if let Some(current) = scheduling.get_mut(&chosen.definition.id) {
-                    *current -= total;
-                }
-                chosen
-            } else {
-                let mut chosen = members[(cursor as usize) % members.len()];
-                let mut best = f64::INFINITY;
-                let algorithm = if self.settings.sticky.mode == StickyMode::IpHash {
-                    Algorithm::IpHash
-                } else {
-                    self.settings.algorithm
-                };
-                let hash_ip = (algorithm == Algorithm::IpHash)
-                    .then(|| crate::vhost::canonical_ip(peer).to_string());
-                for offset in 0..members.len() {
-                    let index = ((cursor as usize) % members.len() + offset) % members.len();
-                    let member = members[index];
-                    let active = member.state.active.load(Ordering::Relaxed) as f64;
-                    let score = match algorithm {
-                        Algorithm::IpHash => {
-                            let mut hash = Sha256::new();
-                            hash.update(self.id.as_bytes());
-                            hash.update(b"|");
-                            hash.update(hash_ip.as_deref().expect("hash address").as_bytes());
-                            hash.update(b"|");
-                            hash.update(member.definition.id.as_bytes());
-                            let digest = hash.finalize();
-                            let n = u64::from_be_bytes([
-                                digest[0], digest[1], digest[2], digest[3], digest[4], digest[5],
-                                digest[6], digest[7],
-                            ]);
-                            let unit = (n as f64 + 1.0) / (u64::MAX as f64 + 2.0);
-                            -unit.max(f64::MIN_POSITIVE).ln() / member.definition.weight as f64
-                        }
-                        _ => {
-                            let weight = member
-                                .state
-                                .weight(member.definition.weight, self.settings.slow_start_seconds);
-                            match algorithm {
-                                Algorithm::LeastTraffic => {
-                                    (member.state.traffic_rate() + (active + 1.0) * 1024.0) / weight
-                                }
-                                Algorithm::Adaptive => {
-                                    ((active + 1.0) * member.state.latency()
-                                        + member.state.traffic_rate() / 16_384.0)
-                                        / weight
-                                }
-                                _ => (active + 1.0) / weight,
-                            }
-                        }
-                    };
-                    if score < best {
-                        best = score;
-                        chosen = member;
-                    }
-                }
-                chosen
-            }
+        let selected = match matched {
+            Some(member) => member,
+            None => self.choose(&members, peer, headers, uri)?,
         };
         if !selected
             .state
@@ -370,5 +367,188 @@ impl Pool {
             }),
             cookie,
         })
+    }
+    /// Effective algorithm and hash key for a request. `ip_hash` affinity overrides the
+    /// algorithm; a `hash` request without a key value uses the configured fallback.
+    fn plan(
+        &self,
+        peer: IpAddr,
+        headers: &HeaderMap,
+        uri: Option<&http::Uri>,
+    ) -> (Algorithm, Option<String>) {
+        let algorithm = if self.settings.sticky.mode == StickyMode::IpHash {
+            Algorithm::IpHash
+        } else {
+            self.settings.algorithm
+        };
+        match algorithm {
+            Algorithm::IpHash => (
+                Algorithm::IpHash,
+                Some(crate::vhost::canonical_ip(peer).to_string()),
+            ),
+            Algorithm::Hash => match self.settings.hash.key(peer, headers, uri) {
+                Some(key) => (Algorithm::Hash, Some(key)),
+                None => (self.settings.hash.fallback, None),
+            },
+            other => (other, None),
+        }
+    }
+    /// Members ordered by rendezvous score for `key` (best first).
+    fn rendezvous_order<'a>(&self, members: &[&'a Arc<Member>], key: &str) -> Vec<&'a Arc<Member>> {
+        let mut ranked: Vec<(f64, &Arc<Member>)> = members
+            .iter()
+            .map(|m| {
+                (
+                    rendezvous_score(&self.id, key, &m.definition.id, m.definition.weight),
+                    *m,
+                )
+            })
+            .collect();
+        ranked.sort_by(|a, b| a.0.total_cmp(&b.0));
+        ranked.into_iter().map(|(_, m)| m).collect()
+    }
+    fn choose<'a>(
+        &self,
+        members: &[&'a Arc<Member>],
+        peer: IpAddr,
+        headers: &HeaderMap,
+        uri: Option<&http::Uri>,
+    ) -> Option<&'a Arc<Member>> {
+        let (algorithm, key) = self.plan(peer, headers, uri);
+        let cursor = self.cursor.fetch_add(1, Ordering::Relaxed);
+        match algorithm {
+            Algorithm::IpHash => {
+                let ordered = self.rendezvous_order(members, key.as_deref()?);
+                ordered.first().copied()
+            }
+            Algorithm::Hash => {
+                let ordered = self.rendezvous_order(members, key.as_deref()?);
+                let factor = self.settings.hash.balance_factor;
+                if factor == 0 || ordered.len() < 2 {
+                    return ordered.first().copied();
+                }
+                // Consistent hashing with bounded loads: a member may take a new request
+                // only while its in-flight count stays within `factor`% of its weighted
+                // share of the pool load; otherwise the next member in the key's
+                // rendezvous order is used, so overflow stays deterministic per key.
+                let total_active: u64 = members
+                    .iter()
+                    .map(|m| m.state.active.load(Ordering::Relaxed))
+                    .sum();
+                let total_weight: f64 = members
+                    .iter()
+                    .map(|m| f64::from(m.definition.weight.max(1)))
+                    .sum();
+                let load = (total_active + 1) as f64 * f64::from(factor) / 100.0;
+                ordered
+                    .iter()
+                    .copied()
+                    .find(|m| {
+                        let share = f64::from(m.definition.weight.max(1)) / total_weight;
+                        let cap = (load * share).ceil().max(1.0);
+                        (m.state.active.load(Ordering::Relaxed) + 1) as f64 <= cap
+                    })
+                    .or_else(|| ordered.first().copied())
+            }
+            Algorithm::RoundRobin => Some(self.smooth_round_robin(members)),
+            Algorithm::Random => {
+                let len = members.len();
+                if len == 1 {
+                    return Some(members[0]);
+                }
+                let mut rng = rand::rng();
+                let first = rng.random_range(0..len);
+                let mut second = rng.random_range(0..len - 1);
+                if second >= first {
+                    second += 1;
+                }
+                let score = |m: &Arc<Member>| {
+                    let weight = m
+                        .state
+                        .weight(m.definition.weight, self.settings.slow_start_seconds);
+                    (m.state.active.load(Ordering::Relaxed) as f64 + 1.0) / weight
+                };
+                let (a, b) = (members[first], members[second]);
+                Some(if score(b) < score(a) { b } else { a })
+            }
+            Algorithm::LeastConnections | Algorithm::LeastTraffic | Algorithm::Adaptive => {
+                let mut chosen = members[(cursor as usize) % members.len()];
+                let mut best = f64::INFINITY;
+                for offset in 0..members.len() {
+                    let index = ((cursor as usize) % members.len() + offset) % members.len();
+                    let member = members[index];
+                    let active = member.state.active.load(Ordering::Relaxed) as f64;
+                    let weight = member
+                        .state
+                        .weight(member.definition.weight, self.settings.slow_start_seconds);
+                    let score = match algorithm {
+                        Algorithm::LeastTraffic => {
+                            (member.state.traffic_rate() + (active + 1.0) * 1024.0) / weight
+                        }
+                        Algorithm::Adaptive => {
+                            ((active + 1.0) * member.state.latency()
+                                + member.state.traffic_rate() / 16_384.0)
+                                / weight
+                        }
+                        _ => (active + 1.0) / weight,
+                    };
+                    if score < best {
+                        best = score;
+                        chosen = member;
+                    }
+                }
+                Some(chosen)
+            }
+        }
+    }
+    fn smooth_round_robin<'a>(&self, members: &[&'a Arc<Member>]) -> &'a Arc<Member> {
+        let mut scheduling = lock(&self.scheduling);
+        let mut chosen = members[0];
+        let mut best = f64::NEG_INFINITY;
+        let mut total = 0.0;
+        for member in members {
+            let weight = member
+                .state
+                .weight(member.definition.weight, self.settings.slow_start_seconds);
+            let current = if let Some(current) = scheduling.get_mut(member.definition.id.as_str()) {
+                current
+            } else {
+                scheduling
+                    .entry(member.definition.id.clone())
+                    .or_insert(0.0)
+            };
+            *current += weight;
+            total += weight;
+            if *current > best {
+                best = *current;
+                chosen = *member;
+            }
+        }
+        if let Some(current) = scheduling.get_mut(&chosen.definition.id) {
+            *current -= total;
+        }
+        chosen
+    }
+    /// Which member would serve a request right now, without taking a lease. Used by
+    /// the panel and diagnostics; returns the member id and the hash key (if any).
+    pub fn preview(
+        &self,
+        peer: IpAddr,
+        headers: &HeaderMap,
+        uri: Option<&http::Uri>,
+    ) -> (Option<String>, Option<String>) {
+        let members = self.candidates_excluding(&[]);
+        if members.is_empty() {
+            return (None, None);
+        }
+        let (algorithm, key) = self.plan(peer, headers, uri);
+        let member = match (&algorithm, &key) {
+            (Algorithm::Hash | Algorithm::IpHash, Some(key)) => self
+                .rendezvous_order(&members, key)
+                .first()
+                .map(|m| m.definition.id.clone()),
+            _ => None,
+        };
+        (member, key)
     }
 }

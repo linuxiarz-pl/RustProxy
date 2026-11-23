@@ -49,7 +49,7 @@ let (backend, backend_lease, affinity_cookie) = if let Some(pool) = &route.pool 
     let selection = match &route.backend_id {
         Some(id) => pool.select_member_wait(id).await,
         None => pool
-            .select_wait(context.client_ip, request.headers(), tls)
+            .select_wait_uri(context.client_ip, request.headers(), balance_uri.as_ref(), tls)
             .await,
     };
     let selection = match selection {

@@ -12,3 +12,5 @@ include!("config/tests.rs");
 include!("config/route_policy_tests.rs");
 #[cfg(test)]
 include!("config/transport_tests.rs");
+#[cfg(test)]
+include!("config/routing_conditions_tests.rs");

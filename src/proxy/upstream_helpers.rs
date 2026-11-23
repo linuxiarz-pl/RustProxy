@@ -215,6 +215,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         vhost_metrics: frontend_context.as_ref().map(|f| f.metrics.clone()),
         vhost: frontend_context.as_ref().map(|f| f.id.clone()),
         route: Mutex::new(None),
+        routed: Mutex::new(None),
         source: AtomicU8::new(ExchangeSource::Unresolved as u8),
         cache_effective_enabled: AtomicU8::new(0),
         transform_effective_enabled: AtomicU8::new(0),
@@ -262,8 +263,14 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         .extensions()
         .get::<FinalRouteContext>()
         .map(|context| context.0.clone());
+    let routed_context = exchange
+        .routed
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
     let effective_route_context = final_route_context
         .as_deref()
+        .or(routed_context.as_deref())
         .or(route_context.as_deref());
     let minimal_welcome = response
         .extensions()

@@ -3,6 +3,9 @@ impl Default for PathRoute {
         Self {
             source: Source::default(),
             backend_id: None,
+            backend_ids: Vec::new(),
+            load_balancing: None,
+            conditions: Vec::new(),
             id: "root".into(),
             internal: false,
             path_prefix: root(),
@@ -29,6 +32,9 @@ impl PathRoute {
             && self.enabled
             && self.source == Source::ReverseProxy
             && self.backend_id.is_none()
+            && self.backend_ids.is_empty()
+            && self.load_balancing.is_none()
+            && self.conditions.is_empty()
             && !self.internal
             && self.cache.is_none()
             && self.acl_profile_id.is_none()
@@ -175,9 +181,70 @@ impl Vhost {
             route.country_access.validate()?;
             route.method_policy.validate()?;
             ensure!(
-                route.source.is_reverse_proxy() || route.backend_id.is_none(),
-                "Web Server location cannot pin a reverse-proxy backend"
+                route.source.is_reverse_proxy()
+                    || (route.backend_id.is_none()
+                        && route.backend_ids.is_empty()
+                        && route.load_balancing.is_none()),
+                "Web Server location cannot pin a reverse-proxy backend or balancing"
             );
+            ensure!(
+                route.backend_id.is_none()
+                    || (route.backend_ids.is_empty() && route.load_balancing.is_none()),
+                "location {}: a pinned backend cannot be combined with a backend group or location balancing",
+                route.id
+            );
+            ensure!(
+                route.backend_ids.len() <= 64,
+                "location {}: at most 64 backends in a location backend group",
+                route.id
+            );
+            {
+                let mut seen = std::collections::HashSet::new();
+                for id in &route.backend_ids {
+                    ensure!(
+                        crate::config::valid_id(id) && seen.insert(id.as_str()),
+                        "location {}: backend group id {:?} is invalid or listed twice",
+                        route.id,
+                        id
+                    );
+                    ensure!(
+                        self.backends.iter().any(|b| &b.id == id),
+                        "location {}: backend group references unknown backend {}",
+                        route.id,
+                        id
+                    );
+                }
+            }
+            ensure!(
+                route.conditions.len() <= MAX_ROUTE_CONDITIONS,
+                "location {}: at most {MAX_ROUTE_CONDITIONS} conditions",
+                route.id
+            );
+            for (index, condition) in route.conditions.iter().enumerate() {
+                condition.validate().map_err(|e| {
+                    anyhow::anyhow!("location {} condition {}: {e}", route.id, index + 1)
+                })?;
+            }
+            ensure!(
+                route.match_type != PathMatch::Any || !route.conditions.is_empty(),
+                "location {}: an any-path (vhost-wide) rule needs at least one condition",
+                route.id
+            );
+            ensure!(
+                !route.internal || route.conditions.is_empty(),
+                "location {}: internal locations cannot have conditions",
+                route.id
+            );
+            ensure!(
+                route.conditions.is_empty() || route.cache != Some(true),
+                "location {}: locations with conditions are never cached (their responses depend on request attributes outside the cache key); leave cache on inherit or off",
+                route.id
+            );
+            if let Some(balancing) = &route.load_balancing {
+                balancing.validate().map_err(|e| {
+                    anyhow::anyhow!("location {}: {e}", route.id)
+                })?;
+            }
             if let Some(fallback) = &mut route.error_fallback {
                 fallback.validate()?;
             }

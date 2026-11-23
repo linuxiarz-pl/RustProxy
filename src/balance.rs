@@ -7,3 +7,5 @@ include!("balance/pool_view.rs");
 
 #[cfg(test)]
 include!("balance/tests.rs");
+#[cfg(test)]
+include!("balance/hash_tests.rs");

@@ -1914,7 +1914,7 @@ dependencies = [
 
 [[package]]
 name = "rust-proxy"
-version = "0.40.1"
+version = "0.41.0"
 dependencies = [
  "anyhow",
  "arc-swap",

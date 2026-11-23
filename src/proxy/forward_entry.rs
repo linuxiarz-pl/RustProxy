@@ -312,7 +312,8 @@ async fn forward_request(
                     .profile_policies
                     .iter()
                     .any(|profile| profile.countries.needs_geoip())
-                || frontend.rate_limit.needs_geoip())
+                || frontend.rate_limit.needs_geoip()
+                || frontend.route_conditions_country)
         {
             country = cloudflare_country
                 .clone()
@@ -437,6 +438,32 @@ async fn forward_request(
         } else {
             snapshot.select_internal_on(&host, &dispatch.vhost_id, &dispatch.target, local.0, tls)
         }
+    } else if frontend.is_some_and(|frontend| frontend.conditional_routes) {
+        // Locations with request conditions are selected here, with the final client
+        // address and country; earlier stages only saw unconditional locations.
+        let facts = crate::vhost::RouteRequest {
+            method: request.method(),
+            headers: request.headers(),
+            query: request.uri().query(),
+            host: &host,
+            client_ip: context.client_ip,
+            country: country.as_deref(),
+        };
+        let chosen = snapshot.select_on_request(&host, &path, local.0, tls, Some(&facts));
+        if let (Some(chosen), Some(exchange)) =
+            (chosen, request.extensions().get::<Arc<Exchange>>())
+        {
+            let precomputed = selected_context
+                .as_ref()
+                .and_then(|selection| selection.route.as_ref());
+            if precomputed.is_none_or(|route| !Arc::ptr_eq(route, chosen)) {
+                *exchange
+                    .routed
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = Some(chosen.clone());
+            }
+        }
+        chosen.map(Arc::as_ref)
     } else if let Some(selection) = &selected_context {
         selection.route.as_deref()
     } else {
@@ -559,6 +586,13 @@ async fn forward_request(
                 )
             });
     };
+    // Client URI as received (before location rewrites and cache-rule query changes),
+    // kept only for pools that hash the path, URI, host or a query parameter.
+    let balance_uri = route
+        .pool
+        .as_ref()
+        .is_some_and(|pool| pool.hashes_request_uri())
+        .then(|| request.uri().clone());
     let fallback_body =
         match prepare_error_fallback_body(&mut request, route.error_fallback.is_some()).await {
             Ok(body) => body,
