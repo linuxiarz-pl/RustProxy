@@ -155,6 +155,17 @@ async fn forward_request(
             (Some(vhost), Some(local_host)) => local_host >= vhost,
             _ => true,
         });
+    // Requests answered by a redirect or local 404 host are logged under that host.
+    if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
+        let site = redirect
+            .map(|(redirect, _)| crate::proxy::body::LogSite::Redirect(redirect.id.clone()))
+            .or_else(|| {
+                local_host.map(|item| crate::proxy::body::LogSite::LocalHost(item.id.clone()))
+            });
+        if site.is_some() {
+            *exchange.log_site.lock().unwrap_or_else(|e| e.into_inner()) = site;
+        }
+    }
     if request.version() == Version::HTTP_2
         && (frontend.is_some_and(|frontend| !frontend.http2_enabled)
             || redirect.is_some_and(|(redirect, _)| !redirect.http2_enabled)

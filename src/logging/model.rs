@@ -261,6 +261,8 @@ fn source_value_name(name: &str) -> bool {
             | "outcome"
             | "cache"
             | "cache_reason"
+            | "redirect_host"
+            | "local_host"
     )
 }
 

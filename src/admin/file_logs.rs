@@ -21,6 +21,42 @@ struct FileLogSource {
     size: u64,
     modified_ms: u64,
     compressed: bool,
+    /// 0 = file being written; N = rotation `.N` / `.N.gz` (higher is older).
+    rotation: u32,
+    /// vhost, redirect, host404, unmatched, access or error.
+    scope: &'static str,
+    /// Site id for per-site logs (vhost, redirect or 404 host id).
+    site: String,
+}
+/// Splits `<base>.jsonl[.<N>][.gz]` (or `<file>[.<N>][.gz]` for the global logs)
+/// into the rotation index; `None` for files that are not part of the set.
+fn rotation_suffix(rest: &str) -> Option<(u32, bool)> {
+    if rest.is_empty() {
+        return Some((0, false));
+    }
+    let rest = rest.strip_prefix('.')?;
+    let (number, compressed) = match rest.strip_suffix(".gz") {
+        Some(number) => (number, true),
+        None => (rest, false),
+    };
+    if !number.is_empty() && number.len() <= 6 && number.bytes().all(|b| b.is_ascii_digit()) {
+        return number.parse().ok().map(|n: u32| (n.max(1), compressed));
+    }
+    // Other compressed rotations (e.g. `.old.gz`) sort after numbered ones.
+    compressed.then_some((u32::MAX, true))
+}
+/// Scope and site of a per-site log base name (`app`, `old.redirect`, `park.host404`).
+fn site_scope(base: &str) -> (&'static str, String) {
+    if base == "_unmatched" {
+        return ("unmatched", String::new());
+    }
+    if let Some(id) = base.strip_suffix(".redirect") {
+        return ("redirect", id.to_owned());
+    }
+    if let Some(id) = base.strip_suffix(".host404") {
+        return ("host404", id.to_owned());
+    }
+    ("vhost", base.to_owned())
 }
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -32,6 +68,8 @@ struct FileLogQuery {
     client_ip: Option<String>,
     vhost: Option<String>,
     consolidate_vhosts: Option<bool>,
+    /// Only records at or after this time (ms since the epoch).
+    since_ms: Option<u64>,
     aggregate_field: Option<String>,
     aggregate_limit: Option<usize>,
     aggregate_min_count: Option<usize>,
@@ -83,6 +121,9 @@ fn source_from_path(
             .filter(|_| safe_regular)
             .map_or(0, file_modified_ms),
         compressed,
+        rotation: 0,
+        scope: kind,
+        site: String::new(),
     }
 }
 include!("file_logs_io.rs");
@@ -103,11 +144,11 @@ fn configured_file_log_sources(config: &crate::config::Config) -> Vec<FileLogSou
                     .filter_map(|entry| {
                         let path = entry.path();
                         let name = entry.file_name().to_string_lossy().into_owned();
-                        let plain = name.ends_with(".jsonl");
-                        let rotated = name.contains(".jsonl.") && name.ends_with(".gz");
-                        if (!plain && !rotated) || name.len() > 180 {
+                        let (base, rest) = name.split_once(".jsonl")?;
+                        if base.is_empty() || name.len() > 180 {
                             return None;
                         }
+                        rotation_suffix(rest)?;
                         let file_type = entry.file_type().ok()?;
                         if !file_type.is_file() || file_type.is_symlink() {
                             return None;
@@ -118,25 +159,40 @@ fn configured_file_log_sources(config: &crate::config::Config) -> Vec<FileLogSou
                 256,
             );
             for (name, path, _) in entries {
-                let id = if name.ends_with(".jsonl") {
-                    format!("vhost:{}", name.trim_end_matches(".jsonl"))
-                } else {
-                    format!("vhost-gz:{name}")
+                let Some((base, rest)) = name.split_once(".jsonl") else {
+                    continue;
                 };
-                let vhost_name = name
-                    .split_once(".jsonl")
-                    .map_or(name.as_str(), |(prefix, _)| prefix);
-                let group_id = format!("vhost:{vhost_name}");
-                sources.push(source_from_path(
+                let Some((rotation, compressed)) = rotation_suffix(rest) else {
+                    continue;
+                };
+                let id = if rotation == 0 {
+                    format!("vhost:{base}")
+                } else if compressed {
+                    format!("vhost-gz:{name}")
+                } else {
+                    format!("vhost-file:{name}")
+                };
+                let (scope, site) = site_scope(base);
+                let mut source = source_from_path(
                     id,
-                    name,
-                    group_id,
+                    name.clone(),
+                    format!("vhost:{base}"),
                     "access",
                     path,
                     config.logging.file.enabled,
                     "JSONL",
-                ));
+                );
+                source.rotation = rotation;
+                source.scope = scope;
+                source.site = site;
+                sources.push(source);
             }
+            sources.sort_by(|a, b| {
+                a.group_id
+                    .cmp(&b.group_id)
+                    .then_with(|| a.rotation.cmp(&b.rotation))
+                    .then_with(|| b.modified_ms.cmp(&a.modified_ms))
+            });
         }
     } else {
         let access_path = std::path::PathBuf::from(&config.logging.file.path);
@@ -199,6 +255,9 @@ fn file_log_sources_json(sources: &[FileLogSource]) -> Value {
                     "size": source.size,
                     "modified_ms": source.modified_ms,
                     "compressed": source.compressed,
+                    "rotation": source.rotation,
+                    "scope": source.scope,
+                    "site": source.site,
                 })
             })
             .collect(),

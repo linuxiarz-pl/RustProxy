@@ -597,7 +597,6 @@ p,
 #panel-tls .certificate-subheading h3,
 #panel-tls .certificate-library-footer p,
 .cache-operation-dialog .card,
-.file-log-search-help-popover p,
 .file-logs-table-toolbar .fine,
 .cache-maintenance-help .subheading,
 .path-permissions p {
@@ -620,21 +619,6 @@ p,
 .security-policy-card #host-policy-list {
   display: grid;
   gap: 8px;
-}
-
-.vh-header-rule-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.vh-header-rule-title {
-  font: 600 10px var(--mono);
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: .45px;
 }
 
 .vh-header-rule-fields {
@@ -1466,11 +1450,6 @@ html[data-dashboard-density=ultra] #panel-overview .dashboard-overview-grid>.car
   border: 1px solid var(--line);
   font: 600 9px var(--mono);
   color: var(--muted);
-}
-
-.location-header-editor .vh-header-rule-head>button {
-  margin-left: auto;
-  flex: 0 0 auto;
 }
 
 .listener-protocol-settings-actions {

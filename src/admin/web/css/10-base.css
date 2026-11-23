@@ -204,8 +204,7 @@ button:focus-visible {
 }
 
 .quiet:hover,
-.top-log-menu[open]>summary,
-.file-log-search-help[open]>summary {
+.top-log-menu[open]>summary {
   color: var(--text);
   border-color: var(--border-hover);
 }
@@ -1348,8 +1347,7 @@ html[data-interface-icons="true"] .network-interface-hidden .quiet>svg.ui-icon {
 
 .metric-info,
 .top-log-menu,
-.backend-column-picker,
-.file-log-search-help {
+.backend-column-picker {
   position: relative;
 }
 
@@ -1372,8 +1370,7 @@ html[data-interface-icons="true"] .network-interface-hidden .quiet>svg.ui-icon {
 .top-log-menu>summary::-webkit-details-marker,
 .function-live-chart-summary::-webkit-details-marker,
 .backend-column-picker>summary::-webkit-details-marker,
-.log-column-picker>summary::-webkit-details-marker,
-.file-log-search-help>summary::-webkit-details-marker {
+.log-column-picker>summary::-webkit-details-marker {
   display: none;
 }
 

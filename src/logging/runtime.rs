@@ -141,9 +141,74 @@ fn loki_client() -> Result<LokiClient> {
 struct FileState {
     path: PathBuf,
     file: File,
+    rotation: RotationCheck,
+}
+
+/// Identity of an open log file, used to notice external rotation (logrotate
+/// `create`, mv, rm): the path then names a different file or none at all.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct FileIdentity {
+    device: u64,
+    inode: u64,
+}
+fn file_identity(metadata: &std::fs::Metadata) -> Option<FileIdentity> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some(FileIdentity {
+            device: metadata.dev(),
+            inode: metadata.ino(),
+        })
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = metadata;
+        None
+    }
+}
+const ROTATION_CHECK_INTERVAL: Duration = Duration::from_secs(1);
+#[derive(Debug)]
+struct RotationCheck {
+    identity: Option<FileIdentity>,
+    checked: Instant,
+}
+impl RotationCheck {
+    fn new(identity: Option<FileIdentity>) -> Self {
+        Self {
+            identity,
+            checked: Instant::now(),
+        }
+    }
+    /// True when `path` no longer refers to the open file. Checked at most once per
+    /// second, so a busy log costs one `stat` per second.
+    async fn rotated(&mut self, path: &std::path::Path) -> bool {
+        let Some(identity) = self.identity else {
+            return false;
+        };
+        if self.checked.elapsed() < ROTATION_CHECK_INTERVAL {
+            return false;
+        }
+        self.checked = Instant::now();
+        match tokio::fs::symlink_metadata(path).await {
+            Ok(metadata) => file_identity(&metadata) != Some(identity),
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+        }
+    }
 }
 const PER_VHOST_OPEN_FILES: usize = 64;
 
+/// File name (without `.jsonl`) of a per-site access log: the vhost id, or
+/// `<id>.redirect` / `<id>.host404` for redirect and local 404 hosts (ids cannot
+/// contain dots, so these never collide with a vhost), else `_unmatched`.
+fn entry_log_name(entry: &LogEntry) -> String {
+    if let Some(id) = entry.redirect_host.as_deref().filter(|id| crate::config::valid_id(id)) {
+        return format!("{id}.redirect");
+    }
+    if let Some(id) = entry.local_host.as_deref().filter(|id| crate::config::valid_id(id)) {
+        return format!("{id}.host404");
+    }
+    vhost_log_name(entry.vhost.as_deref())
+}
 fn vhost_log_name(vhost: Option<&str>) -> String {
     vhost
         .filter(|value| crate::config::valid_id(value))
@@ -155,8 +220,8 @@ struct LogstashState {
     stream: TcpStream,
 }
 
-async fn open_access_file(path: PathBuf) -> Result<File> {
-    let file = tokio::task::spawn_blocking(move || -> Result<std::fs::File> {
+async fn open_access_file(path: PathBuf) -> Result<(File, RotationCheck)> {
+    let (file, identity) = tokio::task::spawn_blocking(move || -> Result<(std::fs::File, Option<FileIdentity>)> {
         let mut options = std::fs::OpenOptions::new();
         options.create(true).append(true).write(true);
         #[cfg(unix)]
@@ -172,11 +237,11 @@ async fn open_access_file(path: PathBuf) -> Result<File> {
             use std::os::unix::fs::PermissionsExt;
             file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
         }
-        Ok(file)
+        Ok((file, file_identity(&metadata)))
     })
     .await
     .map_err(|_| anyhow::anyhow!("access log open worker failed"))??;
-    Ok(File::from_std(file))
+    Ok((File::from_std(file), RotationCheck::new(identity)))
 }
 async fn sink_loop(
     mut rx: mpsc::Receiver<Arc<LogEntry>>,
@@ -187,7 +252,7 @@ async fn sink_loop(
 ) {
     let client = loki_client().ok();
     let mut file: Option<FileState> = None;
-    let mut vhost_files: BTreeMap<PathBuf, File> = BTreeMap::new();
+    let mut vhost_files: BTreeMap<PathBuf, (File, RotationCheck)> = BTreeMap::new();
     let mut vhost_directory: Option<PathBuf> = None;
     let mut logstash: Option<LogstashState> = None;
     let mut deferred_entry: Option<Arc<LogEntry>> = None;
@@ -210,11 +275,17 @@ async fn sink_loop(
             vhost_files.clear();
             vhost_directory = None;
             let path = PathBuf::from(&config.file.path);
+            if let Some(state) = file.as_mut() {
+                if state.path == path && state.rotation.rotated(&path).await {
+                    file = None;
+                }
+            }
             if file.as_ref().is_none_or(|state| state.path != path) {
                 file = match open_access_file(path.clone()).await {
-                    Ok(opened) => Some(FileState {
+                    Ok((opened, rotation)) => Some(FileState {
                         path: path.clone(),
                         file: opened,
+                        rotation,
                     }),
                     Err(error) => {
                         tracing::warn!(%error, path=%path.display(), "access log file unavailable");
@@ -272,8 +343,12 @@ async fn sink_loop(
                 if tokio::fs::create_dir_all(&directory).await.is_err() {
                     failed = true;
                 } else {
-                    let path =
-                        directory.join(format!("{}.jsonl", vhost_log_name(entry.vhost.as_deref())));
+                    let path = directory.join(format!("{}.jsonl", entry_log_name(&entry)));
+                    if let Some((_, rotation)) = vhost_files.get_mut(&path) {
+                        if rotation.rotated(&path).await {
+                            vhost_files.remove(&path);
+                        }
+                    }
                     if !vhost_files.contains_key(&path) {
                         if vhost_files.len() >= PER_VHOST_OPEN_FILES {
                             if let Some(path) = vhost_files.keys().next().cloned() {
@@ -291,7 +366,7 @@ async fn sink_loop(
                         }
                     }
                     let write_failed = match vhost_files.get_mut(&path) {
-                        Some(opened) => opened.write_all(&jsonl_line).await.is_err(),
+                        Some((opened, _)) => opened.write_all(&jsonl_line).await.is_err(),
                         None => true,
                     };
                     if write_failed {
@@ -303,11 +378,17 @@ async fn sink_loop(
                 vhost_files.clear();
                 vhost_directory = None;
                 let path = PathBuf::from(&config.file.path);
+                if let Some(state) = file.as_mut() {
+                    if state.path == path && state.rotation.rotated(&path).await {
+                        file = None;
+                    }
+                }
                 if file.as_ref().is_none_or(|state| state.path != path) {
                     file = match open_access_file(path.clone()).await {
-                        Ok(opened) => Some(FileState {
+                        Ok((opened, rotation)) => Some(FileState {
                             path: path.clone(),
                             file: opened,
+                            rotation,
                         }),
                         Err(error) => {
                             tracing::warn!(%error, path=%path.display(), "access log file unavailable");

@@ -15,6 +15,8 @@ mod tests {
             authority: None,
             matched_by: None,
             vhost: Some("app".into()),
+            redirect_host: None,
+            local_host: None,
             route: Some("root".into()),
             cache_effective_enabled: Some(true),
             transform_effective_enabled: Some(false),
@@ -653,5 +655,40 @@ mod tests {
         assert_eq!(logs.stats().queue_dropped, 0);
         let jsonl = tokio::fs::read_to_string(path).await.unwrap();
         assert_eq!(jsonl.lines().count(), 1);
+    }
+    #[tokio::test]
+    async fn rotated_log_files_are_detected_for_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("app.jsonl");
+        let (_file, mut check) = open_access_file(path.clone()).await.unwrap();
+        check.checked -= ROTATION_CHECK_INTERVAL * 2;
+        assert!(!check.rotated(&path).await, "same file is not a rotation");
+        // logrotate `create`: the old file is renamed and a new one created.
+        std::fs::rename(&path, dir.path().join("app.jsonl.1")).unwrap();
+        check.checked -= ROTATION_CHECK_INTERVAL * 2;
+        assert!(check.rotated(&path).await, "missing path means rotated");
+        std::fs::write(&path, b"").unwrap();
+        check.checked -= ROTATION_CHECK_INTERVAL * 2;
+        assert!(check.rotated(&path).await, "new file means rotated");
+        // Checks are rate-limited.
+        let (_file, mut fresh) = open_access_file(path.clone()).await.unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(!fresh.rotated(&path).await);
+    }
+
+    #[test]
+    fn redirect_and_local_hosts_get_their_own_log_files() {
+        let mut item = entry();
+        assert_eq!(entry_log_name(&item), "app");
+        item.vhost = None;
+        item.redirect_host = Some("old-site".into());
+        assert_eq!(entry_log_name(&item), "old-site.redirect");
+        item.redirect_host = None;
+        item.local_host = Some("parking".into());
+        assert_eq!(entry_log_name(&item), "parking.host404");
+        item.local_host = Some("../bad".into());
+        assert_eq!(entry_log_name(&item), "_unmatched");
+        let json = serde_json::to_value(entry()).unwrap();
+        assert!(json.get("redirect_host").is_none() && json.get("local_host").is_none());
     }
 }

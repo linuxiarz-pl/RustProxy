@@ -3219,6 +3219,150 @@ mod tests {
         assert!(app.iter().any(|source| source.compressed));
     }
 
+    fn write_gz(path: &std::path::Path, lines: &[String]) {
+        use std::io::Write;
+        let file = std::fs::File::create(path).unwrap();
+        let mut encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
+        for line in lines {
+            writeln!(encoder, "{line}").unwrap();
+        }
+        encoder.finish().unwrap();
+    }
+    fn records(from: u64, to: u64) -> Vec<String> {
+        (from..to)
+            .map(|time| format!(r#"{{"event":"request","time_ms":{time},"status":200,"path":"/p{time}"}}"#))
+            .collect()
+    }
+
+    #[test]
+    fn stored_log_rotations_are_read_newest_first_regardless_of_mtime() {
+        let dir = tempfile::tempdir().unwrap();
+        // logrotate numbering: .jsonl newest, .1 (delaycompress, plain), .2.gz, .10.gz oldest.
+        std::fs::write(dir.path().join("mail.jsonl"), records(400, 410).join("\n") + "\n").unwrap();
+        std::fs::write(dir.path().join("mail.jsonl.1"), records(300, 310).join("\n") + "\n").unwrap();
+        write_gz(&dir.path().join("mail.jsonl.2.gz"), &records(200, 210));
+        write_gz(&dir.path().join("mail.jsonl.10.gz"), &records(100, 110));
+        // The oldest rotation has the newest mtime (copied or touched files).
+        std::fs::File::options()
+            .append(true)
+            .open(dir.path().join("mail.jsonl.10.gz"))
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(3600))
+            .unwrap();
+        std::fs::write(dir.path().join("old.redirect.jsonl"), records(1, 2).join("\n")).unwrap();
+        std::fs::write(dir.path().join("park.host404.jsonl"), records(1, 2).join("\n")).unwrap();
+        std::fs::write(dir.path().join("_unmatched.jsonl"), records(1, 2).join("\n")).unwrap();
+        std::fs::write(dir.path().join("mail.jsonl-20261113.gz"), b"ignored").unwrap();
+
+        let mut config = Config::default();
+        config.logging.file.per_vhost = true;
+        config.logging.file.directory = dir.path().to_string_lossy().into_owned();
+        config.error_log.path = dir.path().join("none/error.log").to_string_lossy().into_owned();
+        let sources = configured_file_log_sources(&config);
+        let mail: Vec<_> = sources.iter().filter(|s| s.group_id == "vhost:mail").collect();
+        assert_eq!(
+            mail.iter().map(|s| (s.id.as_str(), s.rotation)).collect::<Vec<_>>(),
+            vec![
+                ("vhost:mail", 0),
+                ("vhost-file:mail.jsonl.1", 1),
+                ("vhost-gz:mail.jsonl.2.gz", 2),
+                ("vhost-gz:mail.jsonl.10.gz", 10)
+            ]
+        );
+        let scope = |id: &str| sources.iter().find(|s| s.id == id).map(|s| (s.scope, s.site.clone()));
+        assert_eq!(scope("vhost:old.redirect"), Some(("redirect", "old".into())));
+        assert_eq!(scope("vhost:park.host404"), Some(("host404", "park".into())));
+        assert_eq!(scope("vhost:_unmatched"), Some(("unmatched", String::new())));
+        assert_eq!(scope("vhost:mail"), Some(("vhost", "mail".into())));
+
+        let query = |extra: FileLogQuery| {
+            let query = FileLogQuery {
+                source: Some("vhost:mail".into()),
+                consolidate_vhosts: Some(true),
+                limit: Some(5),
+                ..extra
+            };
+            file_log_query_blocking(&config, &query, &[]).unwrap().0
+        };
+        let value = query(FileLogQuery::default());
+        let times: Vec<u64> = value["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["time_ms"].as_u64().unwrap())
+            .collect();
+        assert_eq!(times, vec![409, 408, 407, 406, 405]);
+        assert_eq!(value["total"], 40);
+        assert_eq!(value["newest_ms"], 409);
+        assert_eq!(value["oldest_ms"], 100);
+        let files: Vec<_> = value["files"].as_array().unwrap().iter().map(|f| f["rotation"].as_u64().unwrap()).collect();
+        assert_eq!(files, vec![0, 1, 2, 10]);
+
+        // A period stops before older rotations.
+        let value = query(FileLogQuery {
+            since_ms: Some(305),
+            ..FileLogQuery::default()
+        });
+        assert_eq!(value["total"], 15);
+        assert_eq!(value["oldest_ms"], 305);
+        // .2.gz is read to learn that it is entirely older; .10.gz is skipped.
+        assert_eq!(value["files"].as_array().unwrap().len(), 3);
+        assert_eq!(value["files_skipped"], 1);
+
+        // A single rotated file is its own source.
+        let value = file_log_query_blocking(
+            &config,
+            &FileLogQuery {
+                source: Some("vhost-gz:mail.jsonl.10.gz".into()),
+                ..FileLogQuery::default()
+            },
+            &[],
+        )
+        .unwrap()
+        .0;
+        assert_eq!(value["newest_ms"], 109);
+        assert_eq!(value["total"], 10);
+    }
+
+    #[test]
+    fn stored_log_global_rotations_include_uncompressed_copies() {
+        let dir = tempfile::tempdir().unwrap();
+        let active = dir.path().join("access.jsonl");
+        std::fs::write(&active, records(30, 31).join("\n")).unwrap();
+        std::fs::write(dir.path().join("access.jsonl.1"), records(20, 21).join("\n")).unwrap();
+        write_gz(&dir.path().join("access.jsonl.2.gz"), &records(10, 11));
+        let mut config = Config::default();
+        config.logging.file.per_vhost = false;
+        config.logging.file.path = active.to_string_lossy().into_owned();
+        let sources = configured_file_log_sources(&config);
+        let access: Vec<_> = sources
+            .iter()
+            .filter(|s| s.group_id == "access")
+            .map(|s| (s.id.clone(), s.rotation))
+            .collect();
+        assert_eq!(
+            access,
+            vec![
+                ("access".to_string(), 0),
+                ("access:file:access.jsonl.1".to_string(), 1),
+                ("access:gz:access.jsonl.2.gz".to_string(), 2)
+            ]
+        );
+        let value = file_log_query_blocking(
+            &config,
+            &FileLogQuery {
+                source: Some("access".into()),
+                consolidate_vhosts: Some(true),
+                ..FileLogQuery::default()
+            },
+            &[],
+        )
+        .unwrap()
+        .0;
+        assert_eq!(value["total"], 3);
+        assert_eq!(value["entries"][0]["time_ms"], 30);
+    }
+
     #[test]
     fn stored_log_aggregate_values_support_scalars_and_bounded_arrays() {
         let value = json!(["BadBot/1", "BadBot/1", 503, true, {"ignored":"object"}]);

@@ -11,6 +11,12 @@ pub struct LogEntry {
     pub authority: Option<String>,
     pub matched_by: Option<&'static str>,
     pub vhost: Option<String>,
+    /// Redirect host that answered the request (its own per-site log file).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub redirect_host: Option<String>,
+    /// Local 404 host that answered the request (its own per-site log file).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub local_host: Option<String>,
     pub route: Option<String>,
     pub cache_effective_enabled: Option<bool>,
     pub transform_effective_enabled: Option<bool>,
@@ -263,6 +269,8 @@ impl Logs {
             authority,
             matched_by: Some(matched_by),
             vhost,
+            redirect_host: None,
+            local_host: None,
             route: None,
             cache_effective_enabled: None,
             transform_effective_enabled: None,
@@ -365,6 +373,16 @@ fn value_for(entry: &LogEntry, name: &str) -> Value {
             .unwrap_or(Value::Null),
         "vhost" => entry
             .vhost
+            .clone()
+            .map(Value::String)
+            .unwrap_or(Value::Null),
+        "redirect_host" => entry
+            .redirect_host
+            .clone()
+            .map(Value::String)
+            .unwrap_or(Value::Null),
+        "local_host" => entry
+            .local_host
             .clone()
             .map(Value::String)
             .unwrap_or(Value::Null),

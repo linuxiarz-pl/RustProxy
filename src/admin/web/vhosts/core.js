@@ -100,10 +100,6 @@ function headerEditors(parent, initial, target = read("headers"), onChange = cha
   const holders = {}, adders = {}, emptyStates = {};
   const renumber = direction => {
     const rows = holders[direction];
-    [...rows.children].forEach((row, index) => {
-      const title = row.querySelector(".vh-header-rule-title");
-      if (title) title.textContent = `${t("headerRule")} ${index + 1}`;
-    });
     if (emptyStates[direction]) emptyStates[direction].hidden = rows.children.length > 0;
   };
   const sync = () => {

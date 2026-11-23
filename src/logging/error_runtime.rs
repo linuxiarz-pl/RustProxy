@@ -144,8 +144,8 @@ fn rfc3339_now() -> String {
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millis:03}Z")
 }
 
-async fn open_error_file(path: PathBuf) -> Result<File> {
-    let file = tokio::task::spawn_blocking(move || -> Result<std::fs::File> {
+async fn open_error_file(path: PathBuf) -> Result<(File, RotationCheck)> {
+    let (file, identity) = tokio::task::spawn_blocking(move || -> Result<(std::fs::File, Option<FileIdentity>)> {
         let mut options = std::fs::OpenOptions::new();
         options.create(true).append(true).write(true);
         #[cfg(unix)]
@@ -161,11 +161,11 @@ async fn open_error_file(path: PathBuf) -> Result<File> {
             use std::os::unix::fs::PermissionsExt;
             file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
         }
-        Ok(file)
+        Ok((file, file_identity(&metadata)))
     })
     .await
     .map_err(|_| anyhow::anyhow!("error log open worker failed"))??;
-    Ok(File::from_std(file))
+    Ok((File::from_std(file), RotationCheck::new(identity)))
 }
 
 fn format_error_event(event: &ErrorEvent, format: ErrorLogFormat) -> Vec<u8> {
@@ -230,7 +230,7 @@ async fn error_log_loop(
     errors: Arc<AtomicU64>,
 ) {
     let mut open_path: Option<PathBuf> = None;
-    let mut file: Option<File> = None;
+    let mut file: Option<(File, RotationCheck)> = None;
     let mut retry_after: Option<Instant> = None;
     let mut last_warning: Option<Instant> = None;
     loop {
@@ -268,6 +268,12 @@ async fn error_log_loop(
             open_path = Some(path.clone());
             retry_after = None;
         }
+        // Reopen after external rotation (logrotate `create`, mv, rm).
+        if let Some((_, rotation)) = file.as_mut() {
+            if rotation.rotated(&path).await {
+                file = None;
+            }
+        }
         if file.is_none() && retry_after.is_none_or(|until| Instant::now() >= until) {
             match open_error_file(path.clone()).await {
                 Ok(opened) => {
@@ -284,7 +290,7 @@ async fn error_log_loop(
                 }
             }
         }
-        let Some(opened) = file.as_mut() else {
+        let Some((opened, _)) = file.as_mut() else {
             write_error_fallback(&event, config.format);
             continue;
         };

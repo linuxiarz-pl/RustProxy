@@ -1906,21 +1906,6 @@
                                 <h2 data-i18n="fileLogsTitle">Stored log explorer</h2>
                             </div>
                             <div class="file-logs-heading-actions">
-                                <details class="file-log-search-help">
-                                    <summary class="quiet" data-i18n="fileLogsSearchHelp">Search syntax</summary>
-                                    <div class="file-log-search-help-popover">
-                                        <strong data-i18n="fileLogsSearchHelpTitle">Kibana-style field search</strong>
-                                        <p class="fine" data-i18n="fileLogsSearchHelpText">Use field:value clauses.
-                                            Clauses are joined with AND; prefix a clause with ! to exclude it. Quotes
-                                            keep spaces together.</p>
-                                        <code>req: GET AND !country: PL</code>
-                                        <code>status:&gt;=500 AND path:/api/*</code>
-                                        <code>error:"connection reset"</code>
-                                    </div>
-                                </details>
-                                <label class="file-log-consolidate" title="Consolidate vhost log rotations"><input class="switch"
-                                        checked id="file-log-consolidate-vhosts" type="checkbox" /><span
-                                        data-i18n="fileLogsConsolidateShort">Merge rotations</span></label>
                                 <button class="outline" data-i18n="refresh" id="file-logs-refresh"
                                     type="button">Refresh</button>
                             </div>
@@ -1932,9 +1917,18 @@
                                     id="file-log-source">
                                     <option data-i18n="fileLogsAllSources" value="all">All configured files</option>
                                 </select></label>
-                            <label class="file-log-search"><span data-i18n="search">Search</span><input id="file-log-q"
-                                    maxlength="512" data-i18n-placeholder="fileLogsSearchPlaceholder"
-                                    placeholder="req: GET AND !country: Poland" type="search" /></label>
+                            <label class="file-log-file"><span data-i18n="fileLogsFile">File</span><select
+                                    id="file-log-file">
+                                    <option data-i18n="fileLogsAllFiles" value="all">All rotations, newest first</option>
+                                </select></label>
+                            <label class="file-log-period"><span data-i18n="fileLogsPeriod">Period</span><select
+                                    id="file-log-period">
+                                    <option data-i18n="fileLogsPeriodAll" value="0">Everything read</option>
+                                    <option data-i18n="fileLogsPeriod15m" value="900">Last 15 minutes</option>
+                                    <option data-i18n="fileLogsPeriod1h" value="3600">Last hour</option>
+                                    <option data-i18n="fileLogsPeriod24h" value="86400">Last 24 hours</option>
+                                    <option data-i18n="fileLogsPeriod7d" value="604800">Last 7 days</option>
+                                </select></label>
                             <label class="file-log-limit"><span data-i18n="fileLogsPageSize">Page size</span><select
                                     id="file-log-limit">
                                     <option>50</option>
@@ -1942,6 +1936,44 @@
                                     <option>250</option>
                                     <option>500</option>
                                 </select></label>
+                            <div class="file-log-search-row">
+                                <label class="file-log-search"><span data-i18n="search">Search</span><input
+                                        id="file-log-q" maxlength="512" data-i18n-placeholder="fileLogsSearchPlaceholder"
+                                        placeholder="req: GET AND !country: Poland" type="search" /></label>
+                                <button aria-controls="file-log-syntax" aria-expanded="false"
+                                    class="quiet file-log-syntax-toggle" data-i18n="fileLogsSearchHelp"
+                                    id="file-log-syntax-toggle" type="button">Search syntax</button>
+                            </div>
+                            <section class="file-log-syntax" hidden id="file-log-syntax">
+                                <strong data-i18n="fileLogsSearchHelpTitle">Kibana-style field search</strong>
+                                <p class="fine" data-i18n="fileLogsSearchHelpText">Use field:value clauses. Clauses are
+                                    joined with AND; prefix a clause with ! to exclude it. Quotes keep spaces
+                                    together.</p>
+                                <p class="fine" data-i18n="fileLogsSyntaxTryHint">Tap an example to use it:</p>
+                                <div class="file-log-syntax-examples">
+                                    <button class="quiet" type="button">status:&gt;=500</button>
+                                    <button class="quiet" type="button">req: GET AND !country: PL</button>
+                                    <button class="quiet" type="button">status:&gt;=500 AND path:/api/*</button>
+                                    <button class="quiet" type="button">client_ip:203.0.113.10</button>
+                                    <button class="quiet" type="button">user_agent:*bot*</button>
+                                    <button class="quiet" type="button">error:"connection reset"</button>
+                                </div>
+                            </section>
+                            <div aria-label="Status" class="file-log-chips" id="file-log-chips" role="group">
+                                <button aria-pressed="true" class="file-log-chip" data-i18n="fileLogsChipAll"
+                                    data-status="" type="button">All</button>
+                                <button aria-pressed="false" class="file-log-chip is-2xx" data-status="2xx"
+                                    type="button">2xx</button>
+                                <button aria-pressed="false" class="file-log-chip is-3xx" data-status="3xx"
+                                    type="button">3xx</button>
+                                <button aria-pressed="false" class="file-log-chip is-4xx" data-status="4xx"
+                                    type="button">4xx</button>
+                                <button aria-pressed="false" class="file-log-chip is-5xx" data-status="5xx"
+                                    type="button">5xx</button>
+                                <button aria-pressed="false" class="file-log-chip is-protocol"
+                                    data-event="protocol_error" data-i18n="fileLogsChipProtocol"
+                                    type="button">Protocol errors</button>
+                            </div>
                         </form>
                         <div class="file-log-tabs" role="tablist" aria-label="Stored log views">
                             <button class="file-log-tab active" id="file-log-tab-entries" type="button" role="tab"
@@ -2008,9 +2040,9 @@
                             </div>
                             <p class="empty" data-i18n="fileLogsEmpty" id="file-logs-empty">No records match the current
                                 search.</p>
-                            <div class="file-logs-pager"><button class="quiet" data-i18n="previous" disabled
-                                    id="file-logs-prev" type="button">Previous</button><button class="quiet"
-                                    data-i18n="next" disabled id="file-logs-next" type="button">Next</button></div>
+                            <div class="file-logs-pager"><button class="quiet" data-i18n="fileLogsNewer" disabled
+                                    id="file-logs-prev" type="button">Newer</button><button class="quiet"
+                                    data-i18n="fileLogsOlder" disabled id="file-logs-next" type="button">Older</button></div>
                         </div>
                     </article>
                 </section>

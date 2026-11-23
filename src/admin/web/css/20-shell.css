@@ -607,8 +607,7 @@ main {
 }
 
 .top-log-menu>summary,
-.backend-column-picker>summary,
-.file-log-search-help>summary {
+.backend-column-picker>summary {
   list-style: none;
   cursor: pointer;
   user-select: none;

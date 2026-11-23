@@ -775,23 +775,9 @@ button.config-history-day.is-selected,
   min-height: 32px;
 }
 
-.file-log-search-help-popover {
-  position: absolute;
-  z-index: 90;
-  top: calc(100% + 6px);
-  inset-inline-end: 0;
-  display: grid;
-  gap: 7px;
-  width: calc(min(420px, calc(100 * var(--rp-vw)) - 36px));
-  padding: 12px;
-  border: 1px solid var(--line);
-  background: var(--panel2);
-  box-shadow: 0 12px 28px var(--shadow-strong);
-}
-
 .file-logs-filter {
   display: grid;
-  grid-template-columns: minmax(180px, 260px) minmax(260px, 1fr) minmax(110px, 150px);
+  grid-template-columns: minmax(200px, 1.4fr) minmax(200px, 1.4fr) minmax(150px, 1fr) minmax(100px, 130px);
   gap: 10px;
   align-items: end;
   --toolbar-control-height: min(var(--button-min-height), var(--ui-field-min-height));
@@ -799,6 +785,106 @@ button.config-history-day.is-selected,
 
 .file-logs-filter .file-log-search {
   grid-column: auto;
+  min-width: 0;
+}
+
+.file-logs-filter .is-disabled {
+  opacity: .55;
+}
+
+.file-log-search-row {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.file-log-syntax-toggle.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Search syntax help: an inline panel inside the workspace (never off-screen). */
+.file-log-syntax {
+  display: grid;
+  grid-column: 1/-1;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  background: var(--panel2);
+}
+
+.file-log-syntax[hidden] {
+  display: none;
+}
+
+.file-log-syntax p {
+  margin: 0;
+}
+
+.file-log-syntax-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.file-log-syntax-examples button {
+  font: 11px var(--mono);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.file-log-chips {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1/-1;
+  gap: 6px;
+}
+
+.file-log-chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  padding: 3px 12px;
+  font: 600 11px var(--mono);
+  cursor: pointer;
+}
+
+.file-log-chip.active {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--panel2);
+}
+
+.file-log-chip.is-2xx.active { border-color: var(--green); }
+.file-log-chip.is-4xx.active,
+.file-log-chip.is-protocol.active { border-color: var(--notice-line); }
+.file-log-chip.is-5xx.active { border-color: var(--red); }
+
+#file-log-summary strong {
+  color: var(--text);
+}
+
+.file-log-summary-hint {
+  color: var(--notice-text);
+}
+
+.file-log-summary-hint.is-info {
+  color: var(--muted);
+}
+
+.file-logs-table tr[data-status-class="5xx"] td[data-mobile-column=status],
+.file-logs-table tr[data-event] td[data-mobile-column=event] {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.file-logs-table tr[data-status-class="4xx"] td[data-mobile-column=status] {
+  color: var(--notice-text);
+  font-weight: 600;
 }
 
 .file-log-column-picker {
@@ -937,29 +1023,8 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
   line-height: 1.55;
 }
 
-.file-logs-heading-actions .file-log-consolidate {
-  display: inline-flex;
-  align-items: center;
-  gap: .45rem;
-  padding: .35rem .55rem;
-  min-height: 0;
-  color: var(--muted);
-  font-size: .8rem;
-  font-weight: 400;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.file-log-consolidate input {
-  width: 14px;
-  height: 14px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-
 .page-footer .footer-update:hover,
 .certificate-details summary:hover,
-.file-log-consolidate:hover,
 .file-log-tab:hover,
 .config-history-change-values .diff-after {
   color: var(--text);

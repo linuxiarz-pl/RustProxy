@@ -2108,8 +2108,7 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   border-radius: var(--rp-progress-radius);
 }
 
-#panel-overview .stat-meter>small,
-.file-log-search-help-popover code {
+#panel-overview .stat-meter>small {
   display: block;
   overflow-wrap: anywhere;
 }

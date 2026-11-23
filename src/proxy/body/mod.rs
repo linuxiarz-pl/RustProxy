@@ -49,6 +49,13 @@ fn read_effective(value: u8) -> Option<bool> {
     }
 }
 
+/// Redirect or local 404 host that answered instead of a vhost; it gets its own
+/// per-site access log file.
+#[derive(Debug, Clone)]
+pub enum LogSite {
+    Redirect(String),
+    LocalHost(String),
+}
 pub struct Exchange {
     pub vhost_metrics: Option<Arc<crate::metrics::VhostMetrics>>,
     pub vhost: Option<String>,
@@ -58,6 +65,7 @@ pub struct Exchange {
     pub routed: Mutex<Option<Arc<crate::config::CompiledRoute>>>,
     /// Request values for response header rules with `%[variables]`.
     pub header_vars: Mutex<Option<Arc<crate::headers::RequestVars>>>,
+    pub log_site: Mutex<Option<LogSite>>,
     pub source: AtomicU8,
     pub cache_effective_enabled: AtomicU8,
     pub transform_effective_enabled: AtomicU8,
@@ -232,7 +240,12 @@ impl Drop for Exchange {
         } else {
             "complete"
         };
-        if let Some(vhost) = self.vhost.as_ref() {
+        let log_site = self
+            .log_site
+            .get_mut()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        if let Some(vhost) = self.vhost.as_ref().filter(|_| log_site.is_none()) {
             self.traffic.push_lazy(|| crate::traffic::Sample {
                 vhost: vhost.clone(),
                 route: route.clone(),
@@ -261,7 +274,19 @@ impl Drop for Exchange {
             authority: None,
             matched_by: None,
             cache_reason,
-            vhost: self.vhost.take(),
+            vhost: if log_site.is_some() {
+                None
+            } else {
+                self.vhost.take()
+            },
+            redirect_host: match &log_site {
+                Some(LogSite::Redirect(id)) => Some(id.clone()),
+                _ => None,
+            },
+            local_host: match &log_site {
+                Some(LogSite::LocalHost(id)) => Some(id.clone()),
+                _ => None,
+            },
             route,
             cache_effective_enabled,
             transform_effective_enabled,

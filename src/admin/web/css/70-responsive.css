@@ -440,9 +440,17 @@
   #panel-tls .certificate-tabs,
   #panel-tls .renewal-meta,
   .file-log-column-picker .log-column-options,
-  .file-log-field,
-  .file-logs-filter {
+  .file-log-field {
     grid-template-columns: 1fr;
+  }
+
+  .file-logs-filter {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .file-logs-filter .file-log-source,
+  .file-logs-filter .file-log-file {
+    grid-column: 1/-1;
   }
 
   #panel-tls .renewal-actions {
@@ -465,10 +473,6 @@
 
   .page-intro-title-row {
     gap: 8px;
-  }
-
-  .file-logs-heading-actions .file-log-consolidate {
-    margin-inline-end: auto;
   }
 
   .file-log-tab {
@@ -522,15 +526,6 @@
     width: 100%;
     justify-content: flex-start;
     gap: 4px;
-  }
-
-  #panel-filelogs .file-logs-heading-actions .file-log-consolidate {
-    margin-inline-end: auto;
-    white-space: normal;
-  }
-
-  #panel-filelogs .file-log-search-help-popover {
-    width: calc(min(320px, calc(100 * var(--rp-vw)) - 54px));
   }
 
   #panel-filelogs .file-log-aggregate-form,
@@ -627,11 +622,43 @@
     font-size: 11px;
   }
 
-  #panel-filelogs .file-logs-table td[data-mobile-column=time],
-  #panel-filelogs .file-logs-table td[data-mobile-column=vhost] {
+  #panel-filelogs .file-logs-table td[data-mobile-column=time] {
     color: var(--muted);
     font-size: 11px;
-    grid-column: 1/-1;
+    order: -2;
+  }
+
+  #panel-filelogs .file-logs-table td[data-mobile-column=status] {
+    order: -1;
+    text-align: end;
+  }
+
+  #panel-filelogs .file-logs-table td[data-mobile-column=time]:before,
+  #panel-filelogs .file-logs-table td[data-mobile-column=status]:before {
+    content: "" !important;
+  }
+
+  #panel-filelogs .file-logs-table td[data-mobile-column=record] {
+    order: -1;
+  }
+
+  #panel-filelogs .file-logs-table td[data-mobile-column=vhost],
+  #panel-filelogs .file-logs-table td[data-mobile-column=source] {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  #panel-filelogs .file-logs-table tbody tr[data-status-class="5xx"],
+  #panel-filelogs .file-logs-table tbody tr[data-event] {
+    border-left: 3px solid var(--red);
+  }
+
+  #panel-filelogs .file-logs-table tbody tr[data-status-class="4xx"] {
+    border-left: 3px solid var(--notice-line);
+  }
+
+  #panel-filelogs .file-logs-table tbody tr[data-status-class="2xx"] {
+    border-left: 3px solid var(--pill-live-line);
   }
 
   #panel-filelogs .file-logs-table tbody tr:not(.file-log-detail-row)>td:before {
@@ -2072,5 +2099,11 @@
   .docker-timeout-editor>summary>span,
   .docker-passive-health-editor>summary>span {
     flex: 0 0 190px;
+  }
+}
+@media (max-width: 760px) {
+  /* Plain request records do not need an "Event: request" line on phones. */
+  #panel-filelogs .file-logs-table tbody tr:not([data-event]) td[data-mobile-column=event] {
+    display: none;
   }
 }

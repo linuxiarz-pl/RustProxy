@@ -217,6 +217,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         route: Mutex::new(None),
         routed: Mutex::new(None),
         header_vars: Mutex::new(None),
+        log_site: Mutex::new(None),
         source: AtomicU8::new(ExchangeSource::Unresolved as u8),
         cache_effective_enabled: AtomicU8::new(0),
         transform_effective_enabled: AtomicU8::new(0),
