@@ -211,6 +211,14 @@ function load(value = defaults(), migrationIds = [], show = true) {
   field(g, "backend-header", "vhBackendHeader", value.backend_header === true, "checkbox", { switch: true });
   field(g, "backend-timing-header", "vhBackendTimingHeader", value.backend_timing_header === true, "checkbox", { switch: true });
   note(g, "vhBackendDiagnosticsHelp");
+  const diagnosticPresets = el("div", undefined, "vh-wide hdr-presets"); diagnosticPresets.append(text("span", "hdrPresets", "hdr-vars-label"));
+  for (const preset of DIAGNOSTIC_PRESETS) diagnosticPresets.append(button(preset.key, () => {
+    if (!vhostHeadersControl) return;
+    const current = vhostHeadersControl.read()[preset.direction] || [];
+    if (current.some(rule => rule.name.toLowerCase() === preset.rule.name.toLowerCase())) { toast(t("hdrPresetExists").replace("{name}", preset.rule.name)); return; }
+    vhostHeadersControl.add(preset.direction, { ...preset.rule }); toast(t("hdrPresetAdded").replace("{name}", preset.rule.name));
+  }, "quiet lb-preset"));
+  g.append(diagnosticPresets); note(g, "hdrPresetsHelp");
   const proxyTimeouts = { ...defaultProxyTimeouts(), ...(value.proxy_timeouts || {}) };
   g = group("vhProxyTimeouts");
   field(g, "proxy-connect-timeout", "vhProxyConnectTimeout", proxyTimeouts.connect_timeout_seconds ?? 10, "number", { required: true, min: 1, max: 300 });
@@ -561,7 +569,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
   };
   transformEnabled.addEventListener("change", syncTransform); customTransformExtensions.addEventListener("change", syncTransform); syncTransform();
   note(transformOptions, "vhTransformHelp");
-  g = group("vhHeaders"); headerEditors(g, value.headers || {});
+  g = group("vhHeaders"); vhostHeadersControl = headerEditors(g, value.headers || {});
   g = group("vhPages"); g.classList.add("vh-pages-grid"); pagesEditor = window.rustProxyPages.vhostEditor(g, value.pages || {});
   initTabs(); dirty = false; if (latestStatus) renderStatus(latestStatus); if (show && !dialog.open) dialog.showModal();
 

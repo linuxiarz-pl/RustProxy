@@ -279,8 +279,8 @@ mod hash_tests {
         assert_eq!(selection.lease.member.definition.id, expected);
     }
 
-    /// Reference values shared with `tools/dev/test_balance_simulator.js` (fixture `tests/fixtures/balance_rendezvous_vectors.txt`), which checks
-    /// that the panel simulator ranks members exactly like the proxy.
+    /// Reference values (tests/fixtures/balance_rendezvous_vectors.txt); the panel
+    /// simulator in balancing.js must rank members the same way.
     #[test]
     fn rendezvous_reference_vectors() {
         let order = |key: &str| {

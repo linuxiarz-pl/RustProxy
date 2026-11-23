@@ -2430,3 +2430,25 @@ h2+.fine {
   font-family: var(--mono);
   font-size: 11px;
 }
+
+/* Header value variables and diagnostic header presets. */
+.hdr-vars,
+.hdr-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 6px;
+}
+
+.hdr-vars-label {
+  color: var(--muted);
+  font: 600 10px var(--mono);
+  letter-spacing: .35px;
+}
+
+.hdr-var {
+  border-radius: 999px;
+  padding: 2px 8px;
+  font: 11px var(--mono);
+}

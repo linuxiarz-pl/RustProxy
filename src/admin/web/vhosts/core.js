@@ -1,6 +1,6 @@
 "use strict";
 let vhostCacheRulesEditor = null;
-let basicEditor = null, locationsReader = () => [], aclControl = null, editing = null, revision = null, dirty = false, initialized = false, readBindings = () => [], readHosts = () => [], countryRatesReader = () => [], uaRatesReader = () => [], pagesEditor = null, stagedCertificates = [], uploading = false, draftEpoch = 0, backendHealthEditorControl = null, vhostBalancingControl = null;
+let basicEditor = null, locationsReader = () => [], aclControl = null, editing = null, revision = null, dirty = false, initialized = false, readBindings = () => [], readHosts = () => [], countryRatesReader = () => [], uaRatesReader = () => [], pagesEditor = null, stagedCertificates = [], uploading = false, draftEpoch = 0, backendHealthEditorControl = null, vhostBalancingControl = null, vhostHeadersControl = null;
 const chartHistory = new Map();
 const backendTrafficHistory = new Map();
 const backendRequestHistory = new Map();
@@ -87,6 +87,15 @@ function validateHeaders(value) {
     }
   } return value;
 }
+// Header value variables (src/headers/mod.rs Var::ALL); true = response rules only.
+const HEADER_VARIABLES = [["srv_id", false], ["srv_url", false], ["location", false], ["vhost", false], ["lb_algorithm", false], ["hash_key", false], ["client_ip", false], ["country", false], ["req_id", false], ["method", false], ["host", false], ["path", false], ["cache_status", true], ["backend_time", true]];
+const DIAGNOSTIC_PRESETS = [
+  { key: "hdrPresetServedBy", direction: "response", rule: { op: "set", name: "X-Served-By", value: "%[srv_id]" } },
+  { key: "hdrPresetLocation", direction: "response", rule: { op: "set", name: "X-Location", value: "%[location]" } },
+  { key: "hdrPresetBalance", direction: "response", rule: { op: "set", name: "X-LB", value: "%[lb_algorithm] %[hash_key]" } },
+  { key: "hdrPresetDebug", direction: "response", rule: { op: "set", name: "X-Debug", value: "%[vhost]/%[location] -> %[srv_id] (%[cache_status], %[backend_time])" } },
+  { key: "hdrPresetUpstream", direction: "request", rule: { op: "set", name: "X-Shard", value: "%[srv_id]" } }
+];
 function headerEditors(parent, initial, target = read("headers"), onChange = changed) {
   const holders = {}, adders = {}, emptyStates = {};
   const renumber = direction => {
@@ -127,6 +136,20 @@ function headerEditors(parent, initial, target = read("headers"), onChange = cha
     };
     adders[direction] = add; for (const rule of initial[direction] || []) add(rule); renumber(direction);
     block.append(button("addHeader", () => { add(); sync(); }, "quiet location-add-header"));
+    // %[variable] chips insert into the last focused value field of this direction.
+    const chips = el("div", undefined, "hdr-vars"); chips.append(text("span", "hdrVariables", "hdr-vars-label"));
+    let lastValue = null; rows.addEventListener("focusin", event => { if (event.target.name === "rule-value") lastValue = event.target; });
+    for (const [name, responseOnly] of HEADER_VARIABLES) {
+      if (responseOnly && direction === "request") continue;
+      const chip = button("hdrVariables", () => {
+        let target = lastValue?.isConnected && !lastValue.disabled ? lastValue : [...rows.querySelectorAll('[name="rule-value"]:not(:disabled)')].pop();
+        if (!target) { add({ op: "set", name: "", value: "" }); target = [...rows.querySelectorAll('[name="rule-value"]')].pop(); }
+        const token = `%[${name}]`, at = target.selectionStart ?? target.value.length;
+        target.value = target.value.slice(0, at) + token + target.value.slice(target.selectionEnd ?? at); target.focus(); target.setSelectionRange(at + token.length, at + token.length); lastValue = target; sync();
+      }, "quiet hdr-var");
+      delete chip.dataset.i18n; chip.textContent = `%[${name}]`; chip.title = t(`hdrVar_${name}`); chips.append(chip);
+    }
+    block.append(chips);
   }
   target.addEventListener("input", () => {
     try {
@@ -139,8 +162,8 @@ function headerEditors(parent, initial, target = read("headers"), onChange = cha
       target.setCustomValidity(""); onChange();
     } catch (error) { target.setCustomValidity(error.message || t("headersInvalid")); }
   });
-  note(parent, "locationHeadersHelp");
-  return { read: () => validateHeaders(JSON.parse(target.value)) };
+  note(parent, "locationHeadersHelp"); note(parent, "hdrVariablesHelp");
+  return { read: () => validateHeaders(JSON.parse(target.value)), add: (direction, rule) => { adders[direction](rule); renumber(direction); sync(); } };
 }
 function suspendDraft() {
   const state = {

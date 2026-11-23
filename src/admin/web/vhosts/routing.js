@@ -1,6 +1,6 @@
 // Location conditions editor and the routing tester. The pure helpers mirror
 // src/config/snapshot.rs (select_route) and src/vhost/conditions.rs and are checked
-// against tests/fixtures/routing_conditions_cases.json by tools/dev/test_routing_tester.js.
+// against the cases in tests/fixtures/routing_conditions_cases.json.
 const RT_SOURCES = [["header", "rtSourceHeader"], ["cookie", "rtSourceCookie"], ["query", "rtSourceQuery"], ["method", "rtSourceMethod"], ["ip", "rtSourceIp"], ["host", "rtSourceHost"], ["country", "rtSourceCountry"]];
 const RT_OPERATORS = [["equals", "rtOpEquals"], ["exists", "rtOpExists"], ["prefix", "rtOpPrefix"], ["suffix", "rtOpSuffix"], ["contains", "rtOpContains"], ["regex", "rtOpRegex"], ["cidr", "rtOpCidr"]];
 function rtOperatorsFor(source) {

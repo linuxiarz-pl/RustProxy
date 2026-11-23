@@ -12,6 +12,7 @@ mod tests {
             vhost: None,
             route: Mutex::new(None),
             routed: Mutex::new(None),
+            header_vars: Mutex::new(None),
             source: AtomicU8::new(ExchangeSource::Unresolved as u8),
             cache_effective_enabled: AtomicU8::new(0),
             transform_effective_enabled: AtomicU8::new(0),

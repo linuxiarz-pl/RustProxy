@@ -56,6 +56,8 @@ pub struct Exchange {
     /// Location chosen by conditional routing when it differs from the route the
     /// response layer saw before the request was forwarded.
     pub routed: Mutex<Option<Arc<crate::config::CompiledRoute>>>,
+    /// Request values for response header rules with `%[variables]`.
+    pub header_vars: Mutex<Option<Arc<crate::headers::RequestVars>>>,
     pub source: AtomicU8,
     pub cache_effective_enabled: AtomicU8,
     pub transform_effective_enabled: AtomicU8,

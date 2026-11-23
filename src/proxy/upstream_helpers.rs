@@ -216,6 +216,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         vhost: frontend_context.as_ref().map(|f| f.id.clone()),
         route: Mutex::new(None),
         routed: Mutex::new(None),
+        header_vars: Mutex::new(None),
         source: AtomicU8::new(ExchangeSource::Unresolved as u8),
         cache_effective_enabled: AtomicU8::new(0),
         transform_effective_enabled: AtomicU8::new(0),
@@ -463,11 +464,71 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         }
     }
     if !minimal_welcome {
-        apply_response_age_rules(
+        let request_vars = exchange
+            .header_vars
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let lease = exchange
+            .backend
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        // Stale-if-error copies name the backend that failed; a plain cache hit has none.
+        let origin = response.extensions().get::<OriginBackend>().map(|o| o.0.clone());
+        let srv_id = lease
+            .as_ref()
+            .map(|lease| lease.member.definition.id.clone())
+            .or_else(|| {
+                origin
+                    .as_deref()
+                    .map(|id| id.rsplit('/').next().unwrap_or(id).to_owned())
+            });
+        let srv_url = lease.as_ref().map(|lease| lease.member.definition.url.clone());
+        let backend_time = response
+            .extensions()
+            .get::<OriginTiming>()
+            .map(|t| format!("{:.2}ms", t.0.as_secs_f64() * 1000.0));
+        let cache_status = match exchange.cache_status.load(Ordering::Relaxed) {
+            1 => "HIT",
+            2 => "MISS",
+            _ => "BYPASS",
+        };
+        let fallback_location = effective_route_context.map(|route| route.name.clone());
+        let vars = crate::headers::Vars {
+            srv_id: srv_id.as_deref(),
+            srv_url: srv_url.as_deref(),
+            location: request_vars
+                .as_ref()
+                .and_then(|v| v.location.as_deref())
+                .or(fallback_location.as_deref()),
+            vhost: request_vars
+                .as_ref()
+                .and_then(|v| v.vhost.as_deref())
+                .or(frontend_context.as_ref().map(|f| f.id.as_str())),
+            lb_algorithm: request_vars.as_ref().and_then(|v| v.lb_algorithm.as_deref()),
+            hash_key: request_vars.as_ref().and_then(|v| v.hash_key.as_deref()),
+            client_ip: request_vars.as_ref().and_then(|v| v.client_ip.as_deref()),
+            country: request_vars.as_ref().and_then(|v| v.country.as_deref()),
+            req_id: Some(exchange.request_id.as_str()),
+            method: Some(exchange.method.as_str()),
+            host: request_vars
+                .as_ref()
+                .and_then(|v| v.host.as_deref())
+                .or(Some(exchange.host.as_str())),
+            path: request_vars
+                .as_ref()
+                .and_then(|v| v.path.as_deref())
+                .or(Some(exchange.path.as_str())),
+            cache_status: Some(cache_status),
+            backend_time: backend_time.as_deref(),
+        };
+        apply_response_wire_rules(
             response.headers_mut(),
             &snapshot,
             frontend_context.as_deref(),
             effective_route_context,
+            &vars,
         );
     }
     if response

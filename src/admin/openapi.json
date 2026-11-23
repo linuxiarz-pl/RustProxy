@@ -212,7 +212,7 @@
           "value": {
             "type": "string",
             "maxLength": 8192,
-            "description": "Required for set/append; omit for remove. Literal, no variable substitution."
+            "description": "Value for set/append. May contain variables `%[name]`: srv_id, srv_url, location, vhost, lb_algorithm, hash_key, client_ip, country, req_id, method, host, path, and in response rules also cache_status and backend_time. Rules with variables are applied per request, last in their direction, and never cached; a missing value renders as `-`."
           }
         },
         "additionalProperties": false,

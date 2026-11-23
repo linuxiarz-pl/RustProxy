@@ -45,6 +45,21 @@ if route.unavailable {
 if let crate::config::CompiledSource::WebServer(service) = &route.source {
     return include!("web_source.rs");
 }
+// Header rules with %[variables] need request facts; computed only when used.
+let header_templates = snapshot.headers.has_templates()
+    || route.frontend.as_ref().is_some_and(|f| f.headers.has_templates())
+    || route.headers.has_templates();
+let template_hash_key = (header_templates
+    && [&snapshot.headers, &route.headers]
+        .into_iter()
+        .chain(route.frontend.as_ref().map(|f| &f.headers))
+        .any(|h| h.uses(crate::headers::Var::HashKey)))
+.then(|| {
+    route.pool.as_ref().and_then(|pool| {
+        pool.balance_key(context.client_ip, request.headers(), Some(request.uri()))
+    })
+})
+.flatten();
 let (backend, backend_lease, affinity_cookie) = if let Some(pool) = &route.pool {
     let selection = match &route.backend_id {
         Some(id) => pool.select_member_wait(id).await,
@@ -299,6 +314,52 @@ if let Some(frontend) = &route.frontend {
     crate::headers::apply(request.headers_mut(), &frontend.headers.request);
 }
 crate::headers::apply(request.headers_mut(), &route.headers.request);
+if header_templates {
+    let request_vars = crate::headers::RequestVars {
+        location: Some(route.name.clone()),
+        vhost: route.frontend.as_ref().map(|f| f.id.clone()),
+        lb_algorithm: route.pool.as_ref().map(|p| p.algorithm_name().to_owned()),
+        hash_key: template_hash_key.clone(),
+        client_ip: Some(context.client_ip.to_string()),
+        country: country.clone(),
+        method: Some(request.method().as_str().to_owned()),
+        host: Some(host.clone()),
+        path: Some(path.to_string()),
+    };
+    let srv_id = backend_lease
+        .as_ref()
+        .map(|lease| lease.member.definition.id.clone())
+        .unwrap_or_else(|| backend.id.rsplit('/').next().unwrap_or("").to_owned());
+    let srv_url = backend_lease
+        .as_ref()
+        .map(|lease| lease.member.definition.url.clone())
+        .unwrap_or_else(|| backend.origin.clone());
+    let request_id = exchange.as_ref().map(|e| e.request_id.clone());
+    let vars = crate::headers::Vars {
+        srv_id: Some(&srv_id),
+        srv_url: Some(&srv_url),
+        location: request_vars.location.as_deref(),
+        vhost: request_vars.vhost.as_deref(),
+        lb_algorithm: request_vars.lb_algorithm.as_deref(),
+        hash_key: request_vars.hash_key.as_deref(),
+        client_ip: request_vars.client_ip.as_deref(),
+        country: request_vars.country.as_deref(),
+        req_id: request_id.as_deref(),
+        method: request_vars.method.as_deref(),
+        host: request_vars.host.as_deref(),
+        path: request_vars.path.as_deref(),
+        cache_status: None,
+        backend_time: None,
+    };
+    crate::headers::apply_with_vars(request.headers_mut(), &snapshot.headers.request, &vars);
+    if let Some(frontend) = &route.frontend {
+        crate::headers::apply_with_vars(request.headers_mut(), &frontend.headers.request, &vars);
+    }
+    crate::headers::apply_with_vars(request.headers_mut(), &route.headers.request, &vars);
+    if let Some(exchange) = &exchange {
+        *exchange.header_vars.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(request_vars));
+    }
+}
 context.apply_upstream(
     request.headers_mut(),
     route

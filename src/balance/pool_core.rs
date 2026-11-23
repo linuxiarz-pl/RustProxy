@@ -183,6 +183,36 @@ impl Pool {
     pub fn ready(&self) -> bool {
         !self.eligible_healthy_excluding(&[]).is_empty()
     }
+    /// Hash key the pool uses for this request (consistent `hash` or `ip_hash`), for
+    /// the `%[hash_key]` header variable.
+    pub fn balance_key(
+        &self,
+        peer: IpAddr,
+        headers: &HeaderMap,
+        uri: Option<&http::Uri>,
+    ) -> Option<String> {
+        match self.plan(peer, headers, uri) {
+            (Algorithm::Hash | Algorithm::IpHash, key) => key,
+            _ => None,
+        }
+    }
+    /// Effective algorithm name (`ip_hash` sticky mode reports `ip_hash`).
+    pub fn algorithm_name(&self) -> &'static str {
+        let algorithm = if self.settings.sticky.mode == StickyMode::IpHash {
+            Algorithm::IpHash
+        } else {
+            self.settings.algorithm
+        };
+        match algorithm {
+            Algorithm::RoundRobin => "round_robin",
+            Algorithm::LeastConnections => "least_connections",
+            Algorithm::LeastTraffic => "least_traffic",
+            Algorithm::Adaptive => "adaptive",
+            Algorithm::IpHash => "ip_hash",
+            Algorithm::Hash => "hash",
+            Algorithm::Random => "random",
+        }
+    }
     /// True when selection reads the request URI (path, URI, host or query hashing).
     pub fn hashes_request_uri(&self) -> bool {
         self.settings.algorithm == Algorithm::Hash

@@ -21,7 +21,7 @@ mod routing_conditions_tests {
         compile(cfg, 0, &policy())
     }
 
-    /// Shared with tools/dev/test_routing_tester.js (panel tester parity).
+    /// The panel routing tester (routing.js) must agree with these cases.
     #[test]
     fn fixture_cases_select_the_expected_location() {
         let fixture: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
