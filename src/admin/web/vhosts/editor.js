@@ -204,21 +204,30 @@ function load(value = defaults(), migrationIds = [], show = true) {
   syncFrontendTransports();
   g = group("vhBackendPool"); const members = el("div", undefined, "vh-wide vh-members"); g.append(members);
   (value.backends || []).forEach(m => memberRow(members, m)); g.append(button("vhAddBackend", () => { memberRow(members); changed(); }));
+  g = group("vhHeadersPreview"); headersPreviewControl = headersPreview(g);
   g = group("vhBackendDiagnostics");
-  field(g, "timing-headers", "vhTimingHeaders", value.timing_headers === true, "checkbox", { switch: true });
-  field(g, "timing-header-names", "vhTimingHeaderNames", value.timing_header_names || "standard", "select", { values: [["standard", "vhTimingHeaderNamesStandard"], ["cdn", "vhTimingHeaderNamesCdn"], ["legacy", "vhTimingHeaderNamesLegacy"]] });
-  field(g, "timing-allow-origin", "vhTimingAllowOrigin", (value.timing_allow_origin || []).join(", "), "text", { maxLength: 2048 }).placeholder = "https://app.example.com";
-  field(g, "backend-header", "vhBackendHeader", value.backend_header === true, "checkbox", { switch: true });
-  field(g, "backend-timing-header", "vhBackendTimingHeader", value.backend_timing_header === true, "checkbox", { switch: true });
+  const diagnosticCards = el("div", undefined, "vh-wide hdr-cards"); g.append(diagnosticCards);
+  diagnosticCard(diagnosticCards, { name: "timing-headers", key: "vhTimingHeaders", checked: value.timing_headers === true, header: "Server-Timing", example: "proxy;dur=1.8, upstream;dur=12.4", help: "hdrCardTimingHelp", extra: body => {
+    field(body, "timing-header-names", "vhTimingHeaderNames", value.timing_header_names || "standard", "select", { values: [["standard", "vhTimingHeaderNamesStandard"], ["cdn", "vhTimingHeaderNamesCdn"], ["legacy", "vhTimingHeaderNamesLegacy"]] });
+    field(body, "timing-allow-origin", "vhTimingAllowOrigin", (value.timing_allow_origin || []).join(", "), "text", { maxLength: 2048 }).placeholder = "https://app.example.com";
+  } });
+  diagnosticCard(diagnosticCards, { name: "backend-header", key: "vhBackendHeader", checked: value.backend_header === true, header: "X-Rust-Proxy-Backend", example: `${value.id || "vhost"}/${(value.backends || [])[0]?.id || "origin-1"}`, help: "hdrCardBackendHelp" });
+  diagnosticCard(diagnosticCards, { name: "backend-timing-header", key: "vhBackendTimingHeader", checked: value.backend_timing_header === true, header: "X-RustProxy-Backend-Time", example: "12.40ms", help: "hdrCardBackendTimeHelp" });
   note(g, "vhBackendDiagnosticsHelp");
   const diagnosticPresets = el("div", undefined, "vh-wide hdr-presets"); diagnosticPresets.append(text("span", "hdrPresets", "hdr-vars-label"));
-  for (const preset of DIAGNOSTIC_PRESETS) diagnosticPresets.append(button(preset.key, () => {
-    if (!vhostHeadersControl) return;
-    const current = vhostHeadersControl.read()[preset.direction] || [];
-    if (current.some(rule => rule.name.toLowerCase() === preset.rule.name.toLowerCase())) { toast(t("hdrPresetExists").replace("{name}", preset.rule.name)); return; }
-    vhostHeadersControl.add(preset.direction, { ...preset.rule }); toast(t("hdrPresetAdded").replace("{name}", preset.rule.name));
-  }, "quiet lb-preset"));
+  const presetButtons = [];
+  const syncPresets = () => { const current = safeHeaders(); for (const [preset, node] of presetButtons) { const exists = (current[preset.direction] || []).some(rule => rule.name?.toLowerCase() === preset.rule.name.toLowerCase()); node.disabled = exists; node.classList.toggle("is-added", exists); node.title = exists ? t("hdrPresetExists").replace("{name}", preset.rule.name) : `${preset.direction === "request" ? "→" : "←"} ${preset.rule.name}: ${preset.rule.value}`; } };
+  const safeHeaders = () => { try { return vhostHeadersControl?.read() || {}; } catch { return {}; } };
+  for (const preset of DIAGNOSTIC_PRESETS) {
+    const node = button(preset.key, () => {
+      if (!vhostHeadersControl) return;
+      vhostHeadersControl.add(preset.direction, { ...preset.rule }); toast(t("hdrPresetAdded").replace("{name}", preset.rule.name)); syncPresets();
+      container.querySelector(".hdr-rules-anchor")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, "quiet lb-preset");
+    presetButtons.push([preset, node]); diagnosticPresets.append(node);
+  }
   g.append(diagnosticPresets); note(g, "hdrPresetsHelp");
+  presetsRefresh = syncPresets;
   const proxyTimeouts = { ...defaultProxyTimeouts(), ...(value.proxy_timeouts || {}) };
   g = group("vhProxyTimeouts");
   field(g, "proxy-connect-timeout", "vhProxyConnectTimeout", proxyTimeouts.connect_timeout_seconds ?? 10, "number", { required: true, min: 1, max: 300 });
@@ -569,9 +578,10 @@ function load(value = defaults(), migrationIds = [], show = true) {
   };
   transformEnabled.addEventListener("change", syncTransform); customTransformExtensions.addEventListener("change", syncTransform); syncTransform();
   note(transformOptions, "vhTransformHelp");
-  g = group("vhHeaders"); vhostHeadersControl = headerEditors(g, value.headers || {});
+  g = group("vhHeaders"); g.parentElement.classList.add("hdr-rules-anchor"); vhostHeadersControl = headerEditors(g, value.headers || {});
   g = group("vhPages"); g.classList.add("vh-pages-grid"); pagesEditor = window.rustProxyPages.vhostEditor(g, value.pages || {});
   initTabs(); dirty = false; if (latestStatus) renderStatus(latestStatus); if (show && !dialog.open) dialog.showModal();
+  headersPreviewControl?.refresh(); presetsRefresh();
 
 }
 function collect() {

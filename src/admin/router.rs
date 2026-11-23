@@ -127,6 +127,7 @@ fn admin_vhosts_javascript() -> &'static str {
             include_str!("web/vhosts/rates.js"),
             include_str!("web/vhosts/balancing.js"),
             include_str!("web/vhosts/routing.js"),
+            include_str!("web/vhosts/headers-tab.js"),
             include_str!("web/vhosts/editor.js"),
             include_str!("web/vhosts/render.js"),
             "})();",
