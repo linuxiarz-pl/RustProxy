@@ -312,7 +312,9 @@ mod tests {
         *exchange.client_ip.lock().unwrap() = Some("198.51.100.9".into());
         *exchange.country.lock().unwrap() = Some("DE".into());
         *exchange.upstream_error.lock().unwrap() = Some("upstream closed".into());
-        *exchange.cache_reason.lock().unwrap() = "cache_disabled";
+        let cache = crate::cache::Cache::new(1);
+        exchange.set_cache_outcome("site", "localhost", 3, "cache_disabled");
+        exchange.finish_cache_outcome(&cache);
         *exchange.websocket_error.lock().unwrap() = Some("upstream_http_error");
         *exchange.h3_reset_code.lock().unwrap() = Some("h3_general_protocol_error");
         drop(exchange);
