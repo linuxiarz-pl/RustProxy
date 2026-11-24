@@ -138,7 +138,7 @@ curl -fsS -H "Authorization: Bearer $RUSTPROXY_API_TOKEN" \
   guaranteed exact one-second rolling averages; poll every **2–5 seconds**.
   `requests_per_second_average` is a separate **uptime average**.
 - `traffic.error_percent` is lifetime errors divided by completed requests;
-  `cache.hit_percent` is lifetime HOT/COLD hit ratio from cache metrics.
+  `cache.hit_percent` is the lifetime technical HOT/COLD hit ratio from cache metrics. The panel and Grafana request-outcome charts use separate final HTTP request counters: `rust_proxy_cache_request_hits_total`, `rust_proxy_cache_request_misses_total`, `rust_proxy_cache_request_bypasses_total`, and `rust_proxy_cache_request_other_total`. A request is classified once at response headers (or OTHER on pre-header cancellation/rejection); ongoing requests are excluded. Internal lookups and repeated fill attempts remain in the existing technical counters. Background 304 refreshes are maintenance and no longer increment HIT. `rust_proxy_requests_completed_success_total` complements `rust_proxy_errors_total` for the error share of completed admitted exchanges. HTTP/1.x counters include both 1.0 and 1.1.
   Zero-denominator percentages are `null` unless a cache ratio has a defined
   default. The `traffic.network_rx_bytes_per_second` and
   `network_tx_bytes_per_second` fields are **host** interface rates, not

@@ -214,10 +214,12 @@ fn summary_from_snapshot(detail: &Value, rates: crate::metrics::SummaryRates) ->
         .as_u64()
         .zip(system["memory_total_bytes"].as_u64())
         .and_then(|(used, total)| percentage(used, total));
-    let request_error_percent = percentage(
-        number(&requests["errors_total"]),
-        number(&requests["completed_total"]),
-    );
+    let errors = number(&requests["errors_total"]);
+    let completed_for_ratio = requests["completed_success_total"]
+        .as_u64()
+        .map(|success| success.saturating_add(errors))
+        .unwrap_or_else(|| number(&requests["completed_total"]));
+    let request_error_percent = percentage(errors, completed_for_ratio);
     let web_requests = detail["web_server"]["services"]
         .as_array()
         .map_or(0u64, |items| {
@@ -481,6 +483,8 @@ fn snapshot(app: &App) -> Value {
 
     let requests = json!({
         "total": metrics.requests, "completed_total": metrics.completed,
+        "completed_success_total": metrics.completed_success,
+        "cache_request_outcomes": metrics.cache_request_outcomes,
         "active": metrics.active, "errors_total": metrics.errors,
         "rejected_total": metrics.rejected_requests,
         "status": {

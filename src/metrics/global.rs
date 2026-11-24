@@ -38,6 +38,8 @@ pub struct Metrics {
     pub websocket_duration_us: AtomicU64,
     pub requests: AtomicU64,
     pub completed: AtomicU64,
+    pub completed_success: AtomicU64,
+    cache_request_outcomes: [AtomicU64; 4],
     pub active: AtomicU64,
     pub errors: AtomicU64,
     pub rejected_requests: AtomicU64,
@@ -51,6 +53,13 @@ pub struct Metrics {
     pub status_3xx: AtomicU64,
     pub status_4xx: AtomicU64,
     pub status_5xx: AtomicU64,
+}
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+pub struct CacheRequestOutcomes {
+    pub hits: u64,
+    pub misses: u64,
+    pub bypasses: u64,
+    pub other: u64,
 }
 #[derive(Serialize)]
 pub struct View {
@@ -83,6 +92,8 @@ pub struct View {
     pub websocket_bytes_out: u64,
     pub requests: u64,
     pub completed: u64,
+    pub completed_success: u64,
+    pub cache_request_outcomes: CacheRequestOutcomes,
     pub active: u64,
     pub errors: u64,
     pub rejected_requests: u64,
@@ -97,6 +108,26 @@ fn n(value: &AtomicU64) -> u64 {
     value.load(Ordering::Relaxed)
 }
 impl Metrics {
+    pub(crate) fn record_cache_request_outcome(&self, status: u16) {
+        let index = match status {
+            1 => 0,
+            2 => 1,
+            3 => 2,
+            _ => 3,
+        };
+        self.cache_request_outcomes[index].fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn cache_request_outcomes(&self) -> CacheRequestOutcomes {
+        let [hits, misses, bypasses, other] = self.cache_request_outcomes.each_ref().map(n);
+        CacheRequestOutcomes {
+            hits,
+            misses,
+            bypasses,
+            other,
+        }
+    }
+
     pub fn record_compression(&self, encoding: crate::compression::AppliedEncoding) {
         let counter = match encoding {
             crate::compression::AppliedEncoding::Gzip => &self.compression_gzip,
@@ -139,6 +170,8 @@ impl Metrics {
             websocket_bytes_out: n(&self.websocket_bytes_out),
             requests: n(&self.requests),
             completed,
+            completed_success: n(&self.completed_success),
+            cache_request_outcomes: self.cache_request_outcomes(),
             active: n(&self.active),
             errors: n(&self.errors),
             rejected_requests: n(&self.rejected_requests),
@@ -156,11 +189,17 @@ impl Metrics {
     }
     pub fn prometheus(&self, logs_dropped: u64, revision: u64) -> String {
         let mut out = String::new();
+        let cache = self.cache_request_outcomes();
         let entries = [
+            ("cache_request_hits_total", "counter", "Public requests classified as cache HIT.", cache.hits),
+            ("cache_request_misses_total", "counter", "Public requests classified as cache MISS.", cache.misses),
+            ("cache_request_bypasses_total", "counter", "Public requests classified as cache BYPASS.", cache.bypasses),
+            ("cache_request_other_total", "counter", "Public requests without a final cache decision.", cache.other),
+            ("requests_completed_success_total", "counter", "Admitted exchanges completed without a recorded error.", n(&self.completed_success)),
             (
                 "http1_requests_total",
                 "counter",
-                "Public requests received using HTTP/1.1.",
+                "Public requests received using HTTP/1.0 or HTTP/1.1.",
                 n(&self.http1_requests),
             ),
             (

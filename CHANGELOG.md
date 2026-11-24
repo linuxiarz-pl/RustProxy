@@ -4,6 +4,8 @@ Release history focused on **features, settings, default behavior, compatibility
 
 ## 0.41.3 — Practical dashboard presets and stored-log domains
 
+- **Hotfix:** cache outcome charts and domain counters count each client request once at its final response, including collapsed fills, stale fallback and revalidation; background refresh does not count as a client HIT. Cache operations retain their own counters. Error share uses completed exchanges, protocol shares use protocol totals, and HTTP/1.0 is included in H1. Additive status/Cache API and Prometheus metrics; no configuration or storage migration. Source-level hotfix; rebuild and run Rust regression tests before deployment.
+
 - **Dashboard presets:** six additional built-in layouts: Daily operations (compact), Latency and incident triage, Memory pressure and limits, Delivery efficiency, Docker two-host comparison and Phone quick diagnostics. Compact layouts combine traffic, memory breakdown, cache, backend health and diagnostics; selected charts have a larger minimum height. All 12 previous presets, the factory layout and existing administrator presets remain unchanged. Docker agent selections remain independent of the layout.
 - **Stored Logs:** per-site source names and the Source column show configured domains and aliases in parentheses, including manually configured Docker assignments, currently discovered label publications, redirect hosts and local 404 hosts. Rotations share the same domain metadata; shared, unmatched and historical sources without a current mapping keep their existing names. The inventory and query API add `domains` without changing source IDs or filesystem scan rules.
 

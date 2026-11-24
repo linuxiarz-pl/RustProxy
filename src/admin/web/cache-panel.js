@@ -122,7 +122,8 @@
         const previous = liveChartPrevious && liveChartPreviousAt != null
             ? { values: keys.map(key => liveChartPrevious[key]), at: liveChartPreviousAt, generation: liveChartGeneration } : null;
         const sample = rustProxyRateSampling.difference(previous, keys.map(key => current[key]), now, rustProxyRateSampling.cadence("cache_seconds"));
-        liveChartPrevious = current; liveChartPreviousAt = now; liveChartGeneration = sample.next.generation;
+        liveChartPrevious = Object.fromEntries(keys.map((key, i) => [key, sample.next.values[i]]));
+        liveChartPreviousAt = sample.next.at; liveChartGeneration = sample.next.generation;
         if (sample.deltas) {
             keys.forEach((key, i) => { liveChartSamples[key].push(sample.deltas[i] / sample.seconds); liveChartSamples[key] = liveChartSamples[key].slice(-liveChartLimit); });
         }
@@ -141,7 +142,10 @@
     function render(data) {
         const m = data.metrics || {}, d = data.dashboard || { domains: [], objects: [], matching_objects: 0 }, groups = d.domains || [], shownGroups = visibleDomains(data, groups);
         const total = field => groups.reduce((n, row) => n + (row[field] || 0), 0), all = scope() === "*";
-        const hits = total("hits"), misses = total("misses");
+        const hits = all ? data.request_outcomes?.hits : total("hits");
+        const misses = all ? data.request_outcomes?.misses : total("misses");
+        const bypasses = all ? data.request_outcomes?.bypasses : total("bypasses");
+        const validOutcomes = [hits, misses, bypasses].every(n => Number.isSafeInteger(n) && n >= 0);
         const hotEntries = all ? (m.entries || 0) : total("hot_entries"), coldEntries = all ? (m.cold_entries || 0) : total("cold_entries");
         const hotEntryLimit = Number(data.settings?.max_entries) || 0;
         const hotEntryPercent = setMeter("cp-hot-entries-meter", hotEntries, hotEntryLimit);
@@ -164,12 +168,12 @@
         const coldPercent = setMeter("cp-cold-disk", coldBytes, coldLimit);
         $("cp-cold-bytes").textContent = fmtBytes(coldBytes);
         $("cp-cold-disk-detail").textContent = `${t("cacheLimitShort")}: ${fmtBytes(coldLimit)} · ${coldPercent.toFixed(1)}%`;
-        $("cp-ratio").textContent = `${fmt((all ? (m.hit_ratio || 0) : (hits + misses ? hits / (hits + misses) : 0)) * 100, 1)}%`;
+        $("cp-ratio").textContent = validOutcomes && hits + misses > 0 ? `${fmt(hits / (hits + misses) * 100, 1)}%` : "-";
         const staleHits = total("stale"), revalidatedHits = total("revalidated");
-        $("cp-requests").textContent = `${number(all ? m.hits : hits)} HIT / ${number(all ? m.misses : misses)} MISS${staleHits ? ` · ${number(staleHits)} STALE` : ""}${revalidatedHits ? ` · ${number(revalidatedHits)} REVALIDATED` : ""}`;
-        const bypasses = all ? (Number(m.bypasses) || 0) : total("bypasses");
-        $("cp-bypass").textContent = number(bypasses);
-        renderLiveChart({ hits: all ? (Number(m.hits) || 0) : hits, misses: all ? (Number(m.misses) || 0) : misses, bypasses });
+        $("cp-requests").textContent = validOutcomes ? `${number(hits)} HIT / ${number(misses)} MISS${staleHits ? ` · ${number(staleHits)} STALE` : ""}${revalidatedHits ? ` · ${number(revalidatedHits)} REVALIDATED` : ""}` : "-";
+        $("cp-bypass").textContent = validOutcomes ? number(bypasses) : "-";
+        if (validOutcomes) renderLiveChart({ hits, misses, bypasses });
+        else resetLiveChart();
         $("cp-fills").textContent = `${t("cacheFills")}: ${number(m.fills_active)} · ${t("cacheCollapseWaiters")}: ${number(m.collapse_waiters)} · ${t("cacheCollapsed")}: ${number(m.collapsed_fills)}`;
         $("cp-saved").textContent = fmtBytes(total("saved_body_bytes"));
         $("cp-tier-moves").textContent = `${number(m.hot_demotions)} ↓ / ${number(m.cold_promotions)} ↑`;

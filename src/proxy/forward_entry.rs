@@ -145,16 +145,21 @@ async fn forward_request(
     let frontend_rank = frontend.and_then(|_| snapshot.frontend_rank(&host, local.0, tls));
     let redirect = snapshot
         .redirect_on(&host, &path, local.0, tls)
-        .filter(|_| match (frontend_rank, snapshot.redirect_rank(&host, &path, local.0, tls)) {
-            (Some(vhost), Some(redirect)) => redirect >= vhost,
-            _ => true,
+        .filter(|_| {
+            match (
+                frontend_rank,
+                snapshot.redirect_rank(&host, &path, local.0, tls),
+            ) {
+                (Some(vhost), Some(redirect)) => redirect >= vhost,
+                _ => true,
+            }
         });
-    let local_host = snapshot
-        .not_found_host_on(&host, local.0, tls)
-        .filter(|_| match (frontend_rank, snapshot.not_found_rank(&host, local.0, tls)) {
+    let local_host = snapshot.not_found_host_on(&host, local.0, tls).filter(|_| {
+        match (frontend_rank, snapshot.not_found_rank(&host, local.0, tls)) {
             (Some(vhost), Some(local_host)) => local_host >= vhost,
             _ => true,
-        });
+        }
+    });
     // Requests answered by a redirect or local 404 host are logged under that host.
     if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
         let site = redirect
@@ -311,7 +316,9 @@ async fn forward_request(
                 "RustProxy: global request rate limit exceeded\n",
             );
             if let Ok(value) = HeaderValue::from_str(&limited.retry_after_seconds.to_string()) {
-                response.headers_mut().insert(::http::header::RETRY_AFTER, value);
+                response
+                    .headers_mut()
+                    .insert(::http::header::RETRY_AFTER, value);
             }
             return response;
         }
@@ -368,7 +375,9 @@ async fn forward_request(
                     "RustProxy: request rate limit exceeded\n",
                 );
                 if let Ok(value) = HeaderValue::from_str(&limited.retry_after_seconds.to_string()) {
-                    response.headers_mut().insert(::http::header::RETRY_AFTER, value);
+                    response
+                        .headers_mut()
+                        .insert(::http::header::RETRY_AFTER, value);
                 }
                 return response;
             }
@@ -468,10 +477,7 @@ async fn forward_request(
                 .as_ref()
                 .and_then(|selection| selection.route.as_ref());
             if precomputed.is_none_or(|route| !Arc::ptr_eq(route, chosen)) {
-                *exchange
-                    .routed
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner()) = Some(chosen.clone());
+                *exchange.routed.lock().unwrap_or_else(|e| e.into_inner()) = Some(chosen.clone());
             }
         }
         chosen.map(Arc::as_ref)
@@ -597,8 +603,7 @@ async fn forward_request(
                 )
             });
     };
-    // Client URI as received (before location rewrites and cache-rule query changes),
-    // kept only for pools that hash the path, URI, host or a query parameter.
+
     let balance_uri = route
         .pool
         .as_ref()
@@ -640,7 +645,6 @@ async fn forward_request(
         cached_revalidation,
         freshness_revalidation_reason,
         pending_revalidation,
-        mut miss_recorded,
         cache_rule_context,
         static_cookie_relaxed,
         shared_static_cookie_fill,

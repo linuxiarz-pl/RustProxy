@@ -38,6 +38,8 @@ mod tests {
             status: AtomicU16::new(200),
             cache_status: AtomicU16::new(0),
             cache_reason: Mutex::new("not_proxy_response"),
+            cache_scope: Mutex::new(None),
+            cache_outcome_recorded: AtomicBool::new(false),
             failed: AtomicBool::new(false),
             aborted: AtomicBool::new(false),
             request_bytes: AtomicU64::new(0),
@@ -49,6 +51,50 @@ mod tests {
         });
         (exchange, slots)
     }
+    #[tokio::test]
+    async fn cache_outcome_is_final_and_idempotent() {
+        let (exchange, _) = observation().await;
+        let metrics = exchange.metrics.clone();
+        let cache = crate::cache::Cache::new(1);
+        exchange.set_cache_outcome("site", "localhost", 2, "cache_miss");
+        exchange.set_cache_outcome("site", "localhost", 1, "cache_hit");
+        exchange.finish_cache_outcome(&cache);
+        exchange.finish_cache_outcome(&cache);
+        drop(exchange);
+        let outcomes = metrics.cache_request_outcomes();
+        assert_eq!(
+            (
+                outcomes.hits,
+                outcomes.misses,
+                outcomes.bypasses,
+                outcomes.other
+            ),
+            (1, 0, 0, 0)
+        );
+        let totals = cache.scope_totals();
+        assert_eq!(totals["site"].hits, 1);
+        assert_eq!(totals["site"].misses, 0);
+        assert_eq!(metrics.completed_success.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn pre_header_cancellation_discards_provisional_cache_outcome() {
+        let (exchange, _) = observation().await;
+        let metrics = exchange.metrics.clone();
+        exchange.set_cache_outcome("site", "localhost", 2, "cache_miss");
+        drop(exchange);
+        let outcomes = metrics.cache_request_outcomes();
+        assert_eq!(
+            (
+                outcomes.hits,
+                outcomes.misses,
+                outcomes.bypasses,
+                outcomes.other
+            ),
+            (0, 0, 0, 1)
+        );
+    }
+
     #[tokio::test]
     async fn optimized_empty_request_keeps_exchange_until_response() {
         let (exchange, slots) = observation().await;

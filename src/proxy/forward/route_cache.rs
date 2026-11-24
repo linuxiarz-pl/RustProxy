@@ -451,7 +451,6 @@ let pending_revalidation = revalidation_reason.is_some()
     || cached_revalidation
         .as_ref()
         .is_some_and(|cached| !cached.reusable_for_request(&freshness_headers));
-let miss_recorded = false;
     (
         backend, backend_lease, affinity_cookie, admin_control_plane, cache_settings,
         transform_settings, scope, ignore_static_cookie, force_cache, force_vary_cookie,
@@ -459,7 +458,7 @@ let miss_recorded = false;
         origin_suffix, uri, exchange, lease, stop, downstream, h2_downstream,
         range_selection, if_range, range_requested, effective_reason, revalidation_reason,
         cache_ticket, client_conditionals, cached_revalidation, freshness_revalidation_reason,
-        pending_revalidation, miss_recorded, cache_rule_context,
+        pending_revalidation, cache_rule_context,
         static_cookie_relaxed, shared_static_cookie_fill,
     )
 }

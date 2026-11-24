@@ -964,10 +964,7 @@ mod tests {
             let mut request = HeaderMap::new();
             let header_name = http::HeaderName::from_bytes(name.as_bytes()).unwrap();
             for field in fields {
-                request.append(
-                    header_name.clone(),
-                    HeaderValue::from_str(field).unwrap(),
-                );
+                request.append(header_name.clone(), HeaderValue::from_str(field).unwrap());
             }
             variant_key(&[0x52; 32], &[name.to_owned()], &request)
         }
@@ -992,7 +989,10 @@ mod tests {
         );
         assert_eq!(
             keyed("accept", &["text/plain;profile=\"a,b\", application/json"]),
-            keyed("accept", &["text/plain;profile=\"a,b\"", "application/json"])
+            keyed(
+                "accept",
+                &["text/plain;profile=\"a,b\"", "application/json"]
+            )
         );
         assert_eq!(
             keyed("if-none-match", &["\"tag,a\", W/\"tag-b\""]),
@@ -1021,12 +1021,18 @@ mod tests {
             keyed("x-custom", &["foo, bar"]),
             keyed("x-custom", &["foo,bar"])
         );
-        assert_eq!(keyed("x-custom", &["  token "]), keyed("x-custom", &["token"]));
+        assert_eq!(
+            keyed("x-custom", &["  token "]),
+            keyed("x-custom", &["token"])
+        );
         assert_ne!(
             keyed("x-custom", &["foo", "bar"]),
             keyed("x-custom", &["foo,bar"])
         );
-        assert_ne!(keyed("user-agent", &["Agent"]), keyed("user-agent", &["agent"]));
+        assert_ne!(
+            keyed("user-agent", &["Agent"]),
+            keyed("user-agent", &["agent"])
+        );
         assert_ne!(
             keyed("cookie", &["session=one; theme=dark"]),
             keyed("cookie", &["session=two; theme=dark"])
@@ -1082,7 +1088,9 @@ mod tests {
         equivalent.insert("user-agent", HeaderValue::from_static("AgentOne"));
         let equivalent_ticket = ticket(&cache, &equivalent);
         assert_eq!(original_ticket.key, equivalent_ticket.key);
-        let hit = cache.get(&equivalent_ticket).expect("semantically equivalent Vary HIT");
+        let hit = cache
+            .get(&equivalent_ticket)
+            .expect("semantically equivalent Vary HIT");
         assert_eq!(
             hit.response.into_body().collect().await.unwrap().to_bytes(),
             Bytes::from_static(b"public-variant")
@@ -1296,6 +1304,21 @@ mod tests {
         let mut validation = HeaderMap::new();
         validation.insert("cache-control", HeaderValue::from_static("no-cache"));
         validation.insert("etag", HeaderValue::from_static("\"origin\""));
+        let hits_before = cache.view().hits;
+        assert!(cache.publish_background_revalidated(
+            t.clone(),
+            &candidate,
+            candidate.merge_validation_headers(&validation),
+            &validation,
+            &s,
+            Duration::ZERO,
+        ));
+        assert_eq!(
+            cache.view().hits,
+            hits_before,
+            "background 304 is not a client hit"
+        );
+        let candidate = cache.revalidation(&t).expect("background-validated body");
         let merged = candidate.merge_validation_headers(&validation);
         let hit = cache
             .publish_revalidated(
@@ -1307,6 +1330,7 @@ mod tests {
                 Duration::ZERO,
             )
             .expect("validated body can be delivered");
+        assert_eq!(cache.view().hits, hits_before + 1);
         assert_eq!(
             hit.response.into_body().collect().await.unwrap().to_bytes(),
             Bytes::from_static(b"payload")
@@ -1448,16 +1472,26 @@ mod tests {
         h.append("vary", HeaderValue::from_static("Cookie, Accept-Language"));
         h.append("vary", HeaderValue::from_static("X-Theme, cookie"));
         assert!(normalize_static_cookie_vary(
-            StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
+            StatusCode::OK,
+            &mut h,
+            &settings,
+            Duration::ZERO,
+            true,
             &ResponseOverrides::NONE,
         ));
         assert_eq!(h["vary"], "Accept-Language, X-Theme");
         assert_eq!(
-            plan(StatusCode::OK, &h, &settings, Duration::ZERO).unwrap().vary,
+            plan(StatusCode::OK, &h, &settings, Duration::ZERO)
+                .unwrap()
+                .vary,
             vec!["accept-language".to_owned(), "x-theme".to_owned()]
         );
         assert!(!normalize_static_cookie_vary(
-            StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
+            StatusCode::OK,
+            &mut h,
+            &settings,
+            Duration::ZERO,
+            true,
             &ResponseOverrides::NONE,
         ));
     }
@@ -1477,12 +1511,21 @@ mod tests {
             let settings = Settings::default();
             let mut h = headers(policy);
             h.insert("vary", vary.parse().unwrap());
-            if has_cookie { h.insert("set-cookie", HeaderValue::from_static("session=secret")); }
+            if has_cookie {
+                h.insert("set-cookie", HeaderValue::from_static("session=secret"));
+            }
             let original = h.clone();
-            assert!(!normalize_static_cookie_vary(
-                StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
-                &ResponseOverrides::NONE,
-            ), "{policy}, {vary}");
+            assert!(
+                !normalize_static_cookie_vary(
+                    StatusCode::OK,
+                    &mut h,
+                    &settings,
+                    Duration::ZERO,
+                    true,
+                    &ResponseOverrides::NONE,
+                ),
+                "{policy}, {vary}"
+            );
             assert_eq!(h, original, "{policy}, {vary}");
         }
         let mut settings = Settings::default();
@@ -1490,16 +1533,28 @@ mod tests {
         h.insert("vary", HeaderValue::from_static("Cookie"));
         settings.static_ignore_vary_cookie = false;
         assert!(!normalize_static_cookie_vary(
-            StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
+            StatusCode::OK,
+            &mut h,
+            &settings,
+            Duration::ZERO,
+            true,
             &ResponseOverrides::NONE,
         ));
         settings.static_ignore_vary_cookie = true;
         assert!(!normalize_static_cookie_vary(
-            StatusCode::OK, &mut h, &settings, Duration::ZERO, false,
+            StatusCode::OK,
+            &mut h,
+            &settings,
+            Duration::ZERO,
+            false,
             &ResponseOverrides::NONE,
         ));
         assert!(!normalize_static_cookie_vary(
-            StatusCode::NOT_MODIFIED, &mut h, &settings, Duration::ZERO, true,
+            StatusCode::NOT_MODIFIED,
+            &mut h,
+            &settings,
+            Duration::ZERO,
+            true,
             &ResponseOverrides::NONE,
         ));
         assert_eq!(h["vary"], "Cookie");
@@ -1521,10 +1576,17 @@ mod tests {
                 h.insert("etag", HeaderValue::from_static("\"asset\""));
             }
             let original = h.clone();
-            assert!(!normalize_static_cookie_vary(
-                StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
-                &ResponseOverrides::NONE,
-            ), "{policy}");
+            assert!(
+                !normalize_static_cookie_vary(
+                    StatusCode::OK,
+                    &mut h,
+                    &settings,
+                    Duration::ZERO,
+                    true,
+                    &ResponseOverrides::NONE,
+                ),
+                "{policy}"
+            );
             assert_eq!(h, original, "{policy}");
         }
 
@@ -1535,7 +1597,11 @@ mod tests {
         let mut h = headers("public");
         h.insert("vary", HeaderValue::from_static("Cookie"));
         assert!(normalize_static_cookie_vary(
-            StatusCode::OK, &mut h, &settings, Duration::ZERO, true,
+            StatusCode::OK,
+            &mut h,
+            &settings,
+            Duration::ZERO,
+            true,
             &ResponseOverrides::NONE,
         ));
         assert!(!h.contains_key("vary"));
@@ -1545,9 +1611,19 @@ mod tests {
     fn static_vary_cookie_vhost_override_inherits_and_can_disable() {
         let global = Settings::default();
         let mut overrides = Overrides::default();
-        assert!(overrides.resolve(&global).unwrap().static_ignore_vary_cookie);
+        assert!(
+            overrides
+                .resolve(&global)
+                .unwrap()
+                .static_ignore_vary_cookie
+        );
         overrides.static_ignore_vary_cookie = Some(false);
-        assert!(!overrides.resolve(&global).unwrap().static_ignore_vary_cookie);
+        assert!(
+            !overrides
+                .resolve(&global)
+                .unwrap()
+                .static_ignore_vary_cookie
+        );
     }
 
     #[test]

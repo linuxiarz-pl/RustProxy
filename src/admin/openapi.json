@@ -1594,7 +1594,16 @@
           },
           "metrics": {
             "type": "object",
-            "properties": {},
+            "properties": {
+              "cache_request_outcomes": {
+                "$ref": "#/components/schemas/CacheRequestOutcomes"
+              },
+              "completed_success": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Admitted exchanges completed without a recorded error."
+              }
+            },
             "additionalProperties": true
           },
           "transform_metrics": {
@@ -1973,6 +1982,18 @@
         },
         "additionalProperties": false
       },
+      "CacheRequestOutcomes": {
+        "type": "object",
+        "description": "Mutually exclusive final public HTTP request outcomes since process start. Requests awaiting response headers are not counted yet; early rejects and cancellations without a final response are OTHER.",
+        "additionalProperties": false,
+        "required": ["hits", "misses", "bypasses", "other"],
+        "properties": {
+          "hits": {"type": "integer", "minimum": 0},
+          "misses": {"type": "integer", "minimum": 0},
+          "bypasses": {"type": "integer", "minimum": 0},
+          "other": {"type": "integer", "minimum": 0}
+        }
+      },
       "Cache": {
         "type": "object",
         "properties": {
@@ -1990,6 +2011,9 @@
             "type": "object",
             "properties": {},
             "additionalProperties": true
+          },
+          "request_outcomes": {
+            "$ref": "#/components/schemas/CacheRequestOutcomes"
           },
           "vhosts": {
             "type": "array",

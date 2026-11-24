@@ -84,6 +84,14 @@
         (needs_validation,
             policy.revalidation_reason().is_some() || freshness_revalidation_requested)
     };
+    if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
+        let reason = if !enabled { "cache_disabled" }
+            else if let Some(reason) = policy.bypass_reason() { reason }
+            else if needs_validation { "request_revalidated" }
+            else if cache_ticket.is_some() { "cache_miss" }
+            else { "cache_unavailable" };
+        exchange.set_cache_outcome(scope, &host, if cache_ticket.is_some() { 2 } else { 3 }, reason);
+    }
     if let Some(ticket) = &cache_ticket {
         if !needs_validation {
             if let Some(mut hit) = state.cache.get_tiered(ticket, cache_settings).await {
@@ -105,11 +113,9 @@
                 cache_settings.annotate_reason_transformed_freshness(response.headers_mut(), "HIT", hit.hits,
                     hit.cache_status_ttl, "cache_hit", hit.transformed);
                 cache_settings.annotate_resident_age(response.headers_mut(), hit.resident_age_seconds);
-                state.cache.record(scope, &host, "HIT", "cache_hit");
                 if hit.transformed { state.transform_metrics.record_cache_hit(scope); }
                 if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
-                    exchange.cache_status.store(1, Ordering::Relaxed);
-                    *exchange.cache_reason.lock().unwrap_or_else(|e| e.into_inner()) = "cache_hit";
+                    exchange.set_cache_outcome(scope, &host, 1, "cache_hit");
                 }
                 response.extensions_mut().insert(ResponseRulesApplied);
                 response.extensions_mut().insert(StaticSourceResponse);
@@ -158,11 +164,9 @@
                     route.frontend.as_deref(), Some(route), false),
             );
             if let Some(mut hit) = revalidated {
-                state.cache.record(scope, &host, "HIT", hit.reason);
                 if hit.transformed { state.transform_metrics.record_cache_hit(scope); }
                 if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
-                    exchange.cache_status.store(1, Ordering::Relaxed);
-                    *exchange.cache_reason.lock().unwrap_or_else(|e| e.into_inner()) = hit.reason;
+                    exchange.set_cache_outcome(scope, &host, 1, hit.reason);
                 }
                 hit.response.extensions_mut().insert(ResponseRulesApplied);
                 hit.response.extensions_mut().insert(StaticSourceResponse);
@@ -263,10 +267,8 @@
         }
     }
     if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
-        exchange.cache_status.store(if outcome == "MISS" { 2 } else { 3 }, Ordering::Relaxed);
-        *exchange.cache_reason.lock().unwrap_or_else(|e| e.into_inner()) = reason;
+        exchange.set_cache_outcome(scope, &host, if outcome == "MISS" { 2 } else { 3 }, reason);
     }
-    state.cache.record(scope, &host, outcome, reason);
     let transformed = response.extensions().get::<crate::transform::Applied>().is_some();
     if let Some(cached) = &cached_revalidation {
         cache_settings.annotate_reason_transformed_forwarded(

@@ -2899,19 +2899,19 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "rate(rust_proxy_cache_hits_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_request_hits_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "HIT/s",
           "range": true
         },
         {
           "refId": "B",
-          "expr": "rate(rust_proxy_cache_misses_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_request_misses_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "MISS/s",
           "range": true
         },
         {
           "refId": "C",
-          "expr": "rate(rust_proxy_cache_bypasses_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
+          "expr": "rate(rust_proxy_cache_request_bypasses_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval])",
           "legendFormat": "BYPASS/s",
           "range": true
         },
@@ -7168,7 +7168,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(rust_proxy_cache_hits_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
+          "expr": "sum(rate(rust_proxy_cache_request_hits_total{job=~\"$job\",instance=~\"$instance\"}[$__rate_interval]))",
           "legendFormat": "Cache HIT/s",
           "range": true
         },

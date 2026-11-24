@@ -89,6 +89,23 @@ mod cache_fast_path_tests {
         }
     }
 
+    fn assert_cache_outcomes(fixture: &Fixture, hits: u64, misses: u64, bypasses: u64, other: u64) {
+        let outcomes = fixture.app.metrics.cache_request_outcomes();
+        assert_eq!(
+            (
+                outcomes.hits,
+                outcomes.misses,
+                outcomes.bypasses,
+                outcomes.other
+            ),
+            (hits, misses, bypasses, other)
+        );
+        let totals = fixture.app.cache.scope_totals();
+        assert_eq!(totals.values().map(|v| v.hits).sum::<u64>(), hits);
+        assert_eq!(totals.values().map(|v| v.misses).sum::<u64>(), misses);
+        assert_eq!(totals.values().map(|v| v.bypasses).sum::<u64>(), bypasses);
+    }
+
     async fn send(
         app: Arc<App>,
         method: Method,
@@ -244,6 +261,7 @@ mod cache_fast_path_tests {
             .await;
         assert_eq!(allowed.status, StatusCode::OK);
         assert_eq!(origin.requests.load(Ordering::Relaxed), 1);
+        assert_cache_outcomes(&fixture, 0, 0, 1, 1);
         fixture.stop().await;
     }
 
@@ -482,15 +500,18 @@ mod cache_fast_path_tests {
                         _ => "public, max-age=600",
                     }),
                 );
-                response
-                    .headers_mut()
-                    .insert("vary", HeaderValue::from_static(if parts.uri.path().starts_with("/vary-cookie") {
+                response.headers_mut().insert(
+                    "vary",
+                    HeaderValue::from_static(if parts.uri.path().starts_with("/vary-cookie") {
                         "Cookie, X-Variant"
                     } else {
                         "X-Variant"
-                    }));
+                    }),
+                );
                 if parts.uri.path() == "/vary-cookie-set.css" {
-                    response.headers_mut().insert("set-cookie", HeaderValue::from_static("session=private"));
+                    response
+                        .headers_mut()
+                        .insert("set-cookie", HeaderValue::from_static("session=private"));
                 }
                 response
                     .headers_mut()
@@ -772,6 +793,7 @@ mod cache_fast_path_tests {
             cache_chain(&posted.headers).last().copied(),
             Some("RustProxy; fwd=method; detail=\"request_method\""),
         );
+        assert_cache_outcomes(&fixture, 1, 1, 1, 0);
         fixture.stop().await;
     }
 
@@ -790,6 +812,7 @@ mod cache_fast_path_tests {
             Some("RustProxy; fwd=stale; fwd-status=503; detail=\"cache_stale_if_error\""),
         );
         assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
+        assert_cache_outcomes(&fixture, 1, 1, 0, 0);
         fixture.stop().await;
     }
 
@@ -827,7 +850,10 @@ mod cache_fast_path_tests {
         let cdn = fixture.get("/server-timing", &[]).await.headers;
         let cdn_timing = server_timing(&cdn);
         assert!(cdn_timing[0].starts_with("edge;dur="), "{cdn_timing:?}");
-        assert!(cdn_timing[0].ends_with(", cdn-cache;desc=\"HIT\""), "{cdn_timing:?}");
+        assert!(
+            cdn_timing[0].ends_with(", cdn-cache;desc=\"HIT\""),
+            "{cdn_timing:?}"
+        );
         assert_eq!(cdn["timing-allow-origin"], "https://rum.example.com");
         fixture
             .change(|config| {
@@ -850,17 +876,25 @@ mod cache_fast_path_tests {
         fixture.get("/stale-then-503", &[]).await;
         let stale = server_timing(&fixture.get("/stale-then-503", &[]).await.headers);
         assert_eq!(stale.len(), 1, "{stale:?}");
-        assert!(stale[0].ends_with(", proxy-cache;desc=\"STALE\""), "{stale:?}");
+        assert!(
+            stale[0].ends_with(", proxy-cache;desc=\"STALE\""),
+            "{stale:?}"
+        );
         fixture.get("/cache-headers-revalidate", &[]).await;
         let revalidated =
             server_timing(&fixture.get("/cache-headers-revalidate", &[]).await.headers);
         assert_eq!(revalidated.len(), 1, "{revalidated:?}");
-        assert!(revalidated[0].contains(", upstream;dur="), "{revalidated:?}");
+        assert!(
+            revalidated[0].contains(", upstream;dur="),
+            "{revalidated:?}"
+        );
         assert!(
             revalidated[0].ends_with(", proxy-cache;desc=\"REVALIDATED\""),
             "{revalidated:?}"
         );
-        fixture.change(|config| config.vhosts[0].timing_headers = false).await;
+        fixture
+            .change(|config| config.vhosts[0].timing_headers = false)
+            .await;
         let quiet = fixture.get("/server-timing", &[]).await;
         assert_eq!(server_timing(&quiet.headers), vec!["app;dur=7".to_owned()]);
         let cached = fixture.get("/server-timing", &[]).await;
@@ -875,13 +909,25 @@ mod cache_fast_path_tests {
         let mut config = config_for(origin.addr, true);
         config.cache.expose_detailed_status = true;
         let fixture = Fixture::new(config).await;
-        assert_eq!(fixture.get("/stale-then-503", &[]).await.headers["x-cache"], "MISS");
-        assert_eq!(fixture.get("/stale-then-503", &[]).await.headers["x-cache"], "STALE");
+        assert_eq!(
+            fixture.get("/stale-then-503", &[]).await.headers["x-cache"],
+            "MISS"
+        );
+        assert_eq!(
+            fixture.get("/stale-then-503", &[]).await.headers["x-cache"],
+            "STALE"
+        );
         fixture.get("/cache-headers-revalidate", &[]).await;
         let revalidated = fixture.get("/cache-headers-revalidate", &[]).await;
         assert_eq!(revalidated.headers["x-cache"], "REVALIDATED");
-        assert_eq!(fixture.get("/server-timing", &[]).await.headers["x-cache"], "MISS");
-        assert_eq!(fixture.get("/server-timing", &[]).await.headers["x-cache"], "HIT");
+        assert_eq!(
+            fixture.get("/server-timing", &[]).await.headers["x-cache"],
+            "MISS"
+        );
+        assert_eq!(
+            fixture.get("/server-timing", &[]).await.headers["x-cache"],
+            "HIT"
+        );
         let mut logged = Vec::new();
         for _ in 0..50 {
             logged = fixture
@@ -897,7 +943,10 @@ mod cache_fast_path_tests {
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        assert_eq!(logged, ["HIT", "MISS", "REVALIDATED", "MISS", "STALE", "MISS"]);
+        assert_eq!(
+            logged,
+            ["HIT", "MISS", "REVALIDATED", "MISS", "STALE", "MISS"]
+        );
         let dashboard = fixture.app.cache.dashboard(None, 0, 10);
         let stale: u64 = dashboard.domains.iter().map(|row| row.counters.stale).sum();
         let revalidated: u64 = dashboard
@@ -907,8 +956,13 @@ mod cache_fast_path_tests {
             .sum();
         let hits: u64 = dashboard.domains.iter().map(|row| row.counters.hits).sum();
         assert_eq!((stale, revalidated, hits), (1, 1, 3));
-        fixture.change(|config| config.cache.expose_detailed_status = false).await;
-        assert_eq!(fixture.get("/stale-then-503", &[]).await.headers["x-cache"], "HIT");
+        fixture
+            .change(|config| config.cache.expose_detailed_status = false)
+            .await;
+        assert_eq!(
+            fixture.get("/stale-then-503", &[]).await.headers["x-cache"],
+            "HIT"
+        );
         fixture.stop().await;
     }
 
@@ -939,15 +993,30 @@ mod cache_fast_path_tests {
         config.cache.static_ignore_cookies = true;
         config.cache.static_ignore_vary_cookie = true;
         let fixture = Fixture::new(config).await;
-        let first = fixture.get("/vary-cookie.css", &[("cookie", "session=alpha"), ("x-variant", "a")]).await;
+        let first = fixture
+            .get(
+                "/vary-cookie.css",
+                &[("cookie", "session=alpha"), ("x-variant", "a")],
+            )
+            .await;
         assert_eq!(first.headers["x-cache"], "MISS");
         assert_eq!(first.headers["vary"], "X-Variant");
         assert_eq!(first.body, "origin-a");
-        let second = fixture.get("/vary-cookie.css", &[("cookie", "session=beta"), ("x-variant", "a")]).await;
+        let second = fixture
+            .get(
+                "/vary-cookie.css",
+                &[("cookie", "session=beta"), ("x-variant", "a")],
+            )
+            .await;
         assert_eq!(second.headers["x-cache"], "HIT");
         assert_eq!(second.headers["vary"], "X-Variant");
         assert_eq!(second.body, "origin-a");
-        let other = fixture.get("/vary-cookie.css", &[("cookie", "session=gamma"), ("x-variant", "b")]).await;
+        let other = fixture
+            .get(
+                "/vary-cookie.css",
+                &[("cookie", "session=gamma"), ("x-variant", "b")],
+            )
+            .await;
         assert_eq!(other.headers["x-cache"], "MISS");
         assert_eq!(other.body, "origin-b");
         assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
@@ -962,13 +1031,21 @@ mod cache_fast_path_tests {
         config.cache.static_ignore_vary_cookie = true;
         config.vhosts[0].cache.static_ignore_vary_cookie = Some(false);
         let fixture = Fixture::new(config).await;
-        let first = fixture.get("/vary-cookie.css", &[("cookie", "session=alpha")]).await;
+        let first = fixture
+            .get("/vary-cookie.css", &[("cookie", "session=alpha")])
+            .await;
         assert_eq!(first.headers["x-cache-reason"], "response_vary_cookie");
         assert_eq!(first.headers["vary"], "Cookie, X-Variant");
-        let second = fixture.get("/vary-cookie.css", &[("cookie", "session=beta")]).await;
+        let second = fixture
+            .get("/vary-cookie.css", &[("cookie", "session=beta")])
+            .await;
         assert_eq!(second.headers["x-cache"], "MISS");
         assert_eq!(origin.requests.load(Ordering::Relaxed), 2);
-        fixture.change(|config| { config.vhosts[0].cache.static_ignore_vary_cookie = None; }).await;
+        fixture
+            .change(|config| {
+                config.vhosts[0].cache.static_ignore_vary_cookie = None;
+            })
+            .await;
         let private = fixture.get("/vary-cookie-private.css", &[]).await;
         assert_eq!(private.headers["vary"], "Cookie, X-Variant");
         assert_eq!(private.headers["x-cache"], "MISS");
@@ -1204,6 +1281,27 @@ mod cache_fast_path_tests {
         assert_eq!(origin.requests.load(Ordering::Relaxed), 1);
         assert_eq!(fixture.app.metrics.completed.load(Ordering::Relaxed), 12);
         assert_eq!(fixture.app.metrics.active.load(Ordering::Relaxed), 0);
+        assert_cache_outcomes(&fixture, 11, 1, 0, 0);
+        fixture.stop().await;
+    }
+    #[tokio::test]
+    async fn cache_outcomes_include_capacity_rejections_once() {
+        let origin = origin().await;
+        let fixture = Fixture::new(config_for(origin.addr, true)).await;
+        let slots = fixture.app.inflight.clone();
+        let permit = slots
+            .clone()
+            .acquire_many_owned(slots.available_permits() as u32)
+            .await
+            .unwrap();
+        assert_eq!(
+            fixture.get("/", &[]).await.status,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        assert_cache_outcomes(&fixture, 0, 0, 0, 1);
+        drop(permit);
+        assert_eq!(fixture.get("/", &[]).await.status, StatusCode::OK);
+        assert_cache_outcomes(&fixture, 0, 1, 0, 1);
         fixture.stop().await;
     }
 }

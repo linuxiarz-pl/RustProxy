@@ -41,13 +41,10 @@ fn should_replace_error_page(response: &Response, minimal_welcome: bool) -> bool
             .is_none()
 }
 
-// A cacheable HEAD miss is sent to the origin as GET. The resulting body
-// must be read to EOF for FillBody to publish the entry; dropping it here
-// would turn every cold HEAD into another MISS. Only drain bodies explicitly
-// marked by the cache layer. Enforce byte and wall-clock limits so a broken
-// origin cannot leave unbounded detached work after the HEAD response.
 fn strip_head_response_body(response: &mut Response) {
-    let fill = response.extensions_mut().remove::<crate::cache::PendingFill>();
+    let fill = response
+        .extensions_mut()
+        .remove::<crate::cache::PendingFill>();
     let body = std::mem::replace(response.body_mut(), Body::empty());
     if let Some(fill) = fill {
         tokio::spawn(async move {
@@ -106,7 +103,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
             && request.method() == Method::CONNECT
             && websocket::h3_protocol(&request) == Some("websocket"));
     match request.version() {
-        Version::HTTP_11 => {
+        Version::HTTP_10 | Version::HTTP_11 => {
             state.metrics.http1_requests.fetch_add(1, Ordering::Relaxed);
         }
         Version::HTTP_2 => {
@@ -123,6 +120,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         frontend.metrics.requests.fetch_add(1, Ordering::Relaxed);
     }
     let Ok(permit) = state.inflight.clone().try_acquire_owned() else {
+        state.metrics.record_cache_request_outcome(0);
         state
             .metrics
             .rejected_requests
@@ -242,6 +240,8 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         status: AtomicU16::new(500),
         cache_status: AtomicU16::new(0),
         cache_reason: Mutex::new("not_proxy_response"),
+        cache_scope: Mutex::new(None),
+        cache_outcome_recorded: AtomicBool::new(false),
         failed: AtomicBool::new(false),
         aborted: AtomicBool::new(false),
         request_bytes: AtomicU64::new(0),
@@ -320,9 +320,10 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         ] {
             response.headers_mut().remove(name);
         }
-        response
-            .headers_mut()
-            .insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        response.headers_mut().insert(
+            ::http::header::CACHE_CONTROL,
+            HeaderValue::from_static("no-store"),
+        );
     } else {
         if response
             .extensions()
@@ -475,8 +476,10 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone();
-        // Stale-if-error copies name the backend that failed; a plain cache hit has none.
-        let origin = response.extensions().get::<OriginBackend>().map(|o| o.0.clone());
+        let origin = response
+            .extensions()
+            .get::<OriginBackend>()
+            .map(|o| o.0.clone());
         let srv_id = lease
             .as_ref()
             .map(|lease| lease.member.definition.id.clone())
@@ -485,7 +488,9 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
                     .as_deref()
                     .map(|id| id.rsplit('/').next().unwrap_or(id).to_owned())
             });
-        let srv_url = lease.as_ref().map(|lease| lease.member.definition.url.clone());
+        let srv_url = lease
+            .as_ref()
+            .map(|lease| lease.member.definition.url.clone());
         let backend_time = response
             .extensions()
             .get::<OriginTiming>()
@@ -507,7 +512,9 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
                 .as_ref()
                 .and_then(|v| v.vhost.as_deref())
                 .or(frontend_context.as_ref().map(|f| f.id.as_str())),
-            lb_algorithm: request_vars.as_ref().and_then(|v| v.lb_algorithm.as_deref()),
+            lb_algorithm: request_vars
+                .as_ref()
+                .and_then(|v| v.lb_algorithm.as_deref()),
             hash_key: request_vars.as_ref().and_then(|v| v.hash_key.as_deref()),
             client_ip: request_vars.as_ref().and_then(|v| v.client_ip.as_deref()),
             country: request_vars.as_ref().and_then(|v| v.country.as_deref()),
@@ -570,6 +577,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
     exchange
         .status
         .store(response.status().as_u16(), Ordering::Relaxed);
+    exchange.finish_cache_outcome(&state.cache);
     let ws_success = response.status() == StatusCode::SWITCHING_PROTOCOLS
         || response.extensions().get::<websocket::H3Tunnel>().is_some();
     if ws_attempt && !ws_success {
@@ -632,7 +640,14 @@ mod head_cache_fill_tests {
             ..Default::default()
         };
         let ticket = cache
-            .ticket(1, "https", "example.test", "app", "/head", &HeaderMap::new())
+            .ticket(
+                1,
+                "https",
+                "example.test",
+                "app",
+                "/head",
+                &HeaderMap::new(),
+            )
             .expect("valid cache ticket");
         let mut origin = Response::new(Body::from("cached from HEAD"));
         origin.headers_mut().insert(
@@ -643,22 +658,24 @@ mod head_cache_fill_tests {
             ::http::header::CONTENT_LENGTH,
             HeaderValue::from_static("16"),
         );
-        let plan = crate::cache::plan(
-            StatusCode::OK,
-            origin.headers(),
-            &settings,
-            Duration::ZERO,
-        )
-        .expect("cacheable GET representation");
+        let plan = crate::cache::plan(StatusCode::OK, origin.headers(), &settings, Duration::ZERO)
+            .expect("cacheable GET representation");
         let mut head = cache.wrap(origin, ticket.clone(), plan, &settings);
-        assert!(head.extensions().get::<crate::cache::PendingFill>().is_some());
+        assert!(head
+            .extensions()
+            .get::<crate::cache::PendingFill>()
+            .is_some());
         strip_head_response_body(&mut head);
         assert_eq!(head.headers()[::http::header::CONTENT_LENGTH], "16");
-        assert!(head.body().is_end_stream(), "HEAD must have no response body");
-        assert!(head.extensions().get::<crate::cache::PendingFill>().is_none());
+        assert!(
+            head.body().is_end_stream(),
+            "HEAD must have no response body"
+        );
+        assert!(head
+            .extensions()
+            .get::<crate::cache::PendingFill>()
+            .is_none());
 
-        // The cache fill is detached from the HEAD response. It must finish
-        // independently, allowing a later GET or HEAD to reuse this object.
         let hit = tokio::time::timeout(Duration::from_secs(2), async {
             loop {
                 if let Some(hit) = cache.get(&ticket) {
@@ -685,25 +702,30 @@ mod head_cache_fill_tests {
             ..Default::default()
         };
         let ticket = cache
-            .ticket(1, "https", "example.test", "app", "/too-big", &HeaderMap::new())
+            .ticket(
+                1,
+                "https",
+                "example.test",
+                "app",
+                "/too-big",
+                &HeaderMap::new(),
+            )
             .expect("valid cache ticket");
         let mut origin = Response::new(Body::from(Bytes::from(vec![b'x'; 1025])));
         origin.headers_mut().insert(
             ::http::header::CACHE_CONTROL,
             HeaderValue::from_static("public, max-age=60"),
         );
-        let plan = crate::cache::plan(
-            StatusCode::OK,
-            origin.headers(),
-            &settings,
-            Duration::ZERO,
-        )
-        .expect("cacheable headers, unknown body length");
+        let plan = crate::cache::plan(StatusCode::OK, origin.headers(), &settings, Duration::ZERO)
+            .expect("cacheable headers, unknown body length");
         let mut head = cache.wrap(origin, ticket.clone(), plan, &settings);
         strip_head_response_body(&mut head);
         assert!(head.body().is_end_stream());
         tokio::time::sleep(Duration::from_millis(20)).await;
-        assert!(cache.get(&ticket).is_none(), "oversized HEAD must not be cached");
+        assert!(
+            cache.get(&ticket).is_none(),
+            "oversized HEAD must not be cached"
+        );
     }
 
     #[tokio::test]

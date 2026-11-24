@@ -301,6 +301,8 @@ Where they show:
 | `X-Cache` | `HIT` by default; `STALE` / `REVALIDATED` with **X-Cache shows STALE and REVALIDATED instead of HIT** (`cache.expose_detailed_status`, also per vhost) |
 | Cache dashboard | counted as HIT for the hit ratio; the request line adds `· N STALE · N REVALIDATED` (also `stale` and `revalidated` per domain in `/api/cache`) |
 
+Panel HIT/MISS/BYPASS counts are final request outcomes, recorded once at response headers. STALE and REVALIDATED are HIT subcategories; collapsed requests served from the newly filled cache are HIT, even if their first lookup missed. Background refresh reasons remain visible as maintenance events without incrementing client HIT. Technical lookup counters remain separate and may record several operations per request. Domain counters reset when a cache representation change clears their catalog; global request counters reset only on service restart.
+
 A growing STALE count while the origin is down means RustProxy is answering from cache instead of returning errors. `Only on HIT` treats STALE and REVALIDATED as hits. `X-Cache` stays `HIT` by default because monitoring scripts often match on it.
 
 ## Server-Timing

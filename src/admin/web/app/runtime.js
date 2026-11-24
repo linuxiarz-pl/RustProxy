@@ -460,14 +460,12 @@ function renderNetworkInterfaceCharts(interfaces, appendSample) {
     }
 }
 
-function cacheOutcomeMix(totals) {
-    if (!Array.isArray(totals) || totals.length !== 4 ||
-        totals.some(value => !Number.isSafeInteger(value) || value < 0)) return null;
-    const [requests, hits, misses, bypasses] = totals;
-    const cacheTotal = hits + misses + bypasses;
-    if (requests === 0 || !Number.isSafeInteger(cacheTotal) || cacheTotal > requests) return null;
-    const counts = [hits, misses, bypasses, requests - cacheTotal];
-    return { counts, percentages: counts.map(value => value / requests * 100), requests };
+function cacheOutcomeMix(outcomes) {
+    const counts = [outcomes?.hits, outcomes?.misses, outcomes?.bypasses, outcomes?.other];
+    if (counts.some(value => !Number.isSafeInteger(value) || value < 0)) return null;
+    const requests = counts.reduce((sum, value) => sum + value, 0);
+    if (!Number.isSafeInteger(requests)) return null;
+    return { counts, percentages: counts.map(value => requests ? value / requests * 100 : 0), requests };
 }
 function fitCacheMixLabels() {
     const bar = $("cache-mix-bar");
@@ -515,12 +513,13 @@ function renderDiagnostics(status, appendSample = true, systemSample = appendSam
     const d = status.system || {}, live = status.live_system || d, c = status.cache || {}, m = status.metrics || {};
     $("metric-h3").textContent = fmt(m.http3_requests);
     $("metric-h3-active").textContent = fmt(m.http3_active_connections || 0);
-    const cacheHits = c.hits == null ? null : Number(c.hits), cacheMisses = c.misses == null ? null : Number(c.misses);
+    const outcomes = m.cache_request_outcomes;
+    const cacheHits = outcomes?.hits ?? null, cacheMisses = outcomes?.misses ?? null;
     const cacheEvents = cacheHits !== null && cacheMisses !== null ? cacheHits + cacheMisses : 0;
     $("metric-cache-ratio").textContent = cacheEvents > 0 ? `${fmt(cacheHits / cacheEvents * 100, 1)}%` : "-";
     window.rustProxyExtraOverview?.donut?.("cache-ratio", cacheHits, cacheMisses);
-    const counters = [m.requests, c.hits, c.misses, c.bypasses].map(value => value == null ? NaN : Number(value));
-    renderCacheMix(cacheOutcomeMix(counters), counters[0]);
+    const mix = cacheOutcomeMix(outcomes);
+    renderCacheMix(mix?.requests ? mix : null, mix?.requests ?? null);
     if (systemSample) {
         if (d.process_rss_bytes != null) $("metric-rss").textContent = fmtBytes(d.process_rss_bytes);
         $("process-summary").hidden = d.process_threads == null;
@@ -555,7 +554,7 @@ function renderDiagnostics(status, appendSample = true, systemSample = appendSam
     window.rustProxyChartScale.axes("system-chart", 100, "percent", systemSamples.length,
         { top: 5 / 100, bottom: 95 / 100 });
     $("cache-state").textContent = t(envelope?.config.cache?.enabled ? "enabled" : "notEnabled");
-    $("cache-counters").textContent = [c.hits, c.misses, c.bypasses].map(n => fmt(n)).join(" / ");
+    $("cache-counters").textContent = [outcomes?.hits, outcomes?.misses, outcomes?.bypasses].map(n => n == null ? "-" : fmt(n)).join(" / ");
     $("cache-objects").textContent = `${fmt(c.entries)} / ${fmtBytes(c.resident_bytes)}`;
     $("cache-memory-breakdown").textContent = `${fmtBytes(c.resident_bytes)} / ${fmtBytes(c.transient_bytes)}`;
     $("cache-transient-breakdown").textContent = `${fmtBytes(c.fill_bytes_active)} / ${fmtBytes(c.cold_queue_bytes)} / ${fmtBytes((Number(c.cold_write_bytes_active) || 0) + (Number(c.cold_read_bytes_active) || 0))}`;

@@ -55,10 +55,9 @@ fn schedule_proactive_refresh(
             if !refreshed {
                 return;
             }
-            context.state.cache.record(
+            context.state.cache.record_reason(
                 &context.scope,
                 &context.host,
-                "HIT",
                 "cache_proactive_refreshed",
             );
             let Some(next) = context.state.cache.revalidation_tiered(&ticket).await else {
@@ -95,9 +94,10 @@ fn enforce_local_page_no_cache(response: &mut Response) {
     ] {
         response.headers_mut().remove(name);
     }
-    response
-        .headers_mut()
-        .insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response.headers_mut().insert(
+        ::http::header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store"),
+    );
 }
 
 fn error(status: StatusCode, detail: &'static str) -> Response {
@@ -108,10 +108,12 @@ fn error(status: StatusCode, detail: &'static str) -> Response {
     );
     let mut response = if let Some(html) = crate::pages::builtin_gateway_error(status) {
         let mut response = (status, html).into_response();
-        response.headers_mut().insert(::http::header::CONTENT_TYPE,
+        response.headers_mut().insert(
+            ::http::header::CONTENT_TYPE,
             HeaderValue::from_static("text/html; charset=utf-8"),
         );
-        response.headers_mut().insert(::http::header::X_CONTENT_TYPE_OPTIONS,
+        response.headers_mut().insert(
+            ::http::header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
         );
         response
@@ -123,10 +125,12 @@ fn error(status: StatusCode, detail: &'static str) -> Response {
         );
         (status, body).into_response()
     };
-    response
-        .headers_mut()
-        .insert(::http::header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    response.headers_mut().insert(::http::header::X_CONTENT_TYPE_OPTIONS,
+    response.headers_mut().insert(
+        ::http::header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store"),
+    );
+    response.headers_mut().insert(
+        ::http::header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
     response.extensions_mut().insert(LocalGeneratedResponse);
@@ -159,7 +163,9 @@ fn local_location_response(spec: &crate::vhost::LocationResponse, method: &Metho
         })
         .unwrap_or_else(|_| (StatusCode::INTERNAL_SERVER_ERROR, Body::empty()).into_response());
     if let Ok(value) = HeaderValue::from_str(&spec.content_type) {
-        response.headers_mut().insert(::http::header::CONTENT_TYPE, value);
+        response
+            .headers_mut()
+            .insert(::http::header::CONTENT_TYPE, value);
     }
     response
 }
@@ -296,7 +302,8 @@ fn finish_headers(
         .unwrap_or(&snapshot.envelope.config.diagnostic_headers)
         .apply(response.headers_mut(), request_id);
     if frontend.is_some_and(|f| f.auth_provider.is_some() || f.basic_auth.is_some()) {
-        response.headers_mut().insert(::http::header::CACHE_CONTROL,
+        response.headers_mut().insert(
+            ::http::header::CACHE_CONTROL,
             HeaderValue::from_static("private, no-store"),
         );
     }
@@ -328,9 +335,15 @@ fn server_timing_value(
         crate::vhost::TimingHeaderNames::Cdn => ("edge", "origin", "cdn-cache"),
         crate::vhost::TimingHeaderNames::Legacy => ("proxy", "origin", "cache"),
     };
-    let mut values = vec![format!("{total_name};dur={:.2}", total.as_secs_f64() * 1000.0)];
+    let mut values = vec![format!(
+        "{total_name};dur={:.2}",
+        total.as_secs_f64() * 1000.0
+    )];
     if let Some(origin) = origin {
-        values.push(format!("{origin_name};dur={:.2}", origin.as_secs_f64() * 1000.0));
+        values.push(format!(
+            "{origin_name};dur={:.2}",
+            origin.as_secs_f64() * 1000.0
+        ));
     }
     if let Some(cache) = cache {
         values.push(format!("{cache_name};desc=\"{cache}\""));
@@ -349,33 +362,39 @@ fn apply_timing_headers(
     let Some(frontend) = frontend.filter(|frontend| frontend.timing_headers) else {
         return;
     };
-    let reason = *exchange.cache_reason.lock().unwrap_or_else(|e| e.into_inner());
+    let reason = *exchange
+        .cache_reason
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let value = server_timing_value(
         frontend.timing_header_names,
         exchange.started.elapsed(),
-        response.extensions().get::<OriginTiming>().map(|origin| origin.0),
+        response
+            .extensions()
+            .get::<OriginTiming>()
+            .map(|origin| origin.0),
         server_timing_cache_desc(status, reason),
     );
     if let Ok(value) = HeaderValue::from_str(&value) {
         response.headers_mut().append("server-timing", value);
     }
     if let Some(value) = &frontend.timing_allow_origin {
-        response.headers_mut().insert("timing-allow-origin", value.clone());
+        response
+            .headers_mut()
+            .insert("timing-allow-origin", value.clone());
     }
 }
 
-// Docker publications use "docker-<agent>-<service hash>/docker" internally.
-// Keep those stable internal IDs for routing, logs, and metrics, but avoid
-// repeating the Docker marker in the opt-in response diagnostic header.
 fn backend_diagnostic_label(id: &str) -> std::borrow::Cow<'_, str> {
-    let Some(name) = id.strip_prefix("docker-").and_then(|id| id.strip_suffix("/docker")) else {
+    let Some(name) = id
+        .strip_prefix("docker-")
+        .and_then(|id| id.strip_suffix("/docker"))
+    else {
         return std::borrow::Cow::Borrowed(id);
     };
     let Some((agent, hash)) = name.rsplit_once('-') else {
         return std::borrow::Cow::Borrowed(id);
     };
-    // The generated Docker vhost ID ends in a 12-character SHA-256 prefix.
-    // Do not rewrite ordinary or malformed backend identifiers.
     if agent.is_empty() || hash.len() != 12 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
         return std::borrow::Cow::Borrowed(id);
     }
@@ -388,12 +407,19 @@ fn apply_backend_diagnostic_values(
     backend_timing_header: bool,
 ) {
     const BACKEND: ::http::HeaderName = ::http::HeaderName::from_static("x-rustproxy-backend");
-    const LEGACY_BACKEND: ::http::HeaderName = ::http::HeaderName::from_static("x-rust-proxy-backend");
+    const LEGACY_BACKEND: ::http::HeaderName =
+        ::http::HeaderName::from_static("x-rust-proxy-backend");
     const LEGACY_BACKEND_TIME: ::http::HeaderName =
         ::http::HeaderName::from_static("x-rust-proxy-backend-time");
-    const BACKEND_TIME: ::http::HeaderName = ::http::HeaderName::from_static("x-rustproxy-backend-time");
+    const BACKEND_TIME: ::http::HeaderName =
+        ::http::HeaderName::from_static("x-rustproxy-backend-time");
     let headers = response.headers_mut();
-    for name in [&BACKEND, &LEGACY_BACKEND, &LEGACY_BACKEND_TIME, &BACKEND_TIME] {
+    for name in [
+        &BACKEND,
+        &LEGACY_BACKEND,
+        &LEGACY_BACKEND_TIME,
+        &BACKEND_TIME,
+    ] {
         if headers.contains_key(name) {
             headers.remove(name);
         }
@@ -478,7 +504,9 @@ async fn normalize_h3_h1_unknown_body(
     if request.version() != Version::HTTP_3
         || upstream_version != Version::HTTP_11
         || method == Method::CONNECT
-        || request.headers().contains_key(::http::header::CONTENT_LENGTH)
+        || request
+            .headers()
+            .contains_key(::http::header::CONTENT_LENGTH)
         || request.body().size_hint().exact().is_some()
     {
         return Ok(());

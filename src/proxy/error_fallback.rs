@@ -165,6 +165,9 @@ async fn execute_error_fallback(
         tracing::warn!(vhost = %frontend.id, route = %route.id, target = %fallback.target, "error fallback request body is not replayable");
         return None;
     };
+    if let Some(exchange) = &template.exchange {
+        exchange.reset_cache_outcome();
+    }
     let request = template.rebuild(
         body.clone(),
         peer,

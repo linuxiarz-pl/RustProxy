@@ -1,5 +1,9 @@
 {
 if let Some(ticket) = &cache_ticket {
+
+    if let Some(exchange) = &exchange {
+        exchange.set_cache_outcome(scope, &host, 2, revalidation_reason.or(freshness_revalidation_reason).unwrap_or("cache_miss"));
+    }
     if revalidation_reason.is_none() {
         if let Some(mut hit) = state.cache.get_tiered(ticket, cache_settings).await {
             let conditional = crate::cache::conditional_not_modified(
@@ -57,10 +61,9 @@ if let Some(ticket) = &cache_ticket {
                     tokio::spawn(async move {
                         let _guard = guard;
                         if refresh_cache_once(&refresh_context, refresh_ticket, cached).await {
-                            refresh_context.state.cache.record(
+                            refresh_context.state.cache.record_reason(
                                 &refresh_context.scope,
                                 &refresh_context.host,
-                                "HIT",
                                 "cache_stale_while_revalidate_refreshed",
                             );
                         }
@@ -100,14 +103,7 @@ if let Some(ticket) = &cache_ticket {
                 hit.response = crate::cache::make_not_modified(hit.response);
             }
             if let Some(exchange) = &exchange {
-                exchange.cache_status.store(1, Ordering::Relaxed);
-            }
-            state.cache.record(scope, &host, "HIT", reason);
-            if let Some(exchange) = &exchange {
-                *exchange
-                    .cache_reason
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner()) = reason;
+                exchange.set_cache_outcome(scope, &host, 1, reason);
             }
             cache_settings.annotate_reason_transformed_freshness(
                 hit.response.headers_mut(),
@@ -127,37 +123,14 @@ if let Some(ticket) = &cache_ticket {
             hit.response.extensions_mut().insert(ResponseRulesApplied);
             return intercept_route_origin_error(hit.response, route, &snapshot);
         }
-        state.cache.record(scope, &host, "MISS", "cache_miss");
-        miss_recorded = true;
-        if let Some(exchange) = &exchange {
-            exchange.cache_status.store(2, Ordering::Relaxed);
-            *exchange
-                .cache_reason
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()) = "cache_miss";
-        }
     } else if cached_revalidation.is_none() {
         let _ = state.cache.get_tiered(ticket, cache_settings).await;
-        state.cache.record(scope, &host, "MISS", "cache_miss");
-        miss_recorded = true;
-        if let Some(exchange) = &exchange {
-            exchange.cache_status.store(2, Ordering::Relaxed);
-            *exchange
-                .cache_reason
-                .lock()
-                .unwrap_or_else(|e| e.into_inner()) = "cache_miss";
-        }
     }
 } else {
     state.cache.bypass();
     let reason = effective_reason.unwrap_or("configuration_changed");
-    state.cache.record(scope, &host, "BYPASS", reason);
     if let Some(exchange) = &exchange {
-        exchange.cache_status.store(3, Ordering::Relaxed);
-        *exchange
-            .cache_reason
-            .lock()
-            .unwrap_or_else(|e| e.into_inner()) = reason;
+        exchange.set_cache_outcome(scope, &host, 3, reason);
     }
 }
 let serve_stale = |reason: &'static str, elapsed: Duration, origin_backend: &str,
@@ -196,10 +169,8 @@ let serve_stale = |reason: &'static str, elapsed: Duration, origin_backend: &str
     hit.response
         .extensions_mut()
         .insert(OriginBackend(origin_backend.to_owned()));
-    state.cache.record(scope, &host, "HIT", reason);
     if let Some(exchange) = &exchange {
-        exchange.cache_status.store(1, Ordering::Relaxed);
-        *exchange.cache_reason.lock().unwrap_or_else(|e| e.into_inner()) = reason;
+        exchange.set_cache_outcome(scope, &host, 1, reason);
     }
     Some(intercept_route_origin_error(hit.response, route, &snapshot))
 };
@@ -283,13 +254,8 @@ if handshake.is_none()
                             hit.resident_age_seconds,
                         );
                         hit.response.extensions_mut().insert(ResponseRulesApplied);
-                        state.cache.record(scope, &host, "HIT", reason);
                         if let Some(exchange) = &exchange {
-                            exchange.cache_status.store(1, Ordering::Relaxed);
-                            *exchange
-                                .cache_reason
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner()) = reason;
+                            exchange.set_cache_outcome(scope, &host, 1, reason);
                         }
                         return intercept_route_origin_error(hit.response, route, &snapshot);
                     }

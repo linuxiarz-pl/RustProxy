@@ -15,7 +15,7 @@ window.rustProxyWideOverview = (() => {
         },
         wide_cache_activity: {
             unit: "rate", names: ["hits", "misses"], counters: s =>
-                [s.cache?.hits, s.cache?.misses]
+                [s.metrics?.cache_request_outcomes?.hits, s.metrics?.cache_request_outcomes?.misses]
         },
         wide_connections: {
             unit: "count", names: ["open", "websockets"], values: s =>

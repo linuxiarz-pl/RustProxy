@@ -36,10 +36,11 @@ window.rustProxyExtraOverview = (() => {
         const hit = positive(hits), miss = positive(misses);
         const total = hit !== null && miss !== null ? hit + miss : 0;
         const share = total > 0 ? hit / total * 100 : 0;
+        const missShare = total > 0 ? 100 - share : 0;
         const hitArc = $(`${prefix}-hit-arc`), missArc = $(`${prefix}-miss-arc`);
         if (hitArc) hitArc.setAttribute("stroke-dasharray", `${share} ${100 - share}`);
         if (missArc) {
-            missArc.setAttribute("stroke-dasharray", `${100 - share} ${share}`);
+            missArc.setAttribute("stroke-dasharray", `${missShare} ${100 - missShare}`);
             missArc.setAttribute("stroke-dashoffset", String(-share));
         }
         const hitCount = $(`${prefix}-hit-count`), missCount = $(`${prefix}-miss-count`);
@@ -134,13 +135,13 @@ window.rustProxyExtraOverview = (() => {
         const fields = ({
             extra_tls_error_rate: [m.tls_handshake_errors],
             extra_request_error_rate: [m.errors],
-            extra_cache_hit_rate: [c.hits, c.misses],
-            extra_h2_share: [m.http2_requests, m.requests],
-            extra_h1_share: [m.http1_requests, m.requests],
-            extra_h3_share: [m.http3_requests, m.requests],
+            extra_cache_hit_rate: [m.cache_request_outcomes?.hits, m.cache_request_outcomes?.misses],
+            extra_h2_share: [m.http2_requests, m.http1_requests, m.http3_requests],
+            extra_h1_share: [m.http1_requests, m.http2_requests, m.http3_requests],
+            extra_h3_share: [m.http3_requests, m.http1_requests, m.http2_requests],
             extra_total_rps: [m.requests],
-            extra_cache_miss_rate: [c.misses],
-            extra_error_share: [m.errors, m.requests],
+            extra_cache_miss_rate: [m.cache_request_outcomes?.misses],
+            extra_error_share: [m.errors, m.completed_success],
             extra_rejected_rate: [m.rejected_requests, m.rejected_connections],
         })[id].map(positive);
         const unit = ["extra_cache_hit_rate", "extra_h2_share", "extra_h1_share", "extra_h3_share", "extra_error_share"].includes(id)
@@ -156,13 +157,13 @@ window.rustProxyExtraOverview = (() => {
         if (id === "extra_rejected_rate") return {
             value: (deltas[0] + deltas[1]) / seconds, unit, detail: `${t("overviewExtraRejectedDetail")}: ${fmt(fields[0])} / ${fmt(fields[1])}`
         };
-        if (id === "extra_error_share") return {
-            value: deltas[1] > 0 ? Math.min(100, deltas[0] / deltas[1] * 100) : 0, unit, detail: `${t("overviewExtraErrorShareDetail")}: ${fmt(deltas[0])} / ${fmt(deltas[1])}`
-        };
         if (unit === "rate") return { value: deltas[0] / seconds, unit, detail: "" };
-        const sum = id === "extra_cache_hit_rate" ? deltas[0] + deltas[1] : deltas[1];
+        // Percentages use the sum of mutually exclusive categories, sampled
+        // at the same lifecycle stage. No false 0% or clamped 100% on skew.
+        const sum = deltas.reduce((total, value) => total + value, 0);
         return {
-            value: sum > 0 ? Math.min(100, deltas[0] / sum * 100) : null, unit, detail: "",
+            value: sum > 0 ? deltas[0] / sum * 100 : null, unit,
+            detail: id === "extra_error_share" ? `${t("overviewExtraErrorShareDetail")}: ${fmt(deltas[0])} / ${fmt(sum)}` : "",
             slices: id === "extra_cache_hit_rate" ? [deltas[0], deltas[1]] : null
         };
     }

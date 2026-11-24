@@ -90,6 +90,8 @@ pub struct Exchange {
     pub status: AtomicU16,
     pub cache_status: AtomicU16,
     pub cache_reason: Mutex<&'static str>,
+    pub cache_scope: Mutex<Option<(String, String)>>,
+    pub cache_outcome_recorded: AtomicBool,
     pub failed: AtomicBool,
     pub aborted: AtomicBool,
     pub request_bytes: AtomicU64,
@@ -100,6 +102,43 @@ pub struct Exchange {
     pub _permit: OwnedSemaphorePermit,
 }
 impl Exchange {
+    pub fn set_cache_outcome(&self, scope: &str, host: &str, status: u16, reason: &'static str) {
+        self.cache_status.store(status, Ordering::Relaxed);
+        *self.cache_reason.lock().unwrap_or_else(|e| e.into_inner()) = reason;
+        let mut target = self.cache_scope.lock().unwrap_or_else(|e| e.into_inner());
+        if !target
+            .as_ref()
+            .is_some_and(|(s, h)| s == scope && h == host)
+        {
+            *target = Some((scope.to_owned(), host.to_owned()));
+        }
+    }
+
+    pub fn reset_cache_outcome(&self) {
+        self.cache_status.store(0, Ordering::Relaxed);
+        *self.cache_reason.lock().unwrap_or_else(|e| e.into_inner()) = "not_proxy_response";
+        *self.cache_scope.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
+    pub fn finish_cache_outcome(&self, cache: &crate::cache::Cache) {
+        if self.cache_outcome_recorded.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let status = self.cache_status.load(Ordering::Relaxed);
+        self.metrics.record_cache_request_outcome(status);
+        let outcome = match status {
+            1 => "HIT",
+            2 => "MISS",
+            3 => "BYPASS",
+            _ => return,
+        };
+        let reason = *self.cache_reason.lock().unwrap_or_else(|e| e.into_inner());
+        let target = self.cache_scope.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((scope, host)) = target.as_ref() {
+            cache.record(scope, host, outcome, reason);
+        }
+    }
+
     pub fn set_source(&self, source: ExchangeSource) {
         self.source.store(source as u8, Ordering::Relaxed);
     }
@@ -157,6 +196,10 @@ impl Exchange {
 }
 impl Drop for Exchange {
     fn drop(&mut self) {
+        if !self.cache_outcome_recorded.swap(true, Ordering::Relaxed) {
+            self.reset_cache_outcome();
+            self.metrics.record_cache_request_outcome(0);
+        }
         let status = self.status.load(Ordering::Relaxed);
         let failed = self.failed.load(Ordering::Relaxed);
         let aborted = self.aborted.load(Ordering::Relaxed);
@@ -177,6 +220,10 @@ impl Drop for Exchange {
             .fetch_add(duration.as_micros() as u64, Ordering::Relaxed);
         if failed || aborted || status >= 500 {
             self.metrics.errors.fetch_add(1, Ordering::Relaxed);
+        } else {
+            self.metrics
+                .completed_success
+                .fetch_add(1, Ordering::Relaxed);
         }
         match status / 100 {
             1 => &self.metrics.status_1xx,

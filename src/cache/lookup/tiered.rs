@@ -13,10 +13,53 @@ impl Cache {
         &self,
         ticket: Ticket,
         cached: &Revalidation,
+        headers: HeaderMap,
+        validation_headers: &HeaderMap,
+        settings: &Settings,
+        response_delay: Duration,
+    ) -> Option<Hit> {
+        self.publish_validated(
+            ticket,
+            cached,
+            headers,
+            validation_headers,
+            settings,
+            response_delay,
+            true,
+        )
+    }
+
+    pub(crate) fn publish_background_revalidated(
+        &self,
+        ticket: Ticket,
+        cached: &Revalidation,
+        headers: HeaderMap,
+        validation_headers: &HeaderMap,
+        settings: &Settings,
+        response_delay: Duration,
+    ) -> bool {
+        self.publish_validated(
+            ticket,
+            cached,
+            headers,
+            validation_headers,
+            settings,
+            response_delay,
+            false,
+        )
+        .is_some()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn publish_validated(
+        &self,
+        ticket: Ticket,
+        cached: &Revalidation,
         mut headers: HeaderMap,
         validation_headers: &HeaderMap,
         settings: &Settings,
         response_delay: Duration,
+        client_hit: bool,
     ) -> Option<Hit> {
         let plan = plan(StatusCode::OK, &headers, settings, response_delay)?;
         if cached.body.len() > settings.max_object_bytes {
@@ -28,7 +71,7 @@ impl Cache {
             }
         }
         headers.remove("x-request-id");
-        let hits = cached.hits.saturating_add(1);
+        let hits = cached.hits.saturating_add(if client_hit { 1 } else { 0 });
         let age = plan.initial_age.as_secs();
         let remaining_ttl = plan.ttl.saturating_sub(age);
         let vary = plan.vary.clone();
@@ -96,11 +139,13 @@ impl Cache {
         if cached.storage_key != storage_key {
             self.discard_storage_key(&cached.storage_key);
         }
-        self.counters.hits.fetch_add(1, Ordering::Relaxed);
+        if client_hit {
+            self.counters.hits.fetch_add(1, Ordering::Relaxed);
+        }
         let mut response = cached.response(headers);
-        response.headers_mut().insert(::http::header::AGE,
-            HeaderValue::from(age),
-        );
+        response
+            .headers_mut()
+            .insert(::http::header::AGE, HeaderValue::from(age));
         Some(Hit {
             response,
             body: cached.body.clone(),
@@ -205,9 +250,7 @@ impl Cache {
             candidate.finish();
             return Response::from_parts(parts, body);
         }
-        // A HEAD miss is fetched upstream as GET. The proxy must still consume
-        // the GET body to publish this candidate before stripping the body for
-        // the HEAD client. Mark *only* responses with a live fill candidate.
+
         let mut response = Response::from_parts(
             parts,
             Body::new(FillBody {

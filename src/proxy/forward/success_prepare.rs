@@ -112,8 +112,7 @@ if handshake.as_ref().is_some_and(|handshake| {
         "RustProxy: HTTP/1.1 WebSocket upstream returned 2xx without switching protocols\n",
     );
 }
-// Shared-static guard runs on the *original* backend headers, before VCL
-// response edits such as strip_set_cookie or ignore_cache_control.
+
 let shared_static_reason = if shared_static_cookie_fill && cache_ticket.is_some() {
     crate::cache::shared_static_response_reason(
         response.status(), response.headers(), cache_settings,
@@ -417,7 +416,6 @@ if !range_requested && handshake.is_none() {
             state
                 .transform_metrics
                 .record_error(scope, transform_started.elapsed());
-            state.cache.record_reason(scope, &host, "transform_error");
             if let Some(exchange) = &exchange {
                 *exchange
                     .cache_reason

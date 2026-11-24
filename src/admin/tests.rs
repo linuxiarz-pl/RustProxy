@@ -3025,14 +3025,21 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut config = config::demo_config("127.0.0.1:9000".parse().unwrap());
         config.vhosts[0].id = "app".into();
-        config.vhosts[0].frontend.hosts = vec!["app.example.test".into(), "*.app.example.test".into()];
+        config.vhosts[0].frontend.hosts =
+            vec!["app.example.test".into(), "*.app.example.test".into()];
         config.vhosts[0].enabled = false;
-        config.redirects.push(serde_json::from_value(json!({
-            "id": "app", "frontend": {"hosts": ["old.example.test"], "listener_ids": ["http"]}
-        })).unwrap());
-        config.not_found_hosts.push(serde_json::from_value(json!({
-            "id": "app", "frontend": {"hosts": ["park.example.test"], "listener_ids": ["http"]}
-        })).unwrap());
+        config.redirects.push(
+            serde_json::from_value(json!({
+                "id": "app", "frontend": {"hosts": ["old.example.test"], "listener_ids": ["http"]}
+            }))
+            .unwrap(),
+        );
+        config.not_found_hosts.push(
+            serde_json::from_value(json!({
+                "id": "app", "frontend": {"hosts": ["park.example.test"], "listener_ids": ["http"]}
+            }))
+            .unwrap(),
+        );
         config.docker_agents.agents.push(crate::docker::Agent {
             id: "node1".into(),
             domains: vec!["example.test".into()],
@@ -3057,41 +3064,86 @@ mod tests {
                 "labels": {"rustproxy.enable": "true", "rustproxy.host": "label", "rustproxy.aliases": "label-alias"}
             }]
         })).unwrap();
-        let observed = std::collections::BTreeMap::from([("node1".into(), crate::docker::Observation {
-            agent_id: "node1".into(), ok: true, checked_at_unix_ms: 1,
-            last_ok_unix_ms: Some(1), error: None, inventory: Some(inventory),
-        })]);
+        let observed = std::collections::BTreeMap::from([(
+            "node1".into(),
+            crate::docker::Observation {
+                agent_id: "node1".into(),
+                ok: true,
+                checked_at_unix_ms: 1,
+                last_ok_unix_ms: Some(1),
+                error: None,
+                inventory: Some(inventory),
+            },
+        )]);
         config.logging.file.per_vhost = true;
         config.logging.file.directory = dir.path().to_string_lossy().into_owned();
         config.error_log.path = dir.path().join("error.log").to_string_lossy().into_owned();
-        for name in ["app.jsonl", "app.jsonl.1", "app.redirect.jsonl", "app.host404.jsonl",
-            "deleted.jsonl", "_unmatched.jsonl", &format!("{manual}.jsonl"), &format!("{labelled}.jsonl")] {
+        for name in [
+            "app.jsonl",
+            "app.jsonl.1",
+            "app.redirect.jsonl",
+            "app.host404.jsonl",
+            "deleted.jsonl",
+            "_unmatched.jsonl",
+            &format!("{manual}.jsonl"),
+            &format!("{labelled}.jsonl"),
+        ] {
             std::fs::write(dir.path().join(name), records(1, 2).join("\n")).unwrap();
         }
         write_gz(&dir.path().join("app.jsonl.2.gz"), &records(1, 2));
         let sources = configured_file_log_sources(&config, &observed);
         let domains = |id: &str| sources.iter().find(|s| s.id == id).unwrap().domains.clone();
-        let app_domains = vec!["app.example.test".to_owned(), "*.app.example.test".to_owned()];
+        let app_domains = vec![
+            "app.example.test".to_owned(),
+            "*.app.example.test".to_owned(),
+        ];
         assert_eq!(domains("vhost:app"), app_domains);
         assert_eq!(domains("vhost-file:app.jsonl.1"), app_domains);
         assert_eq!(domains("vhost-gz:app.jsonl.2.gz"), app_domains);
         assert_eq!(domains("vhost:app.redirect"), vec!["old.example.test"]);
         assert_eq!(domains("vhost:app.host404"), vec!["park.example.test"]);
-        assert_eq!(domains(&format!("vhost:{manual}")), vec!["manual.example.test", "manual-alias.example.test"]);
-        assert_eq!(domains(&format!("vhost:{labelled}")), vec!["label.example.test", "label-alias.example.test"]);
+        assert_eq!(
+            domains(&format!("vhost:{manual}")),
+            vec!["manual.example.test", "manual-alias.example.test"]
+        );
+        assert_eq!(
+            domains(&format!("vhost:{labelled}")),
+            vec!["label.example.test", "label-alias.example.test"]
+        );
         for id in ["vhost:deleted", "vhost:_unmatched", "error"] {
             assert!(domains(id).is_empty(), "{id}");
         }
         let inventory = file_log_sources_json(&sources);
-        let source = inventory.as_array().unwrap().iter().find(|s| s["id"] == "vhost:app").unwrap();
+        let source = inventory
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["id"] == "vhost:app")
+            .unwrap();
         assert_eq!(source["domains"], json!(app_domains));
-        let query = FileLogQuery { source: Some("vhost:app".into()), consolidate_vhosts: Some(true), ..Default::default() };
-        let result = file_log_query_blocking(&config, &observed, &query, &[]).unwrap().0;
+        let query = FileLogQuery {
+            source: Some("vhost:app".into()),
+            consolidate_vhosts: Some(true),
+            ..Default::default()
+        };
+        let result = file_log_query_blocking(&config, &observed, &query, &[])
+            .unwrap()
+            .0;
         assert_eq!(result["sources"].as_array().unwrap().len(), 3);
-        assert!(result["sources"].as_array().unwrap().iter().all(|s| s["domains"] == json!(app_domains)));
+        assert!(result["sources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s["domains"] == json!(app_domains)));
         config.logging.file.per_vhost = false;
-        config.logging.file.path = dir.path().join("access.jsonl").to_string_lossy().into_owned();
-        assert!(configured_file_log_sources(&config, &observed).iter().all(|s| s.domains.is_empty()));
+        config.logging.file.path = dir
+            .path()
+            .join("access.jsonl")
+            .to_string_lossy()
+            .into_owned();
+        assert!(configured_file_log_sources(&config, &observed)
+            .iter()
+            .all(|s| s.domains.is_empty()));
     }
 
     #[test]
@@ -3304,16 +3356,25 @@ mod tests {
     }
     fn records(from: u64, to: u64) -> Vec<String> {
         (from..to)
-            .map(|time| format!(r#"{{"event":"request","time_ms":{time},"status":200,"path":"/p{time}"}}"#))
+            .map(|time| {
+                format!(r#"{{"event":"request","time_ms":{time},"status":200,"path":"/p{time}"}}"#)
+            })
             .collect()
     }
 
     #[test]
     fn stored_log_rotations_are_read_newest_first_regardless_of_mtime() {
         let dir = tempfile::tempdir().unwrap();
-        // logrotate numbering: .jsonl newest, .1 (delaycompress, plain), .2.gz, .10.gz oldest.
-        std::fs::write(dir.path().join("mail.jsonl"), records(400, 410).join("\n") + "\n").unwrap();
-        std::fs::write(dir.path().join("mail.jsonl.1"), records(300, 310).join("\n") + "\n").unwrap();
+        std::fs::write(
+            dir.path().join("mail.jsonl"),
+            records(400, 410).join("\n") + "\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("mail.jsonl.1"),
+            records(300, 310).join("\n") + "\n",
+        )
+        .unwrap();
         write_gz(&dir.path().join("mail.jsonl.2.gz"), &records(200, 210));
         write_gz(&dir.path().join("mail.jsonl.10.gz"), &records(100, 110));
         // The oldest rotation has the newest mtime (copied or touched files).
@@ -3323,19 +3384,40 @@ mod tests {
             .unwrap()
             .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(3600))
             .unwrap();
-        std::fs::write(dir.path().join("old.redirect.jsonl"), records(1, 2).join("\n")).unwrap();
-        std::fs::write(dir.path().join("park.host404.jsonl"), records(1, 2).join("\n")).unwrap();
-        std::fs::write(dir.path().join("_unmatched.jsonl"), records(1, 2).join("\n")).unwrap();
+        std::fs::write(
+            dir.path().join("old.redirect.jsonl"),
+            records(1, 2).join("\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("park.host404.jsonl"),
+            records(1, 2).join("\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("_unmatched.jsonl"),
+            records(1, 2).join("\n"),
+        )
+        .unwrap();
         std::fs::write(dir.path().join("mail.jsonl-20261113.gz"), b"ignored").unwrap();
 
         let mut config = Config::default();
         config.logging.file.per_vhost = true;
         config.logging.file.directory = dir.path().to_string_lossy().into_owned();
-        config.error_log.path = dir.path().join("none/error.log").to_string_lossy().into_owned();
+        config.error_log.path = dir
+            .path()
+            .join("none/error.log")
+            .to_string_lossy()
+            .into_owned();
         let sources = configured_file_log_sources(&config, &Default::default());
-        let mail: Vec<_> = sources.iter().filter(|s| s.group_id == "vhost:mail").collect();
+        let mail: Vec<_> = sources
+            .iter()
+            .filter(|s| s.group_id == "vhost:mail")
+            .collect();
         assert_eq!(
-            mail.iter().map(|s| (s.id.as_str(), s.rotation)).collect::<Vec<_>>(),
+            mail.iter()
+                .map(|s| (s.id.as_str(), s.rotation))
+                .collect::<Vec<_>>(),
             vec![
                 ("vhost:mail", 0),
                 ("vhost-file:mail.jsonl.1", 1),
@@ -3343,10 +3425,24 @@ mod tests {
                 ("vhost-gz:mail.jsonl.10.gz", 10)
             ]
         );
-        let scope = |id: &str| sources.iter().find(|s| s.id == id).map(|s| (s.scope, s.site.clone()));
-        assert_eq!(scope("vhost:old.redirect"), Some(("redirect", "old".into())));
-        assert_eq!(scope("vhost:park.host404"), Some(("host404", "park".into())));
-        assert_eq!(scope("vhost:_unmatched"), Some(("unmatched", String::new())));
+        let scope = |id: &str| {
+            sources
+                .iter()
+                .find(|s| s.id == id)
+                .map(|s| (s.scope, s.site.clone()))
+        };
+        assert_eq!(
+            scope("vhost:old.redirect"),
+            Some(("redirect", "old".into()))
+        );
+        assert_eq!(
+            scope("vhost:park.host404"),
+            Some(("host404", "park".into()))
+        );
+        assert_eq!(
+            scope("vhost:_unmatched"),
+            Some(("unmatched", String::new()))
+        );
         assert_eq!(scope("vhost:mail"), Some(("vhost", "mail".into())));
 
         let query = |extra: FileLogQuery| {
@@ -3356,7 +3452,9 @@ mod tests {
                 limit: Some(5),
                 ..extra
             };
-            file_log_query_blocking(&config, &Default::default(), &query, &[]).unwrap().0
+            file_log_query_blocking(&config, &Default::default(), &query, &[])
+                .unwrap()
+                .0
         };
         let value = query(FileLogQuery::default());
         let times: Vec<u64> = value["entries"]
@@ -3369,21 +3467,23 @@ mod tests {
         assert_eq!(value["total"], 40);
         assert_eq!(value["newest_ms"], 409);
         assert_eq!(value["oldest_ms"], 100);
-        let files: Vec<_> = value["files"].as_array().unwrap().iter().map(|f| f["rotation"].as_u64().unwrap()).collect();
+        let files: Vec<_> = value["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["rotation"].as_u64().unwrap())
+            .collect();
         assert_eq!(files, vec![0, 1, 2, 10]);
 
-        // A period stops before older rotations.
         let value = query(FileLogQuery {
             since_ms: Some(305),
             ..FileLogQuery::default()
         });
         assert_eq!(value["total"], 15);
         assert_eq!(value["oldest_ms"], 305);
-        // .2.gz is read to learn that it is entirely older; .10.gz is skipped.
         assert_eq!(value["files"].as_array().unwrap().len(), 3);
         assert_eq!(value["files_skipped"], 1);
 
-        // A single rotated file is its own source.
         let value = file_log_query_blocking(
             &config,
             &Default::default(),
@@ -3404,7 +3504,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let active = dir.path().join("access.jsonl");
         std::fs::write(&active, records(30, 31).join("\n")).unwrap();
-        std::fs::write(dir.path().join("access.jsonl.1"), records(20, 21).join("\n")).unwrap();
+        std::fs::write(
+            dir.path().join("access.jsonl.1"),
+            records(20, 21).join("\n"),
+        )
+        .unwrap();
         write_gz(&dir.path().join("access.jsonl.2.gz"), &records(10, 11));
         let mut config = Config::default();
         config.logging.file.per_vhost = false;
@@ -3820,7 +3924,13 @@ mod tests {
             (
                 "/api/cache?view=live",
                 &["settings", "vhosts"][..],
-                &["revision", "metrics", "dashboard", "bans"][..],
+                &[
+                    "revision",
+                    "metrics",
+                    "request_outcomes",
+                    "dashboard",
+                    "bans",
+                ][..],
             ),
             (
                 "/api/transform?view=live",
@@ -3857,7 +3967,10 @@ mod tests {
         }
 
         for (path, required) in [
-            ("/api/cache", &["settings", "vhosts"][..]),
+            (
+                "/api/cache",
+                &["settings", "vhosts", "request_outcomes"][..],
+            ),
             ("/api/transform", &["settings", "vhosts"][..]),
             ("/api/traffic", &["vhosts"][..]),
         ] {
@@ -4612,27 +4725,63 @@ mod tests {
         };
         let read = |response: axum::response::Response| async move {
             assert_eq!(response.status(), StatusCode::OK);
-            let body = axum::body::to_bytes(response.into_body(), 1 << 20).await.unwrap();
+            let body = axum::body::to_bytes(response.into_body(), 1 << 20)
+                .await
+                .unwrap();
             serde_json::from_slice::<serde_json::Value>(&body).unwrap()
         };
-        let public = serde_json::json!([["Cache-Control", "public, max-age=600"], ["Content-Type", "text/css"]]);
-        let data = read(router.clone().oneshot(run("https://localhost/assets/app.css?v=2", public.clone())).await.unwrap()).await;
+        let public = serde_json::json!([
+            ["Cache-Control", "public, max-age=600"],
+            ["Content-Type", "text/css"]
+        ]);
+        let data = read(
+            router
+                .clone()
+                .oneshot(run("https://localhost/assets/app.css?v=2", public.clone()))
+                .await
+                .unwrap(),
+        )
+        .await;
         assert_eq!(data["request"]["cacheable"], true, "{data}");
         assert_eq!(data["request"]["static_cookie_relaxed"], true);
         assert_eq!(data["request"]["shared_static_check"], true);
         assert_eq!(data["response"]["stored"], true);
 
-        let html = serde_json::json!([["Cache-Control", "public, max-age=600"], ["Content-Type", "text/html"]]);
-        let data = read(router.clone().oneshot(run("https://localhost/", html)).await.unwrap()).await;
+        let html = serde_json::json!([
+            ["Cache-Control", "public, max-age=600"],
+            ["Content-Type", "text/html"]
+        ]);
+        let data = read(
+            router
+                .clone()
+                .oneshot(run("https://localhost/", html))
+                .await
+                .unwrap(),
+        )
+        .await;
         assert_eq!(data["request"]["reason"], "cache_rule_cookie");
         assert_eq!(data["request"]["reason_class"], "vcl_cookie_guard");
 
-        let data = read(router.clone().oneshot(run("https://localhost/user/a.png", public)).await.unwrap()).await;
+        let data = read(
+            router
+                .clone()
+                .oneshot(run("https://localhost/user/a.png", public))
+                .await
+                .unwrap(),
+        )
+        .await;
         assert_eq!(data["request"]["reason"], "cache_rule");
         assert_eq!(data["request"]["reason_class"], "vcl_rule");
 
         let private = serde_json::json!([["Cache-Control", "private, max-age=600"]]);
-        let data = read(router.clone().oneshot(run("https://localhost/assets/app.css", private)).await.unwrap()).await;
+        let data = read(
+            router
+                .clone()
+                .oneshot(run("https://localhost/assets/app.css", private))
+                .await
+                .unwrap(),
+        )
+        .await;
         assert_eq!(data["response"]["stored"], false);
         assert_eq!(data["response"]["reason"], "response_cache_control");
         assert_eq!(data["response"]["reason_class"], "response");
