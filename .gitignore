@@ -11,3 +11,4 @@ todo/
 scripts/routeros-oci-build/.env
 dist
 /*.*
+docker-agent/docker-agent
