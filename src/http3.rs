@@ -294,6 +294,7 @@ pub async fn serve(bound: Bound, router: Router, state: Arc<App>, grace: Duratio
                 };
                 let router=router.clone();let state=state.clone();let address=bound.address;
                 let limit=settings.max_concurrent_bidistream as usize;
+                let idle_close=settings.idle_close_without_requests();
                 tasks.spawn(async move {
                     let connection=tokio::select! {
                         _=state.shutdown.cancelled()=>return,
@@ -328,7 +329,7 @@ pub async fn serve(bound: Bound, router: Router, state: Arc<App>, grace: Duratio
                     state.metrics.http3_active_connections.fetch_add(1,Ordering::Relaxed);
                     state.metrics.tls_connections.fetch_add(1,Ordering::Relaxed);
                     let _lease=Lease {_permit:permit,metrics:state.metrics.clone()};
-                    if let Err(error)=connection_loop(connection,local,router,state.clone(),limit,grace,tls_sni.clone()).await {
+                    if let Err(error)=connection_loop(connection,local,router,state.clone(),limit,grace,tls_sni.clone(),idle_close).await {
                         log_protocol_error(
                             &state, "http3_connection_error", &error, peer, local, 0, None, None, tls_sni,
                         );
@@ -353,6 +354,7 @@ async fn connection_loop(
     limit: usize,
     grace: Duration,
     tls_sni: Option<String>,
+    idle_close: Option<Duration>,
 ) -> Result<()> {
     let mut builder = h3::server::builder();
     builder.max_field_section_size(32 * 1024);
@@ -364,6 +366,10 @@ async fn connection_loop(
     let mut draining = false;
     let deadline = tokio::time::sleep(Duration::from_secs(86400));
     tokio::pin!(deadline);
+    let idle_after = idle_close.unwrap_or(Duration::from_secs(86400));
+    let idle = tokio::time::sleep(idle_after);
+    tokio::pin!(idle);
+    let mut idle_closed = false;
     loop {
         tokio::select! {
             biased;
@@ -372,7 +378,15 @@ async fn connection_loop(
                 h3.shutdown(0).await?;
             },
             _=&mut deadline,if draining=>break,
-            _=requests.join_next(),if !requests.is_empty()=>{},
+            _=requests.join_next(),if !requests.is_empty()=>{
+                if requests.is_empty() { idle.as_mut().reset(tokio::time::Instant::now()+idle_after); }
+            },
+            _=&mut idle,if idle_close.is_some() && requests.is_empty() && !draining=>{
+                tracing::debug!(peer=%connection.remote_address(), "HTTP/3 connection idle without requests; closing");
+                draining=true;idle_closed=true;
+                deadline.as_mut().reset(tokio::time::Instant::now()+grace.min(Duration::from_secs(1)));
+                h3.shutdown(0).await?;
+            },
             next=h3.accept()=>match next {
                 Ok(Some(resolver))=>{
                     if requests.len()>=limit {
@@ -556,6 +570,10 @@ async fn connection_loop(
     .await;
     requests.abort_all();
     while requests.join_next().await.is_some() {}
+    if idle_closed {
+        connection.close(0x100u32.into(), b"idle");
+        return Ok(());
+    }
     if draining {
         let _ = tokio::time::timeout(grace, connection.closed()).await;
     }

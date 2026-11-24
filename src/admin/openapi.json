@@ -8460,6 +8460,23 @@
             "maximum": 86400,
             "default": 10
           },
+          "keep_alive_interval": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 3600,
+            "default": 0,
+            "description": "Seconds between QUIC keep-alive PINGs; 0 disables. Must be shorter than max_idle_timeout (unless that is 0). Applies to new QUIC connections."
+          },
+          "keep_alive_mode": {
+            "type": "string",
+            "enum": [
+              "active_requests",
+              "always"
+            ],
+            "default": "active_requests",
+            "description": "active_requests: PINGs keep connections with requests in progress alive; connections without requests are closed after max_idle_timeout. always: every connection is kept alive."
+          },
           "udp_receive_buffer_bytes": {
             "type": "integer",
             "minimum": 0,

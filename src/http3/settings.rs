@@ -1,3 +1,11 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum KeepAliveMode {
+    #[default]
+    ActiveRequests,
+    Always,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
@@ -6,6 +14,8 @@ pub struct Settings {
     pub max_concurrent_bidistream: u32,
     pub max_concurrent_unistream: u32,
     pub max_idle_timeout: u64,
+    pub keep_alive_interval: u64,
+    pub keep_alive_mode: KeepAliveMode,
     pub udp_receive_buffer_bytes: u32,
     pub udp_send_buffer_bytes: u32,
 }
@@ -17,6 +27,8 @@ impl Default for Settings {
             max_concurrent_bidistream: 100,
             max_concurrent_unistream: 100,
             max_idle_timeout: 10,
+            keep_alive_interval: 0,
+            keep_alive_mode: KeepAliveMode::ActiveRequests,
             udp_receive_buffer_bytes: 4 * 1024 * 1024,
             udp_send_buffer_bytes: 4 * 1024 * 1024,
         }
@@ -40,6 +52,16 @@ impl Settings {
         ensure!(
             self.max_idle_timeout <= 86400,
             "HTTP/3 idle timeout must be 0..86400 seconds"
+        );
+        ensure!(
+            self.keep_alive_interval <= 3600,
+            "HTTP/3 keep-alive interval must be 0..3600 seconds"
+        );
+        ensure!(
+            self.keep_alive_interval == 0
+                || self.max_idle_timeout == 0
+                || self.keep_alive_interval < self.max_idle_timeout,
+            "HTTP/3 keep-alive interval must be shorter than the QUIC idle timeout"
         );
         for (name, value) in [
             ("receive", self.udp_receive_buffer_bytes),
@@ -66,7 +88,17 @@ impl Settings {
             .stream_receive_window((256 * 1024u32).into())
             .receive_window((8 * 1024 * 1024u32).into())
             .send_window(8 * 1024 * 1024)
-            .datagram_receive_buffer_size(None);
+            .datagram_receive_buffer_size(None)
+            .keep_alive_interval(
+                (self.keep_alive_interval > 0)
+                    .then(|| Duration::from_secs(self.keep_alive_interval)),
+            );
         Ok(transport)
+    }
+    pub fn idle_close_without_requests(&self) -> Option<Duration> {
+        (self.keep_alive_interval > 0
+            && self.keep_alive_mode == KeepAliveMode::ActiveRequests
+            && self.max_idle_timeout > 0)
+            .then(|| Duration::from_secs(self.max_idle_timeout))
     }
 }

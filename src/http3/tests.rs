@@ -22,6 +22,54 @@ mod tests {
         .is_ok());
     }
     #[test]
+    fn keep_alive_is_off_by_default_and_validated() {
+        let s = Settings::default();
+        assert_eq!(s.keep_alive_interval, 0);
+        assert_eq!(s.keep_alive_mode, KeepAliveMode::ActiveRequests);
+        assert!(s.idle_close_without_requests().is_none());
+        let on = Settings {
+            max_idle_timeout: 30,
+            keep_alive_interval: 15,
+            ..s
+        };
+        assert!(on.transport().is_ok());
+        assert_eq!(
+            on.idle_close_without_requests(),
+            Some(Duration::from_secs(30))
+        );
+        assert!(Settings {
+            keep_alive_mode: KeepAliveMode::Always,
+            ..on
+        }
+        .idle_close_without_requests()
+        .is_none());
+        assert!(Settings {
+            max_idle_timeout: 10,
+            keep_alive_interval: 10,
+            ..s
+        }
+        .validate()
+        .is_err());
+        let unlimited = Settings {
+            max_idle_timeout: 0,
+            keep_alive_interval: 20,
+            ..s
+        };
+        assert!(unlimited.validate().is_ok());
+        assert!(unlimited.idle_close_without_requests().is_none());
+        assert!(Settings {
+            keep_alive_interval: 3601,
+            max_idle_timeout: 0,
+            ..s
+        }
+        .validate()
+        .is_err());
+        let json: Settings =
+            serde_json::from_str(r#"{"keep_alive_interval":5,"keep_alive_mode":"always"}"#)
+                .unwrap();
+        assert_eq!(json.keep_alive_mode, KeepAliveMode::Always);
+    }
+    #[test]
     fn critical_streams_and_resource_limits_are_validated() {
         assert!(Settings {
             max_concurrent_unistream: 2,

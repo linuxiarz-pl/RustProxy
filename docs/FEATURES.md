@@ -21,7 +21,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 
 ## Frontends and TLS
 
-- HTTP/1.1, HTTPS with HTTP/2, optional HTTP/3 (QUIC) with `Alt-Svc` management and configurable UDP buffers.
+- HTTP/1.1, HTTPS with HTTP/2, optional HTTP/3 (QUIC) with `Alt-Svc` management, configurable UDP buffers and QUIC keep-alive for long requests (only while a request is in progress, or always).
 - Named listeners with per-listener protocols; Vhosts bind to listener IDs.
 - TLS 1.2/1.3 policy with cipher-suite allowlist and per-Vhost overrides.
 - Optional hybrid post-quantum key exchange (X25519MLKEM768).
