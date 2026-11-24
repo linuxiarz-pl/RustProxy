@@ -48,7 +48,7 @@ After **Unlock layout**, every block shows a compact toolbar: the **⠿** handle
 
 ### Built-in presets
 
-**Dashboard presets** also offers twelve ready-made layouts (since 0.38.1). They are part of the application, cannot be changed or deleted and do not count towards the 16 saved presets. Loading one shows only its cards in a fixed order and width, hides all other cards, switches back to automatic arrangement and sets the card density and the history length. To keep your adjustments, load a preset, change it, then save it under your own name.
+**Dashboard presets** also offers eighteen ready-made layouts (six added in 0.41.3). They are part of the application, cannot be changed or deleted and do not count towards the 16 saved presets. Loading one shows only its cards in a fixed order and width, hides all other cards, switches back to automatic arrangement and sets the card density, optional minimum card heights and the history length. To keep your adjustments, load a preset, change it, then save it under your own name.
 
 Laid out for a Full HD screen (1920×1080, 12-column grid, every row filled):
 
@@ -64,6 +64,11 @@ Laid out for a Full HD screen (1920×1080, 12-column grid, every row filled):
 | Web Server and PHP | status, kind, capacity, methods, error rate, PHP requests; requests, latency, traffic, failures, top services, status trend | 5 min |
 | TCP/UDP streams | stream overview, sessions, stream backend health, stream traffic; active exchanges, bandwidth; connection charts | 5 min |
 | Wall display | four large counters, a full-width traffic chart, backend health, latency, cache hit rate; normal density for reading from a distance | 10 min |
+| Daily operations (compact) | dense traffic and latency overview, backend health, memory breakdown, cache outcomes and HOT/COLD usage, certificate expiry, CPU, process/network diagnostics, backend table; taller traffic chart | 10 min |
+| Latency and incident triage | traffic and latency trends, queue and capacity, retries, probe latency, 5xx, network errors and timeouts, backend availability and table | 10 min |
+| Memory pressure and limits | RSS, memory breakdown, CPU, file descriptors, connections, HOT/COLD budgets and queue memory, process and network diagnostics | 10 min |
+| Delivery efficiency | compare incoming request rate and traffic with backend demand, cache outcomes, latency, compression, transformations and resource use | 10 min |
+| Docker: two-host comparison | two independently scoped sets of Docker cards, plus proxy health, traffic, latency and backend table; choose the two agents using the card scope selectors | 10 min |
 
 For phones (on screens up to about 700 px the small counters sit two per row and charts and tables take the full width):
 
@@ -71,6 +76,9 @@ For phones (on screens up to about 700 px the small counters sit two per row and
 |---|---|---|
 | Phone: status | requests, errors, active exchanges, bandwidth, latency, cache hit rate; backend health; traffic chart | 1 min |
 | Phone: on call | errors, request error rate, unhealthy backends, certificate expiry; backend errors; compact backend list | 1 min |
+| Phone: quick diagnostics | requests/s, latency, errors, backend health, memory and certificate expiry; traffic chart, compact backend list and memory breakdown | 2 min |
+
+History durations assume a one-second sampling interval; the presets select a sample count rather than changing the polling interval. Existing named presets and the factory layout are unchanged. Docker widget scope selections are independent of the layout; for the two-host comparison, select an agent on each card in a set.
 
 A preset only shows cards that have data on this installation; for example the Docker and Web Server presets stay mostly empty without Docker agents or Web services.
 

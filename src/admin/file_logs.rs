@@ -27,6 +27,8 @@ struct FileLogSource {
     scope: &'static str,
     /// Site id for per-site logs (vhost, redirect or 404 host id).
     site: String,
+    /// Current configured hostnames, not inferred from historical log records.
+    domains: Vec<String>,
 }
 /// Splits `<base>.jsonl[.<N>][.gz]` (or `<file>[.<N>][.gz]` for the global logs)
 /// into the rotation index; `None` for files that are not part of the set.
@@ -124,11 +126,47 @@ fn source_from_path(
         rotation: 0,
         scope: kind,
         site: String::new(),
+        domains: Vec::new(),
     }
 }
 include!("file_logs_io.rs");
 
-fn configured_file_log_sources(config: &crate::config::Config) -> Vec<FileLogSource> {
+/// Build a scope-aware hostname catalog, including Docker assignments even when
+/// their writer is disabled/offline and currently discovered label publications.
+fn file_log_vhost_domains(
+    config: &crate::config::Config,
+    observed: &std::collections::BTreeMap<String, crate::docker::Observation>,
+) -> std::collections::HashMap<String, Vec<String>> {
+    let mut domains: std::collections::HashMap<String, Vec<String>> = config
+        .vhosts
+        .iter()
+        .map(|host| (host.id.clone(), host.frontend.hosts.clone()))
+        .collect();
+    for agent in &config.docker_agents.agents {
+        for assignment in &agent.assignments {
+            if let Ok(hosts) = crate::docker::assignment_hosts(assignment, agent) {
+                domains
+                    .entry(crate::docker::generated_id(&agent.id, &assignment.service_key))
+                    .or_insert(hosts);
+            }
+        }
+    }
+    let (publications, _) = crate::docker::label_publications(config, observed);
+    for publication in publications {
+        domains
+            .entry(crate::docker::generated_id(
+                &publication.agent_id,
+                &publication.assignment.service_key,
+            ))
+            .or_insert(publication.hosts);
+    }
+    domains
+}
+
+fn configured_file_log_sources(
+    config: &crate::config::Config,
+    observed: &std::collections::BTreeMap<String, crate::docker::Observation>,
+) -> Vec<FileLogSource> {
     let mut sources = Vec::new();
     if config.logging.file.per_vhost {
         let directory = std::path::PathBuf::from(&config.logging.file.directory);
@@ -158,6 +196,7 @@ fn configured_file_log_sources(config: &crate::config::Config) -> Vec<FileLogSou
                     }),
                 256,
             );
+            let vhost_domains = file_log_vhost_domains(config, observed);
             for (name, path, _) in entries {
                 let Some((base, rest)) = name.split_once(".jsonl") else {
                     continue;
@@ -184,6 +223,14 @@ fn configured_file_log_sources(config: &crate::config::Config) -> Vec<FileLogSou
                 );
                 source.rotation = rotation;
                 source.scope = scope;
+                source.domains = match scope {
+                    "vhost" => vhost_domains.get(&site).cloned(),
+                    "redirect" => config.redirects.iter().find(|host| host.id == site)
+                        .map(|host| host.frontend.hosts.clone()),
+                    "host404" => config.not_found_hosts.iter().find(|host| host.id == site)
+                        .map(|host| host.frontend.hosts.clone()),
+                    _ => None,
+                }.unwrap_or_default();
                 source.site = site;
                 sources.push(source);
             }
@@ -258,6 +305,7 @@ fn file_log_sources_json(sources: &[FileLogSource]) -> Value {
                     "rotation": source.rotation,
                     "scope": source.scope,
                     "site": source.site,
+                    "domains": source.domains,
                 })
             })
             .collect(),
@@ -265,7 +313,8 @@ fn file_log_sources_json(sources: &[FileLogSource]) -> Value {
 }
 async fn file_logs(State(state): State<Arc<App>>) -> Result<Json<Value>, ApiError> {
     let config = state.config.load().envelope.config.clone();
-    let sources = tokio::task::spawn_blocking(move || configured_file_log_sources(&config))
+    let observed = state.docker.latest();
+    let sources = tokio::task::spawn_blocking(move || configured_file_log_sources(&config, &observed))
         .await
         .map_err(|_| {
             ApiError(

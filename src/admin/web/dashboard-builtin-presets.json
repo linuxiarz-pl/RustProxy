@@ -568,6 +568,442 @@
     ]
   },
   {
+    "id": "daily_compact",
+    "form": "desktop",
+    "name_key": "dashboardBuiltinDailyCompact",
+    "description_key": "dashboardBuiltinDailyCompactHelp",
+    "dashboard_density": "compact",
+    "overview_samples": 600,
+    "widgets": [
+      [
+        "requests",
+        2
+      ],
+      [
+        "extra_total_rps",
+        2
+      ],
+      [
+        "extra_response_latency",
+        2
+      ],
+      [
+        "backend_health",
+        2
+      ],
+      [
+        "errors",
+        2
+      ],
+      [
+        "extra_cert_expiry",
+        2
+      ],
+      [
+        "traffic_chart",
+        6
+      ],
+      [
+        "memory_breakdown",
+        6
+      ],
+      [
+        "memory",
+        2
+      ],
+      [
+        "websocket",
+        2
+      ],
+      [
+        "extra_backend_active",
+        2
+      ],
+      [
+        "extra_cache_memory",
+        2
+      ],
+      [
+        "extra_cold_storage",
+        2
+      ],
+      [
+        "backend_latency",
+        2
+      ],
+      [
+        "cache_outcomes",
+        4
+      ],
+      [
+        "system_chart",
+        4
+      ],
+      [
+        "connection_chart",
+        4
+      ],
+      [
+        "wide_cpu",
+        4
+      ],
+      [
+        "cache_diagnostics",
+        4
+      ],
+      [
+        "network_diagnostics",
+        4
+      ],
+      [
+        "process_diagnostics",
+        12
+      ],
+      [
+        "backend_table",
+        12
+      ]
+    ],
+    "dashboard_widget_heights": {
+      "traffic_chart": 7
+    }
+  },
+  {
+    "id": "latency_triage",
+    "form": "desktop",
+    "name_key": "dashboardBuiltinLatencyTriage",
+    "description_key": "dashboardBuiltinLatencyTriageHelp",
+    "dashboard_density": "compact",
+    "overview_samples": 600,
+    "widgets": [
+      [
+        "extra_total_rps",
+        2
+      ],
+      [
+        "extra_response_latency",
+        2
+      ],
+      [
+        "backend_health",
+        2
+      ],
+      [
+        "extra_request_error_rate",
+        2
+      ],
+      [
+        "backend_queue",
+        2
+      ],
+      [
+        "backend_capacity",
+        2
+      ],
+      [
+        "traffic_chart",
+        6
+      ],
+      [
+        "wide_latency",
+        6
+      ],
+      [
+        "backend_requests",
+        4
+      ],
+      [
+        "backend_latency",
+        4
+      ],
+      [
+        "backend_retries",
+        4
+      ],
+      [
+        "backend_http5xx",
+        4
+      ],
+      [
+        "backend_timeouts",
+        4
+      ],
+      [
+        "backend_network",
+        4
+      ],
+      [
+        "wide_backend_health",
+        6
+      ],
+      [
+        "connection_chart",
+        6
+      ],
+      [
+        "backend_table",
+        12
+      ]
+    ],
+    "dashboard_widget_heights": {
+      "traffic_chart": 7,
+      "wide_latency": 7
+    }
+  },
+  {
+    "id": "memory_pressure",
+    "form": "desktop",
+    "name_key": "dashboardBuiltinMemoryPressure",
+    "description_key": "dashboardBuiltinMemoryPressureHelp",
+    "dashboard_density": "compact",
+    "overview_samples": 600,
+    "widgets": [
+      [
+        "memory",
+        2
+      ],
+      [
+        "extra_process_rss",
+        2
+      ],
+      [
+        "extra_process_cpu",
+        2
+      ],
+      [
+        "extra_process_fds",
+        2
+      ],
+      [
+        "extra_open_connections",
+        2
+      ],
+      [
+        "extra_cache_memory",
+        2
+      ],
+      [
+        "memory_breakdown",
+        6
+      ],
+      [
+        "wide_memory",
+        6
+      ],
+      [
+        "extra_cold_storage",
+        4
+      ],
+      [
+        "extra_cold_queue_memory",
+        4
+      ],
+      [
+        "extra_active_exchanges",
+        4
+      ],
+      [
+        "wide_cpu",
+        6
+      ],
+      [
+        "system_chart",
+        6
+      ],
+      [
+        "cache_diagnostics",
+        4
+      ],
+      [
+        "process_diagnostics",
+        4
+      ],
+      [
+        "network_diagnostics",
+        4
+      ]
+    ]
+  },
+  {
+    "id": "delivery_efficiency",
+    "form": "desktop",
+    "name_key": "dashboardBuiltinDeliveryEfficiency",
+    "description_key": "dashboardBuiltinDeliveryEfficiencyHelp",
+    "dashboard_density": "compact",
+    "overview_samples": 600,
+    "widgets": [
+      [
+        "extra_total_rps",
+        2
+      ],
+      [
+        "bandwidth",
+        2
+      ],
+      [
+        "extra_response_latency",
+        2
+      ],
+      [
+        "extra_cache_hit_rate",
+        2
+      ],
+      [
+        "extra_cache_miss_rate",
+        2
+      ],
+      [
+        "extra_backend_active",
+        2
+      ],
+      [
+        "traffic_chart",
+        6
+      ],
+      [
+        "wide_cache_activity",
+        6
+      ],
+      [
+        "cache_outcomes",
+        4
+      ],
+      [
+        "backend_requests",
+        4
+      ],
+      [
+        "backend_traffic",
+        4
+      ],
+      [
+        "wide_compression_activity",
+        6
+      ],
+      [
+        "wide_transform_activity",
+        6
+      ],
+      [
+        "memory_breakdown",
+        6
+      ],
+      [
+        "cache_diagnostics",
+        6
+      ],
+      [
+        "wide_cpu",
+        6
+      ],
+      [
+        "wide_latency",
+        6
+      ],
+      [
+        "backend_table",
+        12
+      ]
+    ],
+    "dashboard_widget_heights": {
+      "traffic_chart": 7
+    }
+  },
+  {
+    "id": "docker_hosts",
+    "form": "desktop",
+    "name_key": "dashboardBuiltinDockerHosts",
+    "description_key": "dashboardBuiltinDockerHostsHelp",
+    "dashboard_density": "compact",
+    "overview_samples": 600,
+    "widgets": [
+      [
+        "extra_total_rps",
+        2
+      ],
+      [
+        "extra_response_latency",
+        2
+      ],
+      [
+        "backend_health",
+        2
+      ],
+      [
+        "extra_request_error_rate",
+        2
+      ],
+      [
+        "memory",
+        2
+      ],
+      [
+        "extra_cert_expiry",
+        2
+      ],
+      [
+        "docker_agents",
+        3
+      ],
+      [
+        "docker_apps",
+        3
+      ],
+      [
+        "docker_host_load",
+        3
+      ],
+      [
+        "docker_containers",
+        3
+      ],
+      [
+        "docker_requests",
+        6
+      ],
+      [
+        "docker_host_network",
+        6
+      ],
+      [
+        "docker_agents_2",
+        3
+      ],
+      [
+        "docker_apps_2",
+        3
+      ],
+      [
+        "docker_host_load_2",
+        3
+      ],
+      [
+        "docker_containers_2",
+        3
+      ],
+      [
+        "docker_requests_2",
+        6
+      ],
+      [
+        "docker_host_network_2",
+        6
+      ],
+      [
+        "traffic_chart",
+        6
+      ],
+      [
+        "wide_latency",
+        6
+      ],
+      [
+        "backend_table",
+        12
+      ]
+    ]
+  },
+  {
     "id": "mobile_status",
     "form": "mobile",
     "name_key": "dashboardBuiltinMobileStatus",
@@ -639,6 +1075,52 @@
       ],
       [
         "backend_tiny",
+        12
+      ]
+    ]
+  },
+  {
+    "id": "mobile_diagnostics",
+    "form": "mobile",
+    "name_key": "dashboardBuiltinMobileDiagnostics",
+    "description_key": "dashboardBuiltinMobileDiagnosticsHelp",
+    "dashboard_density": "compact",
+    "overview_samples": 120,
+    "widgets": [
+      [
+        "extra_total_rps",
+        2
+      ],
+      [
+        "extra_response_latency",
+        2
+      ],
+      [
+        "extra_request_error_rate",
+        2
+      ],
+      [
+        "backend_health",
+        2
+      ],
+      [
+        "memory",
+        2
+      ],
+      [
+        "extra_cert_expiry",
+        2
+      ],
+      [
+        "traffic_chart",
+        12
+      ],
+      [
+        "backend_tiny",
+        12
+      ],
+      [
+        "memory_breakdown",
         12
       ]
     ]

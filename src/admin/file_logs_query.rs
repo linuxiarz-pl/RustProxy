@@ -211,10 +211,11 @@ fn validate_file_log_query(query: &FileLogQuery) -> Result<(), ApiError> {
 /// Runs a stored-log query (blocking file I/O).
 fn file_log_query_blocking(
     config: &crate::config::Config,
+    observed: &std::collections::BTreeMap<String, crate::docker::Observation>,
     query: &FileLogQuery,
     search: &[FileLogSearchClause],
 ) -> Result<Json<Value>, ApiError> {
-    let mut sources = configured_file_log_sources(config);
+    let mut sources = configured_file_log_sources(config, observed);
     let log_format = config.logging.format.clone();
     let requested = query.source.as_deref().unwrap_or("all");
     let mut truncated = false;
@@ -406,7 +407,8 @@ async fn file_logs_query(
     validate_file_log_query(&query)?;
     let search = parse_file_log_search(query.q.as_deref().unwrap_or(""))?;
     let config = state.config.load().envelope.config.clone();
-    tokio::task::spawn_blocking(move || file_log_query_blocking(&config, &query, &search))
+    let observed = state.docker.latest();
+    tokio::task::spawn_blocking(move || file_log_query_blocking(&config, &observed, &query, &search))
     .await
     .map_err(|_| {
         ApiError(

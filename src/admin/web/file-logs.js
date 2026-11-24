@@ -38,7 +38,8 @@
         if (group.scope === "access") return t("fileLogsAccessLog");
         if (group.scope === "error") return t("fileLogsErrorLog");
         if (group.scope === "unmatched") return t("fileLogsUnmatched");
-        return group.site || group.id.replace(/^vhost:/, "");
+        const site = group.site || group.id.replace(/^vhost:/, "");
+        return group.domains.length ? `${site} (${group.domains.join(", ")})` : site;
     }
     function fileLabel(source) {
         const rotation = Number(source.rotation) || 0;
@@ -51,7 +52,7 @@
         for (const source of sources) {
             const id = source.group_id || source.id;
             let group = result.get(id);
-            if (!group) { group = { id, scope: scopeOf(source), site: source.site || "", format: source.format, files: [], size: 0, modified_ms: 0 }; result.set(id, group); }
+            if (!group) { group = { id, scope: scopeOf(source), site: source.site || "", domains: Array.isArray(source.domains) ? [...new Set(source.domains.filter(domain => typeof domain === "string" && domain))] : [], format: source.format, files: [], size: 0, modified_ms: 0 }; result.set(id, group); }
             group.files.push(source); group.size += Number(source.size) || 0;
             group.modified_ms = Math.max(group.modified_ms, Number(source.modified_ms) || 0);
         }
@@ -321,8 +322,9 @@
         params.set("offset", String(offset)); params.set("limit", String(currentLimit()));
         return params.toString();
     }
-    async function refresh(reset = false) {
+    async function refresh(reset = false, reloadInventory = false) {
         if (!authenticated) return;
+        if (reloadInventory) inventory = null;
         if (reset) offset = 0;
         if (busy) { pendingRefresh = true; return; }
         busy = true; $("file-logs-refresh").disabled = true;
@@ -391,7 +393,7 @@
     });
     $("file-logs-open").addEventListener("click", () => { $("logs-menu").open = false; setPanel("filelogs"); });
     $("settings-file-logs-open").addEventListener("click", () => setPanel("filelogs"));
-    $("file-logs-refresh").addEventListener("click", () => refresh(true));
+    $("file-logs-refresh").addEventListener("click", () => refresh(true, true));
     $("file-logs-filter").addEventListener("submit", event => { event.preventDefault(); void refresh(true); });
     $("file-log-q").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => void refresh(true), 250); });
     $("file-log-limit").addEventListener("change", () => refresh(true));
@@ -417,5 +419,5 @@
     $("file-logs-prev").addEventListener("click", () => { offset = Math.max(0, offset - currentLimit()); void refresh(); });
     $("file-logs-next").addEventListener("click", () => { if (offset + currentLimit() < lastTotal) { offset += currentLimit(); void refresh(); } });
     syncColumnPicker(); syncHeaders();
-    window.rustProxyFileLogs = { refresh: () => refresh(false), reset, inventory: loadInventory, applyPreferences };
+    window.rustProxyFileLogs = { refresh: () => refresh(false, true), reset, inventory: loadInventory, applyPreferences };
 })();

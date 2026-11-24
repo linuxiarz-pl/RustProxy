@@ -46,9 +46,9 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 
 ## Operations
 
-- [Dashboard](DASHBOARD.md) — Overview cards, layouts, presets and configuration history.
+- [Dashboard](DASHBOARD.md) — Overview cards, layouts, 18 built-in presets, saved layouts and configuration history.
 - [Monitoring](MONITORING.md) — Prometheus exporter, JSON metrics, Grafana and Nagios.
-- [Logs](LOGS.md) — live, stored and error logs.
+- [Logs](LOGS.md) — live, stored and error logs, per-site domain labels and rotation.
 - [Backup and recovery](BACKUP.md) — encrypted backups, restore and the Secret Store.
 - [Migration](MIGRATION.md) — upgrades and Nginx Proxy Manager import.
 - [Docker discovery](DOCKER_DISCOVERY.md) — Docker agent, generated Vhosts, agent resource limits and process diagnostics.

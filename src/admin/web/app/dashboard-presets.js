@@ -67,7 +67,7 @@ window.rustProxyDashboardLayout = (() => {
             dashboard_widgets: normalizeDashboardWidgets(visible),
             dashboard_hidden_widgets: ADMIN_DASHBOARD_WIDGETS.filter(id => !visible.includes(id)),
             dashboard_widget_sizes: sizes,
-            dashboard_widget_heights: null,
+            dashboard_widget_heights: normalizeDashboardWidgetHeights(preset.dashboard_widget_heights),
             dashboard_widget_positions: null,
             dashboard_auto_fit: true,
             dashboard_density: preset.dashboard_density,

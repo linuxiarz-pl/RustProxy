@@ -22,9 +22,9 @@ Live viewing is **bounded in memory**. Slow consumers may receive a gap/loss ind
 
 The authenticated **Logs → Stored logs** page reads the configured structured JSON/JSONL access logs, optional per-Vhost files and optional error log. These files can remain readable even when their current writer is disabled. The explorer supports paging, dynamic columns, sorting, record expansion/Raw JSON and repeated-value analysis.
 
-How to use it (0.41.1):
+How to use it:
 
-- **Source** lists one entry per log, grouped as *Vhosts*, *Redirect hosts*, *404 hosts*, *Other traffic* (`_unmatched`), *Shared access log* and *Error log*. A log includes all its rotations.
+- **Source** lists one entry per log, grouped as *Vhosts*, *Redirect hosts*, *404 hosts*, *Other traffic* (`_unmatched`), *Shared access log* and *Error log*. A log includes all its rotations. Since 0.41.3, per-site sources show the current configured domains in parentheses after the site ID (for example `app (app.example.org, www.example.org) · 2 files · 303 KiB`). This includes Docker assignments and currently discovered label publications, redirects and 404 hosts; aliases and wildcard patterns are shown as configured. Sources with no current domain mapping (including deleted sites and shared logs) keep their existing label. The same domain label appears in the Source column; file IDs, rotation selection and scan limits are unchanged. These are current configuration names, not proof of which domain served an older record.
 - **File** narrows a log to one file: the current file, `.1`, `.2.gz`, … Rotations are always ordered by their number (newest data first), not by file modification time, so a touched or copied `.10.gz` no longer appears first. Uncompressed rotations (`.1` with logrotate `delaycompress`) are included.
 - A log is read **newest first**: the current file may use the whole scan budget, and older rotations are read only while budget remains. The status line shows the range of matching records, which files were read and, if older files were left out, how to browse them (choose the file).
 - **Period** (15 minutes … 7 days) filters by record time and stops before rotations that are entirely older. **Status chips** filter 2xx/3xx/4xx/5xx or protocol errors on the server.

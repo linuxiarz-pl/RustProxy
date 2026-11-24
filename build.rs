@@ -158,7 +158,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .as_object()
             .expect("translations object is required");
         assert!(
-            translations.len() <= 4096
+            translations.len() <= 8192
                 && translations.iter().all(|(k, v)| !k.is_empty()
                     && k.len() <= 128
                     && v.as_str().is_some_and(|s| s.len() <= 16_384)),

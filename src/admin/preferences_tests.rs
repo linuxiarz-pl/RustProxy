@@ -472,10 +472,12 @@ fn builtin_dashboard_presets_are_valid_layouts_with_translations() {
         dashboard_density: String,
         overview_samples: u16,
         widgets: Vec<(String, u8)>,
+        #[serde(default)]
+        dashboard_widget_heights: Option<std::collections::BTreeMap<String, u8>>,
     }
     let presets: Vec<BuiltinPreset> =
         serde_json::from_str(include_str!("web/dashboard-builtin-presets.json")).unwrap();
-    assert!(presets.len() >= 10);
+    assert!(presets.len() >= 18);
     assert!(presets.iter().any(|preset| preset.form == "mobile"));
     let mut ids = std::collections::HashSet::new();
     let languages: Vec<serde_json::Value> = [
@@ -500,6 +502,9 @@ fn builtin_dashboard_presets_are_valid_layouts_with_translations() {
         let visible: Vec<String> = preset.widgets.iter().map(|(id, _)| id.clone()).collect();
         let unique: std::collections::HashSet<&String> = visible.iter().collect();
         assert_eq!(unique.len(), visible.len(), "{}", preset.id);
+        if let Some(heights) = &preset.dashboard_widget_heights {
+            assert!(heights.keys().all(|id| visible.contains(id)), "{}", preset.id);
+        }
         let hidden: Vec<String> = DASHBOARD_WIDGETS
             .iter()
             .map(|widget| widget.id.clone())
@@ -511,7 +516,7 @@ fn builtin_dashboard_presets_are_valid_layouts_with_translations() {
             dashboard_widgets: order,
             dashboard_hidden_widgets: hidden,
             dashboard_widget_sizes: Some(preset.widgets.iter().cloned().collect()),
-            dashboard_widget_heights: None,
+            dashboard_widget_heights: preset.dashboard_widget_heights.clone(),
             dashboard_density: preset.dashboard_density.clone(),
             overview_samples: preset.overview_samples,
         };
