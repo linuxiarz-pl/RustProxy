@@ -46,7 +46,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 
 ## Operations
 
-- [Dashboard](DASHBOARD.md) — Overview cards, layouts, 18 built-in presets, saved layouts and configuration history.
+- [Dashboard](DASHBOARD.md) — Overview cards, responsive backend mini charts, layouts, 18 built-in presets, saved layouts and configuration history.
 - [Monitoring](MONITORING.md) — Prometheus exporter, JSON metrics, Grafana and Nagios.
 - [Logs](LOGS.md) — live, stored and error logs, per-site domain labels and rotation.
 - [Backup and recovery](BACKUP.md) — encrypted backups, restore and the Secret Store.

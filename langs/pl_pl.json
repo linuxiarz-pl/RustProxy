@@ -2398,6 +2398,7 @@
         "backendSortAscending": "Sortowanie rosnące",
         "backendSortDescending": "Sortowanie malejące",
         "backendColumns": "Kolumny",
+        "backendResponsiveCharts": "Responsywne wykresy",
         "backendSearchEmpty": "Brak backendów pasujących do wyszukiwania.",
         "vhQuickEnable": "Włącz",
         "vhQuickDisable": "Wyłącz",

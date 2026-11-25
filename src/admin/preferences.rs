@@ -201,6 +201,8 @@ struct AdminPreferences {
     backend_table_sort: String,
     #[serde(default)]
     backend_table_descending: bool,
+    #[serde(default)]
+    backend_table_responsive_charts: bool,
     #[serde(default = "default_vhost_list_sort")]
     vhost_list_sort: String,
     #[serde(default)]
@@ -261,6 +263,7 @@ impl Default for AdminPreferences {
             backend_table_columns: default_backend_table_columns(),
             backend_table_sort: default_backend_table_sort(),
             backend_table_descending: false,
+            backend_table_responsive_charts: false,
             vhost_list_sort: default_vhost_list_sort(),
             vhost_list_descending: false,
             docker_vhost_sort: default_docker_vhost_sort(),

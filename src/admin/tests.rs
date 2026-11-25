@@ -2201,6 +2201,7 @@ mod tests {
             .any(|column| column == "probe"));
         assert_eq!(initial["backend_table_sort"], "vhost");
         assert_eq!(initial["backend_table_descending"], false);
+        assert_eq!(initial["backend_table_responsive_charts"], false);
 
         assert!(store
             .save_admin_preferences("owner", r#"{"live_log_columns":["time","status"]}"#)
@@ -2243,6 +2244,7 @@ mod tests {
         );
         assert_eq!(legacy["backend_table_sort"], "vhost");
         assert_eq!(legacy["backend_table_descending"], false);
+        assert_eq!(legacy["backend_table_responsive_charts"], false);
 
         let selected = json!({
             "refresh":{"live_enabled":false,"overview_seconds":10,"traffic_seconds":0,"cache_seconds":3,"system_info_seconds":300},
@@ -2267,7 +2269,8 @@ mod tests {
             "file_log_columns":["time","event","client_ip","record"],
             "backend_table_columns":["vhost","backend","status","requests","latency"],
             "backend_table_sort":"requests",
-            "backend_table_descending":true
+            "backend_table_descending":true,
+            "backend_table_responsive_charts":true
         });
         let normalized = serde_json::to_value(
             serde_json::from_value::<AdminPreferences>(selected.clone()).unwrap(),

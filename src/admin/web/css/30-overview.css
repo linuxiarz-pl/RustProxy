@@ -3101,7 +3101,7 @@ html[data-dashboard-density] #panel-overview .stat :is(.stat-chart-legend, .over
   font-variant-numeric: tabular-nums;
 }
 
-.bo-latency>span {
+.bo-latency-content>span {
   display: inline-block;
   min-width: 62px;
 }
@@ -3808,7 +3808,7 @@ html[data-table-density=ultra] .bo-traffic-text {
   font-weight: 500;
 }
 
-.bo-causes {
+.bo-causes-content {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -3838,6 +3838,43 @@ html[data-table-density=ultra] .bo-traffic-text {
 .bo-causes small {
   color: var(--text-subtle);
   font: 11px var(--mono);
+}
+
+/* Keep the ordinary table layout when the option is disabled. In responsive
+   mode only the three sparkline columns consume surplus table width. Native
+   table sizing still preserves intrinsic text widths and horizontal scrolling. */
+.bo-table.bo-responsive-charts {
+  min-width: 0;
+}
+
+.bo-table.bo-responsive-charts :is(th, td)[data-bo-column]:not([data-bo-column="requests"], [data-bo-column="latency"], [data-bo-column="traffic"]) {
+  width: 1px;
+}
+
+.bo-table.bo-responsive-charts :is(.bo-requests, .bo-latency, .bo-traffic) {
+  min-width: 0;
+  max-width: none;
+}
+
+.bo-table.bo-responsive-charts .bo-latency-content {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bo-table.bo-responsive-charts :is(.bo-requests .bo-chartcell>span, .bo-latency-content>span, .bo-traffic-text) {
+  flex: 0 0 auto;
+}
+
+.bo-table.bo-responsive-charts .bo-spark {
+  width: 0;
+  min-width: 44px;
+  margin-left: 0;
+  flex: 1 1 0;
+}
+
+.bo-table.bo-responsive-charts .bo-spark :is(polyline, line) {
+  vector-effect: non-scaling-stroke;
 }
 
 html[data-table-density=ultra] .bo-pair small {

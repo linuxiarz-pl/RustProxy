@@ -286,6 +286,13 @@
   font-size: 11px;
 }
 
+.backend-column-options .bo-responsive-option {
+  grid-column: 1 / -1;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--row-line);
+}
+
 .location-summary {
   overflow-wrap: anywhere;
   cursor: pointer;

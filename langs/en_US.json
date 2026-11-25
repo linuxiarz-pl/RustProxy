@@ -2398,6 +2398,7 @@
         "backendSortAscending": "Ascending sort",
         "backendSortDescending": "Descending sort",
         "backendColumns": "Columns",
+        "backendResponsiveCharts": "Responsive charts",
         "backendSearchEmpty": "No backends match the current search.",
         "vhQuickEnable": "Enable",
         "vhQuickDisable": "Disable",

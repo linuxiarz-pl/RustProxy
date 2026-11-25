@@ -29,6 +29,8 @@ Optional Docker cards (since 0.37.0, hidden by default): **Docker agents**, **Do
 
 In the **Backends** table with **Table density: Ultra compact**, the backend name line under each vhost is hidden to save space; hover the vhost name (dotted underline) to see the vhost and backend names in a tooltip.
 
+In **Overview → Backends → Columns**, enable **Responsive charts** to let the Requests, Latency and Traffic sparklines expand into the available table width. The charts also shrink when the card, browser window or interface scale changes; numeric values and a minimum chart width remain visible. On narrow screens the table still scrolls horizontally if needed. Chart height follows the selected table density. Turning the option off (the default, including existing accounts) restores the fixed chart widths. The setting is saved per administrator immediately (`backend_table_responsive_charts` in `/api/preferences`).
+
 The Overview history sample count is saved in the browser immediately when the selection changes; no separate confirmation button is required.
 
 The sidebar application-status indicator runs a lightweight self-check from the live status already used by the dashboard. Green means healthy, amber means attention is needed, and red means a problem was detected; click it to see API, listener, backend and logging details.
