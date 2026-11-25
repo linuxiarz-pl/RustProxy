@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.41.4",
+    "version": "0.42.0",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -460,6 +460,9 @@
               }
             ],
             "nullable": true
+          },
+          "policy": {
+            "$ref": "#/components/schemas/HttpPolicy"
           }
         },
         "additionalProperties": false,
@@ -971,6 +974,9 @@
             "type": "boolean",
             "default": false,
             "description": "Explicit, persistent administrator opt-in: allow assigning a named public certificate to hostnames not covered by its DNS SAN. This does not suppress TLS client warnings, validate the certificate less during agent polling, or disable backend TLS verification. Requires a named certificate."
+          },
+          "policy": {
+            "$ref": "#/components/schemas/HttpPolicy"
           }
         },
         "additionalProperties": true,
@@ -1353,6 +1359,9 @@
                 "default": 95
               }
             }
+          },
+          "policy": {
+            "$ref": "#/components/schemas/HttpPolicy"
           }
         },
         "additionalProperties": false,
@@ -1986,12 +1995,29 @@
         "type": "object",
         "description": "Mutually exclusive final public HTTP request outcomes since process start. Requests awaiting response headers are not counted yet; early rejects and cancellations without a final response are OTHER.",
         "additionalProperties": false,
-        "required": ["hits", "misses", "bypasses", "other"],
+        "required": [
+          "hits",
+          "misses",
+          "bypasses",
+          "other"
+        ],
         "properties": {
-          "hits": {"type": "integer", "minimum": 0},
-          "misses": {"type": "integer", "minimum": 0},
-          "bypasses": {"type": "integer", "minimum": 0},
-          "other": {"type": "integer", "minimum": 0}
+          "hits": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "misses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bypasses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "other": {
+            "type": "integer",
+            "minimum": 0
+          }
         }
       },
       "Cache": {
@@ -3573,6 +3599,9 @@
             "nullable": true,
             "default": null,
             "description": "Since 0.38.3. Same format as the vhost basic_auth: enabled, realm, require_tls, forward_credentials and users with Argon2id password_hash from POST /api/basic-auth/hash; null = no login."
+          },
+          "policy": {
+            "$ref": "#/components/schemas/HttpPolicy"
           }
         },
         "required": [
@@ -7099,7 +7128,14 @@
           },
           "scope": {
             "type": "string",
-            "enum": ["vhost", "redirect", "host404", "unmatched", "access", "error"]
+            "enum": [
+              "vhost",
+              "redirect",
+              "host404",
+              "unmatched",
+              "access",
+              "error"
+            ]
           },
           "site": {
             "type": "string",
@@ -7107,7 +7143,9 @@
           },
           "domains": {
             "type": "array",
-            "items": { "type": "string" },
+            "items": {
+              "type": "string"
+            },
             "description": "Current configured hostnames and aliases for this site, including Docker publications. Empty for shared, unmatched or no longer configured sites. Identical for all rotations."
           }
         },
@@ -8881,17 +8919,20 @@
       },
       "CacheRule": {
         "type": "object",
-        "description": "Cache rule (since 0.37.1, extended in 0.38.8). Request rules run in vcl_recv then vcl_hash after return(hash); response rules run before origin cache admission; deliver rules run before sending headers. Vhost rules precede global rules and own their mutated header fields. Later assignments in the same scope take precedence unless a terminal return stops the stage. VCL import is a supported subset and returns warnings for unsupported operations.",
+        "description": "Cache rule (since 0.37.1, extended in 0.38.8). Request rules run in vcl_recv then vcl_hash after return(hash); response rules run before origin cache admission; deliver rules run before sending headers. Vhost rules precede global rules and own their mutated header fields. Later assignments in the same scope take precedence unless a terminal return stops the stage. VCL import is a supported subset and returns warnings for unsupported operations. Since 0.42.0, each fresh VCL import carries vcl_flow metadata: branch decisions are evaluated once on entry, and later header mutations do not re-evaluate the selected branch. Existing rules without this metadata keep their independent graphical-rule semantics. Keep every imported group complete and contiguous; move, enable, target, duplicate or delete it as one block.",
         "required": [
           "id",
           "actions"
         ],
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 96,
+            "description": "At most 96 UTF-8 bytes, without control characters."
           },
           "enabled": {
             "type": "boolean",
@@ -8918,51 +8959,7 @@
             "type": "array",
             "maxItems": 16,
             "items": {
-              "type": "object",
-              "properties": {
-                "field": {
-                  "type": "string",
-                  "enum": [
-                    "host",
-                    "url",
-                    "path",
-                    "extension",
-                    "method",
-                    "query",
-                    "header",
-                    "cookie",
-                    "client_ip",
-                    "status",
-                    "content_type",
-                    "response_header"
-                  ]
-                },
-                "name": {
-                  "type": "string"
-                },
-                "operator": {
-                  "type": "string",
-                  "enum": [
-                    "equals",
-                    "prefix",
-                    "suffix",
-                    "contains",
-                    "glob",
-                    "regex",
-                    "exists",
-                    "cidr"
-                  ]
-                },
-                "values": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "negate": {
-                  "type": "boolean"
-                }
-              }
+              "$ref": "#/components/schemas/CacheRuleCondition"
             }
           },
           "actions": {
@@ -8971,10 +8968,10 @@
             "maxItems": 16,
             "items": {
               "type": "object",
-              "description": "type: pass (explicit VCL return(pass); never relaxed), cookie_pass (Cookie/session guard, VCL return(cookie_pass) RustProxy extension; needs a non-negated Cookie condition; may be relaxed only for public static assets when static_ignore_cookies is on and no other rule bypasses the request), lookup (VCL return(hash), Cookie exception in Varnish-compatible mode), strip_cookies{keep}, remove_named_cookies{names} (exact names or trailing-* prefixes; remaining cookies, including application sessions, survive), strip_query{params,keep_only}, hash_header{name}, hash_cookie{name}, set_request_header{name,value}, remove_request_header{name} (request; protected auth/cache/framing headers cannot be changed); ttl{seconds}, grace{seconds}, no_store, allow_store (reverses rule no_store only; origin restrictions remain), ignore_cache_control, strip_set_cookie, set_backend_header{name,value}, remove_backend_header{name} (response, applied before cacheability and forwarded headers); set_header{name,value}, default_header{name,value}, remove_header{name} (deliver, including cache-disabled responses).",
+              "description": "type: pass (explicit VCL return(pass); never relaxed), cookie_pass (Cookie/session guard, VCL return(cookie_pass) RustProxy extension; needs a non-negated Cookie condition, or an imported branch guaranteed to require Cookie; may be relaxed only for public static assets when static_ignore_cookies is on and no other rule bypasses the request), lookup (VCL return(hash), Cookie exception in Varnish-compatible mode), strip_cookies{keep}, remove_named_cookies{names} (exact names or trailing-* prefixes; remaining cookies, including application sessions, survive), strip_query{params,keep_only}, hash_header{name}, hash_cookie{name}, set_request_header{name,value}, remove_request_header{name} (request; protected auth/cache/framing headers cannot be changed); ttl{seconds}, grace{seconds}, no_store, allow_store (reverses rule no_store only; origin restrictions remain), ignore_cache_control, strip_set_cookie, set_backend_header{name,value}, remove_backend_header{name} (response, applied before cacheability and forwarded headers); set_header{name,value}, default_header{name,value}, remove_header{name} (deliver, including cache-disabled responses).",
               "additionalProperties": true
             },
-            "description": "Zero actions allowed only with stop=true (terminal return)."
+            "description": "Zero actions are allowed with stop=true (terminal return), or on an imported VCL branch-entry marker with nonempty vcl_flow.branches and stop=false. Other rows need 1-16 actions."
           },
           "stop": {
             "type": "boolean"
@@ -8990,8 +8987,12 @@
             "type": "boolean",
             "default": false,
             "description": "Run this request-stage rule in vcl_hash, after vcl_recv. Imported VCL sets this automatically."
+          },
+          "vcl_flow": {
+            "$ref": "#/components/schemas/CacheVclFlow"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "CacheRuleTestRequest": {
         "type": "object",
@@ -9249,6 +9250,1082 @@
             "type": "boolean",
             "default": false,
             "description": "Case-insensitive comparison for header, cookie and query values. Host, method and country always compare case-insensitively."
+          }
+        }
+      },
+      "HttpPolicyStage": {
+        "type": "string",
+        "enum": [
+          "pre_route",
+          "request",
+          "backend_request",
+          "backend_response",
+          "deliver",
+          "after_response"
+        ],
+        "description": "Explicit execution stage. Location policies cannot use pre_route. Legacy VCL stages retain their ordering and precedence."
+      },
+      "HttpPolicyCondition": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "all": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HttpPolicyCondition"
+                },
+                "maxItems": 32
+              }
+            },
+            "required": [
+              "all"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "any": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HttpPolicyCondition"
+                },
+                "maxItems": 32
+              }
+            },
+            "required": [
+              "any"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "not": {
+                "$ref": "#/components/schemas/HttpPolicyCondition"
+              }
+            },
+            "required": [
+              "not"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "acl": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "acl"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "fetch": {
+                "type": "string"
+              },
+              "operator": {
+                "type": "string",
+                "enum": [
+                  "equals",
+                  "contains",
+                  "prefix",
+                  "suffix",
+                  "regex",
+                  "exists",
+                  "cidr",
+                  "eq",
+                  "ne",
+                  "gt",
+                  "ge",
+                  "lt",
+                  "le"
+                ]
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 64
+              },
+              "ignore_case": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "fetch",
+              "operator"
+            ]
+          }
+        ]
+      },
+      "HttpPolicyAction": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_header"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 8192
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "append_header"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 8192
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_if_missing"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 8192
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "merge_header"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 8192
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "remove_value"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "value": {
+                "type": "string",
+                "maxLength": 8192
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "remove_header"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "type",
+              "name"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "normalize_header"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "type",
+              "name"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "hash_header"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "type",
+              "name"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "replace_header"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "pattern": {
+                "type": "string"
+              },
+              "replacement": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "pattern",
+              "replacement"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_var"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unset_var"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "name"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_path"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_query"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "value"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "use_backend"
+                ]
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "deny"
+                ]
+              },
+              "status": {
+                "type": "integer",
+                "default": 403
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "return"
+                ]
+              },
+              "status": {
+                "type": "integer"
+              },
+              "body": {
+                "type": "string",
+                "default": ""
+              }
+            },
+            "required": [
+              "type",
+              "status"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "redirect"
+                ]
+              },
+              "status": {
+                "type": "integer",
+                "default": 302
+              },
+              "location": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "location"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "pass"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "lookup"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "no_store"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "disable_compression"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "stop"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_ttl"
+                ]
+              },
+              "seconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31536000
+              }
+            },
+            "required": [
+              "type",
+              "seconds"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "set_grace"
+                ]
+              },
+              "seconds": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 31536000
+              }
+            },
+            "required": [
+              "type",
+              "seconds"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "replace_value"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "pattern": {
+                "type": "string"
+              },
+              "replacement": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "pattern",
+              "replacement"
+            ]
+          }
+        ],
+        "description": "Allowed actions depend on the stage. Protected transport, identity and authentication headers cannot be changed. Final Vary edits must preserve existing dimensions."
+      },
+      "HttpPolicyRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "stage": {
+            "$ref": "#/components/schemas/HttpPolicyStage"
+          },
+          "when": {
+            "$ref": "#/components/schemas/HttpPolicyCondition"
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HttpPolicyAction"
+            },
+            "minItems": 1,
+            "maxItems": 16
+          },
+          "stop": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "id",
+          "actions"
+        ]
+      },
+      "HttpPolicyMap": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "prefix",
+              "regex",
+              "ip"
+            ],
+            "default": "exact"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "value"
+              ]
+            }
+          },
+          "default": {
+            "type": "string",
+            "nullable": true
+          },
+          "ignore_case": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "HttpPolicy": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "acls": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/HttpPolicyCondition"
+            }
+          },
+          "maps": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/HttpPolicyMap"
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HttpPolicyRule"
+            },
+            "maxItems": 128
+          }
+        },
+        "description": "Optional compiled HTTP policies; defaults empty. New scopes execute Global, Vhost, Location. Existing VCL and Custom Headers are not converted or reordered."
+      },
+      "HttpPolicyHeader": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ]
+      },
+      "HttpPolicyTestRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/HttpPolicy"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/HttpPolicyStage"
+          },
+          "request": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "method": {
+                "type": "string",
+                "default": "GET"
+              },
+              "host": {
+                "type": "string",
+                "default": "example.test"
+              },
+              "path": {
+                "type": "string"
+              },
+              "query": {
+                "type": "string",
+                "nullable": true
+              },
+              "headers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HttpPolicyHeader"
+                },
+                "maxItems": 128
+              },
+              "client_ip": {
+                "type": "string",
+                "nullable": true
+              },
+              "country": {
+                "type": "string",
+                "nullable": true
+              },
+              "tls": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "path"
+            ]
+          },
+          "response": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599
+              },
+              "headers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HttpPolicyHeader"
+                },
+                "maxItems": 128
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "variables": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "cache_status": {
+            "type": "string",
+            "nullable": true
+          },
+          "srv_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "srv_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "backend_time": {
+            "type": "string",
+            "nullable": true
+          },
+          "location": {
+            "type": "string",
+            "nullable": true
+          },
+          "vhost": {
+            "type": "string",
+            "nullable": true
+          },
+          "req_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "lb_algorithm": {
+            "type": "string",
+            "nullable": true
+          },
+          "hash_key": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "policy",
+          "stage",
+          "request"
+        ]
+      },
+      "HttpPolicyImportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 262144
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "CacheRuleCondition": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "host",
+              "url",
+              "path",
+              "extension",
+              "method",
+              "query",
+              "header",
+              "cookie",
+              "client_ip",
+              "status",
+              "content_type",
+              "response_header"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "equals",
+              "prefix",
+              "suffix",
+              "contains",
+              "glob",
+              "regex",
+              "exists",
+              "cidr"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 512,
+              "description": "At most 512 UTF-8 bytes, without control characters."
+            },
+            "maxItems": 64,
+            "default": []
+          },
+          "negate": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "operator"
+        ]
+      },
+      "CacheVclFlow": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Versioned structure of one VCL import. A group has count contiguous rows in index order 0..count-1, with the same enabled state and vhosts. Every row has match=all and conditions=[]. A branch-entry marker has nonempty branches, actions=[] and stop=false; an action row has no branches and needs actions or stop=true. Guards reference earlier, still-open markers in the same stage/hash_stage; each referenced marker has exactly the preceding guard ancestry. Sibling branches must remain in order and cannot be re-entered. The group contains at most 2048 condition nodes. Complete-group operations preserve semantics; rule IDs and display names may change independently.",
+        "required": [
+          "version",
+          "group",
+          "index",
+          "count"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "enum": [
+              1
+            ]
+          },
+          "group": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "description": "Unique within this configured rules array. Fresh imports use vcl- followed by 32 random hexadecimal characters; duplicates require a new group ID."
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 128
+          },
+          "guards": {
+            "type": "array",
+            "maxItems": 16,
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CacheVclGuard"
+            }
+          },
+          "branches": {
+            "type": "array",
+            "maxItems": 16,
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CacheVclBranch"
+            }
+          }
+        },
+        "nullable": true
+      },
+      "CacheVclGuard": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entry",
+          "branch"
+        ],
+        "properties": {
+          "entry": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127,
+            "description": "Index of an earlier branch-entry marker in this group."
+          },
+          "branch": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 15,
+            "description": "Selected branch index of that marker."
+          }
+        }
+      },
+      "CacheVclBranch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "any"
+        ],
+        "description": "OR of AND clauses. The first matching branch is selected when its marker runs. Only the final branch may be unconditional, represented exactly by any:[[]] for else.",
+        "properties": {
+          "any": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 128,
+            "items": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "$ref": "#/components/schemas/CacheRuleCondition"
+              }
+            }
+          }
+        }
+      },
+      "CacheVclImportResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rules",
+          "warnings"
+        ],
+        "properties": {
+          "rules": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "$ref": "#/components/schemas/CacheRule"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
@@ -12300,7 +13377,7 @@
             }
           }
         },
-        "description": "Replaces the named section in one revision-checked, validated, durable configuration update; unrelated sections are preserved. This is a full section replacement, not a merge/patch. Use GET /api/config/{section} to read the exact value shape before PUT. logging requires {logging, error_log}; response requires {server_header, diagnostic_headers, compression}; global-security requires one GlobalSecurity object containing user_agent_blocking. The legacy standalone user-agent-blocking section and standalone error_log are not writable. Global revision conflicts return 409, even for writes to different sections; retry after fetching a new revision. PUT returns the complete updated {revision, config} envelope so the UI can refresh all sections. Origin-dependent cache policy changes still invalidate incompatible cached objects; unrelated logging/listener/administration updates do not purge the cache. See x-rustproxy-section-fields for canonical JSON field mapping.",
+        "description": "Replaces the named section in one revision-checked, validated, durable configuration update; unrelated sections are preserved. This is a full section replacement, not a merge/patch. Use GET /api/config/{section} to read the exact value shape before PUT. logging requires {logging, error_log}; response requires {server_header, diagnostic_headers, compression}; global-security requires one GlobalSecurity object containing user_agent_blocking. The legacy standalone user-agent-blocking section and standalone error_log are not writable. Global revision conflicts return 409, even for writes to different sections; retry after fetching a new revision. PUT returns the complete updated {revision, config} envelope so the UI can refresh all sections. Origin-dependent cache policy changes still invalidate incompatible cached objects; unrelated logging/listener/administration updates do not purge the cache. See x-rustproxy-section-fields for canonical JSON field mapping. The policy section stores HttpPolicy settings.",
         "parameters": [
           {
             "name": "section",
@@ -12332,7 +13409,8 @@
                 "global-security",
                 "web-services",
                 "php-fpm-profiles",
-                "alerts"
+                "alerts",
+                "policy"
               ]
             },
             "description": "Configuration section to replace."
@@ -12457,7 +13535,7 @@
       },
       "get": {
         "summary": "Read one revisioned configuration section",
-        "description": "Returns {revision, section, value}. The value is the complete canonical section payload accepted by PUT /api/config/{section}, not a partial patch. logging groups logging + error_log, response groups the three response controls, and global-security contains user_agent_blocking and all other global security rules. No storage paths are returned by this endpoint. See x-rustproxy-section-fields for the exact Config property mapping of all supported names.",
+        "description": "Returns {revision, section, value}. The value is the complete canonical section payload accepted by PUT /api/config/{section}, not a partial patch. logging groups logging + error_log, response groups the three response controls, and global-security contains user_agent_blocking and all other global security rules. No storage paths are returned by this endpoint. See x-rustproxy-section-fields for the exact Config property mapping of all supported names. The policy section stores HttpPolicy settings.",
         "tags": [
           "Configuration"
         ],
@@ -12493,7 +13571,8 @@
                 "global-security",
                 "web-services",
                 "php-fpm-profiles",
-                "alerts"
+                "alerts",
+                "policy"
               ]
             },
             "description": "Exactly one supported configuration section."
@@ -16525,7 +17604,7 @@
           "Cache"
         ],
         "operationId": "post_api_cache_rules_import_vcl",
-        "description": "Parses vcl_recv/vcl_hash, vcl_backend_response/vcl_fetch and vcl_deliver and converts supported statements into cache rules. Unsupported statements are returned as warnings; nothing is saved.",
+        "description": "Parses vcl_recv/vcl_hash, vcl_backend_response/vcl_fetch and vcl_deliver and converts supported statements into cache rules. Unsupported statements are returned as warnings; nothing is saved. Since 0.42.0, every fresh import is returned as a complete vcl_flow group preserving if/elsif/else selection and nested branch execution. Preserve all returned rows and their metadata together. Warnings still require review before accepting a partial import; no rules are saved by this endpoint. JSON is the lossless export format for these groups.",
         "parameters": [
           {
             "name": "Origin",
@@ -16569,6 +17648,397 @@
         "responses": {
           "200": {
             "description": "Imported rules and warnings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CacheVclImportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host, origin or CSRF validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request exceeds the endpoint body limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Configuration/input validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Bounded worker/session/rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Control-plane storage/worker unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/policy/test": {
+      "post": {
+        "summary": "Simulate one HTTP policy stage",
+        "tags": [
+          "HTTP Policy"
+        ],
+        "operationId": "post_api_policy_test",
+        "description": "Runs the same compiled engine as live traffic with duplicate-preserving header arrays. Returns rewritten headers, variables, effects and per-rule trace. Does not simulate VCL, inherited scopes, backend traffic or activate configuration.",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Exact http://HOST:ADMIN_PORT. Set automatically by same-origin browser POST/PUT/DELETE."
+          },
+          {
+            "name": "X-RustProxy-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Session-bound CSRF token."
+          }
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HttpPolicyTestRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Simulation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host, origin or CSRF validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request exceeds the endpoint body limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Configuration/input validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Bounded worker/session/rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Control-plane storage/worker unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/policy/import-haproxy": {
+      "post": {
+        "summary": "Import supported HAProxy HTTP rules",
+        "tags": [
+          "HTTP Policy"
+        ],
+        "operationId": "post_api_policy_import_haproxy",
+        "description": "Converts supported ACL and HTTP action directives to an unsaved policy. Invalid or unsupported directives reject the entire import with line context; no partial activation. This is an explicitly supported subset, not a full HAProxy configuration parser.",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Exact http://HOST:ADMIN_PORT. Set automatically by same-origin browser POST/PUT/DELETE."
+          },
+          {
+            "name": "X-RustProxy-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Session-bound CSRF token."
+          }
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HttpPolicyImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Simulation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "policy": {
+                      "$ref": "#/components/schemas/HttpPolicy"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "policy",
+                    "warnings"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host, origin or CSRF validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request exceeds the endpoint body limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Configuration/input validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Bounded worker/session/rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Control-plane storage/worker unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/policy/stats": {
+      "get": {
+        "summary": "Read live HTTP policy counters",
+        "tags": [
+          "HTTP Policy"
+        ],
+        "operationId": "get_api_policy_stats",
+        "description": "Per-rule match and runtime action error counters for the current compiled configuration. Draft tests do not increment counters; recompilation resets them. Does not expose sampled header values or variables.",
+        "parameters": [],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Simulation result",
             "content": {
               "application/json": {
                 "schema": {
@@ -16652,5 +18122,10 @@
       }
     }
   },
-  "tags": []
+  "tags": [
+    {
+      "name": "HTTP Policy",
+      "description": "Compiled HTTP policies, HAProxy subset import and deterministic stage tests."
+    }
+  ]
 }

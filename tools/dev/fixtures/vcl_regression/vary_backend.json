@@ -1,0 +1,23 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "name": "vary",
+            "type": "set_backend_header",
+            "value": "X-Language"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-response-1",
+        "match": "all",
+        "name": "VCL vcl_backend_response line 1",
+        "stage": "response"
+      }
+    ],
+    "warnings": []
+  }
+}

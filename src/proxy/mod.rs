@@ -2,6 +2,7 @@ include!("types.rs");
 include!("identity.rs");
 include!("error_fallback.rs");
 include!("cache_helpers.rs");
+include!("policy.rs");
 mod cache_plan;
 mod web_cache_revalidation;
 include!("cache_http_invalidation.rs");
@@ -20,3 +21,5 @@ include!("cache_http_invalidation_tests.rs");
 include!("forward/cache_fast_path_tests.rs");
 #[cfg(test)]
 include!("forward/static_cookie_policy_tests.rs");
+#[cfg(test)]
+include!("forward/vcl_policy_matrix_tests.rs");

@@ -1,0 +1,116 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-2",
+        "match": "all",
+        "name": "VCL vcl_recv branch line 2",
+        "stage": "request",
+        "vcl_flow": {
+          "branches": [
+            {
+              "any": [
+                [
+                  {
+                    "field": "header",
+                    "name": "Authorization",
+                    "operator": "exists"
+                  }
+                ]
+              ]
+            }
+          ],
+          "count": 4,
+          "group": "g1",
+          "index": 0,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "type": "pass"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-2-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 2",
+        "stage": "request",
+        "stop": true,
+        "vcl_flow": {
+          "count": 4,
+          "group": "g1",
+          "guards": [
+            {
+              "branch": 0,
+              "entry": 0
+            }
+          ],
+          "index": 1,
+          "version": 1
+        }
+      },
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-3",
+        "match": "all",
+        "name": "VCL vcl_recv branch line 3",
+        "stage": "request",
+        "vcl_flow": {
+          "branches": [
+            {
+              "any": [
+                [
+                  {
+                    "field": "header",
+                    "name": "Cookie",
+                    "operator": "exists"
+                  }
+                ]
+              ]
+            }
+          ],
+          "count": 4,
+          "group": "g1",
+          "index": 2,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "type": "cookie_pass"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-3-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 3",
+        "stage": "request",
+        "stop": true,
+        "vcl_flow": {
+          "count": 4,
+          "group": "g1",
+          "guards": [
+            {
+              "branch": 0,
+              "entry": 2
+            }
+          ],
+          "index": 3,
+          "version": 1
+        }
+      }
+    ],
+    "warnings": []
+  }
+}

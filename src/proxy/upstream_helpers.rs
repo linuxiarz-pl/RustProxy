@@ -259,6 +259,8 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         .as_ref()
         .and_then(|frontend| frontend.proxy_timeouts.send_timeout())
         .unwrap_or(state.body_idle_timeout);
+    let http_policy = new_http_policy(&request, &snapshot, frontend_context.as_deref(), route_context.as_deref(), transport_tls);
+    if let Some(policy) = &http_policy { request.extensions_mut().insert(policy.clone()); }
     let request = request.map(|body| wrap_observed_request(body, &exchange, request_send_timeout));
     let mut response = dispatch(state.clone(), request).await;
     let final_route_context = response
@@ -538,6 +540,9 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
             effective_route_context,
             &vars,
         );
+    }
+    if !minimal_welcome {
+        policy_response_stage(http_policy.as_ref(), crate::policy::Stage::AfterResponse, &mut response, Some(&exchange));
     }
     if response
         .extensions()

@@ -1,0 +1,25 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "type": "strip_cookies"
+          },
+          {
+            "type": "lookup"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-3",
+        "match": "all",
+        "name": "VCL vcl_recv line 3",
+        "stage": "request",
+        "stop": true
+      }
+    ],
+    "warnings": []
+  }
+}

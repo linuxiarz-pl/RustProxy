@@ -23,7 +23,8 @@
     let transform_settings = route.frontend.as_ref().map(|frontend| &frontend.transform);
     let scope = route.frontend.as_ref().map(|frontend| frontend.id.as_str()).unwrap_or("");
     let enabled = cache_settings.active_for(route.cache)
-        && frontend.is_none_or(|frontend| frontend.basic_auth.is_none() && frontend.auth_provider.is_none());
+        && frontend.is_none_or(|frontend| frontend.basic_auth.is_none() && frontend.auth_provider.is_none())
+        && policy_cache_bypass(http_policy.as_ref()).is_none();
     if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
         exchange.set_cache_enabled(enabled);
         exchange.set_transform_enabled(transform_settings.is_some_and(|settings| settings.enabled));
@@ -59,11 +60,14 @@
         headers.remove(::http::header::COOKIE);
         Some(headers)
     } else { None };
+    let mut http_policy_variant = String::new();
+    policy_hash_variant(http_policy.as_ref(), &request_headers, &mut http_policy_variant);
+    cache_plan.partition_credentials(&request_headers, &mut http_policy_variant);
     let cache_ticket = if eligible {
-        state.cache.ticket_scoped_for_config(snapshot.envelope.revision,
+        state.cache.ticket_scoped_for_config_variant(snapshot.envelope.revision,
             state.cache.revision(), scope, context.scheme,
             original_host.to_str().unwrap_or(""), &route.id, &public_suffix,
-            key_headers.as_ref().unwrap_or(&request_headers))
+            key_headers.as_ref().unwrap_or(&request_headers), &http_policy_variant)
             .map(|ticket| ticket.with_varnish_compatible(cache_settings.varnish_compatible))
     } else { None };
     let range = cache_plan::range_selection(eligible, &request_method, &request_headers);
@@ -210,6 +214,8 @@
     response.extensions_mut().insert(ResponseRulesApplied);
     response.extensions_mut().insert(StaticSourceResponse);
 
+    cache_plan::require_credential_vary(response.headers_mut(), force_cache, force_cache);
+
     let response_status = response.status();
     crate::cache::normalize_static_cookie_vary(
         response_status, response.headers_mut(), cache_settings,
@@ -259,8 +265,7 @@
             let mut plan = if canonical { origin.without_vary("accept-encoding") }
                 else { origin };
             if force_cache {
-                if request_headers.contains_key(::http::header::COOKIE) { plan = plan.with_vary("cookie"); }
-                if request_headers.contains_key(::http::header::AUTHORIZATION) { plan = plan.with_vary("authorization"); }
+                plan = plan.with_vary("cookie").with_vary("authorization");
             }
             response = state.cache.wrap_with_fill(response, ticket,
                 plan.restrict(transformed), cache_settings, None);

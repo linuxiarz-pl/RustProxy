@@ -380,6 +380,7 @@ fn build_vhost(
             "rules": &assignment.cache_rules,
             "ignore_global_rules": assignment.cache_ignore_global_rules
         },
+        "policy": &assignment.policy,
         "transform": {"enabled": assignment.transform_enabled},
         "acl_profile_id": acl_profile_id,
         "acl_profile_ids": acl_profile_ids,

@@ -1,4 +1,5 @@
 let cacheRulesEditor = null, cacheRulesRendered = "";
+let globalPolicyEditor = null, globalPolicyRendered = "";
 function renderSettings() {
     if (!envelope) return; const config = envelope.config; window.rustProxySettings?.render();
     if (!settingsDirty.has("listeners-form")) window.rustProxyIntegrations?.renderListeners();
@@ -83,6 +84,14 @@ function renderSettings() {
     $("error-log-status").textContent = errorSink ? `${t("loggingQueue")}: ${fmt(errorSink.queue_dropped)} ${t("loggingDropped")} / ${fmt(errorSink.written)} ${t("loggingSent")} / ${fmt(errorSink.errors)} ${t("errors")} · ${t("loggingCapacity")}: ${fmt(errorSink.queue_capacity)}` : "";
     if (!settingsDirty.has("forwarding-form")) { $("trusted-proxies").value = (config.forwarding?.trusted_proxies || []).join("\n"); $("trusted-proto").checked = !!config.forwarding?.trust_forwarded_proto; }
     if (!settingsDirty.has("headers-form")) { for (const direction of ["request", "response"]) renderHeaderRules(direction, config.headers?.[direction] || []); }
+    if (!settingsDirty.has("policy-form") && window.rustProxyPolicy) {
+        const policyJson = JSON.stringify(config.policy || {});
+        if (!globalPolicyEditor || policyJson !== globalPolicyRendered) {
+            globalPolicyEditor = window.rustProxyPolicy.create({ value: config.policy || {}, scope: "global", onChange: () => setSettingsDirty("policy-form") });
+            globalPolicyRendered = policyJson;
+            $("global-policy-rules-root")?.replaceChildren(globalPolicyEditor.node);
+        }
+    }
     const global = config.global_security || {};
     if (!settingsDirty.has("global-security-form")) {
         const country = global.country_access || {}, methods = global.method_policy || {}, content = global.content_type_policy || {}, rate = global.rate_limit || {};
@@ -471,6 +480,7 @@ bindSettingsForm("error-log-form", next => {
 }, "logging", selectLoggingSection);
 bindSettingsForm("forwarding-form", next => { next.forwarding = { trusted_proxies: $("trusted-proxies").value.split(/[\n,]/).map(s => s.trim()).filter(Boolean), trust_forwarded_proto: $("trusted-proto").checked }; }, "forwarding");
 bindSettingsForm("headers-form", next => { next.headers = { request: collectHeaderRules("request"), response: collectHeaderRules("response") }; }, "headers");
+bindSettingsForm("policy-form", next => { next.policy = globalPolicyEditor ? globalPolicyEditor.read() : (next.policy || {}); }, "policy");
 $("log-format-preset").addEventListener("change", event => applyLoggingPreset(event.target.value));
 $("error-log-enabled").addEventListener("change", syncErrorLogMode);
 $("log-format-open").addEventListener("click", openLoggingBuilder);

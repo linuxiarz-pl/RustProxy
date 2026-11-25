@@ -120,25 +120,17 @@ let shared_static_reason = if shared_static_cookie_fill && cache_ticket.is_some(
 } else {
     None
 };
-let cache_rule_overrides = cache_rule_context
+let mut cache_rule_overrides = cache_rule_context
     .as_ref()
     .map(|rules| rules.response_overrides(response.status(), response.headers()))
     .unwrap_or(crate::cache::ResponseOverrides::NONE);
-// VCL backend-response mutations affect both the cache plan and the actual
-// response, including requests that bypass storage.
+
 cache_rule_overrides.apply_headers(response.headers_mut());
-// A shared intermediary downstream must also partition by the credentials
-// that RustProxy uses internally, not just RustProxy's HOT/COLD variants.
-for (needed, header) in [
-    (force_vary_cookie, "cookie"),
-    (force_vary_authorization, "authorization"),
-] {
-    if needed && !crate::cache::varies_on(response.headers(), header) {
-        if let Ok(value) = http::HeaderValue::from_str(header) {
-            response.headers_mut().append(::http::header::VARY, value);
-        }
-    }
-}
+policy_backend_info(http_policy.as_ref(), &active_backend.id, &active_backend.origin);
+policy_response_stage(http_policy.as_ref(), crate::policy::Stage::BackendResponse, &mut response, exchange.as_ref());
+policy_response_overrides(http_policy.as_ref(), &mut cache_rule_overrides);
+
+cache_plan::require_credential_vary(response.headers_mut(), force_vary_cookie, force_vary_authorization);
 let origin_status = response.status();
 crate::cache::normalize_static_cookie_vary(
     origin_status, response.headers_mut(), cache_settings,

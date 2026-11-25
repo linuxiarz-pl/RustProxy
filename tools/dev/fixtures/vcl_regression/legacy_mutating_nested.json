@@ -1,0 +1,76 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "name": "X-Flag",
+            "type": "remove_request_header"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-Flag",
+            "operator": "exists"
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-3",
+        "match": "all",
+        "name": "VCL vcl_recv line 3",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Nested",
+            "type": "set_request_header",
+            "value": "yes"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-Flag",
+            "operator": "exists"
+          },
+          {
+            "field": "header",
+            "name": "X-Flag",
+            "negate": true,
+            "operator": "exists"
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-4",
+        "match": "all",
+        "name": "VCL vcl_recv line 4",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Tail",
+            "type": "set_request_header",
+            "value": "yes"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-Flag",
+            "operator": "exists"
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-5",
+        "match": "all",
+        "name": "VCL vcl_recv line 5",
+        "stage": "request"
+      }
+    ],
+    "warnings": []
+  }
+}

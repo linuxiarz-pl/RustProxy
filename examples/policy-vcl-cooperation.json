@@ -1,0 +1,50 @@
+{
+  "cache": {"enabled": true, "expose_status": true},
+  "policy": {
+    "rules": [
+      {
+        "id": "normalize-final-vary",
+        "stage": "after_response",
+        "actions": [{"type": "normalize_header", "name": "Vary"}]
+      }
+    ]
+  },
+  "vhosts": [
+    {
+      "id": "app",
+      "frontend": {"hosts": ["*"]},
+      "backends": [{"id": "origin", "url": "http://127.0.0.1:9000", "allow_private": true}],
+      "load_balancing": {"health_check": {"mode": "off"}},
+      "policy": {
+        "acls": {
+          "mobile": {"fetch": "req.fhdr(User-Agent)", "operator": "contains", "values": ["mobile"], "ignore_case": true}
+        },
+        "rules": [
+          {"id": "default-device", "stage": "request", "actions": [{"type": "set_header", "name": "X-Device", "value": "desktop"}]},
+          {"id": "mobile-device", "stage": "request", "when": {"acl": "mobile"}, "actions": [{"type": "set_header", "name": "X-Device", "value": "mobile"}]},
+          {"id": "downstream-device-variant", "stage": "backend_response", "actions": [{"type": "merge_header", "name": "Vary", "value": "User-Agent"}]},
+          {"id": "cache-diagnostic", "stage": "after_response", "actions": [{"type": "set_header", "name": "X-Policy-Cache", "value": "%[cache_status]"}]}
+        ]
+      },
+      "cache": {
+        "enabled": true,
+        "rules": [
+          {
+            "id": "private-api",
+            "stage": "request",
+            "conditions": [{"field": "path", "operator": "prefix", "values": ["/api/"]}],
+            "actions": [{"type": "pass"}],
+            "stop": true
+          },
+          {
+            "id": "device-variant",
+            "stage": "request",
+            "hash_stage": true,
+            "conditions": [],
+            "actions": [{"type": "hash_header", "name": "X-Device"}]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -238,8 +238,6 @@ pub enum PathMatch {
     Exact,
     Regex,
     RegexInsensitive,
-    /// Any path: a vhost-wide rule selected only by its `conditions`. Evaluated with
-    /// regex locations, in list order.
     Any,
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -289,7 +287,9 @@ impl Default for LocationResponse {
 pub enum Source {
     #[default]
     ReverseProxy,
-    WebServer { web_service_id: String },
+    WebServer {
+        web_service_id: String,
+    },
 }
 impl Source {
     pub fn is_reverse_proxy(&self) -> bool {
@@ -400,6 +400,8 @@ pub struct Vhost {
     pub acl: Option<Acl>,
     #[serde(default)]
     pub headers: HeaderRules,
+    #[serde(default, skip_serializing_if = "crate::policy::Settings::is_empty")]
+    pub policy: crate::policy::Settings,
     #[serde(default)]
     pub security_headers: SecurityHeaders,
     #[serde(default)]
@@ -536,14 +538,10 @@ pub struct PathRoute {
     pub source: Source,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub backend_id: Option<String>,
-    /// Backend group of this location (ids of vhost backends). Empty: the vhost pool
-    /// (or `backend_id`). Like a HAProxy `use_backend` target sharing the vhost servers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub backend_ids: Vec<String>,
-    /// Location-specific balancing (algorithm, hash key, affinity) over its backends.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub load_balancing: Option<crate::balance::RouteBalancing>,
-    /// Extra request conditions (all must hold) besides the path.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conditions: Vec<RouteCondition>,
     pub id: String,
@@ -567,6 +565,8 @@ pub struct PathRoute {
     pub method_policy: MethodPolicy,
     #[serde(default)]
     pub headers: HeaderRules,
+    #[serde(default, skip_serializing_if = "crate::policy::Settings::is_empty")]
+    pub policy: crate::policy::Settings,
     #[serde(default)]
     pub rewrite: PathRewrite,
     #[serde(default, skip_serializing_if = "Option::is_none")]

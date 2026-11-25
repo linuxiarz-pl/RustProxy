@@ -1,4 +1,5 @@
 const MAX_VCL_BYTES: usize = 256 * 1024;
+const MAX_VCL_PARSE_DEPTH: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum VclToken {
@@ -44,7 +45,10 @@ fn vcl_tokens(source: &str) -> Result<Vec<(VclToken, usize)>> {
                 }
                 index += 1;
             }
-            ensure!(index + 1 < bytes.len(), "line {line}: unterminated block comment");
+            ensure!(
+                index + 1 < bytes.len(),
+                "line {line}: unterminated block comment"
+            );
             index += 2;
             continue;
         }
@@ -60,9 +64,6 @@ fn vcl_tokens(source: &str) -> Result<Vec<(VclToken, usize)>> {
             continue;
         }
         if byte == b'"' {
-            // Quoted strings must support escaped quotes/backslashes. Keep
-            // regex/backreference escapes such as \\s and \\1 literally: they
-            // belong to the VCL expression, not to the tokenizer.
             index += 1;
             let string_line = line;
             let mut value = String::new();
@@ -74,15 +75,18 @@ fn vcl_tokens(source: &str) -> Result<Vec<(VclToken, usize)>> {
                         terminated = true;
                         break;
                     }
-                    b'\\' if index + 1 < bytes.len()
-                        && (bytes[index + 1] == b'"' || bytes[index + 1] == b'\\') =>
+                    b'\\'
+                        if index + 1 < bytes.len()
+                            && (bytes[index + 1] == b'"' || bytes[index + 1] == b'\\') =>
                     {
                         value.push(bytes[index + 1] as char);
                         index += 2;
                     }
                     _ => {
                         let ch = source[index..].chars().next().expect("valid UTF-8");
-                        if ch == '\n' { line += 1; }
+                        if ch == '\n' {
+                            line += 1;
+                        }
                         value.push(ch);
                         index += ch.len_utf8();
                     }
@@ -172,6 +176,8 @@ enum VclExpr {
 struct VclParser {
     tokens: Vec<(VclToken, usize)>,
     position: usize,
+    block_depth: usize,
+    expression_depth: usize,
 }
 
 impl VclParser {
@@ -207,6 +213,17 @@ impl VclParser {
         }
     }
     fn block(&mut self) -> Result<Vec<VclStatement>> {
+        ensure!(
+            self.block_depth < MAX_VCL_PARSE_DEPTH,
+            "line {}: VCL block nesting exceeds {MAX_VCL_PARSE_DEPTH}",
+            self.line()
+        );
+        self.block_depth += 1;
+        let result = self.block_inner();
+        self.block_depth -= 1;
+        result
+    }
+    fn block_inner(&mut self) -> Result<Vec<VclStatement>> {
         self.expect("{")?;
         let mut statements = Vec::new();
         while !self.is_sym("}") {
@@ -292,6 +309,17 @@ impl VclParser {
         })
     }
     fn unary(&mut self) -> Result<VclExpr> {
+        ensure!(
+            self.expression_depth < MAX_VCL_PARSE_DEPTH,
+            "line {}: VCL expression nesting exceeds {MAX_VCL_PARSE_DEPTH}",
+            self.line()
+        );
+        self.expression_depth += 1;
+        let result = self.unary_inner();
+        self.expression_depth -= 1;
+        result
+    }
+    fn unary_inner(&mut self) -> Result<VclExpr> {
         if self.is_sym("!") {
             self.next();
             return Ok(VclExpr::Not(Box::new(self.unary()?)));
@@ -455,11 +483,10 @@ fn vcl_atom(
     }
 }
 
-/// Compile supported VCL boolean expressions into disjunctive normal form.
-/// Unlike flattening elsif/else or nested if statements, this preserves
-/// earlier branch guards and lets terminal returns stop the correct path.
 fn vcl_clauses(
-    expr: &VclExpr, stage: RuleStage, negate: bool,
+    expr: &VclExpr,
+    stage: RuleStage,
+    negate: bool,
 ) -> std::result::Result<Vec<Vec<RuleCondition>>, String> {
     match expr {
         VclExpr::Atom(tokens) => Ok(vec![vec![vcl_atom(tokens, stage, negate)?.condition]]),
@@ -486,7 +513,9 @@ fn vcl_clauses(
                     }
                     result = joined;
                 } else {
-                    if result.len() == 1 && result[0].is_empty() { result.clear(); }
+                    if result.len() == 1 && result[0].is_empty() {
+                        result.clear();
+                    }
                     result.extend(next);
                     if result.len() > MAX_CACHE_RULES {
                         return Err("VCL condition expansion exceeds rule limit".into());
@@ -498,24 +527,21 @@ fn vcl_clauses(
     }
 }
 
-
-/// Only recognise the well-known tracking-query removal pattern. The older
-/// heuristic extracted plausible words from *any* regex, which could turn a
-/// path rewrite into unrelated query stripping. Unsupported rewrites must be
-/// warned about rather than executed differently from their VCL source.
 fn query_params_from_regex(pattern: &str) -> Option<Vec<String>> {
     let suffix = pattern
         .strip_prefix(r"(\?|&)(")
         .or_else(|| pattern.strip_prefix("([?&])("))?
         .strip_suffix(")=[^&]*")
         .or_else(|| {
-            pattern.strip_prefix(r"(\?|&)(")
+            pattern
+                .strip_prefix(r"(\?|&)(")
                 .or_else(|| pattern.strip_prefix("([?&])("))?
                 .strip_suffix(")=[^&]+")
         })?;
     let mut params = Vec::new();
     for part in suffix.split('|') {
-        let item = if let Some(prefix) = part.strip_suffix("[a-z]+")
+        let item = if let Some(prefix) = part
+            .strip_suffix("[a-z]+")
             .or_else(|| part.strip_suffix("[^=&]*"))
             .or_else(|| part.strip_suffix("[^=&]+"))
         {
@@ -525,11 +551,15 @@ fn query_params_from_regex(pattern: &str) -> Option<Vec<String>> {
         };
         if item.len() > 64
             || !item.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
-            || !item.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'*'))
+            || !item
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'*'))
         {
             return None;
         }
-        if !params.contains(&item) { params.push(item); }
+        if !params.contains(&item) {
+            params.push(item);
+        }
     }
     (!params.is_empty()).then_some(params)
 }
@@ -552,14 +582,13 @@ fn vcl_actions(
     match (stage, first.as_str()) {
         (_, "return") => {
             let target = match tokens {
-                [VclToken::Ident(_), VclToken::Sym("("), VclToken::Ident(target), VclToken::Sym(")")] =>
-                    target.to_ascii_lowercase(),
+                [VclToken::Ident(_), VclToken::Sym("("), VclToken::Ident(target), VclToken::Sym(")")] => {
+                    target.to_ascii_lowercase()
+                }
                 _ => return Err("return requires exactly one action: return(action)".into()),
             };
             match (stage, target.as_str()) {
                 (RuleStage::Request, "pass") => Ok(vec![RuleAction::Pass]),
-                // RustProxy extension: Cookie/session guard that the static
-                // cookie policy may relax for public static assets.
                 (RuleStage::Request, "cookie_pass") => Ok(vec![RuleAction::CookiePass]),
                 (RuleStage::Request, "hash") => Ok(vec![RuleAction::Lookup]),
                 (RuleStage::Request, "lookup") => Ok(vec![RuleAction::Lookup]),
@@ -574,11 +603,15 @@ fn vcl_actions(
         }
         (RuleStage::Request, "unset") => {
             let target = words.get(1).cloned().unwrap_or_default();
-            if tokens.len() != 2 { return Err(format!("invalid unset {target} statement")); }
+            if tokens.len() != 2 {
+                return Err(format!("invalid unset {target} statement"));
+            }
             if target.eq_ignore_ascii_case("req.http.cookie") {
                 Ok(vec![RuleAction::StripCookies { keep: Vec::new() }])
             } else if target.to_ascii_lowercase().starts_with("req.http.") {
-                Ok(vec![RuleAction::RemoveRequestHeader { name: target[9..].to_owned() }])
+                Ok(vec![RuleAction::RemoveRequestHeader {
+                    name: target[9..].to_owned(),
+                }])
             } else {
                 Err(format!("unset {target} is not supported"))
             }
@@ -594,28 +627,35 @@ fn vcl_actions(
                         if func == "regsuball" && url == "req.url" && replacement == r"\1" => pattern,
                     _ => return Err("req.url: only tracking-query regsuball with replacement backreference 1 is supported".into()),
                 };
-                let params = query_params_from_regex(pattern)
-                    .ok_or_else(|| "req.url regex cannot be safely converted to query stripping".to_owned())?;
-                Ok(vec![RuleAction::StripQuery { params, keep_only: false }])
+                let params = query_params_from_regex(pattern).ok_or_else(|| {
+                    "req.url regex cannot be safely converted to query stripping".to_owned()
+                })?;
+                Ok(vec![RuleAction::StripQuery {
+                    params,
+                    keep_only: false,
+                }])
             } else if target.to_ascii_lowercase().starts_with("req.http.") {
                 match (tokens.get(2), tokens.get(3), tokens.len()) {
-                    (Some(VclToken::Sym("=")), Some(VclToken::Str(value)), 4) =>
+                    (Some(VclToken::Sym("=")), Some(VclToken::Str(value)), 4) => {
                         Ok(vec![RuleAction::SetRequestHeader {
-                            name: target[9..].to_owned(), value: value.clone(),
-                        }]),
+                            name: target[9..].to_owned(),
+                            value: value.clone(),
+                        }])
+                    }
                     _ => Err(format!("set {target} requires a constant string")),
                 }
             } else {
                 Err(format!("set {target} is not supported"))
             }
         }
-        // RustProxy-specific exact-name / trailing-* Cookie removal (not stock Varnish VCL).
         (RuleStage::Request, "remove_req_cookies") => {
             if tokens.len() < 4
                 || !matches!(tokens.get(1), Some(VclToken::Sym("(")))
                 || !matches!(tokens.last(), Some(VclToken::Sym(")")))
             {
-                return Err("remove_req_cookies requires quoted cookie names or prefix* selectors".into());
+                return Err(
+                    "remove_req_cookies requires quoted cookie names or prefix* selectors".into(),
+                );
             }
             let args = &tokens[2..tokens.len() - 1];
             if args.len().is_multiple_of(2) {
@@ -638,20 +678,19 @@ fn vcl_actions(
             [VclToken::Ident(_), VclToken::Sym("("), VclToken::Ident(value), VclToken::Sym(")")]
                 if value.eq_ignore_ascii_case("req.url") =>
             {
-                // RustProxy always hashes the full request target; adding it
-                // again would not change the variant, and is unnecessary.
                 Ok(Vec::new())
             }
             [VclToken::Ident(_), VclToken::Sym("("), VclToken::Ident(value), VclToken::Sym(")")]
                 if value.eq_ignore_ascii_case("req.http.host") =>
             {
-                // The normalized authority is already part of the scoped key.
                 Ok(Vec::new())
             }
             [VclToken::Ident(_), VclToken::Sym("("), VclToken::Ident(value), VclToken::Sym(")")]
                 if value.to_ascii_lowercase().starts_with("req.http.") =>
             {
-                Ok(vec![RuleAction::HashHeader { name: value[9..].to_owned() }])
+                Ok(vec![RuleAction::HashHeader {
+                    name: value[9..].to_owned(),
+                }])
             }
             _ => Err("hash_data supports req.url, req.http.Host or one req.http.<header>".into()),
         },
@@ -680,7 +719,8 @@ fn vcl_actions(
                 name if name.starts_with("beresp.http.") => {
                     if let (Some(VclToken::Str(value)), 4) = (tokens.get(3), tokens.len()) {
                         Ok(vec![RuleAction::SetBackendHeader {
-                            name: name[12..].to_owned(), value: value.clone(),
+                            name: name[12..].to_owned(),
+                            value: value.clone(),
                         }])
                     } else {
                         Err(format!("set {target} requires a constant string"))
@@ -690,13 +730,17 @@ fn vcl_actions(
             }
         }
         (RuleStage::Response, "unset") => {
-            if tokens.len() != 2 { return Err("unset beresp requires exactly one header".into()); }
+            if tokens.len() != 2 {
+                return Err("unset beresp requires exactly one header".into());
+            }
             match words.get(1).map(|word| word.to_ascii_lowercase()) {
                 Some(word) if word == "beresp.http.set-cookie" => {
                     Ok(vec![RuleAction::StripSetCookie])
                 }
                 Some(word) if word.starts_with("beresp.http.") => {
-                    Ok(vec![RuleAction::RemoveBackendHeader { name: word[12..].to_owned() }])
+                    Ok(vec![RuleAction::RemoveBackendHeader {
+                        name: word[12..].to_owned(),
+                    }])
                 }
                 Some(word) => Err(format!("unset {word} is not supported")),
                 None => Err("unset without a target".into()),
@@ -709,17 +753,21 @@ fn vcl_actions(
                 .or_else(|| target.strip_prefix("RESP.HTTP."))
                 .ok_or_else(|| format!("set {target} is not supported"))?;
             match (tokens.get(2), tokens.get(3), tokens.len()) {
-                (Some(VclToken::Sym("=")), Some(VclToken::Str(value)), 4) => Ok(vec![RuleAction::SetHeader {
-                    name: name.to_owned(),
-                    value: value.clone(),
-                }]),
+                (Some(VclToken::Sym("=")), Some(VclToken::Str(value)), 4) => {
+                    Ok(vec![RuleAction::SetHeader {
+                        name: name.to_owned(),
+                        value: value.clone(),
+                    }])
+                }
                 _ => Err(format!(
                     "set resp.http.{name} only supports a constant string"
                 )),
             }
         }
         (RuleStage::Deliver, "unset") => {
-            if tokens.len() != 2 { return Err("unset resp requires exactly one header".into()); }
+            if tokens.len() != 2 {
+                return Err("unset resp requires exactly one header".into());
+            }
             let target = words.get(1).cloned().unwrap_or_default();
             target
                 .strip_prefix("resp.http.")
@@ -747,78 +795,132 @@ struct VclBuilder {
     rules: Vec<Rule>,
     warnings: Vec<String>,
     ids: HashSet<String>,
+    group: String,
 }
 
 impl VclBuilder {
     fn push(
         &mut self,
         stage: RuleStage,
-        guards: &[VclExpr],
+        guards: &[VclGuard],
         actions: Vec<RuleAction>,
         stop: bool,
         hash_stage: bool,
         line: usize,
-    ) {
-        if actions.is_empty() && !stop { return; }
-        let mut clauses: Vec<Vec<RuleCondition>> = vec![Vec::new()];
-        for guard in guards {
-            let options = match vcl_clauses(guard, stage, false) {
-                Ok(options) => options,
-                Err(error) => {
-                    self.warnings.push(format!("line {line}: {error}"));
-                    return;
-                }
-            };
-            let mut joined = Vec::new();
-            for prefix in &clauses {
-                for conditions in &options {
-                    if prefix.len() + conditions.len() > MAX_RULE_CONDITIONS {
-                        self.warnings.push(format!("line {line}: condition limit reached"));
-                        return;
-                    }
-                    let mut combination = prefix.clone();
-                    combination.extend(conditions.iter().cloned());
-                    joined.push(combination);
-                    if joined.len() > MAX_CACHE_RULES {
-                        self.warnings.push(format!("line {line}: condition expansion limit reached"));
-                        return;
-                    }
-                }
-            }
-            clauses = joined;
+        branches: Vec<VclBranch>,
+    ) -> Option<u16> {
+        if actions.is_empty() && !stop && branches.is_empty() {
+            return None;
         }
-        for conditions in clauses {
-            if self.rules.len() >= MAX_CACHE_RULES {
-                self.warnings.push(format!("line {line}: rule limit reached, remaining VCL was skipped"));
-                return;
-            }
-            let base = format!("vcl-{}-{line}", stage.label());
-            let mut id = base.clone();
-            let mut index = 2;
-            while !self.ids.insert(id.clone()) {
-                id = format!("{base}-{index}");
-                index += 1;
-            }
-            let rule = Rule {
-                id,
-                name: if hash_stage { format!("VCL vcl_hash line {line}") }
-                    else { format!("VCL {} line {line}", match stage {
+        if self.rules.len() >= MAX_CACHE_RULES {
+            self.warnings.push(format!(
+                "line {line}: rule limit reached, remaining VCL was skipped"
+            ));
+            return None;
+        }
+        let condition_count: usize = self
+            .rules
+            .iter()
+            .filter_map(|rule| rule.vcl_flow.as_ref())
+            .flat_map(|flow| &flow.branches)
+            .chain(branches.iter())
+            .flat_map(|branch| &branch.any)
+            .map(Vec::len)
+            .sum();
+        if condition_count > MAX_VCL_FLOW_CONDITIONS {
+            self.warnings
+                .push(format!("line {line}: VCL flow condition limit reached"));
+            return None;
+        }
+        let base = format!("vcl-{}-{line}", stage.label());
+        let mut id = base.clone();
+        let mut suffix = 2;
+        while !self.ids.insert(id.clone()) {
+            id = format!("{base}-{suffix}");
+            suffix += 1;
+        }
+        let index = self.rules.len() as u16;
+        let marker = !branches.is_empty();
+        let rule = Rule {
+            id,
+            name: format!(
+                "VCL {}{} line {line}",
+                if hash_stage {
+                    "vcl_hash"
+                } else {
+                    match stage {
                         RuleStage::Request => "vcl_recv",
                         RuleStage::Response => "vcl_backend_response",
                         RuleStage::Deliver => "vcl_deliver",
-                    }) },
-                enabled: true,
-                stage,
-                match_mode: RuleMatch::All,
-                conditions,
-                actions: actions.clone(),
-                stop,
-                hash_stage,
-                vhosts: Vec::new(),
-            };
-            match compile_rule(&rule, RuleOrigin::Global, "") {
-                Ok(_) => self.rules.push(rule),
-                Err(error) => self.warnings.push(format!("line {line}: {error}")),
+                    }
+                },
+                if marker { " branch" } else { "" }
+            ),
+            enabled: true,
+            stage,
+            match_mode: RuleMatch::All,
+            conditions: Vec::new(),
+            actions,
+            stop,
+            hash_stage,
+            vcl_flow: Some(VclFlow {
+                version: 1,
+                group: self.group.clone(),
+                index,
+                count: MAX_CACHE_RULES as u16,
+                guards: guards.to_vec(),
+                branches,
+            }),
+            vhosts: Vec::new(),
+        };
+        match compile_rule(&rule, RuleOrigin::Global, "") {
+            Ok(_) => {
+                self.rules.push(rule);
+                Some(index)
+            }
+            Err(error) => {
+                self.warnings.push(format!("line {line}: {error}"));
+                None
+            }
+        }
+    }
+
+    fn skipped_statements(
+        &mut self,
+        stage: RuleStage,
+        statements: &[VclStatement],
+        hash_stage: bool,
+    ) {
+        for statement in statements {
+            match statement {
+                VclStatement::Simple(tokens, line) => {
+                    let result = if !hash_stage
+                        && matches!(tokens.first(), Some(VclToken::Ident(name)) if name == "hash_data")
+                    {
+                        Err("hash_data is only supported inside sub vcl_hash".to_owned())
+                    } else {
+                        vcl_actions(tokens, stage)
+                    };
+                    if let Err(error) = result {
+                        let warning = format!("line {line}: {error}");
+                        if !self.warnings.contains(&warning) {
+                            self.warnings.push(warning);
+                        }
+                    }
+                }
+                VclStatement::If(branches, line) => {
+                    for (condition, body) in branches {
+                        if let Some(condition) = condition {
+                            if let Err(error) = vcl_clauses(condition, stage, false) {
+                                let warning = format!("line {line}: {error}");
+                                if !self.warnings.contains(&warning) {
+                                    self.warnings.push(warning);
+                                }
+                            }
+                        }
+                        self.skipped_statements(stage, body, hash_stage);
+                    }
+                }
             }
         }
     }
@@ -827,7 +929,7 @@ impl VclBuilder {
         &mut self,
         stage: RuleStage,
         statements: &[VclStatement],
-        guards: &[VclExpr],
+        guards: &[VclGuard],
         hash_stage: bool,
     ) {
         let mut pending: Vec<RuleAction> = Vec::new();
@@ -842,95 +944,153 @@ impl VclBuilder {
                     vcl_actions(tokens, stage)
                 } {
                     Ok(actions) => {
-                        if matches!(tokens.get(1), Some(VclToken::Ident(target)) if target == "req.url")
-                            && actions.iter().any(|action| matches!(action, RuleAction::StripQuery { .. }))
+                        if actions
+                            .iter()
+                            .any(|action| matches!(action, RuleAction::CookiePass))
+                            && !guards
+                                .iter()
+                                .any(|guard| vcl_guard_requires_cookie(guard, &self.rules))
                         {
-                            // Converting regex rewriting to query parsing is
-                            // intentionally not claimed to be byte-for-byte
-                            // equivalent (separator and empty-value handling).
+                            self.warnings.push(format!("line {line}: cookie_pass needs a branch guaranteed to require Cookie; use pass otherwise"));
+                            continue;
+                        }
+                        if matches!(tokens.get(1), Some(VclToken::Ident(target)) if target == "req.url")
+                            && actions
+                                .iter()
+                                .any(|action| matches!(action, RuleAction::StripQuery { .. }))
+                        {
                             self.warnings.push(format!(
                                 "line {line}: regsuball(req.url, ...) was converted to strip_query; query separators and empty values can differ; review the rule before saving"
                             ));
-                            if tokens.iter().any(|token| matches!(token,
-                                VclToken::Str(value) if value.contains("[a-z]+")))
-                            {
+                            if tokens.iter().any(|token| {
+                                matches!(token,
+                                VclToken::Str(value) if value.contains("[a-z]+"))
+                            }) {
                                 self.warnings.push(format!(
                                     "line {line}: query parameter name class [a-z]+ was approximated as a wildcard"
                                 ));
                             }
-                            if tokens.iter().any(|token| matches!(token,
-                                VclToken::Str(value) if value.ends_with(")=[^&]+")))
-                            {
+                            if tokens.iter().any(|token| {
+                                matches!(token,
+                                VclToken::Str(value) if value.ends_with(")=[^&]+"))
+                            }) {
                                 self.warnings.push(format!(
                                     "line {line}: the original regex preserves parameters with empty values, while strip_query also removes them"
                                 ));
                             }
                         }
-                        // Validate each converted action independently. One
-                        // disallowed header must not silently discard the
-                        // adjacent, otherwise valid VCL statements.
+
                         for action in actions {
                             if let Err(error) = validate_action(&action) {
                                 self.warnings.push(format!("line {line}: {error}"));
                                 continue;
                             }
                             if pending.len() >= MAX_RULE_ACTIONS {
-                                self.push(stage, guards, std::mem::take(&mut pending),
-                                    false, hash_stage, pending_line);
+                                self.push(
+                                    stage,
+                                    guards,
+                                    std::mem::take(&mut pending),
+                                    false,
+                                    hash_stage,
+                                    pending_line,
+                                    Vec::new(),
+                                );
                             }
-                            if pending.is_empty() { pending_line = *line; }
+                            if pending.is_empty() {
+                                pending_line = *line;
+                            }
                             pending.push(action);
                         }
-                        // return terminates only the matching branch of this hook,
-                        // not the separate vcl_hash hook.
+
                         let terminal = matches!(tokens.first(), Some(VclToken::Ident(word))
                             if word.eq_ignore_ascii_case("return"));
                         if terminal {
-                            self.push(stage, guards, std::mem::take(&mut pending), true,
-                                hash_stage, *line);
-                            // Unconditional returns terminate this statement block.
-                            // Conditional returns terminate at runtime via Rule.stop.
-                            if guards.is_empty() { break; }
+                            self.push(
+                                stage,
+                                guards,
+                                std::mem::take(&mut pending),
+                                true,
+                                hash_stage,
+                                *line,
+                                Vec::new(),
+                            );
+
+                            if guards.is_empty() {
+                                break;
+                            }
                         }
                     }
                     Err(error) => {
                         self.warnings.push(format!("line {line}: {error}"));
-                        // An unsupported action may be the only statement in
-                        // a conditional block. No rule is pushed in that case,
-                        // so validate its guards here as well; otherwise an
-                        // unsupported condition could be silently omitted.
-                        for guard in guards {
-                            if let Err(error) = vcl_clauses(guard, stage, false) {
-                                let warning = format!("line {line}: {error}");
-                                if !self.warnings.contains(&warning) {
-                                    self.warnings.push(warning);
-                                }
+                    }
+                },
+                VclStatement::If(branches, line) => {
+                    if !pending.is_empty() {
+                        self.push(
+                            stage,
+                            guards,
+                            std::mem::take(&mut pending),
+                            false,
+                            hash_stage,
+                            pending_line,
+                            Vec::new(),
+                        );
+                    }
+                    let mut predicates = Vec::new();
+                    let mut valid = true;
+                    for (condition, _) in branches {
+                        match condition
+                            .as_ref()
+                            .map(|condition| vcl_clauses(condition, stage, false))
+                            .unwrap_or_else(|| Ok(vec![Vec::new()]))
+                        {
+                            Ok(any) => predicates.push(VclBranch { any }),
+                            Err(error) => {
+                                self.warnings.push(format!("line {line}: {error}"));
+                                valid = false;
                             }
                         }
                     }
-                },
-                VclStatement::If(branches, _line) => {
-                    if !pending.is_empty() {
-                        self.push(stage, guards, std::mem::take(&mut pending), false,
-                            hash_stage, pending_line);
-                    }
-                    let mut previous = Vec::new();
-                    for (condition, body) in branches {
-                        let mut branch_guards = guards.to_vec();
-                        branch_guards.extend(previous.iter().cloned().map(|previous| {
-                            VclExpr::Not(Box::new(previous))
-                        }));
-                        if let Some(condition) = condition {
-                            branch_guards.push(condition.clone());
-                            previous.push(condition.clone());
+                    let entry = valid
+                        .then(|| {
+                            self.push(
+                                stage,
+                                guards,
+                                Vec::new(),
+                                false,
+                                hash_stage,
+                                *line,
+                                predicates,
+                            )
+                        })
+                        .flatten();
+                    let Some(entry) = entry else {
+                        for (_, body) in branches {
+                            self.skipped_statements(stage, body, hash_stage);
                         }
+                        continue;
+                    };
+                    for (branch, (_, body)) in branches.iter().enumerate() {
+                        let mut branch_guards = guards.to_vec();
+                        branch_guards.push(VclGuard {
+                            entry,
+                            branch: branch as u16,
+                        });
                         self.statements(stage, body, &branch_guards, hash_stage);
                     }
                 }
             }
         }
         if !pending.is_empty() {
-            self.push(stage, guards, pending, false, hash_stage, pending_line);
+            self.push(
+                stage,
+                guards,
+                pending,
+                false,
+                hash_stage,
+                pending_line,
+                Vec::new(),
+            );
         }
     }
 }
@@ -945,11 +1105,14 @@ pub fn import_vcl(source: &str) -> Result<VclImport> {
     let mut parser = VclParser {
         tokens,
         position: 0,
+        block_depth: 0,
+        expression_depth: 0,
     };
     let mut builder = VclBuilder {
         rules: Vec::new(),
         warnings: Vec::new(),
         ids: HashSet::new(),
+        group: format!("vcl-{:032x}", rand::random::<u128>()),
     };
     let mut found = false;
     while let Some(token) = parser.next() {
@@ -989,6 +1152,13 @@ pub fn import_vcl(source: &str) -> Result<VclImport> {
         found,
         "no vcl_recv, vcl_backend_response or vcl_deliver subroutine found"
     );
+    let count = builder.rules.len() as u16;
+    for rule in &mut builder.rules {
+        if let Some(flow) = &mut rule.vcl_flow {
+            flow.count = count;
+        }
+    }
+    validate_vcl_flows(&builder.rules)?;
     Ok(VclImport {
         rules: builder.rules,
         warnings: builder.warnings,

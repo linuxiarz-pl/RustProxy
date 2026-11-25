@@ -53,6 +53,7 @@ if request.method() == Method::HEAD && cache_ticket.is_some() {
 let retry_method = request.method().clone();
 let retry_policy = route.pool.as_ref().map(|pool| &pool.settings.retry);
 let pool_retry_possible = route.backend_id.is_none()
+    && policy_backend(http_policy.as_ref()).is_none()
     && !admin_control_plane
     && handshake.is_none()
     && retry_safe_method(&retry_method)
@@ -125,10 +126,10 @@ if websocket_upstream_h2 {
     h2_direct_session = Some(session);
 }
 let request_body_empty = request.body().size_hint().exact() == Some(0);
-let proactive_base_headers = if cache_ticket.is_some() && cache_settings.proactive_refresh_enabled {
+let proactive_base_headers = if cache_ticket.is_some() && cache_settings.proactive_refresh_enabled
+    && !cache_refresh_requires_request {
     let mut headers = request.headers().clone();
-    // A cookie-independent static entry is refreshed as an anonymous
-    // request; never replay one client's session to fill a shared object.
+
     if shared_static_cookie_fill {
         headers.remove(::http::header::COOKIE);
     }

@@ -8,9 +8,17 @@ async fn forward(
     request.extensions_mut().insert(cookies.clone());
     let cache_rules = crate::cache::RuleSink::default();
     request.extensions_mut().insert(cache_rules.clone());
+    let http_policy = request.extensions().get::<HttpPolicy>().cloned();
+    let exchange = request.extensions().get::<Arc<Exchange>>().cloned();
     let mut response = forward_request(state, peer, local, request).await;
     cookies.apply(&mut response);
     cache_rules.apply(&mut response);
+    policy_response_stage(
+        http_policy.as_ref(),
+        crate::policy::Stage::Deliver,
+        &mut response,
+        exchange.as_ref(),
+    );
     response
 }
 
@@ -96,8 +104,9 @@ async fn forward_request(
         .cloned()
         .unwrap_or_else(|| state.config.load_full());
     let internal_dispatch = request.extensions().get::<InternalFallbackRoute>().cloned();
-    let routing_uri = request.uri().clone();
-    let path = if let Some(path) = decoded_path.as_deref() {
+    let http_policy = request.extensions().get::<HttpPolicy>().cloned();
+    let mut routing_uri = request.uri().clone();
+    let mut path = if let Some(path) = decoded_path.as_deref() {
         std::borrow::Cow::Borrowed(path)
     } else {
         let Ok(path) = crate::acl::routing_path_view(routing_uri.path()) else {
@@ -160,7 +169,6 @@ async fn forward_request(
             _ => true,
         }
     });
-    // Requests answered by a redirect or local 404 host are logged under that host.
     if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
         let site = redirect
             .map(|(redirect, _)| crate::proxy::body::LogSite::Redirect(redirect.id.clone()))
@@ -267,6 +275,7 @@ async fn forward_request(
     let mut country_resolved = false;
     let mut country: Option<String> = None;
     if capture_country
+        || http_policy.is_some()
         || snapshot.global_security.country_access.needs_geoip()
         || snapshot.global_security.rate_limit.needs_geoip()
     {
@@ -452,15 +461,93 @@ async fn forward_request(
         });
         return response;
     }
+    let policy_reserved_path = frontend
+        .and_then(|frontend| frontend.auth_provider.as_ref())
+        .is_some_and(|auth| auth.reserved_path(&path));
+    if policy_reserved_path {
+        if let Some(policy) = &http_policy {
+            policy
+                .0
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .disabled = true;
+        }
+    }
+    let policy_pre_route = !policy_reserved_path
+        && internal_dispatch.is_none()
+        && (snapshot.policy.has_stage(crate::policy::Stage::PreRoute)
+            || frontend
+                .is_some_and(|frontend| frontend.policy.has_stage(crate::policy::Stage::PreRoute)));
+    if policy_pre_route {
+        if let Some(response) = policy_request_stage(
+            &mut request,
+            crate::policy::Stage::PreRoute,
+            &snapshot,
+            frontend.map(Arc::as_ref),
+            None,
+            &host,
+            context.client_ip,
+            country.as_deref(),
+            tls,
+        ) {
+            return response;
+        }
+        if request.uri() != &routing_uri {
+            let Ok(rewritten) = crate::acl::routing_path_view(request.uri().path()) else {
+                return error(
+                    StatusCode::BAD_REQUEST,
+                    "RustProxy: invalid policy routing path\n",
+                );
+            };
+            path = std::borrow::Cow::Owned(rewritten.into_owned());
+            if frontend
+                .and_then(|frontend| frontend.auth_provider.as_ref())
+                .is_some_and(|auth| auth.reserved_path(&path))
+            {
+                return error(
+                    StatusCode::BAD_REQUEST,
+                    "RustProxy: policy cannot rewrite into authentication callback\n",
+                );
+            }
+            routing_uri = request.uri().clone();
+            let client_ip = context.client_ip;
+            context = match snapshot.forwarding.context_with_peer(
+                request.headers(),
+                peer.0,
+                local.0,
+                tls,
+                &original_host,
+                &routing_uri,
+                frontend.is_some_and(|frontend| frontend.auth_provider.is_some()),
+                request
+                    .extensions()
+                    .get::<Arc<crate::forwarding::PeerFormatting>>()
+                    .map(Arc::as_ref),
+                true,
+            ) {
+                Ok(context) => context,
+                Err(_) => {
+                    return error(
+                        StatusCode::BAD_REQUEST,
+                        "RustProxy: invalid rewritten forwarding context\n",
+                    )
+                }
+            };
+            if context.client_ip != client_ip && context.override_client_ip(client_ip).is_err() {
+                return error(
+                    StatusCode::BAD_REQUEST,
+                    "RustProxy: invalid policy client context\n",
+                );
+            }
+        }
+    }
     let selected = if let Some(dispatch) = &internal_dispatch {
         if frontend.is_none_or(|frontend| frontend.id != dispatch.vhost_id) {
             None
         } else {
             snapshot.select_internal_on(&host, &dispatch.vhost_id, &dispatch.target, local.0, tls)
         }
-    } else if frontend.is_some_and(|frontend| frontend.conditional_routes) {
-        // Locations with request conditions are selected here, with the final client
-        // address and country; earlier stages only saw unconditional locations.
+    } else if policy_pre_route || frontend.is_some_and(|frontend| frontend.conditional_routes) {
         let facts = crate::vhost::RouteRequest {
             method: request.method(),
             headers: request.headers(),
@@ -486,6 +573,14 @@ async fn forward_request(
     } else {
         snapshot.select_on(&host, &path, local.0, tls)
     };
+    if let Some(policy) = &http_policy {
+        let mut policy = policy.0.lock().unwrap_or_else(|error| error.into_inner());
+        policy.scopes = policy_scope_list(&snapshot, frontend.map(Arc::as_ref), selected);
+        policy.disabled |= policy_control_plane(selected);
+        policy.context.client_ip = Some(context.client_ip);
+        policy.context.country = country.clone();
+        policy.context.location = selected.map(|route| route.name.clone());
+    }
     if let Some(route) = selected {
         if let Some(response) = method_policy_denial(&route.method_policy, request.method()) {
             return response;
@@ -581,6 +676,19 @@ async fn forward_request(
     } else {
         None
     };
+    if let Some(response) = policy_request_stage(
+        &mut request,
+        crate::policy::Stage::Request,
+        &snapshot,
+        frontend.map(Arc::as_ref),
+        selected,
+        &host,
+        context.client_ip,
+        country.as_deref(),
+        tls,
+    ) {
+        return response;
+    }
     if crate::pages::literal_ip_authority(original_host.to_str().unwrap_or("")) {
         if let Some(page) = &snapshot.envelope.config.pages.direct_ip {
             return page.serve(request.method(), StatusCode::OK);
@@ -649,6 +757,10 @@ async fn forward_request(
         static_cookie_relaxed,
         shared_static_cookie_fill,
     ) = include!("forward/route_cache.rs");
+
+    let cache_refresh_requires_request = force_vary_cookie
+        || force_vary_authorization
+        || policy_requires_foreground_refresh(http_policy.as_ref());
 
     let (serve_stale, mut fill_leader) = include!("forward/cache_lookup.rs");
 

@@ -1,0 +1,59 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "names": [
+              "parent_analytics",
+              "SESS*"
+            ],
+            "type": "remove_named_cookies"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 2",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "type": "pass"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "Cookie",
+            "operator": "exists"
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-3",
+        "match": "all",
+        "name": "VCL vcl_recv line 3",
+        "stage": "request",
+        "stop": true
+      },
+      {
+        "actions": [
+          {
+            "type": "lookup"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-4",
+        "match": "all",
+        "name": "VCL vcl_recv line 4",
+        "stage": "request",
+        "stop": true
+      }
+    ],
+    "warnings": []
+  }
+}

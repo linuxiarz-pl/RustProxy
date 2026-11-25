@@ -69,6 +69,38 @@ impl CachePlan {
         )
     }
 
+    pub(super) fn vary_cookie(self) -> bool {
+        self.force_cache() || self.vcl_cookie_lookup()
+    }
+    pub(super) fn partition_credentials(self, headers: &HeaderMap, variant: &mut String) {
+        use sha2::{Digest, Sha256};
+        if !self.vary_cookie() {
+            return;
+        }
+        let mut digest = Sha256::new();
+        digest.update(b"rustproxy-credential-partition-v1");
+        digest.update([u8::from(self.force_cache())]);
+        digest.update((variant.len() as u64).to_be_bytes());
+        digest.update(variant.as_bytes());
+        for name in ["cookie", "authorization"] {
+            if name == "authorization" && !self.force_cache() {
+                continue;
+            }
+            digest.update((name.len() as u64).to_be_bytes());
+            digest.update(name.as_bytes());
+            let values = headers.get_all(name);
+            digest.update((values.iter().count() as u64).to_be_bytes());
+            for value in values.iter() {
+                digest.update((value.as_bytes().len() as u64).to_be_bytes());
+                digest.update(value.as_bytes());
+            }
+        }
+        *variant = format!(
+            "credential-v1:{}",
+            crate::hex::encode_lower(&digest.finalize())
+        );
+    }
+
     pub(super) fn request_policy(
         self,
         method: &Method,
@@ -94,6 +126,14 @@ impl CachePlan {
                 settings,
                 vcl_cookie_lookup,
             ),
+        }
+    }
+}
+
+pub(super) fn require_credential_vary(headers: &mut HeaderMap, cookie: bool, authorization: bool) {
+    for (needed, name) in [(cookie, "cookie"), (authorization, "authorization")] {
+        if needed && !crate::cache::varies_on(headers, name) {
+            headers.append(http::header::VARY, http::HeaderValue::from_static(name));
         }
     }
 }
@@ -127,5 +167,7 @@ pub(super) fn range_selection(
     }
 }
 
+#[cfg(test)]
+mod credential_tests;
 #[cfg(test)]
 mod tests;

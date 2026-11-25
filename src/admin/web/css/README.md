@@ -62,14 +62,12 @@ From the repository root:
 
 ```bash
 python3 scripts/build/panel_css.py --check
-python3 tools/dev/test_panel_css.py
-python3 scripts/preflight.py
 python3 scripts/audit_css_usage.py --strict
 bash dev.sh check
 bash dev.sh test
 ```
 
-The first three commands require only Python 3.10+. The optional CSS audit
+The stylesheet check requires only Python 3.10+. The optional CSS audit
 requires `tinycss2` and `cssselect2`; install them in a development environment,
 not on the deployed server. `--structure-json PATH` records repeated selectors,
 conditional blocks, properties and identical declaration blocks. `--json PATH`

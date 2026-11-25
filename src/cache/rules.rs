@@ -5,6 +5,8 @@ const MAX_RULE_VALUES: usize = 64;
 const MAX_RULE_VALUE_BYTES: usize = 512;
 const MAX_RULE_REGEX_BYTES: usize = 1 << 16;
 const MAX_RULE_TTL_SECONDS: u64 = 365 * 86_400;
+const MAX_VCL_FLOW_BRANCHES: usize = 16;
+const MAX_VCL_FLOW_CONDITIONS: usize = MAX_CACHE_RULES * MAX_RULE_CONDITIONS;
 const PROTECTED_RULE_HEADERS: &[&str] = &[
     "connection",
     "content-length",
@@ -23,20 +25,32 @@ const PROTECTED_RULE_HEADERS: &[&str] = &[
     "alt-svc",
 ];
 
-/// Restrict request-side VCL mutations to representation headers. Identity,
-/// authorization, cache directives and transport framing must remain under
-/// RustProxy's normal request/security policy.
 fn request_rule_header_name(value: &str) -> Result<http::HeaderName> {
     let header = rule_header_name(value)?;
     let name = header.as_str();
     ensure!(
         !PROTECTED_RULE_HEADERS.contains(&name)
-            && !matches!(name,
-                "authorization" | "cookie" | "cache-control" | "pragma" |
-                "range" | "if-match" | "if-none-match" | "if-modified-since" |
-                "if-unmodified-since" | "if-range" | "forwarded" | "via" |
-                "x-real-ip" | "x-client-ip" | "true-client-ip" | "cf-connecting-ip" |
-                "content-type" | "expect")
+            && !matches!(
+                name,
+                "authorization"
+                    | "cookie"
+                    | "cache-control"
+                    | "pragma"
+                    | "range"
+                    | "if-match"
+                    | "if-none-match"
+                    | "if-modified-since"
+                    | "if-unmodified-since"
+                    | "if-range"
+                    | "forwarded"
+                    | "via"
+                    | "x-real-ip"
+                    | "x-client-ip"
+                    | "true-client-ip"
+                    | "cf-connecting-ip"
+                    | "content-type"
+                    | "expect"
+            )
             && !name.starts_with("x-forwarded-")
             && !name.starts_with("proxy-")
             && !name.starts_with("x-rustproxy-")
@@ -145,26 +159,24 @@ pub struct RuleCondition {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RuleAction {
-    /// Explicit VCL `return(pass)`. Never relaxed by any global cache option.
     Pass,
-    /// Cookie/session guard: BYPASS a request because it carries cookies.
-    /// Unlike `pass`, the central cache decision may let a *public static
-    /// asset* reach the cache when the global "Ignore request cookies for
-    /// static files" option is on and no other rule would bypass the same
-    /// request (see `cache::static_cookie_guard_relaxation`).
-    /// VCL: `return(cookie_pass)` (RustProxy extension).
     CookiePass,
-    /// Explicit VCL return(hash): allow a Cookie-bearing request to reach lookup.
     Lookup,
-    SetRequestHeader { name: String, value: String },
-    RemoveRequestHeader { name: String },
+    SetRequestHeader {
+        name: String,
+        value: String,
+    },
+    RemoveRequestHeader {
+        name: String,
+    },
     StripCookies {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         keep: Vec<String>,
     },
-    /// Remove explicitly named cookies or names matching a trailing-* prefix.
-    /// Unknown cookies remain available for session checks and cache bypass.
-    RemoveNamedCookies { names: Vec<String> },
+
+    RemoveNamedCookies {
+        names: Vec<String>,
+    },
     StripQuery {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         params: Vec<String>,
@@ -184,13 +196,16 @@ pub enum RuleAction {
         seconds: u64,
     },
     NoStore,
-    /// Reverse an earlier rule NoStore without bypassing origin privacy guards.
     AllowStore,
     IgnoreCacheControl,
     StripSetCookie,
-    /// Rewrite a backend header before determining cacheability and delivery.
-    SetBackendHeader { name: String, value: String },
-    RemoveBackendHeader { name: String },
+    SetBackendHeader {
+        name: String,
+        value: String,
+    },
+    RemoveBackendHeader {
+        name: String,
+    },
     SetHeader {
         name: String,
         value: String,
@@ -260,11 +275,272 @@ pub struct Rule {
     pub actions: Vec<RuleAction>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stop: bool,
-    /// Imported vcl_hash actions run after vcl_recv (even after return(hash)).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hash_stage: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vcl_flow: Option<VclFlow>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub vhosts: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct VclFlow {
+    pub version: u8,
+    pub group: String,
+    pub index: u16,
+    pub count: u16,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guards: Vec<VclGuard>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub branches: Vec<VclBranch>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct VclGuard {
+    pub entry: u16,
+    pub branch: u16,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct VclBranch {
+    pub any: Vec<Vec<RuleCondition>>,
+}
+
+fn validate_vcl_flow_node(rule: &Rule) -> Result<()> {
+    let Some(flow) = &rule.vcl_flow else {
+        return Ok(());
+    };
+    ensure!(
+        flow.version == 1,
+        "cache rule {}: unsupported VCL flow version",
+        rule.id
+    );
+    ensure!(
+        flow.group.len() <= 64 && crate::config::valid_id(&flow.group),
+        "cache rule {}: invalid VCL flow group",
+        rule.id
+    );
+    ensure!(
+        flow.count > 0 && usize::from(flow.count) <= MAX_CACHE_RULES && flow.index < flow.count,
+        "cache rule {}: invalid VCL flow position",
+        rule.id
+    );
+    ensure!(
+        rule.conditions.is_empty() && rule.match_mode == RuleMatch::All,
+        "cache rule {}: VCL flow conditions belong to branch-entry markers",
+        rule.id
+    );
+    ensure!(
+        flow.guards.len() <= MAX_RULE_CONDITIONS,
+        "cache rule {}: VCL flow nesting exceeds {MAX_RULE_CONDITIONS}",
+        rule.id
+    );
+    ensure!(
+        flow.branches.len() <= MAX_VCL_FLOW_BRANCHES,
+        "cache rule {}: too many VCL branches",
+        rule.id
+    );
+    if !flow.branches.is_empty() {
+        ensure!(
+            rule.actions.is_empty() && !rule.stop,
+            "cache rule {}: VCL branch-entry markers cannot contain actions or stop",
+            rule.id
+        );
+    }
+    let mut conditions = 0;
+    for (branch_index, branch) in flow.branches.iter().enumerate() {
+        ensure!(
+            !branch.any.is_empty() && branch.any.len() <= MAX_CACHE_RULES,
+            "cache rule {}: invalid VCL branch clause count",
+            rule.id
+        );
+        for clause in &branch.any {
+            ensure!(
+                clause.len() <= MAX_RULE_CONDITIONS,
+                "cache rule {}: too many conditions in a VCL clause",
+                rule.id
+            );
+            if clause.is_empty() {
+                ensure!(
+                    branch.any.len() == 1 && branch_index + 1 == flow.branches.len(),
+                    "cache rule {}: unconditional VCL branch must be the final branch",
+                    rule.id
+                );
+            }
+            conditions += clause.len();
+        }
+    }
+    ensure!(
+        conditions <= MAX_VCL_FLOW_CONDITIONS,
+        "cache rule {}: VCL flow condition limit exceeded",
+        rule.id
+    );
+    Ok(())
+}
+
+fn vcl_branch_without_cookie(branch: &VclBranch) -> Option<bool> {
+    let mut unknown_clause = false;
+    for clause in &branch.any {
+        let mut unknown_atom = false;
+        let mut false_atom = false;
+        for condition in clause {
+            let cookie = condition.field == ConditionField::Cookie
+                || (condition.field == ConditionField::Header
+                    && condition
+                        .name
+                        .as_deref()
+                        .is_some_and(|name| name.trim().eq_ignore_ascii_case("cookie")));
+            if cookie {
+                if !condition.negate {
+                    false_atom = true;
+                    break;
+                }
+            } else {
+                unknown_atom = true;
+            }
+        }
+        if !false_atom {
+            if !unknown_atom {
+                return Some(true);
+            }
+            unknown_clause = true;
+        }
+    }
+    if unknown_clause {
+        None
+    } else {
+        Some(false)
+    }
+}
+
+fn vcl_guard_requires_cookie(guard: &VclGuard, group: &[Rule]) -> bool {
+    let Some(entry) = group
+        .get(usize::from(guard.entry))
+        .and_then(|rule| rule.vcl_flow.as_ref())
+    else {
+        return false;
+    };
+    entry
+        .branches
+        .get(usize::from(guard.branch))
+        .is_some_and(|branch| vcl_branch_without_cookie(branch) == Some(false))
+        || entry
+            .branches
+            .iter()
+            .take(usize::from(guard.branch))
+            .any(|branch| vcl_branch_without_cookie(branch) == Some(true))
+}
+
+fn validate_vcl_flows(rules: &[Rule]) -> Result<()> {
+    let mut groups = HashSet::new();
+    let mut position = 0;
+    while let Some(first) = rules.get(position) {
+        let Some(first_flow) = &first.vcl_flow else {
+            position += 1;
+            continue;
+        };
+        validate_vcl_flow_node(first)?;
+        ensure!(
+            first_flow.index == 0 && groups.insert(first_flow.group.as_str()),
+            "VCL flow group {} is reordered, incomplete or duplicated; keep each import together",
+            first_flow.group
+        );
+        let end = position + usize::from(first_flow.count);
+        ensure!(
+            end <= rules.len(),
+            "VCL flow group {} is incomplete",
+            first_flow.group
+        );
+        let group = &rules[position..end];
+        let mut open = vec![false; group.len()];
+        let mut last_branch = vec![None; group.len()];
+        let mut condition_count = 0usize;
+        for (index, rule) in group.iter().enumerate() {
+            let flow = rule.vcl_flow.as_ref().ok_or_else(|| {
+                anyhow::anyhow!(
+                    "VCL flow group {} is interrupted by a flat rule",
+                    first_flow.group
+                )
+            })?;
+            validate_vcl_flow_node(rule)?;
+            ensure!(
+                flow.group == first_flow.group
+                    && flow.count == first_flow.count
+                    && usize::from(flow.index) == index,
+                "VCL flow group {} must remain complete and in its original order",
+                first_flow.group
+            );
+            ensure!(
+                rule.enabled == first.enabled && rule.vhosts == first.vhosts,
+                "VCL flow group {} must use one enabled state and vhost scope",
+                first_flow.group
+            );
+            for (depth, guard) in flow.guards.iter().enumerate() {
+                let entry_index = usize::from(guard.entry);
+                ensure!(
+                    entry_index < index && open[entry_index],
+                    "cache rule {}: VCL guard must reference an open earlier branch entry",
+                    rule.id
+                );
+                let entry_rule = &group[entry_index];
+                let entry = entry_rule
+                    .vcl_flow
+                    .as_ref()
+                    .expect("earlier group node validated");
+                ensure!(
+                    entry_rule.stage == rule.stage && entry_rule.hash_stage == rule.hash_stage,
+                    "cache rule {}: VCL guard cannot cross hooks",
+                    rule.id
+                );
+                ensure!(
+                    usize::from(guard.branch) < entry.branches.len()
+                        && entry.guards.as_slice() == &flow.guards[..depth],
+                    "cache rule {}: invalid VCL guard ancestry or branch",
+                    rule.id
+                );
+                ensure!(
+                    last_branch[entry_index].is_none_or(|previous| guard.branch >= previous),
+                    "cache rule {}: VCL branches cannot be reordered or re-entered",
+                    rule.id
+                );
+                last_branch[entry_index] = Some(guard.branch);
+            }
+            for (entry, active) in open.iter_mut().enumerate().take(index) {
+                if !flow
+                    .guards
+                    .iter()
+                    .any(|guard| usize::from(guard.entry) == entry)
+                {
+                    *active = false;
+                }
+            }
+            open[index] = !flow.branches.is_empty();
+            condition_count += flow
+                .branches
+                .iter()
+                .flat_map(|branch| &branch.any)
+                .map(Vec::len)
+                .sum::<usize>();
+            ensure!(
+                condition_count <= MAX_VCL_FLOW_CONDITIONS,
+                "VCL flow group {} exceeds {MAX_VCL_FLOW_CONDITIONS} condition nodes",
+                flow.group
+            );
+            if rule
+                .actions
+                .iter()
+                .any(|action| matches!(action, RuleAction::CookiePass))
+            {
+                ensure!(flow.guards.iter().any(|guard| vcl_guard_requires_cookie(guard, group)),
+                    "cache rule {}: cookie_pass needs a branch guaranteed to require Cookie; use pass otherwise", rule.id);
+            }
+        }
+        position = end;
+    }
+    Ok(())
 }
 
 fn rule_header_name(value: &str) -> Result<http::HeaderName> {
@@ -281,15 +557,11 @@ fn valid_cookie_name(value: &str) -> bool {
             .all(|byte| byte.is_ascii_graphic() && !b"()<>@,;:\\\"/[]?={}".contains(&byte))
 }
 
-// Selective Cookie removal accepts exact names or a single trailing '*'.
-// No interior wildcards, '?' patterns, empty prefixes or general regexes:
-// a broad match here could expose a logged-in page from shared cache.
 fn valid_cookie_remove_selector(value: &str) -> bool {
     if value.len() > 128 {
         return false;
     }
     match value.strip_suffix('*') {
-        // Avoid accidentally stripping huge sets of cookies with "a*" / "s*".
         Some(prefix) => prefix.len() >= 3 && !prefix.contains('*') && valid_cookie_name(prefix),
         None => !value.contains('*') && valid_cookie_name(value),
     }
@@ -336,10 +608,11 @@ pub fn validate_rules(rules: &[Rule], global: bool) -> Result<()> {
             );
         }
     }
+    validate_vcl_flows(rules)?;
     Ok(())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RuleOrigin {
     Vhost,
@@ -444,8 +717,19 @@ pub struct CompiledRule {
     actions: Vec<RuleAction>,
     stop: bool,
     hash_stage: bool,
+    vcl_flow: Option<CompiledVclFlow>,
     counter: Arc<AtomicU64>,
 }
+
+#[derive(Debug)]
+struct CompiledVclFlow {
+    group: String,
+    index: u16,
+    guards: Vec<VclGuard>,
+    branches: Vec<Vec<Vec<CompiledCondition>>>,
+}
+
+type VclChoices<'a> = HashMap<(RuleOrigin, &'a str, u16), Option<u16>>;
 
 fn compile_condition(condition: &RuleCondition, stage: RuleStage) -> Result<CompiledCondition> {
     ensure!(
@@ -613,10 +897,14 @@ fn validate_action(action: &RuleAction) -> Result<()> {
             );
         }
         RuleAction::RemoveNamedCookies { names } => {
-            ensure!(!names.is_empty() && names.len() <= MAX_RULE_VALUES,
-                "remove_named_cookies requires 1 to 64 cookie names or prefix* selectors");
-            ensure!(names.iter().all(|name| valid_cookie_remove_selector(name)),
-                "invalid cookie removal selector (use an exact name or prefix*)");
+            ensure!(
+                !names.is_empty() && names.len() <= MAX_RULE_VALUES,
+                "remove_named_cookies requires 1 to 64 cookie names or prefix* selectors"
+            );
+            ensure!(
+                names.iter().all(|name| valid_cookie_remove_selector(name)),
+                "invalid cookie removal selector (use an exact name or prefix*)"
+            );
         }
         RuleAction::StripQuery { params, keep_only } => {
             ensure!(
@@ -701,7 +989,6 @@ pub fn rule_hit_counts() -> BTreeMap<String, u64> {
         .collect()
 }
 
-/// A positive condition on the request Cookie header or on one cookie name.
 fn condition_tests_cookie(condition: &RuleCondition) -> bool {
     !condition.negate
         && match condition.field {
@@ -715,6 +1002,7 @@ fn condition_tests_cookie(condition: &RuleCondition) -> bool {
 }
 
 fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<CompiledRule> {
+    validate_vcl_flow_node(rule)?;
     ensure!(
         crate::config::valid_id(&rule.id),
         "invalid cache rule id {:?}",
@@ -730,7 +1018,13 @@ fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<Compiled
         rule.id
     );
     ensure!(
-        (!rule.actions.is_empty() || rule.stop) && rule.actions.len() <= MAX_RULE_ACTIONS,
+        (!rule.actions.is_empty()
+            || rule.stop
+            || rule
+                .vcl_flow
+                .as_ref()
+                .is_some_and(|flow| !flow.branches.is_empty()))
+            && rule.actions.len() <= MAX_RULE_ACTIONS,
         "cache rule {} needs 1-{MAX_RULE_ACTIONS} actions, or a terminal return",
         rule.id
     );
@@ -749,7 +1043,12 @@ fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<Compiled
         validate_action(action)
             .map_err(|error| anyhow::anyhow!("cache rule {}: {error}", rule.id))?;
     }
-    if rule.actions.iter().any(|action| matches!(action, RuleAction::CookiePass)) {
+    if rule.vcl_flow.is_none()
+        && rule
+            .actions
+            .iter()
+            .any(|action| matches!(action, RuleAction::CookiePass))
+    {
         ensure!(
             rule.conditions.iter().any(condition_tests_cookie),
             "cache rule {}: cookie_pass needs at least one non-negated Cookie condition; use pass for other bypass rules",
@@ -762,6 +1061,35 @@ fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<Compiled
         .map(|condition| compile_condition(condition, rule.stage))
         .collect::<Result<Vec<_>>>()
         .map_err(|error| anyhow::anyhow!("cache rule {}: {error}", rule.id))?;
+    let vcl_flow = rule
+        .vcl_flow
+        .as_ref()
+        .map(|flow| {
+            let branches = flow
+                .branches
+                .iter()
+                .map(|branch| {
+                    branch
+                        .any
+                        .iter()
+                        .map(|clause| {
+                            clause
+                                .iter()
+                                .map(|condition| compile_condition(condition, rule.stage))
+                                .collect::<Result<Vec<_>>>()
+                        })
+                        .collect::<Result<Vec<_>>>()
+                })
+                .collect::<Result<Vec<_>>>()?;
+            Ok::<_, anyhow::Error>(CompiledVclFlow {
+                group: flow.group.clone(),
+                index: flow.index,
+                guards: flow.guards.clone(),
+                branches,
+            })
+        })
+        .transpose()
+        .map_err(|error| anyhow::anyhow!("cache rule {}: {error}", rule.id))?;
     Ok(CompiledRule {
         id: rule.id.clone(),
         name: rule.name.clone(),
@@ -772,6 +1100,7 @@ fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<Compiled
         actions: rule.actions.clone(),
         stop: rule.stop,
         hash_stage: rule.hash_stage,
+        vcl_flow,
         counter: rule_counter(origin, scope, &rule.id),
     })
 }
@@ -791,6 +1120,8 @@ impl CompiledRules {
         global: &[Rule],
         ignore_global: bool,
     ) -> Result<Self> {
+        validate_vcl_flows(vhost)?;
+        validate_vcl_flows(global)?;
         let mut compiled = Self::default();
         let globals = global
             .iter()
@@ -818,8 +1149,10 @@ impl CompiledRules {
         Ok(compiled)
     }
     pub fn is_empty(&self) -> bool {
-        self.request.is_empty() && self.hash.is_empty()
-            && self.response.is_empty() && self.deliver.is_empty()
+        self.request.is_empty()
+            && self.hash.is_empty()
+            && self.response.is_empty()
+            && self.deliver.is_empty()
     }
     pub fn has_deliver_rules(&self) -> bool {
         !self.deliver.is_empty()
@@ -910,11 +1243,6 @@ impl CompiledCondition {
                 .as_ref()
                 .map(|header| {
                     if header.as_str() == http::header::COOKIE.as_str() {
-                        // Cookie can appear in several field lines. An anchored
-                        // allowlist must match all of them, not just one. Bad
-                        // UTF-8 or an empty field must still count as present
-                        // so subsequent `if (req.http.Cookie) return(pass)`
-                        // remains fail-closed.
                         let mut parts = Vec::new();
                         for value in request.headers.get_all(header).iter() {
                             match value.to_str() {
@@ -922,8 +1250,11 @@ impl CompiledCondition {
                                 Err(_) => return vec![Cow::Borrowed("")],
                             }
                         }
-                        return if parts.is_empty() { Vec::new() }
-                            else { vec![Cow::Owned(parts.join("; "))] };
+                        return if parts.is_empty() {
+                            Vec::new()
+                        } else {
+                            vec![Cow::Owned(parts.join("; "))]
+                        };
                     }
                     request
                         .headers
@@ -981,6 +1312,39 @@ impl CompiledCondition {
 }
 
 impl CompiledRule {
+    fn matches_with_flow<'a>(
+        &'a self,
+        request: &RuleRequest,
+        response: Option<(StatusCode, &HeaderMap)>,
+        choices: &mut VclChoices<'a>,
+    ) -> bool {
+        let Some(flow) = &self.vcl_flow else {
+            return self.matches(request, response);
+        };
+        if !flow.guards.iter().all(|guard| {
+            choices.get(&(self.origin, flow.group.as_str(), guard.entry))
+                == Some(&Some(guard.branch))
+        }) {
+            return false;
+        }
+        if !flow.branches.is_empty() {
+            let selected = flow
+                .branches
+                .iter()
+                .position(|branch| {
+                    branch.iter().any(|clause| {
+                        clause
+                            .iter()
+                            .all(|condition| condition.matches(request, response))
+                    })
+                })
+                .map(|branch| branch as u16);
+            choices.insert((self.origin, flow.group.as_str(), flow.index), selected);
+            return false;
+        }
+        self.matches(request, response)
+    }
+
     fn matches(&self, request: &RuleRequest, response: Option<(StatusCode, &HeaderMap)>) -> bool {
         if self.conditions.is_empty() {
             return true;
@@ -1016,16 +1380,11 @@ pub struct RuleOverride {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct RequestRuleOutcome {
     pub pass: Option<String>,
-    /// True when the winning `pass` came from a `cookie_pass` guard rather
-    /// than from an explicit `pass`. Only such a bypass can be relaxed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub pass_cookie_guard: bool,
     pub lookup: Option<String>,
-    /// Ordered, validated edits applied to the forwarded request as well as
-    /// to the rule evaluation copy.
     pub header_edits: Vec<BackendHeaderEdit>,
     pub strip_cookies: Option<Vec<String>>,
-    /// Exact names removed without discarding unrelated session cookies.
     pub remove_named_cookies: Vec<String>,
     pub query_edits: Vec<(Vec<String>, bool)>,
     pub hash: Vec<String>,
@@ -1135,8 +1494,6 @@ fn claim(
             false
         }
         _ => {
-            // Last matching assignment wins within the same scope; vhost
-            // priority is preserved over later global rules.
             owners.insert(aspect, label);
             true
         }
@@ -1148,17 +1505,18 @@ impl CompiledRules {
         self.evaluate_request_mode(request, count, false)
     }
 
-    /// Evaluate request rules as if every `cookie_pass` guard were absent:
-    /// the guard action is skipped and its rule does not stop evaluation, so
-    /// any later explicit `pass` (or request edit) is still observed. Used by
-    /// the central static-cookie decision; never counts rule hits.
-    pub fn evaluate_request_without_cookie_guards(&self, request: &RuleRequest) -> RequestRuleOutcome {
+    pub fn evaluate_request_without_cookie_guards(
+        &self,
+        request: &RuleRequest,
+    ) -> RequestRuleOutcome {
         self.evaluate_request_mode(request, false, true)
     }
 
     pub fn has_cookie_guards(&self) -> bool {
         self.request.iter().chain(self.hash.iter()).any(|rule| {
-            rule.actions.iter().any(|action| matches!(action, RuleAction::CookiePass))
+            rule.actions
+                .iter()
+                .any(|action| matches!(action, RuleAction::CookiePass))
         })
     }
 
@@ -1172,14 +1530,14 @@ impl CompiledRules {
         let mut owners = HashMap::new();
         let mut header_owners: HashMap<String, RuleOrigin> = HashMap::new();
         let mut current = request.clone();
-        // In Varnish, vcl_hash runs after vcl_recv's return(hash), not as
-        // ordinary statements after it. Preserve that ordering in imported VCL.
+        let mut choices = VclChoices::new();
+
         for (is_hash_stage, rules) in [(false, &self.request), (true, &self.hash)] {
             if is_hash_stage && outcome.pass.is_some() {
                 break;
             }
             for rule in rules.iter() {
-                if !rule.matches(&current, None) {
+                if !rule.matches_with_flow(&current, None, &mut choices) {
                     continue;
                 }
                 if count {
@@ -1212,12 +1570,14 @@ impl CompiledRules {
                             outcome.lookup = Some(rule.id.clone());
                             outcome.pass = None;
                             outcome.pass_cookie_guard = false;
-                        },
+                        }
                         RuleAction::SetRequestHeader { name, value } => {
                             let key = name.to_ascii_lowercase();
                             if header_owners.get(&key) == Some(&RuleOrigin::Vhost)
                                 && rule.origin != RuleOrigin::Vhost
-                            { continue; }
+                            {
+                                continue;
+                            }
                             header_owners.insert(key.clone(), rule.origin);
                             let header = http::HeaderName::from_bytes(key.as_bytes())
                                 .expect("validated request header");
@@ -1225,17 +1585,22 @@ impl CompiledRules {
                                 .expect("validated request header value");
                             current.headers.insert(header, value_header);
                             outcome.header_edits.push(BackendHeaderEdit::Set {
-                                name: key, value: value.clone(),
+                                name: key,
+                                value: value.clone(),
                             });
                         }
                         RuleAction::RemoveRequestHeader { name } => {
                             let key = name.to_ascii_lowercase();
                             if header_owners.get(&key) == Some(&RuleOrigin::Vhost)
                                 && rule.origin != RuleOrigin::Vhost
-                            { continue; }
+                            {
+                                continue;
+                            }
                             header_owners.insert(key.clone(), rule.origin);
                             current.headers.remove(key.as_str());
-                            outcome.header_edits.push(BackendHeaderEdit::Remove { name: key });
+                            outcome
+                                .header_edits
+                                .push(BackendHeaderEdit::Remove { name: key });
                         }
                         RuleAction::StripCookies { keep } => {
                             match &mut outcome.strip_cookies {
@@ -1254,7 +1619,8 @@ impl CompiledRules {
                         }
                         RuleAction::StripQuery { params, keep_only } => {
                             outcome.query_edits.push((params.clone(), *keep_only));
-                            if let Some(rewritten) = outcome.rewrite_query(current.query.as_deref()) {
+                            if let Some(rewritten) = outcome.rewrite_query(current.query.as_deref())
+                            {
                                 current.query = rewritten;
                             }
                         }
@@ -1262,17 +1628,24 @@ impl CompiledRules {
                             let value = rule_header_name(name)
                                 .ok()
                                 .map(|header| {
-                                    current.headers.get_all(&header).iter()
+                                    current
+                                        .headers
+                                        .get_all(&header)
+                                        .iter()
                                         .filter_map(|v| v.to_str().ok())
-                                        .collect::<Vec<_>>().join(",")
+                                        .collect::<Vec<_>>()
+                                        .join(",")
                                 })
                                 .unwrap_or_default();
-                            outcome.hash.push(format!("h:{}={value}", name.to_ascii_lowercase()));
+                            outcome
+                                .hash
+                                .push(format!("h:{}={value}", name.to_ascii_lowercase()));
                         }
                         RuleAction::HashCookie { name } => {
                             let value = cookie_values(&current.headers)
                                 .find(|(key, _)| key == name)
-                                .map(|(_, value)| value).unwrap_or("");
+                                .map(|(_, value)| value)
+                                .unwrap_or("");
                             outcome.hash.push(format!("c:{name}={value}"));
                         }
                         _ => {}
@@ -1297,8 +1670,9 @@ impl CompiledRules {
         let mut owners = HashMap::new();
         let mut header_owners: HashMap<String, RuleOrigin> = HashMap::new();
         let mut current = headers.clone();
+        let mut choices = VclChoices::new();
         for rule in &self.response {
-            if !rule.matches(request, Some((status, &current))) {
+            if !rule.matches_with_flow(request, Some((status, &current)), &mut choices) {
                 continue;
             }
             if count {
@@ -1330,14 +1704,18 @@ impl CompiledRules {
                         let key = name.to_ascii_lowercase();
                         if header_owners.get(&key) == Some(&RuleOrigin::Vhost)
                             && rule.origin != RuleOrigin::Vhost
-                        { continue; }
+                        {
+                            continue;
+                        }
                         header_owners.insert(key.clone(), rule.origin);
                         if let (Ok(header), Ok(value_header)) = (
-                            http::HeaderName::from_bytes(key.as_bytes()), HeaderValue::from_str(value)
+                            http::HeaderName::from_bytes(key.as_bytes()),
+                            HeaderValue::from_str(value),
                         ) {
                             current.insert(header, value_header);
                             outcome.overrides.header_edits.push(BackendHeaderEdit::Set {
-                                name: key, value: value.clone(),
+                                name: key,
+                                value: value.clone(),
                             });
                         }
                     }
@@ -1345,10 +1723,15 @@ impl CompiledRules {
                         let key = name.to_ascii_lowercase();
                         if header_owners.get(&key) == Some(&RuleOrigin::Vhost)
                             && rule.origin != RuleOrigin::Vhost
-                        { continue; }
+                        {
+                            continue;
+                        }
                         header_owners.insert(key.clone(), rule.origin);
                         current.remove(key.as_str());
-                        outcome.overrides.header_edits.push(BackendHeaderEdit::Remove { name: key });
+                        outcome
+                            .overrides
+                            .header_edits
+                            .push(BackendHeaderEdit::Remove { name: key });
                     }
                     _ => {}
                 }
@@ -1370,11 +1753,14 @@ impl CompiledRules {
         let mut outcome = DeliverRuleOutcome::default();
         let mut ownership: HashMap<String, RuleOrigin> = HashMap::new();
         let mut current = headers.clone();
+        let mut choices = VclChoices::new();
         for rule in &self.deliver {
-            if !rule.matches(request, Some((status, &current))) {
+            if !rule.matches_with_flow(request, Some((status, &current)), &mut choices) {
                 continue;
             }
-            if count { rule.counter.fetch_add(1, Ordering::Relaxed); }
+            if count {
+                rule.counter.fetch_add(1, Ordering::Relaxed);
+            }
             outcome.matched.push(info(rule));
             for action in &rule.actions {
                 let (kind, name, value) = match action {
@@ -1386,20 +1772,27 @@ impl CompiledRules {
                 let name = name.to_ascii_lowercase();
                 if ownership.get(&name) == Some(&RuleOrigin::Vhost)
                     && rule.origin != RuleOrigin::Vhost
-                { continue; }
-                // A default (set-if-missing) does not claim an existing header.
-                if kind == 2 && current.contains_key(name.as_str()) { continue; }
+                {
+                    continue;
+                }
+                if kind == 2 && current.contains_key(name.as_str()) {
+                    continue;
+                }
                 ownership.insert(name.clone(), rule.origin);
                 match kind {
                     1 => {
                         outcome.set.push((name.clone(), value.to_owned()));
-                        current.insert(http::HeaderName::from_bytes(name.as_bytes()).expect("validated name"),
-                            HeaderValue::from_str(value).expect("validated value"));
+                        current.insert(
+                            http::HeaderName::from_bytes(name.as_bytes()).expect("validated name"),
+                            HeaderValue::from_str(value).expect("validated value"),
+                        );
                     }
                     2 => {
                         outcome.defaults.push((name.clone(), value.to_owned()));
-                        current.insert(http::HeaderName::from_bytes(name.as_bytes()).expect("validated name"),
-                            HeaderValue::from_str(value).expect("validated value"));
+                        current.insert(
+                            http::HeaderName::from_bytes(name.as_bytes()).expect("validated name"),
+                            HeaderValue::from_str(value).expect("validated value"),
+                        );
                     }
                     _ => {
                         outcome.remove.push(name.clone());
@@ -1408,11 +1801,12 @@ impl CompiledRules {
                 }
                 outcome.edits.push((kind, name, value.to_owned()));
             }
-            if rule.stop { break; }
+            if rule.stop {
+                break;
+            }
         }
         outcome
     }
-
 }
 
 impl RequestRuleOutcome {
@@ -1420,7 +1814,6 @@ impl RequestRuleOutcome {
         for edit in &self.header_edits {
             match edit {
                 BackendHeaderEdit::Set { name, value } => {
-                    // Names and values were validated when the rule was compiled.
                     if let (Ok(name), Ok(value)) = (
                         http::HeaderName::from_bytes(name.as_bytes()),
                         HeaderValue::from_str(value),
@@ -1436,13 +1829,17 @@ impl RequestRuleOutcome {
     }
     pub fn rewrite_cookies(&self, headers: &mut HeaderMap) {
         if self.remove_named_cookies.is_empty() {
-            // Preserve the pre-existing keep-list behavior for unchanged rules.
-            let Some(keep) = &self.strip_cookies else { return; };
+            let Some(keep) = &self.strip_cookies else {
+                return;
+            };
             let kept: Vec<String> = cookie_values(headers)
                 .filter(|(name, _)| keep.iter().any(|item| item == name))
                 .map(|(name, value)| {
-                    if value.is_empty() { name.to_owned() }
-                    else { format!("{name}={value}") }
+                    if value.is_empty() {
+                        name.to_owned()
+                    } else {
+                        format!("{name}={value}")
+                    }
                 })
                 .collect();
             headers.remove(http::header::COOKIE);
@@ -1454,27 +1851,39 @@ impl RequestRuleOutcome {
             return;
         }
 
-        // Fail closed: never delete an unknown or malformed Cookie field while
-        // removing selected parent-domain names. Leave it for later pass rules
-        // or RustProxy's request_cookie policy to reject.
         let mut kept = Vec::new();
         for header in headers.get_all(http::header::COOKIE).iter() {
-            let Ok(raw) = header.to_str() else { return; };
+            let Ok(raw) = header.to_str() else {
+                return;
+            };
             for part in raw.split(';') {
-                let Some((name, value)) = part.trim().split_once('=') else { return; };
-                // Do not normalize whitespace *inside* a cookie name: a
-                // malformed/lookalike name must stay present and bypass.
-                if !valid_cookie_name(name) { return; }
-                if self.remove_named_cookies.iter().any(|selector| cookie_remove_selector_matches(selector, name)) {
+                let Some((name, value)) = part.trim().split_once('=') else {
+                    return;
+                };
+
+                if !valid_cookie_name(name) {
+                    return;
+                }
+                if self
+                    .remove_named_cookies
+                    .iter()
+                    .any(|selector| cookie_remove_selector_matches(selector, name))
+                {
                     continue;
                 }
-                if self.strip_cookies.as_ref().is_some_and(|allow| !allow.iter().any(|item| item == name)) {
+                if self
+                    .strip_cookies
+                    .as_ref()
+                    .is_some_and(|allow| !allow.iter().any(|item| item == name))
+                {
                     continue;
                 }
                 kept.push(format!("{name}={value}"));
             }
         }
-        let replacement = if kept.is_empty() { None } else {
+        let replacement = if kept.is_empty() {
+            None
+        } else {
             match HeaderValue::from_str(&kept.join("; ")) {
                 Ok(value) => Some(value),
                 Err(_) => return,
@@ -1521,7 +1930,9 @@ impl RequestRuleOutcome {
 impl DeliverRuleOutcome {
     pub fn apply(&self, headers: &mut HeaderMap) {
         for (kind, name, value) in &self.edits {
-            let Ok(header) = http::HeaderName::from_bytes(name.as_bytes()) else { continue; };
+            let Ok(header) = http::HeaderName::from_bytes(name.as_bytes()) else {
+                continue;
+            };
             match kind {
                 1 => {
                     if let Ok(value) = HeaderValue::from_str(value) {
@@ -1535,11 +1946,12 @@ impl DeliverRuleOutcome {
                         }
                     }
                 }
-                _ => { headers.remove(header); }
+                _ => {
+                    headers.remove(header);
+                }
             }
         }
     }
-
 }
 
 #[derive(Debug, Clone)]

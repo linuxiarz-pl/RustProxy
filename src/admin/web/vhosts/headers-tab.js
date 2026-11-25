@@ -61,6 +61,7 @@ function headersPreview(parent) {
   const column = (key, hint) => { const col = el("section", undefined, "hdr-preview-col"); col.append(text("h4", key), text("p", hint, "fine")); const listNode = el("ul", undefined, "hdr-preview-list"); col.append(listNode); columns.append(col); return listNode; };
   const requestList = column("hdrPreviewRequest", "hdrPreviewRequestHint"), responseList = column("hdrPreviewResponse", "hdrPreviewResponseHint");
   box.append(text("p", "hdrPreviewHelp", "fine"));
+  box.append(text("p", "policyHeaderPreviewHelp", "fine"));
   const fillSelect = (node, options, current) => { node.replaceChildren(...options.map(([value, label]) => { const o = el("option", label); o.value = value; return o; })); node.value = options.some(([v]) => v === current) ? current : options[0]?.[0] ?? ""; return node.value; };
   const readRoutes = () => { try { return JSON.parse(read("paths")?.value || "[]"); } catch { return []; } };
   const safe = fn => { try { return fn(); } catch { return undefined; } };

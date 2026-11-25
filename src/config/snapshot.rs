@@ -1,4 +1,28 @@
 impl Snapshot {
+    pub fn http_policy_statistics(&self) -> serde_json::Value {
+        let mut scopes = Vec::new();
+        scopes.push(serde_json::json!({"scope":"global", "rules":self.policy.stats()}));
+        let mut seen = std::collections::BTreeSet::new();
+        for frontend in self.frontends.values().flatten() {
+            if seen.insert(frontend.id.clone()) && !frontend.policy.is_empty() {
+                scopes.push(serde_json::json!({"scope":"vhost", "vhost":frontend.id, "rules":frontend.policy.stats()}));
+            }
+        }
+        seen.clear();
+        for route in self.routes.values().flatten() {
+            if seen.insert(route.id.clone()) && !route.policy.is_empty() {
+                scopes.push(serde_json::json!({"scope":"location", "vhost":route.frontend.as_ref().map(|frontend| &frontend.id),
+                    "location":route.name, "rules":route.policy.stats()}));
+            }
+        }
+        scopes.sort_by_key(|scope| {
+            format!(
+                "{}:{}:{}",
+                scope["scope"], scope["vhost"], scope["location"]
+            )
+        });
+        serde_json::json!({"revision":self.envelope.revision,"scopes":scopes})
+    }
     fn find_host_pattern<T>(host: &str, mut lookup: impl FnMut(&str) -> Option<T>) -> Option<T> {
         if let Some(value) = lookup(host) {
             return Some(value);
@@ -74,7 +98,7 @@ impl Snapshot {
     ) -> Option<&Arc<CompiledRoute>> {
         self.select_on_request(host, path, local, tls, None)
     }
-    /// Route selection with request facts, so locations with conditions can match.
+
     pub fn select_on_request(
         &self,
         host: &str,
@@ -290,11 +314,7 @@ fn host_pattern_rank(pattern: &str, host: &str) -> usize {
         pattern.len()
     }
 }
-/// Location selection. Order: exact → prefix-priority → regex and any-path rules (list
-/// order) → longest prefix. A location with `conditions` is a candidate only when all of
-/// them hold for `request`; without request facts (cache refresh, early response
-/// handling) conditional locations are skipped. Among equal candidates a conditional
-/// location wins over an unconditional one (exact paths, prefixes of equal length).
+
 fn select_route<'a, F>(
     routes: &'a [Arc<CompiledRoute>],
     path: &str,

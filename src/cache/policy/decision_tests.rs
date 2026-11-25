@@ -441,18 +441,66 @@ mod cache_decision_tests {
         )
         .unwrap();
         assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
-        assert_eq!(imported.rules.len(), 2);
-        assert_eq!(imported.rules[0].actions, vec![RuleAction::CookiePass]);
-        assert!(imported.rules[0].stop);
-        assert_eq!(imported.rules[1].actions, vec![RuleAction::Pass]);
-        let json = serde_json::to_value(&imported.rules[0]).unwrap();
+        assert_eq!(
+            imported.rules.len(),
+            4,
+            "two branch entries and two action steps"
+        );
+        for entry in [0, 2] {
+            let marker = &imported.rules[entry];
+            assert!(marker.actions.is_empty() && !marker.stop);
+            let flow = marker.vcl_flow.as_ref().unwrap();
+            assert_eq!(usize::from(flow.index), entry);
+            assert_eq!(flow.count, 4);
+            assert_eq!(flow.branches.len(), 1);
+            assert!(flow.guards.is_empty());
+            let step = &imported.rules[entry + 1];
+            assert!(step.stop);
+            let step_flow = step.vcl_flow.as_ref().unwrap();
+            assert!(step_flow.branches.is_empty());
+            assert_eq!(
+                step_flow.guards,
+                vec![VclGuard {
+                    entry: entry as u16,
+                    branch: 0
+                }]
+            );
+        }
+        assert_eq!(imported.rules[1].actions, vec![RuleAction::CookiePass]);
+        assert_eq!(imported.rules[3].actions, vec![RuleAction::Pass]);
+        let json = serde_json::to_value(&imported.rules[1]).unwrap();
         assert_eq!(json["actions"][0]["type"], "cookie_pass");
-        // A guard without a Cookie condition is rejected at import time.
+        let restored: Vec<Rule> =
+            serde_json::from_value(serde_json::to_value(&imported.rules).unwrap()).unwrap();
+        assert_eq!(
+            restored, imported.rules,
+            "roundtrip must preserve control metadata"
+        );
+        let compiled = compile(restored);
+        let session = compiled.evaluate_request(&get("/", &[("cookie", "SESSabc=1")]), false);
+        assert!(session.pass.is_some() && session.pass_cookie_guard);
+        let admin = compiled.evaluate_request(&get("/admin", &[]), false);
+        assert!(admin.pass.is_some() && !admin.pass_cookie_guard);
+        assert!(compiled
+            .evaluate_request(&get("/", &[]), false)
+            .pass
+            .is_none());
         let invalid = import_vcl(
             "vcl 4.1;\nsub vcl_recv {\n  if (req.url ~ \"^/x\") { return (cookie_pass); }\n}\n",
         )
         .unwrap();
-        assert!(invalid.rules.is_empty());
+        assert_eq!(
+            invalid.rules.len(),
+            1,
+            "only the harmless branch entry remains"
+        );
+        assert!(invalid.rules[0].actions.is_empty() && !invalid.rules[0].stop);
+        assert_eq!(
+            invalid.rules[0].vcl_flow.as_ref().unwrap().branches.len(),
+            1
+        );
+        let skipped = compile(invalid.rules.clone()).evaluate_request(&get("/x", &[]), false);
+        assert!(skipped.pass.is_none() && skipped.matched.is_empty());
         assert!(
             invalid
                 .warnings
@@ -461,11 +509,12 @@ mod cache_decision_tests {
             "{:?}",
             invalid.warnings
         );
-        // Older configurations keep deserializing unchanged.
+
         let legacy: Rule =
             serde_json::from_value(serde_json::json!({"id": "x", "actions": [{"type": "pass"}]}))
                 .unwrap();
         assert_eq!(legacy.actions, vec![RuleAction::Pass]);
+        assert!(legacy.vcl_flow.is_none());
     }
 
     #[test]
@@ -500,8 +549,7 @@ mod cache_decision_tests {
                 &settings
             )
             .is_some());
-            // Private paths are protected only by an explicit pass (or by
-            // cache.bypass_prefixes); the Drupal example has none.
+
             assert_eq!(
                 relax(&rules, &get("/admin/style.css", &session), &settings).is_none(),
                 has_private_paths

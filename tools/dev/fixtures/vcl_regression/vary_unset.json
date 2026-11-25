@@ -1,0 +1,22 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "name": "vary",
+            "type": "remove_backend_header"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-response-1",
+        "match": "all",
+        "name": "VCL vcl_backend_response line 1",
+        "stage": "response"
+      }
+    ],
+    "warnings": []
+  }
+}

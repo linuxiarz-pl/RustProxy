@@ -183,6 +183,8 @@ pub struct Assignment {
     pub cache_rules: Vec<crate::cache::Rule>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cache_ignore_global_rules: bool,
+    #[serde(default, skip_serializing_if = "crate::policy::Settings::is_empty")]
+    pub policy: crate::policy::Settings,
     pub transform_enabled: bool,
     pub acl_profile_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -240,6 +242,7 @@ impl Default for Assignment {
             cache_default_ttl_seconds: None,
             cache_rules: Vec::new(),
             cache_ignore_global_rules: false,
+            policy: crate::policy::Settings::default(),
             transform_enabled: false,
             acl_profile_id: None,
             acl_profile_ids: Vec::new(),
@@ -569,6 +572,7 @@ impl Settings {
                 if let Some(acl) = &assignment.acl {
                     acl.compile().context("invalid Docker assignment ACL")?;
                 }
+                assignment.policy.compile().context("invalid Docker assignment HTTP policy")?;
                 assignment
                     .proxy_timeouts
                     .validate()

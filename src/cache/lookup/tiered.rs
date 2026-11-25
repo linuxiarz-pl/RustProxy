@@ -18,6 +18,28 @@ impl Cache {
         settings: &Settings,
         response_delay: Duration,
     ) -> Option<Hit> {
+        self.publish_revalidated_with(
+            ticket,
+            cached,
+            headers,
+            validation_headers,
+            settings,
+            response_delay,
+            &ResponseOverrides::NONE,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn publish_revalidated_with(
+        &self,
+        ticket: Ticket,
+        cached: &Revalidation,
+        headers: HeaderMap,
+        validation_headers: &HeaderMap,
+        settings: &Settings,
+        response_delay: Duration,
+        overrides: &ResponseOverrides,
+    ) -> Option<Hit> {
         self.publish_validated(
             ticket,
             cached,
@@ -25,6 +47,7 @@ impl Cache {
             validation_headers,
             settings,
             response_delay,
+            overrides,
             true,
         )
     }
@@ -45,6 +68,7 @@ impl Cache {
             validation_headers,
             settings,
             response_delay,
+            &ResponseOverrides::NONE,
             false,
         )
         .is_some()
@@ -59,9 +83,16 @@ impl Cache {
         validation_headers: &HeaderMap,
         settings: &Settings,
         response_delay: Duration,
+        overrides: &ResponseOverrides,
         client_hit: bool,
     ) -> Option<Hit> {
-        let plan = plan(StatusCode::OK, &headers, settings, response_delay)?;
+        let plan = plan_with(
+            StatusCode::OK,
+            &headers,
+            settings,
+            response_delay,
+            overrides,
+        )?;
         if cached.body.len() > settings.max_object_bytes {
             return None;
         }

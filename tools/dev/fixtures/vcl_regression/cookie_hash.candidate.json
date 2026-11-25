@@ -1,0 +1,49 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "type": "lookup"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-1",
+        "match": "all",
+        "name": "VCL vcl_recv line 1",
+        "stage": "request",
+        "stop": true,
+        "vcl_flow": {
+          "count": 2,
+          "group": "g1",
+          "index": 0,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "Cookie",
+            "type": "hash_header"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "hash_stage": true,
+        "id": "vcl-request-2",
+        "match": "all",
+        "name": "VCL vcl_hash line 2",
+        "stage": "request",
+        "vcl_flow": {
+          "count": 2,
+          "group": "g1",
+          "index": 1,
+          "version": 1
+        }
+      }
+    ],
+    "warnings": []
+  }
+}

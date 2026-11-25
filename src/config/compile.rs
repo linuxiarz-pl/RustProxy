@@ -264,6 +264,7 @@ pub fn compile_with_active(
     guarded_bindings.sort();
     guarded_bindings.dedup();
     let global_headers = config.headers.compile()?;
+    let global_policy = Arc::new(config.policy.compile()?);
     let global_security = config.global_security.compile()?;
     ensure!(
         config.host_policies.len() <= 256,
@@ -385,6 +386,7 @@ pub fn compile_with_active(
         host_acls,
         global_security,
         headers: global_headers,
+        policy: global_policy,
     })
 }
 fn normalize_prefix(prefix: &mut String) -> Result<()> {

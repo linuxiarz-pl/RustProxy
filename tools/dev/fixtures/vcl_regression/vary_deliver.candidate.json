@@ -1,0 +1,29 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "name": "Vary",
+            "type": "set_header",
+            "value": "X-Public"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-deliver-1",
+        "match": "all",
+        "name": "VCL vcl_deliver line 1",
+        "stage": "deliver",
+        "vcl_flow": {
+          "count": 1,
+          "group": "g1",
+          "index": 0,
+          "version": 1
+        }
+      }
+    ],
+    "warnings": []
+  }
+}

@@ -2513,6 +2513,8 @@
                                         data-i18n="globalSecurityHeaders" type="button">Security headers</button>
                                     <button aria-selected="false" data-policy-settings-tab="headers"
                                         data-i18n="customHeaders" type="button">Global custom headers</button>
+                                    <button aria-selected="false" data-policy-settings-tab="policy"
+                                        data-i18n="policyTitle" role="tab" tabindex="-1" type="button">HTTP policies</button>
                                     <button aria-selected="false" data-policy-settings-tab="response"
                                         data-i18n="responseSettings" type="button">Client response</button>
                                 </nav>
@@ -2724,6 +2726,16 @@
                                         encoding and client-identity headers are protected.</p>
                                     <div class="form-actions"><button class="primary" data-i18n="saveHeaders"
                                             type="submit">Apply header rules</button></div>
+                                </form>
+                            </div>
+                            <div data-policy-settings-page="policy" hidden="">
+                                <form class="card edit-form" id="policy-form">
+                                    <div class="card-heading">
+                                        <h2 data-i18n="policyTitle">HTTP policies</h2>
+                                        <span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
+                                    </div>
+                                    <div id="global-policy-rules-root"></div>
+                                    <div class="form-actions"><button class="primary" data-i18n="policySave" type="submit">Apply HTTP policies</button></div>
                                 </form>
                             </div>
                             <div data-policy-settings-page="response" hidden="">

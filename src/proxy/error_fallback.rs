@@ -20,6 +20,7 @@ struct ErrorFallbackRequest {
     transport: Option<Transport>,
     snapshot: Arc<crate::config::Snapshot>,
     exchange: Option<Arc<Exchange>>,
+    http_policy: Option<HttpPolicy>,
     connection_lease: Option<Arc<ConnectionLease>>,
     stop: Option<ServerShutdown>,
     depth: u8,
@@ -35,6 +36,7 @@ impl ErrorFallbackRequest {
             transport: request.extensions().get::<Transport>().copied(),
             snapshot: snapshot.clone(),
             exchange: request.extensions().get::<Arc<Exchange>>().cloned(),
+            http_policy: request.extensions().get::<HttpPolicy>().cloned(),
             connection_lease: request.extensions().get::<Arc<ConnectionLease>>().cloned(),
             stop: request.extensions().get::<ServerShutdown>().cloned(),
             depth: request
@@ -51,6 +53,7 @@ impl ErrorFallbackRequest {
         peer: PeerAddr,
         local: LocalAddr,
         dispatch: InternalFallbackRoute,
+        target: &crate::config::CompiledRoute,
     ) -> Request {
         let mut request = Request::new(Body::from(body));
         *request.method_mut() = self.method.clone();
@@ -65,6 +68,44 @@ impl ErrorFallbackRequest {
         request.extensions_mut().insert(self.snapshot.clone());
         if let Some(exchange) = &self.exchange {
             request.extensions_mut().insert(exchange.clone());
+        }
+        if let Some(http_policy) = &self.http_policy {
+            let mut policy = http_policy
+                .0
+                .lock()
+                .unwrap_or_else(|error| error.into_inner());
+
+            let private_source = policy.backend.is_some()
+                || policy.scopes.iter().any(|scope| {
+                    scope.requires_private_response()
+                        || scope.has_stage(crate::policy::Stage::BackendRequest)
+                });
+            policy.cache.no_store |= private_source;
+            policy.cache.lookup = false;
+            policy.cache.ttl = None;
+            policy.cache.grace = None;
+            policy.backend = None;
+            policy.scopes =
+                policy_scope_list(&self.snapshot, target.frontend.as_deref(), Some(target));
+            policy.disabled |= policy_control_plane(Some(target));
+            policy.context.request_headers = self.headers.clone();
+            policy.context.method = self.method.as_str().to_owned();
+            policy.context.path = self.uri.path().to_owned();
+            policy.context.query = self.uri.query().map(str::to_owned);
+            policy.context.response_headers.clear();
+            policy.context.status = None;
+            policy.context.cache_status = None;
+            policy.context.srv_id = None;
+            policy.context.srv_url = None;
+            policy.context.backend_time = None;
+            policy.context.hash_key = None;
+            policy.context.lb_algorithm = target
+                .pool
+                .as_ref()
+                .map(|pool| pool.algorithm_name().to_owned());
+            policy.context.location = Some(target.name.clone());
+            policy.context.vhost = target.frontend.as_ref().map(|frontend| frontend.id.clone());
+            request.extensions_mut().insert(http_policy.clone());
         }
         if let Some(lease) = &self.connection_lease {
             request.extensions_mut().insert(lease.clone());
@@ -177,6 +218,7 @@ async fn execute_error_fallback(
             target: fallback.target.clone(),
             depth: template.depth.saturating_add(1),
         },
+        &target,
     );
     let mut response = Box::pin(forward_request(state, peer, local, request)).await;
     response.extensions_mut().insert(ErrorFallbackResponse);
@@ -208,3 +250,6 @@ fn intercept_route_origin_error(
         .insert(crate::pages::OriginProvidedResponse);
     response
 }
+
+#[cfg(test)]
+include!("error_fallback_policy_tests.rs");

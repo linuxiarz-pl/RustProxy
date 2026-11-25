@@ -14,3 +14,6 @@ include!("config/route_policy_tests.rs");
 include!("config/transport_tests.rs");
 #[cfg(test)]
 include!("config/routing_conditions_tests.rs");
+
+#[cfg(test)]
+include!("config/http_policy_tests.rs");

@@ -1,0 +1,224 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "name": "X-Req-Scope",
+            "type": "set_request_header",
+            "value": "first"
+          },
+          {
+            "name": "X-Req-Scope",
+            "type": "set_request_header",
+            "value": "local"
+          },
+          {
+            "name": "X-Remove",
+            "type": "remove_request_header"
+          },
+          {
+            "name": "X-Empty",
+            "type": "set_request_header",
+            "value": ""
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 2",
+        "stage": "request",
+        "vcl_flow": {
+          "count": 7,
+          "group": "g1",
+          "index": 0,
+          "version": 1
+        }
+      },
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-6",
+        "match": "all",
+        "name": "VCL vcl_recv branch line 6",
+        "stage": "request",
+        "vcl_flow": {
+          "branches": [
+            {
+              "any": [
+                [
+                  {
+                    "field": "header",
+                    "name": "X-Req-Scope",
+                    "operator": "equals",
+                    "values": [
+                      "local"
+                    ]
+                  }
+                ]
+              ]
+            }
+          ],
+          "count": 7,
+          "group": "g1",
+          "index": 1,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Seen",
+            "type": "set_request_header",
+            "value": "yes"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-6-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 6",
+        "stage": "request",
+        "vcl_flow": {
+          "count": 7,
+          "group": "g1",
+          "guards": [
+            {
+              "branch": 0,
+              "entry": 1
+            }
+          ],
+          "index": 2,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "x-beresp-scope",
+            "type": "set_backend_header",
+            "value": "first"
+          },
+          {
+            "name": "x-beresp-scope",
+            "type": "set_backend_header",
+            "value": "local"
+          },
+          {
+            "name": "x-origin-remove",
+            "type": "remove_backend_header"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-response-9",
+        "match": "all",
+        "name": "VCL vcl_backend_response line 9",
+        "stage": "response",
+        "vcl_flow": {
+          "count": 7,
+          "group": "g1",
+          "index": 3,
+          "version": 1
+        }
+      },
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-response-12",
+        "match": "all",
+        "name": "VCL vcl_backend_response branch line 12",
+        "stage": "response",
+        "vcl_flow": {
+          "branches": [
+            {
+              "any": [
+                [
+                  {
+                    "field": "response_header",
+                    "name": "X-Beresp-Scope",
+                    "operator": "equals",
+                    "values": [
+                      "local"
+                    ]
+                  }
+                ]
+              ]
+            }
+          ],
+          "count": 7,
+          "group": "g1",
+          "index": 4,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "x-beresp-seen",
+            "type": "set_backend_header",
+            "value": "yes"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-response-12-2",
+        "match": "all",
+        "name": "VCL vcl_backend_response line 12",
+        "stage": "response",
+        "vcl_flow": {
+          "count": 7,
+          "group": "g1",
+          "guards": [
+            {
+              "branch": 0,
+              "entry": 4
+            }
+          ],
+          "index": 5,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Deliver-Scope",
+            "type": "set_header",
+            "value": "first"
+          },
+          {
+            "name": "X-Deliver-Scope",
+            "type": "set_header",
+            "value": "local"
+          },
+          {
+            "name": "X-Origin-Deliver",
+            "type": "remove_header"
+          },
+          {
+            "name": "X-Empty-Response",
+            "type": "set_header",
+            "value": ""
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-deliver-15",
+        "match": "all",
+        "name": "VCL vcl_deliver line 15",
+        "stage": "deliver",
+        "vcl_flow": {
+          "count": 7,
+          "group": "g1",
+          "index": 6,
+          "version": 1
+        }
+      }
+    ],
+    "warnings": []
+  }
+}

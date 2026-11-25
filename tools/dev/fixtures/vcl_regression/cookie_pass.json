@@ -1,0 +1,48 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "type": "pass"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "Authorization",
+            "operator": "exists"
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 2",
+        "stage": "request",
+        "stop": true
+      },
+      {
+        "actions": [
+          {
+            "type": "cookie_pass"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "Cookie",
+            "operator": "exists"
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-3",
+        "match": "all",
+        "name": "VCL vcl_recv line 3",
+        "stage": "request",
+        "stop": true
+      }
+    ],
+    "warnings": []
+  }
+}

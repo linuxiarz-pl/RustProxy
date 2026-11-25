@@ -1,0 +1,96 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "name": "X-Flow",
+            "type": "set_request_header",
+            "value": "before-pass"
+          },
+          {
+            "type": "pass"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-3",
+        "match": "all",
+        "name": "VCL vcl_recv line 3",
+        "stage": "request",
+        "stop": true,
+        "vcl_flow": {
+          "count": 4,
+          "group": "g1",
+          "index": 0,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Bucket",
+            "type": "hash_header"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "hash_stage": true,
+        "id": "vcl-request-7",
+        "match": "all",
+        "name": "VCL vcl_hash line 7",
+        "stage": "request",
+        "vcl_flow": {
+          "count": 4,
+          "group": "g1",
+          "index": 1,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "x-independent-response",
+            "type": "set_backend_header",
+            "value": "yes"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-response-8",
+        "match": "all",
+        "name": "VCL vcl_backend_response line 8",
+        "stage": "response",
+        "vcl_flow": {
+          "count": 4,
+          "group": "g1",
+          "index": 2,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Independent-Deliver",
+            "type": "set_header",
+            "value": "yes"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-deliver-9",
+        "match": "all",
+        "name": "VCL vcl_deliver line 9",
+        "stage": "deliver",
+        "vcl_flow": {
+          "count": 4,
+          "group": "g1",
+          "index": 3,
+          "version": 1
+        }
+      }
+    ],
+    "warnings": []
+  }
+}

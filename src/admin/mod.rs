@@ -13,6 +13,7 @@ include!("file_logs.rs");
 include!("file_log_search.rs");
 include!("operations.rs");
 include!("cache_rules.rs");
+include!("policy.rs");
 include!("alerts.rs");
 include!("certificate_api.rs");
 include!("certificates.rs");

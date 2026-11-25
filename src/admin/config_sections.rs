@@ -8,6 +8,7 @@ enum ConfigSection {
     Transform,
     Forwarding,
     Headers,
+    Policy,
     Prometheus,
     Geoip,
     Administration,
@@ -37,6 +38,7 @@ impl ConfigSection {
             "transform" => Some(Self::Transform),
             "forwarding" => Some(Self::Forwarding),
             "headers" => Some(Self::Headers),
+            "policy" => Some(Self::Policy),
             "prometheus" => Some(Self::Prometheus),
             "geoip" => Some(Self::Geoip),
             "administration" => Some(Self::Administration),
@@ -67,6 +69,7 @@ impl ConfigSection {
             Self::Transform => json!(&config.transform),
             Self::Forwarding => json!(&config.forwarding),
             Self::Headers => json!(&config.headers),
+            Self::Policy => json!(&config.policy),
             Self::Prometheus => json!(&config.prometheus),
             Self::Geoip => json!(&config.geoip_updates),
             Self::Administration => json!(&config.administration),
@@ -126,6 +129,10 @@ impl ConfigSection {
             }
             Self::Forwarding => {
                 config.forwarding =
+                    serde_json::from_value(value).map_err(|error| invalid_section(name, error))?
+            }
+            Self::Policy => {
+                config.policy =
                     serde_json::from_value(value).map_err(|error| invalid_section(name, error))?
             }
             Self::Headers => {

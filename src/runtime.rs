@@ -12,3 +12,6 @@ include!("runtime/health_endpoint.rs");
 include!("runtime/tests.rs");
 #[cfg(test)]
 include!("runtime/headless_tls_tests.rs");
+
+#[cfg(test)]
+include!("runtime/policy_revision_tests.rs");

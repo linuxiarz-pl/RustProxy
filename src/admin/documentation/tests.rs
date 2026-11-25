@@ -10,6 +10,7 @@ mod tests {
             .iter()
             .any(|doc| doc["path"] == "docs/WEB_SERVER.md"));
         assert!(documents.iter().any(|doc| doc["path"] == "docs/PHP_FPM.md"));
+        assert!(documents.iter().any(|doc| doc["path"] == "docs/POLICY.md"));
         assert!(documents
             .iter()
             .any(|doc| doc["path"] == "docs/FEATURES.md"));

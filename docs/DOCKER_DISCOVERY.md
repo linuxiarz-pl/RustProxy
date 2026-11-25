@@ -2,6 +2,12 @@
 
 RustProxy discovers published Docker services through a **separate read-only Docker agent** on each Docker host. The RustProxy core does not need Docker-socket access. The agent observes Docker containers; RustProxy turns enabled assignments into dynamic, ordinary HTTP Vhosts.
 
+Since 0.42.0, a configured Docker assignment can persist an optional
+[HTTP policy](POLICY.md) alongside its other Vhost settings. The generated Vhost
+inherits that policy, including its location policies. Edit the assignment
+through the Docker Vhost configuration; changing a transient discovered Vhost
+does not replace the assignment as the source of configuration.
+
 ## Set up a Docker host
 
 Install the **optional Docker agent on each Linux Docker host**, not on the RustProxy server. It is distributed as a separate `rustproxy-docker-agent` DEB/RPM package and is **not built as FreeBSD `pkg`**. Docker Engine **or Podman**, systemd and access to the container API socket (`/var/run/docker.sock`, `/run/podman/podman.sock` or a rootless `$XDG_RUNTIME_DIR/podman/podman.sock`) are required at runtime. The agent detects the socket automatically (`RUSTPROXY_DOCKER_SOCKET=auto`); see [docker-agent/README.md](../docker-agent/README.md#podman) for Podman socket permissions.

@@ -4,6 +4,11 @@
 
 ## Practical examples and traffic scenarios
 
+The VCL subset below is preserved in 0.42.0. Optional [HTTP policy rules](POLICY.md)
+add named ACLs, header counts, maps, variables and staged operations alongside
+VCL, with explicit integration points. Those native capabilities are not new
+VCL syntax and do not imply full Varnish compatibility.
+
 The companion [VCL traffic cookbook](VCL_TRAFFIC_COOKBOOK.md) contains **12 VCL recipes and an additional Drupal 6 parent-domain example** (including an intentionally restricted importer example and a high-risk advanced example), an HTTP request/response behavior matrix, `curl` checks, expected `PASS`/`MISS`/`HIT` behavior and troubleshooting. The standalone source files are in [`examples/vcl/`](../examples/vcl/). They cover public catalogs, JSON APIs, private routes, CDN cookies, public static files, multilingual responses, A/B variants, SSE/webhooks/errors, safe header changes, query normalization and highly restricted Set-Cookie removal. Each example states its origin/privacy contract and importer limitations.
 
 | Goal | Available through imported VCL | Native GUI/API required or not supported |
@@ -151,6 +156,12 @@ The shared cache stores **HTTP status 200** responses only in this release. A po
 **Do not add a global “Ignore Vary” switch.** It risks wrong content under different encodings, languages, CORS origins, user-agent-specific responses or authenticated contexts. The existing narrowly scoped `Ignore Vary: Cookie for public static assets` option should remain restricted; fix unnecessary `Vary` at the origin when possible.
 
 ## 7. Graphical actions without a faithful imported VCL equivalent
+
+The corrected 0.42.0 importer preserves selected branches when their headers
+are changed or removed; forced cache also separates missing, empty and present
+Cookie/Authorization values before lookup. Older flat VCL
+conversions need re-import from their original source to gain branch selection;
+native graphical rules keep their existing evaluation order.
 
 These capabilities exist in RustProxy's JSON/graphical cache rules but should **not** be inferred to work by pasting arbitrary VCL syntax:
 

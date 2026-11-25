@@ -100,13 +100,6 @@ fn cache_revision(config: &config::Config) -> u64 {
     cache.expose_only_hits = false;
     cache.expose_detailed_status = false;
     cache.via_header = None;
-    // Operational tuning: memory/eviction limits, COLD demotion and GC,
-    // request coalescing, stale-if-error triggers and proactive refresh.
-    // They change how the cache is run, not what a stored object contains or
-    // who may receive it, so changing them must not purge HOT/COLD. New limits
-    // apply immediately (`Cache::configure` evicts above a lowered limit).
-    // Representation/privacy fields (enabled, varnish_compatible, TTL/grace,
-    // static Cookie policy, rules, cold_enabled/cold_path) stay in the digest.
     let neutral = crate::cache::Settings::default();
     cache.max_bytes = neutral.max_bytes;
     cache.max_object_bytes = neutral.max_object_bytes;
@@ -147,14 +140,19 @@ fn cache_revision(config: &config::Config) -> u64 {
     for service in &mut web_services {
         service.sendfile = crate::web_server::SendfileMode::Off;
     }
-    cache_digest(&(
+    let legacy = cache_digest(&(
         &cache,
         &transform,
         &config.headers,
         &config.forwarding,
         &web_services,
         &config.php_fpm_profiles,
-    ))
+    ));
+    if config.policy.is_empty() {
+        legacy
+    } else {
+        cache_digest(&(legacy, &config.policy))
+    }
 }
 
 fn cache_digest<T: serde::Serialize>(value: &T) -> u64 {

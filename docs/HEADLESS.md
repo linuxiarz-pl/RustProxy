@@ -53,6 +53,14 @@ The file can contain secrets: Docker agent tokens, client secrets of login provi
 
 ## Minimal configuration
 
+The optional [HTTP policy](POLICY.md) format also works in headless mode. See
+[`examples/policy-vary.json`](../examples/policy-vary.json) for the duplicate
+`Vary` ACL case and
+[`examples/policy-vcl-cooperation.json`](../examples/policy-vcl-cooperation.json)
+for policy classification consumed by existing VCL-style cache rules. JSON is
+the saved format; use the panel importer/API to convert supported HAProxy text
+before placing the resulting `policy` object in a headless configuration.
+
 The smallest useful file is a single vhost ([`examples/headless-minimal.json`](../examples/headless-minimal.json)). `"*"` as the host makes it answer every hostname and IP address that no other vhost claims, so no domain is needed:
 
 ```json

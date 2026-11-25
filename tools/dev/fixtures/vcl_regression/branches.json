@@ -1,0 +1,297 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "set_request_header",
+            "value": "alpha"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-Mode",
+            "operator": "equals",
+            "values": [
+              "alpha"
+            ]
+          },
+          {
+            "field": "header",
+            "name": "X-Skip",
+            "negate": true,
+            "operator": "exists"
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-3",
+        "match": "all",
+        "name": "VCL vcl_recv line 3",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "set_request_header",
+            "value": "beta"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-Mode",
+            "negate": true,
+            "operator": "equals",
+            "values": [
+              "alpha"
+            ]
+          },
+          {
+            "field": "header",
+            "name": "X-Mode",
+            "operator": "regex",
+            "values": [
+              "^b"
+            ]
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-5",
+        "match": "all",
+        "name": "VCL vcl_recv line 5",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "set_request_header",
+            "value": "beta"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-Mode",
+            "negate": true,
+            "operator": "equals",
+            "values": [
+              "alpha"
+            ]
+          },
+          {
+            "field": "header",
+            "name": "X-Fallback",
+            "operator": "equals",
+            "values": [
+              "yes"
+            ]
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-5-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 5",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "set_request_header",
+            "value": "beta"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-Skip",
+            "operator": "exists"
+          },
+          {
+            "field": "header",
+            "name": "X-Mode",
+            "operator": "regex",
+            "values": [
+              "^b"
+            ]
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-5-3",
+        "match": "all",
+        "name": "VCL vcl_recv line 5",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "set_request_header",
+            "value": "beta"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-Skip",
+            "operator": "exists"
+          },
+          {
+            "field": "header",
+            "name": "X-Fallback",
+            "operator": "equals",
+            "values": [
+              "yes"
+            ]
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-5-4",
+        "match": "all",
+        "name": "VCL vcl_recv line 5",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "set_request_header",
+            "value": "other"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-Mode",
+            "negate": true,
+            "operator": "equals",
+            "values": [
+              "alpha"
+            ]
+          },
+          {
+            "field": "header",
+            "name": "X-Mode",
+            "negate": true,
+            "operator": "regex",
+            "values": [
+              "^b"
+            ]
+          },
+          {
+            "field": "header",
+            "name": "X-Fallback",
+            "negate": true,
+            "operator": "equals",
+            "values": [
+              "yes"
+            ]
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-7",
+        "match": "all",
+        "name": "VCL vcl_recv line 7",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "set_request_header",
+            "value": "other"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-Skip",
+            "operator": "exists"
+          },
+          {
+            "field": "header",
+            "name": "X-Mode",
+            "negate": true,
+            "operator": "regex",
+            "values": [
+              "^b"
+            ]
+          },
+          {
+            "field": "header",
+            "name": "X-Fallback",
+            "negate": true,
+            "operator": "equals",
+            "values": [
+              "yes"
+            ]
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-7-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 7",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Seen",
+            "type": "set_request_header",
+            "value": "yes"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-Class",
+            "operator": "equals",
+            "values": [
+              "alpha"
+            ]
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-9",
+        "match": "all",
+        "name": "VCL vcl_recv line 9",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "type": "lookup"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-10",
+        "match": "all",
+        "name": "VCL vcl_recv line 10",
+        "stage": "request",
+        "stop": true
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "hash_header"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "hash_stage": true,
+        "id": "vcl-request-12",
+        "match": "all",
+        "name": "VCL vcl_hash line 12",
+        "stage": "request"
+      }
+    ],
+    "warnings": []
+  }
+}

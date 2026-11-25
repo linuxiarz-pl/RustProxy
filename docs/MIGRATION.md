@@ -17,6 +17,8 @@ A managed install uses `update.sh`; an unmanaged source-tree install must follow
 | Change area | What to review |
 |---|---|
 | **Cache** | Operational Vhost saves aim to retain compatible HOT/COLD cache. Content-affecting changes invalidate a scope; older disk cache objects can require refilling. Validate actual behavior before rollout. |
+| **0.42.0 VCL imports** | Fresh imports preserve branch selection with validated `vcl_flow` metadata. Existing flat conversions keep their old behavior; re-import the original source and replace the old rules to fix branches that mutate their own conditions. Keep a pre-upgrade configuration for rollback; do not strip the new metadata. See [VCL upgrade guidance](VCL.md#recognized-conditions-and-expressions). |
+| **0.42.0 credential variants** | Corrected force-cache/VCL-lookup keys use a new internal namespace, so older entries in those modes require a refill. Unaffected cache keys and the COLD file format stay compatible. Normal credential bypass and explicit pass remain in force. |
 | **Web Server** | `sendfile=auto` is an optional Linux cleartext HTTP/1.1 path; default is `off`. No existing service needs to enable it. |
 | **0.32.x origin protocols** | Legacy backend `http2` remains compatible on TLS (H2/H1) and H2C for plain HTTP. New strict `h2` must be set explicitly. |
 | **0.33.x Overview** | Dashboard presets/layouts are per administrator, independent from Vhost configuration; existing preferences should be retained and new widgets may remain hidden. |

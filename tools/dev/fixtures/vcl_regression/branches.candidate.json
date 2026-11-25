@@ -1,0 +1,254 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-2",
+        "match": "all",
+        "name": "VCL vcl_recv branch line 2",
+        "stage": "request",
+        "vcl_flow": {
+          "branches": [
+            {
+              "any": [
+                [
+                  {
+                    "field": "header",
+                    "name": "X-Mode",
+                    "operator": "equals",
+                    "values": [
+                      "alpha"
+                    ]
+                  },
+                  {
+                    "field": "header",
+                    "name": "X-Skip",
+                    "negate": true,
+                    "operator": "exists"
+                  }
+                ]
+              ]
+            },
+            {
+              "any": [
+                [
+                  {
+                    "field": "header",
+                    "name": "X-Mode",
+                    "operator": "regex",
+                    "values": [
+                      "^b"
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "field": "header",
+                    "name": "X-Fallback",
+                    "operator": "equals",
+                    "values": [
+                      "yes"
+                    ]
+                  }
+                ]
+              ]
+            },
+            {
+              "any": [
+                []
+              ]
+            }
+          ],
+          "count": 8,
+          "group": "g1",
+          "index": 0,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "set_request_header",
+            "value": "alpha"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-3",
+        "match": "all",
+        "name": "VCL vcl_recv line 3",
+        "stage": "request",
+        "vcl_flow": {
+          "count": 8,
+          "group": "g1",
+          "guards": [
+            {
+              "branch": 0,
+              "entry": 0
+            }
+          ],
+          "index": 1,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "set_request_header",
+            "value": "beta"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-5",
+        "match": "all",
+        "name": "VCL vcl_recv line 5",
+        "stage": "request",
+        "vcl_flow": {
+          "count": 8,
+          "group": "g1",
+          "guards": [
+            {
+              "branch": 1,
+              "entry": 0
+            }
+          ],
+          "index": 2,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "set_request_header",
+            "value": "other"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-7",
+        "match": "all",
+        "name": "VCL vcl_recv line 7",
+        "stage": "request",
+        "vcl_flow": {
+          "count": 8,
+          "group": "g1",
+          "guards": [
+            {
+              "branch": 2,
+              "entry": 0
+            }
+          ],
+          "index": 3,
+          "version": 1
+        }
+      },
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-9",
+        "match": "all",
+        "name": "VCL vcl_recv branch line 9",
+        "stage": "request",
+        "vcl_flow": {
+          "branches": [
+            {
+              "any": [
+                [
+                  {
+                    "field": "header",
+                    "name": "X-Class",
+                    "operator": "equals",
+                    "values": [
+                      "alpha"
+                    ]
+                  }
+                ]
+              ]
+            }
+          ],
+          "count": 8,
+          "group": "g1",
+          "index": 4,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Seen",
+            "type": "set_request_header",
+            "value": "yes"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-9-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 9",
+        "stage": "request",
+        "vcl_flow": {
+          "count": 8,
+          "group": "g1",
+          "guards": [
+            {
+              "branch": 0,
+              "entry": 4
+            }
+          ],
+          "index": 5,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "type": "lookup"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-10",
+        "match": "all",
+        "name": "VCL vcl_recv line 10",
+        "stage": "request",
+        "stop": true,
+        "vcl_flow": {
+          "count": 8,
+          "group": "g1",
+          "index": 6,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Class",
+            "type": "hash_header"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "hash_stage": true,
+        "id": "vcl-request-12",
+        "match": "all",
+        "name": "VCL vcl_hash line 12",
+        "stage": "request",
+        "vcl_flow": {
+          "count": 8,
+          "group": "g1",
+          "index": 7,
+          "version": 1
+        }
+      }
+    ],
+    "warnings": []
+  }
+}

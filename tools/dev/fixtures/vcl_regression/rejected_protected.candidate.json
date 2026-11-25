@@ -1,0 +1,37 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "name": "X-Before",
+            "type": "set_request_header",
+            "value": "yes"
+          },
+          {
+            "name": "X-After",
+            "type": "set_request_header",
+            "value": "yes"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 2",
+        "stage": "request",
+        "vcl_flow": {
+          "count": 1,
+          "group": "g1",
+          "index": 0,
+          "version": 1
+        }
+      }
+    ],
+    "warnings": [
+      "line 3: request header authorization cannot be changed by cache rules",
+      "line 4: request header host cannot be changed by cache rules"
+    ]
+  }
+}

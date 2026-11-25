@@ -96,8 +96,7 @@ def main() -> None:
         f'{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(ROOT).as_posix()}\n'
         for path in paths
     )
-    #checksum.write_text(sums, encoding='utf-8', newline='\n')
-    checksum.write_text(sums, encoding='utf-8')
+    checksum.write_text(sums, encoding='utf-8', newline='\n')
     timestamp = release_datetime()
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, 'w') as archive:

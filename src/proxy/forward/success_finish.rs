@@ -7,17 +7,18 @@ if response.status() == StatusCode::NOT_MODIFIED && revalidation_sent {
         crate::cache::normalize_static_cookie_vary(
             StatusCode::OK, &mut merged, cache_settings,
             upstream_started.elapsed(), ignore_static_cookie,
-            &crate::cache::ResponseOverrides::NONE,
+            &cache_rule_overrides,
         );
         let client_not_modified =
             crate::cache::conditional_not_modified(&client_conditionals, &merged);
-        let mut revalidated = if let Some(mut hit) = state.cache.publish_revalidated(
+        let mut revalidated = if let Some(mut hit) = state.cache.publish_revalidated_with(
             ticket.clone(),
             cached,
             merged.clone(),
             &origin_validation_headers,
             cache_settings,
             upstream_started.elapsed(),
+            &cache_rule_overrides,
         ) {
             if !client_not_modified {
                 if let crate::cache::RangeSelection::Single(range) = range_selection {
@@ -160,7 +161,7 @@ if let (Some(ticket), Some(plan), Some(transformed)) =
     );
 
     if cache_settings.proactive_refresh_enabled && proactive_remaining_ttl > 0
-        && !force_vary_cookie && !force_vary_authorization
+        && !cache_refresh_requires_request
     {
         schedule_proactive_refresh(
             CacheRefreshContext {

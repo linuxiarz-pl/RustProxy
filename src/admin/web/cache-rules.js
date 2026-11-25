@@ -40,13 +40,70 @@ window.rustProxyCacheRules = (() => {
     return { id, name: t("cacheRuleNewName"), enabled: true, stage, match: "all", conditions: [], actions: [{ type: ACTIONS[stage][0] }], stop: false, vhosts: [] };
   }
   function normalize(rule) {
-    return { id: rule.id, name: rule.name || "", enabled: rule.enabled !== false, stage: rule.stage || "request", match: rule.match || "all", conditions: (rule.conditions || []).map(c => ({ ...c, values: [...(c.values || [])] })), actions: (rule.actions || []).map(a => ({ ...a })), stop: !!rule.stop, hash_stage: !!rule.hash_stage, vhosts: [...(rule.vhosts || [])] };
+    return { ...structuredClone(rule), id: rule.id, name: rule.name || "", enabled: rule.enabled !== false, stage: rule.stage || "request", match: rule.match || "all", conditions: (rule.conditions || []).map(c => ({ ...structuredClone(c), values: [...(c.values || [])] })), actions: structuredClone(rule.actions || []), stop: !!rule.stop, hash_stage: !!rule.hash_stage, vhosts: [...(rule.vhosts || [])] };
   }
   function clean(rule, global) {
-    const out = { id: rule.id, name: rule.name, enabled: rule.enabled, stage: rule.stage, match: rule.match, conditions: rule.conditions.map(c => { const item = { field: c.field, operator: c.operator, values: c.operator === "exists" ? [] : c.values }; if (FIELDS[c.field]?.name) item.name = c.name || ""; if (c.negate) item.negate = true; return item; }), actions: rule.actions.map(a => ({ ...a })), stop: rule.stop };
+    const out = { ...structuredClone(rule), id: rule.id, name: rule.name, enabled: rule.enabled, stage: rule.stage, match: rule.match, conditions: rule.conditions.map(c => { const item = { ...structuredClone(c), field: c.field, operator: c.operator, values: c.operator === "exists" ? [] : [...c.values] }; if (FIELDS[c.field]?.name) item.name = c.name || ""; if (c.negate) item.negate = true; return item; }), actions: structuredClone(rule.actions), stop: rule.stop };
+    delete out.hash_stage;
+    delete out.vhosts;
     if (rule.hash_stage) out.hash_stage = true;
-    if (global && rule.vhosts.length) out.vhosts = rule.vhosts;
+    if (global && rule.vhosts.length) out.vhosts = [...rule.vhosts];
     return out;
+  }
+  const flowMarker = rule => Array.isArray(rule.vcl_flow?.branches) && rule.vcl_flow.branches.length > 0;
+  function flowFailure(rule) { return new Error(t("cacheRulesFlowInvalid").replace("{rule}", rule?.name || rule?.id || "VCL")); }
+  // Structural checks only. Conditions/actions are evaluated and validated by
+  // Rust; this prevents UI operations from splitting or silently flattening a
+  // saved imported program before it reaches that compiler.
+  function validateFlow(rules) {
+    const groups = new Map();
+    rules.forEach((rule, position) => {
+      const flow = rule.vcl_flow;
+      if (!flow) return;
+      if (flow.version !== 1 || typeof flow.group !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(flow.group) ||
+          !Number.isInteger(flow.index) || flow.index < 0 || flow.index >= MAX_RULES || !Number.isInteger(flow.count) || flow.count < 1 || flow.count > MAX_RULES ||
+          !Array.isArray(flow.guards || []) || (flow.guards || []).length > 16 ||
+          !Array.isArray(flow.branches || []) || (flow.branches || []).length > 16) throw flowFailure(rule);
+      if (!groups.has(flow.group)) groups.set(flow.group, []);
+      groups.get(flow.group).push({ rule, position });
+    });
+    for (const members of groups.values()) {
+      const first = members[0], count = first.rule.vcl_flow.count;
+      if (members.length !== count) throw flowFailure(first.rule);
+      let conditionCount = 0;
+      const activeEntries = new Set(), lastBranches = new Map();
+      members.forEach(({ rule, position }, index) => {
+        const flow = rule.vcl_flow, guards = flow.guards || [];
+        if (position !== first.position + index || flow.index !== index || flow.count !== count ||
+            rule.enabled !== first.rule.enabled || JSON.stringify(rule.vhosts) !== JSON.stringify(first.rule.vhosts) ||
+            rule.conditions.length || rule.match !== "all") throw flowFailure(rule);
+        if (flowMarker(rule) && (rule.actions.length || rule.stop)) throw flowFailure(rule);
+        guards.forEach((guard, depth) => {
+          if (!guard || !Number.isInteger(guard.entry) || !Number.isInteger(guard.branch)) throw flowFailure(rule);
+          const entry = members[guard.entry]?.rule;
+          const ancestors = entry?.vcl_flow?.guards || [];
+          if (guard.entry < 0 || guard.entry >= index || !activeEntries.has(guard.entry) || guard.branch < 0 || !entry || !flowMarker(entry) ||
+              guard.branch >= entry.vcl_flow.branches.length || rule.stage !== entry.stage || rule.hash_stage !== entry.hash_stage ||
+              ancestors.length !== depth || ancestors.some((ancestor, i) => ancestor.entry !== guards[i].entry || ancestor.branch !== guards[i].branch) ||
+              guard.branch < (lastBranches.get(guard.entry) ?? 0)) throw flowFailure(rule);
+          lastBranches.set(guard.entry, guard.branch);
+        });
+        for (const entry of activeEntries) if (!guards.some(guard => guard.entry === entry)) activeEntries.delete(entry);
+        if (flowMarker(rule)) activeEntries.add(index);
+        (flow.branches || []).forEach((branch, branchIndex, branches) => {
+          if (!branch || !Array.isArray(branch.any) || !branch.any.length || branch.any.length > 128 ||
+              branch.any.some(clause => !Array.isArray(clause) || clause.length > 16)) throw flowFailure(rule);
+          if (branch.any.some(clause => !clause.length) && (branch.any.length !== 1 || branchIndex !== branches.length - 1)) throw flowFailure(rule);
+          conditionCount += branch.any.reduce((sum, clause) => sum + clause.length, 0);
+          if (conditionCount > 2048) throw flowFailure(rule);
+        });
+      });
+    }
+  }
+  function newFlowGroup(taken) {
+    let group;
+    do { group = `vcl-${Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("")}`; } while (taken.has(group));
+    taken.add(group); return group;
   }
   const esc = value => String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   const reEsc = value => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -132,6 +189,7 @@ window.rustProxyCacheRules = (() => {
     return conditions.length ? `${description}\nif (${joined}) {\n${body}\n}` : `${description}\n${body.replace(/^ {4}/gm, "")}`;
   }
   function exportVcl(rules) {
+    if (rules.some(rule => rule.vcl_flow)) throw new Error(t("cacheRulesFlowExportJson"));
     const subs = { request: "vcl_recv", response: "vcl_backend_response", deliver: "vcl_deliver" };
     const blocks = [
       "vcl 4.1;",
@@ -502,12 +560,29 @@ window.rustProxyCacheRules = (() => {
     for (const isolated of [tester.node, importBox, catalog]) for (const type of ["input", "change"]) isolated.addEventListener(type, event => event.stopPropagation());
     root.addEventListener("keydown", event => { if (event.key === "Enter" && event.target.matches?.("input:not([type=checkbox])")) event.preventDefault(); });
     function taken() { return new Set(rules.map(rule => rule.id)); }
+    function unit(index) {
+      const group = rules[index]?.vcl_flow?.group;
+      if (!group) return { start: index, length: 1, members: [rules[index]] };
+      const start = rules.findIndex(rule => rule.vcl_flow?.group === group);
+      const members = rules.filter(rule => rule.vcl_flow?.group === group);
+      return { start, length: members.length, members };
+    }
+    function safelyEditFlow(action) {
+      try { validateFlow(rules); action(); } catch (error) { render(); toast(error.message, true); }
+    }
+    function updateExport() {
+      const hasFlow = rules.some(rule => rule.vcl_flow);
+      exportButton.textContent = t(hasFlow ? "cacheRulesExportJson" : "cacheRulesExportVcl");
+      exportSummary.textContent = t(hasFlow ? "cacheRulesJsonPreview" : "cacheRulesVclPreview");
+      exportPre.textContent = hasFlow ? JSON.stringify(rules.map(rule => clean(rule, scope === "global")), null, 2) : exportVcl(rules);
+    }
     if (scope === "global") {
       void loadTargets();
       document.addEventListener("rustproxy-cache-targets", () => { if (root.isConnected && open.size) render(); });
     }
     function renderNotices() {
       notices.replaceChildren();
+      if (rules.some(rule => rule.vcl_flow)) notices.append(el("p", t("cacheRulesFlowHelp"), "fine cache-rules-notice"));
       if (scope !== "vhost") return;
       const globals = applicableGlobals(vhostId);
       if (ignoreGlobal) { if (globals.length) notices.append(el("p", t("cacheRulesGlobalSkipped").replace("{count}", globals.length), "fine cache-rules-notice")); return; }
@@ -524,11 +599,21 @@ window.rustProxyCacheRules = (() => {
       list.replaceChildren(...rules.map((rule, index) => ruleCard(rule, index)));
       empty.hidden = rules.length > 0;
       addButton.disabled = rules.length >= MAX_RULES;
-      exportPre.textContent = exportVcl(rules);
+      updateExport();
       renderNotices();
     }
-    function move(from, to) { if (to < 0 || to >= rules.length) return; const [item] = rules.splice(from, 1); rules.splice(to, 0, item); render(); changed(); }
+    function move(from, to) {
+      if (from < 0 || from >= rules.length || to < 0 || to >= rules.length) return;
+      safelyEditFlow(() => {
+        const source = unit(from), target = unit(to);
+        if (source.start === target.start) return;
+        const destination = source.start < target.start ? target.start + target.length - source.length : target.start;
+        const moved = rules.splice(source.start, source.length);
+        rules.splice(destination, 0, ...moved); render(); changed();
+      });
+    }
     function ruleCard(rule, index) {
+      const grouped = !!rule.vcl_flow, block = unit(index);
       const card = el("div", undefined, `cache-rule${rule.enabled ? "" : " is-disabled"}${open.has(rule.id) ? " is-open" : ""}`); card.draggable = true; card.dataset.index = index;
       card.addEventListener("dragstart", event => { event.dataTransfer.setData("text/plain", String(index)); card.classList.add("is-dragging"); });
       card.addEventListener("dragend", () => card.classList.remove("is-dragging"));
@@ -536,23 +621,36 @@ window.rustProxyCacheRules = (() => {
       card.addEventListener("dragleave", () => card.classList.remove("is-drop"));
       card.addEventListener("drop", event => { event.preventDefault(); card.classList.remove("is-drop"); const from = Number(event.dataTransfer.getData("text/plain")); if (Number.isInteger(from) && from !== index) move(from, index); });
       const head = el("div", undefined, "cache-rule-head");
-      const grip = el("span", "⠿", "cache-rule-grip"); grip.title = t("cacheRulesDrag");
+      const grip = el("span", "⠿", "cache-rule-grip"); grip.title = t(grouped ? "cacheRulesFlowMove" : "cacheRulesDrag");
       const toggle = el("input", undefined, "switch"); toggle.type = "checkbox"; toggle.checked = rule.enabled; toggle.setAttribute("aria-label", t("enabled"));
-      toggle.addEventListener("change", () => { rule.enabled = toggle.checked; card.classList.toggle("is-disabled", !rule.enabled); exportPre.textContent = exportVcl(rules); changed(); });
+      toggle.addEventListener("change", () => safelyEditFlow(() => { for (const item of block.members) item.enabled = toggle.checked; render(); changed(); }));
       const title = el("button", undefined, "cache-rule-title"); title.type = "button"; title.dataset.uiIconName = "none";
-      title.append(el("b", rule.name || rule.id), el("span", t(STAGE_KEYS[rule.stage]), "pill cache-rule-stage"), el("span", summary(rule), "fine cache-rule-summary"));
+      title.append(el("b", rule.name || rule.id), el("span", t(STAGE_KEYS[rule.stage]), "pill cache-rule-stage"), el("span", flowMarker(rule) ? t("cacheRuleFlowBranch") : summary(rule), "fine cache-rule-summary"));
       title.addEventListener("click", () => { if (open.has(rule.id)) open.delete(rule.id); else open.add(rule.id); render(); });
       const hitKey = scope === "vhost" ? `vhost:${vhostId}:${rule.id}` : `global:${rule.id}`;
       const hitCount = el("span", hits[hitKey] != null ? t("cacheRulesHits").replace("{count}", fmt(hits[hitKey])) : "", "fine cache-rule-hits");
       hitCount.dataset.hitKey = hitKey;
       const actions = el("span", undefined, "cache-rule-actions");
-      const up = el("button", "↑", "quiet"); up.type = "button"; up.disabled = index === 0; up.setAttribute("aria-label", t("cacheRulesMoveUp")); up.addEventListener("click", () => move(index, index - 1));
-      const down = el("button", "↓", "quiet"); down.type = "button"; down.disabled = index === rules.length - 1; down.setAttribute("aria-label", t("cacheRulesMoveDown")); down.addEventListener("click", () => move(index, index + 1));
-      const copy = el("button", t("cacheRulesDuplicate"), "quiet"); copy.type = "button"; copy.addEventListener("click", () => { if (rules.length >= MAX_RULES) return; const clone = normalize(structuredClone(rule)); clone.id = slug(`${rule.id}-copy`, taken()); clone.name = `${rule.name || rule.id} (${t("cacheRulesCopySuffix")})`; rules.splice(index + 1, 0, clone); open.add(clone.id); render(); changed(); });
-      const remove = el("button", t("remove"), "quiet danger"); remove.type = "button"; remove.addEventListener("click", () => { rules.splice(index, 1); open.delete(rule.id); render(); changed(); });
+      const up = el("button", "↑", "quiet"); up.type = "button"; up.disabled = block.start === 0; up.setAttribute("aria-label", t("cacheRulesMoveUp")); up.addEventListener("click", () => move(index, block.start - 1));
+      const down = el("button", "↓", "quiet"); down.type = "button"; down.disabled = block.start + block.length === rules.length; down.setAttribute("aria-label", t("cacheRulesMoveDown")); down.addEventListener("click", () => move(index, block.start + block.length));
+      const copy = el("button", t(grouped ? "cacheRulesFlowDuplicate" : "cacheRulesDuplicate"), "quiet"); copy.type = "button"; copy.disabled = rules.length + block.length > MAX_RULES;
+      copy.addEventListener("click", () => safelyEditFlow(() => {
+        if (rules.length + block.length > MAX_RULES) { toast(t("cacheRulesLimit"), true); return; }
+        const ids = taken(), group = grouped ? newFlowGroup(new Set(rules.map(item => item.vcl_flow?.group).filter(Boolean))) : null;
+        const copies = block.members.map(item => {
+          const clone = normalize(item); clone.id = slug(`${item.id}-copy`, ids); ids.add(clone.id);
+          clone.name = `${item.name || item.id} (${t("cacheRulesCopySuffix")})`;
+          if (group) clone.vcl_flow.group = group;
+          return clone;
+        });
+        rules.splice(block.start + block.length, 0, ...copies); open.add(copies[0].id); render(); changed();
+      }));
+      const remove = el("button", t(grouped ? "cacheRulesFlowRemove" : "remove"), "quiet danger"); remove.type = "button";
+      remove.addEventListener("click", () => safelyEditFlow(() => { rules.splice(block.start, block.length); for (const item of block.members) open.delete(item.id); render(); changed(); }));
       actions.append(up, down, copy, remove);
       head.append(grip, toggle, title, hitCount, actions);
       card.append(head);
+      if (grouped) card.append(el("p", t("cacheRuleFlowPart").replace("{index}", rule.vcl_flow.index + 1).replace("{count}", rule.vcl_flow.count), "fine cache-rules-notice cache-rule-note"));
       if (scope === "global") for (const note of globalOverrideNotes(rule)) card.append(el("p", note, "fine cache-rules-notice cache-rule-note"));
       if (cookieOnlyPass(rule)) {
         // Controlled migration: an explicit pass is never relaxed automatically.
@@ -568,16 +666,19 @@ window.rustProxyCacheRules = (() => {
     }
     function ruleEditor(rule) {
       const body = el("div", undefined, "cache-rule-body");
+      const grouped = !!rule.vcl_flow, marker = flowMarker(rule);
       const grid = el("div", undefined, "cache-rule-grid");
       const name = textInput(rule.name, t("cacheRuleNamePlaceholder")); name.maxLength = 96;
       name.addEventListener("input", () => { rule.name = name.value; changed(); syncPreview(); });
       const id = textInput(rule.id, "", "mono"); id.maxLength = 64; id.pattern = "[A-Za-z0-9_\\-]{1,64}";
       id.addEventListener("change", () => { const value = id.value.trim(); if (!/^[A-Za-z0-9_-]{1,64}$/.test(value) || (value !== rule.id && taken().has(value))) { id.value = rule.id; toast(t("cacheRuleIdInvalid"), true); return; } open.delete(rule.id); rule.id = value; open.add(value); changed(); });
       const stage = select(STAGES.map(value => [value, t(STAGE_KEYS[value])]), rule.stage, t("cacheRuleStage"));
-      stage.addEventListener("change", () => { rule.stage = stage.value; if (rule.stage !== "request") rule.hash_stage = false; rule.actions = rule.actions.filter(a => ACTIONS[rule.stage].includes(a.type)); if (!rule.actions.length && !rule.stop) rule.actions = [{ type: ACTIONS[rule.stage][0] }]; rule.conditions = rule.conditions.filter(c => FIELDS[c.field].stages.includes(rule.stage)); render(); changed(); });
+      stage.disabled = grouped;
+      stage.addEventListener("change", () => { if (grouped) { stage.value = rule.stage; toast(t("cacheRulesFlowStructureLocked"), true); return; } rule.stage = stage.value; if (rule.stage !== "request") rule.hash_stage = false; rule.actions = rule.actions.filter(a => ACTIONS[rule.stage].includes(a.type)); if (!rule.actions.length && !rule.stop) rule.actions = [{ type: ACTIONS[rule.stage][0] }]; rule.conditions = rule.conditions.filter(c => FIELDS[c.field].stages.includes(rule.stage)); render(); changed(); });
       const match = select([["all", t("cacheRuleMatchAll")], ["any", t("cacheRuleMatchAny")]], rule.match, t("cacheRuleMatch"));
-      match.addEventListener("change", () => { rule.match = match.value; changed(); syncPreview(); });
-      const stop = el("input", undefined, "switch"); stop.type = "checkbox"; stop.checked = rule.stop; stop.addEventListener("change", () => { rule.stop = stop.checked; changed(); });
+      match.disabled = grouped;
+      match.addEventListener("change", () => { if (grouped) { match.value = rule.match; toast(t("cacheRulesFlowStructureLocked"), true); return; } rule.match = match.value; changed(); syncPreview(); });
+      const stop = el("input", undefined, "switch"); stop.type = "checkbox"; stop.checked = rule.stop; stop.disabled = grouped; stop.addEventListener("change", () => { if (grouped) { stop.checked = rule.stop; toast(t("cacheRulesFlowStructureLocked"), true); return; } rule.stop = stop.checked; changed(); });
       const labeled = (key, control, help) => { const label = el("label", undefined, "cache-rule-field"); label.append(el("span", t(key)), control); if (help) label.append(el("small", t(help), "fine")); return label; };
       const stopLabel = el("label", undefined, "check cache-rule-stop"); stopLabel.append(stop, el("span", t("cacheRuleStop")));
       grid.append(labeled("cacheRuleName", name), labeled("cacheRuleId", id), labeled("cacheRuleStage", stage, `cacheRuleStageHelp${rule.stage[0].toUpperCase()}${rule.stage.slice(1)}`), labeled("cacheRuleMatch", match), stopLabel);
@@ -585,32 +686,40 @@ window.rustProxyCacheRules = (() => {
       if (scope === "global") {
         const vhostItems = targetList().map(target => ({ id: target.id, title: targetTitle(target), detail: target.docker ? target.id : (target.hosts || []).slice(0, 3).join(", "), search: (target.hosts || []).join(" "), badge: target.docker ? "Docker" : "", badgeClass: "is-allow" }));
         const picker = window.rustProxyChoicePicker.create({ className: "cache-rule-vhosts", selected: rule.vhosts, items: vhostItems, limit: 64, labels: { choose: "cacheRuleVhostsAll", selected: "cacheRuleVhostsSelected", none: "cacheRuleVhostsNone", empty: "cacheRuleVhostsEmpty" } });
-        picker.addEventListener("choicechange", event => { rule.vhosts = event.detail || []; exportPre.textContent = exportVcl(rules); });
-        picker.addEventListener("change", changed);
+        picker.addEventListener("choicechange", event => {
+          if (grouped) safelyEditFlow(() => { for (const item of unit(rules.indexOf(rule)).members) item.vhosts = [...(event.detail || [])]; render(); changed(); });
+          else { rule.vhosts = event.detail || []; updateExport(); }
+        });
+        picker.addEventListener("change", () => { if (!grouped) changed(); });
         const field = el("div", undefined, "cache-rule-field cache-rule-vhosts-field"); field.append(el("span", t("cacheRuleVhosts")), picker, el("small", t("cacheRuleVhostsHelp"), "fine"));
         body.append(field);
       }
       const conditions = el("div", undefined, "cache-rule-section");
       conditions.append(el("h4", t("cacheRuleConditions")));
       const conditionRows = el("div", undefined, "cache-rule-rows");
-      rule.conditions.forEach((condition, index) => conditionRows.append(conditionRow(rule, condition, index)));
-      if (!rule.conditions.length) conditionRows.append(el("p", t("cacheRuleNoConditions"), "fine"));
+      if (grouped) {
+        conditionRows.append(el("p", t("cacheRulesFlowStructureLocked"), "fine"), el("pre", JSON.stringify(rule.vcl_flow, null, 2), "metrics-example mono cache-rule-flow"));
+      } else {
+        rule.conditions.forEach((condition, index) => conditionRows.append(conditionRow(rule, condition, index)));
+        if (!rule.conditions.length) conditionRows.append(el("p", t("cacheRuleNoConditions"), "fine"));
+      }
       const addCondition = el("button", t("cacheRuleAddCondition"), "outline"); addCondition.type = "button";
-      addCondition.disabled = rule.conditions.length >= 16;
-      addCondition.addEventListener("click", () => { rule.conditions.push({ field: "path", operator: "prefix", values: [] }); render(); changed(); });
+      addCondition.disabled = grouped || rule.conditions.length >= 16;
+      addCondition.addEventListener("click", () => { if (grouped) return; rule.conditions.push({ field: "path", operator: "prefix", values: [] }); render(); changed(); });
       conditions.append(conditionRows, addCondition);
       const actionsSection = el("div", undefined, "cache-rule-section");
       actionsSection.append(el("h4", t("cacheRuleActions")));
       const actionRows = el("div", undefined, "cache-rule-rows");
       rule.actions.forEach((action, index) => actionRows.append(actionRow(rule, action, index)));
       const addAction = el("button", t("cacheRuleAddAction"), "outline"); addAction.type = "button";
-      addAction.disabled = rule.actions.length >= 16;
-      addAction.addEventListener("click", () => { const used = new Set(rule.actions.map(a => a.type)); rule.actions.push({ type: ACTIONS[rule.stage].find(type => !used.has(type)) || ACTIONS[rule.stage][0] }); render(); changed(); });
+      addAction.disabled = marker || rule.actions.length >= 16;
+      addAction.addEventListener("click", () => { if (marker) return; const used = new Set(rule.actions.map(a => a.type)); rule.actions.push({ type: ACTIONS[rule.stage].find(type => !used.has(type)) || ACTIONS[rule.stage][0] }); render(); changed(); });
+      if (marker) actionRows.append(el("p", t("cacheRuleFlowBranch"), "fine"));
       actionsSection.append(actionRows, addAction);
       const preview = el("pre", "", "metrics-example mono cache-rule-vcl");
-      const syncPreview = () => { preview.textContent = ruleVcl(rule); exportPre.textContent = exportVcl(rules); };
+      const syncPreview = () => { preview.textContent = grouped ? JSON.stringify(clean(rule, scope === "global"), null, 2) : ruleVcl(rule); updateExport(); };
       body.addEventListener("input", syncPreview); body.addEventListener("change", syncPreview);
-      const previewWrap = el("div", undefined, "cache-rule-section"); previewWrap.append(el("h4", t("cacheRuleVcl")), preview);
+      const previewWrap = el("div", undefined, "cache-rule-section"); previewWrap.append(el("h4", t(grouped ? "cacheRulesJsonPreview" : "cacheRuleVcl")), preview);
       body.append(conditions, actionsSection, previewWrap);
       syncPreview();
       return body;
@@ -745,10 +854,18 @@ window.rustProxyCacheRules = (() => {
     }
     function addRules(items, templateKey = "") {
       if (rules.length + items.length > MAX_RULES) { toast(t("cacheRulesLimit"), true); return 0; }
-      const ids = taken();
+      const ids = taken(), groups = new Set(rules.map(rule => rule.vcl_flow?.group).filter(Boolean)), remappedGroups = new Map();
       const addedRules = items.map(item => {
         const rule = normalize({ ...item, id: slug(item.id || item.name, ids), vhosts: scope === "global" ? item.vhosts || [] : [] });
         ids.add(rule.id);
+        if (rule.vcl_flow) {
+          const original = rule.vcl_flow.group;
+          if (!remappedGroups.has(original)) {
+            const group = groups.has(original) ? newFlowGroup(groups) : original;
+            remappedGroups.set(original, group); groups.add(group);
+          }
+          rule.vcl_flow.group = remappedGroups.get(original);
+        }
         return rule;
       });
       // The parent-name rule must execute before the independent CDN cookie
@@ -756,8 +873,10 @@ window.rustProxyCacheRules = (() => {
       const cdnIndex = templateKey === "publiccookies" ? rules.findIndex(rule =>
         /^CDN:/.test(rule.name || "") && rule.conditions.some(c => c.field === "header" && String(c.name || "").toLowerCase() === "cookie") &&
         rule.actions.some(a => a.type === "strip_cookies" || a.type === "pass" || a.type === "cookie_pass")) : -1;
-      if (cdnIndex >= 0) rules.splice(cdnIndex, 0, ...addedRules);
-      else rules.push(...addedRules);
+      const candidate = [...rules];
+      candidate.splice(cdnIndex >= 0 ? unit(cdnIndex).start : candidate.length, 0, ...addedRules);
+      validateFlow(candidate);
+      rules = candidate;
       if (addedRules.length) open.add(addedRules[0].id);
       render();
       if (addedRules.length) changed();
@@ -766,7 +885,9 @@ window.rustProxyCacheRules = (() => {
     function addTemplate(key) {
       const make = TEMPLATES[key];
       if (!make || !templateAvailable(key, scope)) return;
-      const items = make(), added = addRules(items, key);
+      const items = make();
+      let added;
+      try { added = addRules(items, key); } catch (error) { toast(error.message, true); return; }
       if (!added) return;
       const needsReview = items.some(item => item.enabled === false);
       toast(t(needsReview ? "cacheRuleCatalogAddedDisabled" : "cacheRulesTemplateAdded").replace("{count}", added));
@@ -843,15 +964,19 @@ window.rustProxyCacheRules = (() => {
     });
     importApply.addEventListener("click", () => {
       if (!pendingImport) return;
-      const added = addRules(pendingImport);
-      resetImportPreview();
-      importResult.append(el("p", t("cacheRulesImportDone").replace("{count}", added), "fine is-ok"));
+      try {
+        const added = addRules(pendingImport);
+        if (!added) return;
+        resetImportPreview();
+        importResult.append(el("p", t("cacheRulesImportDone").replace("{count}", added), "fine is-ok"));
+      } catch (error) { importResult.append(el("p", error.message, "fine is-error")); }
     });
     exportButton.addEventListener("click", async () => { exportBox.open = true; exportBox.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); try { await navigator.clipboard.writeText(exportPre.textContent); toast(t("copied")); } catch { } });
     ignoreBox.addEventListener("change", () => { ignoreGlobal = ignoreBox.checked; renderNotices(); changed(); });
     function read() {
+      validateFlow(rules);
       for (const rule of rules) {
-        if (!rule.actions.length && !rule.stop) throw new Error(t("cacheRuleNeedsAction").replace("{rule}", rule.name || rule.id));
+        if (!rule.actions.length && !rule.stop && !flowMarker(rule)) throw new Error(t("cacheRuleNeedsAction").replace("{rule}", rule.name || rule.id));
         for (const c of rule.conditions) {
           if (FIELDS[c.field].name && !c.name) throw new Error(t("cacheRuleNeedsName").replace("{rule}", rule.name || rule.id));
           if (c.operator !== "exists" && !(c.values || []).length) throw new Error(t("cacheRuleNeedsValue").replace("{rule}", rule.name || rule.id));

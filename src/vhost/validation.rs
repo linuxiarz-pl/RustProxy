@@ -17,6 +17,7 @@ impl Default for PathRoute {
             country_access: crate::rate_limit::CountryAccess::default(),
             method_policy: MethodPolicy::default(),
             headers: HeaderRules::default(),
+            policy: crate::policy::Settings::default(),
             rewrite: PathRewrite::default(),
             response: None,
             redirect: None,
@@ -43,6 +44,7 @@ impl PathRoute {
             && self.country_access.countries.is_empty()
             && self.method_policy == MethodPolicy::default()
             && self.headers.is_empty()
+            && self.policy.is_empty()
             && self.rewrite.mode == RewriteMode::Preserve
             && self.rewrite.value.is_empty()
             && self.response.is_none()
@@ -340,6 +342,7 @@ impl Vhost {
         self.security_headers.compile()?;
         self.user_agent_blocking.compile()?;
         self.headers.compile()?;
+        self.policy.compile()?;
         if let Some(acl) = &self.acl {
             acl.compile()?;
         }

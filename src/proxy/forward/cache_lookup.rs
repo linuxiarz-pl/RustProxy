@@ -5,7 +5,9 @@ if let Some(ticket) = &cache_ticket {
         exchange.set_cache_outcome(scope, &host, 2, revalidation_reason.or(freshness_revalidation_reason).unwrap_or("cache_miss"));
     }
     if revalidation_reason.is_none() {
-        if let Some(mut hit) = state.cache.get_tiered(ticket, cache_settings).await {
+        if let Some(mut hit) = state.cache.get_tiered(ticket, cache_settings).await.filter(|hit| {
+            only_cached || !hit.background_revalidate || !cache_refresh_requires_request
+        }) {
             let conditional = crate::cache::conditional_not_modified(
                 &client_conditionals,
                 hit.response.headers(),
@@ -71,6 +73,7 @@ if let Some(ticket) = &cache_ticket {
                 }
             }
             if cache_settings.proactive_refresh_enabled
+                && !cache_refresh_requires_request
                 && !only_cached
                 && !hit.stale
                 && hit.remaining_ttl > 0
@@ -197,7 +200,9 @@ if handshake.is_none()
                     break;
                 }
                 crate::cache::FillClaim::Waited => {
-                    if let Some(mut hit) = state.cache.get_tiered(ticket, cache_settings).await {
+                    if let Some(mut hit) = state.cache.get_tiered(ticket, cache_settings).await.filter(|hit| {
+                        !hit.background_revalidate || !cache_refresh_requires_request
+                    }) {
                         let conditional = crate::cache::conditional_not_modified(
                             &client_conditionals,
                             hit.response.headers(),
@@ -208,6 +213,7 @@ if handshake.is_none()
                             "cache_collapsed_hit"
                         };
                         if cache_settings.proactive_refresh_enabled
+                            && !cache_refresh_requires_request
                             && !hit.stale
                             && hit.remaining_ttl > 0
                         {

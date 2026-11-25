@@ -1,6 +1,8 @@
 use crate::cache::{Cache, RangeSelection, Revalidation, Settings, Ticket};
 use axum::{body::Body, response::Response};
-use http::{HeaderMap, HeaderValue, Method, StatusCode};
+#[cfg(test)]
+use http::HeaderValue;
+use http::{HeaderMap, Method, StatusCode};
 use std::time::Duration;
 
 pub(super) struct WebRevalidated {
@@ -77,17 +79,7 @@ pub(super) fn finish_web_revalidation(
         ignore_cookie,
         &crate::cache::ResponseOverrides::NONE,
     );
-    if force_cache {
-        if client.contains_key(::http::header::COOKIE) {
-            merged.append(::http::header::VARY, HeaderValue::from_static("Cookie"));
-        }
-        if client.contains_key(::http::header::AUTHORIZATION) {
-            merged.append(
-                ::http::header::VARY,
-                HeaderValue::from_static("Authorization"),
-            );
-        }
-    }
+    super::cache_plan::require_credential_vary(&mut merged, force_cache, force_cache);
     let can_store = origin_safe && !(ignore_cookie && crate::cache::varies_on(&merged, "cookie"));
     let client_not_modified = crate::cache::conditional_not_modified(client, &merged);
     let range = crate::cache::request_range(method, client);

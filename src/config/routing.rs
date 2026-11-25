@@ -139,9 +139,7 @@ fn compile_routing(
             backend.id = member_id;
             let health = host.load_balancing.health_for(definition);
             if health.mode != crate::balance::HealthMode::Off {
-                if let Some(probe) =
-                    health_probe_backend(&definition.backend(), health.port)?
-                {
+                if let Some(probe) = health_probe_backend(&definition.backend(), health.port)? {
                     let mut probe = compile_backend_reusing(
                         &probe,
                         desired_policy,
@@ -153,7 +151,10 @@ fn compile_routing(
                             .and_then(|item| item.health_probe.as_deref()),
                     )
                     .with_context(|| {
-                        format!("vhost {} backend {} health check port", host.id, definition.id)
+                        format!(
+                            "vhost {} backend {} health check port",
+                            host.id, definition.id
+                        )
                     })?;
                     probe.id = format!("{}/{}#health", host.id, definition.id);
                     backend.health_probe = Some(Arc::new(probe));
@@ -234,7 +235,21 @@ fn compile_routing(
             .first()
             .map(|entry| (entry.acl.clone(), entry.countries.clone()))
             .unwrap_or_else(|| (None, crate::rate_limit::CountryAccess::default()));
+        let host_policy = Arc::new(host.policy.compile()?);
+        for id in host_policy.backend_ids() {
+            ensure!(
+                host.backends.iter().any(|backend| backend.id == id),
+                "vhost {} policy references unknown backend {}",
+                host.id,
+                id
+            );
+        }
         let frontend = Arc::new(CompiledFrontend {
+            has_policies: !host.policy.is_empty()
+                || host
+                    .routes
+                    .iter()
+                    .any(|route| route.enabled && !route.policy.is_empty()),
             conditional_routes: host
                 .routes
                 .iter()
@@ -263,7 +278,9 @@ fn compile_routing(
             cloudflare_client_ip: host.cloudflare_client_ip,
             timing_headers: host.timing_headers,
             timing_header_names: host.timing_header_names,
-            timing_allow_origin: crate::vhost::timing_allow_origin_value(&host.timing_allow_origin)?,
+            timing_allow_origin: crate::vhost::timing_allow_origin_value(
+                &host.timing_allow_origin,
+            )?,
             backend_header: host.backend_header,
             backend_timing_header: host.backend_timing_header,
             rate_limit: host.rate_limit.clone(),
@@ -295,6 +312,7 @@ fn compile_routing(
             profile_policies,
             acl: host.acl.as_ref().map(Acl::compile).transpose()?,
             headers: host.headers.compile()?,
+            policy: host_policy,
             security: host.security_headers.compile()?,
             compression: host.compression.clone(),
             cache: host.cache.resolve_for(&config.cache, &host.id)?,
@@ -351,6 +369,7 @@ fn compile_routing(
                 country_access: crate::rate_limit::CountryAccess::default(),
                 method_policy: crate::vhost::MethodPolicy::default(),
                 headers: crate::headers::CompiledHeaders::default(),
+                policy: Arc::new(crate::policy::CompiledPolicy::default()),
                 unavailable: host.transient_unavailable && host.source.is_reverse_proxy(),
             });
             for name in &routing_hosts {
@@ -415,8 +434,6 @@ fn compile_routing(
             let route_conditions = crate::vhost::CompiledConditions::compile(&route.conditions)
                 .with_context(|| format!("vhost {} location {}", host.id, route.id))?
                 .map(Arc::new);
-            // Locations with conditions may share a path: the first whose conditions
-            // hold is used, the others are skipped.
             if !route.internal && route.conditions.is_empty() {
                 ensure!(
                     path_bindings.insert((route.match_type, route.path_prefix.clone())),
@@ -429,8 +446,6 @@ fn compile_routing(
                     crate::vhost::PathMatch::Regex | crate::vhost::PathMatch::RegexInsensitive
                 )
             {
-                // Regular expressions are tried in list order, so a conditional copy of an
-                // earlier unconditional pattern could never be reached.
                 ensure!(
                     !path_bindings.contains(&(route.match_type, route.path_prefix.clone())),
                     "location {}: an earlier location without conditions already uses this regular expression, so this one would never match; move it above that location",
@@ -454,6 +469,25 @@ fn compile_routing(
                 };
             let acl = route.acl.as_ref().map(Acl::compile).transpose()?;
             let headers = route.headers.compile()?;
+            let policy = Arc::new(route.policy.compile()?);
+            ensure!(
+                !policy.has_stage(crate::policy::Stage::PreRoute),
+                "pre_route policy belongs to global or vhost scope, not a location"
+            );
+            for id in policy.backend_ids() {
+                ensure!(
+                    route.source.is_reverse_proxy()
+                        && route.response.is_none()
+                        && route.redirect.is_none()
+                        && host.backends.iter().any(|backend| backend.id == id)
+                        && (route.backend_ids.is_empty()
+                            || route.backend_ids.iter().any(|backend| backend == id)),
+                    "vhost {} location {} policy references an unavailable backend {}",
+                    host.id,
+                    route.id,
+                    id
+                );
+            }
             if route.source.is_reverse_proxy() {
                 if let Some(id) = &route.backend_id {
                     ensure!(
@@ -464,22 +498,22 @@ fn compile_routing(
                 }
             }
             if host.enabled && route.enabled {
-                let (source, route_pool, backend) =
-                    if route.response.is_some() || route.redirect.is_some() {
-                        (CompiledSource::ReverseProxy, None, None)
-                    } else {
-                        match &route.source {
-                            crate::vhost::Source::ReverseProxy => {
-                                let pool = pool.as_ref().ok_or_else(|| {
-                                    anyhow::anyhow!(
+                let (source, route_pool, backend) = if route.response.is_some()
+                    || route.redirect.is_some()
+                {
+                    (CompiledSource::ReverseProxy, None, None)
+                } else {
+                    match &route.source {
+                        crate::vhost::Source::ReverseProxy => {
+                            let pool = pool.as_ref().ok_or_else(|| {
+                                anyhow::anyhow!(
                                     "vhost {} location {} Reverse Proxy source has no backend pool",
                                     host.id,
                                     route.id
                                 )
-                                })?;
-                                let pool = if route.backend_ids.is_empty()
-                                    && route.load_balancing.is_none()
-                                {
+                            })?;
+                            let pool =
+                                if route.backend_ids.is_empty() && route.load_balancing.is_none() {
                                     pool.clone()
                                 } else {
                                     Arc::new(
@@ -488,37 +522,35 @@ fn compile_routing(
                                             &route.backend_ids,
                                             route.load_balancing.as_ref(),
                                         )
-                                        .with_context(|| {
-                                            format!("vhost {} location {}", host.id, route.id)
-                                        })?,
+                                        .with_context(
+                                            || format!("vhost {} location {}", host.id, route.id),
+                                        )?,
                                     )
                                 };
-                                let backend = if let Some(id) = route.backend_id.as_deref() {
-                                    pool.members
-                                        .iter()
-                                        .find(|member| member.definition.id == id)
-                                        .map(|member| member.backend.clone())
-                                        .ok_or_else(|| anyhow::anyhow!("unknown backend {id}"))?
-                                } else {
-                                    pool.members[0].backend.clone()
-                                };
-                                (CompiledSource::ReverseProxy, Some(pool), Some(backend))
-                            }
-                            crate::vhost::Source::WebServer { web_service_id } => (
-                                CompiledSource::WebServer(web_services[web_service_id].clone()),
-                                None,
-                                None,
-                            ),
+                            let backend = if let Some(id) = route.backend_id.as_deref() {
+                                pool.members
+                                    .iter()
+                                    .find(|member| member.definition.id == id)
+                                    .map(|member| member.backend.clone())
+                                    .ok_or_else(|| anyhow::anyhow!("unknown backend {id}"))?
+                            } else {
+                                pool.members[0].backend.clone()
+                            };
+                            (CompiledSource::ReverseProxy, Some(pool), Some(backend))
                         }
-                    };
+                        crate::vhost::Source::WebServer { web_service_id } => (
+                            CompiledSource::WebServer(web_services[web_service_id].clone()),
+                            None,
+                            None,
+                        ),
+                    }
+                };
                 let compiled = Arc::new(CompiledRoute {
                     conditions: route_conditions,
                     backend_id: route.backend_id.clone(),
                     bindings: frontend.bindings.clone(),
                     frontend: Some(frontend.clone()),
                     pool: route_pool,
-                    // Responses of a conditional location depend on request attributes
-                    // outside the cache key, so they are never cached.
                     cache: if route.conditions.is_empty() {
                         route.cache
                     } else {
@@ -543,6 +575,7 @@ fn compile_routing(
                     country_access: route.country_access.clone(),
                     method_policy: route.method_policy.clone(),
                     headers,
+                    policy,
                     unavailable: false,
                 });
                 for name in &routing_hosts {

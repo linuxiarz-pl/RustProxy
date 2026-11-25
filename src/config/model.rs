@@ -84,6 +84,8 @@ pub struct Config {
     pub acl_profiles: Vec<AclProfile>,
     #[serde(default, skip_serializing_if = "HeaderRules::is_empty")]
     pub headers: HeaderRules,
+    #[serde(default, skip_serializing_if = "crate::policy::Settings::is_empty")]
+    pub policy: crate::policy::Settings,
 }
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -244,7 +246,6 @@ pub struct CompiledLocationRedirect {
 
 #[derive(Debug, Clone)]
 pub struct CompiledRoute {
-    /// Request conditions besides the path (all must hold); `None` for plain locations.
     pub conditions: Option<Arc<crate::vhost::CompiledConditions>>,
     pub backend_id: Option<String>,
     pub bindings: Vec<crate::vhost::Listener>,
@@ -270,14 +271,13 @@ pub struct CompiledRoute {
     pub country_access: crate::rate_limit::CountryAccess,
     pub method_policy: crate::vhost::MethodPolicy,
     pub headers: CompiledHeaders,
+    pub policy: Arc<crate::policy::CompiledPolicy>,
     pub unavailable: bool,
 }
 #[derive(Debug)]
 pub struct CompiledFrontend {
-    /// Some enabled location has request conditions: the route is selected again
-    /// with the final client address (and country) before forwarding.
     pub conditional_routes: bool,
-    /// Some location condition tests the client country.
+    pub has_policies: bool,
     pub route_conditions_country: bool,
     pub websockets: bool,
     pub websocket_legacy_support: bool,
@@ -314,6 +314,7 @@ pub struct CompiledFrontend {
     pub profile_policies: Vec<crate::acl::ProfileAccess>,
     pub acl: Option<CompiledAcl>,
     pub headers: CompiledHeaders,
+    pub policy: Arc<crate::policy::CompiledPolicy>,
     pub security: crate::security::CompiledSecurity,
     pub compression: crate::compression::Overrides,
     pub cache: crate::cache::Settings,
@@ -347,6 +348,7 @@ pub struct Snapshot {
     host_acls: HashMap<String, Arc<CompiledAcl>>,
     pub global_security: CompiledGlobalSecurity,
     pub headers: CompiledHeaders,
+    pub policy: Arc<crate::policy::CompiledPolicy>,
 }
 impl std::fmt::Debug for Snapshot {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

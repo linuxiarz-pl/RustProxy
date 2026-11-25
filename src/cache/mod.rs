@@ -13,3 +13,4 @@ include!("lookup.rs");
 include!("policy.rs");
 include!("fill.rs");
 include!("tests.rs");
+include!("vcl_matrix_tests.rs");

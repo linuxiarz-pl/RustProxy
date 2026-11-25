@@ -4793,4 +4793,5 @@ mod tests {
 
     include!("certificate_inspection_tests.rs");
     include!("preferences_tests.rs");
+    include!("policy_access_tests.rs");
 }

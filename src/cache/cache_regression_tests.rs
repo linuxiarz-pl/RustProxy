@@ -1341,6 +1341,67 @@ mod tests {
         );
     }
     #[tokio::test]
+    async fn response_overrides_survive_foreground_revalidation() {
+        let cache = Cache::new(1);
+        let t = ticket(&cache, &HeaderMap::new());
+        let s = settings();
+        let mut h = headers("public, max-age=600");
+        h.insert("etag", HeaderValue::from_static("\"origin\""));
+        let p = plan(StatusCode::OK, &h, &s, Duration::ZERO).unwrap();
+        let mut response = Response::new(Body::from("payload"));
+        *response.headers_mut() = h;
+        cache
+            .wrap(response, t.clone(), p, &s)
+            .into_body()
+            .collect()
+            .await
+            .unwrap();
+        let cached = cache.revalidation(&t).expect("cached validator/body");
+        let validation = headers("public, max-age=600");
+        let overrides = ResponseOverrides {
+            ttl: Some(17),
+            grace: Some(9),
+            ..ResponseOverrides::NONE
+        };
+        let hit = cache
+            .publish_revalidated_with(
+                t.clone(),
+                &cached,
+                cached.merge_validation_headers(&validation),
+                &validation,
+                &s,
+                Duration::ZERO,
+                &overrides,
+            )
+            .expect("validated body");
+        assert_eq!(hit.remaining_ttl, 17);
+        {
+            let store = cache.store.lock().unwrap();
+            let entry = store.entries.values().next().unwrap();
+            assert_eq!(entry.ttl, 17);
+            assert_eq!(entry.stale_while_revalidate, 9);
+        }
+        let no_store = ResponseOverrides {
+            no_store: true,
+            ..overrides
+        };
+        assert!(
+            cache
+                .publish_revalidated_with(
+                    t,
+                    &cached,
+                    cached.merge_validation_headers(&validation),
+                    &validation,
+                    &s,
+                    Duration::ZERO,
+                    &no_store,
+                )
+                .is_none(),
+            "no_store must prevent publishing a 304 refresh"
+        );
+    }
+
+    #[tokio::test]
     async fn resident_age_survives_successful_revalidation() {
         let cache = Cache::new(1);
         let t = ticket(&cache, &HeaderMap::new());

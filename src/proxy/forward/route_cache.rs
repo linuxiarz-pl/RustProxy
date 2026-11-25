@@ -45,7 +45,6 @@ if route.unavailable {
 if let crate::config::CompiledSource::WebServer(service) = &route.source {
     return include!("web_source.rs");
 }
-// Header rules with %[variables] need request facts; computed only when used.
 let header_templates = snapshot.headers.has_templates()
     || route.frontend.as_ref().is_some_and(|f| f.headers.has_templates())
     || route.headers.has_templates();
@@ -60,8 +59,9 @@ let template_hash_key = (header_templates
     })
 })
 .flatten();
+let policy_backend_id = policy_backend(http_policy.as_ref());
 let (backend, backend_lease, affinity_cookie) = if let Some(pool) = &route.pool {
-    let selection = match &route.backend_id {
+    let selection = match policy_backend_id.as_ref().or(route.backend_id.as_ref()) {
         Some(id) => pool.select_member_wait(id).await,
         None => pool
             .select_wait_uri(context.client_ip, request.headers(), balance_uri.as_ref(), tls)
@@ -142,8 +142,7 @@ let mut cache_rule_context: Option<Arc<crate::cache::RuleContext>> = None;
 let mut cache_rule_query: Option<Option<String>> = None;
 let mut cache_rule_variant = String::new();
 let mut cache_rule_gate = crate::cache::RuleGate::None;
-// Security and configuration gates are known before any rule runs; they always
-// win, so a Cookie guard is only ever relaxed when none of them applies.
+
 let gate_input = crate::cache::GateInput {
     admin_control_plane,
     basic_auth: frontend.is_some_and(|f| f.basic_auth.is_some()),
@@ -154,9 +153,7 @@ let gate_input = crate::cache::GateInput {
     upgrade: handshake.is_some(),
 };
 let mut cache_rule_lookup = false;
-// VCL request mutations (cookie/query edits) still affect the origin when
-// cache storage is disabled for this route. Storage eligibility is evaluated
-// separately below; administrative/control-plane traffic remains excluded.
+
 if !admin_control_plane {
     if let Some(rules) = cache_settings.compiled_rules.clone() {
         let mut rule_request = crate::cache::RuleRequest {
@@ -169,9 +166,7 @@ if !admin_control_plane {
         };
         let mut outcome = rules.evaluate_request(&rule_request, true);
         cache_rule_gate = crate::cache::RuleGate::from_outcome(&outcome);
-        // Central static-cookie decision: a `cookie_pass` guard (never an
-        // explicit `pass`) may yield to the static-file cookie policy. The
-        // unguarded outcome then drives the forwarded request and cache key.
+
         if cache_rule_gate == crate::cache::RuleGate::CookieGuard
             && crate::cache::request_gate(gate_input, crate::cache::RuleGate::None).is_none()
         {
@@ -213,7 +208,11 @@ if !admin_control_plane {
         }
     }
 }
-let policy_reason = crate::cache::request_gate(gate_input, cache_rule_gate);
+policy_refresh_request(http_policy.as_ref(), request.headers(), request.uri());
+let http_cache_effects = policy_cache_effects(http_policy.as_ref());
+cache_rule_lookup |= http_cache_effects.lookup && !http_cache_effects.pass;
+let policy_reason = crate::cache::request_gate(gate_input, cache_rule_gate)
+    .or_else(|| policy_cache_bypass(http_policy.as_ref()));
 let static_cookie_relaxed = policy_reason.is_none()
     && cache_rule_gate == crate::cache::RuleGate::CookieGuardRelaxed;
 let cache_enabled = policy_reason.is_none();
@@ -247,7 +246,6 @@ let cache_plan = cache_plan::CachePlan::new(policy_reason, cache_settings, &path
         .is_some_and(|frontend| frontend.force_cache.matches(&path, &public_suffix))
 }).with_vcl_cookie_lookup(cache_rule_lookup && cache_settings.varnish_compatible);
 let force_cache = cache_plan.force_cache();
-// Explicit VCL hash takes precedence over the static cookie shortcut.
 let ignore_static_cookie = cache_plan.ignore_cookie() && !cache_plan.vcl_cookie_lookup();
 let original_policy = cache_plan.request_policy(
     request.method(), request.headers(), body_empty, &path,
@@ -360,6 +358,11 @@ if header_templates {
         *exchange.header_vars.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(request_vars));
     }
 }
+policy_backend_info(http_policy.as_ref(), &backend.id, &backend.origin);
+if let Some(response) = policy_request_stage(&mut request, crate::policy::Stage::BackendRequest,
+    &snapshot, route.frontend.as_deref(), Some(route), &host, context.client_ip, country.as_deref(), tls) {
+    return response;
+}
 context.apply_upstream(
     request.headers_mut(),
     route
@@ -386,11 +389,9 @@ let effective_policy = cache_plan::combine_policy(original_policy, || {
         request.uri().query().is_some(), cache_settings,
     )
 });
-// Cookies admitted through explicit VCL lookup must not be shared between
-// different Cookie values unless the rule removed Cookie before this point.
-let force_vary_cookie = (force_cache || cache_plan.vcl_cookie_lookup())
-    && request.headers().contains_key(::http::header::COOKIE);
-let force_vary_authorization = force_cache && request.headers().contains_key(::http::header::AUTHORIZATION);
+
+let force_vary_cookie = cache_plan.vary_cookie();
+let force_vary_authorization = force_cache;
 let effective_reason = effective_policy.bypass_reason();
 let revalidation_reason = effective_policy.revalidation_reason();
 let effective_cacheable = effective_reason.is_none();
@@ -404,8 +405,7 @@ let range_requested = !matches!(range_selection, crate::cache::RangeSelection::N
 
 let cache_route = route.id.as_str();
 let mut cache_key_headers = None;
-// The forwarded request still carries a Cookie that the cache key ignores:
-// the backend response must prove that it is shareable before storage.
+
 let shared_static_cookie_fill = effective_cacheable
     && ignore_static_cookie
     && request.headers().contains_key(::http::header::COOKIE);
@@ -417,6 +417,9 @@ if shared_static_cookie_fill {
 let key_headers = cache_key_headers
     .as_ref()
     .unwrap_or_else(|| request.headers());
+
+policy_hash_variant(http_policy.as_ref(), request.headers(), &mut cache_rule_variant);
+cache_plan.partition_credentials(request.headers(), &mut cache_rule_variant);
 let cache_ticket = if effective_cacheable {
     state.cache.ticket_scoped_for_config_variant(
         snapshot.envelope.revision,
@@ -448,6 +451,8 @@ let freshness_revalidation_reason = cached_revalidation
     .and_then(|cached| cached.request_freshness_revalidation_reason(&freshness_headers));
 let pending_revalidation = revalidation_reason.is_some()
     || freshness_revalidation_reason.is_some()
+    || ((force_vary_cookie || force_vary_authorization
+        || policy_requires_foreground_refresh(http_policy.as_ref())) && cached_revalidation.is_some())
     || cached_revalidation
         .as_ref()
         .is_some_and(|cached| !cached.reusable_for_request(&freshness_headers));

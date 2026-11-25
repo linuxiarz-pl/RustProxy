@@ -1,0 +1,57 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "name": "X-State",
+            "type": "set_request_header",
+            "value": "after"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-State",
+            "operator": "equals",
+            "values": [
+              "before"
+            ]
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-3",
+        "match": "all",
+        "name": "VCL vcl_recv line 3",
+        "stage": "request"
+      },
+      {
+        "actions": [
+          {
+            "name": "X-Wrong",
+            "type": "set_request_header",
+            "value": "yes"
+          }
+        ],
+        "conditions": [
+          {
+            "field": "header",
+            "name": "X-State",
+            "negate": true,
+            "operator": "equals",
+            "values": [
+              "before"
+            ]
+          }
+        ],
+        "enabled": true,
+        "id": "vcl-request-5",
+        "match": "all",
+        "name": "VCL vcl_recv line 5",
+        "stage": "request"
+      }
+    ],
+    "warnings": []
+  }
+}

@@ -1,5 +1,10 @@
 # Vhosts, domains and backends
 
+Since 0.42.0, Vhosts and their custom locations can define optional
+[HTTP policy rules](POLICY.md) for conditional headers, named ACLs, maps,
+transaction variables and staged actions. These cooperate with existing VCL
+and Custom Headers; their stage and scope order are documented separately.
+
 A **Vhost** publishes one or more hostnames on named HTTP/HTTPS listeners. Its source can be an HTTP reverse-proxy backend pool or a reusable local Web Service. Use **Vhosts → Add** in the panel.
 
 ## Publish a site

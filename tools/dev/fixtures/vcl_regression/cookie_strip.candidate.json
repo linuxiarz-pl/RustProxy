@@ -1,0 +1,105 @@
+{
+  "status": 200,
+  "body": {
+    "rules": [
+      {
+        "actions": [
+          {
+            "names": [
+              "parent_analytics",
+              "SESS*"
+            ],
+            "type": "remove_named_cookies"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 2",
+        "stage": "request",
+        "vcl_flow": {
+          "count": 4,
+          "group": "g1",
+          "index": 0,
+          "version": 1
+        }
+      },
+      {
+        "actions": [],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-3",
+        "match": "all",
+        "name": "VCL vcl_recv branch line 3",
+        "stage": "request",
+        "vcl_flow": {
+          "branches": [
+            {
+              "any": [
+                [
+                  {
+                    "field": "header",
+                    "name": "Cookie",
+                    "operator": "exists"
+                  }
+                ]
+              ]
+            }
+          ],
+          "count": 4,
+          "group": "g1",
+          "index": 1,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "type": "pass"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-3-2",
+        "match": "all",
+        "name": "VCL vcl_recv line 3",
+        "stage": "request",
+        "stop": true,
+        "vcl_flow": {
+          "count": 4,
+          "group": "g1",
+          "guards": [
+            {
+              "branch": 0,
+              "entry": 1
+            }
+          ],
+          "index": 2,
+          "version": 1
+        }
+      },
+      {
+        "actions": [
+          {
+            "type": "lookup"
+          }
+        ],
+        "conditions": [],
+        "enabled": true,
+        "id": "vcl-request-4",
+        "match": "all",
+        "name": "VCL vcl_recv line 4",
+        "stage": "request",
+        "stop": true,
+        "vcl_flow": {
+          "count": 4,
+          "group": "g1",
+          "index": 3,
+          "version": 1
+        }
+      }
+    ],
+    "warnings": []
+  }
+}
