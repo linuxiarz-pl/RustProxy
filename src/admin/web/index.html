@@ -1101,6 +1101,12 @@
                                     type="button">New profile</button>
                             </div>
                             <div class="entity-list" id="acl-profile-list"></div>
+                            <details id="acl-dns-status" class="acl-profile-attached">
+                                <summary data-i18n="aclDnsStatusTitle">DNS/DDNS ACL resolver status</summary>
+                                <p class="fine" data-i18n="aclDnsStatusHelp">Shows the addresses currently permitted by DNS ACL rules, not the current visitor IP.</p>
+                                <button type="button" class="outline" id="acl-dns-status-refresh" data-i18n="aclDnsStatusRefresh">Refresh DNS status</button>
+                                <div id="acl-dns-status-list" class="entity-list" aria-live="polite"></div>
+                            </details>
                         </article>
                         <form class="card edit-form" id="acl-profile-form">
                             <div class="card-heading">

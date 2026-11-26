@@ -109,6 +109,9 @@ async fn serve_inner(
         Ok(htaccess::RewriteOutcome::Forbidden) => {
             return builtin_error_response(StatusCode::FORBIDDEN, &method)
         }
+        Ok(htaccess::RewriteOutcome::Status(status)) => {
+            return builtin_error_response(status, &method)
+        }
         Ok(htaccess::RewriteOutcome::Internal { path, query }) => (path, query),
         Err(_) => {
             return status_response(

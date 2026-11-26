@@ -3,6 +3,7 @@ fn general_api_token_allowed(method: &Method, path: &str, permission: &str) -> b
         && matches!(
             path,
             "/api/status"
+                | "/api/acl/dns-status"
                 | "/api/system-info"
                 | "/api/alerts"
                 | "/api/backends"

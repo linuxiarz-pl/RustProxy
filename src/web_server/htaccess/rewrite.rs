@@ -33,15 +33,20 @@ pub async fn apply_rewrites(
                     }
                     RedirectMatcher::Regex(_) => None,
                 };
-                let target = match &rule.matcher {
-                    RedirectMatcher::Prefix(_) => tail.map(|tail| format!("{}{}", rule.replacement, tail)),
-                    RedirectMatcher::Regex(regex) => regex.captures(&path).map(|captures| {
+                let target = match (&rule.matcher, rule.replacement.as_deref()) {
+                    (RedirectMatcher::Prefix(_), None) => tail.map(|_| String::new()),
+                    (RedirectMatcher::Regex(regex), None) => regex.is_match(&path).then(String::new),
+                    (RedirectMatcher::Prefix(_), Some(base)) => tail.map(|tail| format!("{base}{tail}")),
+                    (RedirectMatcher::Regex(regex), Some(base)) => regex.captures(&path).map(|captures| {
                         let mut target = String::new();
-                        captures.expand(&rule.replacement, &mut target);
+                        captures.expand(base, &mut target);
                         target
                     }),
                 };
                 if let Some(mut target) = target {
+                    if rule.replacement.is_none() {
+                        return Ok(RewriteOutcome::Status(rule.status));
+                    }
                     ensure!((target.starts_with('/') && !target.starts_with("//"))
                         || target.starts_with("http://") || target.starts_with("https://"),
                         "unsafe .htaccess Redirect expansion");

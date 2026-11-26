@@ -2,6 +2,10 @@
 
 Start with a reproducible request, its hostname/path and the exact listener. Compare **Vhost**, **Backend**, **Cache**, **Logs** and the service journal before changing multiple settings at once.
 
+## DNS/DDNS ACL name resolves but a client is blocked
+
+Open **ACL profiles -> DNS/DDNS ACL resolver status** (or authenticated `GET /api/acl/dns-status`). Check that the hostname appears and that its state is `resolved`; compare its A/AAAA address list to the actual incoming client IP as seen by the proxy. `pending` means no completed attempt, `failed` includes the OS resolver error, and `expired` means the previous addresses are no longer usable. A `resolved` entry that does not contain the actual IP grants no access. A missing hostname means the active configuration does not contain that DNS rule. The error log records failed refreshes, not successful lookups or IP mismatches. Test `getent ahosts <hostname>` on the RustProxy host/container, verify DNS reachability, and inspect the ACL profile, Vhost, global rules and trusted proxy IP handling. Do not set default access to `allow` to bypass a failed DNS rule.
+
 ## Quick symptoms
 
 | Symptom | First checks |

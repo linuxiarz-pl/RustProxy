@@ -228,6 +228,33 @@
   const countryHelp = $("acl-profile-country-help"), countryLabel = $("acl-profile-country-label"), ipHelp = $("acl-profile-ip-help");
   const i18n = (tag, key, cls) => { const node = el(tag, t(key), cls); node.dataset.i18n = key; return node; };
   const dnsHint = i18n("p", "aclDnsHelp", "fine"); ipHelp?.after(dnsHint);
+  const dnsStatus = $("acl-dns-status"), dnsStatusList = $("acl-dns-status-list");
+  async function refreshDnsStatus() {
+    const button = $("acl-dns-status-refresh");
+    button.disabled = true;
+    try {
+      const snapshot = await api("/api/acl/dns-status");
+      const names = snapshot.hostnames || [];
+      const labels = { pending: "aclDnsPending", resolved: "aclDnsResolved", failed: "aclDnsFailed", expired: "aclDnsExpired" };
+      const rows = names.map(item => {
+        const card = el("div", undefined, "entity");
+        const title = el("div", undefined, "entity-top");
+        title.append(el("strong", item.hostname), el("span", t(labels[item.state] || "aclDnsPending")));
+        card.append(title);
+        const addresses = (item.addresses || []).join(", ");
+        card.append(el("p", `${t("aclDnsAddresses")}: ${addresses || "-"}`, "entity-details"));
+        const checked = item.last_checked_unix_ms ? new Date(item.last_checked_unix_ms).toLocaleString() : "-";
+        card.append(el("p", `${t("aclDnsChecked")}: ${checked} · TTL: ${item.valid_for_seconds ?? "-"} s`, "fine"));
+        if (item.error) card.append(el("p", `${t("aclDnsError")}: ${item.error}`, "fine"));
+        return card;
+      });
+      dnsStatusList.replaceChildren(...(rows.length ? rows : [el("p", t("aclDnsNoNames"), "fine")]));
+    } catch (error) {
+      dnsStatusList.replaceChildren(el("p", error.message, "fine"));
+    } finally { button.disabled = false; }
+  }
+  dnsStatus.addEventListener("toggle", () => { if (dnsStatus.open) void refreshDnsStatus(); });
+  $("acl-dns-status-refresh").addEventListener("click", () => void refreshDnsStatus());
   const modeInputs = [...form.querySelectorAll('input[name="acl-profile-mode"]')];
   const selectedMode = () => modeInputs.find(node => node.checked)?.value || "allow_exceptions";
   const setMode = value => { for (const node of modeInputs) node.checked = node.value === value; };

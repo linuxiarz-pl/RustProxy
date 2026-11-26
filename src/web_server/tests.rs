@@ -2685,3 +2685,65 @@ ErrorDocument 404 /error.html
     assert_eq!(regex.status(), StatusCode::FOUND);
     assert_eq!(regex.headers()[LOCATION], "/archive/file.txt");
 }
+
+#[tokio::test]
+async fn htaccess_status_only_redirects_do_not_require_location_headers() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join(".htaccess"), r#"
+RedirectMatch 404 ^/missing/
+Redirect gone /removed
+Redirect 302 /old /new
+"#).unwrap();
+    let config = Service {
+        id: "status-only".into(),
+        name: "Status only".into(),
+        document_root: tmp.path().to_path_buf(),
+        htaccess: htaccess::Config { enabled: true, ..Default::default() },
+        ..Default::default()
+    };
+    let service = config.compile().unwrap();
+    let not_found = serve_request(&service, &request(Method::GET, "/missing/secret"), "/missing/secret").await;
+    assert_eq!(not_found.status(), StatusCode::NOT_FOUND);
+    assert!(!not_found.headers().contains_key(LOCATION));
+    let gone = serve_request(&service, &request(Method::GET, "/removed/file"), "/removed/file").await;
+    assert_eq!(gone.status(), StatusCode::GONE);
+    assert!(!gone.headers().contains_key(LOCATION));
+    let redirect = serve_request(&service, &request(Method::GET, "/old"), "/old").await;
+    assert_eq!(redirect.status(), StatusCode::FOUND);
+    assert_eq!(redirect.headers()[LOCATION], "/new");
+}
+
+#[test]
+fn htaccess_popular_php_front_controller_file_compiles_without_strict_compatibility() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join(".htaccess"), r#"
+# Typical monitoring/PHP installation, without application-specific rules in RustProxy.
+Options FollowSymlinks Multiviews
+ErrorDocument 404 /error.php?404
+RedirectMatch 404 /\.
+RewriteEngine On
+RewriteBase /
+RewriteRule ^\..*$ - [F,L]
+RewriteCond %{REQUEST_FILENAME} !^favicon\.ico
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_URI} !\.(js|ico|txt|gif|jpg|png|css|php)
+RewriteCond %{REQUEST_URI} !^api/
+RewriteCond %{REQUEST_URI} !^rrd/
+RewriteCond %{REQUEST_URI} !=/server-status
+RewriteRule ^(.*)$ index.php/$1/
+AcceptPathInfo On
+"#).unwrap();
+    let config = Service {
+        id: "monitoring-app".into(),
+        name: "Monitoring app".into(),
+        document_root: tmp.path().to_path_buf(),
+        htaccess: htaccess::Config { enabled: true, strict: false, ..Default::default() },
+        ..Default::default()
+    };
+    let service = config.compile().unwrap();
+    let (_, warnings) = service.htaccess_diagnostics().unwrap();
+    assert!(warnings.iter().any(|warning| warning.contains("ErrorDocument")));
+    assert!(warnings.iter().any(|warning| warning.contains("AcceptPathInfo")));
+    assert!(!warnings.iter().any(|warning| warning.contains("RedirectMatch")));
+}

@@ -2598,10 +2598,41 @@ mod tests {
         store.close().await;
     }
     #[tokio::test]
+    async fn dns_acl_status_is_authenticated_and_reports_configured_names() {
+        let mut config = Config::default();
+        config.global_security.acl = Some(crate::acl::Acl {
+            default: crate::acl::Action::Deny,
+            rules: vec![crate::acl::Rule {
+                network: "Home.Example.DDNS.Net".into(),
+                action: crate::acl::Action::Allow,
+            }],
+        });
+        let (router, store, _dir, secret, _) = fixture_with_config(config).await;
+        let response = router
+            .clone()
+            .oneshot(
+                request("/api/acl/dns-status")
+                    .header("cookie", format!("{}={secret}", auth::COOKIE_NAME))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let status = json_body(response).await;
+        assert_eq!(status["refresh_seconds"], 60);
+        assert_eq!(status["hostnames"][0]["hostname"], "home.example.ddns.net");
+        assert_eq!(status["hostnames"][0]["state"], "pending");
+        assert!(status["hostnames"][0]["addresses"].as_array().unwrap().is_empty());
+        store.close().await;
+    }
+
+    #[tokio::test]
     async fn anonymous_operational_paths_fail_closed_before_extractors() {
         let (router, store, _dir, _, _) = fixture().await;
         for path in [
             "/api/status",
+            "/api/acl/dns-status",
             "/api/system-info",
             "/api/config",
             "/api/config/history",

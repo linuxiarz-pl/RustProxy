@@ -168,7 +168,7 @@ impl LegacyAccess {
 #[derive(Debug, Clone)]
 struct SimpleRedirect {
     matcher: RedirectMatcher,
-    replacement: String,
+    replacement: Option<String>,
     status: StatusCode,
 }
 
@@ -233,6 +233,7 @@ pub enum RewriteOutcome {
     Internal { path: String, query: Option<String> },
     Redirect(Response),
     Forbidden,
+    Status(StatusCode),
 }
 
 #[derive(Default)]
