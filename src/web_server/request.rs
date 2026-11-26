@@ -1,6 +1,7 @@
 use http::Version;
 use std::net::IpAddr;
 
+#[derive(Clone)]
 pub struct RequestContext {
     pub client_ip: IpAddr,
     pub client_port: Option<u16>,

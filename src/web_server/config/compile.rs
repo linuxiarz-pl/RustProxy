@@ -367,8 +367,16 @@ impl Service {
                 self.id
             )
         })?);
-        let htaccess = htaccess::compile(&root, &self.htaccess)?;
-        if let Some(compiled) = &htaccess {
+        let mut htaccess = htaccess::compile(&root, &self.htaccess)?;
+        if let Some(compiled) = &mut htaccess {
+            if htaccess::rewrites_to_php(Some(compiled))
+                && (!self.php.enabled || !self.php.extensions.iter().any(|extension| extension == "php"))
+            {
+                compiled.warnings.push(format!(
+                    "Web Service {}: .htaccess rewrites to a .php script, but FastCGI handling for .php is disabled; configure a PHP-FPM/FastCGI endpoint and the php extension before expecting the route to work",
+                    self.id
+                ));
+            }
             ensure!(
                 (self.php.enabled && self.php.handler == FastCgiHandler::PhpFpm)
                     || !htaccess::adds_php_extensions(Some(compiled)),
@@ -454,7 +462,18 @@ impl Service {
             name: self.name.clone(),
             sendfile: self.sendfile,
             root,
-            index: self.index.clone(),
+            // Keep explicit index priorities unchanged. For the stock static
+            // default, PHP-capable services also try index.php when the HTML
+            // indexes are absent, matching common PHP application installs.
+            index: {
+                let mut index = self.index.clone();
+                if self.php.enabled && self.php.handler == FastCgiHandler::PhpFpm
+                    && self.php.extensions.iter().any(|extension| extension == "php")
+                    && index == default_index() {
+                    index.push("index.php".to_owned());
+                }
+                index
+            },
             directory_listing: self.directory_listing,
             mime_types: self
                 .mime_types

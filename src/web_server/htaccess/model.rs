@@ -90,6 +90,9 @@ struct Scope {
     components: Vec<String>,
     rewrites: Vec<RewriteRule>,
     redirects: Vec<SimpleRedirect>,
+    rewrite_base: Option<String>,
+    accept_path_info: Option<AcceptPathInfoMode>,
+    error_documents: BTreeMap<u16, String>,
     directory_index: Option<Vec<String>>,
     directory_listing: Option<bool>,
     mime_types: BTreeMap<String, HeaderValue>,
@@ -101,6 +104,14 @@ struct Scope {
     deny_all: Option<bool>,
     legacy_access: Option<LegacyAccess>,
     file_rules: Vec<FileAccessRule>,
+}
+
+
+#[derive(Debug, Clone, Copy)]
+enum AcceptPathInfoMode {
+    On,
+    Off,
+    Default,
 }
 
 // Apache Files / FilesMatch rules apply to filenames below their directory.

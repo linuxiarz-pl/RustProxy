@@ -32,7 +32,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 
 - Static sites and downloads served from reusable **Web Services** shared by several Vhosts.
 - Index files, optional directory listing, MIME mapping and attachment extensions.
-- `try_files`, regex rewrites and a safe subset of Apache `.htaccess` rules, including status-only `RedirectMatch 404` / `410` rules without `Location`.
+- `try_files`, regex rewrites and a safe subset of Apache `.htaccess` rules, including status-only `RedirectMatch 404` / `410`, active `RewriteBase`, PHP script `AcceptPathInfo` overrides and local `ErrorDocument` responses (GET/HEAD).
 - Conditional requests (`ETag`, `Last-Modified`), byte ranges, precompressed `.br`/`.gz` sidecars and optional Linux `sendfile`.
 - Symlink policy, attack-probe blocking and header hardening presets.
 - External FastCGI: PHP-FPM pools, CGI scripts via fcgiwrap, and generic FastCGI responders; Unix or loopback TCP endpoints, script allowlists, SCRIPT_NAME mount prefixes, PATH_INFO, bounded request/resource limits, Vhost location routing and shared profiles.

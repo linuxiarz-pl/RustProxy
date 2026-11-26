@@ -1146,7 +1146,7 @@ async fn htaccess_legacy_deny_from_all_is_enforced_even_in_non_strict_mode() {
     };
     configured.validate().unwrap();
     let service = configured.compile().unwrap();
-    assert_eq!(service.htaccess.as_ref().unwrap().warnings.len(), 2);
+    assert_eq!(service.htaccess.as_ref().unwrap().warnings.len(), 1);
     assert_eq!(serve_request(&service, &request(Method::GET, "/index.html"), "/index.html").await.status(), StatusCode::OK);
     assert_eq!(serve_request(&service, &request(Method::GET, "/private/secret.txt"), "/private/secret.txt").await.status(), StatusCode::FORBIDDEN);
 }
@@ -1189,7 +1189,7 @@ fn htaccess_strict_mode_rejects_unsupported_directives() {
     std::fs::write(tmp.path().join("index.html"), b"ok").unwrap();
     std::fs::write(
         tmp.path().join(".htaccess"),
-        b"ErrorDocument 404 /404.html\n",
+        b"SetEnvIf Request_URI ^/legacy legacy=1\n",
     )
     .unwrap();
     let mut configured = Service {
@@ -1208,7 +1208,7 @@ fn htaccess_strict_mode_rejects_unsupported_directives() {
         .compile()
         .unwrap_err()
         .to_string()
-        .contains("ErrorDocument"));
+        .contains("SetEnvIf"));
 }
 
 #[cfg(unix)]
@@ -2677,7 +2677,7 @@ ErrorDocument 404 /error.html
     config.validate().unwrap();
     let service = config.compile().unwrap();
     let (_, warnings) = service.htaccess_diagnostics().unwrap();
-    assert_eq!(warnings.len(), 1); // ErrorDocument ignored in non-strict mode.
+    assert!(warnings.is_empty(), "local ErrorDocument is supported: {warnings:?}");
     let redirect = serve_request(&service, &request(Method::GET, "/old/docs?a=1"), "/old/docs").await;
     assert_eq!(redirect.status(), StatusCode::MOVED_PERMANENTLY);
     assert_eq!(redirect.headers()[LOCATION], "/new/docs?a=1");
@@ -2743,7 +2743,198 @@ AcceptPathInfo On
     };
     let service = config.compile().unwrap();
     let (_, warnings) = service.htaccess_diagnostics().unwrap();
-    assert!(warnings.iter().any(|warning| warning.contains("ErrorDocument")));
-    assert!(warnings.iter().any(|warning| warning.contains("AcceptPathInfo")));
+    assert_eq!(warnings.len(), 3, "expected unsupported Options and missing PHP handler: {warnings:?}");
+    assert_eq!(warnings.iter().filter(|warning| warning.contains("Options")).count(), 2);
+    assert!(warnings.iter().any(|warning| warning.contains("FastCGI handling for .php is disabled")));
     assert!(!warnings.iter().any(|warning| warning.contains("RedirectMatch")));
+}
+
+#[tokio::test]
+async fn htaccess_observium_style_front_controller_executes_php_path_info_without_global_switch() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("index.php"), b"<?php // index").unwrap();
+    std::fs::write(tmp.path().join("error.php"), b"<?php // errors").unwrap();
+    std::fs::write(tmp.path().join("site.css"), b"static-css").unwrap();
+    std::fs::write(tmp.path().join(".htaccess"), br#"# Original, representative application .htaccess
+Options FollowSymlinks Multiviews
+ErrorDocument 404 /error.php?404
+RedirectMatch 404 /\.
+RewriteEngine On
+RewriteBase /
+RewriteRule ^\..*$ - [F,L]
+RewriteCond %{REQUEST_FILENAME} !^favicon\.ico
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_URI} !\.(js|ico|txt|gif|jpg|png|css|php)
+RewriteCond %{REQUEST_URI} !^api/
+RewriteCond %{REQUEST_URI} !^rrd/
+RewriteCond %{REQUEST_URI} !=/server-status
+RewriteRule ^(.*)$ index.php/$1/
+AcceptPathInfo On
+"#).unwrap();
+
+    let (endpoint, received) = fastcgi_fixture_record_params().await;
+    let mut configured = Service {
+        id: "front-controller-php-pathinfo".into(),
+        name: "Generic PHP application".into(),
+        document_root: tmp.path().to_path_buf(),
+        htaccess: htaccess::Config { enabled: true, strict: false, ..Default::default() },
+        php: Php { enabled: true, path_info: false, endpoint: format!("tcp:{endpoint}"), ..Default::default() },
+        ..Default::default()
+    };
+    configured.validate().unwrap();
+    let service = configured.compile().unwrap();
+    let warnings = &service.htaccess.as_ref().unwrap().warnings;
+    assert_eq!(warnings.len(), 2, "expected only FollowSymlinks and MultiViews warnings: {warnings:?}");
+    assert!(warnings.iter().all(|warning| warning.contains("Options")), "{warnings:?}");
+
+    let static_response = serve_request(&service, &request(Method::GET, "/site.css"), "/site.css").await;
+    assert_eq!(static_response.status(), StatusCode::OK);
+    assert_eq!(static_response.into_body().collect().await.unwrap().to_bytes(), "static-css");
+
+    let response = serve_request(&service, &request(Method::GET, "/devices/42?debug=1"), "/devices/42").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let params = received.await.unwrap();
+    assert_eq!(params["SCRIPT_FILENAME"], tmp.path().join("index.php").to_string_lossy());
+    assert_eq!(params["SCRIPT_NAME"], "/index.php");
+    assert_eq!(params["PATH_INFO"], "/devices/42/");
+    assert_eq!(params["REQUEST_URI"], "/devices/42?debug=1");
+    assert_eq!(params["QUERY_STRING"], "debug=1");
+}
+
+#[tokio::test]
+async fn htaccess_php_root_defaults_to_index_php_when_no_html_index_exists() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("index.php"), b"<?php // app").unwrap();
+    std::fs::write(tmp.path().join(".htaccess"), b"RewriteEngine On\nAcceptPathInfo On\n").unwrap();
+    let (endpoint, received) = fastcgi_fixture_record_params().await;
+    let mut configured = Service {
+        id: "php-root-default-index".into(),
+        name: "PHP root".into(),
+        document_root: tmp.path().to_path_buf(),
+        htaccess: htaccess::Config { enabled: true, strict: true, ..Default::default() },
+        php: Php { enabled: true, endpoint: format!("tcp:{endpoint}"), ..Default::default() },
+        ..Default::default()
+    };
+    configured.validate().unwrap();
+    let service = configured.compile().unwrap();
+    let response = serve_request(&service, &request(Method::GET, "/"), "/").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let params = received.await.unwrap();
+    assert_eq!(params["SCRIPT_NAME"], "/index.php");
+    assert!(!params.contains_key("PATH_INFO"));
+}
+
+#[tokio::test]
+async fn htaccess_accept_path_info_off_overrides_enabled_php_path_info() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("index.php"), b"<?php // app").unwrap();
+    std::fs::write(tmp.path().join(".htaccess"), b"AcceptPathInfo Off\n").unwrap();
+    let mut configured = Service {
+        id: "pathinfo-overridden".into(),
+        name: "Reject path info".into(),
+        document_root: tmp.path().to_path_buf(),
+        htaccess: htaccess::Config { enabled: true, strict: true, ..Default::default() },
+        php: Php { enabled: true, path_info: true, endpoint: "tcp:127.0.0.1:9000".into(), ..Default::default() },
+        ..Default::default()
+    };
+    configured.validate().unwrap();
+    let service = configured.compile().unwrap();
+    assert!(!htaccess::accept_path_info(service.htaccess.as_ref(), "/index.php", true));
+    let response = serve_request(&service, &request(Method::GET, "/index.php/abc"), "/index.php/abc").await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn htaccess_local_error_document_renders_but_preserves_original_error_status() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("error.html"), b"custom-not-found").unwrap();
+    std::fs::write(tmp.path().join(".htaccess"), b"ErrorDocument 404 /error.html?404\n").unwrap();
+    let mut configured = Service {
+        id: "local-error-document".into(),
+        name: "Local errors".into(),
+        document_root: tmp.path().to_path_buf(),
+        htaccess: htaccess::Config { enabled: true, strict: true, ..Default::default() },
+        ..Default::default()
+    };
+    configured.validate().unwrap();
+    let service = configured.compile().unwrap();
+    let response = serve_request(&service, &request(Method::GET, "/missing"), "/missing").await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert_eq!(response.headers()[CACHE_CONTROL], "no-store");
+    assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), "custom-not-found");
+}
+
+#[tokio::test]
+async fn htaccess_rewrite_base_maps_relative_target_to_configured_url_prefix() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::create_dir(tmp.path().join("app")).unwrap();
+    std::fs::create_dir(tmp.path().join("mounted")).unwrap();
+    std::fs::write(tmp.path().join("mounted/landing.html"), b"mounted-ok").unwrap();
+    std::fs::write(tmp.path().join("app/.htaccess"), b"RewriteEngine On\nRewriteBase /mounted/\nRewriteRule ^old$ landing.html [L]\n").unwrap();
+    let mut configured = Service {
+        id: "nested-rewrite-base".into(),
+        name: "RewriteBase".into(),
+        document_root: tmp.path().to_path_buf(),
+        htaccess: htaccess::Config { enabled: true, strict: true, ..Default::default() },
+        ..Default::default()
+    };
+    configured.validate().unwrap();
+    let service = configured.compile().unwrap();
+    let response = serve_request(&service, &request(Method::GET, "/app/old"), "/app/old").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), "mounted-ok");
+}
+
+#[test]
+fn htaccess_nested_accept_path_info_default_resets_parent_override() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::create_dir(tmp.path().join("nested")).unwrap();
+    std::fs::write(tmp.path().join(".htaccess"), b"AcceptPathInfo On\n").unwrap();
+    std::fs::write(tmp.path().join("nested/.htaccess"), b"AcceptPathInfo Default\n").unwrap();
+    let ht = htaccess::compile(tmp.path(), &htaccess::Config { enabled: true, strict: true, ..Default::default() }).unwrap().unwrap();
+    assert!(htaccess::accept_path_info(Some(&ht), "/index.php", false));
+    assert!(!htaccess::accept_path_info(Some(&ht), "/nested/index.php", false));
+    assert!(htaccess::accept_path_info(Some(&ht), "/nested/index.php", true));
+}
+
+#[test]
+fn htaccess_error_document_rejects_external_and_escaping_urls_even_non_strict() {
+    let tmp = TempDir::new().unwrap();
+    for bad in [
+        "ErrorDocument 404 https://example.test/hidden\n",
+        "ErrorDocument 404 //external.test/\n",
+        "ErrorDocument 404 /../private\n",
+        "ErrorDocument 404 /secret%2f..%2fother\n",
+        "ErrorDocument 404 /malformed?x#frag\n",
+    ] {
+        std::fs::write(tmp.path().join(".htaccess"), bad).unwrap();
+        assert!(htaccess::compile(tmp.path(), &htaccess::Config { enabled: true, strict: false, ..Default::default() }).is_err(), "accepted {bad:?}");
+    }
+}
+
+#[tokio::test]
+async fn htaccess_php_error_document_preserves_status_and_passes_its_own_query() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("error.php"), b"<?php // custom error").unwrap();
+    std::fs::write(tmp.path().join(".htaccess"), b"ErrorDocument 404 /error.php?404\n").unwrap();
+    let (endpoint, received) = fastcgi_fixture_record_params().await;
+    let mut configured = Service {
+        id: "php-local-error".into(),
+        name: "PHP local error".into(),
+        document_root: tmp.path().to_path_buf(),
+        htaccess: htaccess::Config { enabled: true, strict: true, ..Default::default() },
+        php: Php { enabled: true, endpoint: format!("tcp:{endpoint}"), ..Default::default() },
+        ..Default::default()
+    };
+    configured.validate().unwrap();
+    let service = configured.compile().unwrap();
+    let response = serve_request(&service, &request(Method::GET, "/missing?x=1"), "/missing").await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert_eq!(response.headers()[CACHE_CONTROL], "no-store");
+    let params = received.await.unwrap();
+    assert_eq!(params["SCRIPT_NAME"], "/error.php");
+    assert_eq!(params["SCRIPT_FILENAME"], tmp.path().join("error.php").to_string_lossy());
+    assert_eq!(params["QUERY_STRING"], "404");
+    assert_eq!(params["REQUEST_URI"], "/error.php?404");
 }
