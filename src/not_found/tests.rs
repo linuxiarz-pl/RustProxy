@@ -33,6 +33,21 @@ mod tests {
     }
 
     #[test]
+    fn cloudflare_hosts_accept_all_pre_generated_error_codes() {
+        for code in crate::pages::BUILTIN_ERROR_CODES {
+            assert!(
+                host(crate::pages::Kind::Cloudflare, code)
+                    .validate()
+                    .is_ok(),
+                "{code}"
+            );
+        }
+        assert!(host(crate::pages::Kind::Cloudflare, 418)
+            .validate()
+            .is_err());
+    }
+
+    #[test]
     fn application_style_hosts_require_a_bundled_template() {
         for status in crate::pages::BUILTIN_ERROR_CODES {
             assert!(

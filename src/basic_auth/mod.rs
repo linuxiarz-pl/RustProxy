@@ -16,6 +16,9 @@ use std::{
 use tokio::sync::Semaphore;
 use zeroize::Zeroizing;
 
+const MAX_WAITING_VERIFICATIONS: usize = 64;
+const WORKER_WAIT_TIMEOUT: Duration = Duration::from_secs(3);
+
 fn realm() -> String {
     "Restricted".into()
 }
@@ -59,6 +62,7 @@ impl std::fmt::Debug for User {
 pub struct Compiled {
     settings: Settings,
     challenge: HeaderValue,
+    waiting: Arc<Semaphore>,
 }
 impl Settings {
     pub fn compile(&self) -> Result<Option<Compiled>> {
@@ -98,6 +102,7 @@ impl Settings {
         Ok(Some(Compiled {
             settings: self.clone(),
             challenge: format!("Basic realm=\"{}\", charset=\"UTF-8\"", self.realm).parse()?,
+            waiting: Arc::new(Semaphore::new(MAX_WAITING_VERIFICATIONS)),
         }))
     }
 }
@@ -147,18 +152,22 @@ fn denied(status: StatusCode, challenge: Option<&HeaderValue>) -> Response {
             .headers_mut()
             .insert("www-authenticate", challenge.clone());
     }
-    if status == StatusCode::TOO_MANY_REQUESTS {
-        response
-            .headers_mut()
-            .insert("retry-after", HeaderValue::from_static("60"));
+    if status == StatusCode::TOO_MANY_REQUESTS || status == StatusCode::SERVICE_UNAVAILABLE {
+        response.headers_mut().insert(
+            "retry-after",
+            HeaderValue::from_static(if status == StatusCode::TOO_MANY_REQUESTS {
+                "60"
+            } else {
+                "1"
+            }),
+        );
     }
     response
         .extensions_mut()
         .insert(crate::auth_provider::AuthenticationResponse);
     response
 }
-/// Use only with the Authorization value returned from a successful authorize().
-/// This is not itself authentication; do not call on untrusted request headers.
+
 pub(crate) fn verified_username(value: &HeaderValue) -> Option<String> {
     let mut headers = HeaderMap::new();
     headers.insert("authorization", value.clone());
@@ -224,9 +233,25 @@ impl Compiled {
             .unwrap_or(&self.settings.users[0])
             .password_hash
             .clone();
-        let permit = workers
-            .try_acquire_owned()
-            .map_err(|_| denied(StatusCode::SERVICE_UNAVAILABLE, None))?;
+
+        let waiting = self.waiting.clone().try_acquire_owned().map_err(|_| {
+            tracing::warn!(client_ip = %ip, "Basic Auth verification queue is full");
+            denied(StatusCode::SERVICE_UNAVAILABLE, None)
+        })?;
+        let permit = match tokio::time::timeout(WORKER_WAIT_TIMEOUT, workers.acquire_owned()).await
+        {
+            Ok(Ok(permit)) => permit,
+            Ok(Err(_)) => {
+                tracing::warn!("Basic Auth password verification workers are unavailable");
+                return Err(denied(StatusCode::SERVICE_UNAVAILABLE, None));
+            }
+            Err(_) => {
+                tracing::warn!(client_ip = %ip, wait_ms = WORKER_WAIT_TIMEOUT.as_millis(),
+                    "Basic Auth password verification timed out waiting for a worker");
+                return Err(denied(StatusCode::SERVICE_UNAVAILABLE, None));
+            }
+        };
+        drop(waiting);
         let verified = tokio::task::spawn_blocking(move || {
             let _permit = permit;
             PasswordHash::new(&encoded).is_ok()

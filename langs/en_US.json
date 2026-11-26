@@ -555,6 +555,7 @@
         "pageInherit": "Default / inherited",
         "pageWelcome": "Congratulations page",
         "pageEmpty": "Empty response",
+        "pageCloudflare": "Cloudflare-style status page (offline)",
         "pageHtml": "Custom HTML",
         "pageStatus": "Response status",
         "pageOriginalStatus": "Original status",
@@ -1754,6 +1755,7 @@
         "vhProxyReadTimeout": "Proxy read timeout (s)",
         "vhProxySendTimeout": "Proxy send timeout (s)",
         "vhProxyTimeoutsHelp": "Defaults: connect 10 s, response headers 120 s, read 60 s and send 60 s. Read/send are idle-gap timeouts for streaming bodies.",
+        "notfoundModeCloudflare": "Cloudflare-style status page (offline)",
         "notfoundModeBuiltin": "Application-style status page",
         "pageBuiltin": "Built-in status page",
         "vhOpenBrowser": "Open",
@@ -4452,6 +4454,7 @@
         "webServiceFastCgiHandler": "FastCGI handler",
         "webServiceFastCgiHandlerHelp": "Choose a backend protocol responder: PHP-FPM executes PHP, fcgiwrap runs CGI programs, and FastCGI responder connects to any compatible application. Configure separate Web Services and Vhost locations for different roots or endpoints.",
         "webServiceFastCgiScriptPrefix": "Public SCRIPT_NAME prefix",
-        "webServiceFastCgiScriptPrefixHelp": "When a Vhost location strips a URL mount prefix (for example /app/cgi-bin), set it here. RustProxy prepends it to SCRIPT_NAME but leaves SCRIPT_FILENAME under the document root."
+        "webServiceFastCgiScriptPrefixHelp": "When a Vhost location strips a URL mount prefix (for example /app/cgi-bin), set it here. RustProxy prepends it to SCRIPT_NAME but leaves SCRIPT_FILENAME under the document root.",
+        "pageCloudflareAll": "Switch all to Cloudflare style"
     }
 }

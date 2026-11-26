@@ -38,6 +38,8 @@ The current bundled `src/admin/openapi.json` declares these operations (among ot
 | `GET /api/dashboard-presets` and named preset operations | Saved Overview presets. |
 | `GET /docs/openapi.json` | Protected machine-readable API specification. |
 
+The page kind `cloudflare` selects offline, pre-generated HTML/CSS templates in 0.42.3 for global pages, Vhost error pages and 404 hosts; see [Error pages](ERROR_PAGES.md). Existing JSON types and HTTP semantics are unchanged.
+
 Some paths have additional DELETE/PATCH operations, job-status resources, query parameters or restricted actions. Use OpenAPI for the **actual fields/methods**, not guesses based on a table. `GET /metrics` here is not a replacement for the separate Prometheus exporter.
 
 The full and live status responses include `metrics.cache_request_outcomes` (`hits`, `misses`, `bypasses`, `other`) and `metrics.completed_success`. Full and live `GET /api/cache` include `request_outcomes`, using the same process counters. These are final client-request classifications; existing `cache` / Cache `metrics` fields remain technical operation counters. Domain outcomes count final requests, while diagnostic reasons can include separate refresh and collapse events.

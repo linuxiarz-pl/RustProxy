@@ -856,6 +856,39 @@ progress::-moz-progress-bar {
   min-height: 100px;
 }
 
+.page-bulk-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px 13px;
+  min-width: 0;
+  padding: 10px 12px;
+  margin: 8px 0 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 5px);
+}
+
+.page-bulk-actions .page-bulk-switch-label {
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0 !important;
+  cursor: pointer;
+}
+
+.page-bulk-actions .page-bulk-switch-label span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.page-bulk-actions .fine {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+}
+
 .pages-errors {
   margin: 12px 0;
 }
@@ -1668,8 +1701,7 @@ html[data-interface-icons="true"] :is(button, a, summary)>svg.ui-icon {
   max-width: none;
   overflow: visible;
 }
-/* Shared FastCGI profiles: keep the help text and controls inside the dialog,
-   including at high UI zoom and with long translated labels. */
+
 #php-fpm-profiles-dialog {
   width: calc(min(860px, 100vw - 24px) / var(--ui-scale, 1));
 }
@@ -1695,7 +1727,7 @@ html[data-interface-icons="true"] :is(button, a, summary)>svg.ui-icon {
   margin: 0 0 12px;
 }
 
-#php-fpm-profiles-list > .fastcgi-profile-card {
+#php-fpm-profiles-list>.fastcgi-profile-card {
   min-width: 0;
   margin: 0;
 }
@@ -1720,7 +1752,7 @@ html[data-interface-icons="true"] :is(button, a, summary)>svg.ui-icon {
   font-size: 10px;
 }
 
-#php-fpm-profiles-list details[open] > .fastcgi-profile-summary {
+#php-fpm-profiles-list details[open]>.fastcgi-profile-summary {
   margin-bottom: 12px;
   border-bottom: 1px solid var(--line);
 }
@@ -1732,14 +1764,14 @@ html[data-interface-icons="true"] :is(button, a, summary)>svg.ui-icon {
   min-width: 0;
 }
 
-#php-fpm-profiles-list .fastcgi-profile-editor > label {
+#php-fpm-profiles-list .fastcgi-profile-editor>label {
   display: grid;
   gap: 4px;
   min-width: 0;
   grid-row: auto;
 }
 
-#php-fpm-profiles-list .fastcgi-profile-editor > label > :is(input, select, textarea) {
+#php-fpm-profiles-list .fastcgi-profile-editor>label> :is(input, select, textarea) {
   width: 100%;
   max-width: 100%;
   min-width: 0;

@@ -2,7 +2,18 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.42.3 — Offline Cloudflare-style status pages
+
+- **Reversible bulk Cloudflare switch:** Settings → Pages and Vhost → Pages now provide an accessible on/off switch instead of a one-way action. On applies Cloudflare style to the selected scope; off clears its page/status overrides to the default/inherited responses (and disables Vhost application-error interception). The switch reflects manual edits, does not alter other Vhosts, and requires explicit Save.
+- **Page design refinement:** render all 13 self-contained templates using the familiar three-node diagnostics band, connecting arrows, green/red status indicators, two explanation columns, and an RP logo replacing the cloud. Remove the old verbose attribution footer and all Cloudflare navigation links; no external assets or fictitious Ray IDs.
+- **Bulk selection scope:** Settings → Pages can switch direct-IP, unknown-host and all global error pages to Cloudflare style in the current unsaved draft. The Vhost Pages switch also covers response/fallback and enables interception of all supported application-error statuses for that Vhost. HTTP status overrides are preserved when enabling the switch; changes require the normal explicit Save operation. English and Polish labels and documentation were updated.
+- Added an opt-in **Cloudflare-style (offline)** template for error pages in global Settings → Pages, Vhost Pages and standalone 404 hosts. Existing/default pages and custom HTML are unchanged.
+- Added 13 pre-generated self-contained static HTML/CSS files under `src/admin/web/cf_page/` for HTTP 200, 400, 401, 403, 404, 408, 410, 413, 429, 500, 502, 503 and 504. Pages are selected with the same compile-time `include_str!` mechanism as RustProxy's current built-in error pages; no new file serving, template engine, runtime disk access, remote CSS/JS, Cloudflare calls or additional executable is required.
+- Status-specific messages, safer RustProxy-branded gateway labels, per-page no-store/nosniff headers and existing auth-challenge header handling. Existing error-interception boundaries and status codes are preserved. Updated settings/UI, API schema, docs and tests.
+
 ## 0.42.2 — Generic FastCGI/CGI hosting and Apache compatibility
+
+- **Basic Auth parallel asset fix:** concurrent authenticated requests now wait briefly for one of the two global Argon2 verification slots instead of returning HTTP 503 as soon as both are occupied. Waiting is limited to 64 requests per compiled Vhost with a 3-second maximum; overflow or timeout still fails closed with `Retry-After: 1` and a warning in the application log. Added regression tests for parallel authorized requests and queue exhaustion.
 
 - **Vhost Web Server / Custom locations hotfix:** the Vhost panel no longer requires a Reverse Proxy backend for local redirects, local HTTP responses, disabled proxy routes or Web Service-only locations. Backend requirement and backend status labels use the same active-source predicate as Rust validation; enabled Reverse Proxy sources still require a backend. Regression checks cover an exact-root redirect, a local response and an active proxy exception.
 

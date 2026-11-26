@@ -74,10 +74,13 @@ impl Host {
         }
         self.page.validate_local_response()?;
         let status = self.page.status.unwrap_or(default_status());
-        if matches!(self.page.kind, crate::pages::Kind::Builtin) {
+        if matches!(
+            self.page.kind,
+            crate::pages::Kind::Builtin | crate::pages::Kind::Cloudflare
+        ) {
             ensure!(
                 crate::pages::BUILTIN_ERROR_CODES.contains(&status),
-                "application-style 404 host status must use a built-in error template"
+                "templated 404 host status must use an available error template"
             );
         } else {
             ensure!(

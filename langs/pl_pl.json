@@ -555,6 +555,7 @@
         "pageInherit": "Domyślna / dziedziczona",
         "pageWelcome": "Strona gratulacyjna",
         "pageEmpty": "Pusta odpowiedź",
+        "pageCloudflare": "Strona w stylu Cloudflare (offline)",
         "pageHtml": "Własny HTML",
         "pageStatus": "Kod odpowiedzi",
         "pageOriginalStatus": "Oryginalny status",
@@ -1754,6 +1755,7 @@
         "vhProxyReadTimeout": "Proxy read timeout (s)",
         "vhProxySendTimeout": "Proxy send timeout (s)",
         "vhProxyTimeoutsHelp": "Domyślnie: połączenie 10 s, nagłówki odpowiedzi 120 s, odczyt 60 s i wysyłanie 60 s. Read/send to timeout bezczynności podczas streamowania body.",
+        "notfoundModeCloudflare": "Strona statusu w stylu Cloudflare (offline)",
         "notfoundModeBuiltin": "Zaślepka aplikacyjna dla statusu",
         "pageBuiltin": "Wbudowana strona statusu",
         "vhOpenBrowser": "Otwórz",
@@ -4452,6 +4454,7 @@
         "webServiceFastCgiHandler": "Tryb FastCGI",
         "webServiceFastCgiHandlerHelp": "Wybierz backend: PHP-FPM wykonuje PHP, fcgiwrap uruchamia programy CGI, a ogólny responder FastCGI obsługuje zgodne aplikacje. Dla różnych katalogów lub socketów użyj osobnych Web Service i lokalizacji Vhost.",
         "webServiceFastCgiScriptPrefix": "Publiczny prefiks SCRIPT_NAME",
-        "webServiceFastCgiScriptPrefixHelp": "Jeśli reguła Vhost usuwa prefiks URL (np. /app/cgi-bin), wpisz go tutaj. Prefiks jest dodawany do SCRIPT_NAME; SCRIPT_FILENAME pozostaje w katalogu usługi."
+        "webServiceFastCgiScriptPrefixHelp": "Jeśli reguła Vhost usuwa prefiks URL (np. /app/cgi-bin), wpisz go tutaj. Prefiks jest dodawany do SCRIPT_NAME; SCRIPT_FILENAME pozostaje w katalogu usługi.",
+        "pageCloudflareAll": "Użyj stylu Cloudflare dla wszystkich stron"
     }
 }

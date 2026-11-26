@@ -1103,8 +1103,10 @@
                             <div class="entity-list" id="acl-profile-list"></div>
                             <details id="acl-dns-status" class="acl-profile-attached">
                                 <summary data-i18n="aclDnsStatusTitle">DNS/DDNS ACL resolver status</summary>
-                                <p class="fine" data-i18n="aclDnsStatusHelp">Shows the addresses currently permitted by DNS ACL rules, not the current visitor IP.</p>
-                                <button type="button" class="outline" id="acl-dns-status-refresh" data-i18n="aclDnsStatusRefresh">Refresh DNS status</button>
+                                <p class="fine" data-i18n="aclDnsStatusHelp">Shows the addresses currently permitted by
+                                    DNS ACL rules, not the current visitor IP.</p>
+                                <button type="button" class="outline" id="acl-dns-status-refresh"
+                                    data-i18n="aclDnsStatusRefresh">Refresh DNS status</button>
                                 <div id="acl-dns-status-list" class="entity-list" aria-live="polite"></div>
                             </details>
                         </article>
@@ -4870,7 +4872,9 @@ curl -sS -D - -o /dev/null \
                             checked /><span data-i18n="webServiceHtaccessRecursive">Scan subdirectories</span></label>
                     <label class="check"><input class="switch" id="web-service-htaccess-strict" type="checkbox" /><span
                             data-i18n="webServiceHtaccessStrict">Strict unsupported-directive mode</span></label>
-                    <p class="fine vh-wide" data-i18n="webServiceHtaccessStrictHelp">When Strict is off, unsupported non-security directives are skipped and logged as warnings. Legacy Order/Allow/Deny with all, IP and CIDR are enforced; unsupported access-control rules still block Apply.</p>
+                    <p class="fine vh-wide" data-i18n="webServiceHtaccessStrictHelp">When Strict is off, unsupported
+                        non-security directives are skipped and logged as warnings. Legacy Order/Allow/Deny with all, IP
+                        and CIDR are enforced; unsupported access-control rules still block Apply.</p>
                     <div class="vh-wide"><button class="outline" id="web-service-htaccess-help"
                             data-i18n="webServiceHtaccessDocs" type="button">Compatibility documentation</button></div>
                     <p class="fine vh-wide" data-i18n="webServiceHtaccessHelp">RustProxy compiles a bounded
@@ -5021,11 +5025,15 @@ curl -sS -D - -o /dev/null \
                                     <option value="php_fpm">PHP-FPM</option>
                                     <option value="fcgiwrap">fcgiwrap (CGI)</option>
                                     <option value="fastcgi">FastCGI responder</option>
-                                </select><small class="fine" data-i18n="webServiceFastCgiHandlerHelp">Select PHP-FPM for PHP, fcgiwrap for CGI programs or FastCGI for compatible responders.</small>
+                                </select><small class="fine" data-i18n="webServiceFastCgiHandlerHelp">Select PHP-FPM for
+                                    PHP, fcgiwrap for CGI programs or FastCGI for compatible responders.</small>
                             </label>
-                            <label class="vh-wide"><span data-i18n="webServiceFastCgiScriptPrefix">Public SCRIPT_NAME prefix</span>
+                            <label class="vh-wide"><span data-i18n="webServiceFastCgiScriptPrefix">Public SCRIPT_NAME
+                                    prefix</span>
                                 <input id="web-service-php-script-prefix" maxlength="256" placeholder="/app/cgi-bin" />
-                                <small class="fine" data-i18n="webServiceFastCgiScriptPrefixHelp">Set the public URL prefix removed by the Vhost path rewrite, for example /app/cgi-bin. Leave empty without a rewrite.</small>
+                                <small class="fine" data-i18n="webServiceFastCgiScriptPrefixHelp">Set the public URL
+                                    prefix removed by the Vhost path rewrite, for example /app/cgi-bin. Leave empty
+                                    without a rewrite.</small>
                             </label>
                             <label class="vh-wide"><span data-i18n="webServicePhpEndpoint">FastCGI endpoint</span><input
                                     id="web-service-php-endpoint" maxlength="512"
@@ -5033,9 +5041,10 @@ curl -sS -D - -o /dev/null \
                                     data-i18n="webServicePhpEndpointHelp">Unix: unix:/run/php/php-fpm.sock. TCP:
                                     tcp:127.0.0.1:9000 or tcp:[::1]:9000. TCP is intentionally limited to loopback
                                     addresses.</small></label>
-                            <label><span data-i18n="webServicePhpExtensions">Executable extensions (PHP or CGI)</span><input
-                                    id="web-service-php-extensions" maxlength="512" placeholder="php, phtml" /><small
-                                    class="fine" data-i18n="phpHintExtensions">Comma-separated extensions without dots
+                            <label><span data-i18n="webServicePhpExtensions">Executable extensions (PHP or
+                                    CGI)</span><input id="web-service-php-extensions" maxlength="512"
+                                    placeholder="php, phtml" /><small class="fine"
+                                    data-i18n="phpHintExtensions">Comma-separated extensions without dots
                                     (e.g.
                                     php, phtml). Only listed types are executed as PHP.</small></label>
                         </div>
@@ -5121,7 +5130,8 @@ curl -sS -D - -o /dev/null \
                                     data-i18n="webServicePhpCustomParamsHelp">One NAME = value entry per line.
                                     Static trusted values only; core CGI, HTTP_* and PHP_* control names are
                                     reserved. Example: APP_ENV = production; no variable interpolation.</small></label>
-                            <label class="vh-wide fastcgi-php-only-local"><span data-i18n="webServicePhpValues">PHP INI overrides
+                            <label class="vh-wide fastcgi-php-only-local"><span data-i18n="webServicePhpValues">PHP INI
+                                    overrides
                                     (PHP_VALUE)</span><textarea id="web-service-php-values" maxlength="65536" rows="6"
                                     spellcheck="false"
                                     placeholder="memory_limit = 256M&#10;upload_max_filesize = 64M&#10;post_max_size = 64M"></textarea><small
@@ -5130,7 +5140,8 @@ curl -sS -D - -o /dev/null \
                                     Examples: memory_limit = 256M, upload_max_filesize = 64M, post_max_size = 64M,
                                     max_execution_time = 30. Use PHP_ADMIN_VALUE for operator-only
                                     settings.</small></label>
-                            <label class="vh-wide fastcgi-php-only-local"><span data-i18n="phpProfileAdminValues">PHP administrator INI
+                            <label class="vh-wide fastcgi-php-only-local"><span data-i18n="phpProfileAdminValues">PHP
+                                    administrator INI
                                     overrides
                                     (PHP_ADMIN_VALUE)</span><textarea id="web-service-php-admin-values"
                                     maxlength="65536" rows="6" spellcheck="false"
@@ -5143,7 +5154,11 @@ curl -sS -D - -o /dev/null \
                             <div class="vh-wide form-actions"><button class="outline"
                                     data-i18n="webServicePhpDocsButton" id="web-service-php-help" type="button">FastCGI
                                     syntax and safety</button></div>
-                            <p class="fine vh-wide" data-i18n="webServicePhpHelp">RustProxy connects to PHP-FPM, fcgiwrap or other compatible FastCGI responders. Select executable extensions, configure a Unix or loopback TCP endpoint, and optionally set the public SCRIPT_NAME prefix when Vhost locations strip a URL prefix. Script source is never served statically for protected executable extensions.</p>
+                            <p class="fine vh-wide" data-i18n="webServicePhpHelp">RustProxy connects to PHP-FPM,
+                                fcgiwrap or other compatible FastCGI responders. Select executable extensions, configure
+                                a Unix or loopback TCP endpoint, and optionally set the public SCRIPT_NAME prefix when
+                                Vhost locations strip a URL prefix. Script source is never served statically for
+                                protected executable extensions.</p>
                         </div>
                     </section>
                 </div>
@@ -5179,7 +5194,8 @@ curl -sS -D - -o /dev/null \
             <button type="button" class="outline" id="php-fpm-profiles-close" data-i18n="close">Close</button>
         </div>
         <div class="card location-help-content">
-            <p class="fine php-profiles-description" data-i18n="phpProfileDescription">Expand a profile to edit it. Changes are saved immediately
+            <p class="fine php-profiles-description" data-i18n="phpProfileDescription">Expand a profile to edit it.
+                Changes are saved immediately
                 and shared by every attached Web Service.</p>
             <div id="php-fpm-profiles-list"></div>
             <button type="button" class="outline" id="php-fpm-profile-add" data-i18n="phpProfileAdd">Add
@@ -5199,9 +5215,11 @@ curl -sS -D - -o /dev/null \
                 Apache runtime. Supported directives are compiled into RustProxy Web Server rules.</p>
             <h3 data-i18n="webServiceHtaccessDocsSupportedTitle">Supported subset</h3>
             <p><code>RewriteEngine</code>, <code>RewriteBase</code>, <code>RewriteCond</code>, <code>RewriteRule</code>,
-                <code>DirectoryIndex</code>, <code>AcceptPathInfo On/Off/Default</code>, <code>Options +/-Indexes</code>, <code>AddType</code>,
+                <code>DirectoryIndex</code>, <code>AcceptPathInfo On/Off/Default</code>,
+                <code>Options +/-Indexes</code>, <code>AddType</code>,
                 <code>AddHandler</code> (PHP extensions), <code>Header set/add/unset</code>, <code>ExpiresActive</code>,
-                <code>ExpiresDefault</code>, <code>ExpiresByType</code>, <code>Redirect/RedirectMatch</code>, <code>ErrorDocument (local URL)</code>, <code>Require all granted/denied</code>.
+                <code>ExpiresDefault</code>, <code>ExpiresByType</code>, <code>Redirect/RedirectMatch</code>,
+                <code>ErrorDocument (local URL)</code>, <code>Require all granted/denied</code>.
             </p>
             <h3 data-i18n="webServiceHtaccessDocsRewriteTitle">Rewrite compatibility</h3>
             <p data-i18n="webServiceHtaccessDocsRewrite">Rewrite conditions support REQUEST_FILENAME file tests (-f, -d,
@@ -5213,13 +5231,22 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule . /index.php [L]</code></pre>
             <h3 data-i18n="webServiceHtaccessDocsPhpTitle">PHP-FPM</h3>
-            <p data-i18n="webServiceHtaccessDocsPhp">.htaccess may add PHP extensions with AddHandler. AcceptPathInfo On enables PHP script/path suffix routing and Off disables it, overriding the Web Service PATH_INFO switch. The PHP-FPM endpoint, timeouts and concurrency remain controlled by the Web Service PHP-FPM tab. The unchanged default index list also tries index.php last when PHP-FPM for .php is enabled. Apache SetHandler proxy socket syntax is intentionally not accepted.</p>
+            <p data-i18n="webServiceHtaccessDocsPhp">.htaccess may add PHP extensions with AddHandler. AcceptPathInfo On
+                enables PHP script/path suffix routing and Off disables it, overriding the Web Service PATH_INFO switch.
+                The PHP-FPM endpoint, timeouts and concurrency remain controlled by the Web Service PHP-FPM tab. The
+                unchanged default index list also tries index.php last when PHP-FPM for .php is enabled. Apache
+                SetHandler proxy socket syntax is intentionally not accepted.</p>
             <h3 data-i18n="webServiceHtaccessDocsReloadTitle">Loading and limits</h3>
             <p data-i18n="webServiceHtaccessDocsReload">Files are read and compiled on Validate, save and apply.
                 RustProxy does not parse .htaccess per request. Re-apply after changing a file. The scan is bounded to
                 128 files, depth 16, 128 KiB per file and 1 MiB total.</p>
             <h3 data-i18n="webServiceHtaccessDocsUnsupportedTitle">Not Apache-complete</h3>
-            <p data-i18n="webServiceHtaccessDocsUnsupported">Only local ErrorDocument URLs are supported (GET/HEAD); custom literal/external error documents, SetEnvIf, FallbackResource, Options FollowSymlinks and Options MultiViews are not implemented. Order/Allow/Deny with all, IP or CIDR (IPv4/IPv6) and Files/FilesMatch access rules are enforced. Unsupported authentication/authorization, host-based access and handler rules still fail closed, even with Strict off. Other unsupported non-security directives are logged and skipped with Strict off. Re-apply the Web Service after .htaccess changes.</p>
+            <p data-i18n="webServiceHtaccessDocsUnsupported">Only local ErrorDocument URLs are supported (GET/HEAD);
+                custom literal/external error documents, SetEnvIf, FallbackResource, Options FollowSymlinks and Options
+                MultiViews are not implemented. Order/Allow/Deny with all, IP or CIDR (IPv4/IPv6) and Files/FilesMatch
+                access rules are enforced. Unsupported authentication/authorization, host-based access and handler rules
+                still fail closed, even with Strict off. Other unsupported non-security directives are logged and
+                skipped with Strict off. Re-apply the Web Service after .htaccess changes.</p>
             <p class="fine" data-i18n="webServiceHtaccessDocsSecurity">Vhost/location ACL, authentication, error pages
                 and response rules still remain authoritative. .htaccess cannot escape the document root, select an
                 arbitrary FastCGI socket or override protected framing headers.</p>
@@ -5432,6 +5459,8 @@ log_errors = On</code></pre>
                             <option data-i18n="notfoundModeWelcome" value="welcome">RustProxy placeholder</option>
                             <option data-i18n="notfoundModeBuiltin" value="builtin">Application-style status page
                             </option>
+                            <option data-i18n="notfoundModeCloudflare" value="cloudflare">Cloudflare-style (offline,
+                                RustProxy-branded)</option>
                             <option data-i18n="notfoundModeEmpty" value="empty">Status only / empty</option>
                             <option data-i18n="notfoundModeHtml" value="html">Custom HTML</option>
                         </select></label>
