@@ -9,7 +9,7 @@
     const row = el("div", undefined, "page-editor"), heading = label("strong", key, "page-label"); row.append(heading);
     const mode = el("select"), status = el("select"), html = el("textarea"), file = el("input");
     mode.setAttribute("aria-label", t(key)); mode.className = "page-mode";
-    mode.append(option("", "pageInherit"), option("welcome", "pageWelcome"), option("builtin", "pageBuiltin"), option("cloudflare", "pageCloudflare"), option("empty", "pageEmpty"), option("html", "pageHtml"));
+    mode.append(option("", "pageInherit"), option("welcome", "pageWelcome"), option("builtin", "pageBuiltin"), option("cloudflare", "pageCloudflare"), option("cloudflare_welcome", "pageCloudflareWelcome"), option("cloudflare_placeholder", "pageCloudflarePlaceholder"), option("empty", "pageEmpty"), option("html", "pageHtml"));
     mode.value = value?.kind || "";
     status.className = "page-status"; status.setAttribute("aria-label", t("pageStatus"));
     status.append(option("", "pageOriginalStatus"));
@@ -17,7 +17,7 @@
     status.value = value?.status ?? ""; html.value = value?.html || ""; html.rows = 5; html.maxLength = 32768; html.spellcheck = false; html.className = "page-html"; html.setAttribute("aria-label", t("pageHtmlSource"));
     file.type = "file"; file.accept = ".html,.htm,text/html,text/plain"; file.setAttribute("aria-label", t("pageUploadHtml"));
     const source = el("div", undefined, "page-source"); source.append(label("span", "pageUploadHtml", "fine"), file, html);
-    function sync() { status.disabled = !mode.value; source.hidden = mode.value !== "html"; if (status.value === "204" && mode.value !== "empty") status.value = ""; }
+    function sync() { if (mode.value && status.value === "204") mode.value = "empty"; status.disabled = !mode.value; source.hidden = mode.value !== "html"; }
     for (const event of ["change", "input"]) { mode.addEventListener(event, sync); status.addEventListener(event, sync); }
     file.addEventListener("change", async () => { try { const chosen = file.files[0]; if (!chosen) return; if (chosen.size > 32768) throw new Error(t("pageTooLarge")); html.value = await chosen.text(); html.dispatchEvent(new Event("input", { bubbles: true })); } catch (error) { toast(error.message, true); } finally { file.value = ""; } });
     row.append(mode, status, source); parent.append(row); sync();
@@ -27,9 +27,16 @@
       if (!kind) status.value = "";
       mode.dispatchEvent(new Event("change", { bubbles: true }));
     }
+    const styled = () => mode.value === "cloudflare" || mode.value === "cloudflare_welcome" || mode.value === "cloudflare_placeholder";
+    const bodyless = () => mode.value === "empty" && status.value === "204";
     return {
-      row, setCloudflare: () => setMode("cloudflare"), reset: () => setMode(""),
-      isCloudflare: () => mode.value === "cloudflare",
+      row, setCloudflare: () => {
+        if (bodyless() || styled()) return;
+        if (mode.value === "welcome" && key !== "customErrorPages") {
+          setMode(key === "pageUnknownHost" || key === "pageMissingPath" ? "cloudflare_placeholder" : "cloudflare_welcome");
+        } else setMode("cloudflare");
+      }, reset: () => setMode(""),
+      isCloudflare: () => styled() || bodyless(),
       read() { if (!mode.value) return null; const markup = mode.value === "html" ? html.value : ""; if (new TextEncoder().encode(markup).length > 32768) throw new Error(t("pageTooLarge")); return { kind: mode.value, status: status.value ? Number(status.value) : null, html: markup }; }
     };
   }
@@ -43,7 +50,7 @@
       read() { return Object.fromEntries([...rows].map(([code, editor]) => [code, editor.read()]).filter(([, page]) => page)); }
     };
   }
-  function bulkCloudflareSwitch(parent, apply, helpKey) {
+  function bulkCloudflareSwitch(parent, apply) {
     const wrapper = el("div", undefined, "page-bulk-actions");
     const control = el("label", undefined, "check page-bulk-switch-label");
     const toggle = document.createElement("input");
@@ -51,7 +58,7 @@
     toggle.className = "switch";
     control.append(toggle, label("span", "pageCloudflareAll"));
     toggle.addEventListener("change", () => apply(toggle.checked));
-    wrapper.append(control, label("span", helpKey, "fine"));
+    wrapper.append(control);
     parent.append(wrapper);
     return toggle;
   }

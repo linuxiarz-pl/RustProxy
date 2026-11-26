@@ -48,6 +48,16 @@ mod tests {
     }
 
     #[test]
+    fn styled_welcome_and_placeholder_keep_404_host_error_status_restrictions() {
+        for kind in [crate::pages::Kind::CloudflareWelcome, crate::pages::Kind::CloudflarePlaceholder] {
+            assert!(host(kind, 404).validate().is_ok());
+            assert!(host(kind, 503).validate().is_ok());
+            assert!(host(kind, 200).validate().is_err());
+            assert!(host(kind, 204).validate().is_err());
+        }
+    }
+
+    #[test]
     fn application_style_hosts_require_a_bundled_template() {
         for status in crate::pages::BUILTIN_ERROR_CODES {
             assert!(

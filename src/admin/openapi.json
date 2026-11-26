@@ -3133,10 +3133,12 @@
               "empty",
               "html",
               "builtin",
-              "cloudflare"
+              "cloudflare",
+              "cloudflare_welcome",
+              "cloudflare_placeholder"
             ],
             "default": "welcome",
-            "description": "Optional offline Cloudflare-style page uses a pre-generated static HTML template with inline CSS; no runtime file reads or third-party requests. Existing built-in and custom HTML options are unchanged. Unsupported local statuses fall back to the normal built-in HTML."
+            "description": "Offline styles: cloudflare selects a status-specific template (200 or supported 4xx/5xx), cloudflare_welcome selects the congratulations page, and cloudflare_placeholder selects the placeholder. All use embedded HTML/CSS with no runtime file reads or third-party requests. HTTP status is independent of the welcome/placeholder design. Unsupported status-specific templates fall back to built-in HTML. Existing kinds remain unchanged."
           },
           "status": {
             "type": "integer",

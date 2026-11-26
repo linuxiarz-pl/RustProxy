@@ -863,11 +863,8 @@ progress::-moz-progress-bar {
   flex-wrap: wrap;
   gap: 9px 13px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 0;
   margin: 8px 0 14px;
-  background: var(--panel2);
-  border: 1px solid var(--line);
-  border-radius: var(--rp-radius-surface, 5px);
 }
 
 .page-bulk-actions .page-bulk-switch-label {
@@ -883,11 +880,6 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
-.page-bulk-actions .fine {
-  flex: 1 1 220px;
-  min-width: 0;
-  margin: 0;
-}
 
 .pages-errors {
   margin: 12px 0;

@@ -26,7 +26,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 - [Custom locations](CUSTOM_LOCATIONS.md) — path routing, request conditions (header, cookie, IP, method, country), whole-host rules, rewrites, local responses and error fallbacks.
 - [Load balancing](LOAD_BALANCING.md) — algorithms, consistent hashing by path/header/cookie/query/IP, location backend groups and the distribution simulator.
 - [Web Server](WEB_SERVER.md) — static sites, downloads, `try_files`, rewrites, `.htaccess` subset and error pages.
-- [Error pages](ERROR_PAGES.md) — built-in and offline Cloudflare-style status templates, selection and HTTP semantics.
+- [Error pages](ERROR_PAGES.md) — built-in and offline Cloudflare-style status, welcome and placeholder templates, selection and HTTP semantics.
 - [FastCGI and CGI](FASTCGI.md) — generic PHP-FPM, fcgiwrap and FastCGI responder configuration; Vhost mounts, scripts, identity, tests.
 - [PHP-FPM](PHP_FPM.md) — PHP profiles, pool isolation and application examples.
 - [HTTP transport and TLS](TRANSPORT.md) — HTTPS, HTTP/2, HTTP/3, WebSockets, backend protocols and post-quantum key exchange.
