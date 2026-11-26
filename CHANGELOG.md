@@ -2,6 +2,14 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.42.1 — HTTP policy scenarios and editor improvements
+
+- **Scenario presets:** the shared HTTP policy editor replaces the two standalone Vary preset buttons with a searchable, grouped catalog of 40 practical scenarios built from 54 rules. Recipes cover header cleanup, CORS, browser security, private/signed/preview requests, cache TTL/grace and revalidation, event streams, access filters, redirects, path rewrites, maintenance, backend selection and transaction diagnostics. Descriptions, setup notes and rule previews show each recipe's effect; configurable or sensitive additions start disabled. Location scope offers 39 scenarios because `pre_route` rewriting precedes location selection. Adding a scenario appends uniquely identified draft rules; saving the containing form activates enabled rules.
+- **Condition builder:** added conditions have a readable list/count with advanced JSON available separately. The builder starts with a path comparison, checks missing and numeric values and condition limits, preserves nested AND/OR groups, and limits case-insensitive matching to suitable operators. Invalid JSON remains protected when switching views or rebuilding the editor. Available actions follow the selected policy stage.
+- **Consistent layout and controls:** the stop-after-match setting occupies its own full-width row below the stage controls, with its scope explained. Policy checkboxes follow the administrator's switch preference, Documentation is styled as a matching button, and listener-choice cards have consistent alignment. The shared policy improvements appear in Vhosts, `settings?tab=policies`, Docker assignments and custom locations, with English and Polish text.
+- **Panel layout:** aligned monitoring refresh buttons with their filters, listener switches, logging-format actions, Web Service preset controls and profile ID/name fields. Mobile live-log filters and actions keep readable widths; cache scenario and rule toolbars wrap cleanly, and cache pagination separates its counter from the navigation buttons. Redirect rule actions occupy their own row, while only the main editor footer stays sticky.
+- **Vhost editor organization:** removed the separate Advanced tab. Locations JSON, Inline ACL JSON and Header rules JSON now sit beside the matching visual editors under Custom locations, Security and Headers. The drawers provide Apply JSON to draft, Format JSON and Reload from form, show unapplied changes, block saving invalid or pending JSON and reject overwriting a section changed concurrently in the visual form. Applying JSON updates the draft; Save Vhost remains the activation step. Existing `routes`, `acl` and `headers` fields are retained.
+
 ## 0.42.0 — HTTP policy rules with VCL cooperation
 
 - **Source cleanup:** the preflight script now only checks the four core project files and never modifies the source tree. Removed legacy repair logic and commands/references to absent development tools. VCL test type aliases fix strict Clippy `type_complexity` diagnostics without suppressing warnings.
@@ -464,7 +472,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Performance guide:** new documentation page with the benchmark method, a comparison with a similarly configured Nginx and production tuning advice.
 - **About window:** redesigned with the project description, copyright, a GNU AGPL v3.0-or-later license summary and links to the project website, source code, built-in documentation and the full license text.
 - **License:** RustProxy is published under the GNU Affero General Public License v3.0 or later. The license text is included in the built-in documentation.
-- **Documentation:** rewritten project overview with a complete feature list, panel screenshots and links to [rustproxy.linuxiarz.pl](https://rustproxy.linuxiarz.pl/). Container, API access, post-quantum TLS and integration notes were merged into the related guides. The built-in Reader now displays tables and bold text.
+- **Documentation:** rewritten project overview with a complete feature list, panel screenshots and links to [repo.linuxiarz.pl](https://repo.linuxiarz.pl/). Container, API access, post-quantum TLS and integration notes were merged into the related guides. The built-in Reader now displays tables and bold text.
 
 ## 0.35.0 — encoded-slash proxy compatibility and release cleanup
 

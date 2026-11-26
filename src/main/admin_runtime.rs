@@ -542,13 +542,22 @@ async fn run(
                 println!(
                     "  ACME:   {} certificate(s){}, {} via {}; state in {}",
                     acme.certificates.len(),
-                    if acme.auto { " + automatic for vhost hosts" } else { "" },
+                    if acme.auto {
+                        " + automatic for vhost hosts"
+                    } else {
+                        ""
+                    },
                     acme.environment,
                     acme.provider,
-                    data_dir.join("certs").join(rust_proxy::runtime::HEADLESS_ACME_STATE).display()
+                    data_dir
+                        .join("certs")
+                        .join(rust_proxy::runtime::HEADLESS_ACME_STATE)
+                        .display()
                 );
                 println!("  Renew:  rust-proxy --headless tls renew [--force] [--id NAME]");
-                if acme.provider == "http01" && !state.active_listeners.iter().any(|listener| !listener.tls) {
+                if acme.provider == "http01"
+                    && !state.active_listeners.iter().any(|listener| !listener.tls)
+                {
                     tracing::warn!("ACME HTTP-01 needs a plain HTTP listener reachable on port 80");
                 }
             }
@@ -586,7 +595,7 @@ async fn run(
         println!("  Sign in with your administrator account.");
     }
     println!("  Source: https://git.linuxiarz.pl/gru/RustProxy");
-    println!("  Packages: https://rustproxy.linuxiarz.pl/");
+    println!("  Packages: https://repo.linuxiarz.pl/");
     println!("  Data:   {}\n  Stop:   Ctrl+C\n", data_dir.display());
     if state
         .active_listeners

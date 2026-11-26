@@ -92,7 +92,7 @@ function refreshVhostBackendPopup(status = latestStatus) {
       scheme = url.protocol.replace(":", "").toUpperCase();
       const port = url.port || (scheme === "HTTPS" ? "443" : scheme === "HTTP" ? "80" : "");
       address = `${url.hostname}${port ? `:${port}` : ""}`;
-    } catch {  }
+    } catch { }
     const upstream = upstreamProtocolBadgeText(backend, member);
     const protocol = `${scheme} · ${upstream.mode}${upstream.observed ? ` → ${upstream.observed}` : ""}`;
     const statusCode = Number(member?.last_status);
@@ -225,9 +225,7 @@ function syncPoolSortDirection() {
     control.setAttribute("aria-label", t(poolTablePrefs.descending ? "backendSortDescending" : "backendSortAscending"));
   }
 }
-// The backend pool and backend overview tables live on Overview. Rebuilding
-// them on every live snapshot while another panel is shown cost tens of
-// milliseconds per update; defer them until Overview is shown again.
+
 let overviewViewsPending = false;
 const overviewViewsHidden = () => typeof currentPanel !== "undefined" && currentPanel !== "overview";
 function flushOverviewViews() { if (!overviewViewsPending) return; overviewViewsPending = false; if (latestStatus) renderStatus(latestStatus); else applyPoolTableView(); }
@@ -913,7 +911,7 @@ form.addEventListener("submit", async event => {
     const healthPanel = invalid.closest(".vh-backend-health-panel");
     if (healthPanel) backendHealthEditorControl?.reveal([...form.querySelector(".vh-members").children].find(row => row.memberHealthPanel === healthPanel));
     activateTab(invalid.closest(".vh-group")?.dataset.tab || "details");
-    const details = invalid.closest("details"); if (details) details.open = true;
+    for (let parent = invalid.parentElement; parent && parent !== form; parent = parent.parentElement) if (parent.tagName === "DETAILS") parent.open = true;
     invalid.reportValidity(); return;
   }
   if (revision !== envelope.revision) { toast(t("stale"), true); return; }

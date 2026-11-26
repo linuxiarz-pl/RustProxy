@@ -23,7 +23,7 @@ const field = (parent, name, key, value, type = "text", options = {}) => {
 };
 const group = (key, advanced = false) => {
   const box = el(advanced ? "details" : "fieldset", undefined, "vh-group");
-  box.dataset.tab = ({ vhEditor: "details", vhFrontends: "details", vhBackendPool: "backends", vhBackendDiagnostics: "headers", vhProxyTimeouts: "backends", vhBalancing: "backends", vhSticky: "backends", vhHealth: "health", vhPassiveHealth: "health", vhSecurity: "security", vhTrafficPolicy: "security", vhTinyauth: "auth", vhResponsePolicy: "headers", vhHeaders: "headers", policyTitle: "headers", vhHeadersPreview: "headers", vhAdvanced: "advanced", vhLocations: "locations", vhSsl: "ssl", vhSslSettings: "ssl", vhCache: "cache", vhCompression: "compression", vhTransform: "transform", vhPages: "pages" })[key] || "advanced"; box.append(text(advanced ? "summary" : "legend", key));
+  box.dataset.tab = ({ vhEditor: "details", vhFrontends: "details", vhBackendPool: "backends", vhBackendDiagnostics: "headers", vhProxyTimeouts: "backends", vhBalancing: "backends", vhSticky: "backends", vhHealth: "health", vhPassiveHealth: "health", vhSecurity: "security", vhTrafficPolicy: "security", vhTinyauth: "auth", vhResponsePolicy: "headers", vhHeaders: "headers", policyTitle: "headers", vhHeadersPreview: "headers", vhLocations: "locations", vhSsl: "ssl", vhSslSettings: "ssl", vhCache: "cache", vhCompression: "compression", vhTransform: "transform", vhPages: "pages" })[key] || "details"; box.append(text(advanced ? "summary" : "legend", key));
   const body = el("div", undefined, "vh-grid"); box.append(body); container.append(box); return body;
 };
 const note = (parent, key) => { const node = text("p", key, "fine vh-wide"); parent.append(node); return node; };
@@ -60,7 +60,53 @@ const defaults = () => ({
 });
 
 function activateTab(name) { document.querySelectorAll("#vhost-tabs button").forEach(b => { const active = b.dataset.tab === name; b.classList.toggle("active", active); b.setAttribute("aria-pressed", String(active)); b.setAttribute("aria-selected", String(active)); b.tabIndex = active ? 0 : -1; }); container.querySelectorAll(".vh-group").forEach(g => g.hidden = g.dataset.tab !== name); }
-function initTabs() { const tabs = $("vhost-tabs"); tabs.replaceChildren(); tabs.setAttribute("role", "tablist"); for (const [name, key] of [["details", "vhDetailsTab"], ["backends", "vhBackendPool"], ["health", "vhHealth"], ["locations", "vhLocations"], ["auth", "vhTabAuth"], ["ssl", "vhSsl"], ["cache", "vhCache"], ["compression", "vhCompression"], ["transform", "vhTransform"], ["security", "vhSecurity"], ["headers", "vhTabHeaders"], ["pages", "vhPages"], ["advanced", "advanced"]]) { const b = button(key, () => activateTab(name)); b.dataset.tab = name; b.setAttribute("role", "tab"); b.addEventListener("keydown", event => { const buttons = [...tabs.querySelectorAll("button")], index = buttons.indexOf(b); let next; if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % buttons.length; else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index + buttons.length - 1) % buttons.length; else if (event.key === "Home") next = 0; else if (event.key === "End") next = buttons.length - 1; else return; event.preventDefault(); activateTab(buttons[next].dataset.tab); buttons[next].focus(); }); tabs.append(b); } activateTab("details"); }
+function initTabs() { const tabs = $("vhost-tabs"); tabs.replaceChildren(); tabs.setAttribute("role", "tablist"); for (const [name, key] of [["details", "vhDetailsTab"], ["backends", "vhBackendPool"], ["health", "vhHealth"], ["locations", "vhLocations"], ["auth", "vhTabAuth"], ["ssl", "vhSsl"], ["cache", "vhCache"], ["compression", "vhCompression"], ["transform", "vhTransform"], ["security", "vhSecurity"], ["headers", "vhTabHeaders"], ["pages", "vhPages"]]) { const b = button(key, () => activateTab(name)); b.dataset.tab = name; b.setAttribute("role", "tab"); b.addEventListener("keydown", event => { const buttons = [...tabs.querySelectorAll("button")], index = buttons.indexOf(b); let next; if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % buttons.length; else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index + buttons.length - 1) % buttons.length; else if (event.key === "Home") next = 0; else if (event.key === "End") next = buttons.length - 1; else return; event.preventDefault(); activateTab(buttons[next].dataset.tab); buttons[next].focus(); }); tabs.append(b); } activateTab("details"); }
+function jsonDrawer(parent, { name, titleKey, helpKey, value, maxLength, validate = value => value, apply }) {
+  const node = el("details", undefined, "vh-wide vh-json-editor"), summary = el("summary"), status = el("span", undefined, "vh-json-status");
+  node.dataset.jsonSection = name; summary.append(text("span", titleKey), status); node.append(summary);
+  const body = el("div", undefined, "vh-grid vh-json-body"); node.append(body); parent.append(node); note(body, helpKey);
+  const target = document.createElement("textarea"); target.name = name; target.hidden = true; target.value = JSON.stringify(value, null, 2); body.append(target);
+  const source = field(body, `${name}-json-draft`, titleKey, target.value, "textarea", { rows: 10, maxLength }); source.classList.add("vh-json-source"); source.setAttribute("aria-label", t(titleKey));
+  const toolbar = el("div", undefined, "vh-wide vh-json-toolbar"), message = el("p", undefined, "fine vh-wide vh-json-message"); message.hidden = true; message.setAttribute("role", "status");
+  let baseline = target.value, pending = false;
+  const parse = () => validate(JSON.parse(source.value));
+  const fail = error => { message.textContent = error.message || t("vhJsonInvalid"); message.hidden = false; message.classList.add("is-error"); source.setCustomValidity(message.textContent); };
+  const update = () => {
+    pending = source.value !== baseline; status.textContent = t(pending ? "vhJsonDraft" : "vhJsonSynced"); node.classList.toggle("has-json-draft", pending);
+    applyButton.disabled = !pending; source.setCustomValidity(pending ? t("vhJsonPending") : "");
+  };
+  const refresh = () => { if (pending) return; baseline = target.value; source.value = baseline; update(); };
+  const applyButton = button("vhJsonApply", () => {
+    try {
+      if (target.value !== baseline) throw Error(t("vhJsonConflict"));
+      const next = parse(); apply(next); target.value = JSON.stringify(next, null, 2);
+      pending = false; refresh(); message.classList.remove("is-error"); message.textContent = t("vhJsonApplied"); message.hidden = false;
+      target.dispatchEvent(new Event("change", { bubbles: true })); changed();
+    } catch (error) { fail(error); }
+  }, "primary");
+  const formatButton = button("vhJsonFormat", () => { try { const next = parse(); source.value = JSON.stringify(next, null, 2); message.hidden = true; update(); if (pending) changed(); } catch (error) { fail(error); } });
+  const reloadButton = button("vhJsonReload", async () => {
+    if (pending && !(await appConfirm(t("vhJsonReloadConfirm"), { danger: true, confirmLabel: t("discardAction") }))) return;
+    pending = false; refresh(); message.hidden = true;
+  });
+  toolbar.append(applyButton, formatButton, reloadButton); body.append(toolbar, message);
+  source.addEventListener("input", () => { message.hidden = true; update(); if (pending) { try { parse(); } catch (error) { fail(error); } } });
+  source.addEventListener("invalid", () => { node.open = true; activateTab(node.closest(".vh-group")?.dataset.tab || "details"); });
+  node.addEventListener("toggle", () => { if (node.open) refresh(); }); update();
+  return { node, target, refresh };
+}
+function validateInlineAcl(value) {
+  if (value === null) return value;
+  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(key => !["default", "rules"].includes(key))
+    || (value.default !== undefined && !["allow", "deny"].includes(value.default))
+    || (value.rules !== undefined && (!Array.isArray(value.rules) || value.rules.length > 128 || value.rules.some(rule => !rule || typeof rule !== "object" || Array.isArray(rule)
+      || Object.keys(rule).some(key => !["network", "action"].includes(key)) || typeof rule.network !== "string" || !rule.network.trim() || rule.network.length > 254 || !["allow", "deny"].includes(rule.action))))) throw Error(t("vhJsonInvalidAcl"));
+  return value;
+}
+function validateLocations(value) {
+  if (!Array.isArray(value) || value.length > 64 || value.some(route => !route || typeof route !== "object" || Array.isArray(route))) throw Error(t("vhJsonInvalidPaths"));
+  return value;
+}
 function collectCache() { const tri = name => str(name) === "" ? null : str(name) === "on", number = (name, mul = 1) => { if (str(name) === "") return null; const value = Number(str(name)) * mul; if (!Number.isSafeInteger(value)) throw new Error(t("vhJsonInvalid")); return value; }; return { enabled: tri("vh-cache-enabled"), max_ttl_seconds: number("vh-cache-ttl"), default_ttl_seconds: number("vh-cache-default"), max_object_bytes: number("vh-cache-object", 1024), bypass_query: tri("vh-cache-query"), static_ignore_cookies: tri("vh-cache-static-cookie"), static_ignore_vary_cookie: tri("vh-cache-static-vary-cookie"), static_extensions: yes("vh-cache-static-custom") ? lines(str("vh-cache-static-extensions")).map(v => v.replace(/^\./, "").toLowerCase()) : null, expose_status: tri("vh-cache-status"), expose_hits: tri("vh-cache-hits"), expose_cache_status: tri("vh-cache-rfc"), expose_resident_age: tri("vh-cache-resident-age"), expose_only_hits: tri("vh-cache-only-hits"), expose_detailed_status: tri("vh-cache-detailed-status"), bypass_prefixes: yes("vh-cache-prefix-custom") ? lines(str("vh-cache-prefixes")) : null, unsafe_force: { enabled: yes("vh-cache-force-enabled"), targets: lines(str("vh-cache-force-targets")) }, rules: vhostCacheRulesEditor ? vhostCacheRulesEditor.read() : [], ignore_global_rules: vhostCacheRulesEditor ? vhostCacheRulesEditor.ignoreGlobal() : false }; }
 function collectCompression() { const tri = name => str(name) === "" ? null : str(name) === "on"; return { enabled: tri("vh-compression-enabled"), zstd: tri("vh-compression-zstd"), br: tri("vh-compression-br"), gzip: tri("vh-compression-gzip"), deflate: tri("vh-compression-deflate") }; }
 function collectTransform() {
@@ -80,14 +126,14 @@ function validateHeaders(value) {
   const fail = () => { throw new Error(t("headersInvalid")); };
   if (!value || Array.isArray(value) || typeof value !== "object" || Object.keys(value).some(k => !["request", "response"].includes(k))) fail();
   for (const direction of ["request", "response"]) {
-    const rules = value[direction] || []; if (!Array.isArray(rules) || rules.length > 32) fail(); for (const rule of rules) {
+    const rules = Object.hasOwn(value, direction) ? value[direction] : []; if (!Array.isArray(rules) || rules.length > 32) fail(); for (const rule of rules) {
       if (!rule || typeof rule !== "object" || Object.keys(rule).some(k => !["op", "name", "value"].includes(k)) || !["set", "append", "remove"].includes(rule.op) || typeof rule.name !== "string" || rule.name.length > 128 || !/^[-!#$%&'*+.^_`|~0-9A-Za-z]+$/.test(rule.name)) fail();
       const name = rule.name.toLowerCase(); if (["host", "connection", "content-length", "transfer-encoding", "te", "trailer", "content-encoding", "content-range", "upgrade", "keep-alive", "proxy-connection", "proxy-authorization", "proxy-authenticate", "forwarded", "x-real-ip", "x-request-id", "x-rust-proxy-backend", "x-rust-proxy-backend-time", "x-rustproxy-backend-time"].includes(name) || name.startsWith("x-forwarded-") || name.startsWith("sec-websocket-")) throw new Error(t("headersProtected"));
       if (rule.op === "remove") { if (Object.hasOwn(rule, "value") && rule.value !== null) fail(); } else if (typeof rule.value !== "string" || rule.value.length > 8192 || /[\r\n\0]/.test(rule.value)) fail();
     }
   } return value;
 }
-// Header value variables (src/headers/mod.rs Var::ALL); true = response rules only.
+
 const HEADER_VARIABLES = [["srv_id", false], ["srv_url", false], ["location", false], ["vhost", false], ["lb_algorithm", false], ["hash_key", false], ["client_ip", false], ["country", false], ["req_id", false], ["method", false], ["host", false], ["path", false], ["cache_status", true], ["backend_time", true]];
 const DIAGNOSTIC_PRESETS = [
   { key: "hdrPresetServedBy", direction: "response", rule: { op: "set", name: "X-Served-By", value: "%[srv_id]" } },
@@ -119,8 +165,6 @@ function headerEditors(parent, initial, target = read("headers"), onChange = cha
     const rows = el("div", undefined, "vh-header-rows"); holders[direction] = rows; block.append(rows); parent.append(block);
     const add = (value = { op: "set", name: "", value: "" }) => {
       if (rows.children.length >= 32) { toast(t("headerLimit"), true); return; }
-      // Compact one-line rule: operation · name · value · remove, with a live check of
-      // %[variables] (example value or error) underneath.
       const row = el("article", undefined, "vh-header-row hdr-row");
       const fields = el("div", undefined, "vh-header-rule-fields hdr-row-fields");
       field(fields, "rule-op", "headerOperation", value.op, "select", { values: [["set", "header_set"], ["append", "header_append"], ["remove", "header_remove"]] });
@@ -140,7 +184,6 @@ function headerEditors(parent, initial, target = read("headers"), onChange = cha
     };
     adders[direction] = add; for (const rule of initial[direction] || []) add(rule); renumber(direction);
     block.append(button("addHeader", () => { add(); sync(); }, "quiet location-add-header"));
-    // %[variable] chips insert into the last focused value field of this direction.
     const chips = el("div", undefined, "hdr-vars"); chips.append(text("span", "hdrVariables", "hdr-vars-label"));
     let lastValue = null; rows.addEventListener("focusin", event => { if (event.target.name === "rule-value") lastValue = event.target; });
     for (const [name, responseOnly] of HEADER_VARIABLES) {
@@ -155,19 +198,25 @@ function headerEditors(parent, initial, target = read("headers"), onChange = cha
     }
     block.append(chips);
   }
+  const set = data => {
+    const value = validateHeaders(data);
+    for (const direction of ["request", "response"]) for (const rule of value[direction] || []) {
+      const result = rule.op === "remove" ? {} : headerValueCheck(rule.value, direction);
+      if (result.error) throw Error(result.error);
+    }
+    for (const direction of ["request", "response"]) {
+      holders[direction].replaceChildren();
+      for (const rule of value[direction] || []) adders[direction](rule);
+      renumber(direction);
+    }
+    target.value = JSON.stringify(value, null, 2); target.setCustomValidity(""); onChange();
+  };
   target.addEventListener("input", () => {
-    try {
-      const value = validateHeaders(JSON.parse(target.value));
-      for (const direction of ["request", "response"]) {
-        holders[direction].replaceChildren();
-        for (const rule of value[direction] || []) adders[direction](rule);
-        renumber(direction);
-      }
-      target.setCustomValidity(""); onChange();
-    } catch (error) { target.setCustomValidity(error.message || t("headersInvalid")); }
+    try { set(JSON.parse(target.value)); }
+    catch (error) { target.setCustomValidity(error.message || t("headersInvalid")); }
   });
   note(parent, "locationHeadersHelp"); note(parent, "hdrVariablesHelp");
-  return { read: () => validateHeaders(JSON.parse(target.value)), add: (direction, rule) => { adders[direction](rule); renumber(direction); sync(); } };
+  return { read: () => validateHeaders(JSON.parse(target.value)), set, add: (direction, rule) => { adders[direction](rule); renumber(direction); sync(); } };
 }
 function suspendDraft() {
   const state = {
@@ -185,7 +234,7 @@ function restoreDraft(state) {
   editing = state.editing; revision = state.revision; basicEditor = state.basicEditor; locationsReader = state.locationsReader; aclControl = state.aclControl;
   readBindings = state.readBindings; readHosts = state.readHosts; countryRatesReader = state.countryRatesReader; uaRatesReader = state.uaRatesReader || (() => []); pagesEditor = state.pagesEditor; backendHealthEditorControl = state.backendHealthEditorControl || null;
   vhostPolicyEditor = state.vhostPolicyEditor || null; vhostCacheRulesEditor = state.vhostCacheRulesEditor || null;
-  vhostHeadersControl = state.vhostHeadersControl || null; headersPreviewControl = state.headersPreviewControl || null; presetsRefresh = state.presetsRefresh || (() => {});
+  vhostHeadersControl = state.vhostHeadersControl || null; headersPreviewControl = state.headersPreviewControl || null; presetsRefresh = state.presetsRefresh || (() => { });
   stagedCertificates = state.stagedCertificates || []; uploading = state.uploading === true; initialized = true; dirty = true; $("vhost-editing").textContent = state.label;
   if (!dialog.open) dialog.showModal(); if (latestStatus) renderStatus(latestStatus);
 }
@@ -342,10 +391,13 @@ function debugOriginIssues(members) {
 function aclEditor(parent, initial, onChange = () => { }) {
   const enabled = field(parent, "acl-use", "aclUse", !!initial, "checkbox", { switch: true }), body = el("div", undefined, "vh-wide vh-grid"); parent.append(body);
   const policy = field(body, "acl-default", "aclDefault", initial?.default || "deny", "select", { values: [["deny", "vhDeny"], ["allow", "aclAllow"]] }), rows = el("div", undefined, "vh-wide"); body.append(rows);
-  function add(value = { network: "", action: "allow" }) { const row = el("div", undefined, "acl-rule"); field(row, "network", "aclNetwork", value.network, "text", { maxLength: 64 }); field(row, "action", "aclAction", value.action, "select", { values: [["allow", "aclAllow"], ["deny", "vhDeny"]] }); row.append(button("remove", () => { row.remove(); onChange(); })); rows.append(row); }
+  function add(value = { network: "", action: "allow" }) { const row = el("div", undefined, "acl-rule"); field(row, "network", "aclNetwork", value.network, "text", { maxLength: 254 }); field(row, "action", "aclAction", value.action, "select", { values: [["allow", "aclAllow"], ["deny", "vhDeny"]] }); row.append(button("remove", () => { row.remove(); onChange(); })); rows.append(row); }
   body.append(button("aclAdd", () => { add(); onChange(); })); for (const rule of initial?.rules || []) add(rule);
   const sync = () => { body.hidden = !enabled.checked; onChange(); }; enabled.addEventListener("change", sync); body.addEventListener("input", onChange); body.addEventListener("change", onChange); body.hidden = !enabled.checked;
-  note(parent, "aclHelp"); return { read: () => enabled.checked ? { default: policy.value, rules: [...rows.children].map(r => ({ network: str("network", r), action: str("action", r) })) } : null };
+  note(parent, "aclHelp"); return {
+    read: () => enabled.checked ? { default: policy.value, rules: [...rows.children].map(r => ({ network: str("network", r), action: str("action", r) })) } : null,
+    set: value => { validateInlineAcl(value); enabled.checked = value !== null; policy.value = value?.default || "deny"; rows.replaceChildren(); for (const rule of value?.rules || []) add(rule); body.hidden = !enabled.checked; onChange(); }
+  };
 }
 function openLocationHelp(topic = "locations") {
   const dialog = $("location-help-dialog"), title = $("location-help-title"), body = $("location-help-body");
@@ -375,7 +427,7 @@ function openLocationHelp(topic = "locations") {
   dialog.showModal();
 }
 const LOCATION_GROUP = "__group__";
-function locationsEditor(parent, values) {
+function locationsEditor(parent, values, onChange = changed) {
   const toolbar = el("div", undefined, "vh-wide location-toolbar"), rows = el("div", undefined, "vh-wide vh-locations");
   const addTop = button("locationAdd", () => { add(); sync(); }, "primary");
   const addHostRule = button("rtAddHostRule", () => { add({ id: nextId("host-rule"), match_type: "any", conditions: [{ source: "header", name: "", operator: "equals", values: [] }] }, true); sync(); });
@@ -412,7 +464,7 @@ function locationsEditor(parent, values) {
       };
     });
   }
-  function sync() { if (reloading) return; try { read("paths").value = JSON.stringify(readRows(), null, 2); changed(); } catch { } tester?.run(); }
+  function sync() { if (reloading) return; try { read("paths").value = JSON.stringify(readRows(), null, 2); onChange(); } catch { } tester?.run(); }
   function memberOptions(select, chosen = select.value) { const base = text("option", "locationPool"); base.value = ""; const groupOption = text("option", "locationBackendGroup"); groupOption.value = LOCATION_GROUP; select.replaceChildren(base, groupOption, ...[...form.querySelectorAll(".vh-member")].map(m => { const id = str("member-id", m), o = el("option", `${id} / ${str("member-url", m)}`); o.value = id; return o; })); if (chosen && !Array.from(select.options).some(o => o.value === chosen)) { const o = el("option", `${chosen} / ${t("locationMissing")}`); o.value = chosen; select.append(o); } select.value = chosen; }
   function add(value = {}, openConditions = false) {
     if (rows.children.length >= 64) { toast(t("locationLimit"), true); return; }
@@ -588,6 +640,11 @@ function locationsEditor(parent, values) {
   const bottom = el("div", undefined, "vh-wide location-toolbar location-toolbar-bottom"); bottom.append(button("locationAdd", () => { add(); sync(); }, "primary")); parent.append(bottom);
   const refreshMembers = () => { for (const select of rows.querySelectorAll('[name="location-backend"]')) memberOptions(select); for (const row of rows.children) row.refreshBalancing?.(); };
   form.querySelector(".vh-members").addEventListener("input", refreshMembers); form.querySelector(".vh-members").addEventListener("change", refreshMembers);
-  read("paths").addEventListener("change", () => { try { const data = JSON.parse(str("paths")); if (!Array.isArray(data) || data.length > 64) return; reloading = true; rows.replaceChildren(); for (const value of data) add(value); } catch { } finally { reloading = false; } });
+  readRows.set = data => {
+    validateLocations(data); const previous = [...rows.childNodes]; reloading = true;
+    try { rows.replaceChildren(); for (const value of data) add(value); readRows(); tester?.run(); }
+    catch (error) { rows.replaceChildren(...previous); throw error; }
+    finally { reloading = false; }
+  };
   sync(); return readRows;
 }

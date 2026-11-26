@@ -4,7 +4,7 @@
 
 ## Practical examples and traffic scenarios
 
-The VCL subset below is preserved in 0.42.0. Optional [HTTP policy rules](POLICY.md)
+The VCL subset below is preserved in 0.42.1. Optional [HTTP policy rules](POLICY.md)
 add named ACLs, header counts, maps, variables and staged operations alongside
 VCL, with explicit integration points. Those native capabilities are not new
 VCL syntax and do not imply full Varnish compatibility.

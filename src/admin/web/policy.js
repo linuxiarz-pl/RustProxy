@@ -1,9 +1,15 @@
 "use strict";
-// The editor only builds configuration. Import, validation and test evaluation use
-// the same Rust compiler/evaluator as live traffic; there is no JS policy engine.
 window.rustProxyPolicy = (() => {
   const STAGES = ["pre_route", "request", "backend_request", "backend_response", "deliver", "after_response"];
   const OPERATORS = ["equals", "contains", "prefix", "suffix", "regex", "exists", "cidr", "eq", "ne", "gt", "ge", "lt", "le"];
+  const TEXT_OPERATORS = ["equals", "contains", "prefix", "suffix", "regex"];
+  const NUMBER_OPERATORS = ["eq", "ne", "gt", "ge", "lt", "le"];
+  const ACTION_STAGES = {
+    set_path: ["pre_route"], set_query: ["pre_route"], use_backend: ["pre_route", "request"], deny: ["pre_route", "request"],
+    return: ["request"], redirect: ["request"], pass: ["pre_route", "request"], lookup: ["pre_route", "request"], hash_header: ["pre_route", "request"],
+    no_store: ["pre_route", "request", "backend_response"], set_ttl: ["backend_response"], set_grace: ["backend_response"],
+    disable_compression: STAGES.filter(stage => stage !== "after_response")
+  };
   const ACTION_FIELDS = {
     set_header: ["name", "value"], append_header: ["name", "value"], remove_header: ["name"], set_if_missing: ["name", "value"],
     normalize_header: ["name"], merge_header: ["name", "value"], remove_value: ["name", "value"], replace_header: ["name", "pattern", "replacement"], replace_value: ["name", "pattern", "replacement"],
@@ -12,15 +18,20 @@ window.rustProxyPolicy = (() => {
     set_ttl: ["seconds"], set_grace: ["seconds"], hash_header: ["name"], disable_compression: [], stop: []
   };
   const clone = value => structuredClone(value);
-  const label = (prefix, value) => t(`${prefix}${String(value).split("_").map(part => part[0].toUpperCase() + part.slice(1)).join("")}`);
+  const label = (prefix, value) => t(`${prefix}${String(value).split("_").filter(Boolean).map(part => part[0].toUpperCase() + part.slice(1)).join("")}`);
   const text = (tag, key, cls) => { const node = el(tag, t(key), cls); node.dataset.i18n = key; return node; };
   const button = (key, fn, cls = "quiet") => { const node = text("button", key, cls); node.type = "button"; node.addEventListener("click", fn); return node; };
   const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  let editorSequence = 0;
   function settings(value) {
     if (!object(value) || (value.rules !== undefined && !Array.isArray(value.rules)) || (value.acls !== undefined && !object(value.acls)) || (value.maps !== undefined && !object(value.maps))) throw Error(t("policyInvalid"));
     const copy = clone(value);
     copy.rules ??= []; copy.acls ??= {}; copy.maps ??= {};
-    if (copy.rules.length > 128 || copy.rules.some(rule => !object(rule) || !Array.isArray(rule.actions))) throw Error(t("policyInvalid"));
+    if (copy.rules.length > 128 || copy.rules.some(rule => !object(rule) || !Array.isArray(rule.actions)
+      || rule.actions.some(action => !object(action) || typeof action.type !== "string")
+      || (rule.when !== undefined && !object(rule.when))
+      || ["id", "name", "stage"].some(key => rule[key] !== undefined && typeof rule[key] !== "string")
+      || ["enabled", "stop"].some(key => rule[key] !== undefined && typeof rule[key] !== "boolean"))) throw Error(t("policyInvalid"));
     return copy;
   }
   function headers(source) {
@@ -35,7 +46,7 @@ window.rustProxyPolicy = (() => {
     const node = document.createElement(options.type === "textarea" ? "textarea" : options.values ? "select" : "input");
     if (options.values) for (const [v, name] of options.values) { const item = el("option", name); item.value = v; node.append(item); }
     else if (options.type !== "textarea") node.type = options.type || "text";
-    if (options.type === "checkbox") node.checked = Boolean(value); else node.value = value ?? "";
+    if (options.type === "checkbox") { node.checked = Boolean(value); node.classList.add("switch"); } else node.value = value ?? "";
     if (!options.values && options.type !== "checkbox") { node.spellcheck = false; node.autocomplete = "off"; }
     if (options.rows) node.rows = options.rows;
     if (options.maxLength) node.maxLength = options.maxLength;
@@ -52,8 +63,9 @@ window.rustProxyPolicy = (() => {
     if (type === "normalize_header") action.name = "Vary";
     return action;
   }
-  function limitTerminalActions(select, stage) {
-    for (const option of select.options) option.disabled = ["return", "redirect"].includes(option.value) && stage !== "request";
+  function limitActions(select, stage) {
+    for (const option of select.options) option.disabled = Object.hasOwn(ACTION_STAGES, option.value) && !ACTION_STAGES[option.value].includes(stage);
+    select.setCustomValidity(select.selectedOptions[0]?.disabled ? t("policyActionStage") : "");
   }
   function uniqueId(rules, prefix = "policy") { let n = 1; while (rules.some(rule => rule.id === `${prefix}-${n}`)) n++; return `${prefix}-${n}`; }
   function mergeImports(current, addition) {
@@ -70,29 +82,27 @@ window.rustProxyPolicy = (() => {
     return settings(next);
   }
   function preset(kind, id) {
-    const base = { id, name: t(kind === "vary" ? "policyPresetVary" : "policyPresetNormalize"), enabled: true, stage: kind === "vary" ? "backend_response" : "after_response", when: { all: [] }, actions: [], stop: false };
-    if (kind === "vary") {
-      base.when.all = [
-        { fetch: "res.fhdr_cnt(Vary)", operator: "eq", values: ["2"] },
-        { fetch: "res.fhdr(Vary)", operator: "equals", values: ["Accept-Encoding"], ignore_case: true },
-        { fetch: "res.fhdr(Vary)", operator: "equals", values: ["Accept,Accept-Encoding", "Accept, Accept-Encoding"], ignore_case: true }
-      ];
-      base.actions = [{ type: "set_header", name: "Vary", value: "Accept, Accept-Encoding" }];
-    } else base.actions = [{ type: "normalize_header", name: "Vary" }];
-    return base;
+    const template = window.rustProxyPolicyPresets.find(item => item.id === kind);
+    if (!template) throw Error(t("policyInvalid"));
+    const { nameKey, ...rule } = clone(template.rules[0]);
+    return { ...rule, id, name: t(nameKey || template.titleKey) };
   }
-  function create({ value = {}, scope = "vhost", onChange = () => {} } = {}) {
+  function create({ value = {}, scope = "vhost", onChange = () => { } } = {}) {
     let model = settings(value), mode = "visual", epoch = 0, importResult = null;
     const stagesForScope = STAGES.filter(stage => scope !== "location" || stage !== "pre_route");
     const node = el("section", undefined, "http-policy-editor vh-wide"), message = el("p", undefined, "policy-message fine");
     message.setAttribute("role", "status"); message.setAttribute("aria-live", "polite"); message.hidden = true;
-    const toolbar = el("div", undefined, "policy-toolbar"), visual = el("div", undefined, "policy-visual"), rawPane = el("div", undefined, "policy-raw"); rawPane.hidden = true;
+    const toolbar = el("div", undefined, "policy-toolbar"), visual = el("fieldset", undefined, "policy-visual"), rawPane = el("fieldset", undefined, "policy-raw"); rawPane.hidden = true; rawPane.disabled = true;
     node.append(text("p", "policyIntro", "fine"), text("p", "policyCompatibility", "fine"), toolbar, message, visual, rawPane);
     const raw = input(rawPane, "policyJson", JSON.stringify(model, null, 2), { type: "textarea", rows: 18, maxLength: 262144, wide: true });
     const fail = error => { message.textContent = error.message || String(error); message.classList.add("is-error"); message.hidden = false; };
     const clear = () => { message.hidden = true; message.classList.remove("is-error"); };
+    const notice = value => { message.textContent = value; message.classList.remove("is-error"); message.hidden = false; };
     const change = () => { epoch++; clear(); onChange(); };
     const safely = fn => (...args) => { try { return fn(...args); } catch (error) { fail(error); } };
+    node.addEventListener("invalid", event => {
+      for (let parent = event.target.parentElement; parent && parent !== node; parent = parent.parentElement) if (parent.tagName === "DETAILS") parent.open = true;
+    }, true);
     const parse = (control, check = value => value) => {
       try { const value = check(JSON.parse(control.value)); control.setCustomValidity(""); return value; }
       catch (error) { control.setCustomValidity(error.message || t("policyInvalid")); throw error; }
@@ -106,13 +116,14 @@ window.rustProxyPolicy = (() => {
     function setValue(value) { model = settings(value); raw.value = JSON.stringify(model, null, 2); raw.setCustomValidity(""); render(); }
     const setMode = safely(next => {
       model = read(); mode = next; visual.hidden = mode !== "visual"; rawPane.hidden = mode !== "json";
+      visual.disabled = mode !== "visual"; rawPane.disabled = mode !== "json";
       if (mode === "json") raw.value = JSON.stringify(model, null, 2); else render();
       visualButton.setAttribute("aria-pressed", String(mode === "visual")); jsonButton.setAttribute("aria-pressed", String(mode === "json")); clear();
     });
     const visualButton = button("policyVisual", () => setMode("visual")), jsonButton = button("policyJson", () => setMode("json"));
     visualButton.setAttribute("aria-pressed", "true"); jsonButton.setAttribute("aria-pressed", "false"); toolbar.append(visualButton, jsonButton);
     raw.addEventListener("input", () => { raw.setCustomValidity(""); change(); });
-    const guide = el("a", t("documentation"), "policy-guide"); guide.href = "/docs#doc=docs%2FPOLICY.md"; guide.target = "_blank"; guide.rel = "noopener"; toolbar.append(guide);
+    const guide = text("a", "documentation", "outline policy-guide"); guide.href = "/docs#doc=docs%2FPOLICY.md"; guide.target = "_blank"; guide.rel = "noopener noreferrer"; toolbar.append(guide);
     const editJson = (parent, key, current, apply, check = value => value, rows = 4) => {
       const area = input(parent, key, JSON.stringify(current, null, 2), { type: "textarea", rows, maxLength: 65536, wide: true }); area.classList.add("policy-config-json");
       area._readJson = () => { const data = parse(area, check); apply(data); return data; };
@@ -122,19 +133,90 @@ window.rustProxyPolicy = (() => {
     function renderAction(parent, rule, action, index, refresh) {
       const row = el("div", undefined, "policy-action"); parent.append(row);
       const known = Object.hasOwn(ACTION_FIELDS, action.type), choices = Object.keys(ACTION_FIELDS).map(type => [type, label("policyAction", type)]);
+      row.dataset.policyFields = String(known ? ACTION_FIELDS[action.type].length : 1);
       if (!known) choices.unshift([action.type || "", action.type || t("policyAdvancedAction")]);
       const op = input(row, "policyAction", action.type, { values: choices });
-      op.dataset.policyAction = ""; limitTerminalActions(op, rule.stage || "request");
+      op.dataset.policyAction = ""; limitActions(op, rule.stage || "request");
       op.addEventListener("change", safely(() => { read(); rule.actions[index] = defaultAction(op.value); refresh(); change(); }));
       if (!known) editJson(row, "policyAdvancedAction", action, value => { rule.actions[index] = value; }, requireObject);
       else for (const key of ACTION_FIELDS[action.type]) {
-        const number = ["status", "seconds"].includes(key), field = input(row, `policyField${key[0].toUpperCase()}${key.slice(1)}`, action[key], { type: number ? "number" : key === "body" ? "textarea" : "text", rows: key === "body" ? 2 : undefined, maxLength: key === "body" ? 65536 : 8192, min: number ? 0 : undefined });
+        const number = ["status", "seconds"].includes(key), field = input(row, `policyField${key[0].toUpperCase()}${key.slice(1)}`, action[key], { type: number ? "number" : key === "body" ? "textarea" : "text", rows: key === "body" ? 2 : undefined, maxLength: key === "body" ? 65536 : 8192, min: key === "status" ? (action.type === "deny" ? 400 : 200) : number ? 0 : undefined, max: key === "status" ? 599 : key === "seconds" ? 31536000 : undefined });
         field.addEventListener("input", () => { action[key] = number ? Number(field.value) : field.value; change(); });
       }
       const controls = el("div", undefined, "policy-row-controls"); row.append(controls);
-      const up = button("policyMoveUp", safely(() => { read(); [rule.actions[index - 1], rule.actions[index]] = [rule.actions[index], rule.actions[index - 1]]; refresh(); change(); })); up.disabled = index === 0;
-      const down = button("policyMoveDown", safely(() => { read(); [rule.actions[index + 1], rule.actions[index]] = [rule.actions[index], rule.actions[index + 1]]; refresh(); change(); })); down.disabled = index === rule.actions.length - 1;
+      const up = button("policyMoveUp", safely(() => { read();[rule.actions[index - 1], rule.actions[index]] = [rule.actions[index], rule.actions[index - 1]]; refresh(); change(); })); up.disabled = index === 0;
+      const down = button("policyMoveDown", safely(() => { read();[rule.actions[index + 1], rule.actions[index]] = [rule.actions[index], rule.actions[index + 1]]; refresh(); change(); })); down.disabled = index === rule.actions.length - 1;
       controls.append(up, down, button("remove", safely(() => { read(); rule.actions.splice(index, 1); refresh(); change(); })));
+    }
+    function renderConditions(card, rule) {
+      const conditions = el("details", undefined, "policy-conditions"), summary = el("summary"), count = el("span", undefined, "policy-condition-count");
+      summary.append(text("span", "policyConditions"), count); conditions.append(summary); card.append(conditions);
+      const body = el("div", undefined, "policy-detail-body"), list = el("div", undefined, "policy-condition-list"); body.append(list); conditions.append(body);
+      const advanced = el("details", undefined, "policy-condition-advanced"); advanced.append(text("summary", "policyConditionAdvanced"));
+      const advancedBody = el("div", undefined, "policy-detail-body"); advanced.append(advancedBody); body.append(advanced);
+      const groupOf = value => Object.keys(value).length === 1 ? ["all", "any"].find(key => Array.isArray(value[key])) : undefined;
+      const describe = (value, depth = 0) => {
+        if (!object(value) || depth > 16) return JSON.stringify(value);
+        const group = groupOf(value);
+        if (group) return value[group].length ? `(${value[group].map(item => describe(item, depth + 1)).join(group === "all" ? " AND " : " OR ")})` : t(group === "all" ? "policyConditionAlways" : "policyConditionNever");
+        if (value.not) return `NOT (${describe(value.not, depth + 1)})`;
+        if (value.acl) return `ACL: ${value.acl}`;
+        if (typeof value.fetch === "string" && (value.values === undefined || Array.isArray(value.values))) return `${value.fetch} ${value.operator || ""}${value.operator === "exists" ? "" : ` ${(value.values || []).map(item => JSON.stringify(item)).join(" | ")}`}${value.ignore_case ? ` · ${t("policyIgnoreCase")}` : ""}`;
+        return JSON.stringify(value);
+      };
+      const refreshConditions = () => {
+        list.replaceChildren(); const value = rule.when || { all: [] }, group = groupOf(value), items = group ? value[group] : [value];
+        count.textContent = String(items.length); count.title = t("policyConditionsCount").replace("{count}", items.length);
+        count.setAttribute("aria-label", count.title);
+        if (!items.length) { list.append(text("p", group === "any" ? "policyConditionNever" : "policyConditionEmpty", "fine")); return; }
+        if (group) list.append(el("span", group === "all" ? "AND" : "OR", "policy-condition-join"));
+        items.forEach((item, index) => {
+          const row = el("div", undefined, "policy-condition-row"); row.append(el("code", describe(item)));
+          row.append(button("policyConditionRemove", safely(() => {
+            const current = parse(when, requireObject), currentGroup = groupOf(current);
+            if (currentGroup) {
+              const remaining = current[currentGroup].filter((_, at) => at !== index);
+              rule.when = remaining.length ? { [currentGroup]: remaining } : { all: [] };
+            } else rule.when = { all: [] };
+            when.value = JSON.stringify(rule.when, null, 2); when.setCustomValidity(""); refreshConditions(); change();
+          })));
+          list.append(row);
+        });
+      };
+      const when = editJson(advancedBody, "policyConditionJson", rule.when || { all: [] }, value => { rule.when = value; refreshConditions(); }, requireObject, 5);
+      const simple = el("div", undefined, "policy-grid policy-condition-builder");
+      const fetch = input(simple, "policyFetch", "path", { maxLength: 4096, placeholder: "path, method, req.fhdr(Host)…" });
+      const operator = input(simple, "policyOperator", "prefix", { values: OPERATORS.map(op => [op, op]) });
+      const modeSelect = input(simple, "policyCombine", groupOf(rule.when || {}) || "all", { values: [["all", "AND"], ["any", "OR"]] });
+      const values = input(simple, "policyValues", "", { type: "textarea", rows: 2, maxLength: 8192, wide: true, placeholder: "/api/" });
+      const controls = el("div", undefined, "policy-condition-controls policy-wide"), ignore = input(controls, "policyIgnoreCase", false, { type: "checkbox" });
+      const feedback = el("p", undefined, "policy-condition-feedback fine"); feedback.setAttribute("role", "status"); feedback.hidden = true;
+      const syncOperator = () => { values.disabled = operator.value === "exists"; ignore.disabled = !TEXT_OPERATORS.includes(operator.value); values.setCustomValidity(""); };
+      operator.addEventListener("change", syncOperator); syncOperator();
+      const invalid = (control, key) => { control.setCustomValidity(t(key)); control.focus(); control.reportValidity(); throw Error(t(key)); };
+      controls.append(button("policyAddCondition", safely(() => {
+        feedback.hidden = true; const before = parse(when, requireObject), sample = fetch.value.trim(), numeric = NUMBER_OPERATORS.includes(operator.value);
+        if (!sample) invalid(fetch, "policyConditionFetchRequired");
+        const operands = operator.value === "exists" ? [] : values.value.split(/\r?\n/).filter(value => value.length).map(value => numeric ? value.trim() : value);
+        if (operator.value !== "exists" && !operands.length) invalid(values, "policyConditionValuesRequired");
+        if (operands.length > 64) invalid(values, "policyConditionValueLimit");
+        if (numeric && operands.some(value => !/^[+-]?\d+$/.test(value) || BigInt(value) < -9223372036854775808n || BigInt(value) > 9223372036854775807n)) invalid(values, "policyConditionNumber");
+        if (numeric && operator.value !== "eq" && operands.length !== 1) invalid(values, "policyConditionSingleNumber");
+        const condition = { fetch: sample, operator: operator.value, values: operands, ignore_case: !ignore.disabled && ignore.checked };
+        const group = modeSelect.value, beforeGroup = groupOf(before), empty = beforeGroup && !before[beforeGroup].length;
+        if (beforeGroup === group && before[group].length >= 32) throw Error(t("policyConditionLimit"));
+        rule.when = empty ? { [group]: [condition] } : beforeGroup === group ? { [group]: [...before[group], condition] } : { [group]: [before, condition] };
+        when.value = JSON.stringify(rule.when, null, 2); when.setCustomValidity(""); refreshConditions(); change();
+        feedback.textContent = t("policyConditionAdded"); feedback.hidden = false;
+      }), "primary"));
+      simple.append(controls);
+      for (const control of simple.querySelectorAll("input, select, textarea")) {
+        control.setAttribute("form", "rustproxy-policy-tools");
+        control.addEventListener("input", () => { control.setCustomValidity(""); feedback.hidden = true; });
+      }
+      simple.addEventListener("input", event => event.stopPropagation()); simple.addEventListener("change", event => event.stopPropagation());
+      body.append(text("p", "policyConditionDraft", "fine"), simple, feedback, text("p", "policyConditionsHelp", "fine"));
+      refreshConditions();
     }
     function renderRule(parent, rule, index) {
       const card = el("article", undefined, `policy-rule${rule.enabled === false ? " is-disabled" : ""}`); card.dataset.ruleId = rule.id || ""; parent.append(card);
@@ -145,48 +227,81 @@ window.rustProxyPolicy = (() => {
       enabled.addEventListener("change", () => { rule.enabled = enabled.checked; card.classList.toggle("is-disabled", !enabled.checked); change(); });
       title.addEventListener("input", () => { rule.name = title.value; change(); });
       const commands = el("div", undefined, "policy-row-controls"); heading.append(commands);
-      const up = button("policyMoveUp", safely(() => { read(); [model.rules[index - 1], model.rules[index]] = [model.rules[index], model.rules[index - 1]]; render(); change(); })); up.disabled = index === 0;
-      const down = button("policyMoveDown", safely(() => { read(); [model.rules[index + 1], model.rules[index]] = [model.rules[index], model.rules[index + 1]]; render(); change(); })); down.disabled = index === model.rules.length - 1;
+      const up = button("policyMoveUp", safely(() => { read();[model.rules[index - 1], model.rules[index]] = [model.rules[index], model.rules[index - 1]]; render(); change(); })); up.disabled = index === 0;
+      const down = button("policyMoveDown", safely(() => { read();[model.rules[index + 1], model.rules[index]] = [model.rules[index], model.rules[index + 1]]; render(); change(); })); down.disabled = index === model.rules.length - 1;
       commands.append(up, down, button("remove", safely(() => { read(); model.rules.splice(index, 1); render(); change(); })));
-      const meta = el("div", undefined, "policy-grid"), id = input(meta, "policyRuleId", rule.id, { maxLength: 128 });
+      const meta = el("div", undefined, "policy-grid policy-rule-meta"), id = input(meta, "policyRuleId", rule.id, { maxLength: 128 });
       const stages = [...stagesForScope]; if (rule.stage && !stages.includes(rule.stage)) stages.push(rule.stage);
       const stage = input(meta, "policyStage", rule.stage || "request", { values: stages.map(stage => [stage, label("policyStage", stage)]) });
-      const stop = input(meta, "policyStop", !!rule.stop, { type: "checkbox" });
-      id.addEventListener("input", () => { rule.id = id.value; change(); }); stop.addEventListener("change", () => { rule.stop = stop.checked; change(); });
       const stageHint = el("p", label("policyStageHelp", stage.value), "policy-wide fine");
-      stage.addEventListener("change", () => { rule.stage = stage.value; stageHint.textContent = label("policyStageHelp", stage.value); for (const op of card.querySelectorAll("select[data-policy-action]")) limitTerminalActions(op, stage.value); change(); });
+      stage.addEventListener("change", () => { rule.stage = stage.value; stageHint.textContent = label("policyStageHelp", stage.value); for (const op of card.querySelectorAll("select[data-policy-action]")) limitActions(op, stage.value); change(); });
       meta.append(stageHint); card.append(meta);
-      const conditions = el("details", undefined, "policy-conditions"), conditionSummary = text("summary", "policyConditions"); conditions.append(conditionSummary); card.append(conditions);
-      const conditionBody = el("div", undefined, "policy-detail-body"); conditions.append(conditionBody);
-      const when = editJson(conditionBody, "policyConditionJson", rule.when || { all: [] }, value => { rule.when = value; }, requireObject, 5);
-      const simple = el("div", undefined, "policy-grid"), fetch = input(simple, "policyFetch", "res.fhdr(Vary)", { maxLength: 4096 });
-      const operator = input(simple, "policyOperator", "equals", { values: OPERATORS.map(op => [op, op]) });
-      const values = input(simple, "policyValues", "Accept-Encoding", { type: "textarea", rows: 2, maxLength: 8192 });
-      const ignore = input(simple, "policyIgnoreCase", true, { type: "checkbox" });
-      const modeSelect = input(simple, "policyCombine", "all", { values: [["all", "AND"], ["any", "OR"]] });
-      operator.addEventListener("change", () => { values.disabled = operator.value === "exists"; });
-      simple.append(button("policyAddCondition", safely(() => {
-        const before = parse(when, requireObject), condition = { fetch: fetch.value, operator: operator.value, values: operator.value === "exists" ? [] : values.value.split(/\r?\n/).filter(value => value.length), ignore_case: ignore.checked };
-        const group = modeSelect.value;
-        const empty = Object.keys(before).length === 1 && ((Array.isArray(before.all) && !before.all.length) || (Array.isArray(before.any) && !before.any.length));
-        rule.when = empty ? { [group]: [condition] } : Object.keys(before).length === 1 && Array.isArray(before[group]) ? { [group]: [...before[group], condition] } : { [group]: [before, condition] };
-        when.value = JSON.stringify(rule.when, null, 2); when.setCustomValidity(""); change();
-      })));
-      conditionBody.append(simple, text("p", "policyConditionsHelp", "fine"));
+      const stopRow = el("div", undefined, "policy-stop"), stop = input(stopRow, "policyStop", !!rule.stop, { type: "checkbox" });
+      stopRow.append(text("p", "policyStopHelp", "fine")); card.append(stopRow);
+      id.addEventListener("input", () => { rule.id = id.value; change(); }); stop.addEventListener("change", () => { rule.stop = stop.checked; change(); });
+      renderConditions(card, rule);
       card.append(text("h4", "policyActions")); const actions = el("div", undefined, "policy-actions"); card.append(actions);
       const refresh = () => { actions.replaceChildren(); rule.actions.forEach((action, index) => renderAction(actions, rule, action, index, refresh)); };
       refresh(); const addAction = button("policyAddAction", safely(() => { read(); if (rule.actions.length >= 16) throw Error(t("policyActionLimit")); rule.actions.push(defaultAction("set_header")); refresh(); change(); })); card.append(addAction);
     }
     function render() {
       visual.replaceChildren();
-      const bar = el("div", undefined, "policy-toolbar"); visual.append(bar);
-      const add = safely(kind => {
+      const bar = el("div", undefined, "policy-toolbar policy-add-toolbar"); visual.append(bar);
+      const focusRule = (id, expand = false) => {
+        const card = [...visual.querySelectorAll(".policy-rule")].find(item => item.dataset.ruleId === id);
+        if (expand && card) card.querySelector(".policy-conditions").open = true;
+        card?.scrollIntoView?.({ block: "nearest" }); card?.querySelector(".policy-rule-heading input[type=text]")?.focus({ preventScroll: true });
+      };
+      const add = safely(() => {
         model = read(); if (model.rules.length >= 128) throw Error(t("policyRuleLimit"));
         const id = uniqueId(model.rules);
-        model.rules.push(kind ? preset(kind, id) : { id, name: t("policyNewRule"), enabled: true, stage: "after_response", when: { all: [] }, actions: [defaultAction("set_header")], stop: false });
-        render(); change();
+        model.rules.push({ id, name: t("policyNewRule"), enabled: true, stage: "after_response", when: { all: [] }, actions: [defaultAction("set_header")], stop: false });
+        render(); change(); focusRule(id, true);
       });
-      bar.append(button("policyAddRule", () => add(), "primary"), button("policyPresetVary", () => add("vary")), button("policyPresetNormalize", () => add("normalize")));
+      const catalog = el("section", undefined, "policy-template-library"); catalog.hidden = true; catalog.id = `policy-presets-${++editorSequence}`; catalog.setAttribute("aria-label", t("policyTemplates"));
+      const templatesButton = button("policyTemplates", () => {
+        catalog.hidden = !catalog.hidden; templatesButton.setAttribute("aria-expanded", String(!catalog.hidden));
+        if (!catalog.hidden) search.focus();
+      });
+      templatesButton.setAttribute("aria-expanded", "false"); templatesButton.setAttribute("aria-controls", catalog.id);
+      bar.append(button("policyAddRule", add, "primary"), templatesButton); visual.append(catalog);
+      const catalogHeading = el("div", undefined, "policy-template-heading"), catalogCount = el("span", undefined, "policy-template-count");
+      catalogHeading.append(text("h4", "policyTemplates"), catalogCount, button("close", () => { catalog.hidden = true; templatesButton.setAttribute("aria-expanded", "false"); templatesButton.focus(); }));
+      const filters = el("div", undefined, "policy-template-filters"), search = input(filters, "policyTemplateSearch", "", { type: "search", maxLength: 128 });
+      const category = input(filters, "policyTemplateCategory", "all", { values: [["all", t("policyTemplateAll")], ...["headers", "cache", "security", "routing", "diagnostics"].map(key => [key, label("policyPresetCategory", key)])] });
+      const cards = el("div", undefined, "policy-template-cards"), noResults = text("p", "policyTemplateNone", "fine"); noResults.hidden = true;
+      catalog.append(catalogHeading, text("p", "policyTemplatesIntro", "fine"), filters, cards, noResults);
+      const normalizeSearch = value => value.toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
+      const entries = window.rustProxyPolicyPresets.filter(template => template.rules.every(rule => stagesForScope.includes(rule.stage))).map(template => {
+        const card = el("article", undefined, "policy-template-card"); card.dataset.presetId = template.id;
+        const title = t(template.titleKey), badges = el("div", undefined, "policy-template-badges");
+        badges.append(el("span", label("policyPresetCategory", template.category)), el("span", t("policyTemplateCount").replace("{count}", template.rules.length)));
+        card.append(badges, el("h4", title), el("p", t(template.descriptionKey), "fine"));
+        if (template.noteKey) card.append(el("p", t(template.noteKey), "policy-template-note fine"));
+        const preview = el("details", undefined, "policy-template-preview"); preview.append(text("summary", "policyTemplatePreview"));
+        preview.append(el("pre", JSON.stringify(template.rules.map(({ nameKey, ...rule }) => ({ name: t(nameKey || template.titleKey), ...rule })), null, 2), "policy-result"));
+        card.append(preview, button("policyTemplateAdd", safely(() => {
+          const next = read(); if (next.rules.length + template.rules.length > 128) throw Error(t("policyRuleLimit"));
+          let firstId;
+          for (const item of template.rules) {
+            const { nameKey, ...rule } = clone(item), id = uniqueId(next.rules, template.id);
+            firstId ??= id; next.rules.push({ ...rule, id, name: t(nameKey || template.titleKey) });
+          }
+          model = settings(next); render(); change();
+          notice(t("policyTemplateAdded").replace("{name}", title).replace("{count}", template.rules.length)); focusRule(firstId);
+        }), "primary")); cards.append(card);
+        return { card, template, search: normalizeSearch([template.id, title, t(template.descriptionKey), template.noteKey ? t(template.noteKey) : "", label("policyPresetCategory", template.category), JSON.stringify(template.rules)].join(" ")) };
+      });
+      const filter = () => {
+        const query = normalizeSearch(search.value.trim()); let count = 0;
+        for (const item of entries) { item.card.hidden = (category.value !== "all" && item.template.category !== category.value) || !item.search.includes(query); if (!item.card.hidden) count++; }
+        noResults.hidden = count > 0; catalogCount.textContent = t("policyTemplateAvailable").replace("{count}", count);
+      };
+      for (const control of [search, category]) control.setAttribute("form", "rustproxy-policy-tools");
+      search.addEventListener("input", filter); category.addEventListener("change", filter);
+      filters.addEventListener("input", event => event.stopPropagation()); filters.addEventListener("change", event => event.stopPropagation());
+      catalog.addEventListener("keydown", event => { if (event.key === "Escape") { event.stopPropagation(); catalog.hidden = true; templatesButton.setAttribute("aria-expanded", "false"); templatesButton.focus(); } });
+      filter();
       if (!model.rules.length) visual.append(text("p", "policyEmpty", "fine"));
       const rules = el("div", undefined, "policy-rules"); visual.append(rules); model.rules.forEach((rule, index) => renderRule(rules, rule, index));
       const definitions = el("details", undefined, "policy-definitions"); definitions.append(text("summary", "policyDefinitions"));
@@ -196,8 +311,7 @@ window.rustProxyPolicy = (() => {
       body.append(text("p", "policyDefinitionsHelp", "fine")); visual.append(definitions);
     }
     render();
-    // Import is staged: server validation, visible preview, then an explicit add
-    // to the unsaved draft. Source changes invalidate a pending preview.
+
     const importer = el("details", undefined, "policy-import"); importer.append(text("summary", "policyImport"));
     const importBody = el("div", undefined, "policy-detail-body"); importer.append(importBody);
     const source = input(importBody, "policyHaproxySource", "", { type: "textarea", rows: 7, maxLength: 262144, wide: true, placeholder: "acl vary_duplicate res.fhdr_cnt(Vary) eq 2\nacl vary_encoding res.fhdr(Vary) -i Accept-Encoding\nacl vary_combined res.fhdr(Vary) -i \"Accept,Accept-Encoding\" \"Accept, Accept-Encoding\"\nhttp-response set-header Vary \"Accept, Accept-Encoding\" if vary_duplicate vary_encoding vary_combined" });
@@ -256,7 +370,7 @@ window.rustProxyPolicy = (() => {
         const details = el("details"); details.append(text("summary", "policyFullResult"), el("pre", JSON.stringify(result, null, 2), "policy-result")); resultBox.append(details);
       } catch (error) { fail(error); } finally { testButton.disabled = false; }
     }, "primary");
-    // Tester input changes invalidate an in-flight result without dirtying config.
+
     for (const control of testGrid.querySelectorAll("input, select, textarea")) control.setAttribute("form", "rustproxy-policy-tools");
     testGrid.addEventListener("input", event => { event.stopPropagation(); epoch++; }); testGrid.addEventListener("change", event => { event.stopPropagation(); epoch++; });
     testBody.append(testButton, resultBox); node.append(tester);

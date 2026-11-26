@@ -938,7 +938,7 @@
 
   .log-tools button {
     white-space: normal;
-    max-width: 85px;
+    max-width: 100%;
   }
 
   .page-footer {
@@ -1072,9 +1072,12 @@
     max-height: calc((50dvh) / var(--ui-scale, 1));
   }
 
-  .log-tools select {
-    max-width: 140px;
-    flex: 1;
+  .log-tools>button,
+  .log-tools>.log-column-picker,
+  .log-tools select,
+  .log-tools input:not([type=checkbox]):not([type=radio]) {
+    max-width: 100%;
+    flex: 1 1 140px;
   }
 
   .logs-dialog.docked {
@@ -1166,9 +1169,6 @@
     flex-direction: column;
   }
 
-  /* Keep the disclosure arrow and the title on one line; the route hint
-     wraps below them. A column layout put the arrow on its own row and let
-     the summary items spread vertically, leaving large empty gaps. */
   details.docker-service-editor>summary {
     flex-direction: row;
     flex-wrap: wrap;
@@ -2101,8 +2101,8 @@
     flex: 0 0 190px;
   }
 }
+
 @media (max-width: 760px) {
-  /* Plain request records do not need an "Event: request" line on phones. */
   #panel-filelogs .file-logs-table tbody tr:not([data-event]) td[data-mobile-column=event] {
     display: none;
   }

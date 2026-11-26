@@ -957,11 +957,12 @@
                                 title="Refresh this view from RustProxy memory every 5 seconds"><input class="switch"
                                     id="docker-live-refresh" type="checkbox" /><span data-i18n="dockerLiveView">Live
                                     view</span></label><button class="primary" data-i18n="dockerPublishedOpen"
-                                id="docker-published-open" type="button">Published apps</button><button class="outline" data-i18n="dockerRefresh"
-                                id="docker-refresh" type="button">Refresh agents</button><button class="outline"
-                                data-i18n="dockerExpandAllMetrics" id="docker-metrics-toggle-all" type="button"
-                                aria-expanded="false" disabled>Expand all statistics</button><button class="quiet"
-                                data-i18n="dockerAgentsSettings" id="docker-settings-open" type="button">Docker agents
+                                id="docker-published-open" type="button">Published apps</button><button class="outline"
+                                data-i18n="dockerRefresh" id="docker-refresh" type="button">Refresh
+                                agents</button><button class="outline" data-i18n="dockerExpandAllMetrics"
+                                id="docker-metrics-toggle-all" type="button" aria-expanded="false" disabled>Expand all
+                                statistics</button><button class="quiet" data-i18n="dockerAgentsSettings"
+                                id="docker-settings-open" type="button">Docker agents
                                 settings</button><button class="quiet" data-i18n="dockerHideDisabled"
                                 id="docker-hide-disabled" type="button" disabled>Hide disabled</button><button
                                 class="quiet" data-i18n="dockerShowHidden" id="docker-show-hidden" type="button">Show
@@ -1164,8 +1165,9 @@
                                         <div><strong data-i18n="aclProfileCountryExceptions">Country exceptions</strong>
                                             <p class="fine" id="acl-profile-country-help"></p>
                                         </div>
-                                    </div><label class="acl-policy-switch"><input class="switch" id="acl-profile-country-enabled"
-                                            type="checkbox" /><span data-i18n="aclProfileUseCountries">Use
+                                    </div><label class="acl-policy-switch"><input class="switch"
+                                            id="acl-profile-country-enabled" type="checkbox" /><span
+                                            data-i18n="aclProfileUseCountries">Use
                                             countries</span></label>
                                 </div>
                                 <label class="acl-policy-country-list" id="acl-profile-country-field"><span
@@ -1362,10 +1364,11 @@
                                                 <label class="check" data-acme-provider="rfc2136"><input class="switch"
                                                         id="acme-sign-query" type="checkbox" /><span
                                                         data-i18n="acmeSignQuery"></span></label>
-                                                <label class="check vh-wide"><input class="switch" id="acme-tos" required=""
-                                                        type="checkbox" /><span data-i18n="acmeTos"></span></label>
-                                                <label class="check vh-wide"><input class="switch" id="acme-confirm-production"
-                                                        type="checkbox" /><span
+                                                <label class="check vh-wide"><input class="switch" id="acme-tos"
+                                                        required="" type="checkbox" /><span
+                                                        data-i18n="acmeTos"></span></label>
+                                                <label class="check vh-wide"><input class="switch"
+                                                        id="acme-confirm-production" type="checkbox" /><span
                                                         data-i18n="acmeConfirmProduction"></span></label>
                                                 <label class="vh-wide" data-acme-provider="cloudflare"><span
                                                         data-i18n="acmeCfToken"></span><input
@@ -1410,8 +1413,8 @@
                                             accept=".pem,.crt,.cer" id="cert-import-pem" required="" type="file" />
                                         <label data-i18n="vhPrivateKeyFile" for="cert-import-key"></label><input
                                             accept=".key,.pem" id="cert-import-key" required="" type="file" />
-                                        <label class="check"><input class="switch" id="cert-import-default" type="checkbox" /><span
-                                                data-i18n="defaultCertificate"></span></label>
+                                        <label class="check"><input class="switch" id="cert-import-default"
+                                                type="checkbox" /><span data-i18n="defaultCertificate"></span></label>
                                         <button class="primary" data-i18n="certImportSave" type="submit"></button>
                                         <p class="fine" data-i18n="certAcmeLater"></p>
                                     </form>
@@ -1444,7 +1447,8 @@
                                             </div>
                                             <p class="fine" id="certificate-inspect-status" role="status"
                                                 aria-live="polite"></p>
-                                            <label class="check"><input class="switch" id="certificate-default" type="checkbox" /><span
+                                            <label class="check"><input class="switch" id="certificate-default"
+                                                    type="checkbox" /><span
                                                     data-i18n="defaultCertificate"></span></label>
                                             <div class="form-actions"><button class="primary"
                                                     data-i18n="saveCertificate" type="submit"></button>
@@ -1622,8 +1626,9 @@
                             Ban</button><button class="outline" data-i18n="cacheBanListOpen" id="cache-bans-open"
                             type="button">Active BANs</button>
                         <div class="cache-toolbar-status"><span class="fine" id="cache-panel-state"
-                                role="status"></span><label class="check cache-live-toggle"><input class="switch" checked=""
-                                    id="cache-live" type="checkbox" /><span data-i18n="refreshViewLive">Auto in this
+                                role="status"></span><label class="check cache-live-toggle"><input class="switch"
+                                    checked="" id="cache-live" type="checkbox" /><span data-i18n="refreshViewLive">Auto
+                                    in this
                                     view</span></label></div>
                         <p class="operation-message cache-toolbar-message" id="cache-toolbar-operation-status"
                             role="status" aria-live="polite"></p>
@@ -1779,8 +1784,9 @@
                             type="button">Refresh</button><button class="quiet" data-i18n="settings"
                             id="transform-panel-settings" type="button">Settings</button>
                         <div class="cache-toolbar-status"><span class="fine" id="transform-panel-state"
-                                role="status"></span><label class="check cache-live-toggle"><input class="switch" checked=""
-                                    id="transform-live" type="checkbox" /><span data-i18n="refreshViewLive">Auto in this
+                                role="status"></span><label class="check cache-live-toggle"><input class="switch"
+                                    checked="" id="transform-live" type="checkbox" /><span
+                                    data-i18n="refreshViewLive">Auto in this
                                     view</span></label></div>
                     </div>
                     <details class="card function-live-chart" id="transform-live-chart">
@@ -1924,7 +1930,8 @@
                                 </select></label>
                             <label class="file-log-file"><span data-i18n="fileLogsFile">File</span><select
                                     id="file-log-file">
-                                    <option data-i18n="fileLogsAllFiles" value="all">All rotations, newest first</option>
+                                    <option data-i18n="fileLogsAllFiles" value="all">All rotations, newest first
+                                    </option>
                                 </select></label>
                             <label class="file-log-period"><span data-i18n="fileLogsPeriod">Period</span><select
                                     id="file-log-period">
@@ -1943,7 +1950,8 @@
                                 </select></label>
                             <div class="file-log-search-row">
                                 <label class="file-log-search"><span data-i18n="search">Search</span><input
-                                        id="file-log-q" maxlength="512" data-i18n-placeholder="fileLogsSearchPlaceholder"
+                                        id="file-log-q" maxlength="512"
+                                        data-i18n-placeholder="fileLogsSearchPlaceholder"
                                         placeholder="req: GET AND !country: Poland" type="search" /></label>
                                 <button aria-controls="file-log-syntax" aria-expanded="false"
                                     class="quiet file-log-syntax-toggle" data-i18n="fileLogsSearchHelp"
@@ -1976,8 +1984,8 @@
                                 <button aria-pressed="false" class="file-log-chip is-5xx" data-status="5xx"
                                     type="button">5xx</button>
                                 <button aria-pressed="false" class="file-log-chip is-protocol"
-                                    data-event="protocol_error" data-i18n="fileLogsChipProtocol"
-                                    type="button">Protocol errors</button>
+                                    data-event="protocol_error" data-i18n="fileLogsChipProtocol" type="button">Protocol
+                                    errors</button>
                             </div>
                         </form>
                         <div class="file-log-tabs" role="tablist" aria-label="Stored log views">
@@ -2047,7 +2055,8 @@
                                 search.</p>
                             <div class="file-logs-pager"><button class="quiet" data-i18n="fileLogsNewer" disabled
                                     id="file-logs-prev" type="button">Newer</button><button class="quiet"
-                                    data-i18n="fileLogsOlder" disabled id="file-logs-next" type="button">Older</button></div>
+                                    data-i18n="fileLogsOlder" disabled id="file-logs-next" type="button">Older</button>
+                            </div>
                         </div>
                     </article>
                 </section>
@@ -2099,9 +2108,8 @@
                             id="settings-tab-prometheus" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-alerts" aria-selected="false" data-i18n="alertSettingsTitle"
                             data-settings-tab="alerts" id="settings-tab-alerts" role="tab" tabindex="-1"
-                            type="button"></button><button
-                            aria-controls="settings-page-administration" aria-selected="false"
-                            data-i18n="administration" data-settings-tab="administration"
+                            type="button"></button><button aria-controls="settings-page-administration"
+                            aria-selected="false" data-i18n="administration" data-settings-tab="administration"
                             id="settings-tab-administration" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-system-info" aria-selected="false"
                             data-i18n="systemInformation" data-settings-tab="system-info" id="settings-tab-system-info"
@@ -2178,8 +2186,8 @@
                                                     data-i18n="logoAnimationHelp">Plays short, subtle animations of
                                                     the sidebar logo from time to time and on
                                                     hover.</small></span></label>
-                                        <label class="check appearance-stable-dialog-position-setting"><input class="switch"
-                                                id="ui-stable-dialog-position" type="checkbox" /><span><b
+                                        <label class="check appearance-stable-dialog-position-setting"><input
+                                                class="switch" id="ui-stable-dialog-position" type="checkbox" /><span><b
                                                     data-i18n="stableDialogPosition">Keep dialogs at a stable top
                                                     position</b><small data-i18n="stableDialogPositionHelp">Prevents
                                                     editor dialogs from moving vertically when switching between tabs
@@ -2189,7 +2197,8 @@
                                                     data-i18n="switchControls">Show on/off settings as
                                                     switches</b><small data-i18n="switchControlsHelp">Draws settings
                                                     that turn a feature or section on or off as switches instead of
-                                                    checkboxes. Column pickers, bulk selection and risk confirmations keep checkboxes.</small></span></label>
+                                                    checkboxes. Column pickers, bulk selection and risk confirmations
+                                                    keep checkboxes.</small></span></label>
                                         <label><span data-i18n="cornerStyle">Corner rounding</span><select
                                                 id="ui-corner-style">
                                                 <option data-i18n="cornerStyleDefault" value="default">Original
@@ -2238,13 +2247,15 @@
                                                 <option data-i18n="chartStyleColorblind" value="colorblind">Colorblind
                                                     safe</option>
                                             </select></label>
-                                        <label class="check appearance-chart-axes-setting"><input class="switch" id="ui-chart-axes"
-                                                type="checkbox" /><span><b data-i18n="chartAxes">Show X/Y scales on
+                                        <label class="check appearance-chart-axes-setting"><input class="switch"
+                                                id="ui-chart-axes" type="checkbox" /><span><b data-i18n="chartAxes">Show
+                                                    X/Y scales on
                                                     charts</b><small data-i18n="chartAxesHelp">Keep automatic scaling;
                                                     show Y values and sample indices on X (not elapsed
                                                     time).</small></span></label>
-                                        <label class="check appearance-chart-tooltips-setting"><input class="switch" id="ui-chart-tooltips"
-                                                type="checkbox" /><span><b data-i18n="chartTooltips">Show values on
+                                        <label class="check appearance-chart-tooltips-setting"><input class="switch"
+                                                id="ui-chart-tooltips" type="checkbox" /><span><b
+                                                    data-i18n="chartTooltips">Show values on
                                                     hover</b><small data-i18n="chartTooltipsHelp">Pointing at a chart
                                                     shows a guide line at the nearest sample and every series'
                                                     value there.</small></span></label>
@@ -2349,8 +2360,8 @@
                                     <p class="fine" data-i18n="refreshHelp">Per-account refresh intervals. Off pauses
                                         all automatic sources; manual refresh remains available.</p>
                                     <div class="appearance-settings-grid refresh-settings-grid">
-                                        <label class="check"><input class="switch" type="checkbox" checked id="refresh-live-enabled"
-                                                data-refresh-preference="live_enabled" />
+                                        <label class="check"><input class="switch" type="checkbox" checked
+                                                id="refresh-live-enabled" data-refresh-preference="live_enabled" />
                                             <span data-i18n="refreshLiveEnabled">Automatic refresh
                                                 enabled</span></label>
                                         <label><span data-i18n="refreshOverview">Live overview / SSE interval</span>
@@ -2514,7 +2525,8 @@
                                     <button aria-selected="false" data-policy-settings-tab="headers"
                                         data-i18n="customHeaders" type="button">Global custom headers</button>
                                     <button aria-selected="false" data-policy-settings-tab="policy"
-                                        data-i18n="policyTitle" role="tab" tabindex="-1" type="button">HTTP policies</button>
+                                        data-i18n="policyTitle" role="tab" tabindex="-1" type="button">HTTP
+                                        policies</button>
                                     <button aria-selected="false" data-policy-settings-tab="response"
                                         data-i18n="responseSettings" type="button">Client response</button>
                                 </nav>
@@ -2561,8 +2573,9 @@
                                             <p class="fine" data-i18n="uaBlockPatternHelp">Case-insensitive substring
                                                 matching; * is a wildcard. A missing User-Agent is not blocked.</p>
                                         </div>
-                                        <label class="check"><input class="switch" id="global-ua-block-enabled" type="checkbox" /><span
-                                                data-i18n="globalUaEnabled">Block matching User-Agents</span></label>
+                                        <label class="check"><input class="switch" id="global-ua-block-enabled"
+                                                type="checkbox" /><span data-i18n="globalUaEnabled">Block matching
+                                                User-Agents</span></label>
                                         <label><span data-i18n="uaBlockPatterns">Blocked patterns, one per
                                                 line</span><textarea id="global-ua-block-patterns" rows="4"
                                                 maxlength="32768" spellcheck="false"
@@ -2575,8 +2588,9 @@
                                                 by IPv4/IPv6 address, CIDR or allow-only DNS name. Default allow with no
                                                 rules leaves access unrestricted.</p>
                                         </div>
-                                        <label class="check"><input class="switch" id="global-ip-enabled" type="checkbox" /><span
-                                                data-i18n="globalIpEnabled">Enable global IP rules</span></label>
+                                        <label class="check"><input class="switch" id="global-ip-enabled"
+                                                type="checkbox" /><span data-i18n="globalIpEnabled">Enable global IP
+                                                rules</span></label>
                                         <div class="global-policy-fields">
                                             <label><span data-i18n="aclDefault">Default action</span><select
                                                     id="global-ip-default">
@@ -2605,7 +2619,8 @@
                                                     <option value="allow" data-i18n="locationMethodAllow">Allow listed
                                                         only</option>
                                                 </select></label>
-                                            <div class="settings-chip-field"><span data-i18n="globalMethodList">HTTP methods</span><textarea id="global-method-list" rows="2"
+                                            <div class="settings-chip-field"><span data-i18n="globalMethodList">HTTP
+                                                    methods</span><textarea id="global-method-list" rows="2"
                                                     maxlength="1024" spellcheck="false"
                                                     placeholder="TRACE, TRACK"></textarea></div>
                                         </div>
@@ -2632,8 +2647,9 @@
                                                 shared by all public vhosts. Runs in addition to per-vhost limits; use
                                                 conservative values to avoid blocking legitimate shared clients.</p>
                                         </div>
-                                        <label class="check"><input class="switch" id="global-rate-enabled" type="checkbox" /><span
-                                                data-i18n="globalRateEnabled">Enable global request rate
+                                        <label class="check"><input class="switch" id="global-rate-enabled"
+                                                type="checkbox" /><span data-i18n="globalRateEnabled">Enable global
+                                                request rate
                                                 limit</span></label>
                                         <div class="global-rate-fields">
                                             <label><span data-i18n="globalRateRequests">Requests per window</span><input
@@ -2665,22 +2681,25 @@
                                         carefully before rollout.</p>
                                     <section class="global-policy-section">
                                         <h3 data-i18n="vhSecurityHstsSection">HTTP Strict Transport Security (HSTS)</h3>
-                                        <label class="check"><input class="switch" id="global-hsts-enabled" type="checkbox" /><span
-                                                data-i18n="vhHsts">Enable HSTS</span></label>
+                                        <label class="check"><input class="switch" id="global-hsts-enabled"
+                                                type="checkbox" /><span data-i18n="vhHsts">Enable HSTS</span></label>
                                         <div class="global-rate-fields">
                                             <label><span data-i18n="vhHstsAge">Max age (seconds)</span><input
                                                     id="global-hsts-age" type="number" min="0" max="63072000" required
                                                     value="31536000" /></label>
-                                            <label class="check"><input class="switch" id="global-hsts-sub" type="checkbox" /><span
-                                                    data-i18n="vhHstsSub">Include subdomains</span></label>
-                                            <label class="check"><input class="switch" id="global-hsts-preload" type="checkbox" /><span
+                                            <label class="check"><input class="switch" id="global-hsts-sub"
+                                                    type="checkbox" /><span data-i18n="vhHstsSub">Include
+                                                    subdomains</span></label>
+                                            <label class="check"><input class="switch" id="global-hsts-preload"
+                                                    type="checkbox" /><span
                                                     data-i18n="vhHstsPreload">Preload</span></label>
                                         </div>
                                     </section>
                                     <section class="global-policy-section">
                                         <h3 data-i18n="vhSecurityHeadersSection">Response security headers</h3>
-                                        <label class="check"><input class="switch" id="global-nosniff" type="checkbox" /><span
-                                                data-i18n="vhNosniff">X-Content-Type-Options: nosniff</span></label>
+                                        <label class="check"><input class="switch" id="global-nosniff"
+                                                type="checkbox" /><span data-i18n="vhNosniff">X-Content-Type-Options:
+                                                nosniff</span></label>
                                         <label><span data-i18n="vhFrame">X-Frame-Options</span><select
                                                 id="global-frame">
                                                 <option value="preserve" data-i18n="vhPreserve">Preserve origin value
@@ -2735,7 +2754,8 @@
                                         <span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                     </div>
                                     <div id="global-policy-rules-root"></div>
-                                    <div class="form-actions"><button class="primary" data-i18n="policySave" type="submit">Apply HTTP policies</button></div>
+                                    <div class="form-actions"><button class="primary" data-i18n="policySave"
+                                            type="submit">Apply HTTP policies</button></div>
                                 </form>
                             </div>
                             <div data-policy-settings-page="response" hidden="">
@@ -2762,13 +2782,15 @@
                                                 type="checkbox" /><span>X-Request-ID</span></label>
                                     </div>
                                     <h3 class="subheading" data-i18n="compression">Streaming compression</h3>
-                                    <div class="switch-grid"><label class="check"><input class="switch" id="compress-gzip"
-                                                type="checkbox" /><span>gzip</span></label><label class="check"><input class="switch"
-                                                id="compress-br" type="checkbox" /><span>Brotli
-                                                (br)</span></label><label class="check"><input class="switch" id="compress-zstd"
-                                                type="checkbox" /><span>Zstandard
-                                                (zstd)</span></label><label class="check"><input class="switch" id="compress-deflate"
-                                                type="checkbox" /><span>deflate</span></label></div>
+                                    <div class="switch-grid"><label class="check"><input class="switch"
+                                                id="compress-gzip" type="checkbox" /><span>gzip</span></label><label
+                                            class="check"><input class="switch" id="compress-br"
+                                                type="checkbox" /><span>Brotli
+                                                (br)</span></label><label class="check"><input class="switch"
+                                                id="compress-zstd" type="checkbox" /><span>Zstandard
+                                                (zstd)</span></label><label class="check"><input class="switch"
+                                                id="compress-deflate" type="checkbox" /><span>deflate</span></label>
+                                    </div>
                                     <label data-i18n="compressionMin" for="compress-min">Minimum response size
                                         (bytes)</label><input id="compress-min" max="1048576" min="32" required=""
                                         type="number" />
@@ -2821,8 +2843,9 @@
                                 <div data-cache-settings-page="general">
                                     <h3 class="subheading cache-section-title" data-i18n="cacheSectionBehavior">Behavior
                                     </h3>
-                                    <label class="check"><input class="switch" id="cache-enabled" type="checkbox" /><span
-                                            data-i18n="enableCache">Enable shared cache</span></label>
+                                    <label class="check"><input class="switch" id="cache-enabled"
+                                            type="checkbox" /><span data-i18n="enableCache">Enable shared
+                                            cache</span></label>
                                     <p class="fine" data-i18n="cacheSafety">Only eligible GET/HEAD responses.
                                         Authorization and private/no-store responses bypass storage. Cookies normally
                                         bypass unless an eligible compatible VCL rule explicitly opts in. A single range
@@ -2853,7 +2876,8 @@
                                                 <p class="fine" data-i18n="cacheVarnishCompatibleVclHelp">Use
                                                     return(pass) for session cookies before return(hash) for selected
                                                     public routes. In Rules, the Cache &amp; VCL guide explains Vary,
-                                                    header edits and importer limits. Per-vhost overrides take precedence.</p>
+                                                    header edits and importer limits. Per-vhost overrides take
+                                                    precedence.</p>
                                                 <p class="fine" data-i18n="cacheVarnishCompatibleModeHelp">Implicit
                                                     grace (60 seconds by default, configurable below) only applies to
                                                     eligible fresh-at-storage responses without an explicit
@@ -2869,8 +2893,9 @@
                                         <input id="cache-varnish-grace" type="number" min="0" max="604800" step="1"
                                             required />
                                     </div>
-                                    <label data-i18n="cacheDefaultTtl" for="cache-default-ttl">Fallback TTL (seconds): public, or headerless/no-cache in compatibility mode (0 = off)</label><input id="cache-default-ttl" max="604800" min="0"
-                                        required="" type="number" />
+                                    <label data-i18n="cacheDefaultTtl" for="cache-default-ttl">Fallback TTL (seconds):
+                                        public, or headerless/no-cache in compatibility mode (0 = off)</label><input
+                                        id="cache-default-ttl" max="604800" min="0" required="" type="number" />
                                     <label class="check"><input class="switch" id="cache-query" type="checkbox" /><span
                                             data-i18n="bypassQuery">Bypass URLs with a query string</span></label>
                                     <label data-i18n="cachePrefixes" for="cache-prefixes">Bypass path prefixes, one per
@@ -2927,8 +2952,9 @@
                                                 (seconds)</label><input id="cache-ttl" max="604800" min="1" required=""
                                                 type="number" /></div>
                                     </div>
-                                    <label class="check"><input class="switch" id="cache-auto-trim-enabled" type="checkbox" /><span
-                                            data-i18n="cacheAutoTrimEnabled">Automatically release idle HOT cache
+                                    <label class="check"><input class="switch" id="cache-auto-trim-enabled"
+                                            type="checkbox" /><span data-i18n="cacheAutoTrimEnabled">Automatically
+                                            release idle HOT cache
                                             memory</span></label>
                                     <p class="fine" data-i18n="cacheAutoTrimHelp">When HOT memory is above the target,
                                         only entries idle for the configured age are removed in bounded passes. Active
@@ -2937,8 +2963,9 @@
                                 </div>
                                 <div data-cache-settings-page="resilience" hidden>
                                     <h3 class="subheading" data-i18n="cacheCollapseTitle">Request collapsing</h3>
-                                    <label class="check"><input class="switch" id="cache-collapse-enabled" type="checkbox" /><span
-                                            data-i18n="cacheCollapseEnable">Collapse concurrent fills for one cache
+                                    <label class="check"><input class="switch" id="cache-collapse-enabled"
+                                            type="checkbox" /><span data-i18n="cacheCollapseEnable">Collapse concurrent
+                                            fills for one cache
                                             key</span></label>
                                     <div class="field-grid">
                                         <div><label data-i18n="cacheCollapseTimeout"
@@ -2956,21 +2983,26 @@
                                     </div>
                                     <h3 class="subheading" data-i18n="cacheStaleErrorTitle">Stale-if-error policy</h3>
                                     <div class="switch-grid">
-                                        <label class="check"><input class="switch" id="cache-sie-timeout" type="checkbox" /><span
+                                        <label class="check"><input class="switch" id="cache-sie-timeout"
+                                                type="checkbox" /><span
                                                 data-i18n="cacheSieTimeout">Timeout</span></label>
-                                        <label class="check"><input class="switch" id="cache-sie-connection" type="checkbox" /><span
-                                                data-i18n="cacheSieConnection">Connection failure</span></label>
-                                        <label class="check"><input class="switch" id="cache-sie-dns" type="checkbox" /><span
-                                                data-i18n="cacheSieDns">DNS failure</span></label>
-                                        <label class="check"><input class="switch" id="cache-sie-tls" type="checkbox" /><span
-                                                data-i18n="cacheSieTls">TLS failure</span></label>
+                                        <label class="check"><input class="switch" id="cache-sie-connection"
+                                                type="checkbox" /><span data-i18n="cacheSieConnection">Connection
+                                                failure</span></label>
+                                        <label class="check"><input class="switch" id="cache-sie-dns"
+                                                type="checkbox" /><span data-i18n="cacheSieDns">DNS
+                                                failure</span></label>
+                                        <label class="check"><input class="switch" id="cache-sie-tls"
+                                                type="checkbox" /><span data-i18n="cacheSieTls">TLS
+                                                failure</span></label>
                                     </div>
                                     <label data-i18n="cacheSieStatuses" for="cache-sie-statuses">HTTP 5xx statuses
                                         eligible for stale fallback</label><input id="cache-sie-statuses"
                                         maxlength="127" placeholder="500, 502, 503, 504" required="" />
                                     <h3 class="subheading" data-i18n="cacheProactiveTitle">Proactive refresh</h3>
-                                    <label class="check"><input class="switch" id="cache-proactive-enabled" type="checkbox" /><span
-                                            data-i18n="cacheProactiveEnable">Refresh sampled cached objects before
+                                    <label class="check"><input class="switch" id="cache-proactive-enabled"
+                                            type="checkbox" /><span data-i18n="cacheProactiveEnable">Refresh sampled
+                                            cached objects before
                                             expiry</span></label>
                                     <div class="field-grid">
                                         <div><label data-i18n="cacheProactiveBefore"
@@ -3004,22 +3036,27 @@
                                                 data-i18n="cachePresetRecommended" type="button">Recommended</button>
                                         </div>
                                     </div>
-                                    <label class="check"><input class="switch" id="cache-cold-enabled" type="checkbox" /><span
-                                            data-i18n="cacheColdEnable">Enable persistent disk tier</span></label>
+                                    <label class="check"><input class="switch" id="cache-cold-enabled"
+                                            type="checkbox" /><span data-i18n="cacheColdEnable">Enable persistent disk
+                                            tier</span></label>
                                     <p class="fine" data-i18n="cacheColdHelp">Idle and LRU hot objects are demoted to
                                         disk. A cold hit is read asynchronously and promoted back to RAM. Metadata is
                                         readable JSON; bodies are stored as raw .body files.</p>
-                                    <label class="check"><input class="switch" id="cache-cold-on-idle" type="checkbox" /><span
-                                            data-i18n="cacheColdOnIdle">Move old/idle objects to cold
+                                    <label class="check"><input class="switch" id="cache-cold-on-idle"
+                                            type="checkbox" /><span data-i18n="cacheColdOnIdle">Move old/idle objects to
+                                            cold
                                             storage</span></label>
-                                    <label class="check"><input class="switch" id="cache-cold-on-age" type="checkbox" /><span
-                                            data-i18n="cacheColdOnAge">Move objects after their maximum hot-tier
+                                    <label class="check"><input class="switch" id="cache-cold-on-age"
+                                            type="checkbox" /><span data-i18n="cacheColdOnAge">Move objects after their
+                                            maximum hot-tier
                                             age</span></label>
-                                    <label class="check"><input class="switch" id="cache-cold-on-lru" type="checkbox" /><span
-                                            data-i18n="cacheColdOnLru">Move hot LRU evictions to cold
+                                    <label class="check"><input class="switch" id="cache-cold-on-lru"
+                                            type="checkbox" /><span data-i18n="cacheColdOnLru">Move hot LRU evictions to
+                                            cold
                                             storage</span></label>
-                                    <label class="check"><input class="switch" id="cache-cold-on-shutdown" type="checkbox" /><span
-                                            data-i18n="cacheColdOnShutdown">Flush hot cache to cold storage during
+                                    <label class="check"><input class="switch" id="cache-cold-on-shutdown"
+                                            type="checkbox" /><span data-i18n="cacheColdOnShutdown">Flush hot cache to
+                                            cold storage during
                                             graceful shutdown</span></label>
                                     <div class="field-grid">
                                         <div><label data-i18n="cacheColdPath" for="cache-cold-path">Cold path (inside
@@ -3055,11 +3092,13 @@
                                 </div>
                                 <div data-cache-settings-page="diagnostics" hidden>
                                     <h3 class="subheading" data-i18n="cacheStaticTitle">Static asset cache boost</h3>
-                                    <label class="check"><input class="switch" id="cache-static-cookie" type="checkbox" /><span
-                                            data-i18n="cacheStaticCookie">Ignore request cookies for static
+                                    <label class="check"><input class="switch" id="cache-static-cookie"
+                                            type="checkbox" /><span data-i18n="cacheStaticCookie">Ignore request cookies
+                                            for static
                                             files</span></label>
-                                    <label class="check"><input class="switch" id="cache-static-vary-cookie" type="checkbox" checked /><span
-                                            data-i18n="cacheStaticVaryCookie">Ignore Vary: Cookie for public static assets</span></label>
+                                    <label class="check"><input class="switch" id="cache-static-vary-cookie"
+                                            type="checkbox" checked /><span data-i18n="cacheStaticVaryCookie">Ignore
+                                            Vary: Cookie for public static assets</span></label>
                                     <label data-i18n="cacheStaticExtensions" for="cache-static-extensions">Global static
                                         extensions</label><textarea id="cache-static-extensions" rows="5"
                                         spellcheck="false"></textarea>
@@ -3069,23 +3108,27 @@
                                         Set-Cookie still prevent caching.</p>
                                     <h3 class="subheading cache-header-settings-heading"
                                         data-i18n="cacheHeadersSection">Cache response headers</h3>
-                                    <div class="switch-grid"><label class="check"><input class="switch" id="cache-status-header"
-                                                type="checkbox" /><span>X-Cache: HIT / MISS /
-                                                BYPASS</span></label><label class="check"><input class="switch" id="cache-hits-header"
+                                    <div class="switch-grid"><label class="check"><input class="switch"
+                                                id="cache-status-header" type="checkbox" /><span>X-Cache: HIT / MISS /
+                                                BYPASS</span></label><label class="check"><input class="switch"
+                                                id="cache-hits-header"
                                                 type="checkbox" /><span>X-Cache-Hits</span></label><label
                                             class="check"><input class="switch" id="cache-rfc-header"
                                                 type="checkbox" /><span>Cache-Status (RFC 9211)</span></label><label
                                             class="check"><input class="switch" id="cache-resident-age-header"
                                                 type="checkbox" /><span>X-Cache-Resident-Age</span></label></div>
-                                    <label class="check"><input class="switch" id="cache-only-hits" type="checkbox" /><span
-                                            data-i18n="cacheOnlyHits">Show RustProxy cache diagnostics only on HIT
+                                    <label class="check"><input class="switch" id="cache-only-hits"
+                                            type="checkbox" /><span data-i18n="cacheOnlyHits">Show RustProxy cache
+                                            diagnostics only on HIT
                                             (retain origin headers)</span></label>
-                                    <label class="check"><input class="switch" id="cache-detailed-status" type="checkbox" /><span
-                                            data-i18n="cacheDetailedStatus">X-Cache shows STALE and REVALIDATED
+                                    <label class="check"><input class="switch" id="cache-detailed-status"
+                                            type="checkbox" /><span data-i18n="cacheDetailedStatus">X-Cache shows STALE
+                                            and REVALIDATED
                                             instead of HIT</span></label>
                                     <div class="cache-via-setting">
-                                        <label class="check"><input class="switch" id="cache-via-enabled" type="checkbox" /><span
-                                                data-i18n="cacheViaEnable">Add Via response header</span></label>
+                                        <label class="check"><input class="switch" id="cache-via-enabled"
+                                                type="checkbox" /><span data-i18n="cacheViaEnable">Add Via response
+                                                header</span></label>
                                         <label><span data-i18n="cacheViaValue">Via header value</span><input
                                                 id="cache-via-value" maxlength="256" placeholder="RustProxy" required=""
                                                 type="text" /></label>
@@ -3137,8 +3180,9 @@
                                     <h2 data-i18n="transformSettings">Static response transformation</h2><span
                                         class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                 </div>
-                                <label class="check"><input class="switch" id="transform-enabled" type="checkbox" /><span
-                                        data-i18n="transformEnable">Enable transformation engine globally</span></label>
+                                <label class="check"><input class="switch" id="transform-enabled"
+                                        type="checkbox" /><span data-i18n="transformEnable">Enable transformation engine
+                                        globally</span></label>
                                 <p class="fine" data-i18n="transformHelp">Transformation happens after upstream decoding
                                     and before cache storage and client compression. Each vhost must opt in separately.
                                 </p>
@@ -3180,16 +3224,21 @@
                                 <h3 class="subheading transform-operations-title" data-i18n="transformOperationsTitle">
                                     Content transformations</h3>
                                 <div class="switch-grid transform-operations-grid">
-                                    <label class="check"><input class="switch" id="transform-javascript" type="checkbox" /><span
-                                            data-i18n="transformJavascript">JavaScript minification</span></label>
-                                    <label class="check"><input class="switch" id="transform-css" type="checkbox" /><span
-                                            data-i18n="transformCss">CSS minification</span></label>
-                                    <label class="check"><input class="switch" id="transform-html" type="checkbox" /><span
-                                            data-i18n="transformHtml">HTML minification</span></label>
-                                    <label class="check"><input class="switch" id="transform-svg" type="checkbox" /><span
-                                            data-i18n="transformSvg">SVG optimization</span></label>
-                                    <label class="check"><input class="switch" id="transform-json" type="checkbox" /><span
-                                            data-i18n="transformJson">JSON compaction</span></label>
+                                    <label class="check"><input class="switch" id="transform-javascript"
+                                            type="checkbox" /><span data-i18n="transformJavascript">JavaScript
+                                            minification</span></label>
+                                    <label class="check"><input class="switch" id="transform-css"
+                                            type="checkbox" /><span data-i18n="transformCss">CSS
+                                            minification</span></label>
+                                    <label class="check"><input class="switch" id="transform-html"
+                                            type="checkbox" /><span data-i18n="transformHtml">HTML
+                                            minification</span></label>
+                                    <label class="check"><input class="switch" id="transform-svg"
+                                            type="checkbox" /><span data-i18n="transformSvg">SVG
+                                            optimization</span></label>
+                                    <label class="check"><input class="switch" id="transform-json"
+                                            type="checkbox" /><span data-i18n="transformJson">JSON
+                                            compaction</span></label>
                                 </div>
                                 <label data-i18n="transformExtensions" for="transform-extensions">Allowed file
                                     extensions, one per line</label>
@@ -3266,8 +3315,9 @@
                                             <label class="check"><input class="switch" id="log-capture-user-agent"
                                                     type="checkbox" /><span data-i18n="loggingCaptureUserAgent">Capture
                                                     User-Agent</span></label>
-                                            <label class="check"><input class="switch" id="log-capture-country" type="checkbox" /><span
-                                                    data-i18n="loggingCaptureCountry">Capture country from
+                                            <label class="check"><input class="switch" id="log-capture-country"
+                                                    type="checkbox" /><span data-i18n="loggingCaptureCountry">Capture
+                                                    country from
                                                     GeoIP</span></label>
                                             <p class="fine" data-i18n="loggingCaptureCountryHelp">Country lookup is
                                                 optional and disabled by default. Enable it only when country
@@ -3365,8 +3415,8 @@
                                 <form class="logging-settings-subform" data-logging-settings-page="errors" hidden
                                     id="error-log-form">
                                     <h3 class="subheading" data-i18n="errorLogTitle">Error file</h3>
-                                    <label class="check"><input class="switch" id="error-log-enabled" type="checkbox" /><span
-                                            data-i18n="enabled">Enabled</span></label>
+                                    <label class="check"><input class="switch" id="error-log-enabled"
+                                            type="checkbox" /><span data-i18n="enabled">Enabled</span></label>
                                     <p class="fine" data-i18n="errorLogRoutingHelp">Warnings, errors and worker panics
                                         go to this file when enabled, or to the console/systemd journal when disabled.
                                         File failures fall back to the console.</p>
@@ -3468,29 +3518,29 @@
                                         <pre class="metrics-example" id="prom-token-secret"></pre>
                                         <p class="fine" data-i18n="promTokenCopyNow">Copy the token now.</p>
                                     </div>
-                                    <label class="check"><input class="switch" id="prom-trusted-no-token" type="checkbox" /><span
-                                            data-i18n="prometheusTrustedNoToken"></span></label>
+                                    <label class="check"><input class="switch" id="prom-trusted-no-token"
+                                            type="checkbox" /><span data-i18n="prometheusTrustedNoToken"></span></label>
                                     <p class="fine" data-i18n="prometheusTrustedNoTokenHelp"></p>
                                 </section>
                                 <section class="settings-section">
                                     <h3 class="subheading" data-i18n="prometheusCollectors"></h3>
                                     <div class="switch-grid">
-                                        <label class="check"><input class="switch" checked="" id="prom-system" type="checkbox" /><span
-                                                data-i18n="systemDiagnostics"></span></label>
-                                        <label class="check"><input class="switch" checked="" id="prom-vhosts" type="checkbox" /><span
-                                                data-i18n="vhosts"></span></label>
-                                        <label class="check"><input class="switch" checked="" id="prom-traffic" type="checkbox" /><span
-                                                data-i18n="traffic"></span></label>
+                                        <label class="check"><input class="switch" checked="" id="prom-system"
+                                                type="checkbox" /><span data-i18n="systemDiagnostics"></span></label>
+                                        <label class="check"><input class="switch" checked="" id="prom-vhosts"
+                                                type="checkbox" /><span data-i18n="vhosts"></span></label>
+                                        <label class="check"><input class="switch" checked="" id="prom-traffic"
+                                                type="checkbox" /><span data-i18n="traffic"></span></label>
                                         <label class="check"><input class="switch" checked="" id="prom-backends"
                                                 type="checkbox" /><span data-i18n="vhBackendPool"></span></label>
                                         <label class="check"><input class="switch" checked="" id="prom-docker-vhosts"
                                                 type="checkbox" /><span data-i18n="docker-vhosts"></span></label>
-                                        <label class="check"><input class="switch" checked="" id="prom-domains" type="checkbox" /><span
-                                                data-i18n="cacheDomains"></span></label>
-                                        <label class="check"><input class="switch" checked="" id="prom-streams" type="checkbox" /><span
-                                                data-i18n="streams"></span></label>
-                                        <label class="check"><input class="switch" checked="" id="prom-logging" type="checkbox" /><span
-                                                data-i18n="logging"></span></label>
+                                        <label class="check"><input class="switch" checked="" id="prom-domains"
+                                                type="checkbox" /><span data-i18n="cacheDomains"></span></label>
+                                        <label class="check"><input class="switch" checked="" id="prom-streams"
+                                                type="checkbox" /><span data-i18n="streams"></span></label>
+                                        <label class="check"><input class="switch" checked="" id="prom-logging"
+                                                type="checkbox" /><span data-i18n="logging"></span></label>
                                     </div>
                                 </section>
                                 <details class="certificate-api-example">
@@ -3503,67 +3553,85 @@
                                 <pre class="metrics-preview" hidden="" id="prom-preview-output"></pre>
                             </form>
                         </div>
-                        <div aria-labelledby="settings-tab-alerts" class="settings-page"
-                            data-settings-page="alerts" hidden="" id="settings-page-alerts" role="tabpanel">
+                        <div aria-labelledby="settings-tab-alerts" class="settings-page" data-settings-page="alerts"
+                            hidden="" id="settings-page-alerts" role="tabpanel">
                             <form class="card edit-form" id="alerts-form">
                                 <div class="card-heading">
                                     <h2 data-i18n="alertSettingsTitle">Alerts</h2><span class="pill live"
                                         data-i18n="hotApply">LIVE APPLY</span>
                                 </div>
-                                <p class="fine" data-i18n="alertSettingsHelp">Alerts computed from the current state.</p>
+                                <p class="fine" data-i18n="alertSettingsHelp">Alerts computed from the current state.
+                                </p>
                                 <p class="docs-links"><a class="docs-link" data-i18n="alertSettingsDocs"
-                                        href="/docs#doc=docs%2FMONITORING.md&amp;section=alerts" rel="noopener noreferrer"
-                                        target="_blank">Documentation</a></p>
+                                        href="/docs#doc=docs%2FMONITORING.md&amp;section=alerts"
+                                        rel="noopener noreferrer" target="_blank">Documentation</a></p>
                                 <section class="settings-section">
                                     <h3 class="subheading" data-i18n="alertSettingsGeneral">General</h3>
                                     <div class="switch-grid">
-                                        <label class="check"><input class="switch" id="alerts-enabled" type="checkbox" /><span
-                                                data-i18n="alertSettingsEnabled">Alerts enabled</span></label>
-                                        <label class="check"><input class="switch" id="alerts-notifications" type="checkbox" /><span
-                                                data-i18n="alertSettingsNotifications">Show notifications for new alerts</span></label>
+                                        <label class="check"><input class="switch" id="alerts-enabled"
+                                                type="checkbox" /><span data-i18n="alertSettingsEnabled">Alerts
+                                                enabled</span></label>
+                                        <label class="check"><input class="switch" id="alerts-notifications"
+                                                type="checkbox" /><span data-i18n="alertSettingsNotifications">Show
+                                                notifications for new alerts</span></label>
                                     </div>
                                     <p class="fine" id="alerts-active" role="status"></p>
                                 </section>
                                 <section class="settings-section alerts-settings-group">
                                     <h3 class="subheading" data-i18n="alertSettingsCertificates">Certificates</h3>
-                                    <label class="check"><input class="switch" id="alerts-certificate-expiry" type="checkbox" /><span
-                                            data-i18n="alertSettingsCertificateExpiry">Expired or expiring certificates</span></label>
+                                    <label class="check"><input class="switch" id="alerts-certificate-expiry"
+                                            type="checkbox" /><span data-i18n="alertSettingsCertificateExpiry">Expired
+                                            or expiring certificates</span></label>
                                     <div class="field-grid">
-                                        <label><span data-i18n="alertSettingsWarningDays">Warning (days before expiry)</span><input
-                                                id="alerts-certificate-warning" max="90" min="1" type="number" /></label>
-                                        <label><span data-i18n="alertSettingsErrorDays">Error (days before expiry)</span><input
-                                                id="alerts-certificate-error" max="89" min="0" type="number" /></label>
+                                        <label><span data-i18n="alertSettingsWarningDays">Warning (days before
+                                                expiry)</span><input id="alerts-certificate-warning" max="90" min="1"
+                                                type="number" /></label>
+                                        <label><span data-i18n="alertSettingsErrorDays">Error (days before
+                                                expiry)</span><input id="alerts-certificate-error" max="89" min="0"
+                                                type="number" /></label>
                                     </div>
                                     <div class="switch-grid">
-                                        <label class="check"><input class="switch" id="alerts-certificate-renewal" type="checkbox" /><span
-                                                data-i18n="alertSettingsRenewal">Failed ACME renewals</span></label>
-                                        <label class="check"><input class="switch" id="alerts-acme-runtime" type="checkbox" /><span
-                                                data-i18n="alertSettingsAcmeRuntime">ACME environment not ready</span></label>
+                                        <label class="check"><input class="switch" id="alerts-certificate-renewal"
+                                                type="checkbox" /><span data-i18n="alertSettingsRenewal">Failed ACME
+                                                renewals</span></label>
+                                        <label class="check"><input class="switch" id="alerts-acme-runtime"
+                                                type="checkbox" /><span data-i18n="alertSettingsAcmeRuntime">ACME
+                                                environment not ready</span></label>
                                     </div>
                                 </section>
                                 <section class="settings-section alerts-settings-group">
                                     <h3 class="subheading" data-i18n="alertSettingsResources">Resources</h3>
-                                    <label class="check"><input class="switch" id="alerts-file-descriptors" type="checkbox" /><span
-                                            data-i18n="alertSettingsFileDescriptors">File descriptors of RustProxy</span></label>
+                                    <label class="check"><input class="switch" id="alerts-file-descriptors"
+                                            type="checkbox" /><span data-i18n="alertSettingsFileDescriptors">File
+                                            descriptors of RustProxy</span></label>
                                     <div class="field-grid">
-                                        <label><span data-i18n="alertSettingsWarningPercent">Warning (% of limit)</span><input
-                                                id="alerts-fd-warning" max="99" min="50" type="number" /></label>
-                                        <label><span data-i18n="alertSettingsErrorPercent">Error (% of limit)</span><input
-                                                id="alerts-fd-error" max="100" min="51" type="number" /></label>
+                                        <label><span data-i18n="alertSettingsWarningPercent">Warning (% of
+                                                limit)</span><input id="alerts-fd-warning" max="99" min="50"
+                                                type="number" /></label>
+                                        <label><span data-i18n="alertSettingsErrorPercent">Error (% of
+                                                limit)</span><input id="alerts-fd-error" max="100" min="51"
+                                                type="number" /></label>
                                     </div>
                                 </section>
                                 <section class="settings-section alerts-settings-group">
-                                    <h3 class="subheading" data-i18n="alertSettingsConfiguration">Configuration and updates</h3>
+                                    <h3 class="subheading" data-i18n="alertSettingsConfiguration">Configuration and
+                                        updates</h3>
                                     <div class="switch-grid">
-                                        <label class="check"><input class="switch" id="alerts-geoip" type="checkbox" /><span
-                                                data-i18n="alertSettingsGeoip">Country rules without a GeoIP database</span></label>
-                                        <label class="check"><input class="switch" id="alerts-prometheus" type="checkbox" /><span
-                                                data-i18n="alertSettingsPrometheus">Prometheus exporter open without token</span></label>
-                                        <label class="check"><input class="switch" id="alerts-update" type="checkbox" /><span
-                                                data-i18n="alertSettingsUpdate">New RustProxy version (information)</span></label>
+                                        <label class="check"><input class="switch" id="alerts-geoip"
+                                                type="checkbox" /><span data-i18n="alertSettingsGeoip">Country rules
+                                                without a GeoIP database</span></label>
+                                        <label class="check"><input class="switch" id="alerts-prometheus"
+                                                type="checkbox" /><span data-i18n="alertSettingsPrometheus">Prometheus
+                                                exporter open without token</span></label>
+                                        <label class="check"><input class="switch" id="alerts-update"
+                                                type="checkbox" /><span data-i18n="alertSettingsUpdate">New RustProxy
+                                                version (information)</span></label>
                                     </div>
-                                    <p class="fine"><span data-i18n="alertSettingsDockerHint">Docker alerts are configured in</span>
-                                        <a href="/settings?tab=docker-agents" data-i18n="alertSettingsDockerLink">Settings → Docker agents</a>.</p>
+                                    <p class="fine"><span data-i18n="alertSettingsDockerHint">Docker alerts are
+                                            configured in</span>
+                                        <a href="/settings?tab=docker-agents"
+                                            data-i18n="alertSettingsDockerLink">Settings → Docker agents</a>.
+                                    </p>
                                 </section>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
                                         type="submit">Validate, save and apply</button></div>
@@ -3587,8 +3655,9 @@
                                 <p class="fine" id="admin-listen-lock-note" hidden
                                     data-i18n="administrationStartupLocked">This address is fixed by the process
                                     startup/systemd configuration and cannot be changed here.</p>
-                                <label class="check" data-restart=""><input class="switch" id="admin-tls" type="checkbox" /><span
-                                        data-i18n="administrationHttps">Enable HTTPS for administration</span></label>
+                                <label class="check" data-restart=""><input class="switch" id="admin-tls"
+                                        type="checkbox" /><span data-i18n="administrationHttps">Enable HTTPS for
+                                        administration</span></label>
                                 <label data-restart=""><span
                                         data-i18n="administrationCertificate">Certificate</span><select
                                         id="admin-certificate"></select></label>
@@ -3619,12 +3688,12 @@
                                     absolute 7–30 day lifetime.</p>
                                 <h3 class="subheading" data-i18n="panelCompressionTitle">Panel content compression</h3>
                                 <div class="switch-grid">
-                                    <label class="check"><input class="switch" id="admin-compression-zstd" type="checkbox"
-                                            checked /><span>Zstd</span></label>
+                                    <label class="check"><input class="switch" id="admin-compression-zstd"
+                                            type="checkbox" checked /><span>Zstd</span></label>
                                     <label class="check"><input class="switch" id="admin-compression-br" type="checkbox"
                                             checked /><span>Brotli (br)</span></label>
-                                    <label class="check"><input class="switch" id="admin-compression-gzip" type="checkbox"
-                                            checked /><span>gzip</span></label>
+                                    <label class="check"><input class="switch" id="admin-compression-gzip"
+                                            type="checkbox" checked /><span>gzip</span></label>
                                 </div>
                                 <p class="fine" data-i18n="panelCompressionHelp">The browser negotiates the best
                                     supported encoding (equal quality: Zstd → Brotli → gzip). Disable all to send
@@ -3980,8 +4049,9 @@
                                 <p class="fine" data-i18n="tlsPolicyHelp">Global defaults for TLS frontends. Per-vhost
                                     overrides can narrow versions/ciphers. HTTP/3 requires TLS 1.3.</p>
                                 <div class="switch-grid"><label class="check"><input class="switch" id="tls-policy-12"
-                                            type="checkbox" /><span>TLS 1.2</span></label><label class="check"><input class="switch"
-                                            id="tls-policy-13" type="checkbox" /><span>TLS 1.3</span></label></div>
+                                            type="checkbox" /><span>TLS 1.2</span></label><label class="check"><input
+                                            class="switch" id="tls-policy-13" type="checkbox" /><span>TLS
+                                            1.3</span></label></div>
                                 <label><span data-i18n="tlsCiphers">Cipher suites (one per line; empty = rustls
                                         defaults)</span><textarea id="tls-policy-ciphers" rows="8"
                                         spellcheck="false"></textarea></label>
@@ -4183,8 +4253,8 @@
             </div>
         </main>
     </div>
-    <dialog aria-labelledby="cache-vcl-guide-title" aria-modal="true"
-        class="vhost-dialog cache-vcl-guide-dialog" id="cache-vcl-guide-dialog">
+    <dialog aria-labelledby="cache-vcl-guide-title" aria-modal="true" class="vhost-dialog cache-vcl-guide-dialog"
+        id="cache-vcl-guide-dialog">
         <div class="window-heading cache-guide-dialog-heading">
             <div>
                 <span class="small-label" data-i18n="cacheGuideEyebrow">CACHE SETTINGS · VCL SUBSET</span>
@@ -4193,7 +4263,8 @@
             <button class="outline" data-i18n="close" id="cache-vcl-guide-close" type="button">Close</button>
         </div>
         <div class="cache-guide-content">
-            <p class="fine" data-i18n="cacheGuideIntro">Practical notes for RustProxy, not a promise of complete Varnish VCL compatibility. Only imported and accepted rules are executed.</p>
+            <p class="fine" data-i18n="cacheGuideIntro">Practical notes for RustProxy, not a promise of complete Varnish
+                VCL compatibility. Only imported and accepted rules are executed.</p>
             <div class="cache-guide-current" role="status" aria-live="polite">
                 <div class="cache-guide-current-pills">
                     <span class="pill" id="cache-guide-mode"></span>
@@ -4203,20 +4274,28 @@
                 </div>
                 <p class="fine" id="cache-guide-current-note"></p>
                 <p class="fine" id="cache-guide-scope-note"></p>
-                <p class="fine" data-i18n="cacheGuideUnsaved">Values reflect the current form, which may contain unsaved changes.</p>
+                <p class="fine" data-i18n="cacheGuideUnsaved">Values reflect the current form, which may contain unsaved
+                    changes.</p>
             </div>
             <div class="cache-guide-grid">
                 <section class="cache-guide-card">
                     <h3 data-i18n="cacheGuideFreshnessTitle">no-cache, TTL and grace</h3>
-                    <p data-i18n="cacheGuideFreshnessText">With Varnish compatibility and a positive fallback TTL, an eligible Cache-Control: no-cache response can be served as HIT for that TTL without public. With compatibility off, no-cache requires validation before reuse. Grace is a separate stale-response window, not a fallback TTL.</p>
+                    <p data-i18n="cacheGuideFreshnessText">With Varnish compatibility and a positive fallback TTL, an
+                        eligible Cache-Control: no-cache response can be served as HIT for that TTL without public. With
+                        compatibility off, no-cache requires validation before reuse. Grace is a separate stale-response
+                        window, not a fallback TTL.</p>
                     <pre><code>Cache-Control: no-cache
 Fallback TTL: 60 s
 Varnish-compatible: ON</code></pre>
-                    <p class="fine" data-i18n="cacheGuideFreshnessWarning">Do not expect a HIT for private/no-store/Set-Cookie or when the request is BYPASS. This override is not the default Varnish VCL behavior.</p>
+                    <p class="fine" data-i18n="cacheGuideFreshnessWarning">Do not expect a HIT for
+                        private/no-store/Set-Cookie or when the request is BYPASS. This override is not the default
+                        Varnish VCL behavior.</p>
                 </section>
                 <section class="cache-guide-card">
                     <h3 data-i18n="cacheGuideCookieTitle">Cookie and return(hash)</h3>
-                    <p data-i18n="cacheGuideCookieText">Cookies normally trigger BYPASS. In compatible mode, an explicit return(hash) can admit eligible Cookie requests; the full Cookie remains on the backend request and partitions the cache. Catch session cookies with return(pass) first.</p>
+                    <p data-i18n="cacheGuideCookieText">Cookies normally trigger BYPASS. In compatible mode, an explicit
+                        return(hash) can admit eligible Cookie requests; the full Cookie remains on the backend request
+                        and partitions the cache. Catch session cookies with return(pass) first.</p>
                     <pre><code>sub vcl_recv {
   if (req.http.Cookie ~ "session=") {
     return (pass);
@@ -4225,13 +4304,17 @@ Varnish-compatible: ON</code></pre>
     return (hash);
   }
 }</code></pre>
-                    <button class="outline cache-guide-import-example" type="button"
-                        data-i18n="cacheGuideInsert">Insert into VCL importer</button>
-                    <p class="fine" data-i18n="cacheGuideCookieWarning">unset req.http.Cookie removes ALL cookies, including from the request sent to the backend. Authorization and authentication protections still apply.</p>
+                    <button class="outline cache-guide-import-example" type="button" data-i18n="cacheGuideInsert">Insert
+                        into VCL importer</button>
+                    <p class="fine" data-i18n="cacheGuideCookieWarning">unset req.http.Cookie removes ALL cookies,
+                        including from the request sent to the backend. Authorization and authentication protections
+                        still apply.</p>
                 </section>
                 <section class="cache-guide-card">
                     <h3 data-i18n="cacheGuideVaryTitle">Vary and cache variants</h3>
-                    <p data-i18n="cacheGuideVaryText">set/unset beresp.http.Vary changes variant selection before storing. set/unset resp.http.Vary only changes what the client sees; it does not repair the stored cache key. An assignment replaces the whole Vary list.</p>
+                    <p data-i18n="cacheGuideVaryText">set/unset beresp.http.Vary changes variant selection before
+                        storing. set/unset resp.http.Vary only changes what the client sees; it does not repair the
+                        stored cache key. An assignment replaces the whole Vary list.</p>
                     <pre><code>sub vcl_backend_response {
   set beresp.http.Vary =
     "Accept-Encoding, Accept-Language";
@@ -4239,13 +4322,17 @@ Varnish-compatible: ON</code></pre>
 sub vcl_deliver {
   unset resp.http.X-Powered-By;
 }</code></pre>
-                    <button class="outline cache-guide-import-example" type="button"
-                        data-i18n="cacheGuideInsert">Insert into VCL importer</button>
-                    <p class="fine" data-i18n="cacheGuideVaryWarning">Never remove a required Vary dimension for a personalized or encoded response. RustProxy may restore Vary: Cookie for cookie-partitioned objects; static Ignore Vary: Cookie requires public and other safety checks.</p>
+                    <button class="outline cache-guide-import-example" type="button" data-i18n="cacheGuideInsert">Insert
+                        into VCL importer</button>
+                    <p class="fine" data-i18n="cacheGuideVaryWarning">Never remove a required Vary dimension for a
+                        personalized or encoded response. RustProxy may restore Vary: Cookie for cookie-partitioned
+                        objects; static Ignore Vary: Cookie requires public and other safety checks.</p>
                 </section>
                 <section class="cache-guide-card">
                     <h3 data-i18n="cacheGuideHeadersTitle">set/unset headers</h3>
-                    <p data-i18n="cacheGuideHeadersText">beresp.http.* edits the backend response before the cache decision; resp.http.* edits only the delivered response. Removing beresp.http.Cache-Control can change cache eligibility, while removing resp.http.Cache-Control cannot.</p>
+                    <p data-i18n="cacheGuideHeadersText">beresp.http.* edits the backend response before the cache
+                        decision; resp.http.* edits only the delivered response. Removing beresp.http.Cache-Control can
+                        change cache eligibility, while removing resp.http.Cache-Control cannot.</p>
                     <pre><code>sub vcl_backend_response {
   unset beresp.http.X-Debug;
   set beresp.http.Cache-Control =
@@ -4254,13 +4341,17 @@ sub vcl_deliver {
 sub vcl_deliver {
   unset resp.http.X-Powered-By;
 }</code></pre>
-                    <button class="outline cache-guide-import-example" type="button"
-                        data-i18n="cacheGuideInsert">Insert into VCL importer</button>
-                    <p class="fine" data-i18n="cacheGuideHeadersWarning">Only literal string assignments are imported; protected transport/body headers cannot be edited. Removing Set-Cookie requires a dedicated backend action and is unsafe for session responses.</p>
+                    <button class="outline cache-guide-import-example" type="button" data-i18n="cacheGuideInsert">Insert
+                        into VCL importer</button>
+                    <p class="fine" data-i18n="cacheGuideHeadersWarning">Only literal string assignments are imported;
+                        protected transport/body headers cannot be edited. Removing Set-Cookie requires a dedicated
+                        backend action and is unsafe for session responses.</p>
                 </section>
                 <section class="cache-guide-card">
                     <h3 data-i18n="cacheGuideRequestTitle">Request headers and storage overrides</h3>
-                    <p data-i18n="cacheGuideRequestText">Safe set/unset req.http headers are applied before subsequent rules, hashing and forwarding to the origin. beresp.uncacheable = false reverses an earlier rule's no-store decision, but does not override origin private/no-store/Set-Cookie.</p>
+                    <p data-i18n="cacheGuideRequestText">Safe set/unset req.http headers are applied before subsequent
+                        rules, hashing and forwarding to the origin. beresp.uncacheable = false reverses an earlier
+                        rule's no-store decision, but does not override origin private/no-store/Set-Cookie.</p>
                     <pre><code>sub vcl_recv {
   unset req.http.X-Tracking;
   set req.http.X-Device = "mobile";
@@ -4268,14 +4359,21 @@ sub vcl_deliver {
 sub vcl_backend_response {
   set beresp.uncacheable = false;
 }</code></pre>
-                    <button class="outline cache-guide-import-example" type="button"
-                        data-i18n="cacheGuideInsert">Insert into VCL importer</button>
-                    <p class="fine" data-i18n="cacheGuideRequestWarning">Authorization, Cookie (except dedicated unset), Cache-Control and forwarding/transport headers are protected in request rules. Complex URL rewrites are warned about, not guessed. Always review import warnings.</p>
-                    <p class="fine" data-i18n="cacheGuideUncacheableDifference">RustProxy's beresp.uncacheable = false applies only to a previous cache-rule restriction; this is not Varnish's exact behavior. The backend's private/no-store and Set-Cookie protections remain unless deliberately rewritten by a separate trusted rule.</p>
+                    <button class="outline cache-guide-import-example" type="button" data-i18n="cacheGuideInsert">Insert
+                        into VCL importer</button>
+                    <p class="fine" data-i18n="cacheGuideRequestWarning">Authorization, Cookie (except dedicated unset),
+                        Cache-Control and forwarding/transport headers are protected in request rules. Complex URL
+                        rewrites are warned about, not guessed. Always review import warnings.</p>
+                    <p class="fine" data-i18n="cacheGuideUncacheableDifference">RustProxy's beresp.uncacheable = false
+                        applies only to a previous cache-rule restriction; this is not Varnish's exact behavior. The
+                        backend's private/no-store and Set-Cookie protections remain unless deliberately rewritten by a
+                        separate trusted rule.</p>
                 </section>
                 <section class="cache-guide-card">
                     <h3 data-i18n="cacheGuideCdnTitle">Cloudflare and Akamai technical Cookie template</h3>
-                    <p data-i18n="cacheGuideCdnText">Only strip the Cookie header when every cookie is a known technical CDN cookie. Any session or unknown cookie, Authorization, private path or non-GET/HEAD method bypasses cache.</p>
+                    <p data-i18n="cacheGuideCdnText">Only strip the Cookie header when every cookie is a known technical
+                        CDN cookie. Any session or unknown cookie, Authorization, private path or non-GET/HEAD method
+                        bypasses cache.</p>
                     <pre><code>// Optional template: only shared/public content independent of these cookies.
 // Cloudflare: __cf_bm, cf_clearance, _cfuvid, __cfruid, __cfseq
 // Akamai: _abck, ak_bmsc, bm_sz, bm_sv
@@ -4299,34 +4397,60 @@ sub vcl_recv {
     }
     return(hash);
 }</code></pre>
-                    <button class="outline cache-guide-import-example" type="button"
-                        data-i18n="cacheGuideInsert">Insert into VCL importer</button>
-                    <p class="fine" data-i18n="cacheGuideCdnWarning">Optional policy: some CDN challenge cookies are required at the origin. Verify public pages and the challenge flow before using this template. It does not override Cache-Control and Vary admission safeguards.</p>
+                    <button class="outline cache-guide-import-example" type="button" data-i18n="cacheGuideInsert">Insert
+                        into VCL importer</button>
+                    <p class="fine" data-i18n="cacheGuideCdnWarning">Optional policy: some CDN challenge cookies are
+                        required at the origin. Verify public pages and the challenge flow before using this template.
+                        It does not override Cache-Control and Vary admission safeguards.</p>
                 </section>
                 <section class="cache-guide-card">
                     <h3 data-i18n="cacheGuideStagesTitle">VCL stages and rule precedence</h3>
-                    <p data-i18n="cacheGuideStagesText">vcl_recv handles pass/hash and request rewrites; vcl_hash supports selected hash_data(req.http.X); vcl_backend_response handles TTL, grace and backend headers; vcl_deliver edits final headers, even on HIT or BYPASS.</p>
-                    <p class="fine" data-i18n="cacheGuidePrecedenceText">Rules for the vhost are evaluated before matching global rules. Per-vhost changes win on conflicting supported settings and headers, or global rules may be disabled for the vhost. Importing VCL converts it into graphical rules; review warnings and the resulting order before saving.</p>
-                    <p class="fine" data-i18n="cacheGuideUnsupportedText">Not yet a full Varnish interpreter: vcl_hit/vcl_miss/vcl_pass hooks, arbitrary sub/call, VMOD, ACL expressions, beresp.keep, hit-for-miss/pass, restart, retry, synth and purge are not executed as VCL.</p>
-                    <p class="fine" data-i18n="cacheGuideBuiltInHash">hash_data(req.url) and hash_data(req.http.Host) are already included in the internal cache key. vcl_hash can add one extra req.http.* header, but it does not automatically generate a matching Vary header.</p>
-                    <p class="fine" data-i18n="cacheGuideStatusRestriction">RustProxy currently stores only HTTP 200 responses. A TTL rule for 404/301 does not enable caching of those statuses; the former 404 template was removed to avoid suggesting otherwise.</p>
-                    <p class="fine" data-i18n="cacheGuideVclPreviewWarning">VCL export is a readable preview, not a lossless round-trip. If import reports warnings, rules are not added until you explicitly accept the partial result. Editing the source or closing the importer discards any pending import.</p>
+                    <p data-i18n="cacheGuideStagesText">vcl_recv handles pass/hash and request rewrites; vcl_hash
+                        supports selected hash_data(req.http.X); vcl_backend_response handles TTL, grace and backend
+                        headers; vcl_deliver edits final headers, even on HIT or BYPASS.</p>
+                    <p class="fine" data-i18n="cacheGuidePrecedenceText">Rules for the vhost are evaluated before
+                        matching global rules. Per-vhost changes win on conflicting supported settings and headers, or
+                        global rules may be disabled for the vhost. Importing VCL converts it into graphical rules;
+                        review warnings and the resulting order before saving.</p>
+                    <p class="fine" data-i18n="cacheGuideUnsupportedText">Not yet a full Varnish interpreter:
+                        vcl_hit/vcl_miss/vcl_pass hooks, arbitrary sub/call, VMOD, ACL expressions, beresp.keep,
+                        hit-for-miss/pass, restart, retry, synth and purge are not executed as VCL.</p>
+                    <p class="fine" data-i18n="cacheGuideBuiltInHash">hash_data(req.url) and hash_data(req.http.Host)
+                        are already included in the internal cache key. vcl_hash can add one extra req.http.* header,
+                        but it does not automatically generate a matching Vary header.</p>
+                    <p class="fine" data-i18n="cacheGuideStatusRestriction">RustProxy currently stores only HTTP 200
+                        responses. A TTL rule for 404/301 does not enable caching of those statuses; the former 404
+                        template was removed to avoid suggesting otherwise.</p>
+                    <p class="fine" data-i18n="cacheGuideVclPreviewWarning">VCL export is a readable preview, not a
+                        lossless round-trip. If import reports warnings, rules are not added until you explicitly accept
+                        the partial result. Editing the source or closing the importer discards any pending import.</p>
                 </section>
                 <section class="cache-guide-card">
                     <h3 data-i18n="cacheGuideDiagnoseTitle">Why isn't it a HIT?</h3>
-                    <p data-i18n="cacheGuideDiagnoseText">Enable X-Cache and detailed reason headers; disable Only on HIT while debugging. Send two identical GET requests with curl (not a browser hard reload), then compare the cache outcome and origin headers.</p>
+                    <p data-i18n="cacheGuideDiagnoseText">Enable X-Cache and detailed reason headers; disable Only on
+                        HIT while debugging. Send two identical GET requests with curl (not a browser hard reload), then
+                        compare the cache outcome and origin headers.</p>
                     <pre><code>curl -sS -D - -o /dev/null \
   https://example.com/public/page
 curl -sS -D - -o /dev/null \
   https://example.com/public/page</code></pre>
-                    <p class="fine" data-i18n="cacheGuideDiagnoseReasons">BYPASS usually means request exclusion (Cookie, Authorization, route or query). MISS means the backend was contacted, but does not prove that the response was stored. Check X-Cache-Reason, Cache-Control, Set-Cookie, Vary and Age.</p>
+                    <p class="fine" data-i18n="cacheGuideDiagnoseReasons">BYPASS usually means request exclusion
+                        (Cookie, Authorization, route or query). MISS means the backend was contacted, but does not
+                        prove that the response was stored. Check X-Cache-Reason, Cache-Control, Set-Cookie, Vary and
+                        Age.</p>
                 </section>
             </div>
             <div class="cache-guide-footer">
-                <p class="fine" data-i18n="cacheGuideScope">These VCL rules affect reverse-proxy vhosts; they do not execute on the embedded administration panel or all Web Server sources. Test on a non-production vhost first.</p>
-                <a class="docs-link" href="/docs#doc=docs%2FVCL_SUPPORT_MATRIX.md" target="_blank" rel="noopener noreferrer" data-i18n="cacheGuideDocsMatrix">VCL support: implemented vs unsupported</a>
-                <a class="docs-link" href="/docs#doc=docs%2FVCL.md" target="_blank" rel="noopener noreferrer" data-i18n="cacheGuideDocsVcl">Complete supported VCL syntax and limits</a>
-                <a class="docs-link" href="/docs#doc=docs%2FCACHE.md" target="_blank" rel="noopener noreferrer" data-i18n="cacheGuideDocsCache">HTTP cache policy and diagnostics</a>
+                <p class="fine" data-i18n="cacheGuideScope">These VCL rules affect reverse-proxy vhosts; they do not
+                    execute on the embedded administration panel or all Web Server sources. Test on a non-production
+                    vhost first.</p>
+                <a class="docs-link" href="/docs#doc=docs%2FVCL_SUPPORT_MATRIX.md" target="_blank"
+                    rel="noopener noreferrer" data-i18n="cacheGuideDocsMatrix">VCL support: implemented vs
+                    unsupported</a>
+                <a class="docs-link" href="/docs#doc=docs%2FVCL.md" target="_blank" rel="noopener noreferrer"
+                    data-i18n="cacheGuideDocsVcl">Complete supported VCL syntax and limits</a>
+                <a class="docs-link" href="/docs#doc=docs%2FCACHE.md" target="_blank" rel="noopener noreferrer"
+                    data-i18n="cacheGuideDocsCache">HTTP cache policy and diagnostics</a>
             </div>
         </div>
     </dialog>
@@ -4436,7 +4560,8 @@ curl -sS -D - -o /dev/null \
                 Use Unlock layout on Overview to move, resize or hide cards before saving a preset.</p>
             <section class="overview-presets-builtin" aria-labelledby="overview-presets-builtin-title">
                 <h3 id="overview-presets-builtin-title" data-i18n="dashboardBuiltinTitle">Built-in presets</h3>
-                <p class="fine" data-i18n="dashboardBuiltinHelp">Ready-made layouts for common tasks. Loading one replaces the current arrangement; save it under your own name to keep changes.</p>
+                <p class="fine" data-i18n="dashboardBuiltinHelp">Ready-made layouts for common tasks. Loading one
+                    replaces the current arrangement; save it under your own name to keep changes.</p>
                 <div class="overview-presets-list" id="overview-presets-builtin" role="list"></div>
             </section>
             <h3 class="overview-presets-own-title" data-i18n="dashboardPresetsOwnTitle">My presets</h3>
@@ -4691,10 +4816,12 @@ curl -sS -D - -o /dev/null \
                                     action</span><button class="outline" data-i18n="webServicePresetApply"
                                     id="web-service-preset-apply" type="button">Apply preset</button></div>
                             <div class="vh-wide web-service-preset-toggles">
-                                <label class="check"><input class="switch" id="web-service-hardening-attacks" type="checkbox" /><span
-                                        data-i18n="webServiceHardeningAttacks">Block common attack probes</span></label>
-                                <label class="check"><input class="switch" id="web-service-hardening-headers" type="checkbox" /><span
-                                        data-i18n="webServiceHardeningHeaders">Strip unnecessary fingerprint
+                                <label class="check"><input class="switch" id="web-service-hardening-attacks"
+                                        type="checkbox" /><span data-i18n="webServiceHardeningAttacks">Block common
+                                        attack probes</span></label>
+                                <label class="check"><input class="switch" id="web-service-hardening-headers"
+                                        type="checkbox" /><span data-i18n="webServiceHardeningHeaders">Strip unnecessary
+                                        fingerprint
                                         headers</span></label>
                             </div>
                             <p class="fine vh-wide" data-i18n="webServicePresetHelp" id="web-service-preset-summary">
@@ -4733,8 +4860,8 @@ curl -sS -D - -o /dev/null \
                             data-i18n="webServiceHtaccessEnabled">Enable .htaccess compatibility</span></label>
                     <label><span data-i18n="webServiceHtaccessFilename">Configuration file</span><input
                             id="web-service-htaccess-filename" maxlength="64" value=".htaccess" /></label>
-                    <label class="check"><input class="switch" id="web-service-htaccess-recursive" type="checkbox" checked /><span
-                            data-i18n="webServiceHtaccessRecursive">Scan subdirectories</span></label>
+                    <label class="check"><input class="switch" id="web-service-htaccess-recursive" type="checkbox"
+                            checked /><span data-i18n="webServiceHtaccessRecursive">Scan subdirectories</span></label>
                     <label class="check"><input class="switch" id="web-service-htaccess-strict" type="checkbox" /><span
                             data-i18n="webServiceHtaccessStrict">Strict unsupported-directive mode</span></label>
                     <div class="vh-wide"><button class="outline" id="web-service-htaccess-help"
@@ -4841,12 +4968,15 @@ curl -sS -D - -o /dev/null \
                     <section class="vh-wide vh-setting-section web-service-setting-section">
                         <h3 data-i18n="webServiceSidecarsSection">Precompressed assets</h3>
                         <div class="vh-grid">
-                            <label class="check"><input class="switch" id="web-service-precompressed" type="checkbox" /><span
-                                    data-i18n="webServicePrecompressed">Serve precompressed sidecars</span></label>
-                            <label class="check"><input class="switch" id="web-service-precompressed-br" type="checkbox" /><span
-                                    data-i18n="webServicePrecompressedBr">Brotli (.br)</span></label>
-                            <label class="check"><input class="switch" id="web-service-precompressed-gzip" type="checkbox" /><span
-                                    data-i18n="webServicePrecompressedGzip">Gzip (.gz)</span></label>
+                            <label class="check"><input class="switch" id="web-service-precompressed"
+                                    type="checkbox" /><span data-i18n="webServicePrecompressed">Serve precompressed
+                                    sidecars</span></label>
+                            <label class="check"><input class="switch" id="web-service-precompressed-br"
+                                    type="checkbox" /><span data-i18n="webServicePrecompressedBr">Brotli
+                                    (.br)</span></label>
+                            <label class="check"><input class="switch" id="web-service-precompressed-gzip"
+                                    type="checkbox" /><span data-i18n="webServicePrecompressedGzip">Gzip
+                                    (.gz)</span></label>
                         </div>
                     </section>
                 </div>
@@ -4865,8 +4995,8 @@ curl -sS -D - -o /dev/null \
                             </label>
                             <div class="vh-wide"><button type="button" class="outline" id="web-service-php-profiles"
                                     data-i18n="phpProfileManage">Manage PHP-FPM profiles</button></div>
-                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input class="switch"
-                                        id="web-service-php-enabled" type="checkbox" /><span
+                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input
+                                        class="switch" id="web-service-php-enabled" type="checkbox" /><span
                                         data-i18n="webServicePhpEnabled">Enable PHP-FPM / FastCGI</span></label>
                                 <details class="metric-info php-field-info">
                                     <summary data-i18n-aria="phpHintEnabled" aria-label="About enabling PHP-FPM">i
@@ -4895,8 +5025,8 @@ curl -sS -D - -o /dev/null \
                     <section class="vh-wide vh-setting-section web-service-setting-section">
                         <h3 data-i18n="webServicePhpRequestSection">Request handling</h3>
                         <div class="vh-grid">
-                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input class="switch"
-                                        id="web-service-php-pass-authorization" type="checkbox" /><span
+                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input
+                                        class="switch" id="web-service-php-pass-authorization" type="checkbox" /><span
                                         data-i18n="webServicePhpPassAuthorization">Forward Authorization
                                         header</span></label>
                                 <details class="metric-info php-field-info">
@@ -4911,8 +5041,8 @@ curl -sS -D - -o /dev/null \
                                     </div>
                                 </details>
                             </div>
-                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input class="switch"
-                                        id="web-service-php-path-info" type="checkbox" /><span
+                            <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input
+                                        class="switch" id="web-service-php-path-info" type="checkbox" /><span
                                         data-i18n="webServicePhpPathInfo">Enable PHP PATH_INFO splitting</span></label>
                                 <details class="metric-info php-field-info">
                                     <summary data-i18n-aria="phpHintPathInfo" aria-label="PHP PATH_INFO information">i
@@ -5393,9 +5523,9 @@ log_errors = On</code></pre>
                 </ul>
             </section>
             <div class="about-links">
-                <a class="outline about-repository" data-ui-icon-name="none" href="https://rustproxy.linuxiarz.pl/"
-                    rel="noopener noreferrer" target="_blank"><span data-i18n="aboutPackagesRepository">Website and
-                        packages</span><span>rustproxy.linuxiarz.pl</span></a>
+                <a class="outline about-repository" data-ui-icon-name="none" href="https://repo.linuxiarz.pl/"
+                    rel="noopener noreferrer" target="_blank"><span
+                        data-i18n="aboutPackagesRepository">Packages</span><span>repo.linuxiarz.pl</span></a>
                 <a class="outline about-repository" data-ui-icon-name="none"
                     href="https://git.linuxiarz.pl/gru/RustProxy" rel="noopener noreferrer" target="_blank"><span
                         data-i18n="aboutRepository">Source

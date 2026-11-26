@@ -1,4 +1,3 @@
-
 html.app-loading .shell {
   visibility: hidden;
   pointer-events: none;
@@ -195,18 +194,31 @@ nav {
 }
 
 .app-health-button.is-checking,
-.app-health-summary.is-checking { color: var(--muted); }
+.app-health-summary.is-checking {
+  color: var(--muted);
+}
+
 .app-health-button.is-ok,
 .app-health-summary.is-ok,
-.app-health-check.is-ok { color: var(--green); }
+.app-health-check.is-ok {
+  color: var(--green);
+}
+
 .app-health-button.is-warning,
 .app-health-summary.is-warning,
-.app-health-check.is-warning { color: var(--notice-text); }
+.app-health-check.is-warning {
+  color: var(--notice-text);
+}
+
 .app-health-button.is-error,
 .app-health-summary.is-error,
-.app-health-check.is-error { color: var(--red); }
+.app-health-check.is-error {
+  color: var(--red);
+}
 
-.app-health-button:hover { opacity: .82; }
+.app-health-button:hover {
+  opacity: .82;
+}
 
 .nav {
   display: flex;
@@ -840,6 +852,7 @@ main {
     visibility: visible;
   }
 }
+
 .brand-mark .brand-letter {
   font: inherit;
   color: inherit;
@@ -1035,6 +1048,7 @@ a.brand>.brand-mark[data-logo-effect="wobble"]>span {
 }
 
 @media (min-width: 851px) {
+
   html.sidebar-collapsed .shell,
   html.sidebar-peek .shell {
     grid-template-columns: 58px minmax(0, 1fr);

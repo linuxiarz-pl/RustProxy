@@ -3840,9 +3840,6 @@ html[data-table-density=ultra] .bo-traffic-text {
   font: 11px var(--mono);
 }
 
-/* Keep the ordinary table layout when the option is disabled. In responsive
-   mode only the three sparkline columns consume surplus table width. Native
-   table sizing still preserves intrinsic text widths and horizontal scrolling. */
 .bo-table.bo-responsive-charts {
   min-width: 0;
 }

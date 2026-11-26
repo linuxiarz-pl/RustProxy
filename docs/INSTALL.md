@@ -5,10 +5,10 @@ Use maintained packages whenever possible. For custom installations, use the scr
 ## Supported entry points
 
 | Installation | Recommended starting point |
-|---|---|
-| Linux DEB/RPM (RustProxy server) | https://rustproxy.linuxiarz.pl/ |
-| Docker host discovery agent (independent DEB/RPM) | `sudo apt install rustproxy-docker-agent` or `sudo dnf install rustproxy-docker-agent`; see [Docker discovery](DOCKER_DISCOVERY.md) |
-| OPNsense plugin | https://rustproxy-opn.linuxiarz.pl/ |
+| --- | --- |
+| Linux DEB/RPM (RustProxy server) | <https://re.linuxiarz.pl/> |
+| Docker host discovery agent (independent DEB/RPM)po | `sudo apt install rustproxy-docker-agent` or `sudo dnf install rustproxy-docker-agent`; see [Docker discovery](DOCKER_DISCOVERY.md) |
+| OPNsense plugin | <https://rustproxy-opn.linuxiarz.pl/> |
 | Debian 13+ source bootstrap | `install-debian13.sh` from the project repository |
 | Manual Linux/systemd install | Compile the application; use `install.sh` and `update.sh` |
 | OCI container | Included `Dockerfile`; see [Docker / OCI container](#docker--oci-container) |
@@ -56,7 +56,7 @@ Use `--plan` to inspect changes first. The installer refuses existing unmanaged/
 For the standard managed Linux installation:
 
 | Item | Default |
-|---|---|
+| --- | --- |
 | HTTP frontend | `0.0.0.0:80` |
 | HTTPS frontend | `0.0.0.0:443` with an initially self-signed certificate |
 | Administration | `127.0.0.1:9090`, HTTP on loopback |

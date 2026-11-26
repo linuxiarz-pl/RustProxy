@@ -93,6 +93,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/integrations.js"),
             include_str!("web/acl-picker.js"),
             include_str!("web/cache-rules.js"),
+            include_str!("web/policy-presets.js"),
             include_str!("web/policy.js"),
             admin_vhosts_javascript(),
             include_str!("web/web-server-profiles.js"),

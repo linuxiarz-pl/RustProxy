@@ -13,15 +13,16 @@ documentation Reader/API page keeps its independent `../docs.css` stylesheet.
 ## Module ownership and order
 
 | Order | File | Responsibility |
-|---|---|---|
+| --- | --- | --- |
 | 1 | `00-tokens.css` | Theme palettes, appearance tokens and custom properties shared with JavaScript preferences |
 | 2 | `10-base.css` | Reset, typography, buttons, form fields, tables, shared cards, dialogs and overlays |
 | 3 | `20-shell.css` | Startup, login, navigation, page structure and editor draft dock |
 | 4 | `30-overview.css` | Shared charts/legends and Overview metrics, density, widget layout controls and dashboard presets |
 | 5 | `40-editors.css` | Vhosts and backends, Web Server, Streams, redirects, 404 hosts and ACL controls |
 | 6 | `50-settings.css` | Settings, certificates, integrations and Docker service/agent management |
-| 7 | `60-monitoring.css` | Traffic, cache, transformations, live/stored logs and configuration history |
-| 8 | `70-responsive.css` | All viewport/container queries and reduced-motion adjustments, in their required cascade order |
+| 7 | `55-policy.css` | Shared visual HTTP policy editor and preset library |
+| 8 | `60-monitoring.css` | Traffic, cache, transformations, live/stored logs and configuration history |
+| 9 | `70-responsive.css` | All viewport/container queries and reduced-motion adjustments, in their required cascade order |
 
 ## Editing rules
 

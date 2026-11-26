@@ -2,7 +2,7 @@
 
 **RustProxy** is a reverse proxy, web server, certificate manager and traffic monitor in a single service, managed from a built-in browser panel. It publishes many domains and backends without a separate configuration language: every setting is validated before it is applied and can be changed live from the panel or the API.
 
-- Website and packages: [rustproxy.linuxiarz.pl](https://rustproxy.linuxiarz.pl/)
+- Website: [rustproxy.linuxiarz.pl](https://rustproxy.linuxiarz.pl/)
 - Source code: [git.linuxiarz.pl/gru/RustProxy](https://git.linuxiarz.pl/gru/RustProxy)
 - Documentation: [docs/README.md](docs/README.md) (also built into the panel at `/docs`)
 - License: [GNU AGPL v3.0 or later](LICENSE)
@@ -12,7 +12,7 @@
 ## Highlights
 
 | Area | Capabilities |
-|---|---|
+| --- | --- |
 | Reverse proxy | HTTP/HTTPS backends, HTTP/1.1, HTTP/2 and H2C upstreams, load balancing, health checks, connection reuse, WebSockets, custom locations, retries and error fallbacks |
 | Frontends | HTTP, HTTPS, HTTP/2, HTTP/3 (QUIC), named listeners, exact and wildcard domains, redirects, optional post-quantum TLS key exchange |
 | Web Server | Static sites and downloads, `try_files`, rewrites, `.htaccess` subset, byte ranges, precompressed files, PHP-FPM |
@@ -28,9 +28,9 @@ The complete list is in [Feature list](docs/FEATURES.md); a visual tour is in [S
 ## Installation
 
 | Platform | Method |
-|---|---|
-| Debian, Ubuntu, RHEL, Rocky, Alma, Fedora | DEB/RPM packages from [rustproxy.linuxiarz.pl](https://rustproxy.linuxiarz.pl/) |
-| OPNsense | Plugin from [rustproxy-opn.linuxiarz.pl](https://rustproxy-opn.linuxiarz.pl/) |
+| --- | --- |
+| Debian, Ubuntu, RHEL, Rocky, Alma, Fedora | DEB/RPM packages from [repo.linuxiarz.pl](https://repo.linuxiarz.pl/) |
+| OPNsense | Plugin from [repo.linuxiarz.pl](https://repo.linuxiarz.pl/) |
 | Debian 13+ from source | `install-debian13.sh` bootstrap script |
 | Any Linux with systemd | `cargo build --release`, then `install.sh` |
 | Docker / OCI | Included `Dockerfile` |

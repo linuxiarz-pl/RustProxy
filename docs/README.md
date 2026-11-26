@@ -16,13 +16,13 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 
 - [Installation and updates](INSTALL.md) — packages, source build, Docker image, first administrator, systemd and updates.
 - [Configuration](CONFIGURATION.md) — SQLite or JSON configuration source, configuration map and changes that need a restart.
-- [HTTP policy rules](POLICY.md) — named ACLs, maps, variables, HAProxy subset import, header/list operations, stage order and cooperation with existing VCL.
+- [HTTP policy rules](POLICY.md) — 40 scenario presets with defaults and previews, condition builder, named ACLs, maps, variables, HAProxy subset import, header/list operations, stage order and cooperation with existing VCL.
 - [Headless mode](HEADLESS.md) — proxy and load balancer configured only from a JSON file, without the panel.
 - [Troubleshooting](TROUBLESHOOTING.md) — symptom-based checks and a rollout checklist.
 
 ## Publishing services
 
-- [Vhosts and backends](VHOSTS.md) — domains, listeners, backends, balancing, health checks and redirects.
+- [Vhosts and backends](VHOSTS.md) — domains, listeners, backends, balancing, health checks, redirects and scoped location/ACL/header JSON editors.
 - [Custom locations](CUSTOM_LOCATIONS.md) — path routing, request conditions (header, cookie, IP, method, country), whole-host rules, rewrites, local responses and error fallbacks.
 - [Load balancing](LOAD_BALANCING.md) — algorithms, consistent hashing by path/header/cookie/query/IP, location backend groups and the distribution simulator.
 - [Web Server](WEB_SERVER.md) — static sites, downloads, `try_files`, rewrites, `.htaccess` subset and error pages.
