@@ -428,8 +428,10 @@ impl CompiledRoute {
                 let tail = path.strip_prefix(&self.path_prefix).unwrap_or("");
                 if tail.is_empty() {
                     "/".to_owned()
-                } else {
+                } else if tail.starts_with('/') {
                     tail.to_owned()
+                } else {
+                    format!("/{tail}")
                 }
             }
             RewriteMode::ReplacePrefix => {
@@ -442,9 +444,11 @@ impl CompiledRoute {
                         base.to_owned()
                     }
                 } else if base.is_empty() || base == "/" {
-                    tail.to_owned()
-                } else {
+                    if tail.starts_with('/') { tail.to_owned() } else { format!("/{tail}") }
+                } else if tail.starts_with('/') {
                     format!("{base}{tail}")
+                } else {
+                    format!("{base}/{tail}")
                 }
             }
             RewriteMode::Regex => self

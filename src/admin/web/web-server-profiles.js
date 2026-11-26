@@ -13,6 +13,8 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
   const profileFields = [
     ["enabled", "webServicePhpEnabled", "checkbox"],
     ["endpoint", "webServicePhpEndpoint", "text"],
+    ["handler", "webServiceFastCgiHandler", "select"],
+    ["script_name_prefix", "webServiceFastCgiScriptPrefix", "text"],
     ["extensions", "webServicePhpExtensions", "text"],
     ["path_info", "webServicePhpPathInfo", "checkbox"],
     ["pass_authorization", "webServicePhpPassAuthorization", "checkbox"],
@@ -29,6 +31,7 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
 
   const helpKeys = {
     enabled: "phpHintEnabled", path_info: "phpHintPathInfo", endpoint: "webServicePhpDocsEndpoint",
+    handler: "webServiceFastCgiHandlerHelp", script_name_prefix: "webServiceFastCgiScriptPrefixHelp",
     extensions: "phpHintExtensions", pass_authorization: "phpHintPassAuthorization",
     connect_timeout_ms: "phpHintConnectTimeout", request_timeout_ms: "phpHintRequestTimeout",
     max_concurrent_requests: "phpHintConcurrency", max_request_body_bytes: "phpHintBodyLimit",
@@ -56,18 +59,25 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
       const wrapper = toggle ? el("div", undefined, "php-switch-row vh-wide") : el("label");
       if (!toggle && kind === "textarea") wrapper.className = "vh-wide";
       const labelEl = toggle ? el("label", undefined, "check php-switch-label") : wrapper;
-      const input = document.createElement(kind === "textarea" ? "textarea" : "input");
-      if (kind !== "textarea") input.type = kind;
+      const input = document.createElement(kind === "textarea" ? "textarea" : kind === "select" ? "select" : "input");
+      if (kind !== "textarea" && kind !== "select") input.type = kind;
+      if (kind === "select") {
+        for (const [value, label] of [["php_fpm", "PHP-FPM"], ["fcgiwrap", "fcgiwrap (CGI)"], ["fastcgi", "FastCGI responder"]]) {
+          const option = el("option", label); option.value = value; input.append(option);
+        }
+      }
       if (toggle) input.classList.add("switch");
       const caption = el("span", t(label));
       if (toggle) labelEl.append(input, caption); else labelEl.append(caption, input);
       if (toggle) input.checked = profile.php?.[key] === true;
       else if (kind === "textarea") { input.rows = 4; input.maxLength = 65536; input.value = mapLines(profile.php?.[key]); }
       else if (key === "extensions") input.value = (profile.php?.extensions || ["php"]).join(", ");
+      else if (key === "handler") input.value = profile.php?.handler || "php_fpm";
       else input.value = profile.php?.[key] ?? "";
       if (kind === "number") { input.min = min; input.max = max; input.step = 1; input.required = true; }
       if (key === "endpoint") { input.required = true; input.maxLength = 512; input.placeholder = "unix:/run/php/php-fpm.sock"; }
-      if (key === "extensions") input.placeholder = "php, phtml";
+      if (key === "script_name_prefix") { input.maxLength = 256; input.placeholder = "/app/cgi-bin"; }
+      if (key === "extensions") input.placeholder = "php, cgi, fcgi";
       if (key === "custom_params") input.placeholder = "APP_ENV = production\nAPP_DEBUG = 0";
       if (key === "php_values") input.placeholder = "memory_limit = 256M\npost_max_size = 64M";
       if (key === "php_admin_values") input.placeholder = "open_basedir = /var/www/webmail/:/tmp/";
@@ -83,6 +93,26 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
       }
       editor.append(wrapper); controls[key] = input;
     }
+    const handlerSelector = controls.handler;
+    handlerSelector.addEventListener("change", () => {
+      const kind = handlerSelector.value;
+      if (kind !== "php_fpm" && controls.extensions.value.trim().toLowerCase() === "php") {
+        controls.extensions.value = kind === "fcgiwrap" ? "cgi" : "fcgi";
+      } else if (kind === "php_fpm" && ["cgi", "fcgi"].includes(controls.extensions.value.trim().toLowerCase())) {
+        controls.extensions.value = "php";
+      }
+      if (kind === "fcgiwrap" && controls.endpoint.value === "unix:/run/php/php-fpm.sock") {
+        controls.endpoint.value = "unix:/run/fcgiwrap.socket";
+      }
+      if (kind !== "php_fpm") {
+        controls.php_values.value = "";
+        controls.php_admin_values.value = "";
+      }
+      controls.php_values.disabled = kind !== "php_fpm";
+      controls.php_admin_values.disabled = kind !== "php_fpm";
+    });
+    controls.php_values.disabled = handlerSelector.value !== "php_fpm";
+    controls.php_admin_values.disabled = handlerSelector.value !== "php_fpm";
     const actions = el("div", undefined, "form-actions vh-wide");
     const save = el("button", t("apply"), "primary"); save.type = "submit";
     actions.append(save);

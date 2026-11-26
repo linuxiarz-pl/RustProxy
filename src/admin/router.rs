@@ -183,6 +183,7 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/favicon.svg", get(panel_assets::serve))
         .route("/healthz", get(|| async { Json(json!({"status":"ok"})) }))
         .route("/api/status", get(status))
+        .route("/api/web-services/htaccess-warnings", get(web_service_htaccess_warnings))
         .route("/api/system-info", get(system_info))
         .route("/api/backends", get(backend_status))
         .route("/api/alerts", get(alerts_status))

@@ -93,4 +93,4 @@ If all you need is a different error **page body**, use **Vhost → Pages → In
 
 ## Not an Nginx configuration parser
 
-The editor does not run arbitrary Nginx snippets, filesystem aliases, arbitrary `if` rules or per-location static roots. Configure static paths in a reusable Web Service, then assign that service to the location. Inspect [Vhosts](VHOSTS.md) and [Access](ACCESS.md) for the policies applied before connecting to the backend.
+The editor does not run arbitrary Nginx snippets, filesystem aliases, arbitrary `if` rules or per-location static roots. Configure static paths in a reusable Web Service, then assign that service to the location. For PHP, CGI and other FastCGI scripts, mount a dedicated Web Service with its own document root, backend socket, extensions and public `SCRIPT_NAME` prefix; see [FastCGI / CGI](FASTCGI.md). Inspect [Vhosts](VHOSTS.md) and [Access](ACCESS.md) for the policies applied before connecting to the backend.

@@ -11,6 +11,15 @@ fn live_chart_system_payload(state: &App) -> Value {
     })
 }
 
+async fn web_service_htaccess_warnings(State(state): State<Arc<App>>) -> Json<Value> {
+    let snapshot = state.config.load();
+    let services = snapshot.web_php_services.iter().filter_map(|(id, service)| {
+        let (files_loaded, warnings) = service.htaccess_diagnostics()?;
+        Some((id.clone(), json!({ "files_loaded": files_loaded, "warnings": warnings })))
+    }).collect::<serde_json::Map<String, Value>>();
+    Json(json!({ "revision": snapshot.envelope.revision, "services": services }))
+}
+
 fn web_server_metrics_payload(snapshot: &crate::config::Snapshot) -> Value {
     let mut services = serde_json::Map::new();
     for service in &snapshot.envelope.config.web_services {

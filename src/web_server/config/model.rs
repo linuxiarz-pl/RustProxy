@@ -112,6 +112,8 @@ fn reserved_fastcgi_param(name: &str) -> bool {
                 | "SERVER_PORT"
                 | "REMOTE_ADDR"
                 | "REMOTE_PORT"
+                | "REMOTE_USER"
+                | "AUTH_USER"
                 | "HTTPS"
                 | "GATEWAY_INTERFACE"
                 | "SERVER_SOFTWARE"
@@ -259,6 +261,15 @@ impl Default for Precompressed {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum FastCgiHandler {
+    #[default]
+    PhpFpm,
+    Fcgiwrap,
+    Fastcgi,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Php {
@@ -267,6 +278,11 @@ pub struct Php {
     #[serde(default = "default_php_extensions")]
     pub extensions: Vec<String>,
     pub endpoint: String,
+    /// Existing configurations default to PHP-FPM; fcgiwrap runs installed CGI scripts.
+    pub handler: FastCgiHandler,
+    /// Public URL prefix when a Vhost location rewrites a mount path.
+    /// SCRIPT_FILENAME stays confined to document_root; SCRIPT_NAME gains this prefix.
+    pub script_name_prefix: String,
     #[serde(default = "default_php_connect_timeout_ms")]
     pub connect_timeout_ms: u64,
     #[serde(default = "default_php_request_timeout_ms")]
@@ -292,6 +308,8 @@ impl Default for Php {
             path_info: false,
             extensions: default_php_extensions(),
             endpoint: "unix:/run/php/php-fpm.sock".into(),
+            handler: FastCgiHandler::PhpFpm,
+            script_name_prefix: String::new(),
             connect_timeout_ms: default_php_connect_timeout_ms(),
             request_timeout_ms: default_php_request_timeout_ms(),
             max_concurrent_requests: default_php_max_concurrent_requests(),

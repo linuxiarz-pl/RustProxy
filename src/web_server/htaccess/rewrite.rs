@@ -22,6 +22,37 @@ pub async fn apply_rewrites(
         let mut changed = false;
         let mut end = false;
         'scope: for scope in scopes {
+            // Apache mod_alias Redirect / RedirectMatch, independently of RewriteEngine.
+            for rule in &scope.redirects {
+                let tail = match &rule.matcher {
+                    RedirectMatcher::Prefix(prefix) => {
+                        if path == *prefix { Some("") }
+                        else if prefix.ends_with('/') && path.starts_with(prefix) {
+                            Some(&path[prefix.len()..])
+                        } else { path.strip_prefix(prefix).filter(|tail| tail.starts_with('/')) }
+                    }
+                    RedirectMatcher::Regex(_) => None,
+                };
+                let target = match &rule.matcher {
+                    RedirectMatcher::Prefix(_) => tail.map(|tail| format!("{}{}", rule.replacement, tail)),
+                    RedirectMatcher::Regex(regex) => regex.captures(&path).map(|captures| {
+                        let mut target = String::new();
+                        captures.expand(&rule.replacement, &mut target);
+                        target
+                    }),
+                };
+                if let Some(mut target) = target {
+                    ensure!((target.starts_with('/') && !target.starts_with("//"))
+                        || target.starts_with("http://") || target.starts_with("https://"),
+                        "unsafe .htaccess Redirect expansion");
+                    ensure!(!target.contains('\\') && !target.contains('\r') && !target.contains('\n'),
+                        "unsafe .htaccess Redirect expansion");
+                    if let Some(query) = query.as_deref().filter(|q| !q.is_empty()) {
+                        if !target.contains('?') { target.push('?'); target.push_str(query); }
+                    }
+                    return Ok(RewriteOutcome::Redirect(redirect_response(rule.status, &target)?));
+                }
+            }
             for rule in &scope.rewrites {
                 let relative = scope_relative_path(scope, &path);
                 if !rule.pattern.is_match(&relative) {

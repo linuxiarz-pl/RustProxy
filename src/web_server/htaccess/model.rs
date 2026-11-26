@@ -3,6 +3,7 @@ use super::{
     routing::open_components,
 };
 use anyhow::{bail, ensure, Context, Result};
+use ipnet::IpNet;
 use axum::{body::Body, response::Response};
 use http::{
     header::{CACHE_CONTROL, EXPIRES, LOCATION},
@@ -14,6 +15,7 @@ use std::{
     collections::{BTreeMap, HashSet},
     fs,
     io::Read,
+    net::IpAddr,
     path::{Path, PathBuf},
     str::FromStr,
     time::{Duration, SystemTime},
@@ -27,6 +29,8 @@ const MAX_HTACCESS_RULES: usize = 256;
 const MAX_HTACCESS_CONDITIONS: usize = 512;
 const MAX_HTACCESS_HEADERS: usize = 64;
 const MAX_HTACCESS_MIME_TYPES: usize = 128;
+const MAX_HTACCESS_ACCESS_SELECTORS: usize = 128;
+const MAX_HTACCESS_FILE_RULES: usize = 64;
 
 fn default_filename() -> String {
     ".htaccess".into()
@@ -85,6 +89,7 @@ pub struct Compiled {
 struct Scope {
     components: Vec<String>,
     rewrites: Vec<RewriteRule>,
+    redirects: Vec<SimpleRedirect>,
     directory_index: Option<Vec<String>>,
     directory_listing: Option<bool>,
     mime_types: BTreeMap<String, HeaderValue>,
@@ -94,6 +99,83 @@ struct Scope {
     expires_default: Option<Duration>,
     expires_by_type: Vec<(String, Duration)>,
     deny_all: Option<bool>,
+    legacy_access: Option<LegacyAccess>,
+    file_rules: Vec<FileAccessRule>,
+}
+
+// Apache Files / FilesMatch rules apply to filenames below their directory.
+// Only bounded access-control directives are accepted inside these blocks.
+#[derive(Debug, Clone)]
+struct FileAccessRule {
+    matcher: Regex,
+    deny_all: Option<bool>,
+    legacy_access: Option<LegacyAccess>,
+}
+impl FileAccessRule {
+    fn denied(&self, client_ip: IpAddr) -> Option<bool> {
+        if let Some(legacy) = &self.legacy_access {
+            Some(self.deny_all.unwrap_or(false) || legacy.denied(client_ip))
+        } else {
+            self.deny_all
+        }
+    }
+}
+
+// Apache 2.2 mod_access_compat's Order/Allow/Deny are access rules, not
+// harmless unsupported directives. Evaluate them instead of silently skipping
+// them and accidentally publishing protected files.
+#[derive(Debug, Clone, Copy, Default)]
+enum LegacyOrder {
+    #[default]
+    DenyAllow,
+    AllowDeny,
+    MutualFailure,
+}
+
+#[derive(Debug, Clone)]
+enum AccessSelector {
+    All,
+    Network(IpNet),
+}
+
+impl AccessSelector {
+    fn matches(&self, client_ip: IpAddr) -> bool {
+        match self {
+            Self::All => true,
+            Self::Network(network) => network.contains(&client_ip),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+struct LegacyAccess {
+    order: LegacyOrder,
+    allow: Vec<AccessSelector>,
+    deny: Vec<AccessSelector>,
+}
+
+impl LegacyAccess {
+    fn denied(&self, client_ip: IpAddr) -> bool {
+        let allowed = self.allow.iter().any(|selector| selector.matches(client_ip));
+        let denied = self.deny.iter().any(|selector| selector.matches(client_ip));
+        match self.order {
+            LegacyOrder::DenyAllow => denied && !allowed,
+            LegacyOrder::AllowDeny | LegacyOrder::MutualFailure => !allowed || denied,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+struct SimpleRedirect {
+    matcher: RedirectMatcher,
+    replacement: String,
+    status: StatusCode,
+}
+
+#[derive(Debug, Clone)]
+enum RedirectMatcher {
+    Prefix(String),
+    Regex(Regex),
 }
 
 #[derive(Debug, Clone)]
@@ -158,7 +240,7 @@ struct ParseState {
     rewrite_engine: bool,
     pending_conditions: Vec<RewriteCondition>,
     skip_next_rule: bool,
-    in_files_block: usize,
+    file_block: Option<FileAccessRule>,
     unsupported: Vec<String>,
 }
 
@@ -393,6 +475,37 @@ fn normalize_extension(value: &str) -> Result<String> {
         "invalid extension in .htaccess"
     );
     Ok(value)
+}
+
+fn legacy_access_selectors(parts: &[String], path: &Path, line_no: usize) -> Result<Vec<AccessSelector>> {
+    ensure!(
+        parts.len() >= 3 && parts[1].eq_ignore_ascii_case("from"),
+        "{}:{line_no}: {} expects 'from all' or 'from IP/CIDR'",
+        path.display(),
+        parts[0]
+    );
+    ensure!(
+        parts.len() - 2 <= MAX_HTACCESS_ACCESS_SELECTORS,
+        "{}:{line_no}: too many access-control selectors",
+        path.display()
+    );
+    let mut selectors = Vec::with_capacity(parts.len() - 2);
+    for value in &parts[2..] {
+        if value.eq_ignore_ascii_case("all") {
+            selectors.push(AccessSelector::All);
+        } else {
+            let network = if let Ok(ip) = value.parse::<IpAddr>() {
+                IpNet::from(ip)
+            } else {
+                value.parse::<IpNet>().with_context(|| format!(
+                    "{}:{line_no}: unsupported {} source {value:?}; only all, IP and CIDR are supported to avoid weakening access control",
+                    path.display(), parts[0]
+                ))?
+            };
+            selectors.push(AccessSelector::Network(network));
+        }
+    }
+    Ok(selectors)
 }
 
 fn unsupported(

@@ -1,25 +1,25 @@
 impl FastCgiEndpoint {
     pub(super) fn parse(value: &str) -> Result<Self> {
         if let Some(path) = value.strip_prefix("unix:") {
-            ensure!(!path.trim().is_empty(), "PHP-FPM unix socket path is empty");
+            ensure!(!path.trim().is_empty(), "FastCGI Unix socket path is empty");
             #[cfg(unix)]
             {
                 return Ok(Self::Unix(PathBuf::from(path)));
             }
             #[cfg(not(unix))]
-            anyhow::bail!("PHP-FPM unix sockets require a Unix platform");
+            anyhow::bail!("FastCGI Unix sockets require a Unix platform");
         }
         if let Some(address) = value.strip_prefix("tcp:") {
             let address = address
                 .parse::<std::net::SocketAddr>()
-                .context("PHP-FPM TCP endpoint must be an IP socket address")?;
+                .context("FastCGI TCP endpoint must be an IP socket address")?;
             ensure!(
                 address.ip().is_loopback(),
-                "PHP-FPM TCP endpoint must use a loopback address"
+                "FastCGI TCP endpoint must use a loopback address"
             );
             return Ok(Self::Tcp(address));
         }
-        anyhow::bail!("PHP-FPM endpoint must start with unix: or tcp:")
+        anyhow::bail!("FastCGI endpoint must start with unix: or tcp:")
     }
 }
 
@@ -28,6 +28,8 @@ pub(crate) struct CompiledPhp {
     pub(super) extensions: HashSet<String>,
     pub(super) path_info: bool,
     pub(super) endpoint: FastCgiEndpoint,
+    pub(super) handler: FastCgiHandler,
+    pub(super) script_name_prefix: String,
     pub(super) connect_timeout: Duration,
     pub(super) request_timeout: Duration,
     pub(crate) permits: Arc<Semaphore>,
@@ -68,4 +70,12 @@ pub struct CompiledService {
     pub(super) hardening: Hardening,
     #[cfg(unix)]
     pub(super) root_handle: Arc<File>,
+}
+
+impl CompiledService {
+    // Read-only diagnostics for the authenticated administration UI. Warnings
+    // come from the active compiled snapshot, not from another filesystem scan.
+    pub fn htaccess_diagnostics(&self) -> Option<(usize, &[String])> {
+        self.htaccess.as_ref().map(|compiled| (compiled.files_loaded, compiled.warnings.as_slice()))
+    }
 }

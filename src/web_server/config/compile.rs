@@ -9,6 +9,28 @@ impl Php {
             "Web Service PHP extension",
         )?;
         self.endpoint = self.endpoint.trim().to_owned();
+        self.script_name_prefix = self.script_name_prefix.trim().to_owned();
+        if !self.script_name_prefix.is_empty() {
+            ensure!(
+                self.script_name_prefix.starts_with('/')
+                    && !self.script_name_prefix.ends_with('/')
+                    && self.script_name_prefix.len() <= 256
+                    && self.script_name_prefix.bytes().all(|byte| {
+                        byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'_' | b'-' | b'.')
+                    })
+                    && self.script_name_prefix.split('/').skip(1).all(|part| {
+                        !part.is_empty() && part != "." && part != ".."
+                    }),
+                "Web Service FastCGI SCRIPT_NAME prefix must be /path (no trailing slash, dot segments or special characters)"
+            );
+        }
+        if self.handler != FastCgiHandler::PhpFpm {
+            ensure!(self.php_values.is_empty() && self.php_admin_values.is_empty(),
+                "PHP_VALUE and PHP_ADMIN_VALUE require handler=php_fpm");
+            ensure!(self.extensions.iter().all(|ext| !matches!(ext.as_str(),
+                    "php" | "phtml" | "phar" | "php3" | "php4" | "php5" | "php7" | "php8")),
+                "non-PHP FastCGI handlers cannot execute PHP extensions; use php_fpm");
+        }
         ensure!(
             self.connect_timeout_ms >= 50 && self.connect_timeout_ms <= 60_000,
             "Web Service PHP connect timeout must be 50..60000 ms"
@@ -57,7 +79,7 @@ impl Php {
         if self.enabled {
             ensure!(
                 !self.extensions.is_empty(),
-                "PHP-FPM needs executable extensions"
+                "FastCGI needs at least one executable extension"
             );
             FastCgiEndpoint::parse(&self.endpoint)?;
         }
@@ -304,12 +326,12 @@ impl Service {
         if self.php.enabled {
             ensure!(
                 !self.php.extensions.is_empty(),
-                "Web Service PHP needs at least one executable extension"
+                "Web Service FastCGI needs at least one executable extension"
             );
             FastCgiEndpoint::parse(&self.php.endpoint)?;
             ensure!(
                 self.symlink_policy == SymlinkPolicy::Deny,
-                "PHP-FPM currently requires symlink_policy=deny to avoid script-path races"
+                "FastCGI script execution requires symlink_policy=deny to avoid script-path races"
             );
         }
 
@@ -348,7 +370,8 @@ impl Service {
         let htaccess = htaccess::compile(&root, &self.htaccess)?;
         if let Some(compiled) = &htaccess {
             ensure!(
-                self.php.enabled || !htaccess::adds_php_extensions(Some(compiled)),
+                (self.php.enabled && self.php.handler == FastCgiHandler::PhpFpm)
+                    || !htaccess::adds_php_extensions(Some(compiled)),
                 ".htaccess AddHandler for PHP requires PHP-FPM to be enabled on the Web Service"
             );
             tracing::debug!(service = %self.id, files = compiled.files_loaded, ".htaccess compatibility compiled");
@@ -397,6 +420,7 @@ impl Service {
         script_extensions.extend(
             [
                 "php", "phtml", "phar", "php3", "php4", "php5", "php7", "php8",
+                "cgi", "fcgi", "pl", "py", "sh",
             ]
             .into_iter()
             .map(str::to_owned),
@@ -406,6 +430,8 @@ impl Service {
                 extensions: self.php.extensions.iter().cloned().collect(),
                 path_info: self.php.path_info,
                 endpoint: FastCgiEndpoint::parse(&self.php.endpoint)?,
+                handler: self.php.handler,
+                script_name_prefix: self.php.script_name_prefix.clone(),
                 connect_timeout: Duration::from_millis(self.php.connect_timeout_ms),
                 request_timeout: Duration::from_millis(self.php.request_timeout_ms),
                 permits: Arc::new(Semaphore::new(self.php.max_concurrent_requests)),

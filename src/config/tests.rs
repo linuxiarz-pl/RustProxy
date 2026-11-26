@@ -838,6 +838,32 @@ mod tests {
         );
     }
     #[test]
+    fn web_service_prefix_mount_rewrite_keeps_absolute_script_paths() {
+        for prefix in ["/console", "/console/"] {
+            let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+            let route = &mut config.vhosts[0].routes[0];
+            route.id = "mount".into();
+            route.match_type = crate::vhost::PathMatch::Prefix;
+            route.path_prefix = prefix.into();
+            route.rewrite = crate::vhost::PathRewrite {
+                mode: crate::vhost::RewriteMode::StripPrefix,
+                value: String::new(),
+            };
+            let snapshot = compile(config.clone(), 1, &policy()).unwrap();
+            let selected = snapshot.select("localhost", "/console/status.php").unwrap();
+            assert_eq!(selected.rewritten_path("/console/status.php").unwrap().as_deref(), Some("/status.php"));
+            assert_eq!(selected.rewritten_path("/console/").unwrap().as_deref(), Some("/"));
+            config.vhosts[0].routes[0].rewrite = crate::vhost::PathRewrite {
+                mode: crate::vhost::RewriteMode::ReplacePrefix,
+                value: "/internal".into(),
+            };
+            let snapshot = compile(config, 1, &policy()).unwrap();
+            assert_eq!(snapshot.select("localhost", "/console/status.php").unwrap()
+                .rewritten_path("/console/status.php").unwrap().as_deref(), Some("/internal/status.php"));
+        }
+    }
+
+    #[test]
     fn custom_location_response_is_validated() {
         let mut c = demo_config("127.0.0.1:9000".parse().unwrap());
         c.vhosts[0].routes[0].response = Some(crate::vhost::LocationResponse {

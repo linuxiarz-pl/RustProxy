@@ -8,6 +8,8 @@ pub struct RequestContext {
     pub server_port: u16,
     pub tls: bool,
     pub version: Version,
+    /// Set only after Vhost Basic authentication has succeeded.
+    pub authenticated_user: Option<String>,
 }
 
 pub(super) fn server_protocol(version: http::Version) -> &'static str {

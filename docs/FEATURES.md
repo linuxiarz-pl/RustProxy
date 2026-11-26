@@ -35,7 +35,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - `try_files`, regex rewrites and a safe subset of Apache `.htaccess` rules.
 - Conditional requests (`ETag`, `Last-Modified`), byte ranges, precompressed `.br`/`.gz` sidecars and optional Linux `sendfile`.
 - Symlink policy, attack-probe blocking and header hardening presets.
-- PHP through external PHP-FPM with shared profiles, per-application pools and resource limits.
+- External FastCGI: PHP-FPM pools, CGI scripts via fcgiwrap, and generic FastCGI responders; Unix or loopback TCP endpoints, script allowlists, SCRIPT_NAME mount prefixes, PATH_INFO, bounded request/resource limits, Vhost location routing and shared profiles.
 - Presets for single-page apps, WordPress and Roundcube.
 
 ![Web Server editor](images/web-server.png)

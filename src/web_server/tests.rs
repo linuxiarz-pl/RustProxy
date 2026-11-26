@@ -68,6 +68,7 @@ async fn serve_body_request(
             server_port: 80,
             tls: false,
             version: Version::HTTP_11,
+            authenticated_user: None,
         },
     )
     .await
@@ -1126,6 +1127,62 @@ SetHandler application/x-httpd-php
     assert!(error.contains("Files/FilesMatch"));
 }
 
+#[tokio::test]
+async fn htaccess_legacy_deny_from_all_is_enforced_even_in_non_strict_mode() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::create_dir(tmp.path().join("private")).unwrap();
+    std::fs::write(tmp.path().join("index.html"), b"public").unwrap();
+    std::fs::write(tmp.path().join("private/secret.txt"), b"secret").unwrap();
+    std::fs::write(
+        tmp.path().join("private/.htaccess"),
+        b"Order allow,deny\nDeny from all\nErrorDocument 403 /denied.html\nOptions +FollowSymLinks\n",
+    ).unwrap();
+    let mut configured = Service {
+        id: "htaccess-deny-all".into(),
+        name: "htaccess deny all".into(),
+        document_root: tmp.path().to_path_buf(),
+        htaccess: htaccess::Config { enabled: true, strict: false, ..Default::default() },
+        ..Default::default()
+    };
+    configured.validate().unwrap();
+    let service = configured.compile().unwrap();
+    assert_eq!(service.htaccess.as_ref().unwrap().warnings.len(), 2);
+    assert_eq!(serve_request(&service, &request(Method::GET, "/index.html"), "/index.html").await.status(), StatusCode::OK);
+    assert_eq!(serve_request(&service, &request(Method::GET, "/private/secret.txt"), "/private/secret.txt").await.status(), StatusCode::FORBIDDEN);
+}
+
+#[test]
+fn htaccess_legacy_order_and_ip_rules_follow_apache_22_precedence() {
+    let tmp = TempDir::new().unwrap();
+    let ht = tmp.path().join(".htaccess");
+    let config = htaccess::Config { enabled: true, strict: true, ..Default::default() };
+
+    std::fs::write(&ht, b"Order deny,allow\nDeny from all\nAllow from 192.0.2.0/24\n").unwrap();
+    let compiled = htaccess::compile(tmp.path(), &config).unwrap().unwrap();
+    assert!(htaccess::denied(Some(&compiled), "/index.html", "198.51.100.1".parse().unwrap()));
+    assert!(!htaccess::denied(Some(&compiled), "/index.html", "192.0.2.42".parse().unwrap()));
+
+    std::fs::write(&ht, b"Order allow,deny\nAllow from 192.0.2.0/24\nDeny from 192.0.2.42\n").unwrap();
+    let compiled = htaccess::compile(tmp.path(), &config).unwrap().unwrap();
+    assert!(!htaccess::denied(Some(&compiled), "/index.html", "192.0.2.41".parse().unwrap()));
+    assert!(htaccess::denied(Some(&compiled), "/index.html", "192.0.2.42".parse().unwrap()));
+    assert!(htaccess::denied(Some(&compiled), "/index.html", "198.51.100.1".parse().unwrap()));
+
+    std::fs::write(&ht, b"Order allow,deny\nAllow from 2001:db8::/32\nDeny from 2001:db8::bad\n").unwrap();
+    let compiled = htaccess::compile(tmp.path(), &config).unwrap().unwrap();
+    assert!(!htaccess::denied(Some(&compiled), "/index.html", "2001:db8::1".parse().unwrap()));
+    assert!(htaccess::denied(Some(&compiled), "/index.html", "2001:db8::bad".parse().unwrap()));
+}
+
+#[test]
+fn htaccess_legacy_unsupported_hostnames_fail_closed_with_strict_disabled() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join(".htaccess"), b"Deny from protected.example\n").unwrap();
+    let config = htaccess::Config { enabled: true, strict: false, ..Default::default() };
+    let error = htaccess::compile(tmp.path(), &config).unwrap_err().to_string();
+    assert!(error.contains("only all, IP and CIDR are supported"), "{error}");
+}
+
 #[test]
 fn htaccess_strict_mode_rejects_unsupported_directives() {
     let tmp = TempDir::new().unwrap();
@@ -1221,6 +1278,7 @@ fn fastcgi_never_forwards_proxy_header_as_http_proxy() {
             server_port: 80,
             tls: false,
             version: Version::HTTP_11,
+            authenticated_user: None,
         },
     )
     .unwrap();
@@ -1272,6 +1330,7 @@ fn php_custom_fastcgi_params_and_php_values_are_validated() {
             server_port: 443,
             tls: true,
             version: Version::HTTP_2,
+            authenticated_user: None,
         },
     )
     .unwrap();
@@ -1327,6 +1386,7 @@ fn fastcgi_path_info_keeps_script_filename_separate() {
             server_port: 80,
             tls: false,
             version: Version::HTTP_11,
+            authenticated_user: None,
         },
     )
     .unwrap();
@@ -1539,6 +1599,7 @@ fn php_admin_values_are_operator_only_and_serialized() {
             server_port: 8589,
             tls: false,
             version: Version::HTTP_11,
+            authenticated_user: None,
         },
     )
     .unwrap();
@@ -1596,6 +1657,7 @@ fn fastcgi_always_sets_http_host_for_http2_http3_wordpress_requests() {
                 server_port: 443,
                 tls: true,
                 version,
+                authenticated_user: None,
             },
         )
         .unwrap();
@@ -1645,6 +1707,7 @@ fn fastcgi_http_host_keeps_explicit_host_and_port() {
             server_port: 443,
             tls: true,
             version: Version::HTTP_11,
+            authenticated_user: None,
         },
     )
     .unwrap();
@@ -2453,4 +2516,172 @@ fn sendfile_mode_is_backward_compatible_and_rejects_unknown_values() {
         serde_json::from_value::<Service>(legacy).unwrap().sendfile,
         SendfileMode::Off
     );
+}
+
+#[test]
+fn fastcgi_handler_is_backward_compatible_and_prevents_php_as_cgi() {
+    let legacy: Php = serde_json::from_str(r#"{"enabled":false}"#).unwrap();
+    assert_eq!(legacy.handler, FastCgiHandler::PhpFpm);
+    assert_eq!(legacy.script_name_prefix, "");
+    assert_eq!(
+        serde_json::from_str::<FastCgiHandler>(r#""fcgiwrap""#).unwrap(),
+        FastCgiHandler::Fcgiwrap
+    );
+    assert_eq!(
+        serde_json::from_str::<FastCgiHandler>(r#""fastcgi""#).unwrap(),
+        FastCgiHandler::Fastcgi
+    );
+    for handler in [FastCgiHandler::Fcgiwrap, FastCgiHandler::Fastcgi] {
+        let mut unsafe_php = Php {
+            enabled: true,
+            handler,
+            extensions: vec!["php".into()],
+            ..Default::default()
+        };
+        assert!(unsafe_php.validate().is_err());
+        let mut unsafe_ini = Php {
+            enabled: true,
+            handler,
+            extensions: vec!["cgi".into()],
+            php_values: BTreeMap::from([("memory_limit".into(), "128M".into())]),
+            ..Default::default()
+        };
+        assert!(unsafe_ini.validate().is_err());
+    }
+    let mut bad_prefix = Php {
+        enabled: true,
+        handler: FastCgiHandler::Fcgiwrap,
+        extensions: vec!["cgi".into()],
+        script_name_prefix: "/app/../admin".into(),
+        ..Default::default()
+    };
+    assert!(bad_prefix.validate().is_err());
+}
+
+#[tokio::test]
+async fn generic_fcgiwrap_mount_passes_public_script_name_without_exposing_other_files() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("health.cgi"), b"#!/bin/sh\necho ok\n").unwrap();
+    std::fs::write(tmp.path().join("configuration.txt"), b"private CGI settings").unwrap();
+    let (address, received) = fastcgi_fixture_record_params().await;
+    let mut config = Service {
+        id: "cgi-app".into(),
+        name: "CGI app".into(),
+        document_root: tmp.path().to_path_buf(),
+        php: Php {
+            enabled: true,
+            handler: FastCgiHandler::Fcgiwrap,
+            extensions: vec!["cgi".into()],
+            endpoint: format!("tcp:{address}"),
+            path_info: true,
+            script_name_prefix: "/app/cgi-bin".into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    config.validate().unwrap();
+    let service = config.compile().unwrap();
+    // The Vhost strips /app/cgi-bin before invoking the mounted Web Service.
+    let uri = "/app/cgi-bin/health.cgi/more?query=1";
+    let response = serve_request(&service, &request(Method::GET, uri), "/health.cgi/more").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let params = received.await.unwrap();
+    assert_eq!(params["SCRIPT_FILENAME"].as_str(), tmp.path().join("health.cgi").to_string_lossy().as_ref());
+    assert_eq!(params["SCRIPT_NAME"], "/app/cgi-bin/health.cgi");
+    assert_eq!(params["PATH_INFO"], "/more");
+    assert_eq!(params["REQUEST_URI"], uri);
+    assert_eq!(params["QUERY_STRING"], "query=1");
+    let forbidden = serve_request(
+        &service,
+        &request(Method::GET, "/app/cgi-bin/configuration.txt"),
+        "/configuration.txt",
+    ).await;
+    assert_eq!(forbidden.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn generic_fastcgi_responder_executes_only_configured_script_extensions() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("handler.fcgi"), b"script").unwrap();
+    std::fs::write(tmp.path().join("public.txt"), b"public").unwrap();
+    let (address, received) = fastcgi_fixture_record_params().await;
+    let mut config = Service {
+        id: "responder".into(),
+        name: "FastCGI responder".into(),
+        document_root: tmp.path().to_path_buf(),
+        php: Php {
+            enabled: true,
+            handler: FastCgiHandler::Fastcgi,
+            extensions: vec!["fcgi".into()],
+            endpoint: format!("tcp:{address}"),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    config.validate().unwrap();
+    let service = config.compile().unwrap();
+    let executed = serve_request(&service, &request(Method::GET, "/handler.fcgi"), "/handler.fcgi").await;
+    assert_eq!(executed.status(), StatusCode::OK);
+    assert_eq!(received.await.unwrap()["SCRIPT_NAME"], "/handler.fcgi");
+    let static_file = serve_request(&service, &request(Method::GET, "/public.txt"), "/public.txt").await;
+    assert_eq!(static_file.status(), StatusCode::OK);
+    assert_eq!(static_file.into_body().collect().await.unwrap().to_bytes(), "public");
+}
+
+#[tokio::test]
+async fn htaccess_filesmatch_enforces_denial_including_directory_index() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("index.html"), b"index").unwrap();
+    std::fs::write(tmp.path().join("secret.env"), b"secret").unwrap();
+    std::fs::write(tmp.path().join("public.txt"), b"public").unwrap();
+    std::fs::write(tmp.path().join(".htaccess"), r#"
+<FilesMatch "^secret\.env$">
+Require all denied
+</FilesMatch>
+<Files "index.html">
+Deny from all
+</Files>
+"#).unwrap();
+    let mut config = Service {
+        id: "files-rule".into(),
+        name: "Files rule".into(),
+        document_root: tmp.path().to_path_buf(),
+        htaccess: htaccess::Config { enabled: true, ..Default::default() },
+        ..Default::default()
+    };
+    config.validate().unwrap();
+    let service = config.compile().unwrap();
+    for path in ["/secret.env", "/", "/index.html"] {
+        let response = serve_request(&service, &request(Method::GET, path), path).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
+    }
+    let good = serve_request(&service, &request(Method::GET, "/public.txt"), "/public.txt").await;
+    assert_eq!(good.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn htaccess_redirect_and_redirectmatch_are_applied_without_rewriteengine() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join(".htaccess"), r#"
+Redirect permanent /old /new
+RedirectMatch 302 ^/old-files/(.*)$ /archive/$1
+ErrorDocument 404 /error.html
+"#).unwrap();
+    let mut config = Service {
+        id: "redirects".into(),
+        name: "Redirects".into(),
+        document_root: tmp.path().to_path_buf(),
+        htaccess: htaccess::Config { enabled: true, strict: false, ..Default::default() },
+        ..Default::default()
+    };
+    config.validate().unwrap();
+    let service = config.compile().unwrap();
+    let (_, warnings) = service.htaccess_diagnostics().unwrap();
+    assert_eq!(warnings.len(), 1); // ErrorDocument ignored in non-strict mode.
+    let redirect = serve_request(&service, &request(Method::GET, "/old/docs?a=1"), "/old/docs").await;
+    assert_eq!(redirect.status(), StatusCode::MOVED_PERMANENTLY);
+    assert_eq!(redirect.headers()[LOCATION], "/new/docs?a=1");
+    let regex = serve_request(&service, &request(Method::GET, "/old-files/file.txt"), "/old-files/file.txt").await;
+    assert_eq!(regex.status(), StatusCode::FOUND);
+    assert_eq!(regex.headers()[LOCATION], "/archive/file.txt");
 }

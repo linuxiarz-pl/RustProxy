@@ -157,6 +157,13 @@ fn denied(status: StatusCode, challenge: Option<&HeaderValue>) -> Response {
         .insert(crate::auth_provider::AuthenticationResponse);
     response
 }
+/// Use only with the Authorization value returned from a successful authorize().
+/// This is not itself authentication; do not call on untrusted request headers.
+pub(crate) fn verified_username(value: &HeaderValue) -> Option<String> {
+    let mut headers = HeaderMap::new();
+    headers.insert("authorization", value.clone());
+    credentials(&headers).map(|(username, _, _)| username)
+}
 fn credentials(headers: &HeaderMap) -> Option<(String, Zeroizing<String>, HeaderValue)> {
     if headers.get_all("authorization").iter().count() != 1 {
         return None;

@@ -141,7 +141,11 @@ pub(super) fn fastcgi_params(
     let mut params = BTreeMap::<String, String>::new();
     params.insert("REQUEST_METHOD".into(), method.as_str().into());
     params.insert("SCRIPT_FILENAME".into(), script_filename);
-    params.insert("SCRIPT_NAME".into(), script_path.into());
+    params.insert("SCRIPT_NAME".into(), format!("{}{}", php.script_name_prefix, script_path));
+    if let Some(username) = context.authenticated_user.as_deref() {
+        params.insert("REMOTE_USER".into(), username.to_owned());
+        params.insert("AUTH_USER".into(), username.to_owned());
+    }
     if let Some(path_info) = path_info.filter(|value| !value.is_empty()) {
         params.insert("PATH_INFO".into(), path_info.into());
     }
@@ -208,7 +212,7 @@ pub(super) fn fastcgi_params(
     for (name, value) in &php.custom_params {
         params.insert(name.clone(), value.clone());
     }
-    if !php.php_values.is_empty() {
+    if php.handler == super::config::FastCgiHandler::PhpFpm && !php.php_values.is_empty() {
         let mut value = String::new();
         for (name, item) in &php.php_values {
             if !value.is_empty() {
@@ -220,7 +224,7 @@ pub(super) fn fastcgi_params(
         }
         params.insert("PHP_VALUE".into(), value);
     }
-    if !php.php_admin_values.is_empty() {
+    if php.handler == super::config::FastCgiHandler::PhpFpm && !php.php_admin_values.is_empty() {
         let value = php
             .php_admin_values
             .iter()
@@ -375,7 +379,7 @@ async fn drain_fastcgi_body(
     if !stderr.is_empty() {
         tracing::warn!(
             stderr = %String::from_utf8_lossy(&stderr),
-            "PHP-FPM FastCGI stderr"
+            "FastCGI stderr"
         );
     }
 }

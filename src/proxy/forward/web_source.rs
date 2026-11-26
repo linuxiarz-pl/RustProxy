@@ -139,6 +139,14 @@
     } else {
         (std::mem::take(&mut request_headers), false)
     };
+    // Vhost Basic authentication already removed untrusted credentials. Forward
+    // only the verified value, when the operator selected forward_credentials.
+    let mut origin_request_headers = origin_request_headers;
+    if let Some(auth) = frontend.and_then(|f| f.basic_auth.as_ref()) {
+        auth.apply_upstream(&mut origin_request_headers, basic_identity.clone());
+    }
+    let authenticated_user = basic_identity.as_ref()
+        .and_then(crate::basic_auth::verified_username);
     let started = Instant::now();
     let response = crate::web_server::serve(service, request_method.clone(),
         origin_request_headers, request_uri, &service_path, static_body,
@@ -149,6 +157,7 @@
             server_port: local.0.port(),
             tls,
             version: request_version,
+            authenticated_user,
         }).await;
     if let Some(fallback) = execute_error_fallback(
         state.clone(), peer, local, &snapshot, &host, tls, route,

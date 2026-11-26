@@ -73,7 +73,7 @@ async fn php_response_inner(
             Ok(Ok(io)) => io,
             Ok(Err(error)) => {
                 php.metrics.failure(2);
-                tracing::warn!(%error, service = %service.id, "PHP-FPM connection failed");
+                tracing::warn!(%error, service = %service.id, "FastCGI connection failed");
                 return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
             }
             Err(_) => {
@@ -94,7 +94,7 @@ async fn php_response_inner(
     ) {
         Ok(params) => params,
         Err(error) => {
-            tracing::warn!(%error, service = %service.id, "PHP-FPM parameter preparation failed");
+            tracing::warn!(%error, service = %service.id, "FastCGI parameter preparation failed");
             php.metrics.failure(4);
             return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
         }
@@ -136,7 +136,7 @@ async fn php_response_inner(
         }
         Ok(Err(FastCgiRequestWriteError::Io(error))) => {
             php.metrics.failure(4);
-            tracing::warn!(%error, service = %service.id, "PHP-FPM request write failed");
+            tracing::warn!(%error, service = %service.id, "FastCGI request write failed");
             return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
         }
         Err(_) => {
@@ -156,7 +156,7 @@ async fn php_response_inner(
                 return builtin_error_response(StatusCode::GATEWAY_TIMEOUT, &method);
             }
             Err(error) => {
-                tracing::warn!(%error, service = %service.id, "PHP-FPM response read failed");
+                tracing::warn!(%error, service = %service.id, "FastCGI response read failed");
                 php.metrics.failure(6);
                 return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
             }
@@ -174,7 +174,7 @@ async fn php_response_inner(
                     match parsed {
                         Ok((status, headers)) => break (status, headers, body),
                         Err(error) => {
-                            tracing::warn!(%error, service = %service.id, "PHP-FPM CGI headers rejected");
+                            tracing::warn!(%error, service = %service.id, "FastCGI CGI headers rejected");
                             php.metrics.failure(7);
                             return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
                         }
@@ -188,7 +188,7 @@ async fn php_response_inner(
             FCGI_END_REQUEST => {
                 php.metrics.failure(7);
                 if !stderr.is_empty() {
-                    tracing::warn!(stderr = %String::from_utf8_lossy(&stderr), service = %service.id, "PHP-FPM FastCGI stderr");
+                    tracing::warn!(stderr = %String::from_utf8_lossy(&stderr), service = %service.id, "FastCGI stderr");
                 }
                 return builtin_error_response(StatusCode::BAD_GATEWAY, &method);
             }
@@ -196,7 +196,7 @@ async fn php_response_inner(
         }
     };
     if !stderr.is_empty() {
-        tracing::warn!(stderr = %String::from_utf8_lossy(&stderr), service = %service.id, "PHP-FPM FastCGI stderr");
+        tracing::warn!(stderr = %String::from_utf8_lossy(&stderr), service = %service.id, "FastCGI stderr");
     }
     let send_body = method != Method::HEAD
         && status != StatusCode::NO_CONTENT
@@ -258,9 +258,6 @@ pub(super) fn php_for_path<'a>(
 }
 
 pub(super) fn protected_script_without_handler(service: &CompiledService, path: &Path) -> bool {
-    if service.php.is_some() {
-        return false;
-    }
     path.extension()
         .and_then(|value| value.to_str())
         .map(|value| value.to_ascii_lowercase())

@@ -1,6 +1,6 @@
 # PHP-FPM with Web Services
 
-RustProxy's Web Server supports **FastCGI** forwarding to an existing **PHP-FPM** pool for configured script extensions. RustProxy does not include a PHP interpreter or run the PHP application itself.
+RustProxy's Web Server supports **FastCGI** forwarding to an existing **PHP-FPM** pool for configured script extensions. For non-PHP CGI programs, fcgiwrap and other FastCGI responders, see the general [FastCGI guide](FASTCGI.md). RustProxy does not include a PHP interpreter or run the PHP application itself.
 
 ## Before enabling PHP
 
