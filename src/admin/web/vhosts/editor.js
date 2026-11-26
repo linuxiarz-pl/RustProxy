@@ -616,12 +616,12 @@ function collect() {
   const bindingSelection = readBindings();
   const mainSourceType = str("source-type");
   const mainFallbackTarget = str("main-error-target"), mainFallbackStatuses = lines(str("main-error-statuses")).map(value => Number(value));
-  const needsProxy = mainSourceType === "reverse_proxy" || paths.some(route => !route.response && (route.source?.type || "reverse_proxy") === "reverse_proxy");
+  const needsProxy = vhostRequiresProxy({ source: { type: mainSourceType }, routes: paths });
   if (!bindingSelection.length) throw new Error(t("vhListenerRequired"));
   if (needsProxy && !members.length) throw new Error(t("vhBackendRequired"));
   if (yes("www-redirect") && !str("www-redirect-target")) throw new Error(t("vhWwwNoHosts"));
   if (mainSourceType === "web_server" && !str("source-web-service")) throw new Error(t("webServiceRequired"));
-  if (paths.some(route => !route.response && route.source?.type === "web_server" && !route.source.web_service_id)) throw new Error(t("webServiceRequired"));
+  if (paths.some(route => !route.response && !route.redirect && route.source?.type === "web_server" && !route.source.web_service_id)) throw new Error(t("webServiceRequired"));
   if (yes("force-ssl")) {
     const tlsPorts = new Set(); let tlsSelected = false, httpSelected = false;
     for (const id of bindingSelection) {

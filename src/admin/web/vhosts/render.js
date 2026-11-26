@@ -602,7 +602,7 @@ function render() {
   if (!initialized) load(defaults(), [], false);
   const config = envelope.config;
   const configuredHasProxySource = (config.vhosts || []).some(vhost =>
-    vhost.source?.type !== "web_server" || (vhost.routes || []).some(route => !route.response && (route.source?.type || "reverse_proxy") === "reverse_proxy")
+    vhostRequiresProxy(vhost)
   );
   const diagnosticsCard = $("backend-diagnostics-card");
   diagnosticsCard?.classList.toggle("is-no-proxy", !configuredHasProxySource);
@@ -677,7 +677,7 @@ function render() {
       ["vhAclProfile", v.acl_profile_id ? ((config.acl_profiles || []).find(profile => profile.id === v.acl_profile_id)?.name || v.acl_profile_id) : t("vhAclProfileNone")],
       ["cache", v.cache?.enabled === true ? t("enabled") : v.cache?.enabled === false ? t("notEnabled") : t("inherit")],
       ["vhBackendPool", v.source?.type === "web_server"
-        ? ((v.routes || []).some(route => !route.response && (route.source?.type || "reverse_proxy") === "reverse_proxy") && (v.backends || []).length
+        ? ((v.routes || []).some(locationRequiresProxy) && (v.backends || []).length
           ? `${t("webServer")} + ${(v.backends || []).length}`
           : t("webServer"))
         : `${(v.backends || []).length}`],
@@ -701,7 +701,7 @@ function render() {
     box.append(live);
     const chart = el("div", undefined, "vhost-chart"); const chartHead = el("div", undefined, "vhost-chart-head"); chartHead.append(text("span", "vhLifetimeChart", "small-label")); const chartValue = el("span", "-", "fine"); chartValue.dataset.chartValueFor = v.id; chartHead.append(chartValue); chart.append(chartHead);
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("viewBox", "0 0 320 54"); svg.setAttribute("preserveAspectRatio", "none"); svg.dataset.chartFor = v.id; svg.setAttribute("aria-label", t("vhLifetimeChart")); const polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline"); polyline.setAttribute("class", "vhost-chart-line"); svg.append(polyline); chart.append(svg); box.append(chart);
-    const hasProxySource = v.source?.type !== "web_server" || (v.routes || []).some(route => !route.response && (route.source?.type || "reverse_proxy") === "reverse_proxy");
+    const hasProxySource = vhostRequiresProxy(v);
     if (hasProxySource) {
       const health = el("p", t("vhHealthEmpty"), "vh-health-summary"); health.dataset.healthFor = v.id; box.append(health);
     }
@@ -839,7 +839,7 @@ function renderStatus(status) {
   for (const [id, vhost] of configuredVhosts) {
     const existing = aggregate.get(id) || {};
     const metrics = status.vhost_metrics?.[id];
-    const hasProxySource = vhost.source?.type !== "web_server" || (vhost.routes || []).some(route => !route.response && (route.source?.type || "reverse_proxy") === "reverse_proxy");
+    const hasProxySource = vhostRequiresProxy(vhost);
     const disabled = vhost.enabled === false;
     aggregate.set(id, {
       ...existing,
@@ -858,7 +858,7 @@ function renderStatus(status) {
   }
   for (const key of vhostTrafficHistory.keys()) if (!seenVhostTraffic.has(key)) vhostTrafficHistory.delete(key);
   const hasConfiguredProxySource = [...configuredVhosts.values()].some(vhost =>
-    vhost.source?.type !== "web_server" || (vhost.routes || []).some(route => !route.response && (route.source?.type || "reverse_proxy") === "reverse_proxy")
+    vhostRequiresProxy(vhost)
   );
   if (buildPoolRows) $("pool-rows").replaceChildren(...rows); else overviewViewsPending = true;
   renderBackendOverview(overviewItems, hasConfiguredProxySource, status, false);
@@ -900,7 +900,7 @@ function renderStatus(status) {
     }
   }
   const editingVhost = editing ? configuredVhosts.get(editing) : null;
-  const editingHasProxy = editingVhost && (editingVhost.source?.type !== "web_server" || (editingVhost.routes || []).some(route => !route.response && (route.source?.type || "reverse_proxy") === "reverse_proxy"));
+  const editingHasProxy = editingVhost && vhostRequiresProxy(editingVhost);
   $("vhost-health-live").hidden = !!editingVhost && !editingHasProxy;
   $("vhost-health-live").textContent = editing ? (editingHasProxy ? (summaries.get(editing) || t("vhHealthEmpty")) : "") : t("vhNewHealthHint");
 }

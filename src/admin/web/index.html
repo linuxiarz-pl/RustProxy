@@ -4989,9 +4989,9 @@ curl -sS -D - -o /dev/null \
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="php" hidden>
                     <section class="vh-wide vh-setting-section web-service-setting-section">
-                        <h3 data-i18n="webServicePhpSourceSection">FastCGI / PHP-FPM source and endpoint</h3>
+                        <h3 data-i18n="webServicePhpSourceSection">FastCGI configuration source and endpoint</h3>
                         <div class="vh-grid">
-                            <label class="vh-wide"><span data-i18n="phpProfileSelect">PHP-FPM configuration
+                            <label class="vh-wide"><span data-i18n="phpProfileSelect">FastCGI configuration
                                     source</span>
                                 <select id="web-service-php-profile">
                                     <option value="" data-i18n="phpProfileLocal">Local configuration</option>
@@ -5094,7 +5094,7 @@ curl -sS -D - -o /dev/null \
                                     class="fine" data-i18n="phpHintConcurrency">Max simultaneous PHP requests for this
                                     service;
                                     e.g. 64. Exhaustion returns 503 (1–4096).</small></label>
-                            <label><span data-i18n="webServicePhpBodyLimit">PHP request body limit (bytes, 0 =
+                            <label><span data-i18n="webServicePhpBodyLimit">FastCGI request body limit (bytes, 0 =
                                     unlimited)</span><input id="web-service-php-body-limit" min="0" max="8589934592"
                                     step="1" type="number" /><small class="fine" data-i18n="phpHintBodyLimit">Bytes, not
                                     MB: 67108864 =
@@ -5104,7 +5104,7 @@ curl -sS -D - -o /dev/null \
                                     step="1" type="number" /><small class="fine" data-i18n="phpHintHeaderLimit">Max PHP
                                     response-header size in bytes; default
                                     65536 = 64 KiB (4096–1048576).</small></label>
-                            <label><span data-i18n="webServicePhpStderrLimit">Max PHP-FPM stderr log bytes</span><input
+                            <label><span data-i18n="webServicePhpStderrLimit">Max FastCGI stderr log bytes</span><input
                                     id="web-service-php-stderr-limit" min="0" max="65536" step="1"
                                     type="number" /><small class="fine" data-i18n="phpHintStderrLimit">Max FastCGI
                                     STDERR bytes kept per request; e.g.
@@ -5112,7 +5112,7 @@ curl -sS -D - -o /dev/null \
                         </div>
                     </section>
                     <section class="vh-wide vh-setting-section web-service-setting-section">
-                        <h3 data-i18n="webServicePhpOverridesSection">FastCGI and php.ini overrides</h3>
+                        <h3 data-i18n="webServicePhpOverridesSection">FastCGI parameters and PHP-FPM options</h3>
                         <div class="vh-grid">
                             <label class="vh-wide"><span data-i18n="webServicePhpCustomParams">Custom FastCGI
                                     parameters</span><textarea id="web-service-php-custom-params" maxlength="65536"
@@ -5121,7 +5121,7 @@ curl -sS -D - -o /dev/null \
                                     data-i18n="webServicePhpCustomParamsHelp">One NAME = value entry per line.
                                     Static trusted values only; core CGI, HTTP_* and PHP_* control names are
                                     reserved. Example: APP_ENV = production; no variable interpolation.</small></label>
-                            <label class="vh-wide"><span data-i18n="webServicePhpValues">PHP INI overrides
+                            <label class="vh-wide fastcgi-php-only-local"><span data-i18n="webServicePhpValues">PHP INI overrides
                                     (PHP_VALUE)</span><textarea id="web-service-php-values" maxlength="65536" rows="6"
                                     spellcheck="false"
                                     placeholder="memory_limit = 256M&#10;upload_max_filesize = 64M&#10;post_max_size = 64M"></textarea><small
@@ -5130,7 +5130,7 @@ curl -sS -D - -o /dev/null \
                                     Examples: memory_limit = 256M, upload_max_filesize = 64M, post_max_size = 64M,
                                     max_execution_time = 30. Use PHP_ADMIN_VALUE for operator-only
                                     settings.</small></label>
-                            <label class="vh-wide"><span data-i18n="phpProfileAdminValues">PHP administrator INI
+                            <label class="vh-wide fastcgi-php-only-local"><span data-i18n="phpProfileAdminValues">PHP administrator INI
                                     overrides
                                     (PHP_ADMIN_VALUE)</span><textarea id="web-service-php-admin-values"
                                     maxlength="65536" rows="6" spellcheck="false"
@@ -5179,7 +5179,7 @@ curl -sS -D - -o /dev/null \
             <button type="button" class="outline" id="php-fpm-profiles-close" data-i18n="close">Close</button>
         </div>
         <div class="card location-help-content">
-            <p class="fine" data-i18n="phpProfileDescription">Expand a profile to edit it. Changes are saved immediately
+            <p class="fine php-profiles-description" data-i18n="phpProfileDescription">Expand a profile to edit it. Changes are saved immediately
                 and shared by every attached Web Service.</p>
             <div id="php-fpm-profiles-list"></div>
             <button type="button" class="outline" id="php-fpm-profile-add" data-i18n="phpProfileAdd">Add

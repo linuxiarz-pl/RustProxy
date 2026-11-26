@@ -12,8 +12,8 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
 
   const profileFields = [
     ["enabled", "webServicePhpEnabled", "checkbox"],
-    ["endpoint", "webServicePhpEndpoint", "text"],
     ["handler", "webServiceFastCgiHandler", "select"],
+    ["endpoint", "webServicePhpEndpoint", "text"],
     ["script_name_prefix", "webServiceFastCgiScriptPrefix", "text"],
     ["extensions", "webServicePhpExtensions", "text"],
     ["path_info", "webServicePhpPathInfo", "checkbox"],
@@ -41,10 +41,13 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
   };
 
   function profileEditor(profile, creating = false) {
-    const details = document.createElement("details"); details.className = "card";
+    const details = document.createElement("details"); details.className = "card fastcgi-profile-card";
     if (creating) details.open = true;
-    const summary = el("summary", profile.name || profile.id || t("phpProfileNew"));
-    const editor = document.createElement("form"); editor.className = "vh-grid"; editor.noValidate = true;
+    const summary = el("summary", undefined, "fastcgi-profile-summary");
+    const title = el("span", profile.name || profile.id || t("phpProfileNew"), "fastcgi-profile-title");
+    const kindBadge = el("span", "", "fastcgi-profile-handler");
+    summary.append(title, kindBadge);
+    const editor = document.createElement("form"); editor.className = "vh-grid fastcgi-profile-editor"; editor.noValidate = true;
     const namedInput = (key, value, readonly = false) => {
       const wrapper = el("label");
       wrapper.append(el("span", t(key)));
@@ -54,10 +57,21 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
     const idInput = namedInput("phpProfileId", profile.id, !creating);
     const nameInput = namedInput("phpProfileName", profile.name);
     const controls = {};
+    const phpOnlyWrappers = [];
+    let phpOnlySection;
     for (const [key, label, kind, min, max] of profileFields) {
+      if (key === "php_values") {
+        phpOnlySection = el("div", undefined, "vh-wide fastcgi-profile-php-heading");
+        phpOnlySection.append(el("strong", t("phpProfilePhpOnlySection")));
+        editor.append(phpOnlySection);
+      }
       const toggle = kind === "checkbox";
       const wrapper = toggle ? el("div", undefined, "php-switch-row vh-wide") : el("label");
       if (!toggle && kind === "textarea") wrapper.className = "vh-wide";
+      if (key === "php_values" || key === "php_admin_values") {
+        wrapper.classList.add("fastcgi-php-only");
+        phpOnlyWrappers.push(wrapper);
+      }
       const labelEl = toggle ? el("label", undefined, "check php-switch-label") : wrapper;
       const input = document.createElement(kind === "textarea" ? "textarea" : kind === "select" ? "select" : "input");
       if (kind !== "textarea" && kind !== "select") input.type = kind;
@@ -94,6 +108,18 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
       editor.append(wrapper); controls[key] = input;
     }
     const handlerSelector = controls.handler;
+    const syncHandler = () => {
+      const kind = handlerSelector.value;
+      const phpFpm = kind === "php_fpm";
+      const caption = { php_fpm: "PHP-FPM", fcgiwrap: "fcgiwrap", fastcgi: "FastCGI" };
+      kindBadge.textContent = caption[kind] || "FastCGI";
+      for (const wrapper of phpOnlyWrappers) wrapper.hidden = !phpFpm;
+      phpOnlySection.hidden = !phpFpm;
+      controls.php_values.disabled = !phpFpm;
+      controls.php_admin_values.disabled = !phpFpm;
+      controls.endpoint.placeholder = kind === "fcgiwrap" ? "unix:/run/fcgiwrap.socket" : kind === "fastcgi" ? "tcp:127.0.0.1:9001" : "unix:/run/php/php-fpm.sock";
+      controls.extensions.placeholder = kind === "fcgiwrap" ? "cgi, pl" : kind === "fastcgi" ? "fcgi" : "php, phtml";
+    };
     handlerSelector.addEventListener("change", () => {
       const kind = handlerSelector.value;
       if (kind !== "php_fpm" && controls.extensions.value.trim().toLowerCase() === "php") {
@@ -104,15 +130,12 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
       if (kind === "fcgiwrap" && controls.endpoint.value === "unix:/run/php/php-fpm.sock") {
         controls.endpoint.value = "unix:/run/fcgiwrap.socket";
       }
-      if (kind !== "php_fpm") {
-        controls.php_values.value = "";
-        controls.php_admin_values.value = "";
+      if (kind === "php_fpm" && controls.endpoint.value === "unix:/run/fcgiwrap.socket") {
+        controls.endpoint.value = "unix:/run/php/php-fpm.sock";
       }
-      controls.php_values.disabled = kind !== "php_fpm";
-      controls.php_admin_values.disabled = kind !== "php_fpm";
+      syncHandler();
     });
-    controls.php_values.disabled = handlerSelector.value !== "php_fpm";
-    controls.php_admin_values.disabled = handlerSelector.value !== "php_fpm";
+    syncHandler();
     const actions = el("div", undefined, "form-actions vh-wide");
     const save = el("button", t("apply"), "primary"); save.type = "submit";
     actions.append(save);
@@ -138,8 +161,13 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
           kind === "checkbox" ? controls[key].checked : kind === "number" ? Number(controls[key].value) :
             key === "extensions" ? lines(controls[key].value).map(item => item.replace(/^\./, "").toLowerCase()) :
               key === "custom_params" ? parseFastCgiParams(controls[key].value) :
-                key === "php_values" || key === "php_admin_values" ? parsePhpValues(controls[key].value) : controls[key].value.trim()
+                key === "php_values" || key === "php_admin_values" ?
+                  handlerSelector.value === "php_fpm" ? parsePhpValues(controls[key].value) : {} : controls[key].value.trim()
         ]));
+        if (php.handler !== "php_fpm") {
+          php.php_values = {};
+          php.php_admin_values = {};
+        }
         validatePhpCustomData(php.custom_params, php.php_values, php.php_admin_values);
         const next = structuredClone(envelope.config.php_fpm_profiles || []);
         if (next.some(item => item.id === id && (creating || item.id !== profile.id))) throw new Error(t("phpProfileDuplicate"));

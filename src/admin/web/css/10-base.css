@@ -1668,3 +1668,100 @@ html[data-interface-icons="true"] :is(button, a, summary)>svg.ui-icon {
   max-width: none;
   overflow: visible;
 }
+/* Shared FastCGI profiles: keep the help text and controls inside the dialog,
+   including at high UI zoom and with long translated labels. */
+#php-fpm-profiles-dialog {
+  width: calc(min(860px, 100vw - 24px) / var(--ui-scale, 1));
+}
+
+#php-fpm-profiles-dialog .location-help-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#php-fpm-profiles-dialog .php-profiles-description {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+
+#php-fpm-profiles-list {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+#php-fpm-profiles-list > .fastcgi-profile-card {
+  min-width: 0;
+  margin: 0;
+}
+
+#php-fpm-profiles-list .fastcgi-profile-summary {
+  cursor: pointer;
+  padding: 4px 6px;
+  overflow-wrap: anywhere;
+}
+
+#php-fpm-profiles-list .fastcgi-profile-title {
+  font-weight: 600;
+}
+
+#php-fpm-profiles-list .fastcgi-profile-handler {
+  display: inline-block;
+  margin-inline-start: 12px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-control, 3px);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+#php-fpm-profiles-list details[open] > .fastcgi-profile-summary {
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+#php-fpm-profiles-list .fastcgi-profile-editor {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+#php-fpm-profiles-list .fastcgi-profile-editor > label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  grid-row: auto;
+}
+
+#php-fpm-profiles-list .fastcgi-profile-editor > label > :is(input, select, textarea) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+#php-fpm-profiles-list .fastcgi-profile-editor .fastcgi-profile-php-heading {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+#php-fpm-profiles-list .fastcgi-profile-editor .fastcgi-profile-php-heading strong {
+  font-size: 12px;
+}
+
+.fastcgi-php-only-local[hidden],
+#php-fpm-profiles-list .fastcgi-php-only[hidden],
+#php-fpm-profiles-list .fastcgi-profile-php-heading[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 650px) {
+  #php-fpm-profiles-list .fastcgi-profile-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

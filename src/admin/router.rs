@@ -123,6 +123,7 @@ fn admin_vhosts_javascript() -> &'static str {
     static ASSET: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         [
             "(() => {",
+            include_str!("web/vhosts/source.js"),
             include_str!("web/vhosts/core.js"),
             include_str!("web/vhosts/protocol.js"),
             include_str!("web/vhosts/health.js"),
