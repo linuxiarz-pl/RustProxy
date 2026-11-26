@@ -46,4 +46,4 @@ For a welcome or placeholder response use `"kind": "cloudflare_welcome"` or `"ki
 curl -i https://your-host.example/nonexistent
 ```
 
-Check the actual HTTP status and response markup. For a 502 page, first configure interception or a matching generated error, then confirm the body shows `Bad gateway Error 502` and `RustProxy`. Re-test `401` with Basic Auth to ensure the challenge header remains. No Cloudflare account or public network access is needed.
+Check the actual HTTP status and response markup. For a 502 page, first configure interception or a matching generated error, then confirm the body shows `Bad gateway Error 502` and `RustProxy`. Re-test `401` with Basic Auth to ensure the configured Vhost/global HTML is returned while `WWW-Authenticate` and `Cache-Control: private, no-store` remain. PHP/FastCGI and `.htaccess ErrorDocument` error bodies remain application-controlled unless explicitly listed in Vhost `intercept_statuses`; generated Web Server errors use configured error pages without enabling interception. No Cloudflare account or public network access is needed.

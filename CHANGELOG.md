@@ -2,6 +2,12 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.42.4 — Vhost/global error pages for generated Web Server and Basic Auth failures
+
+- **Web Server:** distinguish RustProxy-generated static and filesystem errors from PHP/FastCGI output and `.htaccess ErrorDocument` responses. Generated errors now use the configured Vhost error page, falling back to the global error page and then the Web Server built-in HTML. Application-provided error bodies remain unchanged unless explicitly selected in Vhost `intercept_statuses`.
+- **Basic Auth:** 401, 403, 429 and 503 denials can use Vhost/global error HTML without bypassing security checks. Preserve `WWW-Authenticate`, `Retry-After` and private no-store caching. External authentication provider responses and redirects still bypass custom error pages.
+- **Compatibility:** no JSON configuration migration or change to the default application-origin interception policy.
+
 ## 0.42.3 — Offline Cloudflare-style status pages
 
 - **Page design and success-status hotfix:** show a single status code, label 200 as `HTTP 200` instead of an error, preserve bodyless HTTP 204 when enabling the bulk style, replace the RP mark with the official RustProxy SVG logo, and remove the decorative frame around the bulk switch. Add independent offline welcome/congratulations and placeholder choices in Settings, Vhosts and 404 hosts (existing status restrictions unchanged). The API accepts `cloudflare_welcome` and `cloudflare_placeholder`; old values and existing configurations remain compatible. Added regression tests and updated the generator and guides. Source-only patch; rebuild and run Rust tests before deployment.

@@ -162,9 +162,9 @@ fn denied(status: StatusCode, challenge: Option<&HeaderValue>) -> Response {
             }),
         );
     }
-    response
-        .extensions_mut()
-        .insert(crate::auth_provider::AuthenticationResponse);
+    // Unlike external auth providers, a Basic Auth denial may use the
+    // configured Vhost/global error document. The challenge and retry
+    // headers are retained by pages::replace_error.
     response
 }
 

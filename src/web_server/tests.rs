@@ -119,6 +119,7 @@ async fn missing_files_and_disabled_directory_listing_return_normal_errors() {
     )
     .await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    assert!(missing.extensions().get::<crate::pages::OriginProvidedResponse>().is_none());
     assert_eq!(missing.headers()[CACHE_CONTROL], "no-store");
     assert_eq!(missing.headers()[CONTENT_TYPE], "text/html; charset=utf-8");
     assert_eq!(missing.headers()["x-content-type-options"], "nosniff");

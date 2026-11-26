@@ -838,4 +838,83 @@ async fn proxy_generated_error_responses_use_generic_statuses() {
     let page = std::str::from_utf8(&bytes).unwrap();
     assert!(page.contains("404"));
     assert!(!page.contains("RustProxy: internal"));
+    #[tokio::test]
+    async fn generated_web_errors_use_vhost_then_global_but_origin_errors_keep_their_body() {
+        use http_body_util::BodyExt;
+        let mut config = crate::config::demo_config("127.0.0.1:9000".parse().unwrap());
+        config.pages.errors.insert(404, crate::pages::Page {
+            kind: crate::pages::Kind::Html,
+            status: None,
+            html: "global 404".into(),
+        });
+        let snapshot = crate::config::compile(config.clone(), 1, &validation_policy()).unwrap();
+        let route = snapshot.select("localhost", "/").unwrap();
+        let generated = Response::builder().status(404)
+            .body(Body::from("generated Web Server 404")).unwrap();
+        let mut generated = intercept_route_web_error(generated, route, &snapshot);
+        assert!(should_replace_error_page(&generated, false));
+        crate::pages::replace_error(&mut generated, &snapshot.envelope.config.pages.errors[&404]);
+        assert_eq!(generated.into_body().collect().await.unwrap().to_bytes(), "global 404");
+
+        config.vhosts[0].pages.errors.insert(404, crate::pages::Page {
+            kind: crate::pages::Kind::Html,
+            status: None,
+            html: "vhost 404".into(),
+        });
+        let snapshot = crate::config::compile(config.clone(), 2, &validation_policy()).unwrap();
+        let route = snapshot.select("localhost", "/").unwrap();
+        let generated = Response::builder().status(404)
+            .body(Body::from("generated Web Server 404")).unwrap();
+        let mut generated = intercept_route_web_error(generated, route, &snapshot);
+        assert!(should_replace_error_page(&generated, false));
+        crate::pages::replace_error(&mut generated, &route.frontend.as_ref().unwrap().pages.errors[&404]);
+        assert_eq!(generated.into_body().collect().await.unwrap().to_bytes(), "vhost 404");
+
+        for source in ["PHP/FastCGI", "htaccess ErrorDocument"] {
+            let mut response = Response::builder().status(404)
+                .body(Body::from(source)).unwrap();
+            response.extensions_mut().insert(crate::pages::OriginProvidedResponse);
+            let response = intercept_route_web_error(response, route, &snapshot);
+            assert!(!should_replace_error_page(&response, false));
+            assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), source);
+        }
+
+        config.vhosts[0].pages.intercept_statuses = vec![404];
+        let snapshot = crate::config::compile(config, 3, &validation_policy()).unwrap();
+        let route = snapshot.select("localhost", "/").unwrap();
+        let mut response = Response::builder().status(404)
+            .body(Body::from("application 404")).unwrap();
+        response.extensions_mut().insert(crate::pages::OriginProvidedResponse);
+        let response = intercept_route_web_error(response, route, &snapshot);
+        assert!(!should_replace_error_page(&response, false));
+        assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), "vhost 404");
+    }
+
+    #[tokio::test]
+    async fn basic_auth_denials_keep_challenge_retry_and_private_cache_with_custom_page() {
+        use http_body_util::BodyExt;
+        for (status, challenge, retry) in [
+            (StatusCode::UNAUTHORIZED, Some("Basic realm=\"Restricted\""), None),
+            (StatusCode::TOO_MANY_REQUESTS, None, Some("60")),
+            (StatusCode::SERVICE_UNAVAILABLE, None, Some("1")),
+        ] {
+            let mut response = Response::builder().status(status)
+                .header("cache-control", "private, no-store")
+                .body(Body::from("basic auth failure")).unwrap();
+            if let Some(value) = challenge { response.headers_mut().insert("www-authenticate", value.parse().unwrap()); }
+            if let Some(value) = retry { response.headers_mut().insert("retry-after", value.parse().unwrap()); }
+            assert!(should_replace_error_page(&response, false));
+            crate::pages::replace_error(&mut response, &crate::pages::Page {
+                kind: crate::pages::Kind::Html,
+                status: None,
+                html: "custom auth page".into(),
+            });
+            assert_eq!(response.status(), status);
+            assert_eq!(response.headers().get("cache-control").unwrap(), "private, no-store");
+            assert_eq!(response.headers().get("www-authenticate").map(|v| v.to_str().unwrap()), challenge);
+            assert_eq!(response.headers().get("retry-after").map(|v| v.to_str().unwrap()), retry);
+            assert_eq!(response.into_body().collect().await.unwrap().to_bytes(), "custom auth page");
+        }
+    }
+
 }

@@ -123,7 +123,7 @@
                 }
                 response.extensions_mut().insert(ResponseRulesApplied);
                 response.extensions_mut().insert(StaticSourceResponse);
-                return intercept_route_origin_error(response, route, &snapshot);
+                return intercept_route_web_error(response, route, &snapshot);
                 }
             }
         }
@@ -164,7 +164,7 @@
         response.status(), &fallback_request, &fallback_body,
     ).await { return fallback; }
 
-    let mut response = intercept_route_origin_error(response, route, &snapshot);
+    let mut response = intercept_route_web_error(response, route, &snapshot);
     if revalidation_sent && response.status() == StatusCode::NOT_MODIFIED {
         if let (Some(ticket), Some(cached)) =
             (cache_ticket.as_ref(), cached_revalidation.as_ref())
@@ -183,7 +183,7 @@
                 }
                 hit.response.extensions_mut().insert(ResponseRulesApplied);
                 hit.response.extensions_mut().insert(StaticSourceResponse);
-                return intercept_route_origin_error(hit.response, route, &snapshot);
+                return intercept_route_web_error(hit.response, route, &snapshot);
             }
             return error(StatusCode::SERVICE_UNAVAILABLE,
                 "RustProxy: Web Server cache entry invalidated during revalidation\n");

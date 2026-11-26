@@ -312,6 +312,21 @@ pub fn replace_error(response: &mut Response, page: &Page) {
             replacement.headers_mut().append(name, value.clone());
         }
     }
+    // Authentication challenges must never become shared-cache entries.
+    if response
+        .headers()
+        .get(::http::header::CACHE_CONTROL)
+        .is_some_and(|value| value.as_bytes().split(|&byte| byte == b',').any(|part|
+            part.iter().copied().filter(|byte| !byte.is_ascii_whitespace())
+                .map(|byte| byte.to_ascii_lowercase())
+                .eq(b"private".iter().copied())
+        ))
+    {
+        replacement.headers_mut().insert(
+            ::http::header::CACHE_CONTROL,
+            HeaderValue::from_static("private, no-store"),
+        );
+    }
     *response = replacement;
 }
 pub fn intercept_application_error(
