@@ -13,10 +13,36 @@ use sqlx::{
 };
 use std::{path::Path, time::Duration};
 
-pub const SCHEMA_VERSION: i64 = 12;
+pub const SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].0;
 pub const ADMIN_PREFERENCES_MAX_BYTES: usize = 64 * 1024;
 pub const CERTIFICATE_API_CREDENTIAL_CAPACITY: i64 = 32;
 pub const AUDIT_CAPACITY: i64 = 10_000;
+
+const MIGRATIONS: &[(i64, &str)] = &[
+    (2, include_str!("../migrations/0002_admin.sql")),
+    (
+        3,
+        include_str!("../migrations/0003_certificate_renewals.sql"),
+    ),
+    (4, include_str!("../migrations/0004_admin_preferences.sql")),
+    (5, include_str!("../migrations/0005_certificate_api.sql")),
+    (
+        6,
+        include_str!("../migrations/0006_certificate_api_credentials.sql"),
+    ),
+    (7, include_str!("../migrations/0007_secret_store.sql")),
+    (8, include_str!("../migrations/0008_config_history.sql")),
+    (
+        9,
+        include_str!("../migrations/0009_certificate_api_grants.sql"),
+    ),
+    (10, include_str!("../migrations/0010_dashboard_presets.sql")),
+    (11, include_str!("../migrations/0011_tokens.sql")),
+    (
+        12,
+        include_str!("../migrations/0012_admin_preferences_size.sql"),
+    ),
+];
 
 #[derive(Clone)]
 pub struct Store {
@@ -88,54 +114,23 @@ impl Store {
             .max_connections(4)
             .connect_with(options)
             .await?;
+        let mut tx = pool.begin().await?;
         let version: i64 = sqlx::query_scalar("PRAGMA user_version")
-            .fetch_one(&pool)
+            .fetch_one(&mut *tx)
             .await?;
         ensure!(
             version <= SCHEMA_VERSION,
             "database schema is newer than this binary; refusing downgrade"
         );
-        let mut tx = pool.begin().await?;
-        sqlx::raw_sql(include_str!("../migrations/0002_admin.sql"))
-            .execute(&mut *tx)
-            .await?;
-        sqlx::raw_sql(include_str!("../migrations/0003_certificate_renewals.sql"))
-            .execute(&mut *tx)
-            .await?;
-        sqlx::raw_sql(include_str!("../migrations/0004_admin_preferences.sql"))
-            .execute(&mut *tx)
-            .await?;
-        sqlx::raw_sql(include_str!("../migrations/0005_certificate_api.sql"))
-            .execute(&mut *tx)
-            .await?;
-        sqlx::raw_sql(include_str!(
-            "../migrations/0006_certificate_api_credentials.sql"
-        ))
-        .execute(&mut *tx)
-        .await?;
-        sqlx::raw_sql(include_str!("../migrations/0007_secret_store.sql"))
-            .execute(&mut *tx)
-            .await?;
-        sqlx::raw_sql(include_str!("../migrations/0008_config_history.sql"))
-            .execute(&mut *tx)
-            .await?;
-        sqlx::raw_sql(include_str!(
-            "../migrations/0009_certificate_api_grants.sql"
-        ))
-        .execute(&mut *tx)
-        .await?;
-        sqlx::raw_sql(include_str!("../migrations/0010_dashboard_presets.sql"))
-            .execute(&mut *tx)
-            .await?;
-        sqlx::raw_sql(include_str!("../migrations/0011_tokens.sql"))
-            .execute(&mut *tx)
-            .await?;
-        if version < 12 {
-            sqlx::raw_sql(include_str!(
-                "../migrations/0012_admin_preferences_size.sql"
-            ))
-            .execute(&mut *tx)
-            .await?;
+        for &(target, sql) in MIGRATIONS {
+            if version < target {
+                sqlx::raw_sql(sql)
+                    .execute(&mut *tx)
+                    .await
+                    .with_context(|| {
+                        format!("SQLite schema migration to version {target} failed")
+                    })?;
+            }
         }
         sqlx::query("INSERT OR IGNORE INTO configuration(id, revision, document) VALUES(1, 0, ?)")
             .bind(serde_json::to_string(initial)?)
@@ -147,9 +142,13 @@ impl Store {
         .bind(crate::auth::now())
         .execute(&mut *tx)
         .await?;
-        sqlx::query("PRAGMA user_version = 12")
+        if version < SCHEMA_VERSION {
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "PRAGMA user_version = {SCHEMA_VERSION}"
+            )))
             .execute(&mut *tx)
             .await?;
+        }
         tx.commit().await?;
         Ok(Self { pool })
     }

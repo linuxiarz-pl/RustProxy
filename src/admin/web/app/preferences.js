@@ -316,14 +316,29 @@ for (const [id, direction] of [["dashboard-widget-scroll-prev", -1], ["dashboard
 }
 function refreshChartStylePalette(active = adminPreferences?.chart_style || "default") {
     const target = $("chart-style-palette"); if (!target || !languagePacks.size) return;
-    const buttons = [...ADMIN_CHART_STYLES].map(style => {
-        const button = el("button", undefined, "chart-style-choice"); button.type = "button"; button.dataset.chartPreset = style; button.classList.toggle("active", style === active); button.setAttribute("aria-pressed", String(style === active));
-        const swatches = el("span", undefined, "chart-style-swatches"); for (let i = 1; i <= 4; i++) swatches.append(el("i"));
-        button.append(swatches, el("span", t(CHART_STYLE_KEYS[style]))); button.addEventListener("click", () => { const select = $("ui-chart-style"); if (!select) return; select.value = style; select.dispatchEvent(new Event("change", { bubbles: true })); }); return button;
-    });
-    target.replaceChildren(...buttons);
+    // Keep the selected swatch button mounted; replacing it on click loses focus.
+    for (const style of ADMIN_CHART_STYLES) {
+        let button = [...target.children].find(node => node.dataset.chartPreset === style);
+        if (!button) {
+            button = el("button", undefined, "chart-style-choice"); button.type = "button"; button.dataset.chartPreset = style;
+            const swatches = el("span", undefined, "chart-style-swatches"); for (let i = 1; i <= 4; i++) swatches.append(el("i"));
+            button.append(swatches, el("span"));
+            button.addEventListener("click", () => { const select = $("ui-chart-style"); if (!select) return; select.value = style; select.dispatchEvent(new Event("change", { bubbles: true })); });
+            target.append(button);
+        }
+        button.classList.toggle("active", style === active);
+        button.setAttribute("aria-pressed", String(style === active));
+        const caption = button.lastElementChild, label = t(CHART_STYLE_KEYS[style]);
+        if (caption.textContent !== label) caption.textContent = label;
+    }
 }
-function refreshAppearanceUi() { refreshChartStylePalette(); renderDashboardWidgetSettings(); renderRefreshPreferences(adminPreferences?.refresh); window.rustProxyDashboardLayout?.refresh?.(); window.rustProxySettings?.refreshSearch?.(); }
+function refreshAppearanceUi({ palette = true, widgets = true, refresh = true, presets = true, search = true } = {}) {
+    if (palette) refreshChartStylePalette();
+    if (widgets) renderDashboardWidgetSettings();
+    if (refresh) renderRefreshPreferences(adminPreferences?.refresh);
+    if (presets) window.rustProxyDashboardLayout?.refresh?.();
+    if (search) window.rustProxySettings?.refreshSearch?.();
+}
 function formatDateTime(value) { const date = value instanceof Date ? value : new Date(value); if (Number.isNaN(date.getTime())) return String(date); return formatDateParts(date, true, (adminPreferences?.time_format || "24h") === "12h"); }
 function formatTime(value) { const date = value instanceof Date ? value : new Date(value); if (Number.isNaN(date.getTime())) return String(date); return formatDateParts(date, false, (adminPreferences?.time_format || "24h") === "12h"); }
 function applyAdminPreferences(value, cache = true) {
@@ -336,10 +351,23 @@ function applyAdminPreferences(value, cache = true) {
     const savedHeights = normalizeDashboardWidgetHeights(value.dashboard_widget_heights);
     const savedAutoFit = value.dashboard_auto_fit !== false;
     const savedPositions = normalizeDashboardWidgetPositions(value.dashboard_widget_positions);
-    window.rustProxyOverviewRows?.setPositions?.(editing ? editing.positions : savedPositions);
-    window.rustProxyOverviewRows?.setAutoFit?.(editing ? editing.autoFit !== false : savedAutoFit);
-    if (editing) applyDashboardLayout(editing.order, editing.hidden, editing.sizes, editing.heights);
-    else applyDashboardLayout(savedOrder, savedHidden, savedSizes, savedHeights);
+    // A saved table column (or any unrelated preference) must not re-apply the
+    // dashboard layout. Moving its cards detaches focused controls and shifts
+    // the page, even if the selected dashboard layout has not changed.
+    const layoutChanged = !adminPreferences || JSON.stringify([
+        adminPreferences.dashboard_widgets, adminPreferences.dashboard_hidden_widgets,
+        adminPreferences.dashboard_widget_sizes, adminPreferences.dashboard_widget_heights,
+        adminPreferences.dashboard_auto_fit, adminPreferences.dashboard_widget_positions,
+    ]) !== JSON.stringify([
+        savedOrder, savedHidden, savedSizes, savedHeights, savedAutoFit, savedPositions,
+    ]);
+    if (layoutChanged) {
+        window.rustProxyOverviewRows?.setPositions?.(editing ? editing.positions : savedPositions);
+        window.rustProxyOverviewRows?.setAutoFit?.(editing ? editing.autoFit !== false : savedAutoFit);
+        if (editing) applyDashboardLayout(editing.order, editing.hidden, editing.sizes, editing.heights);
+        else applyDashboardLayout(savedOrder, savedHidden, savedSizes, savedHeights);
+    }
+    const languageChanged = !adminPreferences || adminPreferences.language !== normalizeAdminLanguage(value.language);
     const normalized = {
         ...value,
         refresh: normalizeRefreshPreferences(value.refresh),
@@ -347,18 +375,30 @@ function applyAdminPreferences(value, cache = true) {
         time_format: applyAdminTimeFormat(value.time_format), chart_style: applyAdminChartStyle(value.chart_style), chart_axes: applyAdminChartAxes(value.chart_axes), chart_tooltips: applyAdminChartTooltips(value.chart_tooltips), interface_icons: applyAdminInterfaceIcons(value.interface_icons), logo_animation: applyAdminLogoAnimation(value.logo_animation), stable_dialog_position: applyAdminStableDialogPosition(value.stable_dialog_position), switch_controls: applyAdminSwitchControls(value.switch_controls), button_style: applyAdminButtonStyle(value.button_style), corner_style: applyAdminCornerStyle(value.corner_style, cache), table_density: applyAdminTableDensity(value.table_density),
         dashboard_density: applyAdminDashboardDensity(value.dashboard_density), dashboard_widgets: savedOrder, dashboard_hidden_widgets: savedHidden, dashboard_widget_sizes: savedSizes, dashboard_widget_heights: savedHeights, dashboard_widget_positions: savedPositions, dashboard_auto_fit: savedAutoFit,
     };
+    const changed = (...keys) => !adminPreferences || keys.some(key =>
+        JSON.stringify(adminPreferences[key]) !== JSON.stringify(normalized[key]));
+    const refreshChanged = changed("refresh");
+    const paletteChanged = changed("chart_style") || languageChanged;
+    const widgetSettingsChanged = layoutChanged || languageChanged;
+    const sidebarChanged = changed("sidebar_collapsed");
+    const poolOrVhostChanged = changed("backend_table_columns", "backend_table_sort", "backend_table_descending", "backend_table_responsive_charts", "vhost_list_sort", "vhost_list_descending");
+    const dockerChanged = changed("docker_vhost_sort", "docker_vhost_descending");
+    const redirectChanged = changed("redirect_list_sort", "redirect_list_descending");
+    const notfoundChanged = changed("notfound_list_sort", "notfound_list_descending");
+    const streamChanged = changed("stream_list_sort", "stream_list_descending");
     adminPreferences = normalized;
-    window.rustProxyRefresh?.update(normalized.refresh);
-    renderRefreshPreferences(normalized.refresh);
-    window.rustProxyVhosts?.applyPreferences(normalized);
-    window.rustProxyDocker?.applyPreferences(normalized);
-    window.rustProxyRedirects?.applyPreferences(normalized);
-    window.rustProxyNotFound?.applyPreferences(normalized);
-    window.rustProxyStreams?.applyPreferences(normalized);
-    if (languagePacks.size) translate();
-    refreshAppearanceUi();
-    window.rustProxySidebar?.applyPreference?.(normalized.sidebar_collapsed === true);
-    window.rustProxyOverviewRows?.reveal?.();
+    if (refreshChanged) window.rustProxyRefresh?.update(normalized.refresh);
+    if (poolOrVhostChanged) window.rustProxyVhosts?.applyPreferences(normalized);
+    if (dockerChanged) window.rustProxyDocker?.applyPreferences(normalized);
+    if (redirectChanged) window.rustProxyRedirects?.applyPreferences(normalized);
+    if (notfoundChanged) window.rustProxyNotFound?.applyPreferences(normalized);
+    if (streamChanged) window.rustProxyStreams?.applyPreferences(normalized);
+    // Only a real language change requires translating/re-rendering the whole panel.
+    if (languagePacks.size && languageChanged) translate();
+    else refreshAppearanceUi({ palette: paletteChanged, widgets: widgetSettingsChanged,
+        refresh: refreshChanged, presets: layoutChanged, search: false });
+    if (sidebarChanged) window.rustProxySidebar?.applyPreference?.(normalized.sidebar_collapsed === true);
+    if (layoutChanged) window.rustProxyOverviewRows?.reveal?.();
     return normalized;
 }
 try { applyAdminTheme(localStorage.getItem("rp-theme") || "dark", false); } catch { applyAdminTheme("dark", false); }

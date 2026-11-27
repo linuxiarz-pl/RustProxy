@@ -2639,6 +2639,8 @@
         "phpProfileNew": "New PHP-FPM profile",
         "phpProfileId": "Profile ID",
         "phpProfileName": "Profile name",
+        "phpProfileIdHelp": "Generated automatically from the profile name. Select Change to edit it when creating a profile; saved IDs stay fixed because Web Services reference them.",
+        "phpProfileNameHelp": "Name shown in the profile list and Web Service selector. Changing it does not change the profile ID.",
         "phpProfileAdminValues": "PHP administrator INI overrides (PHP_ADMIN_VALUE)",
         "phpProfileInUse": "Profile is used by",
         "phpProfileDelete": "Delete this PHP-FPM profile?",

@@ -81,7 +81,7 @@ async fn serve_file(
             server_port: 443,
             tls: true,
             version: http::Version::HTTP_2,
-        authenticated_user: None,
+            authenticated_user: None,
         },
     )
     .await

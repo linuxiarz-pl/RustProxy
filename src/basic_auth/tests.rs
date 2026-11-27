@@ -117,7 +117,7 @@ mod tests {
         let response = auth.authorize(
             &mut headers, true, "127.0.0.1".parse().unwrap(),
             Arc::new(Semaphore::new(2)), &Limits::default()
-        ).await.err().expect("queue exhaustion must deny access");
+        ).await.expect_err("queue exhaustion must deny access");
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(response.headers().get("retry-after").unwrap(), "1");
         assert!(!headers.contains_key("authorization"));

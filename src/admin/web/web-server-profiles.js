@@ -49,13 +49,19 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
     summary.append(title, kindBadge);
     const editor = document.createElement("form"); editor.className = "vh-grid fastcgi-profile-editor"; editor.noValidate = true;
     const namedInput = (key, value, readonly = false) => {
-      const wrapper = el("label");
+      const wrapper = el("label", undefined, "fastcgi-profile-identity");
       wrapper.append(el("span", t(key)));
       const input = document.createElement("input"); input.value = value || ""; input.maxLength = key === "phpProfileId" ? 64 : 96;
       input.required = true; input.readOnly = readonly; wrapper.append(input); editor.append(wrapper); return input;
     };
-    const idInput = namedInput("phpProfileId", profile.id, !creating);
     const nameInput = namedInput("phpProfileName", profile.name);
+    const idInput = namedInput("phpProfileId", profile.id, !creating);
+    window.rustProxyAutoId.attach(idInput, {
+      elements: [nameInput],
+      taken: () => (envelope?.config.php_fpm_profiles || []).map(item => item.id)
+    });
+    idInput.closest("label").append(el("small", t("phpProfileIdHelp"), "fine fastcgi-profile-identity-help"));
+    nameInput.closest("label").append(el("small", t("phpProfileNameHelp"), "fine fastcgi-profile-identity-help"));
     const controls = {};
     const phpOnlyWrappers = [];
     let phpOnlySection;

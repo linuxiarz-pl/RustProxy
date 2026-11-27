@@ -17,7 +17,7 @@ use tokio::sync::Semaphore;
 use zeroize::Zeroizing;
 
 const MAX_WAITING_VERIFICATIONS: usize = 64;
-const WORKER_WAIT_TIMEOUT: Duration = Duration::from_secs(3);
+const WORKER_WAIT_TIMEOUT: Duration = Duration::from_secs(15);
 
 fn realm() -> String {
     "Restricted".into()

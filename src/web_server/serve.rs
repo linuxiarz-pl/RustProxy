@@ -1,10 +1,10 @@
 use super::{
+    config::FastCgiHandler,
     fastcgi::{
         method_not_allowed_response, php_for_path, php_response, protected_script_without_handler,
     },
     filesystem::{list_directory_sync, path_components, FilesystemRoot},
     htaccess,
-    config::FastCgiHandler,
     response::{
         add_service_headers, builtin_error_response, directory_listing, directory_redirect,
         file_response, io_response, status_response,
@@ -33,8 +33,12 @@ async fn resolve_script_path_info(
         let script_path = format!("/{}", components[..=script_end].join("/"));
         // Preserve the exact suffix, including its final slash. Apache
         // front controllers depend on PATH_INFO retaining that slash.
-        let Some(path_info) = requested_path.strip_prefix(&script_path)
-            .filter(|suffix| suffix.starts_with('/')) else { continue; };
+        let Some(path_info) = requested_path
+            .strip_prefix(&script_path)
+            .filter(|suffix| suffix.starts_with('/'))
+        else {
+            continue;
+        };
         if !htaccess::accept_path_info(service.htaccess.as_ref(), &script_path, php.path_info) {
             continue;
         }
@@ -123,7 +127,7 @@ async fn serve_inner(
             return status_response(
                 StatusCode::BAD_REQUEST,
                 "RustProxy: invalid .htaccess rewrite target\n",
-            )
+            );
         }
     };
     if crate::acl::validate_decoded_routing_path(&rewritten_path).is_err()
@@ -135,12 +139,18 @@ async fn serve_inner(
                     htaccess::protected_component(service.htaccess.as_ref(), component)
                 })
             })
-        || htaccess::denied(service.htaccess.as_ref(), &rewritten_path, context.client_ip)
+        || htaccess::denied(
+            service.htaccess.as_ref(),
+            &rewritten_path,
+            context.client_ip,
+        )
     {
         return builtin_error_response(StatusCode::FORBIDDEN, &method);
     }
     if let Ok(components) = path_components(&rewritten_path) {
-        if let Some((script_path, path_info)) = resolve_script_path_info(service, &components, &rewritten_path).await {
+        if let Some((script_path, path_info)) =
+            resolve_script_path_info(service, &components, &rewritten_path).await
+        {
             let script_components = path_components(&script_path).unwrap_or_default();
             if hardening_denied_path(service, &script_path)
                 || script_components.iter().any(|component| {
@@ -188,7 +198,11 @@ async fn serve_inner(
         || components
             .iter()
             .any(|component| htaccess::protected_component(service.htaccess.as_ref(), component))
-        || htaccess::denied(service.htaccess.as_ref(), &effective_path, context.client_ip)
+        || htaccess::denied(
+            service.htaccess.as_ref(),
+            &effective_path,
+            context.client_ip,
+        )
     {
         return builtin_error_response(StatusCode::FORBIDDEN, &method);
     }
@@ -253,7 +267,10 @@ async fn serve_inner(
             .await;
         }
         if protected_script_without_handler(service, &public_path)
-            || service.php.as_ref().is_some_and(|php| php.handler == FastCgiHandler::Fcgiwrap)
+            || service
+                .php
+                .as_ref()
+                .is_some_and(|php| php.handler == FastCgiHandler::Fcgiwrap)
         {
             // A CGI-only root must never expose any non-executed file.
             return builtin_error_response(StatusCode::FORBIDDEN, &method);
@@ -311,7 +328,10 @@ async fn serve_inner(
                     .await;
                 }
                 if protected_script_without_handler(service, &public_path)
-                    || service.php.as_ref().is_some_and(|php| php.handler == FastCgiHandler::Fcgiwrap)
+                    || service
+                        .php
+                        .as_ref()
+                        .is_some_and(|php| php.handler == FastCgiHandler::Fcgiwrap)
                 {
                     return builtin_error_response(StatusCode::FORBIDDEN, &method);
                 }
@@ -350,12 +370,16 @@ async fn serve_inner(
     if method != Method::GET && method != Method::HEAD {
         return method_not_allowed_response();
     }
-    if service.php.as_ref().is_some_and(|php| php.handler == FastCgiHandler::Fcgiwrap)
+    if service
+        .php
+        .as_ref()
+        .is_some_and(|php| php.handler == FastCgiHandler::Fcgiwrap)
         || !htaccess::directory_listing(
-        service.htaccess.as_ref(),
-        &components,
-        service.directory_listing,
-    ) {
+            service.htaccess.as_ref(),
+            &components,
+            service.directory_listing,
+        )
+    {
         return builtin_error_response(StatusCode::FORBIDDEN, &method);
     }
     let root = FilesystemRoot::for_service(service);
@@ -426,7 +450,7 @@ pub async fn serve(
     // documents. Normal requests without that feature avoid header cloning.
     let error_request = ((request_method == Method::GET || request_method == Method::HEAD)
         && htaccess::has_error_documents(service.htaccess.as_ref()))
-        .then(|| (headers.clone(), context.clone()));
+    .then(|| (headers.clone(), context.clone()));
     let mut response = serve_inner(service, method, headers, uri, path, body, context).await;
     let original_status = response.status();
     let mut used_local_error_document = false;
@@ -434,25 +458,42 @@ pub async fn serve(
     // provide their own error body; do not open a second FastCGI request while
     // the first one's streamed response could still hold a backend permit.
     if (original_status.is_client_error() || original_status.is_server_error())
-        && !matches!(response.extensions().get::<crate::web_server::metrics::ResponseKind>(),
-            Some(crate::web_server::metrics::ResponseKind::Php))
+        && !matches!(
+            response
+                .extensions()
+                .get::<crate::web_server::metrics::ResponseKind>(),
+            Some(crate::web_server::metrics::ResponseKind::Php)
+        )
     {
         if let Some((mut error_headers, replacement_context)) = error_request {
-            if let Some(target) = htaccess::error_document(service.htaccess.as_ref(), path, original_status) {
+            if let Some(target) =
+                htaccess::error_document(service.htaccess.as_ref(), path, original_status)
+            {
                 let target_path = target.split('?').next().unwrap_or_default();
                 if target_path != path {
                     if let Ok(target_uri) = target.parse::<Uri>() {
                         // Serve the full error document, never a Range or 304
                         // response produced from the original request headers.
                         for name in [
-                            http::header::RANGE, http::header::IF_RANGE,
-                            http::header::IF_MODIFIED_SINCE, http::header::IF_NONE_MATCH,
-                            http::header::IF_MATCH, http::header::IF_UNMODIFIED_SINCE,
-                        ] { error_headers.remove(name); }
+                            http::header::RANGE,
+                            http::header::IF_RANGE,
+                            http::header::IF_MODIFIED_SINCE,
+                            http::header::IF_NONE_MATCH,
+                            http::header::IF_MATCH,
+                            http::header::IF_UNMODIFIED_SINCE,
+                        ] {
+                            error_headers.remove(name);
+                        }
                         let replacement = serve_inner(
-                            service, request_method.clone(), error_headers, target_uri,
-                            target_path, Body::empty(), replacement_context,
-                        ).await;
+                            service,
+                            request_method.clone(),
+                            error_headers,
+                            target_uri,
+                            target_path,
+                            Body::empty(),
+                            replacement_context,
+                        )
+                        .await;
                         if replacement.status() == StatusCode::OK {
                             response = replacement;
                             used_local_error_document = true;
@@ -468,7 +509,9 @@ pub async fn serve(
     // by Vhost/global pages in the outer HTTP response pipeline.
     if used_local_error_document
         || matches!(
-            response.extensions().get::<crate::web_server::metrics::ResponseKind>(),
+            response
+                .extensions()
+                .get::<crate::web_server::metrics::ResponseKind>(),
             Some(crate::web_server::metrics::ResponseKind::Php)
         )
     {
@@ -484,7 +527,9 @@ pub async fn serve(
     if used_local_error_document {
         // A local ErrorDocument is still an error response, even if the page's
         // normal Cache-Control or Expires rules say that successful pages are public.
-        response.headers_mut().insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        response
+            .headers_mut()
+            .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
         response.headers_mut().remove(http::header::EXPIRES);
     }
     strip_unnecessary_headers(&mut response, service);

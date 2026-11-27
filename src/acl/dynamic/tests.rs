@@ -94,8 +94,14 @@ mod tests {
         });
         let names = configured_hostnames(&config).unwrap();
         assert_eq!(names, vec!["my-home.example"]);
-        let empty = HashMap::new();
-        let pending = status_for_name(names[0].clone(), &empty, &empty, Instant::now());
+        let empty_cache: HashMap<String, Addresses> = HashMap::new();
+        let empty_diagnostics: HashMap<String, DnsDiagnostic> = HashMap::new();
+        let pending = status_for_name(
+            names[0].clone(),
+            &empty_cache,
+            &empty_diagnostics,
+            Instant::now(),
+        );
         assert_eq!(pending.state, "pending");
         let ip: IpAddr = "192.0.2.10".parse().unwrap();
         let entries = HashMap::from([(
@@ -130,7 +136,7 @@ mod tests {
                 error: Some("NXDOMAIN".into()),
             },
         )]);
-        let failed = status_for_name(names[0].clone(), &empty, &failure, Instant::now());
+        let failed = status_for_name(names[0].clone(), &empty_cache, &failure, Instant::now());
         assert_eq!(failed.state, "failed");
         assert_eq!(failed.error.as_deref(), Some("NXDOMAIN"));
     }

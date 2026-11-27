@@ -2639,6 +2639,8 @@
         "phpProfileNew": "Nowy profil PHP-FPM",
         "phpProfileId": "ID profilu",
         "phpProfileName": "Nazwa profilu",
+        "phpProfileIdHelp": "ID tworzy się automatycznie z nazwy profilu. Kliknij Zmień, aby ustawić je ręcznie podczas tworzenia. Zapisane ID pozostaje stałe, ponieważ odwołują się do niego usługi.",
+        "phpProfileNameHelp": "Nazwa widoczna na liście profili i przy wyborze w Web Service. Jej zmiana nie zmienia ID profilu.",
         "phpProfileAdminValues": "Administracyjne ustawienia PHP (PHP_ADMIN_VALUE)",
         "phpProfileInUse": "Profil jest używany przez",
         "phpProfileDelete": "Usunąć profil PHP-FPM?",

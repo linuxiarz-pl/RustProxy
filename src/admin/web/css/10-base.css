@@ -1769,6 +1769,27 @@ html[data-interface-icons="true"] :is(button, a, summary)>svg.ui-icon {
   min-width: 0;
 }
 
+#php-fpm-profiles-list .fastcgi-profile-editor>label.fastcgi-profile-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  grid-row: auto;
+  gap: 5px;
+}
+
+#php-fpm-profiles-list .fastcgi-profile-identity>span:first-child {
+  display: block;
+  min-height: 1em;
+  color: var(--text);
+}
+
+#php-fpm-profiles-list .fastcgi-profile-identity-help {
+  display: block;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+
 #php-fpm-profiles-list .fastcgi-profile-editor .fastcgi-profile-php-heading {
   padding-top: 6px;
   border-top: 1px solid var(--line);

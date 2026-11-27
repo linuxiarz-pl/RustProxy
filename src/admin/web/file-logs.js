@@ -12,9 +12,6 @@
     let availableColumns = new Set(defaultColumnIds);
     let visibleColumns = new Set(defaultColumnIds);
     let sortBy = "time", sortDescending = true, pendingRefresh = false;
-
-    // Sources are shown per log (a site with all its rotations); the File picker
-    // narrows to one rotation. Rotation 0 is the file being written.
     let groups = new Map(), statusFilter = "", eventFilter = "";
     const SCOPE_ORDER = ["vhost", "redirect", "host404", "unmatched", "access", "error"];
     const sourceSelect = () => $("file-log-source");
@@ -75,7 +72,6 @@
             options.push(optgroup);
         }
         select.replaceChildren(...options);
-        // A file id (older bookmark) selects its group.
         const owner = [...groups.values()].find(group => group.id === previous || group.files.some(file => file.id === previous));
         select.value = owner ? owner.id : "all";
         renderFiles(owner && owner.files.some(file => file.id === previousFile) ? previousFile : owner?.files.some(file => file.id === previous) ? previous : "all");
@@ -175,40 +171,68 @@
     function syncHeaders() {
         const row = $("file-logs-table-head").querySelector("tr");
         const headers = orderedColumns().filter(id => visibleColumns.has(id)).map(id => {
-            const header = el("th"); header.dataset.fileLogColumn = id;
+            let header = [...row.children].find(node => node.dataset.fileLogColumn === id);
+            if (!header) {
+                header = el("th"); header.dataset.fileLogColumn = id;
+                const button = el("button", undefined, "file-log-sort-button"); button.type = "button";
+                const caption = el("span");
+                const key = specialLabels.get(id); if (key) caption.dataset.i18n = key;
+                const arrow = el("span", undefined, "file-log-sort-indicator"); arrow.setAttribute("aria-hidden", "true");
+                button.addEventListener("click", () => {
+                    sortDescending = sortBy === id ? !sortDescending : false;
+                    sortBy = id; selectedIndex = null; offset = 0;
+                    syncHeaders(); void savePreferences(); void refresh(true);
+                });
+                button.append(caption, arrow); header.append(button);
+            }
             header.setAttribute("aria-sort", sortBy === id ? (sortDescending ? "descending" : "ascending") : "none");
-            const button = el("button", undefined, "file-log-sort-button"); button.type = "button";
-            const caption = el("span", columnLabel(id));
-            const key = specialLabels.get(id); if (key) caption.dataset.i18n = key;
-            const arrow = el("span", sortBy === id ? (sortDescending ? "↓" : "↑") : "↕", "file-log-sort-indicator");
-            arrow.setAttribute("aria-hidden", "true");
+            const button = header.firstElementChild;
+            const caption = button.firstElementChild, title = columnLabel(id);
+            if (caption.textContent !== title) caption.textContent = title;
+            const arrow = button.lastElementChild, symbol = sortBy === id ? (sortDescending ? "↓" : "↑") : "↕";
+            if (arrow.textContent !== symbol) arrow.textContent = symbol;
             const willDescend = sortBy === id ? !sortDescending : false;
-            button.title = `${t(willDescend ? "fileLogsSortDescending" : "fileLogsSortAscending")}: ${columnLabel(id)}`;
+            button.title = `${t(willDescend ? "fileLogsSortDescending" : "fileLogsSortAscending")}: ${title}`;
             button.setAttribute("aria-label", button.title);
-            button.addEventListener("click", () => {
-                sortDescending = sortBy === id ? !sortDescending : false;
-                sortBy = id; selectedIndex = null; offset = 0;
-                syncHeaders(); void savePreferences(); void refresh(true);
-            });
-            button.append(caption, arrow); header.append(button);
             return header;
         });
-        row.replaceChildren(...headers);
+        let cursor = row.firstElementChild;
+        for (const header of headers) {
+            if (header === cursor) cursor = cursor.nextElementSibling;
+            else row.insertBefore(header, cursor);
+        }
+        while (cursor) { const next = cursor.nextElementSibling; cursor.remove(); cursor = next; }
     }
     function syncColumnPicker() {
         const picker = $("file-log-column-options");
-        picker.replaceChildren(...orderedColumns().map(id => {
-            const label = el("label", undefined, "check log-column-option");
-            const input = document.createElement("input"); input.type = "checkbox"; input.checked = visibleColumns.has(id); input.dataset.column = id;
-            const text = el("span", columnLabel(id));
-            const key = specialLabels.get(id); if (key) text.dataset.i18n = key;
-            input.addEventListener("change", () => {
-                if (!input.checked && visibleColumns.size === 1) { input.checked = true; toast(t("fileLogsColumnsRequired"), true); return; }
-                if (input.checked) visibleColumns.add(id); else visibleColumns.delete(id);
-                syncHeaders(); renderRows(); void savePreferences();
-            });
-            label.append(input, text); return label;
-        }));
+        const ordered = orderedColumns();
+        for (const id of ordered) {
+            let input = [...picker.querySelectorAll("input[data-column]")].find(node => node.dataset.column === id);
+            if (!input) {
+                const label = el("label", undefined, "check log-column-option");
+                input = document.createElement("input"); input.type = "checkbox"; input.dataset.column = id;
+                const text = el("span");
+                const key = specialLabels.get(id); if (key) text.dataset.i18n = key;
+                input.addEventListener("change", () => {
+                    if (!input.checked && visibleColumns.size === 1) { input.checked = true; toast(t("fileLogsColumnsRequired"), true); return; }
+                    if (input.checked) visibleColumns.add(id); else visibleColumns.delete(id);
+                    syncHeaders(); renderRows(); void savePreferences();
+                });
+                label.append(input, text); picker.append(label);
+            }
+            input.checked = visibleColumns.has(id);
+            const caption = input.nextElementSibling, text = columnLabel(id);
+            if (caption.textContent !== text) caption.textContent = text;
+        }
+
+
+        let cursor = picker.firstElementChild;
+        for (const id of ordered) {
+            const label = [...picker.children].find(node => node.querySelector("input")?.dataset.column === id);
+            if (label === cursor) cursor = cursor.nextElementSibling;
+            else picker.insertBefore(label, cursor);
+        }
+        while (cursor) { const next = cursor.nextElementSibling; cursor.remove(); cursor = next; }
     }
     function applyPreferences(preferences) {
         const selected = Array.isArray(preferences?.file_log_columns)
@@ -277,11 +301,14 @@
     }
 
     function renderRows(entries = currentEntries) {
+        const body = $("file-log-rows"), focusedRow = document.activeElement?.closest?.("tr[data-file-log-entry-index]");
+        const focusedIndex = focusedRow && body.contains(focusedRow) ? Number(focusedRow.dataset.fileLogEntryIndex) : -1;
+        const focusedEntry = focusedIndex >= 0 ? currentEntries[focusedIndex] : null;
         currentEntries = entries;
         const ids = orderedColumns().filter(id => visibleColumns.has(id));
         const nodes = [];
         entries.forEach((entry, index) => {
-            const row = el("tr"); row.tabIndex = 0; row.classList.toggle("selected", selectedIndex === index);
+            const row = el("tr"); row.tabIndex = 0; row.dataset.fileLogEntryIndex = String(index); row.classList.toggle("selected", selectedIndex === index);
             const status = Number(entry.status) || 0; if (status >= 100) row.dataset.statusClass = `${Math.floor(status / 100)}xx`;
             if (entry.event && entry.event !== "request") row.dataset.event = entry.event;
             row.setAttribute("aria-expanded", selectedIndex === index ? "true" : "false");
@@ -298,7 +325,11 @@
             row.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(); } });
             nodes.push(row); if (selectedIndex === index) nodes.push(detailRow(entry));
         });
-        $("file-log-rows").replaceChildren(...nodes);
+        preserveScrollAnchor(() => body.replaceChildren(...nodes));
+
+        if (focusedIndex >= 0 && entries[focusedIndex] === focusedEntry) {
+            body.querySelector(`tr[data-file-log-entry-index="${focusedIndex}"]`)?.focus({ preventScroll: true });
+        }
         $("file-logs-empty").hidden = entries.length !== 0;
     }
     function queryString() {
@@ -344,7 +375,7 @@
         } catch (error) { toast(error.message, true); }
         finally { busy = false; $("file-logs-refresh").disabled = false; if (pendingRefresh) { pendingRefresh = false; void refresh(); } }
     }
-    // Status line: what is shown, the time range and which files were read.
+
     function renderSummary(value) {
         const summary = $("file-log-summary"); summary.replaceChildren();
         const from = lastTotal ? offset + 1 : 0, to = Math.min(offset + currentLimit(), lastTotal);
@@ -409,7 +440,6 @@
     for (const chip of document.querySelectorAll("#file-log-chips .file-log-chip")) {
         chip.addEventListener("click", () => { statusFilter = chip.dataset.status || ""; eventFilter = chip.dataset.event || ""; syncChips(); void refresh(true); });
     }
-    // Search syntax help opens inline under the search field (works on phones too).
     const syntaxToggle = $("file-log-syntax-toggle"), syntax = $("file-log-syntax");
     syntaxToggle.addEventListener("click", () => { syntax.hidden = !syntax.hidden; syntaxToggle.setAttribute("aria-expanded", String(!syntax.hidden)); syntaxToggle.classList.toggle("active", !syntax.hidden); });
     for (const example of syntax.querySelectorAll(".file-log-syntax-examples button")) {

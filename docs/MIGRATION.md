@@ -10,7 +10,9 @@ This guide covers upgrades that need operator action and the included Nginx Prox
 4. Read release notes for cache compatibility, configuration changes, API token permissions and listeners requiring restart.
 5. Update with a maintenance window. Test production DNS, TLS, Vhost routes, access, cache behavior, PHP, Docker, Streams, logging and backup recovery before considering the upgrade complete.
 
-A managed install uses `update.sh`; an unmanaged source-tree install must follow the supplied stopped upgrade path. Never overwrite an active database by extracting a ZIP over live private data. RustProxy normally applies forward SQLite schema migrations as needed; do not manually edit internal migration tables.
+A managed install uses `update.sh`; an unmanaged source-tree install must follow the supplied stopped upgrade path. Never overwrite an active database by extracting a ZIP over live private data. RustProxy applies only the SQLite schema migrations newer than the database's `PRAGMA user_version`, inside one transaction. If a migration fails, the schema version and data changes roll back together and startup fails without resetting the database. Do not change `user_version` manually.
+
+The existing `admin_preferences` table is upgraded from a 4 KiB to a 64 KiB document limit by a one-time copy-and-rename migration (version 12). SQLite cannot alter a column's `CHECK` constraint in place; the original preference row and its administrator foreign key are preserved. Databases already on schema version 12 are not rebuilt on restart. Keep a verified backup before updating a production installation.
 
 ## Notable compatibility points
 

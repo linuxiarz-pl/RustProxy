@@ -186,7 +186,9 @@ impl Page {
             Kind::Welcome => include_str!("../admin/web/demo.html").to_owned(),
             Kind::Builtin => builtin_application_page(status),
             Kind::CloudflareWelcome => include_str!("../admin/web/cf_page/welcome.html").to_owned(),
-            Kind::CloudflarePlaceholder => include_str!("../admin/web/cf_page/placeholder.html").to_owned(),
+            Kind::CloudflarePlaceholder => {
+                include_str!("../admin/web/cf_page/placeholder.html").to_owned()
+            }
             Kind::Cloudflare => cloudflare_style_page(status)
                 .map(str::to_owned)
                 .unwrap_or_else(|| builtin_application_page(status)),
@@ -316,11 +318,15 @@ pub fn replace_error(response: &mut Response, page: &Page) {
     if response
         .headers()
         .get(::http::header::CACHE_CONTROL)
-        .is_some_and(|value| value.as_bytes().split(|&byte| byte == b',').any(|part|
-            part.iter().copied().filter(|byte| !byte.is_ascii_whitespace())
-                .map(|byte| byte.to_ascii_lowercase())
-                .eq(b"private".iter().copied())
-        ))
+        .is_some_and(|value| {
+            value.as_bytes().split(|&byte| byte == b',').any(|part| {
+                part.iter()
+                    .copied()
+                    .filter(|byte| !byte.is_ascii_whitespace())
+                    .map(|byte| byte.to_ascii_lowercase())
+                    .eq(b"private".iter().copied())
+            })
+        })
     {
         replacement.headers_mut().insert(
             ::http::header::CACHE_CONTROL,
