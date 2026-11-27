@@ -457,15 +457,14 @@
   min-width: 520px;
 }
 
-.docker-policy-editor {
-  margin: 12px 0;
-  border: 1px solid var(--line);
-  padding: 12px;
+/* HTTP policies are nested in the Docker service "Headers" section and use the
+   same disclosure row as the other Docker service sections. */
+.docker-headers-editor .docker-policy-editor {
+  margin-top: 12px;
 }
 
-.docker-policy-editor>summary {
-  cursor: pointer;
-  font-weight: 600;
+.docker-policy-editor>.http-policy-editor {
+  margin-top: 10px;
 }
 
 @media (max-width: 760px) {

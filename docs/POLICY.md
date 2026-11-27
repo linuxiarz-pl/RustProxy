@@ -17,7 +17,7 @@ below. VCL remains the owner of its existing cache-rule precedence and terminal
 
 - In the panel, open **Settings → Rules & headers → HTTP policies** globally,
   **Vhost → Headers → HTTP policies**, the location's **HTTP policies** section,
-  or the Docker assignment's policy section. The shared editor offers a rule
+  or **Docker Vhosts → service → Headers → HTTP policies** for a Docker assignment. The shared editor offers a rule
   builder, scenario presets, a JSON view, import preview and a draft tester.
   Global settings use the same editor at `settings?tab=policies`. Reordering uses
   the visible rule order; switching views preserves the same policy object.

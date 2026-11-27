@@ -3250,3 +3250,188 @@ async fn htaccess_php_error_document_preserves_status_and_passes_its_own_query()
     assert_eq!(params["QUERY_STRING"], "404");
     assert_eq!(params["REQUEST_URI"], "/error.php?404");
 }
+
+/// One encoded FastCGI record (request id 1), as a responder writes it.
+fn fcgi_record_bytes(kind: u8, content: &[u8]) -> Vec<u8> {
+    let padding = (8 - content.len() % 8) % 8;
+    let mut record = vec![1, kind, 0, 1];
+    record.extend_from_slice(&(content.len() as u16).to_be_bytes());
+    record.extend_from_slice(&[padding as u8, 0]);
+    record.extend_from_slice(content);
+    record.resize(record.len() + padding, 0);
+    record
+}
+
+fn php_fixture_service(root: &Path, address: std::net::SocketAddr) -> CompiledService {
+    std::fs::write(root.join("index.php"), b"<?php echo 'SOURCE';").unwrap();
+    let mut configured = Service {
+        id: "php-buffered".into(),
+        name: "PHP buffered".into(),
+        document_root: root.to_path_buf(),
+        index: vec!["index.php".into()],
+        php: Php {
+            enabled: true,
+            endpoint: format!("tcp:{address}"),
+            connect_timeout_ms: 500,
+            request_timeout_ms: 5_000,
+            max_concurrent_requests: 2,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    configured.validate().unwrap();
+    configured.compile().unwrap()
+}
+
+/// Reads one complete FastCGI request and returns (params, stdin).
+async fn read_fastcgi_request(stream: &mut tokio::net::TcpStream) -> (Vec<u8>, Vec<u8>) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let (mut params, mut stdin) = (Vec::new(), Vec::new());
+    loop {
+        let (kind, content) = read_fcgi_record(stream, deadline).await.unwrap();
+        match kind {
+            FCGI_PARAMS => params.extend_from_slice(&content),
+            FCGI_STDIN if content.is_empty() => return (params, stdin),
+            FCGI_STDIN => stdin.extend_from_slice(&content),
+            _ => {}
+        }
+    }
+}
+
+#[tokio::test]
+async fn fastcgi_buffered_exchange_keeps_many_records_stderr_and_body_intact() {
+    const FCGI_STDERR: u8 = 7;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let upload: Vec<u8> = (0..200_000u32).map(|value| (value % 251) as u8).collect();
+    let expected_upload = upload.clone();
+    let (seen_tx, seen_rx) = tokio::sync::oneshot::channel();
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let (params, stdin) = read_fastcgi_request(&mut stream).await;
+        let _ = seen_tx.send((decode_fastcgi_params(&params), stdin));
+        // Headers split across records, interleaved STDERR, then many small
+        // body records written in one burst (as PHP output buffers do).
+        let mut burst = Vec::new();
+        for record in [
+            &b"Status: 200 OK\r\nContent-"[..],
+            &b"Type: text/plain\r\n\r\nA"[..],
+        ] {
+            burst.extend_from_slice(&fcgi_record_bytes(FCGI_STDOUT, record));
+        }
+        burst.extend_from_slice(&fcgi_record_bytes(FCGI_STDERR, b"notice"));
+        for index in 0..3000u32 {
+            burst.extend_from_slice(&fcgi_record_bytes(
+                FCGI_STDOUT,
+                format!("{index:05}|").as_bytes(),
+            ));
+        }
+        burst.extend_from_slice(&fcgi_record_bytes(FCGI_STDOUT, &[]));
+        burst.extend_from_slice(&fcgi_record_bytes(FCGI_END_REQUEST, &[0u8; 8]));
+        stream.write_all(&burst).await.unwrap();
+        stream.flush().await.unwrap();
+    });
+    let tmp = TempDir::new().unwrap();
+    let service = php_fixture_service(tmp.path(), address);
+    let mut post = request(Method::POST, "/index.php?x=1");
+    post.headers_mut()
+        .insert(CONTENT_LENGTH, upload.len().to_string().parse().unwrap());
+    let response = serve_body_request(&service, &post, "/index.php", Body::from(upload)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[CONTENT_TYPE], "text/plain");
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let mut expected = b"A".to_vec();
+    for index in 0..3000u32 {
+        expected.extend_from_slice(format!("{index:05}|").as_bytes());
+    }
+    assert_eq!(body.as_ref(), expected.as_slice());
+    let (params, stdin) = seen_rx.await.unwrap();
+    assert_eq!(params["REQUEST_METHOD"], "POST");
+    assert_eq!(params["QUERY_STRING"], "x=1");
+    assert_eq!(stdin, expected_upload);
+}
+
+#[tokio::test]
+async fn fastcgi_streamed_output_is_not_held_back_for_coalescing() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let (release_tx, release_rx) = tokio::sync::oneshot::channel::<()>();
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        read_fastcgi_request(&mut stream).await;
+        write_fcgi_record(
+            &mut stream,
+            FCGI_STDOUT,
+            b"Content-Type: text/plain\r\n\r\nfirst",
+        )
+        .await
+        .unwrap();
+        stream.flush().await.unwrap();
+        // The rest is produced only after the client has seen the first chunk,
+        // like an application calling flush() between slow steps.
+        release_rx.await.unwrap();
+        write_fcgi_record(&mut stream, FCGI_STDOUT, b"-second")
+            .await
+            .unwrap();
+        write_fcgi_record(&mut stream, FCGI_STDOUT, &[])
+            .await
+            .unwrap();
+        write_fcgi_record(&mut stream, FCGI_END_REQUEST, &[0u8; 8])
+            .await
+            .unwrap();
+        stream.flush().await.unwrap();
+    });
+    let tmp = TempDir::new().unwrap();
+    let service = php_fixture_service(tmp.path(), address);
+    let response = serve_request(&service, &request(Method::GET, "/index.php"), "/index.php").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let mut body = response.into_body();
+    let first = tokio::time::timeout(Duration::from_secs(2), body.frame())
+        .await
+        .expect("first chunk must be delivered before more output exists")
+        .unwrap()
+        .unwrap()
+        .into_data()
+        .unwrap();
+    assert_eq!(first.as_ref(), b"first");
+    release_tx.send(()).unwrap();
+    let rest = body.collect().await.unwrap().to_bytes();
+    assert_eq!(rest.as_ref(), b"-second");
+}
+
+#[tokio::test]
+async fn fastcgi_truncated_stream_delivers_received_bytes_then_errors() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        read_fastcgi_request(&mut stream).await;
+        let mut burst = fcgi_record_bytes(FCGI_STDOUT, b"Content-Type: text/plain\r\n\r\nkept");
+        burst.extend_from_slice(&fcgi_record_bytes(FCGI_STDOUT, b"-also"));
+        stream.write_all(&burst).await.unwrap();
+        // Half a record header, then the responder disappears.
+        stream.write_all(&[1, FCGI_STDOUT, 0]).await.unwrap();
+        stream.flush().await.unwrap();
+    });
+    let tmp = TempDir::new().unwrap();
+    let service = php_fixture_service(tmp.path(), address);
+    let response = serve_request(&service, &request(Method::GET, "/index.php"), "/index.php").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let mut body = response.into_body();
+    let mut received = Vec::new();
+    let mut failed = false;
+    while let Some(frame) = body.frame().await {
+        match frame {
+            Ok(frame) => received.extend_from_slice(&frame.into_data().unwrap()),
+            Err(_) => {
+                failed = true;
+                break;
+            }
+        }
+    }
+    assert_eq!(received, b"kept-also");
+    assert!(
+        failed,
+        "a truncated FastCGI stream must not look like a complete body"
+    );
+}

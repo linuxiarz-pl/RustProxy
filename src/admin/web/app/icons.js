@@ -302,3 +302,52 @@ const uiIconObserver = new MutationObserver(records => {
     targets.forEach(uiDecorateIconTarget);
 });
 window.rustProxyIcons = { refresh: refreshUiIcons, setEnabled: setUiIconsEnabled, iconFor: uiIconForTarget };
+
+// Shared information popovers (<details class="metric-info">): one is open at a time, Escape or
+// a click elsewhere closes it, and its bubble is kept inside the visible (clipping) area.
+(() => {
+    const MARGIN = 8;
+    const visibleArea = node => {
+        const root = document.documentElement;
+        const area = { left: 0, top: 0, right: root.clientWidth, bottom: root.clientHeight };
+        for (let parent = node.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+            const style = getComputedStyle(parent);
+            if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+            const rect = parent.getBoundingClientRect();
+            area.left = Math.max(area.left, rect.left); area.right = Math.min(area.right, rect.right);
+            area.top = Math.max(area.top, rect.top); area.bottom = Math.min(area.bottom, rect.bottom);
+        }
+        return area;
+    };
+    const reset = details => { details.style.removeProperty("--rp-info-shift-x"); details.classList.remove("is-above"); };
+    const place = details => {
+        const popover = details.querySelector(":scope > .metric-info-popover"), summary = details.querySelector(":scope > summary");
+        if (!popover || !summary) return;
+        reset(details);
+        const zoom = Number.parseFloat(getComputedStyle(document.body).zoom) || 1, area = visibleArea(details), rect = popover.getBoundingClientRect();
+        let shift = 0;
+        if (rect.right > area.right - MARGIN) shift = area.right - MARGIN - rect.right;
+        if (rect.left + shift < area.left + MARGIN) shift = area.left + MARGIN - rect.left;
+        if (Math.abs(shift) >= 1) details.style.setProperty("--rp-info-shift-x", `${Math.round(shift / zoom)}px`);
+        const anchor = summary.getBoundingClientRect(), viewportBottom = document.documentElement.clientHeight;
+        if (rect.bottom > Math.min(area.bottom, viewportBottom) - MARGIN && anchor.top - rect.height - MARGIN > Math.max(area.top, 0)) details.classList.add("is-above");
+    };
+    const openInfo = () => document.querySelectorAll("details.metric-info[open]");
+    document.addEventListener("toggle", event => {
+        const details = event.target;
+        if (!(details instanceof HTMLDetailsElement) || !details.classList.contains("metric-info")) return;
+        if (!details.open) { reset(details); return; }
+        openInfo().forEach(other => { if (other !== details && !other.contains(details)) other.open = false; });
+        place(details);
+    }, true);
+    document.addEventListener("pointerdown", event => {
+        openInfo().forEach(details => { if (!details.contains(event.target)) details.open = false; });
+    }, true);
+    document.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+        const open = [...openInfo()]; if (!open.length) return;
+        event.preventDefault(); event.stopPropagation();
+        for (const details of open) { const focused = details.contains(document.activeElement); details.open = false; if (focused) details.querySelector(":scope > summary")?.focus(); }
+    }, true);
+    window.addEventListener("resize", () => openInfo().forEach(place));
+})();

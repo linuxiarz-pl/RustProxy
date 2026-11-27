@@ -365,9 +365,9 @@ function load(value = defaults(), migrationIds = [], show = true) {
   field(uaBlockingFields, "ua-block-patterns", "vhUaBlockPatterns", (uaBlock.patterns || []).join("\n"), "textarea", { rows: 4, maxLength: 32768 });
   note(uaBlockingFields, "vhUaBlockHelp");
   g = group("vhLocations");
-  field(g, "main-error-target", "vhErrorFallbackTarget", value.error_fallback?.target || "", "text", { maxLength: 64, pattern: "[A-Za-z0-9_\\-]{0,64}" });
-  field(g, "main-error-statuses", "vhErrorFallbackStatuses", (value.error_fallback?.statuses || [404]).join(", "), "text", { maxLength: 64 });
-  note(g, "vhErrorFallbackHelp");
+  const fallbackFields = subsection(g, "vhErrorFallbackSection");
+  errorFallbackFields(fallbackFields, "main-error", value.error_fallback, { target: "vhErrorFallbackTarget", statuses: "vhErrorFallbackStatuses" });
+  note(fallbackFields, "vhErrorFallbackHelp");
   const pathsJson = jsonDrawer(g, { name: "paths", titleKey: "vhLocationsJson", helpKey: "vhLocationsJsonHelp", value: value.routes || [], maxLength: 131072, validate: validateLocations, apply: data => locationsReader.set(data) });
   locationsReader = locationsEditor(g, value.routes || [], () => { changed(); pathsJson.refresh(); });
   g.append(pathsJson.node);

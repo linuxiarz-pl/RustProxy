@@ -1367,9 +1367,19 @@ html[data-interface-icons="true"] .network-interface-hidden .quiet>svg.ui-icon {
   position: relative;
 }
 
-.metric-info>summary {
+/* One information affordance for the whole panel: <details class="metric-info">
+   with a summary popover, or a .rp-info-icon button that opens a help dialog.
+   Shape follows the Appearance corner style; colors follow the theme. */
+.metric-info>summary,
+.rp-info-icon {
+  box-sizing: border-box;
+  flex: 0 0 auto;
   width: 18px;
   height: 18px;
+  min-width: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
   display: inline-grid;
   place-items: center;
   list-style: none;
@@ -1377,9 +1387,10 @@ html[data-interface-icons="true"] .network-interface-hidden .quiet>svg.ui-icon {
   border: 1px solid var(--line);
   color: var(--muted);
   background: var(--panel2);
-  font: 700 10px var(--mono);
+  font: 700 10px/1 var(--mono);
   user-select: none;
   border-radius: var(--rp-radius-control, 50%);
+  transition: color .12s ease, border-color .12s ease, background-color .12s ease;
 }
 
 .metric-info>summary::-webkit-details-marker,
@@ -1391,14 +1402,18 @@ html[data-interface-icons="true"] .network-interface-hidden .quiet>svg.ui-icon {
 }
 
 .metric-info>summary:hover,
-.metric-info[open]>summary {
-  color: var(--text);
-  border-color: var(--border-hover);
+.metric-info[open]>summary,
+.rp-info-icon:hover,
+.rp-info-icon[aria-expanded=true] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--panel2);
 }
 
-.metric-info>summary:focus-visible {
-  color: var(--text);
-  border-color: var(--border-hover);
+.metric-info>summary:focus-visible,
+.rp-info-icon:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -1414,9 +1429,18 @@ html[data-interface-icons="true"] .network-interface-hidden .quiet>svg.ui-icon {
   border-radius: var(--rp-radius-surface, 6px);
   background: var(--panel2);
   box-shadow: 0 12px 30px var(--shadow-mid);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
   white-space: normal;
   text-align: left;
   overflow-wrap: break-word;
+  translate: var(--rp-info-shift-x, 0px) 0;
+}
+
+.metric-info.is-above>.metric-info-popover {
+  top: auto;
+  bottom: calc(100% + 7px);
 }
 
 .metric-info-popover .fine {

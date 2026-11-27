@@ -68,7 +68,7 @@ async fn php_response_inner(
             return response;
         }
     };
-    let mut io =
+    let io =
         match tokio::time::timeout(php.connect_timeout, connect_fastcgi(&php.endpoint)).await {
             Ok(Ok(io)) => io,
             Ok(Err(error)) => {
@@ -100,16 +100,22 @@ async fn php_response_inner(
         }
     };
     let deadline = Instant::now() + php.request_timeout;
+    let mut writer = BufWriter::with_capacity(FASTCGI_WRITE_BUFFER_BYTES, io);
     let exchange = async {
         let mut begin = [0u8; 8];
         begin[..2].copy_from_slice(&FCGI_RESPONDER.to_be_bytes());
-        write_fcgi_record(io.as_mut(), FCGI_BEGIN_REQUEST, &begin).await?;
+        write_fcgi_record(&mut writer, FCGI_BEGIN_REQUEST, &begin).await?;
         for chunk in params.chunks(u16::MAX as usize) {
-            write_fcgi_record(io.as_mut(), FCGI_PARAMS, chunk).await?;
+            write_fcgi_record(&mut writer, FCGI_PARAMS, chunk).await?;
         }
-        write_fcgi_record(io.as_mut(), FCGI_PARAMS, &[]).await?;
+        write_fcgi_record(&mut writer, FCGI_PARAMS, &[]).await?;
 
         let mut body = body;
+        // Requests without a body go out in one write. With a body, deliver the
+        // parameters first so the responder can start while the client uploads.
+        if !http_body::Body::is_end_stream(&body) {
+            writer.flush().await?;
+        }
         let mut body_bytes = 0u64;
         while let Some(frame) = body.frame().await {
             let frame = frame.map_err(|error| {
@@ -121,12 +127,12 @@ async fn php_response_inner(
                     return Err(FastCgiRequestWriteError::BodyTooLarge);
                 }
                 for chunk in data.chunks(u16::MAX as usize) {
-                    write_fcgi_record(io.as_mut(), FCGI_STDIN, chunk).await?;
+                    write_fcgi_record(&mut writer, FCGI_STDIN, chunk).await?;
                 }
             }
         }
-        write_fcgi_record(io.as_mut(), FCGI_STDIN, &[]).await?;
-        io.flush().await?;
+        write_fcgi_record(&mut writer, FCGI_STDIN, &[]).await?;
+        writer.flush().await?;
         Ok::<(), FastCgiRequestWriteError>(())
     };
     match tokio::time::timeout_at(deadline, exchange).await {
@@ -145,10 +151,12 @@ async fn php_response_inner(
         }
     }
 
+    // The request is fully flushed; from here on the connection is only read.
+    let mut io = BufReader::with_capacity(FASTCGI_READ_BUFFER_BYTES, writer.into_inner());
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
     let (status, response_headers, initial_body) = loop {
-        let record = read_fcgi_record(io.as_mut(), deadline).await;
+        let record = read_fcgi_record(&mut io, deadline).await;
         let (record_type, content) = match record {
             Ok(value) => value,
             Err(error) if error.kind() == io::ErrorKind::TimedOut => {

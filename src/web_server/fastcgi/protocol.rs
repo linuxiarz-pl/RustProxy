@@ -17,7 +17,7 @@ use http::{
 use http_body_util::BodyExt;
 use std::{collections::BTreeMap, io, path::Path, str::FromStr};
 use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader, BufWriter},
     sync::{mpsc, OwnedSemaphorePermit},
     time::Instant,
 };
@@ -31,6 +31,13 @@ pub(super) const FCGI_STDOUT: u8 = 6;
 const FCGI_STDERR: u8 = 7;
 const FCGI_RESPONDER: u16 = 1;
 const FCGI_REQUEST_ID: u16 = 1;
+const FCGI_HEADER_LEN: usize = 8;
+/// Request records (BEGIN, PARAMS, STDIN) are coalesced into a few socket writes.
+const FASTCGI_WRITE_BUFFER_BYTES: usize = 16 * 1024;
+/// Response records are read through one buffer instead of 2-3 reads per record.
+const FASTCGI_READ_BUFFER_BYTES: usize = 32 * 1024;
+/// Already-received STDOUT records are merged into one body chunk up to this size.
+const FASTCGI_BODY_CHUNK_BYTES: usize = 64 * 1024;
 
 pub(super) trait FastCgiIo: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T> FastCgiIo for T where T: AsyncRead + AsyncWrite + Unpin + Send {}
@@ -40,9 +47,25 @@ async fn connect_fastcgi(endpoint: &FastCgiEndpoint) -> io::Result<Box<dyn FastC
         #[cfg(unix)]
         FastCgiEndpoint::Unix(path) => Ok(Box::new(tokio::net::UnixStream::connect(path).await?)),
         FastCgiEndpoint::Tcp(address) => {
-            Ok(Box::new(tokio::net::TcpStream::connect(address).await?))
+            let stream = tokio::net::TcpStream::connect(address).await?;
+            // FastCGI is a request/response exchange of small records; Nagle's
+            // algorithm would only delay the final record of a request.
+            stream.set_nodelay(true)?;
+            Ok(Box::new(stream))
         }
     }
+}
+
+/// Type of the next FastCGI record when it is already complete in the read
+/// buffer, so it can be consumed without waiting for the socket.
+fn buffered_fcgi_record(io: &BufReader<Box<dyn FastCgiIo>>) -> Option<u8> {
+    let buffer = io.buffer();
+    if buffer.len() < FCGI_HEADER_LEN {
+        return None;
+    }
+    let length = u16::from_be_bytes([buffer[4], buffer[5]]) as usize;
+    let padding = buffer[6] as usize;
+    (buffer.len() >= FCGI_HEADER_LEN + length + padding).then_some(buffer[1])
 }
 
 pub(super) async fn write_fcgi_record(
@@ -338,7 +361,7 @@ pub(super) fn parse_cgi_headers(value: &[u8]) -> Result<(StatusCode, HeaderMap)>
 }
 
 async fn drain_fastcgi_body(
-    mut io: Box<dyn FastCgiIo>,
+    mut io: BufReader<Box<dyn FastCgiIo>>,
     deadline: Instant,
     tx: mpsc::Sender<io::Result<Bytes>>,
     initial: Vec<u8>,
@@ -347,18 +370,29 @@ async fn drain_fastcgi_body(
     metrics: std::sync::Arc<crate::web_server::metrics::PhpMetrics>,
     _permit: OwnedSemaphorePermit,
 ) {
-    if send_body && !initial.is_empty() && tx.send(Ok(Bytes::from(initial))).await.is_err() {
-        return;
-    }
+    // Body bytes waiting to be sent. Records that have already arrived are
+    // merged into one chunk; nothing is held back while waiting for the socket,
+    // so flush() from the application still reaches the client immediately.
+    let mut pending = if send_body { initial } else { Vec::new() };
     let mut stderr = Vec::new();
     loop {
-        match read_fcgi_record(io.as_mut(), deadline).await {
+        if !pending.is_empty()
+            && (pending.len() >= FASTCGI_BODY_CHUNK_BYTES || buffered_fcgi_record(&io).is_none())
+            && tx
+                .send(Ok(Bytes::from(std::mem::take(&mut pending))))
+                .await
+                .is_err()
+        {
+            return;
+        }
+        match read_fcgi_record(&mut io, deadline).await {
             Ok((FCGI_STDOUT, content)) => {
-                if send_body
-                    && !content.is_empty()
-                    && tx.send(Ok(Bytes::from(content))).await.is_err()
-                {
-                    return;
+                if send_body && !content.is_empty() {
+                    if pending.is_empty() {
+                        pending = content;
+                    } else {
+                        pending.extend_from_slice(&content);
+                    }
                 }
             }
             Ok((FCGI_STDERR, content)) => {
@@ -370,11 +404,17 @@ async fn drain_fastcgi_body(
             Err(error) => {
                 metrics.failure(8);
                 if send_body {
+                    if !pending.is_empty() && tx.send(Ok(Bytes::from(pending))).await.is_err() {
+                        return;
+                    }
                     let _ = tx.send(Err(error)).await;
                 }
                 return;
             }
         }
+    }
+    if !pending.is_empty() && tx.send(Ok(Bytes::from(pending))).await.is_err() {
+        return;
     }
     if !stderr.is_empty() {
         tracing::warn!(

@@ -219,15 +219,6 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
   min-width: 190px;
 }
 
-.cache-reason {
-  display: inline-block;
-  border: 1px solid var(--line);
-  border-radius: var(--rp-radius-surface, 4px);
-  padding: 2px 5px;
-  margin: 1px 4px 2px 0;
-  font-size: 10px;
-}
-
 #panel-cache thead th {
   position: sticky;
   top: 0;
@@ -237,8 +228,6 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
 
 #panel-cache .cache-table .cache-reasons {
   white-space: normal;
-  min-width: 210px;
-  max-width: 300px;
 }
 
 #panel-cache .cache-copy-cell {
@@ -429,7 +418,6 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
 .transform-reason-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
 }
 
 .cache-transform-badge {
@@ -991,7 +979,6 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 
 .cache-varnish-info,
 .cache-maintenance-info {
-  position: static;
   flex-shrink: 0;
 }
 
@@ -1232,12 +1219,6 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
   background: var(--chart-accent);
 }
 
-#cache-domain-scroll .cache-reason {
-  border-color: transparent;
-  background: var(--panel2);
-  color: var(--muted);
-}
-
 #panel-cache .cache-table .cache-reasons {
   min-width: 200px;
   max-width: 320px;
@@ -1320,13 +1301,10 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
   align-items: center;
   gap: 0;
   border: 1px solid var(--line);
-  border-radius: var(--rp-radius-control, 6px);
-  overflow: hidden;
 }
 
 .cache-pager button {
   border: 0;
-  border-radius: 0;
   min-width: 88px;
   margin: 0;
 }
