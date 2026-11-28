@@ -73,6 +73,10 @@ textarea {
   min-height: var(--ui-field-min-height);
 }
 
+select {
+  line-height: 1.5;
+}
+
 a {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;

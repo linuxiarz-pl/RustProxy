@@ -4755,7 +4755,7 @@
         "certificateSummaryRedirects": "redirects",
         "certificateSummaryRuntime": "ACME environment",
         "certificateUntil": "until",
-        "certificateUsageHelp": "Redirects and 404 hosts are changed in their own editors (Open). Docker vhosts get a certificate from their agent's allowed list (Settings → Docker agents), so they are shown here but cannot be assigned from this view.",
+        "certificateUsageHelp": "Redirects and 404 hosts are changed in their own editors (Open). Docker vhosts get a certificate from their agent's allowed list (Settings → Docker agents) or, when the agent uses Automatic, by SNI from the hostname (marked SNI auto), so they are shown here but cannot be assigned from this view.",
         "certificateValidationDns": "DNS-01 (TXT record, wildcards too)",
         "certificateValidationHttp": "HTTP-01 (port 80 of this server)",
         "certificateValidityUnknown": "validity unknown",
@@ -4802,6 +4802,8 @@
         "aclProfileSearch": "Search ACL profiles",
         "aclProfileSearchPlaceholder": "Name, ID, network, country...",
         "aclProfileSearchEmpty": "No ACL profiles match this search.",
-        "aclProfileNotUsed": "Not attached"
+        "aclProfileNotUsed": "Not attached",
+        "certificateSniAuto": "SNI auto",
+        "certificateSniAutoHelp": "The Docker agent has no certificate list (Automatic), so the certificate is chosen by SNI from the requested hostname."
     }
 }

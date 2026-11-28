@@ -278,6 +278,35 @@ fn lookup(map: &HashMap<String, Arc<CertifiedKey>>, host: &str) -> Option<Arc<Ce
         .or_else(|| single_label_wildcard(host).and_then(|wildcard| map.get(&wildcard)))
         .cloned()
 }
+pub fn sni_certificate_id(certificates: &[Certificate], server_name: &str) -> Option<String> {
+    let host = normalize_host(server_name).ok()?;
+    let candidates = |exact: bool| {
+        let mut best: Option<(usize, &str)> = None;
+        for certificate in certificates {
+            let mut names: Vec<String> = certificate
+                .hosts
+                .iter()
+                .chain(if exact { [].iter() } else { certificate.covered_hosts.iter() })
+                .filter_map(|name| normalize_host_pattern(name).ok())
+                .collect();
+            names.sort();
+            names.dedup();
+            let wildcard = single_label_wildcard(&host);
+            if !names
+                .iter()
+                .any(|name| *name == host || Some(name) == wildcard.as_ref())
+            {
+                continue;
+            }
+            let size = if exact { 0 } else { names.len() };
+            if best.is_none_or(|(current, _)| size < current) {
+                best = Some((size, certificate.id.as_str()));
+            }
+        }
+        best.map(|(_, id)| id.to_owned())
+    };
+    candidates(true).or_else(|| candidates(false))
+}
 impl Resolver {
     fn named(&self, server_name: &str) -> Option<Arc<CertifiedKey>> {
         let host = normalize_host(server_name).ok()?;

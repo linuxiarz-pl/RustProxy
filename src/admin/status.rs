@@ -260,11 +260,47 @@ async fn backend_status(State(state): State<Arc<App>>) -> Json<Value> {
         "active_frontends":state.active_listeners, "desired_frontends":snapshot.listeners}),
     )
 }
+fn sni_certificates(
+    selected: Option<&str>,
+    hosts: &[String],
+    certificates: &[crate::tls::Certificate],
+) -> Vec<String> {
+    if selected.is_some() {
+        return Vec::new();
+    }
+    let mut ids = Vec::new();
+    for host in hosts {
+        if let Some(id) = crate::tls::sni_certificate_id(certificates, host) {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+    }
+    ids
+}
 fn docker_runtime_views(state: &Arc<App>) -> (Vec<Value>, Vec<Value>, Value) {
     let snapshot = state.config.load_full();
     let config = &snapshot.envelope.config;
     let observed = state.docker.latest();
     let (publications, issues) = crate::docker::label_publications(config, &observed);
+    let sni_pool: Vec<crate::tls::Certificate> = config
+        .tls
+        .certificates
+        .iter()
+        .cloned()
+        .map(|mut certificate| {
+            if certificate.covered_hosts.is_empty() {
+                if let Some(directory) = state.policy.cert_dir.as_deref() {
+                    if let Ok(names) =
+                        crate::tls::certificate_covered_hosts(directory, &certificate.cert_file)
+                    {
+                        certificate.covered_hosts = names;
+                    }
+                }
+            }
+            certificate
+        })
+        .collect();
     let mut routes = Vec::new();
     let mut ids = std::collections::HashSet::new();
     for agent in &config.docker_agents.agents {
@@ -282,7 +318,8 @@ fn docker_runtime_views(state: &Arc<App>) -> (Vec<Value>, Vec<Value>, Value) {
                 &config.tls.certificates,
                 &hosts,
             );
-            routes.push(json!({"agent_id": &agent.id, "service_key": &assignment.service_key, "pool_id": pool_id, "enabled": assignment.enabled, "hosts": hosts, "certificate_id": certificate_id, "certificate_mismatch": certificate_mismatch}));
+            let sni_certificate_ids = sni_certificates(certificate_id.as_deref(), &hosts, &sni_pool);
+            routes.push(json!({"agent_id": &agent.id, "service_key": &assignment.service_key, "pool_id": pool_id, "enabled": assignment.enabled, "hosts": hosts, "certificate_id": certificate_id, "certificate_mismatch": certificate_mismatch, "sni_certificate_ids": sni_certificate_ids}));
         }
     }
     for publication in &publications {
@@ -303,7 +340,8 @@ fn docker_runtime_views(state: &Arc<App>) -> (Vec<Value>, Vec<Value>, Value) {
                 )
             })
             .unwrap_or((None, false));
-        routes.push(json!({"agent_id": &publication.agent_id, "service_key": &publication.assignment.service_key, "pool_id": pool_id, "source": "labels", "assignment": &publication.assignment, "hosts": &publication.hosts, "certificate_id": certificate_id, "certificate_mismatch": certificate_mismatch}));
+        let sni_certificate_ids = sni_certificates(certificate_id.as_deref(), &publication.hosts, &sni_pool);
+        routes.push(json!({"agent_id": &publication.agent_id, "service_key": &publication.assignment.service_key, "pool_id": pool_id, "source": "labels", "assignment": &publication.assignment, "hosts": &publication.hosts, "certificate_id": certificate_id, "certificate_mismatch": certificate_mismatch, "sni_certificate_ids": sni_certificate_ids}));
     }
     let pools = snapshot
         .pools

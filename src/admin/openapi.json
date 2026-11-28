@@ -4124,6 +4124,13 @@
           "certificate_mismatch": {
             "type": "boolean",
             "description": "True when the certificate was used although it does not cover the hostnames (the assignment allows a mismatch)."
+          },
+          "sni_certificate_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "When no certificate is selected for the route (agent in Automatic mode or no selected certificate covers the hostnames), the stored certificates SNI serves for its hostnames."
           }
         },
         "required": [

@@ -109,6 +109,10 @@
   align-self: end;
 }
 
+:is(.vh-grid, .field-grid)>:is(.vh-field, label:not([class]), .auto-id-field)>:is(input:not([type=checkbox], [type=radio]), select) {
+  align-self: start;
+}
+
 :is(.vh-grid, .field-grid):has(>.auto-id-field:not(.is-compact))>:is(.vh-field, label:not([class]), .auto-id-field) {
   grid-template-rows: none;
 }
@@ -1347,6 +1351,27 @@ p,
   color: var(--muted);
   font-size: 10px;
   margin-bottom: 4px;
+}
+
+.acl-profile-rule label>span.acl-profile-rule-action-badge {
+  display: flex;
+  margin-bottom: 0;
+  font-size: 11px;
+}
+
+.acl-profile-rule :is(select, input, .acl-profile-rule-action-badge, .acl-profile-rule-remove) {
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  margin-block: 0;
+}
+
+.acl-profile-rule .acl-profile-rule-action-badge {
+  padding-block: 0;
+}
+
+.acl-profile-rule>label {
+  margin-bottom: 0;
 }
 
 .acl-profile-bulk {

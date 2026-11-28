@@ -671,7 +671,7 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
 .docker-agent-grid select {
   width: 100%;
   min-width: 0;
-  min-height: 38px;
+  min-height: var(--ui-field-min-height);
   margin: 0;
   box-sizing: border-box;
 }
@@ -1423,7 +1423,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 .docker-certificate-field>select {
   width: 100%;
-  min-height: 38px;
+  min-height: var(--ui-field-min-height);
   box-sizing: border-box;
 }
 

@@ -1,6 +1,28 @@
 mod tests {
     use super::*;
 
+    #[test]
+    fn sni_certificate_id_prefers_bound_names_then_the_narrowest_covering_certificate() {
+        let cert = |id: &str, hosts: &[&str], covered: &[&str]| Certificate {
+            issuer: None,
+            id: id.into(),
+            covered_hosts: covered.iter().map(|v| v.to_string()).collect(),
+            hosts: hosts.iter().map(|v| v.to_string()).collect(),
+            cert_file: format!("{id}.pem"),
+            key_file: format!("{id}.key"),
+        };
+        let certificates = vec![
+            cert("wide", &[], &["*.apps.example.org", "apps.example.org", "*.example.org", "example.org"]),
+            cert("apps", &[], &["*.apps.example.org", "apps.example.org"]),
+            cert("bound", &["shop.apps.example.org"], &[]),
+        ];
+        assert_eq!(sni_certificate_id(&certificates, "web.apps.example.org").as_deref(), Some("apps"));
+        assert_eq!(sni_certificate_id(&certificates, "SHOP.apps.example.org.").as_deref(), Some("bound"));
+        assert_eq!(sni_certificate_id(&certificates, "www.example.org").as_deref(), Some("wide"));
+        assert_eq!(sni_certificate_id(&certificates, "a.b.apps.example.org"), None);
+        assert_eq!(sni_certificate_id(&certificates, "example.net"), None);
+    }
+
     fn private_tempdir() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         #[cfg(unix)]
