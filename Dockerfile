@@ -8,7 +8,6 @@ COPY . .
 RUN if [ ! -f Cargo.lock ]; then cargo generate-lockfile; fi \
     && cargo build --locked --release
 
-
 FROM debian:trixie-slim AS runtime
 
 RUN apt-get update \

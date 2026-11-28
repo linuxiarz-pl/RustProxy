@@ -503,8 +503,6 @@
       } catch (error) { showBubble(`${t("dockerTestFailed")}: ${error.message}`, "error"); }
       finally { testButton.disabled = false; }
     });
-    // Collapsed: one row (state, name/ID, endpoint, transport security, status, Enabled).
-    // Expanded: provisioning, diagnostics and four sections holding every field.
     const section = (number, key, cls) => { const box = el("section", undefined, `location-card docker-agent-section ${cls}`), heading = el("h4", undefined, "location-card-title"), grid = el("div", undefined, "field-grid docker-agent-grid"); heading.append(el("span", number, "location-step"), el("span", t(key))); box.append(heading, grid); return [box, grid]; };
     const [connectionBox, connectionGrid] = section("1", "dockerAgentSectionConnection", "docker-agent-connection");
     const [authBox, authGrid] = section("2", "dockerAgentSectionAuth", "docker-agent-auth");
@@ -607,8 +605,6 @@
     control.disabled = sections.length === 0; control.dataset.i18n = key; control.textContent = t(key);
     control.setAttribute("aria-expanded", String(allOpen));
   }
-  // Only statistics sections near the viewport are redrawn on live updates;
-  // a section scrolled into view is refreshed right away.
   let metricsFrame = 0;
   const metricsObserver = typeof IntersectionObserver === "function" ? new IntersectionObserver(entries => {
     let revealed = false;
@@ -665,8 +661,6 @@
         history.snapshot = value; history.metrics = value; metricHistory.set(route.pool_id, history);
       }
     }
-    // History is sampled always; the DOM is touched only for open sections of
-    // the visible panel (a section is refreshed when it is opened).
     if (typeof currentPanel !== "undefined" && currentPanel !== "docker-vhosts") return;
     for (const section of document.querySelectorAll("#docker-discovery-list .docker-service-metrics")) {
       if (!section.open || section.dockerInView === false) continue;
@@ -912,7 +906,6 @@
     details.addEventListener("change", sync); sync();
     return details;
   }
-  // HTTP policies: an ordinary Docker service section, like Security or Proxy timeouts.
   function policyEditor(assignment, row) {
     const details = el("details", undefined, "docker-policy-editor"), summary = el("summary"), state = el("small", "", "fine");
     summary.append(el("span", t("policyTitle")), state); details.append(summary);
@@ -1046,10 +1039,6 @@
     const headActions = el("div", undefined, "docker-service-head-actions"); headActions.append(runtimeSummary(runtime, assignment, stale), quickActions, visibility); top.append(publishLabel, meta, headActions); row.append(top);
 
     const editor = el("details", undefined, "docker-service-editor"), editorSummary = el("summary"), editorTitle = el("span", t("dockerConfigureService")), editorHint = el("small", "", "fine docker-config-hint"); editorSummary.append(editorTitle, editorHint); editor.append(editorSummary);
-    // The editor is the largest part of a service card (hundreds of elements
-    // each); build it on first open, or right before saving, instead of for
-    // every service on every render. Until then the summary, search and quick
-    // actions use the stored assignment.
     const hintFor = ({ hostname, domain, targetLabel, scheme, h2, h3, aliasCount }) => `${expandedHost(hostname || technical, domain) || hostname || technical} → ${String(scheme || "http").toUpperCase()} · ${targetLabel} · H1${h2 ? "/H2" : ""}${h3 ? "/H3" : ""}${aliasCount ? ` · +${aliasCount} ${t("dockerAliasesShort")}` : ""}`;
     const initialHost = assignment?.hostname || service?.technical_name || "";
     let host = null, apply = null, editorBuilt = false;

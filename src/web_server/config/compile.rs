@@ -462,9 +462,6 @@ impl Service {
             name: self.name.clone(),
             sendfile: self.sendfile,
             root,
-            // Keep explicit index priorities unchanged. For the stock static
-            // default, PHP-capable services also try index.php when the HTML
-            // indexes are absent, matching common PHP application installs.
             index: {
                 let mut index = self.index.clone();
                 if self.php.enabled && self.php.handler == FastCgiHandler::PhpFpm

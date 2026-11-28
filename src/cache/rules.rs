@@ -1406,7 +1406,6 @@ pub struct ResponseOverrides {
     pub no_store: bool,
     pub ignore_cache_control: bool,
     pub strip_set_cookie: bool,
-    /// Ordered backend header mutations. Global rules cannot replace vhost edits.
     pub header_edits: Vec<BackendHeaderEdit>,
 }
 

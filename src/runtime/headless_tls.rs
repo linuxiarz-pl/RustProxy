@@ -1,10 +1,4 @@
-// Headless TLS sources given on the command line (or in the service
-// environment): certificate files, certificate directories and certificates
-// issued by the headless ACME loop. They are merged into the configuration
-// read from `--config` on every start, reload and `config validate`; the file
-// itself is never changed.
 
-/// File in `<data-dir>/certs` recording the certificates issued in headless mode.
 pub const HEADLESS_ACME_STATE: &str = "headless-acme.json";
 const HEADLESS_ACME_STATE_LIMIT: u64 = 262_144;
 const MAX_HEADLESS_TLS_CERTIFICATES: usize = 256;
@@ -13,29 +7,20 @@ const MAX_HEADLESS_ACME_NAMES: usize = 16;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HeadlessTls {
-    /// Absolute (certificate chain, private key) pairs.
     pub cert_files: Vec<(std::path::PathBuf, std::path::PathBuf)>,
-    /// Absolute directories scanned for certificate/key pairs on every load.
     pub cert_dirs: Vec<std::path::PathBuf>,
     pub acme: Option<HeadlessAcme>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HeadlessAcme {
-    /// One entry per certificate; each holds 1..=16 normalized names
-    /// (`*.example.com` for wildcards).
     pub certificates: Vec<Vec<String>>,
     pub email: String,
-    /// `production` or `staging`.
     pub environment: String,
-    /// `http01`, `cloudflare`, `ovh` or `rfc2136`.
     pub provider: String,
-    /// Certbot-style INI credentials for DNS-01 providers.
     pub dns_credentials: Option<std::path::PathBuf>,
     pub propagation_seconds: u64,
     pub renew_before_days: i64,
-    /// Also issue certificates for every vhost/redirect host that no other
-    /// certificate covers (like a Traefik certificate resolver on all routers).
     pub auto: bool,
 }
 
@@ -128,7 +113,6 @@ fn valid_acme_email(value: &str) -> bool {
             .is_some_and(|(left, right)| !left.is_empty() && !right.is_empty())
 }
 
-/// Parses one `--acme-domains` value (`example.com,www.example.com`).
 pub fn parse_headless_acme_names(value: &str) -> anyhow::Result<Vec<String>> {
     let mut names = Vec::new();
     for raw in value.split(',').map(str::trim).filter(|raw| !raw.is_empty()) {
@@ -192,7 +176,6 @@ fn short_digest(value: &[u8]) -> String {
         .collect()
 }
 
-/// Stable certificate id of a headless ACME certificate (independent of name order).
 pub fn headless_acme_certificate_id(names: &[String]) -> String {
     let mut sorted = names.to_vec();
     sorted.sort();
@@ -220,7 +203,6 @@ pub struct HeadlessAcmeEntry {
     pub key_file: String,
     #[serde(default)]
     pub issued_at: i64,
-    /// Issued by `acme.auto` for vhost hosts rather than listed explicitly.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto: bool,
 }
@@ -329,11 +311,6 @@ fn headless_pair(id: String, cert: &std::path::Path, key: &std::path::Path) -> c
     }
 }
 
-/// Finds certificate/key pairs in a directory. Supported layouts:
-/// - the directory itself holds `fullchain.pem` + `privkey.pem` (one Certbot lineage),
-/// - subdirectories with `fullchain.pem` + `privkey.pem` (Certbot `/etc/letsencrypt/live`),
-/// - subdirectories `<name>/` with `fullchain.cer` + `<name>.key` (acme.sh),
-/// - flat files `<name>.crt|.pem|.cer` + `<name>.key`.
 pub fn scan_headless_certificate_dir(
     dir: &std::path::Path,
 ) -> anyhow::Result<Vec<crate::tls::Certificate>> {
@@ -414,7 +391,6 @@ pub fn scan_headless_certificate_dir(
     Ok(found)
 }
 
-/// Certificates that the headless TLS options contribute right now.
 pub fn headless_tls_certificates(
     tls: &HeadlessTls,
     cert_dir: Option<&std::path::Path>,
@@ -487,9 +463,6 @@ pub fn headless_tls_certificates(
     Ok(certificates)
 }
 
-/// Adds the headless TLS certificates to a configuration read from the file.
-/// Host names are taken from each certificate's subject alternative names, so
-/// a vhost whose host the certificate covers serves it without any binding.
 pub fn apply_headless_tls(
     config: &mut config::Config,
     tls: &HeadlessTls,
@@ -512,12 +485,9 @@ pub fn apply_headless_tls(
     Ok(count)
 }
 
-/// ACME settings as given on the command line or in the `headless.acme`
-/// section of the configuration file; merged and validated into [`HeadlessAcme`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HeadlessAcmeSettings {
-    /// One entry per certificate: a list of names or a comma-separated string.
     pub domains: Vec<HeadlessNames>,
     pub auto: bool,
     pub email: Option<String>,
@@ -550,7 +520,6 @@ impl HeadlessAcmeSettings {
         !self.domains.is_empty() || self.auto
     }
 
-    /// `primary` (command line) wins for single values; lists are joined.
     fn merge(primary: &Self, secondary: &Self) -> Self {
         let mut domains = primary.domains.clone();
         domains.extend(secondary.domains.iter().cloned());
@@ -626,9 +595,6 @@ pub struct HeadlessFileTls {
     pub directories: Vec<std::path::PathBuf>,
 }
 
-/// The optional top-level `"headless"` object of a headless configuration
-/// file. It is removed before the rest is read as a normal configuration, so
-/// the panel format is unchanged. Relative paths are relative to the file.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HeadlessFileSettings {
@@ -637,7 +603,6 @@ pub struct HeadlessFileSettings {
     pub watch: bool,
 }
 
-/// `--route HOSTS=URLS`: a vhost generated without a configuration file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HeadlessRoute {
     pub hosts: Vec<String>,
@@ -645,7 +610,6 @@ pub struct HeadlessRoute {
 }
 
 impl HeadlessRoute {
-    /// Parses `app.example.com,www.app.example.com=http://10.0.0.1:3000,http://10.0.0.2:3000`.
     pub fn parse(value: &str) -> anyhow::Result<Self> {
         let (hosts, backends) = value.split_once('=').ok_or_else(|| {
             anyhow::anyhow!("--route expects HOSTS=URLS, for example app.example.com=http://127.0.0.1:3000")
@@ -694,7 +658,6 @@ impl HeadlessRoute {
         )
     }
 
-    /// The vhost as configuration JSON (defaults are applied by the normal parser).
     pub fn vhost_json(&self, force_https: bool) -> serde_json::Value {
         serde_json::json!({
             "id": self.id(),
@@ -711,7 +674,6 @@ impl HeadlessRoute {
     }
 }
 
-/// Headless options from the command line / service environment.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HeadlessOptions {
     pub cert_files: Vec<(std::path::PathBuf, std::path::PathBuf)>,
@@ -727,7 +689,6 @@ impl HeadlessOptions {
         self == &Self::default()
     }
 
-    /// Effective TLS sources: command line first, then the file section.
     pub fn resolve(
         &self,
         file: &HeadlessFileSettings,
@@ -742,7 +703,6 @@ impl HeadlessOptions {
         }));
         let mut cert_dirs = self.cert_dirs.clone();
         cert_dirs.extend(file.tls.directories.iter().map(|dir| absolute_in(file_dir, dir)));
-        // Command-line relative paths were already resolved against the working directory.
         let acme = HeadlessAcmeSettings::merge(&self.acme, &file.acme).resolve(file_dir)?;
         Ok(HeadlessTls {
             cert_files,
@@ -759,7 +719,6 @@ static HEADLESS_EFFECTIVE: std::sync::Mutex<Option<(HeadlessTls, bool)>> =
 static HEADLESS_CHANGED: std::sync::LazyLock<tokio::sync::Notify> =
     std::sync::LazyLock::new(tokio::sync::Notify::new);
 
-/// Registers the command-line headless options of the running service (once, at start).
 pub fn configure_headless_options(options: HeadlessOptions, cert_dir: std::path::PathBuf) -> bool {
     HEADLESS_OPTIONS.set((options, cert_dir)).is_ok()
 }
@@ -772,8 +731,6 @@ pub fn headless_cert_dir() -> Option<&'static std::path::Path> {
     HEADLESS_OPTIONS.get().map(|(_, dir)| dir.as_path())
 }
 
-/// Records the TLS sources of the configuration that is now active and wakes
-/// the headless ACME and watch tasks.
 pub fn publish_headless_tls(tls: HeadlessTls, watch: bool) {
     if let Ok(mut slot) = HEADLESS_EFFECTIVE.lock() {
         *slot = Some((tls, watch));
@@ -781,7 +738,6 @@ pub fn publish_headless_tls(tls: HeadlessTls, watch: bool) {
     HEADLESS_CHANGED.notify_one();
 }
 
-/// TLS sources of the active configuration (`None` before the first load).
 pub fn headless_tls() -> Option<HeadlessTls> {
     HEADLESS_EFFECTIVE
         .lock()
@@ -797,7 +753,6 @@ pub fn headless_watch_requested() -> bool {
         .unwrap_or(false)
 }
 
-/// Waits until the active headless configuration changes.
 pub async fn headless_changed() {
     HEADLESS_CHANGED.notified().await;
 }
@@ -810,9 +765,6 @@ fn covers(name: &str, host: &str) -> bool {
         })
 }
 
-/// Host names that `acme.auto` should request: hosts of enabled vhosts and
-/// redirects that no other certificate (configured, file or explicit ACME)
-/// covers. One certificate per vhost (split into groups of 16 names).
 pub fn headless_auto_acme_groups(
     config: &config::Config,
     acme: &HeadlessAcme,
@@ -865,7 +817,6 @@ pub fn headless_auto_acme_groups(
 
 pub const MAX_HEADLESS_AUTO_CERTIFICATES: usize = 64;
 
-/// Every host name served by enabled vhosts and redirects (lower case).
 pub fn headless_served_hosts(config: &config::Config) -> std::collections::HashSet<String> {
     let mut hosts = std::collections::HashSet::new();
     for vhost in config.vhosts.iter().filter(|vhost| vhost.enabled) {
@@ -879,8 +830,6 @@ pub fn headless_served_hosts(config: &config::Config) -> std::collections::HashS
     hosts
 }
 
-/// Reads a Certbot-style DNS credentials INI file and returns the matching
-/// ACME request fields for the provider.
 pub fn headless_dns_credential_fields(
     provider: &str,
     path: &std::path::Path,

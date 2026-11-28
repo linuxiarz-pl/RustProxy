@@ -111,8 +111,6 @@ async fn php_response_inner(
         write_fcgi_record(&mut writer, FCGI_PARAMS, &[]).await?;
 
         let mut body = body;
-        // Requests without a body go out in one write. With a body, deliver the
-        // parameters first so the responder can start while the client uploads.
         if !http_body::Body::is_end_stream(&body) {
             writer.flush().await?;
         }
@@ -151,7 +149,6 @@ async fn php_response_inner(
         }
     }
 
-    // The request is fully flushed; from here on the connection is only read.
     let mut io = BufReader::with_capacity(FASTCGI_READ_BUFFER_BYTES, writer.into_inner());
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();

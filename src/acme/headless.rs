@@ -1,24 +1,14 @@
-// Headless ACME: issues and renews the certificates requested with
-// `--acme-domains` through the same Certbot worker as the panel. Results are
-// kept in `<data-dir>/certs/headless-acme.json` and merged into the
-// configuration on reload, so the configuration file stays read-only.
 
 const HEADLESS_ACME_ACTOR: &str = "system:headless-acme";
 const HEADLESS_ACME_CHECK_SECONDS: i64 = 12 * 3600;
 const HEADLESS_ACME_RETRY_SECONDS: [i64; 6] = [600, 1800, 3600, 3 * 3600, 6 * 3600, 12 * 3600];
-/// Renewal request left in the data directory by `rust-proxy --headless tls renew`.
 pub const HEADLESS_ACME_RENEW_FILE: &str = "headless-acme-renew.json";
-/// Requests older than this (for example written while the service was down)
-/// are discarded instead of forcing a renewal after a later restart.
 const HEADLESS_ACME_RENEW_MAX_AGE: i64 = 600;
 const HEADLESS_ACME_RENEW_MAX_TARGETS: usize = 64;
 
 static HEADLESS_ACME_RENEW: std::sync::LazyLock<tokio::sync::Notify> =
     std::sync::LazyLock::new(tokio::sync::Notify::new);
 
-/// Operator request to check (or, with `force`, re-issue) headless ACME
-/// certificates now. An empty target list means every headless ACME certificate;
-/// a target is a certificate id (`hl-acme-…`) or one of its domain names.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HeadlessRenewRequest {
@@ -47,7 +37,6 @@ impl HeadlessRenewRequest {
         Ok(())
     }
 
-    /// Whether this request selects the certificate `id` covering `names`.
     pub fn selects(&self, id: &str, names: &[String]) -> bool {
         self.targets.is_empty()
             || self.targets.iter().any(|target| {
@@ -56,8 +45,6 @@ impl HeadlessRenewRequest {
     }
 }
 
-/// Writes a renewal request for the running headless service (atomically,
-/// mode 0600, owned by the owner of the data directory).
 pub fn write_headless_renew_request(
     data_dir: &std::path::Path,
     request: &HeadlessRenewRequest,
@@ -79,7 +66,6 @@ pub fn write_headless_renew_request(
         file.sync_all()?;
         #[cfg(unix)]
         {
-            // The CLI usually runs as root while the service runs as its own user.
             use std::os::unix::fs::MetadataExt;
             let owner = std::fs::metadata(data_dir)?;
             if owner.uid() != unsafe { libc::geteuid() } {
@@ -95,8 +81,6 @@ pub fn write_headless_renew_request(
     result.map(|()| path)
 }
 
-/// Reads and removes a pending renewal request. Invalid or stale requests are
-/// removed and reported as errors.
 pub fn take_headless_renew_request(
     data_dir: &std::path::Path,
     now: i64,
@@ -133,7 +117,6 @@ pub fn take_headless_renew_request(
     Ok(Some(request))
 }
 
-/// Wakes the headless ACME task to process a renewal request (SIGUSR1).
 pub fn request_headless_acme_renewal() {
     HEADLESS_ACME_RENEW.notify_one();
 }
@@ -325,7 +308,6 @@ pub struct HeadlessAcmeStatus {
 static HEADLESS_ACME_STATUS: std::sync::Mutex<std::collections::BTreeMap<String, HeadlessAcmeStatus>> =
     std::sync::Mutex::new(std::collections::BTreeMap::new());
 
-/// Status of the headless ACME certificates for the health listener.
 pub fn headless_acme_status() -> std::collections::BTreeMap<String, HeadlessAcmeStatus> {
     HEADLESS_ACME_STATUS
         .lock()
@@ -339,8 +321,6 @@ fn set_headless_status(id: &str, update: impl FnOnce(&mut HeadlessAcmeStatus)) {
     }
 }
 
-/// Removes automatic certificates that are no longer wanted: their served
-/// names are gone, or every served name already has an issued replacement.
 async fn headless_acme_prune(
     state: &Arc<App>,
     directory: &std::path::Path,
@@ -408,14 +388,10 @@ async fn headless_acme_prune(
     tracing::info!(certificates = ?stale, "automatic ACME certificates no longer needed (hosts removed or replaced) were deleted");
 }
 
-/// Background task of headless mode: issues and renews the certificates of
-/// `--acme-domains` / `headless.acme.domains` and, with `auto`, of every
-/// vhost host without a certificate. Settings are re-read after each reload.
 pub async fn headless_loop(
     weak: std::sync::Weak<App>,
     shutdown: tokio_util::sync::CancellationToken,
 ) {
-    // Give the listeners a moment so the HTTP-01 challenge can be answered.
     tokio::select! { _ = shutdown.cancelled() => return, _ = tokio::time::sleep(Duration::from_secs(3)) => {} }
     let mut next: std::collections::HashMap<String, i64> = Default::default();
     let mut failures: std::collections::HashMap<String, usize> = Default::default();
@@ -450,7 +426,6 @@ pub async fn headless_loop(
             tracing::warn!("headless ACME renewal requested, but no ACME certificates are configured");
         }
         if let Some(acme) = acme.clone() {
-            // A changed provider/environment makes every certificate due again.
             let current = (acme.provider.clone(), acme.environment.clone());
             if fingerprint.as_ref() != Some(&current) {
                 next.clear();

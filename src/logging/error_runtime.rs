@@ -268,7 +268,6 @@ async fn error_log_loop(
             open_path = Some(path.clone());
             retry_after = None;
         }
-        // Reopen after external rotation (logrotate `create`, mv, rm).
         if let Some((_, rotation)) = file.as_mut() {
             if rotation.rotated(&path).await {
                 file = None;

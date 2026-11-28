@@ -32,11 +32,8 @@ const FCGI_STDERR: u8 = 7;
 const FCGI_RESPONDER: u16 = 1;
 const FCGI_REQUEST_ID: u16 = 1;
 const FCGI_HEADER_LEN: usize = 8;
-/// Request records (BEGIN, PARAMS, STDIN) are coalesced into a few socket writes.
 const FASTCGI_WRITE_BUFFER_BYTES: usize = 16 * 1024;
-/// Response records are read through one buffer instead of 2-3 reads per record.
 const FASTCGI_READ_BUFFER_BYTES: usize = 32 * 1024;
-/// Already-received STDOUT records are merged into one body chunk up to this size.
 const FASTCGI_BODY_CHUNK_BYTES: usize = 64 * 1024;
 
 pub(super) trait FastCgiIo: AsyncRead + AsyncWrite + Unpin + Send {}
@@ -48,16 +45,12 @@ async fn connect_fastcgi(endpoint: &FastCgiEndpoint) -> io::Result<Box<dyn FastC
         FastCgiEndpoint::Unix(path) => Ok(Box::new(tokio::net::UnixStream::connect(path).await?)),
         FastCgiEndpoint::Tcp(address) => {
             let stream = tokio::net::TcpStream::connect(address).await?;
-            // FastCGI is a request/response exchange of small records; Nagle's
-            // algorithm would only delay the final record of a request.
             stream.set_nodelay(true)?;
             Ok(Box::new(stream))
         }
     }
 }
 
-/// Type of the next FastCGI record when it is already complete in the read
-/// buffer, so it can be consumed without waiting for the socket.
 fn buffered_fcgi_record(io: &BufReader<Box<dyn FastCgiIo>>) -> Option<u8> {
     let buffer = io.buffer();
     if buffer.len() < FCGI_HEADER_LEN {
@@ -370,9 +363,6 @@ async fn drain_fastcgi_body(
     metrics: std::sync::Arc<crate::web_server::metrics::PhpMetrics>,
     _permit: OwnedSemaphorePermit,
 ) {
-    // Body bytes waiting to be sent. Records that have already arrived are
-    // merged into one chunk; nothing is held back while waiting for the socket,
-    // so flush() from the application still reaches the client immediately.
     let mut pending = if send_body { initial } else { Vec::new() };
     let mut stderr = Vec::new();
     loop {

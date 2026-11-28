@@ -3411,7 +3411,6 @@ mod tests {
         .unwrap();
         write_gz(&dir.path().join("mail.jsonl.2.gz"), &records(200, 210));
         write_gz(&dir.path().join("mail.jsonl.10.gz"), &records(100, 110));
-        // The oldest rotation has the newest mtime (copied or touched files).
         std::fs::File::options()
             .append(true)
             .open(dir.path().join("mail.jsonl.10.gz"))

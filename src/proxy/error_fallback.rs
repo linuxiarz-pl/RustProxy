@@ -251,9 +251,6 @@ fn intercept_route_origin_error(
     response
 }
 
-// Web Server responses are not necessarily origin responses. PHP/FastCGI and
-// local .htaccess ErrorDocument responses carry OriginProvidedResponse from
-// web_server::serve; generated filesystem errors do not.
 fn intercept_route_web_error(
     response: Response,
     route: &crate::config::CompiledRoute,

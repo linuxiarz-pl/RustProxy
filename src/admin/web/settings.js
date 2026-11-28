@@ -108,7 +108,6 @@
     button.addEventListener("keydown", event => { const index = cacheTabs.indexOf(button); let next; if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % cacheTabs.length; else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index + cacheTabs.length - 1) % cacheTabs.length; else if (event.key === "Home") next = 0; else if (event.key === "End") next = cacheTabs.length - 1; else return; event.preventDefault(); selectCacheTab(cacheTabs[next].dataset.cacheSettingsTab, true); });
   }
   selectCacheTab("general");
-  // ---- Visual flows (cache request, transformation) ----------------------
   const FLOW_ICONS = {
     client: '<rect x="3" y="4" width="18" height="13" rx="1"/><path d="M3 8h18M8 21h8"/>',
     rules: '<path d="M4 6h16M7 12h10M10 18h4"/>',
@@ -171,7 +170,6 @@
     box.replaceChildren(...steps.map(([title, line, tone]) => { const step = el("div", undefined, `settings-timeline-step is-${tone}`); step.append(el("b", title.startsWith("cache") ? t(title) : title), el("small", line.startsWith("cache") ? t(line) : line)); return step; }));
   }
   $("cache-form")?.addEventListener("input", renderCacheFlow); $("cache-form")?.addEventListener("change", renderCacheFlow);
-  // Outputs below are what the built-in minifiers really produce for these inputs.
   const TRANSFORM_EXAMPLES = {
     javascript: ["app.js", "function greet ( name ) {\n    // greeting\n    return \"Hello, \" + name ;\n}", "function greet ( name ) {\n // greeting\n return \"Hello, \" + name ;\n}"],
     css: ["site.css", ".button {\n    color : #ffffff ;\n    /* spacing */\n    margin : 0 auto ;\n}", ".button{color :#ffffff;margin :0 auto;}"],
@@ -210,9 +208,6 @@
   $("transform-form")?.addEventListener("input", renderTransformFlow); $("transform-form")?.addEventListener("change", renderTransformFlow);
   window.rustProxySettingsFlow = { renderFlow, flowText, renderCache: renderCacheFlow, renderTransform: renderTransformFlow, num, on, mib };
   renderTransformFlow();
-  // Security page: summary tiles, default-decision cards and a client-side
-  // simulator that mirrors src/acl.rs (any matching deny wins, then any
-  // matching allow, otherwise the default; IPv4-mapped IPv6 is treated as IPv4).
   function renderSecuritySummary() {
     const box = $("security-summary"); if (!box) return;
     const tokens = $("api-token-list")?.querySelectorAll(".certificate-api-credential-item") || [];
@@ -303,9 +298,6 @@
   let guideIsLocal = false;
   function openCacheGuide(trigger) {
     if (!cacheGuideDialog) return;
-    // One guide serves the static global editor and both dynamic vhost editors.
-    // Keep its destination tied to the button that opened it; never silently
-    // insert a vhost example into global rules or vice versa.
     guideEditor = trigger?.closest(".cache-rules") || $("cache-rules-root")?.querySelector(".cache-rules") || null;
     guideIsLocal = guideEditor?.classList.contains("cache-rules-vhost") === true;
     const isDocker = guideIsLocal && !!guideEditor.closest(".docker-cache-editor");
@@ -323,8 +315,6 @@
     $("cache-guide-scope-note").textContent = t(isDocker ? "cacheGuideScopeDocker" : guideIsLocal ? "cacheGuideScopeVhost" : "cacheGuideScopeGlobal");
     if (!cacheGuideDialog.open) cacheGuideDialog.showModal();
   }
-  // Event delegation is needed: the ordinary vhost dialog and the Docker
-  // service editors are created after settings.js has registered its events.
   document.addEventListener("click", event => {
     const button = event.target.closest?.(".cache-guide-trigger");
     if (!button) return;
@@ -338,7 +328,6 @@
     const editor = importer?.querySelector("textarea");
     if (!source || !editor) { toast(t("cacheGuideImporterUnavailable"), true); return; }
     editor.value = [editor.value.trim(), source].filter(Boolean).join("\n\n");
-    // Invalidates any pending partial-import preview from an older source.
     editor.dispatchEvent(new Event("input", { bubbles: true }));
     importer.hidden = false;
     cacheGuideDialog.close();

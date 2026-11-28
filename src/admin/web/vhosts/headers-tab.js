@@ -1,10 +1,7 @@
-// Headers tab of the vhost editor: live preview of the headers RustProxy sends to the
-// backend and to the client, example values for %[variables] and diagnostic cards.
 const HEADER_VARIABLE_NAMES = new Set(HEADER_VARIABLES.map(([name]) => name));
 const HEADER_RESPONSE_ONLY = new Set(HEADER_VARIABLES.filter(([, only]) => only).map(([name]) => name));
 let headerExampleContext = { member: "", location: "main", cache: "MISS" };
 
-// Example values for header variables, based on the draft (first eligible backend…).
 function headerExampleVars(context = headerExampleContext) {
   const members = (typeof balancingMembers === "function" ? balancingMembers() : []).filter(m => m.id);
   const member = members.find(m => m.id === context.member) || members.find(m => m.enabled && m.pool_eligible) || members[0];
@@ -19,7 +16,6 @@ function headerExampleVars(context = headerExampleContext) {
     path: "/media/a.mp3", cache_status: context.cache, backend_time: hits ? "-" : "12.40ms"
   };
 }
-// Checks a header value and renders it with example variables.
 function headerValueCheck(value, direction, vars = headerExampleVars()) {
   const text = String(value ?? "");
   if (!text.includes("%[")) return { dynamic: false, rendered: text };
@@ -34,7 +30,6 @@ function headerValueCheck(value, direction, vars = headerExampleVars()) {
   }
   return { dynamic: true, rendered: rendered + rest };
 }
-// Applies header rules to an ordered header list [{name, value, source, dynamic}].
 function headerApplyRules(list, rules, source, direction, vars, stage) {
   for (const rule of rules || []) {
     if (!rule?.name) continue;
@@ -86,7 +81,6 @@ function headersPreview(parent) {
     cacheSelect.value = headerExampleContext.cache;
     const vars = headerExampleVars(), route = routes.find(r => r.id === headerExampleContext.location);
     const global = envelope?.config?.headers || {}, vhost = safe(() => vhostHeadersControl?.read()) || {}, location = route?.headers || {};
-    // Request: static rules (global → vhost → location), then forwarding, then rules with variables.
     const request = [], requestVars = headerExampleVars({ ...headerExampleContext, cache: "MISS" });
     if (headerExampleContext.cache === "HIT") request.push({ name: t("hdrPreviewHitNoRequest"), value: undefined, source: "system", system: true });
     else for (const stage of ["static", "dynamic"]) {
@@ -95,7 +89,6 @@ function headersPreview(parent) {
       headerApplyRules(request, vhost.request, "vhost", "request", requestVars, stage);
       headerApplyRules(request, location.request, "location", "request", requestVars, stage);
     }
-    // Response: static rules, diagnostics and identity, then rules with variables.
     const response = [];
     headerApplyRules(response, global.response, "global", "response", vars, "static");
     headerApplyRules(response, vhost.response, "vhost", "response", vars, "static");
@@ -121,7 +114,6 @@ function headersPreview(parent) {
   return { refresh };
 }
 
-// One switch as a card that shows the header it produces.
 function diagnosticCard(parent, { name, key, checked, header, example, help, extra }) {
   const card = el("div", undefined, "hdr-card"), head = el("div", undefined, "hdr-card-head"); card.append(head);
   const input = field(head, name, key, checked, "checkbox", { switch: true });
@@ -132,6 +124,5 @@ function diagnosticCard(parent, { name, key, checked, header, example, help, ext
   input.addEventListener("change", sync); sync(); parent.append(card); return input;
 }
 
-// The preview follows every edit in the editor and the Headers tab button.
 for (const type of ["input", "change", "click"]) container.addEventListener(type, () => { headersPreviewControl?.refresh(); presetsRefresh(); });
 $("vhost-tabs").addEventListener("click", () => headersPreviewControl?.refresh());

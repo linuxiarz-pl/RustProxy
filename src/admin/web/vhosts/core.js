@@ -426,9 +426,6 @@ function openLocationHelp(topic = "locations") {
   }
   dialog.showModal();
 }
-// Error fallback = target internal location + the upstream statuses it handles.
-// The status chips write the legacy comma-separated "<prefix>-statuses" field,
-// so readers, JSON drawers and saved configuration keep their exact format.
 const ERROR_FALLBACK_STATUSES = [403, 404, 500, 502, 503, 504];
 let errorFallbackListId = 0;
 const internalLocationIds = () => [...form.querySelectorAll('.vh-location [name="location-internal"]')].filter(box => box.checked)
@@ -452,7 +449,6 @@ function errorFallbackFields(parent, prefix, value, keys) {
   const write = () => { hidden.value = boxes.filter(input => input.checked).map(input => input.value).join(", "); };
   const sync = () => { const off = !target.value.trim(); box.classList.toggle("is-inactive", off); for (const input of boxes) input.disabled = off; };
   chips.addEventListener("change", event => {
-    // At least one status stays selected; an empty list would silently mean 404.
     if (!boxes.some(input => input.checked)) event.target.checked = true;
     write(); hidden.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -463,7 +459,6 @@ function errorFallbackFields(parent, prefix, value, keys) {
 const LOCATION_GROUP = "__group__";
 function locationsEditor(parent, values, onChange = changed) {
   const toolbar = el("div", undefined, "vh-wide location-toolbar"), rows = el("div", undefined, "vh-wide vh-locations");
-  // "Add location" opens starting points; each one only pre-fills ordinary fields.
   const addMenu = el("div", undefined, "location-add-menu"), templates = el("div", undefined, "location-templates"); templates.hidden = true;
   const showTemplates = open => { templates.hidden = !open; addTop.setAttribute("aria-expanded", String(open)); };
   const addTop = button("locationAdd", () => showTemplates(templates.hidden), "primary"); addTop.setAttribute("aria-haspopup", "true"); addTop.setAttribute("aria-expanded", "false");
@@ -522,7 +517,6 @@ function locationsEditor(parent, values, onChange = changed) {
     if (rows.children.length >= 64) { toast(t("locationLimit"), true); return; }
     const row = el("details", undefined, "vh-location"); row.open = open;
     const summary = el("summary", undefined, "location-summary"), body = el("div", undefined, "vh-grid location-body"); row.append(summary, body);
-    // Collapsed row = one line of the routing table; expanded = When / What / Options.
     const sumOrder = el("span", String(rows.children.length + 1), "loc-order"), sumState = el("span", undefined, "loc-state"), sumId = el("span", "", "loc-id");
     const sumMatch = el("span", "", "loc-match"), sumPath = el("span", "", "loc-path"), sumAction = el("span", "", "loc-action"), sumChips = el("span", undefined, "loc-chips");
     sumState.setAttribute("role", "img"); summary.append(sumOrder, sumState, sumId, sumMatch, sumPath, sumAction, sumChips); row._order = sumOrder;
@@ -722,7 +716,6 @@ function locationsEditor(parent, values, onChange = changed) {
         const headerValue = editor.read(), requestRules = headerValue.request?.length || 0, responseRules = headerValue.response?.length || 0;
         previewValues.headers.textContent = `${requestRules} ${t("locationPreviewRequestRules")} / ${responseRules} ${t("locationPreviewResponseRules")}`; headerCount = requestRules + responseRules;
       } catch { previewValues.headers.textContent = t("headersInvalid"); }
-      // Row summary, headline and option tab states.
       sumAction.textContent = actionText || "";
       const fallbackTarget = str("location-error-target", row), fallbackStatuses = str("location-error-statuses", row).replace(/\s+/g, "");
       const visualRules = policyBody.querySelector(".policy-visual:not([hidden]) .policy-rules"); if (visualRules) policyCount = visualRules.querySelectorAll(":scope > .policy-rule").length;

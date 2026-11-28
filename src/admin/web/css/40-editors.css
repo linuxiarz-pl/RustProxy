@@ -94,7 +94,6 @@
   margin-top: 6px !important;
 }
 
-
 :is(.vh-grid, .field-grid)>:is(.vh-field, label:not([class]), .auto-id-field) {
   grid-row: span 2;
 }
@@ -368,7 +367,6 @@
   border-bottom: 1px solid var(--row-line);
 }
 
-/* Collapsed Custom Location = one routing-table row. */
 .location-summary {
   display: grid;
   grid-template-columns: 26px 12px minmax(0, 120px) 120px minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.3fr);
@@ -620,8 +618,7 @@
 #panel-tls .certificate-operation-heading strong,
 #panel-tls .renewal-entry-identity strong,
 .certificate-api-credential-info code,
-.certificate-api-credential-info small,
-.certificate-bulk-list .check {
+.certificate-api-credential-info small {
   overflow-wrap: anywhere;
 }
 
@@ -696,11 +693,6 @@
   z-index: 2;
 }
 
-/* Vhost editor: heading and tabs stay on top, only the fields scroll and the
-   save bar is a plain footer. No sticky positioning inside the scrolled area,
-   so long Custom Location editors cannot push the bar into the content. */
-/* Tabbed editors: heading, summary and tabs stay on top, only the fields
-   scroll, and the save bar is the dialog footer. */
 :is(#vhost-dialog, #redirect-dialog, #notfound-dialog, #stream-dialog)[open] {
   display: flex;
   flex-direction: column;
@@ -1239,8 +1231,7 @@ p,
   font-size: 11px;
 }
 
-.vh-www-details,
-.certificate-bulk-assign {
+.vh-www-details {
   margin-top: 12px;
   border-top: 1px solid var(--line);
   padding-top: 12px;
@@ -1408,7 +1399,6 @@ p,
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-/* Redirect rule rows reuse the Custom location routing table. */
 .redirect-rule-cards {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
 }
@@ -1704,8 +1694,7 @@ html[data-dashboard-density=ultra] #panel-overview .dashboard-overview-grid>.car
   align-items: center;
 }
 
-.acl-policy-step-head,
-.certificate-card-head {
+.acl-policy-step-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -2478,7 +2467,6 @@ h2+.fine {
   }
 }
 
-/* Stream backends: routing-table rows in the editor and the card. */
 .stream-backend-toolbar {
   align-items: end;
   justify-content: flex-start;
@@ -2521,7 +2509,6 @@ h2+.fine {
   font-size: 11px;
 }
 
-/* 404 host response choice cards and sandboxed preview. */
 .notfound-kinds {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 10px;
@@ -3018,7 +3005,6 @@ h2+.fine {
 .hdr-row.is-invalid .hdr-row-hint {
   color: var(--red);
 }
-/* Error fallback status picker (vhost and Custom Location). */
 .vh-error-fallback-statuses {
   display: grid;
   gap: 5px;
@@ -3070,7 +3056,6 @@ h2+.fine {
   cursor: default;
 }
 
-/* Web Service type and FastCGI source choices reuse the Vhost www cards. */
 .web-service-kinds {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
@@ -3098,9 +3083,6 @@ h2+.fine {
   gap: 8px;
 }
 
-/* Editor dialogs: the title row is followed directly by the tabs. Live
-   summaries are shown inside the relevant tab (Backend health, Backends);
-   the identifier is in the title pill and hostnames in the Frontend tab. */
 :is(#vhost-form, #redirect-form, #notfound-form, #stream-form)>.vh-live-summary {
   display: none;
 }

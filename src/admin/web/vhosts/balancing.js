@@ -1,6 +1,3 @@
-// Load-balancing editor (vhost and location) with a consistent-hash distribution
-// simulator. The pure helpers at the top mirror src/balance/model.rs (rendezvous
-// scoring and hash keys); keep them in step with tests/fixtures/balance_rendezvous_vectors.txt.
 const lbSha256 = (() => {
   const K = new Uint32Array([
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -32,7 +29,6 @@ const lbSha256 = (() => {
 })();
 const lbEncoder = new TextEncoder();
 const LB_U64_SPAN = Number(2n ** 64n - 1n) + 2, LB_MIN_POSITIVE = 2.2250738585072014e-308;
-// Same as rendezvous_score() in src/balance/model.rs: lowest score wins.
 function lbScore(poolId, key, memberId, weight) {
   const digest = lbSha256(lbEncoder.encode(`${poolId}|${key}|${memberId}`));
   let n = 0n; for (let i = 0; i < 8; i++) n = (n << 8n) | BigInt(digest[i]);
@@ -47,7 +43,6 @@ function lbPathDepth(path, depth) {
   for (let i = 1; i < path.length; i++) if (path[i] === "/" && ++seen === depth) return path.slice(0, i);
   return path;
 }
-// Parses one simulator sample: "/path?query", "https://host/path?query" or "host/path".
 function lbParseSample(line) {
   let rest = line.trim(), host = "";
   const scheme = rest.match(/^[a-z][a-z0-9+.-]*:\/\//i);
@@ -59,7 +54,6 @@ function lbParseSample(line) {
   host = bracketed ? bracketed[1] : host.includes(":") && host.indexOf(":") === host.lastIndexOf(":") ? host.replace(/:\d*$/, "") : host;
   return { host: host.replace(/\.$/, "").toLowerCase(), path: mark < 0 ? rest : rest.slice(0, mark), query: mark < 0 ? null : rest.slice(mark + 1) };
 }
-// Mirrors HashSettings::key(); header/cookie/IP samples are the raw value itself.
 function lbHashKey(settings, line) {
   const source = settings.source || "path", value = String(line).trim(); if (!value) return null;
   if (source === "ip") return value;
@@ -79,8 +73,6 @@ function lbHashKey(settings, line) {
   if (!key) return null;
   return settings.ignore_case ? key.toLowerCase() : key;
 }
-// Which members a request may use (mirrors candidates: enabled, not draining, backups
-// only when no primary is left).
 function lbEligible(members, explicit, down = new Set()) {
   const usable = members.filter(m => m.enabled && !m.drain && (explicit || m.pool_eligible) && !down.has(m.id));
   return usable.some(m => !m.backup) ? usable.filter(m => !m.backup) : usable;
@@ -106,7 +98,6 @@ const LB_PRESETS = [
   { key: "lbPresetIp", algorithm: "hash", hash: { source: "ip" }, samples: "203.0.113.10\n203.0.113.11\n198.51.100.7\n2001:db8::42" },
   { key: "lbPresetEven", algorithm: "least_connections", hash: {} }
 ];
-// HAProxy-style one-liner describing the configuration (helps people migrating).
 function lbHaproxyLine(algorithm, hash) {
   const map = { round_robin: "balance roundrobin", least_connections: "balance leastconn", random: "balance random(2)", ip_hash: "balance source\nhash-type consistent" };
   if (map[algorithm]) return map[algorithm];
@@ -117,9 +108,6 @@ function lbHaproxyLine(algorithm, hash) {
   return `${source}\nhash-type consistent${Number(hash.balance_factor) ? `\nhash-balance-factor ${hash.balance_factor}` : ""}`;
 }
 
-// Balancing editor. options: { names: input name prefix, value: {algorithm, hash, sticky},
-// members(): [{id, weight, enabled, drain, backup, pool_eligible}], explicit(): bool,
-// poolId(): string, stickyField: include a location affinity select, onChange() }.
 function balancingEditor(parent, options) {
   const value = options.value || {}, hash = { ...(value.hash || {}) }, prefix = options.names;
   const box = el("div", undefined, "vh-wide lb-editor"); parent.append(box);
@@ -232,7 +220,6 @@ function balancingEditor(parent, options) {
       sync(); simulator.open = preset.algorithm === "hash"; if (simulator.open) simulate(); options.onChange?.();
     }, "quiet lb-preset"));
   }
-  // The simulator is a scratch pad: its inputs never mark the vhost as changed.
   for (const type of ["input", "change"]) simulator.addEventListener(type, event => { event.stopPropagation(); if (event.target === samples) simulate(); });
   box.addEventListener("input", () => { sync(); options.onChange?.(); });
   box.addEventListener("change", () => { sync(); options.onChange?.(); });
@@ -246,7 +233,6 @@ function balancingEditor(parent, options) {
     validate() { if (algorithm.value === "hash" && ["header", "cookie", "query"].includes(source.value) && !name.value.trim()) throw new Error(t("lbHashNameRequired")); }
   };
 }
-// Reads the vhost backend rows for the balancing editors and simulators.
 function balancingMembers() {
   return [...form.querySelectorAll(".vh-member")].map(row => ({
     id: str("member-id", row), weight: Number(str("member-weight", row)) || 1,

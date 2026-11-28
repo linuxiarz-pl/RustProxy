@@ -54,9 +54,6 @@ async fn health_status(axum::extract::State(state): axum::extract::State<Arc<App
     response
 }
 
-/// Read-only certificate inventory (like Envoy's admin `/certs`): every
-/// active certificate with its source, names and expiry, plus the state of the
-/// headless ACME requests. Only public certificate data is shown.
 async fn certificate_status(
     axum::extract::State(state): axum::extract::State<Arc<App>>,
 ) -> Response {

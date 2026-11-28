@@ -41,7 +41,6 @@ mod headless_tls_tests {
         }
     }
 
-    /// Generates a self-signed pair `<name>.pem`/`<name>.key` in `dir`.
     fn pair(dir: &std::path::Path, name: &str, hosts: &[&str]) {
         crate::tls::generate(dir, name, hosts.iter().map(|h| h.to_string()).collect()).unwrap();
     }
@@ -81,7 +80,6 @@ mod headless_tls_tests {
         let c = headless_acme_certificate_id(&["example.com".into()]);
         assert!(a.starts_with("hl-acme-"));
         assert_ne!(a, c);
-        // The label follows the first name, the digest the whole set.
         assert_eq!(&a[..a.len() - 8], "hl-acme-example-com-");
         assert_eq!(&a[a.len() - 8..], &b[b.len() - 8..]);
         let long = headless_acme_certificate_id(&[format!("{}.example.com", "a".repeat(63))]);
@@ -145,13 +143,11 @@ mod headless_tls_tests {
         assert!(certificate.id.starts_with("hl-file-site-"));
         assert!(certificate.hosts.is_empty());
         assert!(certificate.issuer.is_none());
-        // Same input, same id: reloads keep the identity stable.
         let mut again = minimal(&["app.example.com"]);
         apply_headless_tls(&mut again, &tls, Some(&cert_dir)).unwrap();
         assert_eq!(again.tls.certificates[0].id, certificate.id);
         config::compile(config, 1, &policy(&cert_dir)).unwrap();
 
-        // A configured certificate with the same id is a conflict, not a silent override.
         let mut duplicate = minimal(&["app.example.com"]);
         duplicate.tls.certificates.push(again.tls.certificates[0].clone());
         assert!(apply_headless_tls(&mut duplicate, &tls, Some(&cert_dir)).is_err());
@@ -168,20 +164,17 @@ mod headless_tls_tests {
         let root = private_dir();
         let live = root.path().join("live");
         std::fs::create_dir(&live).unwrap();
-        // Certbot: live/<name>/fullchain.pem + privkey.pem
         let scratch = private_dir();
         pair(scratch.path(), "a", &["a.example.com"]);
         let lineage = live.join("a.example.com");
         std::fs::create_dir(&lineage).unwrap();
         std::fs::copy(scratch.path().join("a.pem"), lineage.join("fullchain.pem")).unwrap();
         std::fs::copy(scratch.path().join("a.key"), lineage.join("privkey.pem")).unwrap();
-        // acme.sh: <name>/fullchain.cer + <name>/<name>.key
         pair(scratch.path(), "b", &["b.example.com"]);
         let acme_sh = live.join("b.example.com");
         std::fs::create_dir(&acme_sh).unwrap();
         std::fs::copy(scratch.path().join("b.pem"), acme_sh.join("fullchain.cer")).unwrap();
         std::fs::copy(scratch.path().join("b.key"), acme_sh.join("b.example.com.key")).unwrap();
-        // flat: <name>.crt + <name>.key; unmatched files and dot entries are ignored
         pair(scratch.path(), "c", &["c.example.com"]);
         std::fs::copy(scratch.path().join("c.pem"), live.join("c.crt")).unwrap();
         std::fs::copy(scratch.path().join("c.key"), live.join("c.key")).unwrap();
@@ -211,7 +204,6 @@ mod headless_tls_tests {
         );
         assert!(found[0].id.starts_with("hl-file-a-example-com-"));
 
-        // A single lineage directory given directly.
         let single = scan_headless_certificate_dir(&lineage).unwrap();
         assert_eq!(single.len(), 1);
         assert!(single[0].cert_file.ends_with("fullchain.pem"));
@@ -245,7 +237,6 @@ mod headless_tls_tests {
             ..Default::default()
         };
 
-        // Nothing issued yet: no certificate and no error.
         let mut config = minimal(&["example.com"]);
         assert_eq!(apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(), 0);
 
@@ -280,7 +271,6 @@ mod headless_tls_tests {
         assert_eq!(config.tls.certificates[0].cert_file, "acme-0123.pem");
         config::compile(config, 1, &policy(&cert_dir)).unwrap();
 
-        // A different environment, provider or name set waits for a new certificate.
         for changed in [
             HeadlessAcme {
                 environment: "staging".into(),
@@ -299,12 +289,10 @@ mod headless_tls_tests {
             assert_eq!(apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(), 0);
         }
 
-        // Missing files are skipped rather than breaking the reload.
         std::fs::remove_file(cert_dir.join("acme-0123.key")).unwrap();
         let mut config = minimal(&["example.com"]);
         assert_eq!(apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(), 0);
 
-        // Paths in the state file are confined to the certificate directory.
         std::fs::write(
             cert_dir.join(HEADLESS_ACME_STATE),
             format!(r#"{{"{id}":{{"provider":"http01","environment":"production","domains":["example.com"],"cert_file":"../x.pem","key_file":"acme-1.key"}}}}"#),
@@ -402,7 +390,6 @@ mod headless_tls_tests {
         .unwrap();
         assert!(load.watch);
         assert_eq!(load.config.vhosts.len(), 1);
-        // Relative paths are relative to the configuration file.
         assert_eq!(load.tls.cert_files[0].0, dir.path().join("certs/app.pem"));
         assert_eq!(load.tls.cert_files[0].1, std::path::PathBuf::from("/etc/ssl/app.key"));
         assert_eq!(load.tls.cert_dirs, vec![dir.path().join("live")]);
@@ -418,7 +405,6 @@ mod headless_tls_tests {
                 vec!["api.example.com".to_string()]
             ]
         );
-        // The panel-format reader ignores the section; unknown keys in it are errors.
         assert!(external_config::headless_config(file.as_bytes(), &startup()).is_ok());
         assert!(options(r#"{"headless":{"unknown":1}}"#, HeadlessOptions::default()).is_err());
         assert!(options(
@@ -452,7 +438,6 @@ mod headless_tls_tests {
         assert_eq!(acme.provider, "cloudflare");
         assert_eq!(acme.certificates.len(), 2);
         assert_eq!(load.tls.cert_files.len(), 1);
-        // CLI e-mail alone without consent anywhere is rejected at load time.
         let cli_only = HeadlessOptions {
             acme: HeadlessAcmeSettings {
                 domains: vec![HeadlessNames::Text("api.example.com".into())],
@@ -499,7 +484,6 @@ mod headless_tls_tests {
         crate::tls::initialize_default(&cert_dir).unwrap();
         let compiled = config::compile(load.config, 1, &policy(&cert_dir));
         assert!(compiled.is_ok(), "{:?}", compiled.err());
-        // A file vhost with the same id is a conflict.
         let id = cli.routes[0].id();
         let file = format!(
             r#"{{"vhosts":[{{"id":"{id}","frontend":{{"hosts":["x.example.com"]}},"backends":[{{"id":"a","url":"http://127.0.0.1:9001","allow_private":true}}]}}]}}"#
@@ -533,7 +517,6 @@ mod headless_tls_tests {
             groups,
             vec![vec!["shop.example.com".to_string(), "www.shop.example.com".to_string()]]
         );
-        // With DNS-01 wildcard vhost hosts are requested as well.
         let mut dns = acme(&[&["listed.example.com"]], "cloudflare");
         dns.auto = true;
         let groups = headless_auto_acme_groups(&config, &dns, &cert_dir);

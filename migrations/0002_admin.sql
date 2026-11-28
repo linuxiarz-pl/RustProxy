@@ -1,4 +1,3 @@
--- Additive migration from 0.0.1. The configuration table is never cleared.
 CREATE TABLE IF NOT EXISTS configuration (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     revision INTEGER NOT NULL CHECK (revision >= 0),

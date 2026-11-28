@@ -1139,7 +1139,6 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
-
 .pages-errors {
   margin: 14px 0 6px;
 }
@@ -1635,9 +1634,6 @@ html[data-interface-icons="true"] .network-interface-hidden .quiet>svg.ui-icon {
   position: relative;
 }
 
-/* One information affordance for the whole panel: <details class="metric-info">
-   with a summary popover, or a .rp-info-icon button that opens a help dialog.
-   Shape follows the Appearance corner style; colors follow the theme. */
 .metric-info>summary,
 .rp-info-icon {
   box-sizing: border-box;
@@ -2089,7 +2085,6 @@ html[data-interface-icons="true"] :is(button, a, summary)>svg.ui-icon {
   color: var(--muted);
   line-height: 1.45;
 }
-
 
 .fastcgi-php-only-local[hidden],
 #php-fpm-profiles-list .fastcgi-php-only[hidden],

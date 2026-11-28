@@ -147,9 +147,12 @@ async fn cache_rules_test(
     let mut request_outcome = rules.evaluate_request(&request, false);
     let mut rule_gate = crate::cache::RuleGate::from_outcome(&request_outcome);
     if rule_gate == crate::cache::RuleGate::CookieGuard && settings.enabled {
-        if let Some(relaxed) =
-            crate::cache::static_cookie_guard_relaxation(&rules, &request, &request_outcome, &settings)
-        {
+        if let Some(relaxed) = crate::cache::static_cookie_guard_relaxation(
+            &rules,
+            &request,
+            &request_outcome,
+            &settings,
+        ) {
             request_outcome = relaxed.outcome;
             rule_gate = crate::cache::RuleGate::CookieGuardRelaxed;
         }
@@ -166,15 +169,21 @@ async fn cache_rules_test(
         Some(query) => format!("{path}?{query}"),
         None => path.clone(),
     };
-    // Same precedence as live traffic (cache::request_gate). Vhost security
-    // gates (Basic auth, providers, sticky pools) are not simulated here.
     let request_policy = crate::cache::request_gate(
-        crate::cache::GateInput { cache_enabled: settings.enabled, ..Default::default() },
+        crate::cache::GateInput {
+            cache_enabled: settings.enabled,
+            ..Default::default()
+        },
         rule_gate,
     )
     .or_else(|| {
         crate::cache::request_policy_with_vcl_cookie(
-            &method, &headers, true, &path, query.is_some(), &settings,
+            &method,
+            &headers,
+            true,
+            &path,
+            query.is_some(),
+            &settings,
             request_outcome.lookup.is_some(),
         )
         .bypass_reason()

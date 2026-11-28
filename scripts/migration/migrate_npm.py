@@ -2,8 +2,8 @@
 """Migrate Nginx Proxy Manager proxy hosts from SQLite into RustProxy."""
 from __future__ import annotations
 
-from migrate_npm_core import *  # stable migration/model API
-from migrate_npm_api import *  # stable administration API helpers
+from migrate_npm_core import *
+from migrate_npm_api import *
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -68,8 +68,6 @@ def main() -> None:
             print("Dry run only. Review the plan and rerun with --apply to write RustProxy configuration.")
     except (MigrationError, OSError, sqlite3.Error) as error:
         parser.exit(1, f"Migration failed: {error}\n")
-
-
 
 if __name__ == "__main__":
     main()

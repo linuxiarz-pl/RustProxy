@@ -1,5 +1,3 @@
--- Persist non-secret ACME renewal observations so the dashboard is populated
--- immediately after a restart. Provider credentials remain outside SQLite.
 CREATE TABLE IF NOT EXISTS certificate_renewals (
     certificate_id TEXT PRIMARY KEY,
     last_checked INTEGER NOT NULL DEFAULT 0,

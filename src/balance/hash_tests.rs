@@ -91,7 +91,6 @@ mod hash_tests {
         assert_eq!(key(serde_json::json!({"source":"query","name":"missing"})), None);
         assert_eq!(key(serde_json::json!({"source":"cookie","name":"missing"})), None);
         assert_eq!(key(serde_json::json!({"source":"header","name":"x-missing"})), None);
-        // HTTP/2 requests carry the authority in the URI.
         let settings: HashSettings = serde_json::from_value(serde_json::json!({"source":"host"})).unwrap();
         assert_eq!(
             settings
@@ -232,7 +231,6 @@ mod hash_tests {
         let path = "/hot/object.mp3";
         let owner = pool.preview(peer(), &HeaderMap::new(), Some(&uri(path))).0.unwrap();
         let mut leases = Vec::new();
-        // Keep the owner busy: with 125% and 3 members its cap is soon exceeded.
         for _ in 0..4 {
             let selection = pool.select_uri(peer(), &HeaderMap::new(), Some(&uri(path)), false).unwrap();
             leases.push(selection);
@@ -262,7 +260,6 @@ mod hash_tests {
 
     #[test]
     fn ip_hash_keeps_previous_member_mapping() {
-        // Same inputs and formula as before 0.40.2: pool id | client IP | member id.
         let pool = shards(serde_json::json!({"algorithm":"ip_hash","health_check":{"mode":"off"}}));
         let expected = pool
             .members
@@ -279,8 +276,6 @@ mod hash_tests {
         assert_eq!(selection.lease.member.definition.id, expected);
     }
 
-    /// Reference values (tests/fixtures/balance_rendezvous_vectors.txt); the panel
-    /// simulator in balancing.js must rank members the same way.
     #[test]
     fn rendezvous_reference_vectors() {
         let order = |key: &str| {
@@ -348,15 +343,12 @@ mod hash_tests {
             owners.insert(a);
         }
         assert_eq!(owners.len(), 3);
-        // The vhost pool itself never uses location-only backends.
         for _ in 0..10 {
             let selection = vhost_pool.select(peer(), &HeaderMap::new(), false).unwrap();
             assert_eq!(selection.lease.member.definition.id, "app");
         }
-        // Main pages still go to the vhost pool.
         let main = snapshot.select("site.localhost", "/index.html").unwrap();
         assert!(Arc::ptr_eq(main.pool.as_ref().unwrap(), &vhost_pool));
-        // Affinity cookies of the vhost pool are not forwarded by the location pool.
         let mut headers = HeaderMap::new();
         headers.insert("cookie", "RP_AFFINITY_site=abc; keep=1".parse().unwrap());
         pool.strip_affinity(&mut headers);
@@ -385,7 +377,6 @@ mod hash_tests {
         let selection = pool.select(peer(), &HeaderMap::new(), false).unwrap();
         let cookie = selection.cookie.unwrap();
         assert!(cookie.to_str().unwrap().starts_with("RP_AFFINITY_site__api="));
-        // The vhost pool strips location affinity cookies before the origin.
         let mut headers = HeaderMap::new();
         headers.insert("cookie", "RP_AFFINITY_site__api=x; app=1".parse().unwrap());
         snapshot.pools[0].strip_affinity(&mut headers);

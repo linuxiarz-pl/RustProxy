@@ -546,8 +546,6 @@ mod cache_fast_path_tests {
                     "authorization",
                     "x-request-id",
                 ] {
-                    // Static asset responses in this fixture must not echo a
-                    // request cookie into a publicly shared response header.
                     if name == "cookie" && parts.uri.path().starts_with("/vary-cookie") {
                         continue;
                     }

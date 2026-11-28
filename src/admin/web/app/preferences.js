@@ -316,7 +316,6 @@ for (const [id, direction] of [["dashboard-widget-scroll-prev", -1], ["dashboard
 }
 function refreshChartStylePalette(active = adminPreferences?.chart_style || "default") {
     const target = $("chart-style-palette"); if (!target || !languagePacks.size) return;
-    // Keep the selected swatch button mounted; replacing it on click loses focus.
     for (const style of ADMIN_CHART_STYLES) {
         let button = [...target.children].find(node => node.dataset.chartPreset === style);
         if (!button) {
@@ -351,9 +350,6 @@ function applyAdminPreferences(value, cache = true) {
     const savedHeights = normalizeDashboardWidgetHeights(value.dashboard_widget_heights);
     const savedAutoFit = value.dashboard_auto_fit !== false;
     const savedPositions = normalizeDashboardWidgetPositions(value.dashboard_widget_positions);
-    // A saved table column (or any unrelated preference) must not re-apply the
-    // dashboard layout. Moving its cards detaches focused controls and shifts
-    // the page, even if the selected dashboard layout has not changed.
     const layoutChanged = !adminPreferences || JSON.stringify([
         adminPreferences.dashboard_widgets, adminPreferences.dashboard_hidden_widgets,
         adminPreferences.dashboard_widget_sizes, adminPreferences.dashboard_widget_heights,
@@ -393,7 +389,6 @@ function applyAdminPreferences(value, cache = true) {
     if (redirectChanged) window.rustProxyRedirects?.applyPreferences(normalized);
     if (notfoundChanged) window.rustProxyNotFound?.applyPreferences(normalized);
     if (streamChanged) window.rustProxyStreams?.applyPreferences(normalized);
-    // Only a real language change requires translating/re-rendering the whole panel.
     if (languagePacks.size && languageChanged) translate();
     else refreshAppearanceUi({ palette: paletteChanged, widgets: widgetSettingsChanged,
         refresh: refreshChanged, presets: layoutChanged, search: false });

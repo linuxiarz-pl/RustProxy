@@ -4,7 +4,6 @@
 import argparse
 from pathlib import Path
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -16,7 +15,6 @@ def main() -> None:
     ]
     if missing:
         parser.exit(2, f"Source preflight failed: missing {', '.join(missing)}\n")
-
 
 if __name__ == "__main__":
     main()

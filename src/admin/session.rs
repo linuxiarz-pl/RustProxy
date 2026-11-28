@@ -407,8 +407,6 @@ async fn guard(State(state): State<Arc<App>>, mut request: Request, next: Next) 
         }
     }
     if response.extensions().get::<PagePreview>().is_some() && response.status().is_success() {
-        // Rendered page previews may contain operator HTML: no scripts, an
-        // opaque origin, and framing only by the panel itself.
         response.headers_mut().insert("content-security-policy", HeaderValue::from_static(
             "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"));
         response

@@ -263,8 +263,6 @@
             try {
                 data = await api(`/api/cache?${query}`, { signal });
             } catch (error) {
-                // A label-only Docker publication can disappear from the
-                // effective catalog. Recover from its now-invalid scope.
                 if (error?.status !== 404 || scope() === "*") throw error;
                 $("cache-scope").value = "*";
                 offset = 0; resetLiveChart("*");
@@ -276,7 +274,7 @@
             if (data.settings && Array.isArray(data.vhosts)) {
                 staticData = { settings: data.settings, vhosts: data.vhosts, catalog_version: data.catalog_version };
                 staticRevision = data.revision;
-                configure(); // Effective Docker vhosts can change without a saved config revision.
+                configure();
             } else if (staticData) {
                 data = { ...staticData, ...data };
             }

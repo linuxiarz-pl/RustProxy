@@ -130,7 +130,6 @@ mod tests {
             cache_status: Some("HIT"),
             ..Default::default()
         };
-        // Static stage: templates are skipped, so cached objects never carry them.
         let mut headers = HeaderMap::new();
         apply(&mut headers, &compiled.response);
         assert_eq!(headers["x-plain"], "yes");
@@ -145,7 +144,6 @@ mod tests {
         assert!(!request.contains_key("x-shard"));
         apply_with_vars(&mut request, &compiled.request, &vars);
         assert_eq!(request["x-shard"], "mp3_2");
-        // Values that are not valid header values drop the header instead of failing.
         let mut bad = HeaderMap::new();
         apply_wire(&mut bad, &compiled.response, &Vars { srv_id: Some("a b"), ..vars.clone() });
         assert_eq!(bad["x-s"], "a b@mp3 (HIT, -)");

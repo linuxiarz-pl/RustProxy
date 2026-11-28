@@ -18,8 +18,6 @@ impl App {
             .as_ref()
             .map(|(path, _)| path.clone());
         if let Some(listeners) = headless_listeners() {
-            // Headless: the file (or, with only --route, an empty document)
-            // plus the command-line and "headless" TLS sources.
             let load = tokio::task::spawn_blocking(move || {
                 external_config::load_headless(file.as_deref(), listeners)
             })

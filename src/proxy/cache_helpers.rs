@@ -261,7 +261,6 @@ fn apply_response_age_rules(
         crate::headers::apply_wire_age(headers, &route.headers.response);
     }
 }
-/// Final-delivery response rules: `Age` and rules with `%[variables]`.
 fn apply_response_wire_rules(
     headers: &mut http::HeaderMap,
     snapshot: &crate::config::Snapshot,

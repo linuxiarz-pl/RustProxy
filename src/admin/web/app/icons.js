@@ -164,6 +164,7 @@ function uiIconForTarget(target) {
     if (target.matches(".chart-style-choice")) return null;
     if (target.matches(".overview-inline-grip, .overview-inline-narrow, .overview-inline-widen, .overview-inline-up, .overview-inline-down, .overview-inline-hide, .overview-layout-narrow, .overview-layout-widen, .overview-layout-up, .overview-layout-down, .overview-layout-hide")) return null;
     if (target.matches("#tunnels-open, .vhost-backend-protocol-badge, .config-history-day, .draft-dock-toggle, .mobile-menu-toggle, .sidebar-collapse")) return null;
+    if (target.matches(".page-editor-summary, .settings-flow-step, .security-summary-tile, .settings-flow-example-tabs button")) return null;
     if (UI_GLYPH_LABEL.test(String(target.textContent || "").trim())) return null;
     if (UI_ID_ICONS[target.id]) return UI_ID_ICONS[target.id];
     if (target.matches("#web-service-preset-apply, [data-cache-memory-preset], [data-cache-cold-preset], [data-transform-preset]")) return "wand";
@@ -303,8 +304,6 @@ const uiIconObserver = new MutationObserver(records => {
 });
 window.rustProxyIcons = { refresh: refreshUiIcons, setEnabled: setUiIconsEnabled, iconFor: uiIconForTarget };
 
-// Shared information popovers (<details class="metric-info">): one is open at a time, Escape or
-// a click elsewhere closes it, and its bubble is kept inside the visible (clipping) area.
 (() => {
     const MARGIN = 8;
     const visibleArea = node => {

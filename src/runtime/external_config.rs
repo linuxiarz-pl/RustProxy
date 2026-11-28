@@ -27,20 +27,14 @@ pub fn read_headless(
     Ok((load.config, load.fingerprint))
 }
 
-/// A headless configuration with every command-line and file TLS source applied.
 pub struct HeadlessLoad {
     pub config: Config,
     pub fingerprint: Fingerprint,
-    /// Effective TLS sources (command line + `"headless"` section of the file).
     pub tls: crate::runtime::HeadlessTls,
-    /// Number of certificates the TLS sources added.
     pub added_certificates: usize,
-    /// Automatic reload on file changes (`--watch` or `"headless": {"watch": true}`).
     pub watch: bool,
 }
 
-/// Loads the headless configuration with the options registered at start.
-/// Without a file (only `--route`) an empty document is used.
 pub fn load_headless(
     path: Option<&Path>,
     listeners: &crate::settings::Listeners,
@@ -85,8 +79,6 @@ pub fn load_headless_with(
     })
 }
 
-/// Reads a headless document without command-line options; the `"headless"`
-/// section is accepted and ignored.
 pub fn headless_config(contents: &[u8], listeners: &crate::settings::Listeners) -> Result<Config> {
     Ok(headless_document(contents, listeners, &Default::default())?.0)
 }

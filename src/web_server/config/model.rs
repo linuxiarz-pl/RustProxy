@@ -278,10 +278,7 @@ pub struct Php {
     #[serde(default = "default_php_extensions")]
     pub extensions: Vec<String>,
     pub endpoint: String,
-    /// Existing configurations default to PHP-FPM; fcgiwrap runs installed CGI scripts.
     pub handler: FastCgiHandler,
-    /// Public URL prefix when a Vhost location rewrites a mount path.
-    /// SCRIPT_FILENAME stays confined to document_root; SCRIPT_NAME gains this prefix.
     pub script_name_prefix: String,
     #[serde(default = "default_php_connect_timeout_ms")]
     pub connect_timeout_ms: u64,

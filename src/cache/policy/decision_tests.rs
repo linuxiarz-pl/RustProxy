@@ -72,7 +72,6 @@ mod cache_decision_tests {
             let error = validate_rules(&invalid, true).unwrap_err().to_string();
             assert!(error.contains("cookie_pass needs"), "{error}");
         }
-        // A named-cookie condition is accepted.
         compile(vec![rule(
             serde_json::json!({"id": "named", "conditions": [{"field": "cookie", "name": "sessionid", "operator": "exists"}], "actions": [{"type": "cookie_pass"}]}),
         )]);
@@ -86,10 +85,8 @@ mod cache_decision_tests {
                 serde_json::json!({"id": "admin", "conditions": [{"field": "path", "operator": "prefix", "values": ["/admin"]}], "actions": [{"type": "pass"}]}),
             ),
         ]);
-        // stop on the guard: the explicit rule is not reached in normal mode ...
         let outcome = rules.evaluate_request(&get("/admin/app.css", &[("cookie", "s=1")]), false);
         assert!(outcome.pass_cookie_guard);
-        // ... but it is reached once guards are ignored.
         let unguarded = rules
             .evaluate_request_without_cookie_guards(&get("/admin/app.css", &[("cookie", "s=1")]));
         assert_eq!(unguarded.pass.as_deref(), Some("admin"));
@@ -112,8 +109,6 @@ mod cache_decision_tests {
             ),
         ]);
         let cookie = [("cookie", "SESSabc=1; _ga=2")];
-        // Public static candidate with a query string: relaxed, and later
-        // request edits (query stripping) are part of the relaxed outcome.
         let asset = request(
             Method::GET,
             "/theme/app.CSS",
@@ -133,14 +128,12 @@ mod cache_decision_tests {
         )
         .is_some());
 
-        // Not a configured static extension (HTML, extension-less, .php).
         for path in ["/", "/node/1", "/index.php", "/feed.xml"] {
             assert!(
                 relax(&rules, &get(path, &cookie), &settings).is_none(),
                 "{path}"
             );
         }
-        // Unsafe method, Authorization, explicit pass on path or later rule.
         assert!(relax(
             &rules,
             &request(Method::POST, "/app.css", None, &cookie),
@@ -164,7 +157,6 @@ mod cache_decision_tests {
         )
         .is_none());
 
-        // Options off => the guard keeps BYPASS.
         let off = Settings {
             static_ignore_cookies: false,
             ..Settings::default()
@@ -180,7 +172,6 @@ mod cache_decision_tests {
     #[test]
     fn relaxation_refuses_resources_bypassed_for_anonymous_clients() {
         let settings = Settings::default();
-        // Explicit pass when the consent cookie is *absent*.
         let rules = compile(vec![
             guard("cookies"),
             rule(
@@ -220,7 +211,6 @@ mod cache_decision_tests {
             request_gate(open, RuleGate::CookieGuard),
             Some(REASON_VCL_COOKIE_GUARD)
         );
-        // Security and configuration always win over rules and relaxation.
         for (input, reason) in [
             (
                 GateInput {

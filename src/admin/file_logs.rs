@@ -21,17 +21,11 @@ struct FileLogSource {
     size: u64,
     modified_ms: u64,
     compressed: bool,
-    /// 0 = file being written; N = rotation `.N` / `.N.gz` (higher is older).
     rotation: u32,
-    /// vhost, redirect, host404, unmatched, access or error.
     scope: &'static str,
-    /// Site id for per-site logs (vhost, redirect or 404 host id).
     site: String,
-    /// Current configured hostnames, not inferred from historical log records.
     domains: Vec<String>,
 }
-/// Splits `<base>.jsonl[.<N>][.gz]` (or `<file>[.<N>][.gz]` for the global logs)
-/// into the rotation index; `None` for files that are not part of the set.
 fn rotation_suffix(rest: &str) -> Option<(u32, bool)> {
     if rest.is_empty() {
         return Some((0, false));
@@ -44,10 +38,8 @@ fn rotation_suffix(rest: &str) -> Option<(u32, bool)> {
     if !number.is_empty() && number.len() <= 6 && number.bytes().all(|b| b.is_ascii_digit()) {
         return number.parse().ok().map(|n: u32| (n.max(1), compressed));
     }
-    // Other compressed rotations (e.g. `.old.gz`) sort after numbered ones.
     compressed.then_some((u32::MAX, true))
 }
-/// Scope and site of a per-site log base name (`app`, `old.redirect`, `park.host404`).
 fn site_scope(base: &str) -> (&'static str, String) {
     if base == "_unmatched" {
         return ("unmatched", String::new());
@@ -70,7 +62,6 @@ struct FileLogQuery {
     client_ip: Option<String>,
     vhost: Option<String>,
     consolidate_vhosts: Option<bool>,
-    /// Only records at or after this time (ms since the epoch).
     since_ms: Option<u64>,
     aggregate_field: Option<String>,
     aggregate_limit: Option<usize>,
@@ -131,8 +122,6 @@ fn source_from_path(
 }
 include!("file_logs_io.rs");
 
-/// Build a scope-aware hostname catalog, including Docker assignments even when
-/// their writer is disabled/offline and currently discovered label publications.
 fn file_log_vhost_domains(
     config: &crate::config::Config,
     observed: &std::collections::BTreeMap<String, crate::docker::Observation>,

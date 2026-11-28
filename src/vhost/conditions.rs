@@ -1,10 +1,4 @@
-// Request conditions of a location (routing rules beyond the path). All conditions of
-// a location must hold (AND); each condition matches when any of its values matches
-// (OR); `negate` inverts one condition. Locations that do not match are skipped and
-// selection continues with the next candidate, so "OR" between rules is written as
-// several locations.
 
-/// Request attribute tested by a [`RouteCondition`].
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ConditionSource {
@@ -13,11 +7,8 @@ pub enum ConditionSource {
     Cookie,
     Query,
     Method,
-    /// Client address as determined by RustProxy (trusted forwarding / Cloudflare).
     Ip,
-    /// Request host name without port (useful with wildcard vhosts).
     Host,
-    /// ISO country code from the GeoIP database or Cloudflare.
     Country,
 }
 impl ConditionSource {
@@ -36,7 +27,6 @@ pub enum ConditionOperator {
     Suffix,
     Contains,
     Regex,
-    /// IP address or CIDR network (only for `ip`).
     Cidr,
 }
 
@@ -221,7 +211,6 @@ pub struct CompiledCondition {
     fold: bool,
 }
 
-/// Request attributes available to location conditions.
 #[derive(Debug, Clone, Copy)]
 pub struct RouteRequest<'a> {
     pub method: &'a http::Method,
@@ -312,7 +301,6 @@ impl CompiledCondition {
     }
 }
 
-/// All conditions of one location.
 #[derive(Debug, Clone, Default)]
 pub struct CompiledConditions(Vec<CompiledCondition>);
 impl CompiledConditions {
@@ -339,7 +327,6 @@ impl CompiledConditions {
     pub fn matches(&self, request: &RouteRequest<'_>) -> bool {
         self.0.iter().all(|condition| condition.matches(request))
     }
-    /// Result of every condition, for the panel tester.
     pub fn explain(&self, request: &RouteRequest<'_>) -> Vec<bool> {
         self.0.iter().map(|condition| condition.matches(request)).collect()
     }

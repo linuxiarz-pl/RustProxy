@@ -49,8 +49,6 @@ fn read_effective(value: u8) -> Option<bool> {
     }
 }
 
-/// Redirect or local 404 host that answered instead of a vhost; it gets its own
-/// per-site access log file.
 #[derive(Debug, Clone)]
 pub enum LogSite {
     Redirect(String),
@@ -60,10 +58,7 @@ pub struct Exchange {
     pub vhost_metrics: Option<Arc<crate::metrics::VhostMetrics>>,
     pub vhost: Option<String>,
     pub route: Mutex<Option<String>>,
-    /// Location chosen by conditional routing when it differs from the route the
-    /// response layer saw before the request was forwarded.
     pub routed: Mutex<Option<Arc<crate::config::CompiledRoute>>>,
-    /// Request values for response header rules with `%[variables]`.
     pub header_vars: Mutex<Option<Arc<crate::headers::RequestVars>>>,
     pub log_site: Mutex<Option<LogSite>>,
     pub source: AtomicU8,

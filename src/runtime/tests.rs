@@ -132,7 +132,6 @@ mod cache_revision_tests {
             CacheInvalidation::None
         ));
 
-        // Operational cache tuning keeps HOT/COLD objects.
         let mut tuning = base.clone();
         tuning.cache.max_entries += 1;
         tuning.cache.max_bytes *= 2;
@@ -165,7 +164,6 @@ mod cache_revision_tests {
             CacheInvalidation::None
         ));
 
-        // Representation and privacy settings still purge everything.
         for change in [
             (|c: &mut config::Config| c.cache.default_ttl_seconds += 60) as fn(&mut config::Config),
             |c| c.cache.max_ttl_seconds += 60,

@@ -51,10 +51,6 @@ impl Pool {
             affinity_cookies: Arc::new(AtomicBool::new(settings_cookie)),
         })
     }
-    /// Builds the pool of one location from this (vhost) pool. Members are shared, so
-    /// health checks, passive ejection, concurrency limits and statistics stay common;
-    /// only the selection (members, algorithm, hash key, affinity) is location-specific.
-    /// `member_ids` empty means every member of the vhost pool.
     pub fn derive(
         &self,
         route_id: &str,
@@ -107,9 +103,6 @@ impl Pool {
         })
     }
     fn affinity_cookie_name(&self, name: &str) -> bool {
-        // A location pool strips the vhost cookie too, and the vhost pool strips the
-        // cookies of its locations (`<vhost cookie>__<location>`), so affinity tokens
-        // never reach an origin.
         let base = self
             .route
             .as_ref()
@@ -183,8 +176,6 @@ impl Pool {
     pub fn ready(&self) -> bool {
         !self.eligible_healthy_excluding(&[]).is_empty()
     }
-    /// Hash key the pool uses for this request (consistent `hash` or `ip_hash`), for
-    /// the `%[hash_key]` header variable.
     pub fn balance_key(
         &self,
         peer: IpAddr,
@@ -196,7 +187,6 @@ impl Pool {
             _ => None,
         }
     }
-    /// Effective algorithm name (`ip_hash` sticky mode reports `ip_hash`).
     pub fn algorithm_name(&self) -> &'static str {
         let algorithm = if self.settings.sticky.mode == StickyMode::IpHash {
             Algorithm::IpHash
@@ -213,7 +203,6 @@ impl Pool {
             Algorithm::Random => "random",
         }
     }
-    /// True when selection reads the request URI (path, URI, host or query hashing).
     pub fn hashes_request_uri(&self) -> bool {
         self.settings.algorithm == Algorithm::Hash
             && self.settings.sticky.mode != StickyMode::IpHash
@@ -398,8 +387,6 @@ impl Pool {
             cookie,
         })
     }
-    /// Effective algorithm and hash key for a request. `ip_hash` affinity overrides the
-    /// algorithm; a `hash` request without a key value uses the configured fallback.
     fn plan(
         &self,
         peer: IpAddr,
@@ -423,7 +410,6 @@ impl Pool {
             other => (other, None),
         }
     }
-    /// Members ordered by rendezvous score for `key` (best first).
     fn rendezvous_order<'a>(&self, members: &[&'a Arc<Member>], key: &str) -> Vec<&'a Arc<Member>> {
         let mut ranked: Vec<(f64, &Arc<Member>)> = members
             .iter()
@@ -457,10 +443,6 @@ impl Pool {
                 if factor == 0 || ordered.len() < 2 {
                     return ordered.first().copied();
                 }
-                // Consistent hashing with bounded loads: a member may take a new request
-                // only while its in-flight count stays within `factor`% of its weighted
-                // share of the pool load; otherwise the next member in the key's
-                // rendezvous order is used, so overflow stays deterministic per key.
                 let total_active: u64 = members
                     .iter()
                     .map(|m| m.state.active.load(Ordering::Relaxed))
@@ -559,8 +541,6 @@ impl Pool {
         }
         chosen
     }
-    /// Which member would serve a request right now, without taking a lease. Used by
-    /// the panel and diagnostics; returns the member id and the hash key (if any).
     pub fn preview(
         &self,
         peer: IpAddr,

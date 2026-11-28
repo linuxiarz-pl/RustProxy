@@ -1,6 +1,3 @@
-# Embedded defaults for the built-in RustProxy release checker.
-# The file is compiled into the rust-proxy binary. Runtime overrides are available
-# through CLI flags / environment variables documented in README.md.
 repository_url = "https://git.linuxiarz.pl/gru/RustProxy"
 version_url = "https://git.linuxiarz.pl/gru/RustProxy/raw/branch/master/Cargo.toml"
 interval_seconds = 3600

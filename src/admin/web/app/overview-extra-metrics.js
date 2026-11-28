@@ -158,8 +158,6 @@ window.rustProxyExtraOverview = (() => {
             value: (deltas[0] + deltas[1]) / seconds, unit, detail: `${t("overviewExtraRejectedDetail")}: ${fmt(fields[0])} / ${fmt(fields[1])}`
         };
         if (unit === "rate") return { value: deltas[0] / seconds, unit, detail: "" };
-        // Percentages use the sum of mutually exclusive categories, sampled
-        // at the same lifecycle stage. No false 0% or clamped 100% on skew.
         const sum = deltas.reduce((total, value) => total + value, 0);
         return {
             value: sum > 0 ? deltas[0] / sum * 100 : null, unit,

@@ -52,9 +52,6 @@ window.rustProxyCacheRules = (() => {
   }
   const flowMarker = rule => Array.isArray(rule.vcl_flow?.branches) && rule.vcl_flow.branches.length > 0;
   function flowFailure(rule) { return new Error(t("cacheRulesFlowInvalid").replace("{rule}", rule?.name || rule?.id || "VCL")); }
-  // Structural checks only. Conditions/actions are evaluated and validated by
-  // Rust; this prevents UI operations from splitting or silently flattening a
-  // saved imported program before it reaches that compiler.
   function validateFlow(rules) {
     const groups = new Map();
     rules.forEach((rule, position) => {
@@ -165,8 +162,6 @@ window.rustProxyCacheRules = (() => {
   }
   function ruleVcl(rule) {
     const lines = vclActions(rule).flatMap(line => line.split("\n"));
-    // An imported return(deliver) may be represented by stop=true and no actions.
-    // Preserve terminal control flow even when preceded by header/TTL actions.
     if (rule.stop && !lines.some(line => /^return\s*\(/.test(line)))
       lines.push(`return (${rule.stage === "request" ? (rule.hash_stage ? "lookup" : "hash") : "deliver"});`);
     const conditions = rule.conditions.map(c => vclCondition(c, rule.stage));
@@ -224,16 +219,10 @@ window.rustProxyCacheRules = (() => {
     for (const [unit, size] of [...durationUnits].reverse()) if (seconds >= size && seconds % size === 0) return `${seconds / size}${unit}`;
     return `${seconds}s`;
   }
-  // These are ordinary graphical rules, not a separate VCL engine.  Keep
-  // privacy boundaries fail-closed: rules which can increase cache reuse or
-  // alter downstream caching start disabled until the operator reviews them.
   const templatePass = (label, conditions, match = "all") => ({
     name: t(label), stage: "request", match, conditions,
     actions: [{ type: "pass" }], stop: true,
   });
-  // Cookie/session guards use cookie_pass: the same BYPASS for pages, but
-  // RustProxy may still cache a *public static asset* when the global static
-  // cookie policy is on and no explicit pass rule matches the request.
   const templateCookieGuard = (label, conditions, match = "all") => ({
     ...templatePass(label, conditions, match), actions: [{ type: "cookie_pass" }],
   });
@@ -246,8 +235,6 @@ window.rustProxyCacheRules = (() => {
   });
   const protectedPaths = "^/(?:admin|auth|login|logout|user|users|account|profile|settings|dashboard|cart|checkout|orders|billing|payment)(?:/|[?]|$)";
   const TEMPLATES = {
-    // Path guard and Cookie guard are separate rules: the explicit path pass
-    // is never relaxed, the Cookie guard may yield to the static policy.
     wordpress: () => [
       { name: t("cacheRuleTplWordpress"), stage: "request", match: "all", conditions: [{ field: "path", operator: "regex", values: ["^/(wp-admin|wp-login\\.php|xmlrpc\\.php|wp-json)"] }], actions: [{ type: "pass" }] },
       { name: t("cacheRuleTplWordpressCookies"), stage: "request", match: "all", conditions: [{ field: "header", name: "cookie", operator: "regex", values: ["wordpress_logged_in_|comment_author_|woocommerce_items_in_cart|wp-postpass_"] }], actions: [{ type: "cookie_pass" }] },
@@ -256,8 +243,6 @@ window.rustProxyCacheRules = (() => {
       { name: t("cacheRuleTplStaticCookies"), stage: "request", match: "all", conditions: [{ field: "extension", operator: "equals", values: ["css", "js", "mjs", "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico", "woff", "woff2"] }], actions: [{ type: "strip_cookies", keep: [] }] },
       { name: t("cacheRuleTplStaticTtl"), stage: "response", match: "all", conditions: [{ field: "extension", operator: "equals", values: ["css", "js", "mjs", "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico", "woff", "woff2"] }, { field: "status", operator: "equals", values: ["200"] }], actions: [{ type: "ttl", seconds: 2592000 }, { type: "strip_set_cookie" }] },
     ],
-    // Opt-in CDN cookie policy. Never strip a mixed Cookie header: it may
-    // contain session/authentication state required by the origin.
     cdn: () => {
       const technical = "(?:__cf_bm|cf_clearance|_cfuvid|__cfruid|__cfseq|_abck|ak_bmsc|bm_sz|bm_sv)";
       return [
@@ -268,9 +253,6 @@ window.rustProxyCacheRules = (() => {
         { name: t("cacheRuleTplCdnRemaining"), stage: "request", match: "all", conditions: [{ field: "header", name: "Cookie", operator: "exists" }], actions: [{ type: "cookie_pass" }], stop: true },
       ];
     },
-    // Separate from the CDN template: remove only explicitly named cookies
-    // confirmed to be irrelevant to this Vhost. HTTP Cookie has no Domain
-    // attribute, so no origin inference or wildcard session-cookie removal.
     publiccookies: () => [{
       name: t("cacheRuleTplPubliccookies"), enabled: false, stage: "request", match: "all",
       conditions: [
@@ -284,13 +266,10 @@ window.rustProxyCacheRules = (() => {
     tracking: () => [{ name: t("cacheRuleTplTracking"), stage: "request", match: "all", conditions: [], actions: [{ type: "strip_query", params: ["utm_*", "fbclid", "gclid", "msclkid", "mc_cid", "mc_eid", "_ga"] }] }],
     api: () => [{ name: t("cacheRuleTplApi"), stage: "request", match: "all", conditions: [{ field: "path", operator: "prefix", values: ["/api/"] }], actions: [{ type: "pass" }] }],
     language: () => [{ name: t("cacheRuleTplLanguage"), stage: "request", match: "all", conditions: [], actions: [{ type: "hash_cookie", name: "lang" }] }],
-    // No negative-cache template: the storage layer currently stores 200 only.
-    // A TTL rule matching 404 would appear enabled but could never yield HIT.
     headers: () => [{ name: t("cacheRuleTplHeaders"), stage: "deliver", match: "all", conditions: [], actions: [{ type: "remove_header", name: "X-Powered-By" }] }],
     browser: () => [{ name: t("cacheRuleTplBrowser"), stage: "deliver", match: "all", conditions: [{ field: "extension", operator: "equals", values: ["css", "js", "mjs", "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico", "woff", "woff2"] }, { field: "status", operator: "equals", values: ["200"] }], actions: [{ type: "set_header", name: "Cache-Control", value: "public, max-age=2592000" }] }],
     nobrowser: () => [{ name: t("cacheRuleTplNoBrowser"), stage: "deliver", match: "any", conditions: [{ field: "content_type", operator: "prefix", values: ["text/html"] }, { field: "path", operator: "prefix", values: ["/admin", "/account"] }], actions: [{ type: "set_header", name: "Cache-Control", value: "no-store" }] }],
     security: () => [{ name: t("cacheRuleTplSecurity"), stage: "deliver", match: "all", conditions: [], actions: [{ type: "default_header", name: "X-Content-Type-Options", value: "nosniff" }, { type: "default_header", name: "Referrer-Policy", value: "strict-origin-when-cross-origin" }] }],
-    // Safety and authenticated traffic. No rule below removes unknown cookies.
     safemethods: () => [templatePass("cacheRuleTplSafemethods", [{ field: "method", operator: "equals", values: ["GET", "HEAD"], negate: true }])],
     authbypass: () => [templatePass("cacheRuleTplAuthbypass", [{ field: "header", name: "Authorization", operator: "exists" }])],
     cookiepass: () => [templateCookieGuard("cacheRuleTplCookiepass", [{ field: "header", name: "Cookie", operator: "exists" }])],
@@ -316,7 +295,6 @@ window.rustProxyCacheRules = (() => {
     signedurls: () => [templatePass("cacheRuleTplSignedurls", [
       ...["token", "access_token", "signature", "sig", "auth_token"].map(name => ({ field: "query", name, operator: "exists" })),
     ], "any")],
-    // Framework-specific guards are independent from the CDN allowlist.
     woocommerce: () => [
       templatePass("cacheRuleTplWoocommerce", [templatePath("^/(?:cart|checkout|my-account)(?:/|[?]|$)")]),
       templateCookieGuard("cacheRuleTplWoocommerceCookies", [
@@ -328,8 +306,6 @@ window.rustProxyCacheRules = (() => {
     authjs: () => [templateCookieGuard("cacheRuleTplAuthjs", [{ field: "header", name: "Cookie", operator: "regex", values: ["(?:^|;[ \\t]*)(?:__Secure-)?(?:next-auth[.]session-token|authjs[.]session-token)="] }])],
     aspnet: () => [templateCookieGuard("cacheRuleTplAspnet", [{ field: "header", name: "Cookie", operator: "regex", values: ["(?:^|;[ \\t]*)(?:[.]AspNetCore[.]Cookies|ASP[.]NET_SessionId)="] }])],
     drupal: () => [templateCookieGuard("cacheRuleTplDrupal", [{ field: "header", name: "Cookie", operator: "regex", values: ["(?:^|;[ \\t]*)(?:S?SESS[a-fA-F0-9]+)="] }])],
-    // Cache acceleration must be opt-in: names, routes, representation privacy,
-    // Vary, and origin Cache-Control must be checked before activation.
     publicjson: () => [templateResponse("cacheRuleTplPublicjson", [
       { field: "path", operator: "prefix", values: ["/api/public/"] },
       { field: "status", operator: "equals", values: ["200"] },
@@ -364,8 +340,6 @@ window.rustProxyCacheRules = (() => {
       { field: "path", operator: "prefix", values: ["/search"] },
       { field: "status", operator: "equals", values: ["200"] },
     ], [{ type: "ttl", seconds: 15 }])],
-    // Cache blocking AND browser no-store are separate stages: a deliver rule
-    // alone cannot prevent a shared-cache HIT. Purge old objects on activation.
     nocachehtml: () => [
       templateResponse("cacheRuleTplNocachehtmlResponse", [{ field: "content_type", operator: "prefix", values: ["text/html"] }], [{ type: "no_store" }], true),
       templateDeliver("cacheRuleTplNocachehtmlDeliver", [{ field: "content_type", operator: "prefix", values: ["text/html"] }], [{ type: "set_header", name: "Cache-Control", value: "no-store" }]),
@@ -382,8 +356,6 @@ window.rustProxyCacheRules = (() => {
     stagingnoindex: () => [templateDeliver("cacheRuleTplStagingnoindex", [], [{ type: "default_header", name: "X-Robots-Tag", value: "noindex, nofollow" }], false)],
     frameguard: () => [templateDeliver("cacheRuleTplFrameguard", [], [{ type: "default_header", name: "X-Frame-Options", value: "SAMEORIGIN" }], false)],
   };
-  // Display order is deliberate. Parent-domain cookie cleanup stays a
-  // distinct template and can be inserted before CDN strip/pass guards.
   const TEMPLATE_GROUPS = [
     { id: "privacy", keys: ["safemethods", "authbypass", "cookiepass", "sessioncookies", "privateroutes", "preview", "checkout", "webhooks", "healthchecks", "graphql", "streaming", "signedurls", "nocachehtml", "privateapi", "privatedownloads"] },
     { id: "frameworks", keys: ["wordpress", "woocommerce", "django", "laravel", "authjs", "aspnet", "drupal"] },
@@ -399,9 +371,6 @@ window.rustProxyCacheRules = (() => {
   function applicableGlobals(vhostId) {
     return (envelope?.config?.cache?.rules || []).filter(rule => rule.enabled !== false && (!rule.vhosts?.length || rule.vhosts.includes(vhostId)));
   }
-  // A request `pass` rule whose only conditions describe cookies (all match)
-  // or that has a Cookie condition alongside others (any match) is a likely
-  // Cookie/session guard created before cookie_pass existed.
   function cookieOnlyPass(rule) {
     if (rule.stage !== "request" || !rule.actions.some(a => a.type === "pass")) return false;
     const isCookie = c => !c.negate && (c.field === "cookie" || (c.field === "header" && String(c.name || "").trim().toLowerCase() === "cookie"));
@@ -481,9 +450,6 @@ window.rustProxyCacheRules = (() => {
     const changed = () => { root.dispatchEvent(new Event("input", { bubbles: true })); options.onChange?.(); };
     const toolbar = el("div", undefined, "cache-rules-toolbar");
     if (scope === "vhost") {
-      // Both ordinary vhost and Docker assignment editors use this component.
-      // The shared guide opener is delegated in settings.js, so dynamic editors
-      // receive the same modal without binding additional event handlers.
       const helpLinks = el("div", undefined, "cache-rules-vhost-links");
       const docs = el("a", t("cacheRulesDocs"), "docs-link");
       docs.href = "/docs#doc=docs%2FCACHE.md&section=cache-rules-vcl-style";
@@ -540,8 +506,6 @@ window.rustProxyCacheRules = (() => {
     const importResult = el("div", undefined, "cache-rules-import-result");
     const importActions = el("div", undefined, "form-actions"); importActions.append(importRun, importApply, importCancel);
     let pendingImport = null, importGeneration = 0;
-    // Any edit/close/submit supersedes older in-flight API responses. An old
-    // parse result must never mutate the editor after the user cancelled it.
     const resetImportPreview = () => {
       importGeneration++;
       pendingImport = null;
@@ -653,8 +617,6 @@ window.rustProxyCacheRules = (() => {
       if (grouped) card.append(el("p", t("cacheRuleFlowPart").replace("{index}", rule.vcl_flow.index + 1).replace("{count}", rule.vcl_flow.count), "fine cache-rules-notice cache-rule-note"));
       if (scope === "global") for (const note of globalOverrideNotes(rule)) card.append(el("p", note, "fine cache-rules-notice cache-rule-note"));
       if (cookieOnlyPass(rule)) {
-        // Controlled migration: an explicit pass is never relaxed automatically.
-        // The operator may convert a Cookie-session guard after review.
         const note = el("p", t("cacheRuleCookieGuardHint"), "fine cache-rules-notice cache-rule-note");
         const convert = el("button", t("cacheRuleCookieGuardConvert"), "outline"); convert.type = "button";
         convert.addEventListener("click", () => { rule.actions = rule.actions.map(a => a.type === "pass" ? { type: "cookie_pass" } : a); render(); changed(); toast(t("cacheRuleCookieGuardConverted")); });
@@ -814,9 +776,6 @@ window.rustProxyCacheRules = (() => {
         run.disabled = true; result.replaceChildren(el("p", t("cacheRulesTesterRunning"), "fine"));
         try {
           const requestHeaders = pairs(headers.value);
-          // A draft/new vhost has no stored frontend.hosts entry yet. With a
-          // path-only test use its current editor hostname, not an empty Host,
-          // so global host conditions are evaluated consistently.
           if (scope === "vhost" && url.value.trim().startsWith("/") && !requestHeaders.some(([name]) => name.toLowerCase() === "host")) {
             const host = String(typeof options.testHost === "function" ? options.testHost() || "" : "").trim();
             if (host && !host.startsWith("*.")) requestHeaders.push(["Host", host]);
@@ -868,8 +827,6 @@ window.rustProxyCacheRules = (() => {
         }
         return rule;
       });
-      // The parent-name rule must execute before the independent CDN cookie
-      // strip / remaining-cookie pass checks; never move or merge CDN rules.
       const cdnIndex = templateKey === "publiccookies" ? rules.findIndex(rule =>
         /^CDN:/.test(rule.name || "") && rule.conditions.some(c => c.field === "header" && String(c.name || "").toLowerCase() === "cookie") &&
         rule.actions.some(a => a.type === "strip_cookies" || a.type === "pass" || a.type === "cookie_pass")) : -1;
@@ -937,8 +894,6 @@ window.rustProxyCacheRules = (() => {
       const source = importText.value;
       try {
         const data = await api("/api/cache/rules/import-vcl", { method: "POST", body: JSON.stringify({ vcl: source }) });
-        // The user must opt into a partial/approximated import after seeing
-        // warnings. Previously incomplete VCL was added before any warning was shown.
         if (generation !== importGeneration || importText.value !== source || importBox.hidden) return;
         if (data.warnings?.length) {
           const list = el("ul", undefined, "cache-rules-warnings");

@@ -1,8 +1,3 @@
-// End-to-end regression tests for the static-asset Cookie policy and the
-// central cache decision (cache::request_gate / static_cookie_guard_relaxation
-// / shared_static_response_reason). They drive the real proxy router against
-// an in-process origin and inspect X-Cache, X-Cache-Reason, Cache-Status and
-// the number of origin requests.
 mod static_cookie_policy_tests {
     use super::*;
     use crate::{
@@ -148,8 +143,6 @@ mod static_cookie_policy_tests {
         }
     }
 
-    /// Origin with one behaviour per path. Bodies of *private* resources embed
-    /// the request Cookie, so any cross-user leak is visible in assertions.
     async fn start_origin() -> Origin {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -185,7 +178,6 @@ mod static_cookie_policy_tests {
                         body = "body{color:red}".into();
                     }
                     "/assets/drupal.js" => {
-                        // Typical web-server static reply: max-age without public.
                         headers.push(("content-type", "application/javascript".into()));
                         headers.push(("cache-control", "max-age=1209600".into()));
                         body = "Drupal.behaviors={};".into();
@@ -210,7 +202,6 @@ mod static_cookie_policy_tests {
                         }
                     }
                     "/user/avatar.png" => {
-                        // Private route: session required by the application.
                         match &cookie {
                             Some(cookie) => {
                                 headers.push(("content-type", "image/png".into()));
@@ -235,7 +226,6 @@ mod static_cookie_policy_tests {
                         body = format!("refresh[{}]", cookie.as_deref().unwrap_or("-"));
                     }
                     "/assets/fallback.js" => {
-                        // SPA fallback: HTML (personalised) under a .js name.
                         headers.push(("content-type", "text/html; charset=utf-8".into()));
                         headers.push(("cache-control", "public, max-age=600".into()));
                         body = format!("<html>hello [{}]</html>", cookie.as_deref().unwrap_or("-"));
@@ -271,8 +261,6 @@ mod static_cookie_policy_tests {
         serde_json::from_value(value).unwrap()
     }
 
-    /// The security and session templates as shipped in 0.39.2 (cookie
-    /// guards use cookie_pass, everything else an explicit pass).
     fn shipped_rules() -> Vec<crate::cache::Rule> {
         vec![
             rule(
@@ -315,13 +303,11 @@ mod static_cookie_policy_tests {
         let origin = start_origin().await;
         let fixture = Fixture::new(test_config(origin.addr, shipped_rules())).await;
 
-        // Anonymous: MISS -> HIT.
         let first = fixture.get("/assets/app.css", &[]).await;
         assert_eq!((first.cache(), first.reason()), ("MISS", "cache_miss"));
         let second = fixture.get("/assets/app.css", &[]).await;
         assert_eq!(second.cache(), "HIT");
 
-        // Logged-in on a different public asset: MISS (guard relaxed) -> HIT.
         let logged = fixture
             .get("/assets/auth.css", &[("cookie", SESSION)])
             .await;
@@ -334,7 +320,6 @@ mod static_cookie_policy_tests {
             .get("/assets/auth.css", &[("cookie", SESSION)])
             .await;
         assert_eq!(again.cache(), "HIT");
-        // The same object is shared with anonymous clients and other users.
         let anonymous = fixture.get("/assets/auth.css", &[]).await;
         assert_eq!(anonymous.cache(), "HIT");
         let other = fixture
@@ -342,7 +327,6 @@ mod static_cookie_policy_tests {
             .await;
         assert_eq!(other.cache(), "HIT");
         assert_eq!(origin.count("/assets/auth.css"), 1);
-        // Anonymous fill is reused by a logged-in client too.
         let logged_app = fixture.get("/assets/app.css", &[("cookie", SESSION)]).await;
         assert_eq!(logged_app.cache(), "HIT");
         assert_eq!(origin.count("/assets/app.css"), 1);
@@ -369,13 +353,11 @@ mod static_cookie_policy_tests {
             .get("/assets/drupal.js?v=7.1", &[("cookie", DRUPAL6)])
             .await;
         assert_eq!(second.cache(), "HIT");
-        // Query string is part of the key: another version is a new object.
         let other_version = fixture
             .get("/assets/drupal.js?v=7.2", &[("cookie", DRUPAL6)])
             .await;
         assert_eq!(other_version.cache(), "MISS");
         assert_eq!(origin.count("/assets/drupal.js"), 2);
-        // Drupal HTML for the same session is still bypassed by the guard.
         let page = fixture.get("/node/1", &[("cookie", DRUPAL6)]).await;
         assert_eq!(
             (page.cache(), page.reason()),
@@ -426,7 +408,6 @@ mod static_cookie_policy_tests {
             .await;
         assert_eq!(logged_gzip.cache(), "HIT");
         assert_eq!(logged_gzip.body(), "gzip-css");
-        // A different Accept-Encoding is a different variant ...
         let logged_plain = fixture
             .get(
                 "/assets/vary.css",
@@ -435,7 +416,6 @@ mod static_cookie_policy_tests {
             .await;
         assert_eq!(logged_plain.cache(), "MISS");
         assert_eq!(logged_plain.body(), "plain-css");
-        // ... and that variant is shared with anonymous identity clients.
         let anon_plain = fixture
             .get("/assets/vary.css", &[("accept-encoding", "identity")])
             .await;
@@ -444,7 +424,6 @@ mod static_cookie_policy_tests {
         assert_eq!(origin.count("/assets/vary.css"), 2);
         fixture.stop().await;
 
-        // Without the Vary: Cookie option nothing with Vary: Cookie is stored.
         let origin = start_origin().await;
         let mut config = test_config(origin.addr, shipped_rules());
         config.cache.static_ignore_vary_cookie = false;
@@ -477,8 +456,6 @@ mod static_cookie_policy_tests {
                 ("BYPASS", crate::cache::REASON_VCL_COOKIE_GUARD)
             );
             assert_eq!(page.body(), format!("<p>page for [{SESSION}]</p>"));
-            // A private-route image is protected by an explicit pass, which the
-            // static policy must never relax, even with a public-looking reply.
             let avatar = fixture
                 .get("/user/avatar.png", &[("cookie", SESSION)])
                 .await;
@@ -496,7 +473,6 @@ mod static_cookie_policy_tests {
     #[tokio::test]
     async fn authorization_is_an_absolute_bypass_for_static_assets() {
         let origin = start_origin().await;
-        // With the shipped Authorization rule ...
         let fixture = Fixture::new(test_config(origin.addr, shipped_rules())).await;
         let response = fixture
             .get(
@@ -509,7 +485,6 @@ mod static_cookie_policy_tests {
             ("BYPASS", "cache_rule")
         );
         fixture.stop().await;
-        // ... and without any rules (built-in policy).
         let fixture = Fixture::new(test_config(origin.addr, Vec::new())).await;
         for headers in [
             vec![("authorization", "Bearer t")],
@@ -529,8 +504,6 @@ mod static_cookie_policy_tests {
     async fn private_set_cookie_dynamic_and_unproven_statics_are_not_shared() {
         let origin = start_origin().await;
         let mut rules = shipped_rules();
-        // Operator response rules must not turn a private Cookie-bearing fill
-        // into a shared object.
         rules.push(rule(serde_json::json!({"id": "force-png", "stage": "response", "conditions": [{"field": "path", "operator": "prefix", "values": ["/assets/private.png"]}], "actions": [{"type": "ignore_cache_control"}, {"type": "ttl", "seconds": 600}]})));
         rules.push(rule(serde_json::json!({"id": "strip-sc", "stage": "response", "conditions": [{"field": "path", "operator": "prefix", "values": ["/assets/set-cookie.css"]}], "actions": [{"type": "strip_set_cookie"}]})));
         let fixture = Fixture::new(test_config(origin.addr, rules)).await;
@@ -547,7 +520,6 @@ mod static_cookie_policy_tests {
                 "{path}"
             );
             assert!(logged.body().contains(SESSION), "{path}");
-            // The next client must reach the origin and never see that body.
             let anonymous = fixture.get(path, &[]).await;
             assert_ne!(anonymous.cache(), "HIT", "{path}");
             assert!(!anonymous.body().contains(SESSION), "{path}");
@@ -560,7 +532,6 @@ mod static_cookie_policy_tests {
     #[tokio::test]
     async fn explicit_vcl_pass_keeps_its_semantics() {
         let origin = start_origin().await;
-        // 0.39.1 template shape: a plain pass on any Cookie.
         let legacy = vec![rule(
             serde_json::json!({"id": "any-cookie", "conditions": [{"field": "header", "name": "Cookie", "operator": "exists"}], "actions": [{"type": "pass"}], "stop": true}),
         )];
@@ -579,7 +550,6 @@ mod static_cookie_policy_tests {
             fixture.get("/assets/explicit.css", &[]).await.cache(),
             "HIT"
         );
-        // The anonymous object is still not served to the explicitly passed client.
         let logged = fixture
             .get("/assets/explicit.css", &[("cookie", SESSION)])
             .await;
@@ -587,7 +557,6 @@ mod static_cookie_policy_tests {
         assert_eq!(origin.count("/assets/explicit.css"), 4);
         fixture.stop().await;
 
-        // An explicit pass placed after a terminal Cookie guard still applies.
         let origin = start_origin().await;
         let mut rules = vec![rule(
             serde_json::json!({"id": "any-cookie", "conditions": [{"field": "header", "name": "Cookie", "operator": "exists"}], "actions": [{"type": "cookie_pass"}], "stop": true}),
@@ -618,8 +587,6 @@ mod static_cookie_policy_tests {
         let mut anonymous = Vec::new();
         let mut logged = Vec::new();
         for method in [Method::HEAD, Method::GET, Method::HEAD] {
-            // A HEAD miss is filled from an upstream GET whose body is stored
-            // in the background; let both fills settle before the next step.
             tokio::time::sleep(Duration::from_millis(150)).await;
             anonymous.push(
                 fixture
@@ -638,7 +605,6 @@ mod static_cookie_policy_tests {
         }
         assert_eq!(anonymous, logged);
         assert_eq!(logged, ["MISS", "HIT", "HIT"]);
-        // GET-filled object answers a logged HEAD and vice versa.
         let head = fixture
             .request(Method::HEAD, "/assets/app.css", &[("cookie", DRUPAL6)])
             .await;
@@ -668,7 +634,6 @@ mod static_cookie_policy_tests {
         assert_eq!(origin.count("/assets/app.css"), 2);
         fixture.stop().await;
 
-        // Without rules, the built-in Cookie policy still bypasses.
         let origin = start_origin().await;
         let mut config = test_config(origin.addr, Vec::new());
         config.cache.static_ignore_cookies = false;
@@ -711,7 +676,6 @@ mod static_cookie_policy_tests {
                 .cache(),
             "HIT"
         );
-        // A lowered entry limit evicts instead of purging.
         fixture.change(|config| config.cache.max_entries = 1).await;
         let kept = [
             fixture.get("/assets/app.css", &[]).await.cache().to_owned(),
@@ -727,7 +691,6 @@ mod static_cookie_policy_tests {
             .await;
         assert_eq!(fixture.get("/fonts/site.woff2", &[]).await.cache(), "MISS");
         assert_eq!(fixture.get("/fonts/site.woff2", &[]).await.cache(), "HIT");
-        // Representation/privacy changes still purge.
         fixture
             .change(|config| config.cache.default_ttl_seconds = 30)
             .await;

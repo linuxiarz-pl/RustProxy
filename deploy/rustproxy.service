@@ -1,4 +1,3 @@
-# Reference for install.sh defaults; the installer generates paths from its arguments.
 [Unit]
 Description=RustProxy reverse proxy
 Wants=network-online.target
@@ -30,8 +29,6 @@ ProtectSystem=strict
 LogsDirectory=rustproxy
 LogsDirectoryMode=0770
 ReadWritePaths=/var/lib/rustproxy /var/log/rustproxy -/etc/rustproxy
-# Read-only document roots/certificates may live in /home, /var/www or /srv;
-# service-account Unix group/ACL permissions still apply.
 ProtectHome=read-only
 ProtectKernelTunables=true
 ProtectKernelModules=true

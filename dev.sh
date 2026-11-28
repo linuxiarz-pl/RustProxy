@@ -4,9 +4,7 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 umask 077
 if [[ -f .env ]]; then
-    # This is a local shell configuration file. Do not use untrusted .env files.
     set -a
-    # shellcheck disable=SC1091
     source .env
     set +a
 fi

@@ -106,7 +106,6 @@ struct Scope {
     file_rules: Vec<FileAccessRule>,
 }
 
-
 #[derive(Debug, Clone, Copy)]
 enum AcceptPathInfoMode {
     On,
@@ -114,8 +113,6 @@ enum AcceptPathInfoMode {
     Default,
 }
 
-// Apache Files / FilesMatch rules apply to filenames below their directory.
-// Only bounded access-control directives are accepted inside these blocks.
 #[derive(Debug, Clone)]
 struct FileAccessRule {
     matcher: Regex,
@@ -132,9 +129,6 @@ impl FileAccessRule {
     }
 }
 
-// Apache 2.2 mod_access_compat's Order/Allow/Deny are access rules, not
-// harmless unsupported directives. Evaluate them instead of silently skipping
-// them and accidentally publishing protected files.
 #[derive(Debug, Clone, Copy, Default)]
 enum LegacyOrder {
     #[default]

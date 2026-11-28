@@ -37,7 +37,6 @@ struct DnsDiagnostic {
     error: Option<String>,
 }
 
-/// A read-only view of the live resolver, not a second source of ACL permissions.
 #[derive(Debug, Serialize)]
 pub(crate) struct DnsAclStatus {
     pub hostname: String,

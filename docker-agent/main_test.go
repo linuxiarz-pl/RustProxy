@@ -226,7 +226,7 @@ func TestTLSInventoryReportsServingCertificateFingerprint(t *testing.T) {
 	go func() { _ = server.ServeTLS(listener, certFile, keyFile) }()
 	t.Cleanup(func() { _ = server.Close() })
 
-	transport := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}} // test-only: verify the endpoint is actually TLS; RustProxy pins it in production.
+	transport := &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
 	client := &http.Client{Transport: transport, Timeout: time.Second}
 	req, _ := http.NewRequest(http.MethodGet, "https://"+listener.Addr().String()+"/v1/inventory", nil)
 	req.Header.Set("Authorization", "Bearer "+cfg.Token)

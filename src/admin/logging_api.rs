@@ -240,10 +240,6 @@ async fn events(
         .into_response())
 }
 
-/// List the effective (compiled) reverse-proxy vhosts, including Docker
-/// assignments. The persisted config deliberately excludes generated routes.
-/// Catalog fingerprints also change when Docker inventory changes without
-/// increasing the persisted configuration revision.
 fn monitored_vhost_catalog(state: &Arc<App>) -> (Vec<crate::vhost::Vhost>, Vec<Value>, String) {
     let snapshot = state.config.load_full();
     let desired = &snapshot.envelope.config;

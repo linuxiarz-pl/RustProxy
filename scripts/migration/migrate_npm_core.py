@@ -31,10 +31,8 @@ import urllib.request
 
 MAX_CONFIG_BYTES = 2_097_152
 
-
 class MigrationError(RuntimeError):
     pass
-
 
 @dataclass(frozen=True)
 class NpmProxyHost:
@@ -55,7 +53,6 @@ class NpmProxyHost:
     block_exploits: bool
     meta: dict[str, Any]
 
-
 @dataclass
 class Decision:
     npm_id: int
@@ -65,7 +62,6 @@ class Decision:
     rustproxy_ids: list[str] | None = None
     warnings: list[str] | None = None
     reason: str | None = None
-
 
 def json_value(raw: Any, fallback: Any) -> Any:
     if raw is None or raw == "":
@@ -77,12 +73,10 @@ def json_value(raw: Any, fallback: Any) -> Any:
     except (TypeError, json.JSONDecodeError):
         return fallback
 
-
 def bool_value(raw: Any) -> bool:
     if isinstance(raw, str):
         return raw.strip().lower() in {"1", "true", "yes", "on"}
     return bool(raw)
-
 
 def normalize_host_pattern(value: str) -> str:
     value = value.strip().lower().rstrip(".")
@@ -100,10 +94,8 @@ def normalize_host_pattern(value: str) -> str:
             raise MigrationError(f"hostname must be ASCII/punycode: {value!r}")
     return ("*." if wildcard else "") + base
 
-
 def sql_columns(connection: sqlite3.Connection, table: str) -> set[str]:
     return {str(row[1]) for row in connection.execute(f"PRAGMA table_info({table})")}
-
 
 def load_npm_hosts(database: Path) -> list[NpmProxyHost]:
     if database.is_symlink() or not database.is_file():
@@ -172,7 +164,6 @@ def load_npm_hosts(database: Path) -> list[NpmProxyHost]:
         ))
     return result
 
-
 def backend_url(item: NpmProxyHost) -> str:
     if item.forward_scheme not in {"http", "https"}:
         raise MigrationError(f"unsupported upstream scheme {item.forward_scheme!r}")
@@ -193,12 +184,10 @@ def backend_url(item: NpmProxyHost) -> str:
             rendered = host
     return f"{item.forward_scheme}://{rendered}:{item.forward_port}"
 
-
 def slug(value: str) -> str:
     value = value.lower().replace("*.", "wildcard-")
     value = re.sub(r"[^a-z0-9_-]+", "-", value).strip("-_")
     return value[:40] or "host"
-
 
 def unique_id(base: str, used: set[str]) -> str:
     base = re.sub(r"[^A-Za-z0-9_-]+", "-", base)[:64].strip("-_") or "npm"
@@ -210,7 +199,6 @@ def unique_id(base: str, used: set[str]) -> str:
         index += 1
     used.add(candidate)
     return candidate
-
 
 def listener_inventory(config: dict[str, Any]) -> tuple[list[str], list[str]]:
     http_ids: list[str] = []
@@ -224,7 +212,6 @@ def listener_inventory(config: dict[str, Any]) -> tuple[list[str], list[str]]:
             continue
         (https_ids if binding.get("tls") else http_ids).append(listener_id)
     return http_ids, https_ids
-
 
 def selected_tls_ports(config: dict[str, Any], listener_ids: list[str]) -> set[int]:
     selected = set(listener_ids)
@@ -247,7 +234,6 @@ def selected_tls_ports(config: dict[str, Any], listener_ids: list[str]) -> set[i
             ports.add(port)
     return ports
 
-
 def existing_host_owners(config: dict[str, Any]) -> dict[str, str]:
     result: dict[str, str] = {}
     for vhost in config.get("vhosts") or []:
@@ -262,7 +248,6 @@ def existing_host_owners(config: dict[str, Any]) -> dict[str, str]:
                 except MigrationError:
                     pass
     return result
-
 
 def warnings_for(item: NpmProxyHost, tls_verify: bool) -> list[str]:
     warnings: list[str] = []
@@ -283,7 +268,6 @@ def warnings_for(item: NpmProxyHost, tls_verify: bool) -> list[str]:
     if item.meta.get("nginx_err"):
         warnings.append("NPM meta.nginx_err is set; review the source host before cutover")
     return warnings
-
 
 def build_migration(
     npm_hosts: list[NpmProxyHost],
@@ -399,5 +383,3 @@ def build_migration(
             owners[host] = vid
         decisions.append(Decision(item.id, "import", normalized, backend=origin, rustproxy_ids=created_ids, warnings=warnings))
     return new_config, decisions
-
-

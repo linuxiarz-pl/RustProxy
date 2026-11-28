@@ -314,7 +314,6 @@ pub fn replace_error(response: &mut Response, page: &Page) {
             replacement.headers_mut().append(name, value.clone());
         }
     }
-    // Authentication challenges must never become shared-cache entries.
     if response
         .headers()
         .get(::http::header::CACHE_CONTROL)

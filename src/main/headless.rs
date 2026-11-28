@@ -33,7 +33,6 @@ async fn headless_reload_loop(
     #[cfg(unix)]
     {
         let mut hangup = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::hangup())?;
-        // SIGUSR1: `rust-proxy --headless tls renew` left a renewal request.
         let mut renew =
             tokio::signal::unix::signal(tokio::signal::unix::SignalKind::user_defined1())?;
         loop {
@@ -70,7 +69,6 @@ async fn headless_reload_loop(
     }
 }
 
-/// Process id of the running headless service, from `<data-dir>/rustproxy.pid`.
 fn headless_service_pid(data_dir: &Path) -> Result<i32> {
     let path = data_dir.join(HEADLESS_PID_FILE);
     let text = std::fs::read_to_string(&path).with_context(|| {
@@ -125,8 +123,6 @@ fn signal_headless_reload(data_dir: &Path) -> Result<()> {
     }
 }
 
-/// Whether the process handles SIGUSR1 (0.40.1+). Older services would be
-/// terminated by it, so the request is refused instead.
 #[cfg(target_os = "linux")]
 fn headless_service_handles_renew(pid: i32) -> bool {
     std::fs::read_to_string(format!("/proc/{pid}/status"))
@@ -140,8 +136,6 @@ fn headless_service_handles_renew(pid: i32) -> bool {
         .is_some_and(|mask| mask & (1 << (libc::SIGUSR1 - 1)) != 0)
 }
 
-/// `rust-proxy --headless tls renew [--force] [--id ID|DOMAIN ...]`: asks the
-/// running headless service to check (or re-issue) its ACME certificates now.
 fn signal_headless_renew(data_dir: &Path, targets: Vec<String>, force: bool) -> Result<()> {
     let pid = headless_service_pid(data_dir)?;
     #[cfg(target_os = "linux")]
@@ -275,9 +269,6 @@ async fn validate_headless_file(
     Ok(())
 }
 
-/// Fingerprint of everything a headless reload reads from disk: the
-/// configuration file, certificate files and the contents of certificate
-/// directories (symbolic links are followed, so a Certbot renewal is seen).
 async fn headless_watch_stamp(state: &Arc<App>) -> Vec<(PathBuf, [i64; 4])> {
     let file = state
         .config_file
@@ -339,8 +330,6 @@ async fn headless_watch_stamp(state: &Arc<App>) -> Vec<(PathBuf, [i64; 4])> {
     .unwrap_or_default()
 }
 
-/// `--watch`: reloads when a watched file has changed and then stayed
-/// unchanged for one more poll (so half-written files are not applied).
 async fn headless_watch_loop(state: Arc<App>, shutdown: tokio_util::sync::CancellationToken) {
     let mut applied = headless_watch_stamp(&state).await;
     let mut pending: Option<Vec<(PathBuf, [i64; 4])>> = None;
@@ -376,7 +365,6 @@ async fn headless_watch_loop(state: Arc<App>, shutdown: tokio_util::sync::Cancel
                 );
             }
         }
-        // Re-read after the reload: the watched set may have changed.
         applied = headless_watch_stamp(&state).await;
     }
 }

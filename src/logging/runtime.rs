@@ -144,8 +144,6 @@ struct FileState {
     rotation: RotationCheck,
 }
 
-/// Identity of an open log file, used to notice external rotation (logrotate
-/// `create`, mv, rm): the path then names a different file or none at all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct FileIdentity {
     device: u64,
@@ -179,8 +177,6 @@ impl RotationCheck {
             checked: Instant::now(),
         }
     }
-    /// True when `path` no longer refers to the open file. Checked at most once per
-    /// second, so a busy log costs one `stat` per second.
     async fn rotated(&mut self, path: &std::path::Path) -> bool {
         let Some(identity) = self.identity else {
             return false;
@@ -197,9 +193,6 @@ impl RotationCheck {
 }
 const PER_VHOST_OPEN_FILES: usize = 64;
 
-/// File name (without `.jsonl`) of a per-site access log: the vhost id, or
-/// `<id>.redirect` / `<id>.host404` for redirect and local 404 hosts (ids cannot
-/// contain dots, so these never collide with a vhost), else `_unmatched`.
 fn entry_log_name(entry: &LogEntry) -> String {
     if let Some(id) = entry.redirect_host.as_deref().filter(|id| crate::config::valid_id(id)) {
         return format!("{id}.redirect");

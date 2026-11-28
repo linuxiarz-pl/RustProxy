@@ -29,13 +29,10 @@ pub enum Algorithm {
     LeastTraffic,
     Adaptive,
     IpHash,
-    /// Consistent (rendezvous) hash of a request attribute selected by [`HashSettings`].
     Hash,
-    /// Power of two random choices: two random members, the less loaded one wins.
     Random,
 }
 impl Algorithm {
-    /// Algorithms usable when a hash key is missing from a request.
     pub fn valid_hash_fallback(self) -> bool {
         matches!(
             self,
@@ -43,24 +40,16 @@ impl Algorithm {
         )
     }
 }
-/// Request attribute used as the key of the `hash` algorithm.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HashSource {
-    /// Request path without the query string (HAProxy `balance hash path` / `balance uri`).
     #[default]
     Path,
-    /// Path and query string (HAProxy `balance uri whole`).
     Uri,
-    /// Request host name without the port.
     Host,
-    /// Client address as seen by RustProxy (same input as `ip_hash`).
     Ip,
-    /// Value of one request header (`name`).
     Header,
-    /// Value of one request cookie (`name`).
     Cookie,
-    /// Value of one query string parameter (`name`).
     Query,
 }
 impl HashSource {
@@ -71,22 +60,15 @@ impl HashSource {
 fn default_hash_fallback() -> Algorithm {
     Algorithm::RoundRobin
 }
-/// Settings of the `hash` algorithm. Hashing is always consistent: members are ranked
-/// with weighted rendezvous hashing, so adding, removing or ejecting a member only moves
-/// the keys that belong to that member.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct HashSettings {
     pub source: HashSource,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// Number of leading path directories to hash; 0 hashes the whole path.
     pub path_depth: u8,
     pub ignore_case: bool,
-    /// Consistent hashing with bounded loads (percent of the average load per member);
-    /// 0 disables the bound, otherwise 101..=1000.
     pub balance_factor: u16,
-    /// Algorithm used when the request has no value for the key.
     #[serde(default = "default_hash_fallback")]
     pub fallback: Algorithm,
 }
@@ -142,7 +124,6 @@ impl HashSettings {
         );
         Ok(())
     }
-    /// Extracts the hash key for a request; `None` when the request has no value.
     pub fn key(&self, peer: IpAddr, headers: &HeaderMap, uri: Option<&http::Uri>) -> Option<String> {
         let raw: String = match self.source {
             HashSource::Ip => return Some(crate::vhost::canonical_ip(peer).to_string()),
@@ -226,7 +207,6 @@ fn strip_port(host: &str) -> &str {
         _ => host,
     }
 }
-/// Keeps the first `depth` directories of a path (`/a/b/c.mp3`, depth 2 → `/a/b`).
 fn limit_path_depth(path: &str, depth: u8) -> &str {
     if depth == 0 {
         return path;
@@ -242,7 +222,6 @@ fn limit_path_depth(path: &str, depth: u8) -> &str {
     }
     path
 }
-/// Rendezvous score of one member for a key; the lowest score wins.
 pub(crate) fn rendezvous_score(pool_id: &str, key: &str, member_id: &str, weight: u16) -> f64 {
     let mut hash = Sha256::new();
     hash.update(pool_id.as_bytes());
@@ -257,8 +236,6 @@ pub(crate) fn rendezvous_score(pool_id: &str, key: &str, member_id: &str, weight
     let unit = (n as f64 + 1.0) / (u64::MAX as f64 + 2.0);
     -unit.max(f64::MIN_POSITIVE).ln() / f64::from(weight.max(1))
 }
-/// Per-location balancing override: the location uses its own algorithm over its
-/// backend group while sharing health state with the vhost pool.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct RouteBalancing {

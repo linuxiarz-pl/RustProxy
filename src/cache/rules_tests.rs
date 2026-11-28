@@ -898,7 +898,6 @@ sub vcl_deliver {
         let outcome = rules.evaluate_request(&request("/catalog", Some("lang=pl"), &[]), false);
         assert!(outcome.lookup.is_some());
         assert!(outcome.pass.is_none());
-        // The path, query and authority already form the base cache key.
         assert_eq!(outcome.hash, vec!["h:x-device=mobile"]);
     }
 

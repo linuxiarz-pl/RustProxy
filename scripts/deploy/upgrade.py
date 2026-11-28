@@ -16,7 +16,6 @@ MANAGED = ["build.rs", "langs", "deploy", "debian", "grafana", "make_zip.py", "s
            "README.md", "LICENSE", "CHANGELOG.md", "AGENTS.md", "SHA256SUMS",
            ".env.example", ".gitignore"]
 
-
 def upgrade(source: Path, target: Path, *, stopped: bool, data_dir: Path | None = None) -> Path:
     source = source.resolve()
     if target.is_symlink():
@@ -62,8 +61,6 @@ def upgrade(source: Path, target: Path, *, stopped: bool, data_dir: Path | None 
                     installed.append(name)
                     shutil.copytree(new, old)
                     if name == "langs" and (backup / name).is_dir():
-                        # Preserve additional site language packs; bundled packs are
-                        # updated, with their previous bytes retained in the backup.
                         for pack in (backup / name).glob("*.json"):
                             if pack.is_symlink():
                                 raise ValueError("Language packs must not be symlinks.")
@@ -72,7 +69,6 @@ def upgrade(source: Path, target: Path, *, stopped: bool, data_dir: Path | None 
                 elif new.is_file():
                     installed.append(name)
                     shutil.copy2(new, old)
-            # Obsolete renewal sidecar: validate, record the manifest, then remove it last.
             runtime_data = (data_dir or (target / "data")).resolve()
             certs_dir = runtime_data / "certs"
             if certs_dir.is_symlink():
@@ -99,7 +95,6 @@ def upgrade(source: Path, target: Path, *, stopped: bool, data_dir: Path | None 
         for stream in locks:
             stream.close()
 
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", type=Path)
@@ -115,7 +110,6 @@ def main() -> None:
     print(f"Installed RustProxy {project_version(args.target)}. Previous managed source files: {backup}")
     print("Preserved data, .env, .git, target and other unmanaged files. No database migration was run.")
     print(f"Next: cd {args.target}; ./dev.sh test; ./dev.sh")
-
 
 if __name__ == "__main__":
     main()

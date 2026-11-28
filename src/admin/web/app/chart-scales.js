@@ -50,11 +50,6 @@ window.rustProxyChartScale = (() => {
         }
         return `${format(n)}${unit === "percent" ? "%" : unit === "ms" ? " ms" : unit === "rate" ? "/s" : ""}`;
     }
-    // Crosshair (Grafana-style): with value tooltips enabled, a dashed vertical line
-    // snaps to the nearest sample, each series gets a dot, and a tooltip lists
-    // every series' value at that sample; a dashed horizontal line marks the
-    // Y value under the pointer. Values are read back from the drawn lines
-    // with the chart's own axis scale, so they match what is plotted.
     function lineSeries(svg) {
         const box = svg.viewBox?.baseVal, height = box?.height || svg.clientHeight || 1;
         return [...svg.querySelectorAll("polyline, path")].filter(node => !node.classList.contains("chart-grid") && !node.closest(".rp-chart-crosshair")).map(node => {
@@ -127,8 +122,6 @@ window.rustProxyChartScale = (() => {
         const draw = () => {
             frame = 0; if (!last || !host.isConnected) return;
             const values = crosshairValues(svg, last); if (!values) { cross.hidden = true; return; }
-            // Client rectangles include the interface-scale transform; the
-            // overlay is positioned in the host's own (unscaled) pixels.
             const hostBox = host.getBoundingClientRect(), scale = host.offsetWidth ? hostBox.width / host.offsetWidth : 1;
             const left = (values.box.left - hostBox.left) / scale, top = (values.box.top - hostBox.top) / scale, width = values.box.width / scale, height = values.box.height / scale;
             const x = left + values.snap * width, y = top + values.fy * height, pointerX = left + values.fx * width;
@@ -156,8 +149,6 @@ window.rustProxyChartScale = (() => {
     function setAxisText(node, value) {
         if (node.textContent !== value) node.textContent = value;
     }
-    // The overlay host is needed for X/Y scales and for value tooltips; each
-    // is a separate appearance preference, both off by default.
     const axesOn = () => document.documentElement.dataset.chartAxes === "true";
     const tooltipsOn = () => document.documentElement.dataset.chartTooltips === "true";
     const axesWanted = () => axesOn() || tooltipsOn();

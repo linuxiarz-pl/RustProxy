@@ -498,7 +498,6 @@ struct RenewRequest {
     certificate_id: String,
     #[serde(default)]
     dry_run: bool,
-    /// Renew even when Certbot does not consider the certificate due.
     #[serde(default)]
     force: bool,
 }

@@ -22,7 +22,6 @@ pub async fn apply_rewrites(
         let mut changed = false;
         let mut end = false;
         'scope: for scope in scopes {
-            // Apache mod_alias Redirect / RedirectMatch, independently of RewriteEngine.
             for rule in &scope.redirects {
                 let tail = match &rule.matcher {
                     RedirectMatcher::Prefix(prefix) => {

@@ -208,7 +208,6 @@ fn validate_file_log_query(query: &FileLogQuery) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// Runs a stored-log query (blocking file I/O).
 fn file_log_query_blocking(
     config: &crate::config::Config,
     observed: &std::collections::BTreeMap<String, crate::docker::Observation>,
@@ -220,10 +219,6 @@ fn file_log_query_blocking(
     let requested = query.source.as_deref().unwrap_or("all");
     let mut truncated = false;
     let mut files_skipped = 0usize;
-    // One site/log (all its rotations) or one file is read newest-first: each file
-    // may use the whole remaining budget, so the newest records are always
-    // complete and older rotations are read only while budget remains. "All"
-    // spreads the budget over the newest file of every log first.
     let sequential = requested != "all";
     if requested != "all" {
         let consolidate = query.consolidate_vhosts.unwrap_or(false);
@@ -334,8 +329,6 @@ fn file_log_query_blocking(
                         records.push(value);
                     }
                 }
-                // Older rotations only hold older records: stop once a whole file
-                // is before the requested period.
                 if sequential
                     && since_ms.is_some_and(|since| file_newest.is_some_and(|n| n < since))
                 {

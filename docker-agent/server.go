@@ -66,8 +66,6 @@ func handler(cfg config) http.Handler {
 		if !requireToken(w, r, cfg.Token) {
 			return
 		}
-		// No waiter queue: excess authenticated polls fail fast, so a
-		// stalled Docker socket cannot accumulate unbounded request work.
 		select {
 		case inventorySlots <- struct{}{}:
 			defer func() { <-inventorySlots }()

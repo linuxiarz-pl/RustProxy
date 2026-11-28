@@ -243,8 +243,6 @@ fn apply_action_inner(
                 if location.is_empty() || HeaderValue::from_str(location).is_err() {
                     return Err("invalid redirect Location; action skipped".into());
                 }
-                // Literal local paths and absolute HTTP(S) URLs only; prevent
-                // network-path targets or non-HTTP URI schemes.
                 let local = location.starts_with('/')
                     && !location.starts_with("//")
                     && !location.contains('\\');
@@ -324,7 +322,6 @@ fn normalize(
         }
         _ => {}
     }
-    // Wildcard Vary remains uncacheable, irrespective of any other tokens.
     if name == http::header::VARY && tokens.iter().any(|token| token == "*") {
         tokens = vec!["*".into()];
     }

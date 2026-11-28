@@ -1,8 +1,3 @@
-//! Lowercase hexadecimal encoding shared by SHA-256 checksums and request IDs.
-//!
-//! Keep this independent of SHA-2's output type: digest 0.11 uses HybridArray,
-//! which no longer implements `LowerHex` for `format!("{:x}", digest)`.
-
 pub(crate) fn encode_lower(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut encoded = vec![0u8; bytes.len() * 2];

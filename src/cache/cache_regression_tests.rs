@@ -969,8 +969,6 @@ mod tests {
             variant_key(&[0x52; 32], &[name.to_owned()], &request)
         }
 
-        // RFC 9111 section 4.1: OWS, equivalent repeated list fields,
-        // case-insensitive language tags and equivalent qvalues.
         assert_eq!(
             keyed("accept-language", &["en,pl;q=0.5"]),
             keyed("accept-language", &["EN ; q=1.0", " PL ; Q=0.500"])
@@ -999,8 +997,6 @@ mod tests {
             keyed("if-none-match", &["\"tag,a\"", "W/\"tag-b\""])
         );
 
-        // Header order remains significant unless a field's specification
-        // guarantees otherwise; opaque and session-related values stay exact.
         assert_ne!(
             keyed("accept-language", &["en,pl"]),
             keyed("accept-language", &["pl,en"])
@@ -1042,7 +1038,6 @@ mod tests {
             keyed("accept-encoding", &["gzip;q=invalid"]),
             keyed("accept-encoding", &["gzip"])
         );
-        // Invalid raw fields cannot collide with a valid canonical value.
         assert_ne!(
             keyed("accept-encoding", &["gzip;q=1000"]),
             keyed("accept-encoding", &["gzip"])
@@ -1651,8 +1646,6 @@ mod tests {
             assert_eq!(h, original, "{policy}");
         }
 
-        // A positive administrator-configured fallback does make `public`
-        // without an explicit max-age a reusable static response.
         let mut settings = Settings::default();
         settings.default_ttl_seconds = 60;
         let mut h = headers("public");

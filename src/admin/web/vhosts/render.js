@@ -178,8 +178,6 @@ function syncVhostSortDirection() {
   control.setAttribute("aria-label", t(vhostListPrefs.descending ? "backendSortDescending" : "backendSortAscending"));
 }
 function applyPreferences(preferences) {
-  // Updating backend columns should never reconstruct the unrelated Vhost list.
-  // Keep any newer local column change while an earlier write is in flight.
   const nextPool = poolPreferenceSaveQueued ? poolTablePrefs : normalizePoolTablePrefs(preferences);
   const nextVhost = normalizeVhostListPrefs(preferences);
   const poolChanged = JSON.stringify(nextPool) !== JSON.stringify(poolTablePrefs);
@@ -249,8 +247,6 @@ function applyPoolTableView() {
     const result = typeof a === "number" && typeof b === "number" ? a - b : compareText(a, b);
     return poolTablePrefs.descending ? -result : result;
   });
-  // Retain rows that are already ordered correctly. A needless detach of a
-  // focused/anchored table row can jump the page even when sorting is unchanged.
   let cursor = body.firstElementChild;
   for (const row of rows) {
     if (row === cursor) cursor = cursor.nextElementSibling;
@@ -484,8 +480,6 @@ const BO_EXTRA_CELLS = {
     if (extra.h1 + extra.h2) cell.append(el("small", `H2 ${boPercent(extra.h2, extra.h1 + extra.h2)}`));
   },
 };
-// Keep filter buttons and keyed table rows mounted between live samples.
-// Replacing them every few seconds discards keyboard focus and browser scroll anchors.
 const BO_FILTERS = [["all", "backendFilterAll"], ["up", "vhUp"], ["down", "vhDown"], ["other", "backendFilterOther"]];
 function syncBackendOverviewFilters(filters, counts) {
   if (filters.getAttribute("aria-label") !== t("backendFilterLabel")) filters.setAttribute("aria-label", t("backendFilterLabel"));
@@ -521,7 +515,6 @@ function syncBackendOverviewRows(body, rendered) {
       if (cell.colSpan !== updated.colSpan) cell.colSpan = updated.colSpan;
       if (updated.dataset.boColumn && cell.dataset.boColumn !== updated.dataset.boColumn) cell.dataset.boColumn = updated.dataset.boColumn;
       if (updated.dataset.boColumn === "toggle") {
-        // The expansion control itself must survive refreshes, not just regain focus.
         const button = cell.querySelector("button"), nextButton = updated.querySelector("button");
         if (button && nextButton) {
           if (button.getAttribute("aria-expanded") !== nextButton.getAttribute("aria-expanded")) button.setAttribute("aria-expanded", nextButton.getAttribute("aria-expanded"));
@@ -532,8 +525,6 @@ function syncBackendOverviewRows(body, rendered) {
     }
     return current;
   });
-  // Do not detach rows already in the correct position: moving a focused row
-  // needlessly also breaks the scroll anchor on some browsers.
   let cursor = body.firstElementChild;
   for (const row of rows) {
     if (row === cursor) cursor = cursor.nextElementSibling;
@@ -628,8 +619,6 @@ function applyBackendOverviewView() {
   }
   const scroller = body.closest(".table-scroll"), scrollTop = scroller?.scrollTop ?? 0, scrollLeft = scroller?.scrollLeft ?? 0;
   syncBackendOverviewRows(body, rows);
-  // Sorting or filtering can change the table height; preserve the user's
-  // scroll position, but avoid forced layout for an untouched scroll offset.
   if (scroller && (scrollTop || scrollLeft)) { if (scroller.scrollTop !== scrollTop) scroller.scrollTop = scrollTop; if (scroller.scrollLeft !== scrollLeft) scroller.scrollLeft = scrollLeft; }
   if (hadFocus && document.activeElement?.dataset?.boKey !== focusKey) [...body.querySelectorAll(".bo-expand")].find(button => button.dataset.boKey === focusKey)?.focus({ preventScroll: true });
   const empty = $("bo-empty");
@@ -996,7 +985,6 @@ function renderStatus(status) {
   const editingHasProxy = editingVhost && vhostRequiresProxy(editingVhost);
   $("vhost-health-live").hidden = !!editingVhost && !editingHasProxy;
   $("vhost-health-live").textContent = editing ? (editingHasProxy ? (summaries.get(editing) || t("vhHealthEmpty")) : "") : t("vhNewHealthHint");
-  // The live line is shown inside the Backend health tab, not between the title and the tabs.
   const liveTab = $("vhost-health-live-tab"); if (liveTab) { liveTab.hidden = $("vhost-health-live").hidden; liveTab.textContent = $("vhost-health-live").textContent; }
 }
 form.addEventListener("input", changed); form.addEventListener("change", changed);
@@ -1055,5 +1043,5 @@ $("pool-open").addEventListener("click", () => setPanel("vhosts"));
 initPoolTableTools();
 $("location-help-close")?.addEventListener("click", () => $("location-help-dialog")?.close());
 window.rustProxyDrafts.register("vhost", { labelKey: "vhosts", isOpen: () => dialog.open, isDirty: () => dirty, suspend: suspendDraft, restore: restoreDraft, close: () => { dirty = false; if (dialog.open) dialog.close(); } });
-window.rustProxyVhosts = { render, renderStatus, applyPreferences, flushOverviewViews, reset() { closeVhostBackendPopup(); dialog.close(); draftEpoch++; stagedCertificates = []; uploading = false; editing = null; revision = null; dirty = false; initialized = false; backendHealthEditorControl = null; poolTablePrefs = defaultPoolTablePrefs(); vhostListPrefs = defaultVhostListPrefs(); poolPreferenceSaveRunning = false; poolPreferenceSaveQueued = false; chartHistory.clear(); backendTrafficHistory.clear(); backendRequestHistory.clear(); vhostTrafficHistory.clear(); container.replaceChildren(); $("vhost-search").value = ""; if ($("pool-search")) $("pool-search").value = ""; $("vhost-list").replaceChildren(); $("pool-rows").replaceChildren(); const sort = $("pool-sort"); if (sort) sort.value = poolTablePrefs.sort; const vhostSort = $("vhost-sort"); if (vhostSort) vhostSort.value = vhostListPrefs.sort; syncVhostSortDirection(); applyPoolTableView(); } };
+window.rustProxyVhosts = { render, edit(id) { const item = (envelope?.config.vhosts || []).find(entry => entry.id === id); if (!item) return false; window.rustProxyDrafts.prepare(); load(structuredClone(item)); return true; }, renderStatus, applyPreferences, flushOverviewViews, reset() { closeVhostBackendPopup(); dialog.close(); draftEpoch++; stagedCertificates = []; uploading = false; editing = null; revision = null; dirty = false; initialized = false; backendHealthEditorControl = null; poolTablePrefs = defaultPoolTablePrefs(); vhostListPrefs = defaultVhostListPrefs(); poolPreferenceSaveRunning = false; poolPreferenceSaveQueued = false; chartHistory.clear(); backendTrafficHistory.clear(); backendRequestHistory.clear(); vhostTrafficHistory.clear(); container.replaceChildren(); $("vhost-search").value = ""; if ($("pool-search")) $("pool-search").value = ""; $("vhost-list").replaceChildren(); $("pool-rows").replaceChildren(); const sort = $("pool-sort"); if (sort) sort.value = poolTablePrefs.sort; const vhostSort = $("vhost-sort"); if (vhostSort) vhostSort.value = vhostListPrefs.sort; syncVhostSortDirection(); applyPoolTableView(); } };
 if (envelope) render(); if (latestStatus) renderStatus(latestStatus);

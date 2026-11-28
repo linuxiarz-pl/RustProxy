@@ -2668,7 +2668,6 @@ async fn generic_fcgiwrap_mount_passes_public_script_name_without_exposing_other
     };
     config.validate().unwrap();
     let service = config.compile().unwrap();
-    // The Vhost strips /app/cgi-bin before invoking the mounted Web Service.
     let uri = "/app/cgi-bin/health.cgi/more?query=1";
     let response = serve_request(&service, &request(Method::GET, uri), "/health.cgi/more").await;
     assert_eq!(response.status(), StatusCode::OK);
@@ -3251,7 +3250,6 @@ async fn htaccess_php_error_document_preserves_status_and_passes_its_own_query()
     assert_eq!(params["REQUEST_URI"], "/error.php?404");
 }
 
-/// One encoded FastCGI record (request id 1), as a responder writes it.
 fn fcgi_record_bytes(kind: u8, content: &[u8]) -> Vec<u8> {
     let padding = (8 - content.len() % 8) % 8;
     let mut record = vec![1, kind, 0, 1];
@@ -3283,7 +3281,6 @@ fn php_fixture_service(root: &Path, address: std::net::SocketAddr) -> CompiledSe
     configured.compile().unwrap()
 }
 
-/// Reads one complete FastCGI request and returns (params, stdin).
 async fn read_fastcgi_request(stream: &mut tokio::net::TcpStream) -> (Vec<u8>, Vec<u8>) {
     let deadline = Instant::now() + Duration::from_secs(5);
     let (mut params, mut stdin) = (Vec::new(), Vec::new());
@@ -3310,8 +3307,6 @@ async fn fastcgi_buffered_exchange_keeps_many_records_stderr_and_body_intact() {
         let (mut stream, _) = listener.accept().await.unwrap();
         let (params, stdin) = read_fastcgi_request(&mut stream).await;
         let _ = seen_tx.send((decode_fastcgi_params(&params), stdin));
-        // Headers split across records, interleaved STDERR, then many small
-        // body records written in one burst (as PHP output buffers do).
         let mut burst = Vec::new();
         for record in [
             &b"Status: 200 OK\r\nContent-"[..],
@@ -3367,8 +3362,6 @@ async fn fastcgi_streamed_output_is_not_held_back_for_coalescing() {
         .await
         .unwrap();
         stream.flush().await.unwrap();
-        // The rest is produced only after the client has seen the first chunk,
-        // like an application calling flush() between slow steps.
         release_rx.await.unwrap();
         write_fcgi_record(&mut stream, FCGI_STDOUT, b"-second")
             .await
@@ -3409,7 +3402,6 @@ async fn fastcgi_truncated_stream_delivers_received_bytes_then_errors() {
         let mut burst = fcgi_record_bytes(FCGI_STDOUT, b"Content-Type: text/plain\r\n\r\nkept");
         burst.extend_from_slice(&fcgi_record_bytes(FCGI_STDOUT, b"-also"));
         stream.write_all(&burst).await.unwrap();
-        // Half a record header, then the responder disappears.
         stream.write_all(&[1, FCGI_STDOUT, 0]).await.unwrap();
         stream.flush().await.unwrap();
     });

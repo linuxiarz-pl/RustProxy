@@ -296,7 +296,6 @@ func (d *ipDetector) public(ctx context.Context, rawURL string) string {
 		d.fetching = done
 		d.mu.Unlock()
 
-		// Do not hold the cache mutex across the external HTTP lookup.
 		ip := publicIPFromURL(ctx, rawURL)
 		d.mu.Lock()
 		if ctx.Err() == nil {

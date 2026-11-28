@@ -39,7 +39,7 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) error {
-	command := "serve" // Preserve the legacy invocation used by existing systemd units.
+	command := "serve"
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		command, args = args[0], args[1:]
 	}
@@ -58,8 +58,6 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}
 	fileValues, err := readEnvironmentFile(envFile)
 	if err != nil {
-		// PID 1 already loaded EnvironmentFile for the unprivileged daemon;
-		// access to the on-disk secret is deliberately restricted to root.
 		if !errors.Is(err, os.ErrPermission) || os.Getenv("RUSTPROXY_DOCKER_AGENT_TOKEN") == "" {
 			return err
 		}
@@ -80,7 +78,6 @@ func run(args []string, stdout, stderr io.Writer) error {
 	fs.SetOutput(stderr)
 	fs.StringVar(&envFile, "env-file", envFile, "systemd EnvironmentFile path")
 	fs.StringVar(&cfg.Listen, "listen", env("RUSTPROXY_DOCKER_AGENT_LISTEN", "127.0.0.1:9876"), "listen address")
-	// NEVER supply a token as a flag default: `--help` would leak it into output.
 	tokenOverride := fs.String("token", "", "Bearer token override (prefer the protected environment file)")
 	fs.StringVar(&cfg.DockerSock, "docker-socket", env("RUSTPROXY_DOCKER_SOCKET", env("RUSTPROXY_CONTAINER_SOCKET", "auto")), "Docker Engine or Podman API unix socket ('auto' detects Docker, then Podman)")
 	fs.BoolVar(&cfg.DisableSystemInfo, "no-system-info", !envBoolValue(env("RUSTPROXY_DOCKER_SYSTEM_INFO", "true"), true), "do not report host diagnostics (load, memory, network, uptime)")
@@ -133,7 +130,6 @@ func run(args []string, stdout, stderr io.Writer) error {
 		if created {
 			fmt.Fprintf(stdout, "Created a random Bearer token in %s\n", envFile)
 		}
-		// Reload because a new token was written after the initial environment read.
 		fresh, err := readEnvironmentFile(envFile)
 		if err != nil {
 			return err
@@ -179,7 +175,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		if !validToken(cfg.Token) {
 			return errors.New("no valid token configured; run 'sudo rustproxy-docker-agent init'")
 		}
-		fmt.Fprintln(stdout, cfg.Token) // Deliberate: an explicit administrative command.
+		fmt.Fprintln(stdout, cfg.Token)
 		return nil
 	case "info":
 		if err := printAgentInfo(stdout, cfg, envFile, *showToken, *asJSON); err != nil {

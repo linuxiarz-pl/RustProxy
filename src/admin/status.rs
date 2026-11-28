@@ -1,7 +1,5 @@
 include!("status_system.rs");
 
-/// Live, read-only diagnostics for every configured DNS/DDNS ACL hostname.
-/// In particular, a successful lookup need not match the address of a caller.
 async fn dns_acl_status(State(state): State<Arc<App>>) -> Result<Json<Value>, ApiError> {
     let snapshot = state.config.load();
     let hostnames = crate::acl::dynamic::statuses(&snapshot.envelope.config).map_err(|error| {

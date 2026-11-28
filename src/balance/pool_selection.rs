@@ -73,7 +73,6 @@ impl Pool {
     ) -> Result<Selection, SelectionFailure> {
         self.select_retry_wait_uri(peer, headers, None, tls, &[]).await
     }
-    /// Like [`Pool::select_wait`], with the request URI for path/URI/host/query hashing.
     pub async fn select_wait_uri(
         &self,
         peer: IpAddr,

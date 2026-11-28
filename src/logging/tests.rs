@@ -663,14 +663,12 @@ mod tests {
         let (_file, mut check) = open_access_file(path.clone()).await.unwrap();
         check.checked -= ROTATION_CHECK_INTERVAL * 2;
         assert!(!check.rotated(&path).await, "same file is not a rotation");
-        // logrotate `create`: the old file is renamed and a new one created.
         std::fs::rename(&path, dir.path().join("app.jsonl.1")).unwrap();
         check.checked -= ROTATION_CHECK_INTERVAL * 2;
         assert!(check.rotated(&path).await, "missing path means rotated");
         std::fs::write(&path, b"").unwrap();
         check.checked -= ROTATION_CHECK_INTERVAL * 2;
         assert!(check.rotated(&path).await, "new file means rotated");
-        // Checks are rate-limited.
         let (_file, mut fresh) = open_access_file(path.clone()).await.unwrap();
         std::fs::remove_file(&path).unwrap();
         assert!(!fresh.rotated(&path).await);

@@ -338,24 +338,16 @@ struct CertificateDeploy {
     key_pem: String,
 }
 
-/// Query for the local page preview used by the 404 host editor.
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct PagePreviewQuery {
     kind: String,
     status: Option<u16>,
-    /// 404 host ID whose saved custom HTML is previewed.
     host: Option<String>,
-    /// Saved custom HTML of a default response: `direct_ip`, `unknown_host`,
-    /// `response`, `fallback` or `error-<code>`; with `vhost` for per-vhost pages.
     slot: Option<String>,
     vhost: Option<String>,
 }
 
-/// Renders a built-in local page (or the saved custom HTML of a 404 host)
-/// exactly as `Page::render` serves it. The session guard sends this response
-/// with a sandbox CSP, so the document runs in an opaque origin without
-/// scripts and may only be framed by the panel itself.
 async fn page_preview(
     State(state): State<Arc<App>>,
     Query(query): Query<PagePreviewQuery>,
@@ -413,6 +405,5 @@ async fn page_preview(
     Ok(response)
 }
 
-/// Marks a sandboxed page preview for the session guard.
 #[derive(Clone, Copy)]
 struct PagePreview;

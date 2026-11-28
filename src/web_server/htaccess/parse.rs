@@ -43,9 +43,6 @@ fn redirect_rule(parts: &[String], regex: bool) -> Result<SimpleRedirect> {
     Ok(SimpleRedirect { matcher, replacement, status })
 }
 
-// Only a safe, deterministic subset of Apache access rules is allowed in
-// <Files> and <FilesMatch>. Unknown directives inside a security scope must
-// fail closed, including when the general "ignore unsupported" option is off.
 fn file_rule_start(line: &str) -> Result<FileAccessRule> {
     let inner = line.trim().strip_prefix('<').and_then(|s| s.strip_suffix('>'))
         .context("unterminated Files or FilesMatch tag")?;
@@ -56,7 +53,6 @@ fn file_rule_start(line: &str) -> Result<FileAccessRule> {
         ensure!(values.len() == 1, "FilesMatch needs one quoted regex");
         values[0].clone()
     } else {
-        // Apache also accepts <Files ~ "regex"> as an alias of FilesMatch.
         if values.len() == 2 && values[0] == "~" {
             values[1].clone()
         } else {
@@ -395,8 +391,6 @@ fn matching_scopes<'a>(compiled: &'a Compiled, path: &str) -> Vec<&'a Scope> {
 pub fn denied(compiled: Option<&Compiled>, path: &str, client_ip: IpAddr) -> bool {
     let Some(compiled) = compiled else { return false; };
     let scopes = matching_scopes(compiled, path);
-    // A matching <Files>/<FilesMatch> denial is additive. A narrower file
-    // grant must not cancel a directory denial or another matched file rule.
     let basename = path_components(path).ok().and_then(|parts| parts.last().cloned());
     if let Some(name) = basename {
         for scope in &scopes {

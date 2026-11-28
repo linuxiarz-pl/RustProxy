@@ -954,7 +954,8 @@
                                 </select></label><button class="quiet backend-sort-direction"
                                 data-i18n-aria="backendSortAscending" id="docker-vhost-sort-direction"
                                 type="button">↑</button><label class="check compact-check docker-live-switch"
-                                data-i18n-title="dockerLiveViewHelp" title="Refresh this view from RustProxy memory every 5 seconds"><input class="switch"
+                                data-i18n-title="dockerLiveViewHelp"
+                                title="Refresh this view from RustProxy memory every 5 seconds"><input class="switch"
                                     id="docker-live-refresh" type="checkbox" /><span data-i18n="dockerLiveView">Live
                                     view</span></label><button class="primary" data-i18n="dockerPublishedOpen"
                                 id="docker-published-open" type="button">Published apps</button><button class="outline"
@@ -1230,6 +1231,7 @@
                         </div>
                         <button class="primary" data-i18n="addCertificate" id="certificate-new" type="button"></button>
                     </div>
+                    <div class="cert-summary" id="certificate-summary"></div>
                     <nav aria-label="Certificates" class="settings-tabs certificate-tabs" id="certificate-tabs"
                         role="tablist">
                         <button aria-controls="certificate-page-installed" aria-selected="true"
@@ -1267,7 +1269,26 @@
                                     type="button"></button>
                             </div>
                             <p class="fine certificate-safety" data-i18n="certificateSafety"></p>
+                            <div class="certificate-toolbar">
+                                <input autocomplete="off" data-i18n-aria="certificateSearchPlaceholder"
+                                    data-i18n-placeholder="certificateSearchPlaceholder" id="certificate-search"
+                                    type="search" />
+                                <div class="certificate-filters" id="certificate-filters" role="group"
+                                    data-i18n-aria="certificateFilterLabel">
+                                    <button aria-pressed="true" data-certificate-filter="all"
+                                        data-i18n="certificateFilterAll" type="button">All</button>
+                                    <button aria-pressed="false" data-certificate-filter="expiring"
+                                        data-i18n="certificateFilterExpiring" type="button">Expiring</button>
+                                    <button aria-pressed="false" data-certificate-filter="unassigned"
+                                        data-i18n="certificateFilterUnassigned" type="button">Unassigned</button>
+                                </div>
+                            </div>
                             <article class="card certificate-inventory-card">
+                                <div class="certificate-list-head" aria-hidden="true"><span></span><span
+                                        data-i18n="certificateColumnCertificate">Certificate</span><span
+                                        data-i18n="certificateColumnDomains">Domains</span><span
+                                        data-i18n="certificateColumnValidity">Validity</span><span
+                                        data-i18n="certificateColumnUsage">Usage</span><span></span></div>
                                 <div id="certificate-list"></div>
                                 <div class="certificate-library-footer">
                                     <p class="fine" data-i18n="certificateHelp"></p>
@@ -1471,17 +1492,20 @@
                     </div>
                 </section>
                 <section class="panel" hidden="" id="panel-traffic">
-                    <div class="cache-toolbar card"><label><span data-i18n="logVhost">Vhost</span><select
-                                id="traffic-scope">
+                    <div class="cache-toolbar card traffic-toolbar"><label><span
+                                data-i18n="trafficScope">Scope</span><select id="traffic-scope">
                                 <option data-i18n="logAllVhosts" value="*">All vhosts</option>
-                            </select></label><button class="quiet" data-i18n="cacheRefresh" id="traffic-refresh"
-                            type="button">Refresh</button>
-                        <button class="quiet" data-i18n="settings" id="traffic-settings" type="button">Settings</button>
+                            </select></label>
+                        <div class="traffic-recent" id="traffic-recent" aria-live="polite"></div>
                         <div class="cache-toolbar-status"><span class="fine" id="traffic-panel-state"
                                 role="status"></span>
                             <label class="check cache-live-toggle"><input class="switch" checked="" id="traffic-live"
                                     type="checkbox" />
                                 <span data-i18n="refreshViewLive">Auto in this view</span></label>
+                            <button class="quiet" data-i18n="cacheRefresh" id="traffic-refresh"
+                                type="button">Refresh</button>
+                            <button class="quiet" data-i18n="trafficCollectedDimensions" id="traffic-settings"
+                                type="button">Collected dimensions…</button>
                         </div>
                     </div>
                     <nav aria-label="Traffic analytics" class="settings-tabs sub-tabs traffic-tabs" id="traffic-tabs"
@@ -1495,67 +1519,92 @@
                         <button aria-selected="false" data-i18n="trafficTabDelivery" data-traffic-tab="delivery"
                             role="tab" type="button">Delivery</button>
                     </nav>
+                    <div class="traffic-kpis">
+                        <article class="stat"><span data-i18n="requests">Requests</span><strong
+                                id="traffic-requests">-</strong><small data-i18n="trafficSinceStart">Since process
+                                start</small></article>
+                        <article class="stat traffic-kpi-errors"><span data-i18n="errors">Errors</span><strong
+                                id="traffic-errors">-</strong><small id="traffic-error-ratio">-</small></article>
+                        <article class="stat"><span data-i18n="trafficResponseBytes">Response bytes</span><strong
+                                id="traffic-response-bytes">-</strong><small id="traffic-request-bytes">-</small>
+                        </article>
+                        <article class="stat"><span data-i18n="trafficMeanLatency">Mean latency</span><strong
+                                id="traffic-latency">-</strong><small data-i18n="trafficMeanLatencyHelp">Mean request
+                                duration</small></article>
+                        <article class="stat"><span data-i18n="trafficDroppedTitle">Dropped samples</span><strong
+                                id="traffic-dropped">-</strong><small id="traffic-dropped-help"></small></article>
+                    </div>
+                    <div class="traffic-capture" id="traffic-capture">
+                        <span class="fine" data-i18n="trafficCapturedLabel">Collected dimensions:</span>
+                        <span class="traffic-capture-pills" id="traffic-capture-status"></span>
+                        <span class="fine traffic-capture-help" data-i18n="trafficApproxHelp">Top lists are
+                            approximate and bounded.</span>
+                    </div>
                     <div data-traffic-page="overview">
-                        <div class="stats-grid cache-stats">
-                            <article class="stat"><span data-i18n="requests">Requests</span><strong
-                                    id="traffic-requests">-</strong><small data-i18n="trafficSinceStart">Since process
-                                    start</small></article>
-                            <article class="stat"><span data-i18n="errors">Errors</span><strong
-                                    id="traffic-errors">-</strong><small id="traffic-error-ratio">-</small></article>
-                            <article class="stat"><span data-i18n="trafficResponseBytes">Response bytes</span><strong
-                                    id="traffic-response-bytes">-</strong><small id="traffic-request-bytes">-</small>
-                            </article>
-                            <article class="stat"><span data-i18n="trafficMeanLatency">Mean latency</span><strong
-                                    id="traffic-latency">-</strong><small id="traffic-dropped">-</small></article>
-                        </div>
-                        <article class="card">
-                            <div class="card-heading">
-                                <div><span class="small-label" data-i18n="trafficBoundedLabel">BOUNDED / ASYNC</span>
-                                    <h2 data-i18n="trafficDimensionsTitle">Traffic dimensions</h2>
+                        <article class="card traffic-distribution">
+                            <h3 class="subheading" data-i18n="trafficDistributionTitle">Request distribution</h3>
+                            <div class="traffic-stack-grid">
+                                <span class="fine" data-i18n="trafficMethods">Methods</span>
+                                <div class="traffic-stack-block">
+                                    <div class="traffic-stack" id="traffic-chart-methods" role="img"></div><span hidden
+                                        id="traffic-chart-methods-total"></span>
+                                    <ol class="traffic-chart-legend traffic-stack-legend"
+                                        id="traffic-chart-methods-legend"></ol>
+                                </div>
+                                <span class="fine" data-i18n="trafficStatusClasses">Status classes</span>
+                                <div class="traffic-stack-block">
+                                    <div class="traffic-stack" id="traffic-chart-statuses" role="img"></div><span hidden
+                                        id="traffic-chart-statuses-total"></span>
+                                    <ol class="traffic-chart-legend traffic-stack-legend"
+                                        id="traffic-chart-statuses-legend"></ol>
+                                </div>
+                                <span class="fine" data-i18n="trafficCacheOutcomes">Cache outcomes</span>
+                                <div class="traffic-stack-block">
+                                    <div class="traffic-stack" id="traffic-chart-cache" role="img"></div><span hidden
+                                        id="traffic-chart-cache-total"></span>
+                                    <ol class="traffic-chart-legend traffic-stack-legend"
+                                        id="traffic-chart-cache-legend"></ol>
                                 </div>
                             </div>
-                            <p class="fine" data-i18n="trafficApproxHelp">Top lists are approximate and bounded so
-                                high-cardinality traffic cannot grow proxy memory without limit.</p>
-                            <p class="fine" id="traffic-capture-status"></p>
                         </article>
-                        <div class="traffic-chart-grid traffic-overview-charts">
+                        <div class="traffic-chart-grid traffic-two">
                             <article class="card traffic-chart-card">
-                                <h3 class="subheading" data-i18n="trafficMethods">Methods</h3>
-                                <div class="traffic-donut-layout">
-                                    <div class="traffic-donut" id="traffic-chart-methods" role="img"><span
-                                            id="traffic-chart-methods-total">-</span></div>
-                                    <ol class="traffic-chart-legend" id="traffic-chart-methods-legend"></ol>
+                                <div class="traffic-card-head">
+                                    <h3 class="subheading" data-i18n="trafficTopPaths">Top
+                                        paths</h3><button class="quiet traffic-more" data-ui-icon-name="none"
+                                        data-traffic-more="requests" data-i18n="trafficMoreRequests" type="button">More
+                                        in Requests</button>
                                 </div>
+                                <div class="traffic-bar-chart" id="traffic-chart-paths-overview" role="img"></div>
+                                <p class="empty" id="traffic-chart-paths-overview-empty" data-i18n="trafficNoData">No
+                                    traffic data yet.</p>
                             </article>
                             <article class="card traffic-chart-card">
-                                <h3 class="subheading" data-i18n="trafficStatusClasses">Status classes</h3>
-                                <div class="traffic-donut-layout">
-                                    <div class="traffic-donut" id="traffic-chart-statuses" role="img"><span
-                                            id="traffic-chart-statuses-total">-</span></div>
-                                    <ol class="traffic-chart-legend" id="traffic-chart-statuses-legend"></ol>
+                                <div class="traffic-card-head">
+                                    <h3 class="subheading" data-i18n="trafficTopClientIps">
+                                        Top client IPs</h3><button class="quiet traffic-more" data-ui-icon-name="none"
+                                        data-traffic-more="clients" data-i18n="trafficMoreClients" type="button">More in
+                                        Clients</button>
                                 </div>
-                            </article>
-                            <article class="card traffic-chart-card">
-                                <h3 class="subheading" data-i18n="trafficCacheOutcomes">Cache outcomes</h3>
-                                <div class="traffic-donut-layout">
-                                    <div class="traffic-donut" id="traffic-chart-cache" role="img"><span
-                                            id="traffic-chart-cache-total">-</span></div>
-                                    <ol class="traffic-chart-legend" id="traffic-chart-cache-legend"></ol>
-                                </div>
+                                <div class="traffic-bar-chart" id="traffic-chart-client-ips-overview" role="img"></div>
+                                <p class="empty" id="traffic-chart-client-ips-overview-empty" data-i18n="trafficNoData">
+                                    No traffic data yet.</p>
                             </article>
                         </div>
                     </div>
                     <div data-traffic-page="clients" hidden>
-                        <div class="traffic-chart-grid traffic-clients-grid">
+                        <div class="traffic-chart-grid traffic-three">
                             <article class="card traffic-chart-card">
                                 <h3 class="subheading" data-i18n="trafficTopCountries">Top countries</h3>
-                                <div class="traffic-donut-layout">
-                                    <div class="traffic-donut" id="traffic-chart-countries" role="img"><span
-                                            id="traffic-chart-countries-total">-</span></div>
-                                    <ol class="traffic-chart-legend" id="traffic-chart-countries-legend"></ol>
-                                </div>
-                                <p class="empty" id="traffic-chart-countries-empty" data-i18n="trafficNoCountryData">
-                                    Country collection is disabled or no GeoIP data is available.</p>
+                                <div class="traffic-bar-chart" id="traffic-chart-countries" role="img"></div>
+                                <span hidden id="traffic-chart-countries-total"></span>
+                                <ol hidden id="traffic-chart-countries-legend"></ol>
+                                <p class="empty" id="traffic-chart-countries-empty"><span
+                                        data-i18n="trafficNoCountryData">Country
+                                        collection is disabled or no GeoIP data is available.</span> <button
+                                        class="quiet" data-i18n="trafficOpenCaptureSettings"
+                                        data-ui-icon-name="settings" data-traffic-open-settings="logging"
+                                        type="button">Settings</button></p>
                             </article>
                             <article class="card traffic-chart-card traffic-wide-chart">
                                 <h3 class="subheading" data-i18n="trafficTopUserAgents">Top User-Agents</h3>
@@ -1563,7 +1612,7 @@
                                 <p class="empty" id="traffic-chart-user-agents-empty"
                                     data-i18n="trafficNoUserAgentData">No User-Agent data collected.</p>
                             </article>
-                            <article class="card traffic-chart-card traffic-wide-chart">
+                            <article class="card traffic-chart-card">
                                 <h3 class="subheading" data-i18n="trafficTopClientIps">Top client IPs</h3>
                                 <div class="traffic-bar-chart" id="traffic-chart-client-ips" role="img"></div>
                                 <p class="empty" id="traffic-chart-client-ips-empty" data-i18n="trafficNoData">No
@@ -1572,14 +1621,14 @@
                         </div>
                     </div>
                     <div data-traffic-page="requests" hidden>
-                        <div class="traffic-chart-grid traffic-request-grid">
+                        <div class="traffic-chart-grid traffic-three">
                             <article class="card traffic-chart-card traffic-wide-chart">
                                 <h3 class="subheading" data-i18n="trafficTopPaths">Top paths</h3>
                                 <div class="traffic-bar-chart" id="traffic-chart-paths" role="img"></div>
                                 <p class="empty" id="traffic-chart-paths-empty" data-i18n="trafficNoData">No traffic
                                     data yet.</p>
                             </article>
-                            <article class="card traffic-chart-card traffic-wide-chart">
+                            <article class="card traffic-chart-card">
                                 <h3 class="subheading" data-i18n="trafficTopRoutes">Top routes</h3>
                                 <div class="traffic-bar-chart" id="traffic-chart-routes" role="img"></div>
                                 <p class="empty" id="traffic-chart-routes-empty" data-i18n="trafficNoData">No traffic
@@ -1587,33 +1636,30 @@
                             </article>
                             <article class="card traffic-chart-card">
                                 <h3 class="subheading" data-i18n="trafficMethods">Methods</h3>
-                                <div class="traffic-donut-layout">
-                                    <div class="traffic-donut traffic-donut-mirror" id="traffic-chart-methods-detail"
-                                        role="img"><span id="traffic-chart-methods-detail-total">-</span></div>
-                                    <ol class="traffic-chart-legend" id="traffic-chart-methods-detail-legend"></ol>
-                                </div>
+                                <div class="traffic-stack" id="traffic-chart-methods-detail" role="img"></div>
+                                <span hidden id="traffic-chart-methods-detail-total"></span>
+                                <ol class="traffic-chart-legend traffic-stack-legend traffic-stack-list"
+                                    id="traffic-chart-methods-detail-legend"></ol>
                             </article>
                         </div>
                     </div>
                     <div data-traffic-page="delivery" hidden>
-                        <div class="traffic-chart-grid traffic-delivery-grid">
+                        <div class="traffic-chart-grid traffic-three">
                             <article class="card traffic-chart-card">
                                 <h3 class="subheading" data-i18n="trafficStatusClasses">Status classes</h3>
-                                <div class="traffic-donut-layout">
-                                    <div class="traffic-donut traffic-donut-mirror" id="traffic-chart-statuses-detail"
-                                        role="img"><span id="traffic-chart-statuses-detail-total">-</span></div>
-                                    <ol class="traffic-chart-legend" id="traffic-chart-statuses-detail-legend"></ol>
-                                </div>
+                                <div class="traffic-stack" id="traffic-chart-statuses-detail" role="img"></div>
+                                <span hidden id="traffic-chart-statuses-detail-total"></span>
+                                <ol class="traffic-chart-legend traffic-stack-legend traffic-stack-list"
+                                    id="traffic-chart-statuses-detail-legend"></ol>
                             </article>
                             <article class="card traffic-chart-card">
                                 <h3 class="subheading" data-i18n="trafficCacheOutcomes">Cache outcomes</h3>
-                                <div class="traffic-donut-layout">
-                                    <div class="traffic-donut traffic-donut-mirror" id="traffic-chart-cache-detail"
-                                        role="img"><span id="traffic-chart-cache-detail-total">-</span></div>
-                                    <ol class="traffic-chart-legend" id="traffic-chart-cache-detail-legend"></ol>
-                                </div>
+                                <div class="traffic-stack" id="traffic-chart-cache-detail" role="img"></div>
+                                <span hidden id="traffic-chart-cache-detail-total"></span>
+                                <ol class="traffic-chart-legend traffic-stack-legend traffic-stack-list"
+                                    id="traffic-chart-cache-detail-legend"></ol>
                             </article>
-                            <article class="card traffic-chart-card traffic-wide-chart">
+                            <article class="card traffic-chart-card">
                                 <h3 class="subheading" data-i18n="trafficVolume">Traffic volume</h3>
                                 <div class="traffic-bar-chart" id="traffic-chart-volume" role="img"></div>
                             </article>
@@ -2082,29 +2128,35 @@
                                 class="quiet" data-i18n="vhosts" id="settings-vhost-open" type="button">Vhosts</button>
                         </div>
                     </div>
-                    <nav aria-label="Settings" class="settings-tabs" data-i18n-aria="settings" id="settings-tabs" role="tablist"><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupPanel">Panel</span><button
-                            aria-controls="settings-page-appearance" aria-selected="false" data-i18n="appearance"
-                            data-settings-tab="appearance" id="settings-tab-appearance" role="tab" tabindex="-1"
-                            type="button"></button><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupNetwork">Network & input</span><button aria-controls="settings-page-listeners" aria-selected="false"
+                    <nav aria-label="Settings" class="settings-tabs" data-i18n-aria="settings" id="settings-tabs"
+                        role="tablist"><span aria-hidden="true" class="settings-nav-group"
+                            data-i18n="settingsGroupPanel">Panel</span><button aria-controls="settings-page-appearance"
+                            aria-selected="false" data-i18n="appearance" data-settings-tab="appearance"
+                            id="settings-tab-appearance" role="tab" tabindex="-1" type="button"></button><span
+                            aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupNetwork">Network &
+                            input</span><button aria-controls="settings-page-listeners" aria-selected="false"
                             data-i18n="listeners" data-settings-tab="listeners" id="settings-tab-listeners" role="tab"
                             tabindex="-1" type="button"></button><button aria-controls="settings-page-connections"
                             aria-selected="false" data-i18n="httpConnections" data-settings-tab="connections"
                             id="settings-tab-connections" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-docker-agents" aria-selected="false" data-i18n="dockerAgents"
                             data-settings-tab="docker-agents" id="settings-tab-docker-agents" role="tab" tabindex="-1"
-                            type="button"></button><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupTraffic">Traffic & responses</span><button aria-controls="settings-page-policies" aria-selected="false"
-                            data-i18n="policyRulesTitle" data-settings-tab="policies" id="settings-tab-policies"
-                            role="tab" tabindex="-1" type="button">Rules & headers</button><button
-                            aria-controls="settings-page-cache" aria-selected="false" data-i18n="cacheSettings"
-                            data-settings-tab="cache" id="settings-tab-cache" role="tab" tabindex="-1"
-                            type="button"></button><button aria-controls="settings-page-transform" aria-selected="false"
-                            data-i18n="transformSettings" data-settings-tab="transform" id="settings-tab-transform"
-                            role="tab" tabindex="-1" type="button"></button><button
-                            aria-controls="settings-page-forwarding" aria-selected="false"
-                            data-i18n="forwardingSettings" data-settings-tab="forwarding" id="settings-tab-forwarding"
-                            role="tab" tabindex="-1" type="button"></button><button aria-controls="settings-page-pages"
-                            aria-selected="false" data-i18n="globalPages" data-settings-tab="pages"
-                            id="settings-tab-pages" role="tab" tabindex="-1" type="button"></button><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupObservability">Observability</span><button
+                            type="button"></button><span aria-hidden="true" class="settings-nav-group"
+                            data-i18n="settingsGroupTraffic">Traffic & responses</span><button
+                            aria-controls="settings-page-policies" aria-selected="false" data-i18n="policyRulesTitle"
+                            data-settings-tab="policies" id="settings-tab-policies" role="tab" tabindex="-1"
+                            type="button">Rules & headers</button><button aria-controls="settings-page-cache"
+                            aria-selected="false" data-i18n="cacheSettings" data-settings-tab="cache"
+                            id="settings-tab-cache" role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-transform" aria-selected="false" data-i18n="transformSettings"
+                            data-settings-tab="transform" id="settings-tab-transform" role="tab" tabindex="-1"
+                            type="button"></button><button aria-controls="settings-page-forwarding"
+                            aria-selected="false" data-i18n="forwardingSettings" data-settings-tab="forwarding"
+                            id="settings-tab-forwarding" role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-pages" aria-selected="false" data-i18n="globalPages"
+                            data-settings-tab="pages" id="settings-tab-pages" role="tab" tabindex="-1"
+                            type="button"></button><span aria-hidden="true" class="settings-nav-group"
+                            data-i18n="settingsGroupObservability">Observability</span><button
                             aria-controls="settings-page-logging" aria-selected="false" data-i18n="logging"
                             data-settings-tab="logging" id="settings-tab-logging" role="tab" tabindex="-1"
                             type="button"></button><button aria-controls="settings-page-geoip" aria-selected="false"
@@ -2114,7 +2166,8 @@
                             id="settings-tab-prometheus" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-alerts" aria-selected="false" data-i18n="alertSettingsTitle"
                             data-settings-tab="alerts" id="settings-tab-alerts" role="tab" tabindex="-1"
-                            type="button"></button><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupAdministration">Administration</span><button
+                            type="button"></button><span aria-hidden="true" class="settings-nav-group"
+                            data-i18n="settingsGroupAdministration">Administration</span><button
                             aria-controls="settings-page-security" aria-selected="false" data-i18n="security"
                             data-settings-tab="security" id="settings-tab-security" role="tab" tabindex="-1"
                             type="button"></button><button aria-controls="settings-page-administration"
@@ -2122,14 +2175,15 @@
                             id="settings-tab-administration" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-system-info" aria-selected="false"
                             data-i18n="systemInformation" data-settings-tab="system-info" id="settings-tab-system-info"
-                            role="tab" tabindex="-1" type="button"></button><button aria-controls="settings-page-manual-config"
-                            aria-selected="false" data-i18n="manualConfig" data-settings-tab="manual-config"
-                            id="settings-tab-manual-config" role="tab" tabindex="-1" type="button"></button><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupTls">TLS & certificates</span><button
+                            role="tab" tabindex="-1" type="button"></button><button
+                            aria-controls="settings-page-manual-config" aria-selected="false" data-i18n="manualConfig"
+                            data-settings-tab="manual-config" id="settings-tab-manual-config" role="tab" tabindex="-1"
+                            type="button"></button><span aria-hidden="true" class="settings-nav-group"
+                            data-i18n="settingsGroupTls">TLS & certificates</span><button
                             aria-controls="settings-page-tls-policy" aria-selected="false" data-i18n="tlsPolicy"
                             data-settings-tab="tls-policy" id="settings-tab-tls-policy" role="tab" tabindex="-1"
-                            type="button"></button><button
-                            aria-controls="settings-page-certificate-api" aria-selected="false"
-                            data-i18n="certificateApiTitle" data-settings-tab="certificate-api"
+                            type="button"></button><button aria-controls="settings-page-certificate-api"
+                            aria-selected="false" data-i18n="certificateApiTitle" data-settings-tab="certificate-api"
                             id="settings-tab-certificate-api" role="tab" tabindex="-1" type="button"></button></nav>
                     <div class="settings-pages" id="settings-pages">
                         <div aria-labelledby="settings-tab-appearance" class="settings-page"
@@ -2521,8 +2575,8 @@
                                 <div class="card-heading">
                                     <h2 data-i18n="policyRulesTitle">Rules & headers</h2>
                                 </div>
-                                <nav aria-label="Rules and headers" class="settings-tabs sub-tabs" data-i18n-aria="policyRulesTitle"
-                                    id="policy-settings-tabs" role="tablist">
+                                <nav aria-label="Rules and headers" class="settings-tabs sub-tabs"
+                                    data-i18n-aria="policyRulesTitle" id="policy-settings-tabs" role="tablist">
                                     <button aria-selected="true" data-policy-settings-tab="block-allow"
                                         data-i18n="globalBlockAllow" type="button">Global block / allow</button>
                                     <button aria-selected="false" data-policy-settings-tab="security-headers"
@@ -2535,280 +2589,306 @@
                                     <button aria-selected="false" data-policy-settings-tab="response"
                                         data-i18n="responseSettings" type="button">Client response</button>
                                 </nav>
-                            <div data-policy-settings-page="block-allow">
-                                <form class="edit-form embedded-settings-form global-policy-form" id="global-security-form">
-                                    <div class="card-heading">
-                                        <div><span class="small-label" data-i18n="globalPolicyScope">PUBLIC HTTP
-                                                LISTENERS</span>
-                                            <h3 data-i18n="globalBlockAllow">Global block / allow</h3>
-                                        </div><span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
-                                    </div>
-                                    <p class="fine" data-i18n="globalPolicyHelp">These rules apply before routing to the
-                                        backend on all public HTTP vhosts, redirects and 404 hosts. Per-vhost
-                                        restrictions remain active; a local allow cannot bypass a global block.
-                                        Administration and TCP/UDP Streams are excluded.</p>
-                                    <div class="global-policy-summary" id="global-policy-summary" role="group"
-                                        data-i18n-aria="globalPolicySummary"></div>
-                                    <section class="global-policy-section">
-                                        <div class="global-policy-heading">
-                                            <h3 data-i18n="globalCountryTitle">Country access</h3>
-                                            <p class="fine" data-i18n="globalCountryHelp">Uses the verified client IP
-                                                and GeoIP database. Unknown countries are denied in allow mode, but
-                                                allowed in block mode.</p>
+                                <div data-policy-settings-page="block-allow">
+                                    <form class="edit-form embedded-settings-form global-policy-form"
+                                        id="global-security-form">
+                                        <div class="card-heading">
+                                            <div><span class="small-label" data-i18n="globalPolicyScope">PUBLIC HTTP
+                                                    LISTENERS</span>
+                                                <h3 data-i18n="globalBlockAllow">Global block / allow</h3>
+                                            </div><span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                         </div>
-                                        <div class="global-policy-fields">
-                                            <label><span data-i18n="globalCountryMode">Country policy</span><select
-                                                    id="global-country-mode">
-                                                    <option value="off" data-i18n="vhOff">Off</option>
-                                                    <option value="block" data-i18n="vhCountryBlock">Block listed
-                                                    </option>
-                                                    <option value="allow" data-i18n="vhCountryAllow">Allow listed only
-                                                    </option>
-                                                </select></label>
-                                            <div class="settings-chip-field"><span
-                                                    data-i18n="globalCountryList">Countries</span><textarea
-                                                    id="global-country-list" rows="3" maxlength="1024"
-                                                    spellcheck="false"></textarea></div>
+                                        <p class="fine" data-i18n="globalPolicyHelp">These rules apply before routing to
+                                            the
+                                            backend on all public HTTP vhosts, redirects and 404 hosts. Per-vhost
+                                            restrictions remain active; a local allow cannot bypass a global block.
+                                            Administration and TCP/UDP Streams are excluded.</p>
+                                        <div class="global-policy-summary" id="global-policy-summary" role="group"
+                                            data-i18n-aria="globalPolicySummary"></div>
+                                        <section class="global-policy-section">
+                                            <div class="global-policy-heading">
+                                                <h3 data-i18n="globalCountryTitle">Country access</h3>
+                                                <p class="fine" data-i18n="globalCountryHelp">Uses the verified client
+                                                    IP
+                                                    and GeoIP database. Unknown countries are denied in allow mode, but
+                                                    allowed in block mode.</p>
+                                            </div>
+                                            <div class="global-policy-fields">
+                                                <label><span data-i18n="globalCountryMode">Country policy</span><select
+                                                        id="global-country-mode">
+                                                        <option value="off" data-i18n="vhOff">Off</option>
+                                                        <option value="block" data-i18n="vhCountryBlock">Block listed
+                                                        </option>
+                                                        <option value="allow" data-i18n="vhCountryAllow">Allow listed
+                                                            only
+                                                        </option>
+                                                    </select></label>
+                                                <div class="settings-chip-field"><span
+                                                        data-i18n="globalCountryList">Countries</span><textarea
+                                                        id="global-country-list" rows="3" maxlength="1024"
+                                                        spellcheck="false"></textarea></div>
+                                            </div>
+                                        </section>
+                                        <section class="global-policy-section">
+                                            <div class="global-policy-heading">
+                                                <h3 data-i18n="globalUaTitle">User-Agent blocklist</h3>
+                                                <p class="fine" data-i18n="uaBlockPatternHelp">Case-insensitive
+                                                    substring
+                                                    matching; * is a wildcard. A missing User-Agent is not blocked.</p>
+                                            </div>
+                                            <label class="check"><input class="switch" id="global-ua-block-enabled"
+                                                    type="checkbox" /><span data-i18n="globalUaEnabled">Block matching
+                                                    User-Agents</span></label>
+                                            <label><span data-i18n="uaBlockPatterns">Blocked patterns, one per
+                                                    line</span><textarea id="global-ua-block-patterns" rows="4"
+                                                    maxlength="32768" spellcheck="false"
+                                                    placeholder="BadBot&#10;curl/*&#10;*scanner*"></textarea></label>
+                                        </section>
+                                        <section class="global-policy-section">
+                                            <div class="global-policy-heading">
+                                                <h3 data-i18n="globalIpTitle">IP / CIDR access</h3>
+                                                <p class="fine" data-i18n="globalIpHelp">Each line: allow or deny
+                                                    followed
+                                                    by IPv4/IPv6 address, CIDR or allow-only DNS name. Default allow
+                                                    with no
+                                                    rules leaves access unrestricted.</p>
+                                            </div>
+                                            <label class="check"><input class="switch" id="global-ip-enabled"
+                                                    type="checkbox" /><span data-i18n="globalIpEnabled">Enable global IP
+                                                    rules</span></label>
+                                            <div class="global-policy-fields">
+                                                <label><span data-i18n="aclDefault">Default action</span><select
+                                                        id="global-ip-default">
+                                                        <option value="allow" data-i18n="allow">Allow</option>
+                                                        <option value="deny" data-i18n="deny">Deny</option>
+                                                    </select></label>
+                                                <label><span data-i18n="globalIpRules">Rules (one per
+                                                        line)</span><textarea id="global-ip-rules" rows="3"
+                                                        maxlength="32768"
+                                                        placeholder="deny 192.0.2.0/24&#10;allow 10.0.0.0/8"
+                                                        spellcheck="false"></textarea></label>
+                                            </div>
+                                        </section>
+                                        <section class="global-policy-section">
+                                            <div class="global-policy-heading">
+                                                <h3 data-i18n="globalMethodTitle">HTTP methods</h3>
+                                                <p class="fine" data-i18n="globalMethodHelp">Block selected methods or
+                                                    allow
+                                                    only those listed. Applies before redirects and cache invalidation;
+                                                    denied requests receive 405.</p>
+                                            </div>
+                                            <div class="global-policy-fields">
+                                                <label><span data-i18n="globalMethodMode">Method policy</span><select
+                                                        id="global-method-mode">
+                                                        <option value="off" data-i18n="vhOff">Off</option>
+                                                        <option value="block" data-i18n="locationMethodBlock">Block
+                                                            listed
+                                                        </option>
+                                                        <option value="allow" data-i18n="locationMethodAllow">Allow
+                                                            listed
+                                                            only</option>
+                                                    </select></label>
+                                                <div class="settings-chip-field"><span data-i18n="globalMethodList">HTTP
+                                                        methods</span><textarea id="global-method-list" rows="2"
+                                                        maxlength="1024" spellcheck="false"
+                                                        placeholder="TRACE, TRACK"></textarea></div>
+                                            </div>
+                                        </section>
+                                        <section class="global-policy-section">
+                                            <div class="global-policy-heading">
+                                                <h3 data-i18n="globalContentTypeTitle">Request Content-Type</h3>
+                                                <p class="fine" data-i18n="globalContentTypeHelp">Reject declared MIME
+                                                    types
+                                                    (exact or type/*) with 403. This is a header rule, not body
+                                                    inspection.
+                                                </p>
+                                            </div>
+                                            <label class="check"><input class="switch" id="global-content-type-enabled"
+                                                    type="checkbox" /><span data-i18n="globalContentTypeEnabled">Enable
+                                                    Content-Type denylist</span></label>
+                                            <label><span data-i18n="globalContentTypeList">Blocked MIME types, one per
+                                                    line</span><textarea id="global-content-type-list" rows="3"
+                                                    maxlength="16384" spellcheck="false"
+                                                    placeholder="application/x-msdownload&#10;application/x-sh"></textarea></label>
+                                        </section>
+                                        <section class="global-policy-section">
+                                            <div class="global-policy-heading">
+                                                <h3 data-i18n="globalRateTitle">Shared rate limit</h3>
+                                                <p class="fine" data-i18n="globalRateHelp">Optional per-client-IP limit
+                                                    shared by all public vhosts. Runs in addition to per-vhost limits;
+                                                    use
+                                                    conservative values to avoid blocking legitimate shared clients.</p>
+                                            </div>
+                                            <label class="check"><input class="switch" id="global-rate-enabled"
+                                                    type="checkbox" /><span data-i18n="globalRateEnabled">Enable global
+                                                    request rate
+                                                    limit</span></label>
+                                            <div class="global-rate-fields">
+                                                <label><span data-i18n="globalRateRequests">Requests per
+                                                        window</span><input id="global-rate-requests" type="number"
+                                                        min="1" max="1000000" required value="120" /></label>
+                                                <label><span data-i18n="globalRateWindow">Window (seconds)</span><input
+                                                        id="global-rate-window" type="number" min="1" max="3600"
+                                                        required value="60" /></label>
+                                                <label><span data-i18n="globalRateBurst">Burst allowance</span><input
+                                                        id="global-rate-burst" type="number" min="0" max="1000000"
+                                                        required value="30" /></label>
+                                            </div>
+                                        </section>
+                                        <div class="form-actions"><button class="primary" data-i18n="globalPolicySave"
+                                                type="submit">Apply global block / allow rules</button></div>
+                                    </form>
+                                </div>
+                                <div data-policy-settings-page="security-headers" hidden="">
+                                    <form class="edit-form embedded-settings-form global-policy-form"
+                                        id="global-security-headers-form">
+                                        <div class="card-heading">
+                                            <div><span class="small-label" data-i18n="globalPolicyScope">PUBLIC HTTP
+                                                    LISTENERS</span>
+                                                <h3 data-i18n="globalSecurityHeaders">Security headers</h3>
+                                            </div><span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                         </div>
-                                    </section>
-                                    <section class="global-policy-section">
-                                        <div class="global-policy-heading">
-                                            <h3 data-i18n="globalUaTitle">User-Agent blocklist</h3>
-                                            <p class="fine" data-i18n="uaBlockPatternHelp">Case-insensitive substring
-                                                matching; * is a wildcard. A missing User-Agent is not blocked.</p>
-                                        </div>
-                                        <label class="check"><input class="switch" id="global-ua-block-enabled"
-                                                type="checkbox" /><span data-i18n="globalUaEnabled">Block matching
-                                                User-Agents</span></label>
-                                        <label><span data-i18n="uaBlockPatterns">Blocked patterns, one per
-                                                line</span><textarea id="global-ua-block-patterns" rows="4"
-                                                maxlength="32768" spellcheck="false"
-                                                placeholder="BadBot&#10;curl/*&#10;*scanner*"></textarea></label>
-                                    </section>
-                                    <section class="global-policy-section">
-                                        <div class="global-policy-heading">
-                                            <h3 data-i18n="globalIpTitle">IP / CIDR access</h3>
-                                            <p class="fine" data-i18n="globalIpHelp">Each line: allow or deny followed
-                                                by IPv4/IPv6 address, CIDR or allow-only DNS name. Default allow with no
-                                                rules leaves access unrestricted.</p>
-                                        </div>
-                                        <label class="check"><input class="switch" id="global-ip-enabled"
-                                                type="checkbox" /><span data-i18n="globalIpEnabled">Enable global IP
-                                                rules</span></label>
-                                        <div class="global-policy-fields">
-                                            <label><span data-i18n="aclDefault">Default action</span><select
-                                                    id="global-ip-default">
-                                                    <option value="allow" data-i18n="allow">Allow</option>
-                                                    <option value="deny" data-i18n="deny">Deny</option>
-                                                </select></label>
-                                            <label><span data-i18n="globalIpRules">Rules (one per line)</span><textarea
-                                                    id="global-ip-rules" rows="3" maxlength="32768"
-                                                    placeholder="deny 192.0.2.0/24&#10;allow 10.0.0.0/8"
-                                                    spellcheck="false"></textarea></label>
-                                        </div>
-                                    </section>
-                                    <section class="global-policy-section">
-                                        <div class="global-policy-heading">
-                                            <h3 data-i18n="globalMethodTitle">HTTP methods</h3>
-                                            <p class="fine" data-i18n="globalMethodHelp">Block selected methods or allow
-                                                only those listed. Applies before redirects and cache invalidation;
-                                                denied requests receive 405.</p>
-                                        </div>
-                                        <div class="global-policy-fields">
-                                            <label><span data-i18n="globalMethodMode">Method policy</span><select
-                                                    id="global-method-mode">
-                                                    <option value="off" data-i18n="vhOff">Off</option>
-                                                    <option value="block" data-i18n="locationMethodBlock">Block listed
-                                                    </option>
-                                                    <option value="allow" data-i18n="locationMethodAllow">Allow listed
-                                                        only</option>
-                                                </select></label>
-                                            <div class="settings-chip-field"><span data-i18n="globalMethodList">HTTP
-                                                    methods</span><textarea id="global-method-list" rows="2"
-                                                    maxlength="1024" spellcheck="false"
-                                                    placeholder="TRACE, TRACK"></textarea></div>
-                                        </div>
-                                    </section>
-                                    <section class="global-policy-section">
-                                        <div class="global-policy-heading">
-                                            <h3 data-i18n="globalContentTypeTitle">Request Content-Type</h3>
-                                            <p class="fine" data-i18n="globalContentTypeHelp">Reject declared MIME types
-                                                (exact or type/*) with 403. This is a header rule, not body inspection.
-                                            </p>
-                                        </div>
-                                        <label class="check"><input class="switch" id="global-content-type-enabled"
-                                                type="checkbox" /><span data-i18n="globalContentTypeEnabled">Enable
-                                                Content-Type denylist</span></label>
-                                        <label><span data-i18n="globalContentTypeList">Blocked MIME types, one per
-                                                line</span><textarea id="global-content-type-list" rows="3"
-                                                maxlength="16384" spellcheck="false"
-                                                placeholder="application/x-msdownload&#10;application/x-sh"></textarea></label>
-                                    </section>
-                                    <section class="global-policy-section">
-                                        <div class="global-policy-heading">
-                                            <h3 data-i18n="globalRateTitle">Shared rate limit</h3>
-                                            <p class="fine" data-i18n="globalRateHelp">Optional per-client-IP limit
-                                                shared by all public vhosts. Runs in addition to per-vhost limits; use
-                                                conservative values to avoid blocking legitimate shared clients.</p>
-                                        </div>
-                                        <label class="check"><input class="switch" id="global-rate-enabled"
-                                                type="checkbox" /><span data-i18n="globalRateEnabled">Enable global
-                                                request rate
-                                                limit</span></label>
-                                        <div class="global-rate-fields">
-                                            <label><span data-i18n="globalRateRequests">Requests per window</span><input
-                                                    id="global-rate-requests" type="number" min="1" max="1000000"
-                                                    required value="120" /></label>
-                                            <label><span data-i18n="globalRateWindow">Window (seconds)</span><input
-                                                    id="global-rate-window" type="number" min="1" max="3600" required
-                                                    value="60" /></label>
-                                            <label><span data-i18n="globalRateBurst">Burst allowance</span><input
-                                                    id="global-rate-burst" type="number" min="0" max="1000000" required
-                                                    value="30" /></label>
-                                        </div>
-                                    </section>
-                                    <div class="form-actions"><button class="primary" data-i18n="globalPolicySave"
-                                            type="submit">Apply global block / allow rules</button></div>
-                                </form>
-                            </div>
-                            <div data-policy-settings-page="security-headers" hidden="">
-                                <form class="edit-form embedded-settings-form global-policy-form" id="global-security-headers-form">
-                                    <div class="card-heading">
-                                        <div><span class="small-label" data-i18n="globalPolicyScope">PUBLIC HTTP
-                                                LISTENERS</span>
-                                            <h3 data-i18n="globalSecurityHeaders">Security headers</h3>
-                                        </div><span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
-                                    </div>
-                                    <p class="fine" data-i18n="globalHeadersSecurityHelp">Global response-header
-                                        baseline for public HTTP vhosts, redirects and 404 hosts. Explicit per-vhost
-                                        values override matching global headers. HSTS is sent only over HTTPS; test CSP
-                                        carefully before rollout.</p>
-                                    <section class="global-policy-section">
-                                        <h3 data-i18n="vhSecurityHstsSection">HTTP Strict Transport Security (HSTS)</h3>
-                                        <label class="check"><input class="switch" id="global-hsts-enabled"
-                                                type="checkbox" /><span data-i18n="vhHsts">Enable HSTS</span></label>
-                                        <div class="global-rate-fields">
-                                            <label><span data-i18n="vhHstsAge">Max age (seconds)</span><input
-                                                    id="global-hsts-age" type="number" min="0" max="63072000" required
-                                                    value="31536000" /></label>
-                                            <label class="check"><input class="switch" id="global-hsts-sub"
-                                                    type="checkbox" /><span data-i18n="vhHstsSub">Include
-                                                    subdomains</span></label>
-                                            <label class="check"><input class="switch" id="global-hsts-preload"
+                                        <p class="fine" data-i18n="globalHeadersSecurityHelp">Global response-header
+                                            baseline for public HTTP vhosts, redirects and 404 hosts. Explicit per-vhost
+                                            values override matching global headers. HSTS is sent only over HTTPS; test
+                                            CSP
+                                            carefully before rollout.</p>
+                                        <section class="global-policy-section">
+                                            <h3 data-i18n="vhSecurityHstsSection">HTTP Strict Transport Security (HSTS)
+                                            </h3>
+                                            <label class="check"><input class="switch" id="global-hsts-enabled"
+                                                    type="checkbox" /><span data-i18n="vhHsts">Enable
+                                                    HSTS</span></label>
+                                            <div class="global-rate-fields">
+                                                <label><span data-i18n="vhHstsAge">Max age (seconds)</span><input
+                                                        id="global-hsts-age" type="number" min="0" max="63072000"
+                                                        required value="31536000" /></label>
+                                                <label class="check"><input class="switch" id="global-hsts-sub"
+                                                        type="checkbox" /><span data-i18n="vhHstsSub">Include
+                                                        subdomains</span></label>
+                                                <label class="check"><input class="switch" id="global-hsts-preload"
+                                                        type="checkbox" /><span
+                                                        data-i18n="vhHstsPreload">Preload</span></label>
+                                            </div>
+                                        </section>
+                                        <section class="global-policy-section">
+                                            <h3 data-i18n="vhSecurityHeadersSection">Response security headers</h3>
+                                            <label class="check"><input class="switch" id="global-nosniff"
                                                     type="checkbox" /><span
-                                                    data-i18n="vhHstsPreload">Preload</span></label>
+                                                    data-i18n="vhNosniff">X-Content-Type-Options:
+                                                    nosniff</span></label>
+                                            <label><span data-i18n="vhFrame">X-Frame-Options</span><select
+                                                    id="global-frame">
+                                                    <option value="preserve" data-i18n="vhPreserve">Preserve origin
+                                                        value
+                                                    </option>
+                                                    <option value="deny" data-i18n="vhDeny">DENY</option>
+                                                    <option value="sameorigin" data-i18n="vhSameorigin">SAMEORIGIN
+                                                    </option>
+                                                </select></label>
+                                            <label><span data-i18n="vhReferrer">Referrer-Policy</span><input
+                                                    id="global-referrer" maxlength="8192" spellcheck="false"
+                                                    placeholder="strict-origin-when-cross-origin" /></label>
+                                            <label><span data-i18n="vhCsp">Content-Security-Policy</span><textarea
+                                                    id="global-csp" rows="3" maxlength="8192" spellcheck="false"
+                                                    placeholder="default-src 'self'"></textarea></label>
+                                            <label><span data-i18n="vhPermissions">Permissions-Policy</span><input
+                                                    id="global-permissions" maxlength="8192" spellcheck="false"
+                                                    placeholder="camera=(), microphone=()" /></label>
+                                        </section>
+                                        <div class="form-actions"><button class="primary"
+                                                data-i18n="globalSecurityHeadersSave" type="submit">Apply security
+                                                headers</button></div>
+                                    </form>
+                                </div>
+                                <div data-policy-settings-page="headers" hidden="">
+                                    <form class="edit-form embedded-settings-form" id="headers-form">
+                                        <div class="card-heading">
+                                            <h3 data-i18n="customHeaders">Global custom headers</h3><span
+                                                class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                         </div>
-                                    </section>
-                                    <section class="global-policy-section">
-                                        <h3 data-i18n="vhSecurityHeadersSection">Response security headers</h3>
-                                        <label class="check"><input class="switch" id="global-nosniff"
-                                                type="checkbox" /><span data-i18n="vhNosniff">X-Content-Type-Options:
-                                                nosniff</span></label>
-                                        <label><span data-i18n="vhFrame">X-Frame-Options</span><select
-                                                id="global-frame">
-                                                <option value="preserve" data-i18n="vhPreserve">Preserve origin value
-                                                </option>
-                                                <option value="deny" data-i18n="vhDeny">DENY</option>
-                                                <option value="sameorigin" data-i18n="vhSameorigin">SAMEORIGIN</option>
-                                            </select></label>
-                                        <label><span data-i18n="vhReferrer">Referrer-Policy</span><input
-                                                id="global-referrer" maxlength="8192" spellcheck="false"
-                                                placeholder="strict-origin-when-cross-origin" /></label>
-                                        <label><span data-i18n="vhCsp">Content-Security-Policy</span><textarea
-                                                id="global-csp" rows="3" maxlength="8192" spellcheck="false"
-                                                placeholder="default-src 'self'"></textarea></label>
-                                        <label><span data-i18n="vhPermissions">Permissions-Policy</span><input
-                                                id="global-permissions" maxlength="8192" spellcheck="false"
-                                                placeholder="camera=(), microphone=()" /></label>
-                                    </section>
-                                    <div class="form-actions"><button class="primary"
-                                            data-i18n="globalSecurityHeadersSave" type="submit">Apply security
-                                            headers</button></div>
-                                </form>
-                            </div>
-                            <div data-policy-settings-page="headers" hidden="">
-                                <form class="edit-form embedded-settings-form" id="headers-form">
-                                    <div class="card-heading">
-                                        <h3 data-i18n="customHeaders">Global custom headers</h3><span class="pill live"
-                                            data-i18n="hotApply">LIVE APPLY</span>
-                                    </div>
-                                    <p class="fine" data-i18n="globalHeadersHelp">Request rules go to the backend;
-                                        response
-                                        rules go to the client. Route rules run after global rules. Server policy takes
-                                        final precedence.</p>
-                                    <h3 class="subheading" data-i18n="responseHeaders">Response to client</h3>
-                                    <div class="header-rules" id="response-header-rules"></div><button class="quiet"
-                                        data-i18n="addHeader" id="add-response-header" type="button">Add header
-                                        rule</button>
-                                    <h3 class="subheading" data-i18n="requestHeaders">Request to backend</h3>
-                                    <div class="header-rules" id="request-header-rules"></div><button class="quiet"
-                                        data-i18n="addHeader" id="add-request-header" type="button">Add header
-                                        rule</button>
-                                    <p class="fine" data-i18n="headersHelp">Operations: set, append, remove. Transport,
-                                        body
-                                        encoding and client-identity headers are protected.</p>
-                                    <div class="form-actions"><button class="primary" data-i18n="saveHeaders"
-                                            type="submit">Apply header rules</button></div>
-                                </form>
-                            </div>
-                            <div data-policy-settings-page="policy" hidden="">
-                                <form class="edit-form embedded-settings-form" id="policy-form">
-                                    <div class="card-heading">
-                                        <h3 data-i18n="policyTitle">HTTP policies</h3>
-                                        <span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
-                                    </div>
-                                    <div id="global-policy-rules-root"></div>
-                                    <div class="form-actions"><button class="primary" data-i18n="policySave"
-                                            type="submit">Apply HTTP policies</button></div>
-                                </form>
-                            </div>
-                            <div data-policy-settings-page="response" hidden="">
-                                <form class="edit-form embedded-settings-form" id="response-form">
-                                    <div class="card-heading">
-                                        <h3 data-i18n="responseSettings">Client response</h3><span class="pill live"
-                                            data-i18n="hotApply">LIVE APPLY</span>
-                                    </div>
-                                    <label data-i18n="serverHeader" for="server-mode">Server header</label><select
-                                        id="server-mode">
-                                        <option data-i18n="serverPreserve" value="preserve">Preserve origin value
-                                        </option>
-                                        <option data-i18n="serverHide" value="hide">Hide completely</option>
-                                        <option data-i18n="serverCustom" selected value="custom">Replace / add custom
-                                            value
-                                        </option>
-                                    </select>
-                                    <label data-i18n="serverValue" for="server-value">Custom Server value</label><input
-                                        id="server-value" maxlength="256" placeholder="RustProxy" value="RustProxy"
-                                        spellcheck="false" />
-                                    <h3 class="subheading" data-i18n="diagnosticHeaders">Diagnostic headers</h3>
-                                    <div class="switch-grid">
-                                        <label class="check"><input class="switch" id="expose-request-id"
-                                                type="checkbox" /><span>X-Request-ID</span></label>
-                                    </div>
-                                    <h3 class="subheading" data-i18n="compression">Streaming compression</h3>
-                                    <div class="switch-grid"><label class="check"><input class="switch"
-                                                id="compress-gzip" type="checkbox" /><span>gzip</span></label><label
-                                            class="check"><input class="switch" id="compress-br"
-                                                type="checkbox" /><span>Brotli
-                                                (br)</span></label><label class="check"><input class="switch"
-                                                id="compress-zstd" type="checkbox" /><span>Zstandard
-                                                (zstd)</span></label><label class="check"><input class="switch"
-                                                id="compress-deflate" type="checkbox" /><span>deflate</span></label>
-                                    </div>
-                                    <label data-i18n="compressionMin" for="compress-min">Minimum response size
-                                        (bytes)</label><input id="compress-min" max="1048576" min="32" required=""
-                                        type="number" />
-                                    <p class="fine" data-i18n="compressionHelp">Negotiates Accept-Encoding using client
-                                        q-values and zstd → br → gzip → deflate as the server preference for equal
-                                        quality.
-                                        Cookies, Authorization, Set-Cookie, private and no-store responses may be
-                                        compressed. Existing Content-Encoding, ranges, SSE, upgrades and no-transform
-                                        are
-                                        passed through.</p>
-                                    <div class="form-actions"><button class="primary" data-i18n="saveResponse"
-                                            type="submit">Apply response settings</button></div>
-                                </form>
-                            </div>
+                                        <p class="fine" data-i18n="globalHeadersHelp">Request rules go to the backend;
+                                            response
+                                            rules go to the client. Route rules run after global rules. Server policy
+                                            takes
+                                            final precedence.</p>
+                                        <h3 class="subheading" data-i18n="responseHeaders">Response to client</h3>
+                                        <div class="header-rules" id="response-header-rules"></div><button class="quiet"
+                                            data-i18n="addHeader" id="add-response-header" type="button">Add header
+                                            rule</button>
+                                        <h3 class="subheading" data-i18n="requestHeaders">Request to backend</h3>
+                                        <div class="header-rules" id="request-header-rules"></div><button class="quiet"
+                                            data-i18n="addHeader" id="add-request-header" type="button">Add header
+                                            rule</button>
+                                        <p class="fine" data-i18n="headersHelp">Operations: set, append, remove.
+                                            Transport,
+                                            body
+                                            encoding and client-identity headers are protected.</p>
+                                        <div class="form-actions"><button class="primary" data-i18n="saveHeaders"
+                                                type="submit">Apply header rules</button></div>
+                                    </form>
+                                </div>
+                                <div data-policy-settings-page="policy" hidden="">
+                                    <form class="edit-form embedded-settings-form" id="policy-form">
+                                        <div class="card-heading">
+                                            <h3 data-i18n="policyTitle">HTTP policies</h3>
+                                            <span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
+                                        </div>
+                                        <div id="global-policy-rules-root"></div>
+                                        <div class="form-actions"><button class="primary" data-i18n="policySave"
+                                                type="submit">Apply HTTP policies</button></div>
+                                    </form>
+                                </div>
+                                <div data-policy-settings-page="response" hidden="">
+                                    <form class="edit-form embedded-settings-form" id="response-form">
+                                        <div class="card-heading">
+                                            <h3 data-i18n="responseSettings">Client response</h3><span class="pill live"
+                                                data-i18n="hotApply">LIVE APPLY</span>
+                                        </div>
+                                        <label data-i18n="serverHeader" for="server-mode">Server header</label><select
+                                            id="server-mode">
+                                            <option data-i18n="serverPreserve" value="preserve">Preserve origin value
+                                            </option>
+                                            <option data-i18n="serverHide" value="hide">Hide completely</option>
+                                            <option data-i18n="serverCustom" selected value="custom">Replace / add
+                                                custom
+                                                value
+                                            </option>
+                                        </select>
+                                        <label data-i18n="serverValue" for="server-value">Custom Server
+                                            value</label><input id="server-value" maxlength="256"
+                                            placeholder="RustProxy" value="RustProxy" spellcheck="false" />
+                                        <h3 class="subheading" data-i18n="diagnosticHeaders">Diagnostic headers</h3>
+                                        <div class="switch-grid">
+                                            <label class="check"><input class="switch" id="expose-request-id"
+                                                    type="checkbox" /><span>X-Request-ID</span></label>
+                                        </div>
+                                        <h3 class="subheading" data-i18n="compression">Streaming compression</h3>
+                                        <div class="switch-grid"><label class="check"><input class="switch"
+                                                    id="compress-gzip" type="checkbox" /><span>gzip</span></label><label
+                                                class="check"><input class="switch" id="compress-br"
+                                                    type="checkbox" /><span>Brotli
+                                                    (br)</span></label><label class="check"><input class="switch"
+                                                    id="compress-zstd" type="checkbox" /><span>Zstandard
+                                                    (zstd)</span></label><label class="check"><input class="switch"
+                                                    id="compress-deflate" type="checkbox" /><span>deflate</span></label>
+                                        </div>
+                                        <label data-i18n="compressionMin" for="compress-min">Minimum response size
+                                            (bytes)</label><input id="compress-min" max="1048576" min="32" required=""
+                                            type="number" />
+                                        <p class="fine" data-i18n="compressionHelp">Negotiates Accept-Encoding using
+                                            client
+                                            q-values and zstd → br → gzip → deflate as the server preference for equal
+                                            quality.
+                                            Cookies, Authorization, Set-Cookie, private and no-store responses may be
+                                            compressed. Existing Content-Encoding, ranges, SSE, upgrades and
+                                            no-transform
+                                            are
+                                            passed through.</p>
+                                        <div class="form-actions"><button class="primary" data-i18n="saveResponse"
+                                                type="submit">Apply response settings</button></div>
+                                    </form>
+                                </div>
                             </div>
                         </section>
                         <div aria-labelledby="settings-tab-cache" class="settings-page" data-settings-page="cache"
@@ -3198,7 +3278,8 @@
                                     and before cache storage and client compression. Each vhost must opt in separately.
                                 </p>
                                 <section class="settings-flow transform-flow" id="transform-flow"
-                                    aria-label="Response transformation flow" data-i18n-aria="transformFlowTitle"></section>
+                                    aria-label="Response transformation flow" data-i18n-aria="transformFlowTitle">
+                                </section>
                                 <div class="card soft-card cache-memory-sizing">
                                     <div class="card-heading">
                                         <h3 data-i18n="transformResourcePresetTitle">Resource preset</h3>
@@ -3239,19 +3320,24 @@
                                 <div class="switch-grid transform-operations-grid">
                                     <label class="check"><input class="switch" id="transform-javascript"
                                             type="checkbox" /><span data-i18n="transformJavascript">JavaScript
-                                            minification</span><small class="switch-help" data-i18n="transformJavascriptHelp"></small></label>
+                                            minification</span><small class="switch-help"
+                                            data-i18n="transformJavascriptHelp"></small></label>
                                     <label class="check"><input class="switch" id="transform-css"
                                             type="checkbox" /><span data-i18n="transformCss">CSS
-                                            minification</span><small class="switch-help" data-i18n="transformCssHelp"></small></label>
+                                            minification</span><small class="switch-help"
+                                            data-i18n="transformCssHelp"></small></label>
                                     <label class="check"><input class="switch" id="transform-html"
                                             type="checkbox" /><span data-i18n="transformHtml">HTML
-                                            minification</span><small class="switch-help" data-i18n="transformHtmlHelp"></small></label>
+                                            minification</span><small class="switch-help"
+                                            data-i18n="transformHtmlHelp"></small></label>
                                     <label class="check"><input class="switch" id="transform-svg"
                                             type="checkbox" /><span data-i18n="transformSvg">SVG
-                                            optimization</span><small class="switch-help" data-i18n="transformSvgHelp"></small></label>
+                                            optimization</span><small class="switch-help"
+                                            data-i18n="transformSvgHelp"></small></label>
                                     <label class="check"><input class="switch" id="transform-json"
                                             type="checkbox" /><span data-i18n="transformJson">JSON
-                                            compaction</span><small class="switch-help" data-i18n="transformJsonHelp"></small></label>
+                                            compaction</span><small class="switch-help"
+                                            data-i18n="transformJsonHelp"></small></label>
                                 </div>
                                 <label data-i18n="transformExtensions" for="transform-extensions">Allowed file
                                     extensions, one per line</label>
@@ -4244,18 +4330,24 @@
                                                 comma-separated</label><input id="policy-hosts"
                                                 placeholder="app.localhost" required="" />
                                             <label data-i18n="aclDefault" for="policy-default">Default
-                                                decision</label><select id="policy-default" class="policy-default-select">
+                                                decision</label><select id="policy-default"
+                                                class="policy-default-select">
                                                 <option data-i18n="deny" value="deny">Deny</option>
                                                 <option data-i18n="allow" value="allow">Allow</option>
                                             </select>
-                                            <div class="vh-www-choices policy-default-cards" id="policy-default-cards" role="radiogroup"
-                                                aria-label="Default decision" data-i18n-aria="aclDefault">
-                                                <label class="vh-www-choice"><input name="policy-default-card" type="radio" value="allow" /><span
-                                                        class="vh-www-choice-copy"><b data-i18n="policyDefaultAllowTitle">Allow by default</b><small
-                                                            data-i18n="policyDefaultAllowHelp">block only the listed deny CIDRs</small></span></label>
-                                                <label class="vh-www-choice"><input name="policy-default-card" type="radio" value="deny" /><span
-                                                        class="vh-www-choice-copy"><b data-i18n="policyDefaultDenyTitle">Deny by default</b><small
-                                                            data-i18n="policyDefaultDenyHelp">allow only the listed allow CIDRs</small></span></label>
+                                            <div class="vh-www-choices policy-default-cards" id="policy-default-cards"
+                                                role="radiogroup" aria-label="Default decision"
+                                                data-i18n-aria="aclDefault">
+                                                <label class="vh-www-choice"><input name="policy-default-card"
+                                                        type="radio" value="allow" /><span class="vh-www-choice-copy"><b
+                                                            data-i18n="policyDefaultAllowTitle">Allow by
+                                                            default</b><small data-i18n="policyDefaultAllowHelp">block
+                                                            only the listed deny CIDRs</small></span></label>
+                                                <label class="vh-www-choice"><input name="policy-default-card"
+                                                        type="radio" value="deny" /><span class="vh-www-choice-copy"><b
+                                                            data-i18n="policyDefaultDenyTitle">Deny by default</b><small
+                                                            data-i18n="policyDefaultDenyHelp">allow only the listed
+                                                            allow CIDRs</small></span></label>
                                             </div>
                                             <label data-i18n="aclRules" for="policy-rules">Rules: allow/deny followed by
                                                 CIDR, one per line</label><textarea id="policy-rules"
@@ -4263,8 +4355,10 @@
                                             <p class="fine" data-i18n="aclHelp">Deny wins. Route allow never overrides
                                                 host deny. The socket client IP is used.</p>
                                             <section class="acl-simulator" id="policy-simulator" aria-live="polite">
-                                                <label for="policy-simulator-ips"><span data-i18n="policySimulatorTitle">How will it decide?</span>
-                                                    <input id="policy-simulator-ips" placeholder="10.1.2.3, 203.0.113.9, 2001:db8::5"
+                                                <label for="policy-simulator-ips"><span
+                                                        data-i18n="policySimulatorTitle">How will it decide?</span>
+                                                    <input id="policy-simulator-ips"
+                                                        placeholder="10.1.2.3, 203.0.113.9, 2001:db8::5"
                                                         spellcheck="false" autocomplete="off" /></label>
                                                 <div class="acl-simulator-results" id="policy-simulator-results"></div>
                                             </section>
@@ -4826,10 +4920,11 @@ curl -sS -D - -o /dev/null \
                     <fieldset class="vh-group vh-wide">
                         <legend data-i18n="webServicePresetTitle">Configuration preset</legend>
                         <div class="vh-grid">
-                            <div class="vh-wide vh-www-choices web-service-kinds" id="web-service-kinds" role="radiogroup"
-                                aria-labelledby="web-service-kind-title"></div>
+                            <div class="vh-wide vh-www-choices web-service-kinds" id="web-service-kinds"
+                                role="radiogroup" aria-labelledby="web-service-kind-title"></div>
                             <span hidden id="web-service-kind-title" data-i18n="webServiceKindTitle">Service type</span>
-                            <label id="web-service-preset-field"><span data-i18n="webServicePreset">Preset</span><select id="web-service-preset">
+                            <label id="web-service-preset-field"><span data-i18n="webServicePreset">Preset</span><select
+                                    id="web-service-preset">
                                     <option data-i18n="webServicePresetCustom" value="custom">Custom</option>
                                     <option data-i18n="webServicePresetStatic" value="static">Static site</option>
                                     <option data-i18n="webServicePresetSpa" value="spa">SPA</option>
@@ -4864,19 +4959,22 @@ curl -sS -D - -o /dev/null \
                     <section class="vh-wide vh-setting-section web-service-setting-section">
                         <h3 data-i18n="webServiceGeneralSection">General settings</h3>
                         <div class="vh-grid">
-                    <label><span data-i18n="webServiceName">Name</span><input id="web-service-name" maxlength="96"
-                            required="" /></label>
-                    <label class="auto-id-field"><span data-i18n="webServiceId">Service ID</span><input
-                            id="web-service-id" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
-                    <label class="vh-wide"><span data-i18n="webServiceRoot">Document root</span><input
-                            id="web-service-root" maxlength="4096" placeholder="/var/www/main" required="" /></label>
-                    <div class="vh-wide" hidden id="web-service-permissions"></div>
-                    <label class="vh-wide"><span data-i18n="webServiceIndex">Index files</span><textarea
-                            id="web-service-index" maxlength="4096" rows="5" spellcheck="false"></textarea><small
-                            class="fine" data-i18n="webServiceIndexHelp">Optional ordered index list. index.php may be
-                            used when PHP-FPM is enabled.</small></label>
-                    <label class="check"><input class="switch" id="web-service-listing" type="checkbox" /><span
-                            data-i18n="webServiceDirectoryListing">Directory listing</span></label>
+                            <label><span data-i18n="webServiceName">Name</span><input id="web-service-name"
+                                    maxlength="96" required="" /></label>
+                            <label class="auto-id-field"><span data-i18n="webServiceId">Service ID</span><input
+                                    id="web-service-id" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}"
+                                    required="" /></label>
+                            <label class="vh-wide"><span data-i18n="webServiceRoot">Document root</span><input
+                                    id="web-service-root" maxlength="4096" placeholder="/var/www/main"
+                                    required="" /></label>
+                            <div class="vh-wide" hidden id="web-service-permissions"></div>
+                            <label class="vh-wide"><span data-i18n="webServiceIndex">Index files</span><textarea
+                                    id="web-service-index" maxlength="4096" rows="5"
+                                    spellcheck="false"></textarea><small class="fine"
+                                    data-i18n="webServiceIndexHelp">Optional ordered index list. index.php may be
+                                    used when PHP-FPM is enabled.</small></label>
+                            <label class="check"><input class="switch" id="web-service-listing" type="checkbox" /><span
+                                    data-i18n="webServiceDirectoryListing">Directory listing</span></label>
                         </div>
                     </section>
                 </div>
@@ -5026,8 +5124,10 @@ curl -sS -D - -o /dev/null \
                         <div class="vh-grid">
                             <div class="vh-wide vh-www-choices web-service-php-sources" id="web-service-php-sources"
                                 role="radiogroup" aria-labelledby="web-service-php-sources-title"></div>
-                            <span hidden id="web-service-php-sources-title" data-i18n="phpProfileSelect">FastCGI configuration source</span>
-                            <label class="vh-wide" id="web-service-php-profile-field"><span data-i18n="phpProfileLabel">Profile</span>
+                            <span hidden id="web-service-php-sources-title" data-i18n="phpProfileSelect">FastCGI
+                                configuration source</span>
+                            <label class="vh-wide" id="web-service-php-profile-field"><span
+                                    data-i18n="phpProfileLabel">Profile</span>
                                 <select id="web-service-php-profile">
                                     <option value="" data-i18n="phpProfileLocal">Local configuration</option>
                                 </select>
@@ -5037,8 +5137,9 @@ curl -sS -D - -o /dev/null \
                             </label>
                             <div class="vh-wide vhost-detail-strip web-service-php-profile-summary" hidden
                                 id="web-service-php-profile-summary"></div>
-                            <div class="vh-wide web-service-php-profile-actions"><button type="button" class="outline" hidden
-                                    id="web-service-php-profile-edit" data-i18n="phpProfileEdit">Edit profile</button><button type="button" class="outline" id="web-service-php-profiles"
+                            <div class="vh-wide web-service-php-profile-actions"><button type="button" class="outline"
+                                    hidden id="web-service-php-profile-edit" data-i18n="phpProfileEdit">Edit
+                                    profile</button><button type="button" class="outline" id="web-service-php-profiles"
                                     data-i18n="phpProfileManage">Manage FastCGI profiles</button></div>
                             <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input
                                         class="switch" id="web-service-php-enabled" type="checkbox" /><span
@@ -5358,6 +5459,37 @@ log_errors = On</code></pre>
                 pools after moving WordPress and Roundcube apart. PATH_INFO does not fix open_basedir isolation.</p>
         </article>
     </dialog>
+    <dialog aria-labelledby="certificate-assign-title" class="vhost-dialog certificate-assign-dialog"
+        id="certificate-assign-dialog">
+        <div class="window-heading">
+            <div><span class="small-label" data-i18n="certificateLabel">Certificate</span>
+                <h2 id="certificate-assign-title"></h2>
+            </div>
+            <div class="certificate-assign-domains" id="certificate-assign-domains"></div>
+            <button class="outline" data-i18n="close" id="certificate-assign-close" type="button">Close</button>
+        </div>
+        <div class="card certificate-assign-body">
+            <div class="certificate-toolbar">
+                <input autocomplete="off" data-i18n-aria="certificateAssignSearch"
+                    data-i18n-placeholder="certificateAssignSearch" id="certificate-assign-search" type="search" />
+                <div class="certificate-filters" id="certificate-assign-filters" role="group"></div>
+                <span class="certificate-assign-select"><span class="fine"
+                        data-i18n="certificateAssignSelect">Select:</span><button class="quiet"
+                        data-i18n="certificateAssignAllMatching" data-ui-icon-name="none" id="certificate-assign-all"
+                        type="button">all matching</button><button class="quiet" data-i18n="certificateAssignNone"
+                        data-ui-icon-name="none" id="certificate-assign-none" type="button">none</button></span>
+            </div>
+            <div class="certificate-assign-table" id="certificate-assign-list"></div>
+            <div class="certificate-assign-footer">
+                <span id="certificate-assign-changes"></span>
+                <p class="fine" data-i18n="certificateAssignFooterHelp">Applies to new TLS connections without a
+                    restart.</p>
+                <span class="certificate-assign-actions"><button class="quiet" data-i18n="vhCancel"
+                        id="certificate-assign-cancel" type="button">Cancel</button><button class="primary"
+                        data-i18n="certAssignApply" id="certificate-assign-apply" type="button">Apply</button></span>
+            </div>
+        </div>
+    </dialog>
     <dialog aria-labelledby="vhost-editor-title" class="vhost-dialog" id="vhost-dialog">
         <form class="card vh-form" id="vhost-form" novalidate="">
             <div class="card-heading">
@@ -5392,12 +5524,11 @@ log_errors = On</code></pre>
                     type="button">Close</button>
             </div>
             <div class="vh-live-summary" id="redirect-summary"></div>
-            <nav aria-label="Redirect configuration" class="vh-tabs" data-i18n-aria="redirectEditor"
-                id="redirect-tabs"><button data-tab="details" data-i18n="redirectTabDetails"
-                    type="button">Details</button><button data-tab="frontend" data-i18n="redirectFrontendTab"
-                    type="button">Frontend</button><button data-tab="rules" type="button"><span
-                        data-i18n="redirectRules">Rules</span> <span class="vh-tab-count"
-                        id="redirect-rule-count"></span></button></nav>
+            <nav aria-label="Redirect configuration" class="vh-tabs" data-i18n-aria="redirectEditor" id="redirect-tabs">
+                <button data-tab="details" data-i18n="redirectTabDetails" type="button">Details</button><button
+                    data-tab="frontend" data-i18n="redirectFrontendTab" type="button">Frontend</button><button
+                    data-tab="rules" type="button"><span data-i18n="redirectRules">Rules</span> <span
+                        class="vh-tab-count" id="redirect-rule-count"></span></button></nav>
             <div class="editor-fields" id="redirect-fields">
                 <fieldset class="vh-group editor-identity-section" data-tab="details">
                     <legend data-i18n="hostIdentitySection">Host and domains</legend>
@@ -5467,19 +5598,18 @@ log_errors = On</code></pre>
                     type="button">Close</button>
             </div>
             <div class="vh-live-summary" id="notfound-summary"></div>
-            <nav aria-label="404 host configuration" class="vh-tabs" data-i18n-aria="notfoundEditor"
-                id="notfound-tabs"><button data-tab="details" data-i18n="redirectTabDetails"
-                    type="button">Details</button><button data-tab="frontend" data-i18n="redirectFrontendTab"
-                    type="button">Frontend</button><button data-tab="response" data-i18n="notfoundResponseTab"
-                    type="button">Response</button></nav>
+            <nav aria-label="404 host configuration" class="vh-tabs" data-i18n-aria="notfoundEditor" id="notfound-tabs">
+                <button data-tab="details" data-i18n="redirectTabDetails" type="button">Details</button><button
+                    data-tab="frontend" data-i18n="redirectFrontendTab" type="button">Frontend</button><button
+                    data-tab="response" data-i18n="notfoundResponseTab" type="button">Response</button></nav>
             <div class="editor-fields" id="notfound-fields">
                 <fieldset class="vh-group editor-identity-section" data-tab="details">
                     <legend data-i18n="hostIdentitySection">Host and domains</legend>
                     <div class="vh-grid">
                         <label><span data-i18n="notfoundName">Display name</span><input id="notfound-name"
                                 maxlength="96" /></label>
-                        <label class="auto-id-field"><span data-i18n="notfoundId">Host ID</span><input
-                                id="notfound-id" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
+                        <label class="auto-id-field"><span data-i18n="notfoundId">Host ID</span><input id="notfound-id"
+                                maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
                         <label class="check"><input class="switch" id="notfound-enabled" type="checkbox" /><span
                                 data-i18n="enabled">Enabled</span></label>
                         <div class="vh-wide" id="notfound-hosts-editor"></div>
@@ -5498,8 +5628,8 @@ log_errors = On</code></pre>
                     <div id="notfound-listeners"></div>
                     <div class="frontend-protocol-controls">
                         <span class="small-label" data-i18n="vhProtocols">Protocols</span>
-                        <div class="protocol-toggle-row"><label class="check"><input class="switch"
-                                    id="notfound-http2" type="checkbox" /><span data-i18n="vhHttp2Enabled">Enable
+                        <div class="protocol-toggle-row"><label class="check"><input class="switch" id="notfound-http2"
+                                    type="checkbox" /><span data-i18n="vhHttp2Enabled">Enable
                                     HTTP/2 for this host</span></label><label class="check"><input class="switch"
                                     id="notfound-http3" type="checkbox" /><span data-i18n="vhHttp3Enabled">Enable
                                     HTTP/3 for this host</span></label></div>
@@ -5564,8 +5694,8 @@ log_errors = On</code></pre>
                                 data-i18n="notfoundPreview">Preview</span><a class="quiet notfound-preview-open"
                                 data-i18n="notfoundPreviewOpen" id="notfound-preview-open" rel="noopener noreferrer"
                                 target="_blank">Open in a new tab</a></div>
-                        <iframe id="notfound-preview-frame" loading="lazy" referrerpolicy="no-referrer"
-                            sandbox="" title="Preview"></iframe>
+                        <iframe id="notfound-preview-frame" loading="lazy" referrerpolicy="no-referrer" sandbox=""
+                            title="Preview"></iframe>
                         <p class="fine" hidden="" id="notfound-preview-note"></p>
                     </div>
                     <p class="fine" data-i18n="notfoundResponseHelp">The host never opens an upstream connection. The

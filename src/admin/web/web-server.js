@@ -167,8 +167,6 @@
     defaults, mapLines, lines, parseFastCgiParams, parsePhpValues, validatePhpCustomData
   });
 
-  // Radio cards (same look as the Vhost www choice) that drive the existing
-  // selects, so saving and drafts keep using the original controls.
   function choiceCard(group, value, titleKey, helpKey) {
     const label = el("label", undefined, "vh-www-choice"), input = document.createElement("input"), copy = el("span", undefined, "vh-www-choice-copy");
     input.type = "radio"; input.name = group; input.value = value;
@@ -445,7 +443,7 @@
       htaccessWarnings = result.services || {};
       htaccessWarningsRevision = result.revision;
       if (currentPanel === "web-server") render();
-    } catch { /* The configuration remains available if diagnostics cannot be loaded. */ }
+    } catch {  }
     finally { htaccessWarningsLoading = false; }
   }
 
@@ -476,7 +474,6 @@
       });
       actions.append(edit, copy, remove); head.append(identity, actions); box.append(head);
       const details = el("div", undefined, "vhost-detail-strip");
-      // One cell per area; "-" means the default for that area.
       const join = parts => parts.filter(Boolean).join(" · ") || "-";
       const tryFiles = service.try_files || [];
       const warningsCount = htaccessWarningsRevision === envelope.revision ? (htaccessWarnings[service.id]?.warnings || []).length : 0;
@@ -494,8 +491,6 @@
         item.append(el("span", t(key), "small-label"), el("b", value));
         details.append(item);
       }
-      // Show the real skipped directives from the active configuration, with
-      // file/line context. Security-related errors never appear here: they fail Apply.
       const ignored = htaccessWarningsRevision === envelope.revision ? (htaccessWarnings[service.id]?.warnings || []) : [];
       if (service.htaccess?.enabled && ignored.length) {
         const details = el("details", undefined, "web-service-htaccess-warnings");

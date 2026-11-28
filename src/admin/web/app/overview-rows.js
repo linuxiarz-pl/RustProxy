@@ -51,9 +51,6 @@ window.rustProxyOverviewRows = (() => {
             if (needed > spanOf(card)) setSpan(node, needed, columns);
         }
     }
-    // Measuring forces a layout of the whole document. While Overview is
-    // hidden there is nothing to measure; remember it and re-run once the
-    // grid is shown again (the ResizeObserver below fires on that change).
     let hiddenPending = false;
     function apply() {
         frame = 0;

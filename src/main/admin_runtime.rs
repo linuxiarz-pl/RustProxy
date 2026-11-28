@@ -422,7 +422,6 @@ async fn run(
     };
     if headless {
         tasks.spawn(headless_reload_loop(state.clone(), shutdown.clone()));
-        // Both tasks follow reloads: ACME settings or watch targets may change.
         state.tunnels.spawn(rust_proxy::acme::headless_loop(
             Arc::downgrade(&state),
             state.shutdown.clone(),

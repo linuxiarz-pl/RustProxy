@@ -395,14 +395,6 @@
     grid-template-columns: 1fr;
   }
 
-  .traffic-donut-layout {
-    grid-template-columns: 120px minmax(0, 1fr);
-  }
-
-  .traffic-donut {
-    width: 120px;
-  }
-
   .lb-sim-inputs {
     grid-template-columns: 1fr;
   }

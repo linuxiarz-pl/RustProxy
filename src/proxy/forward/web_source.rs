@@ -139,8 +139,6 @@
     } else {
         (std::mem::take(&mut request_headers), false)
     };
-    // Vhost Basic authentication already removed untrusted credentials. Forward
-    // only the verified value, when the operator selected forward_credentials.
     let mut origin_request_headers = origin_request_headers;
     if let Some(auth) = frontend.and_then(|f| f.basic_auth.as_ref()) {
         auth.apply_upstream(&mut origin_request_headers, basic_identity.clone());

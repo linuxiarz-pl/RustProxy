@@ -30,14 +30,10 @@ pub struct CompiledRule {
     op: Operation,
     name: HeaderName,
     value: Option<HeaderValue>,
-    /// Value with `%[variable]` placeholders, rendered per request.
     template: Option<Template>,
-    /// Applied only on the wire (final delivery): `Age` and every response rule with
-    /// variables, so per-request values are never stored in the cache.
     wire_only: bool,
 }
 
-/// Variables available in header values as `%[name]` (HAProxy-style sample fetches).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Var {
     SrvId,
@@ -78,7 +74,6 @@ impl Var {
             .find(|(candidate, _)| *candidate == name)
             .map(|(_, var)| *var)
     }
-    /// Known only once the response exists.
     fn response_only(self) -> bool {
         matches!(self, Var::CacheStatus | Var::BackendTime)
     }
@@ -137,12 +132,9 @@ impl Template {
                 Segment::Var(var) => out.push_str(vars.get(*var).unwrap_or("-")),
             }
         }
-        // Values reflected from the request are visible ASCII; anything that is not a
-        // valid header value (e.g. control characters) drops the header.
         HeaderValue::from_str(&out).ok()
     }
 }
-/// Values for header variables; `None` renders as `-`.
 #[derive(Debug, Default, Clone)]
 pub struct Vars<'a> {
     pub srv_id: Option<&'a str>,
@@ -181,7 +173,6 @@ impl Vars<'_> {
         .filter(|value| !value.is_empty())
     }
 }
-/// Request facts captured when the request is routed, for response-side variables.
 #[derive(Debug, Default, Clone)]
 pub struct RequestVars {
     pub location: Option<String>,
@@ -200,7 +191,6 @@ pub struct CompiledHeaders {
     pub response: Vec<CompiledRule>,
 }
 impl CompiledHeaders {
-    /// True when a rule value uses `var`.
     pub fn uses(&self, var: Var) -> bool {
         self.request
             .iter()
@@ -278,7 +268,6 @@ fn compile_rules(rules: &[Rule], direction: Direction) -> Result<Vec<CompiledRul
                     ensure!(value.len() <= 8192, "header value too long");
                     match Template::parse(value)? {
                         Some(template) => {
-                            // The literal parts must form a valid header value too.
                             let _: HeaderValue = value
                                 .replace("%[", "")
                                 .replace(']', "")
@@ -322,7 +311,6 @@ fn compile_rules(rules: &[Rule], direction: Direction) -> Result<Vec<CompiledRul
 }
 fn apply_rule(headers: &mut HeaderMap, rule: &CompiledRule) {
     if rule.template.is_some() {
-        // Templates need request values; see apply_with_vars / apply_wire.
         return;
     }
     match (&rule.op, &rule.value) {
@@ -362,13 +350,11 @@ fn apply_template(headers: &mut HeaderMap, rule: &CompiledRule, vars: &Vars<'_>)
         Operation::Remove => {}
     }
 }
-/// Request rules with variables (static request rules use [`apply`]).
 pub fn apply_with_vars(headers: &mut HeaderMap, rules: &[CompiledRule], vars: &Vars<'_>) {
     for rule in rules {
         apply_template(headers, rule, vars);
     }
 }
-/// Final-delivery stage for response rules: `Age` rules and rules with variables.
 pub fn apply_wire(headers: &mut HeaderMap, rules: &[CompiledRule], vars: &Vars<'_>) {
     for rule in rules {
         if rule.wire_only {

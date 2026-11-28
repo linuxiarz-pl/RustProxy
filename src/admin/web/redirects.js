@@ -21,7 +21,6 @@
     rules: [{ id: "root", enabled: true, source_scheme: "any", match_type: "prefix", path_prefix: "/", target_type: "url", target: "https://example.com/", target_scheme: "preserve", path_mode: "append", query_mode: "preserve", status_code: 308, cache_seconds: 0 }]
   });
 
-  // ---- Editor tabs -------------------------------------------------------
   function activateTab(name) {
     for (const node of $("redirect-tabs").querySelectorAll("button[data-tab]")) { const on = node.dataset.tab === name; node.classList.toggle("active", on); node.setAttribute("aria-pressed", String(on)); }
     for (const group of $("redirect-fields").querySelectorAll(".vh-group[data-tab]")) group.hidden = group.dataset.tab !== name;
@@ -29,7 +28,6 @@
   }
   const activeTab = () => $("redirect-tabs").querySelector("button.active")?.dataset.tab || "details";
 
-  // ---- Rule rows: one line of the rule table, expanded = When / Where ----
   const ruleBoxes = () => [...rules.querySelectorAll('[data-redirect-rule="1"]')];
   const nextRuleId = base => { const used = new Set(ruleBoxes().map(box => box.querySelector('[data-field="id"]').value.trim())); if (!used.has(base)) return base; let index = 2; while (used.has(`${base}-${index}`)) index++; return `${base}-${index}`; };
   function addRule(rule = {}, open = false) {
@@ -50,7 +48,6 @@
     const sourceScheme = select(whenGrid, "redirectSourceScheme", "source_scheme", [["any", "redirectSchemeAny"], ["http", "redirectSchemeHttp"], ["https", "redirectSchemeHttps"]]); sourceScheme.value = data.source_scheme;
     const matchType = select(whenGrid, "redirectMatchType", "match_type", [["prefix", "redirectMatchPrefix"], ["exact", "redirectMatchExact"]]); matchType.value = data.match_type;
     const prefix = input(whenGrid, "redirectSourcePath", "path_prefix", "text", "vh-wide"); prefix.required = true; prefix.maxLength = 512; prefix.value = data.path_prefix; prefix.spellcheck = false;
-    // Target type as three choice cards; the radio group carries data-field="target_type".
     const choices = el("div", undefined, "vh-wide vh-www-choices redirect-target-choices"); choices.setAttribute("role", "radiogroup"); choices.setAttribute("aria-label", t("redirectTargetType"));
     const kindInputs = [];
     for (const [kind, key, helpKey] of [["url", "redirectTargetUrl", "redirectTargetUrlHelp"], ["host", "redirectTargetHost", "redirectTargetHostHelp"], ["path", "redirectTargetPath", "redirectTargetPathHelp"]]) {
@@ -115,7 +112,6 @@
     return { id: get("id").value.trim(), enabled: get("enabled").checked, source_scheme: get("source_scheme").value, match_type: get("match_type").value, path_prefix: get("path_prefix").value.trim(), target_type: kindOf(box), target: get("target").value.trim(), target_scheme: get("target_scheme").value, path_mode: get("path_mode").value, query_mode: get("query_mode").value, status_code: Number(get("status_code").value), cache_seconds: Number(get("cache_seconds").value) || 0 };
   }
 
-  // ---- Rule templates (only pre-fill ordinary fields) ---------------------
   const firstExactHost = () => { try { return readRedirectHosts().find(host => !host.startsWith("*")) || ""; } catch { return ""; } };
   function showTemplates(open) { $("redirect-rule-templates").hidden = !open; $("redirect-rule-add").setAttribute("aria-expanded", String(open)); }
   function buildTemplates() {
@@ -132,7 +128,6 @@
     template("redirectTplBlank", "redirectTplBlankHelp", () => ({ id: nextRuleId(`rule-${ruleBoxes().length + 1}`) }));
   }
 
-  // ---- Draft tester: mirrors src/redirect/mod.rs matching and Location ---
   function routingPath(raw) {
     if (!raw.startsWith("/")) return null;
     const bytes = [], source = new TextEncoder().encode(raw);
@@ -271,7 +266,6 @@
     return { id, name, enabled: yes("redirect-enabled"), http2_enabled: yes("redirect-http2"), http3_enabled: yes("redirect-http3"), frontend: { hosts, listener_ids }, certificate_id: value("redirect-certificate") || null, rules: values };
   }
 
-  // ---- List --------------------------------------------------------------
   function listenerLabel(id) {
     const endpoint = (envelope?.config.listeners?.endpoints || []).find(item => item.id === id);
     if (!endpoint) return id;
@@ -345,6 +339,6 @@
   $("redirect-close").addEventListener("click", closeEditor); $("redirect-reset").addEventListener("click", async () => { if (await allowDiscard()) load(editing ? structuredClone((envelope?.config.redirects || []).find(item => item.id === editing) || defaults()) : defaults()); });
   dialog.addEventListener("cancel", event => { event.preventDefault(); closeEditor(); });
   window.rustProxyDrafts.register("redirect", { labelKey: "redirects", isOpen: () => dialog.open, isDirty: () => dirty, suspend: suspendDraft, restore: restoreDraft, close: () => { dirty = false; if (dialog.open) dialog.close(); } });
-  window.rustProxyRedirects = { render, applyPreferences, test: { routingPath, normalizeRule, ruleLocation, prefixMatches }, reset() { dialog.close(); editing = null; revision = null; dirty = false; listPrefs = { sort: "id", descending: false }; list.replaceChildren(); rules.replaceChildren(); $("redirect-search").value = ""; if ($("redirect-sort")) $("redirect-sort").value = listPrefs.sort; syncSortDirection(); } };
+  window.rustProxyRedirects = { render, edit(id) { const item = (envelope?.config.redirects || []).find(entry => entry.id === id); if (!item) return false; window.rustProxyDrafts.prepare(); load(structuredClone(item)); return true; }, applyPreferences, test: { routingPath, normalizeRule, ruleLocation, prefixMatches }, reset() { dialog.close(); editing = null; revision = null; dirty = false; listPrefs = { sort: "id", descending: false }; list.replaceChildren(); rules.replaceChildren(); $("redirect-search").value = ""; if ($("redirect-sort")) $("redirect-sort").value = listPrefs.sort; syncSortDirection(); } };
   if (envelope) render();
 })();

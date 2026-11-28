@@ -332,8 +332,6 @@ fn vary_names(headers: &HeaderMap) -> Option<Vec<String>> {
     (names.len() <= 64).then_some(names)
 }
 
-// RFC 9111 section 4.1 permits only semantics-preserving Vary comparisons.
-// In particular, Cookie and arbitrary extension fields are NOT comma lists.
 fn trim_vary_ows(mut value: &[u8]) -> &[u8] {
     while value.first().is_some_and(|byte| matches!(*byte, b' ' | b'\t')) {
         value = &value[1..];
@@ -394,7 +392,6 @@ fn is_language_range(value: &[u8]) -> bool {
         })
 }
 
-// qvalue is 0..1, expressed with at most three fractional digits (RFC 9110).
 fn parse_vary_quality(value: &[u8]) -> Option<u16> {
     let (&whole, rest) = value.split_first()?;
     if whole != b'0' && whole != b'1' {
@@ -458,7 +455,6 @@ fn normalize_vary_accept(member: &[u8]) -> Option<Vec<u8>> {
     if !is_http_token(&media_range[..slash]) || !is_http_token(&media_range[slash + 1..]) {
         return None;
     }
-    // Media type/subtype is case-insensitive; parameter values need not be.
     let mut canonical = media_range.to_ascii_lowercase();
     for param in parts.iter().skip(1) {
         if param.is_empty() {
@@ -482,12 +478,9 @@ fn normalize_vary_list(name: &str, values: &[&[u8]]) -> Option<Vec<u8>> {
     let mut canonical = Vec::new();
     let mut first = true;
     for value in values {
-        // Commas inside a quoted-string are data, not list separators.
         for member in split_vary_unquoted(value, b',')? {
             let normalized = match name {
                 "accept-language" | "accept-encoding" | "accept-charset" => {
-                    // Empty list elements are kept distinct. Never confuse an
-                    // explicitly empty field with an absent header field.
                     if member.is_empty() {
                         Vec::new()
                     } else {
@@ -512,8 +505,6 @@ fn variant_key(base_key: &Key, vary: &[String], headers: &HeaderMap) -> Key {
         return *base_key;
     }
     let mut digest = Sha256::new();
-    // The v2 domain deliberately makes old COLD variant hashes miss instead
-    // of reusing entries that were indexed with the previous bytewise keys.
     digest.update(b"RustProxy-Vary-v2");
     digest.update(base_key);
     for name in vary {
@@ -522,17 +513,11 @@ fn variant_key(base_key: &Key, vary: &[String], headers: &HeaderMap) -> Key {
         let header_values = headers.get_all(name.as_str());
         let values: Vec<&[u8]> = header_values.iter().map(HeaderValue::as_bytes).collect();
         if let Some(value) = normalize_vary_list(name, &values) {
-            // Separate normalized values from raw fallback values: a malformed
-            // literal such as "gzip;q=1000" must not match canonical gzip.
             digest.update([1_u8]);
-            // RFC 9110 allows combining multiple lines for known list fields.
             digest.update(1_u64.to_be_bytes());
             digest.update((value.len() as u64).to_be_bytes());
             digest.update(&value);
         } else {
-            // Unknown fields are opaque: no comma splitting, token case-folding
-            // or quote rewriting. Leading/trailing HTTP OWS is insignificant.
-            // The count also distinguishes an absent field from an empty one.
             digest.update([0_u8]);
             digest.update((values.len() as u64).to_be_bytes());
             for value in values {

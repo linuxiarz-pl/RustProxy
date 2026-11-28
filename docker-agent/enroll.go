@@ -135,8 +135,6 @@ func (e *enroller) redeem(cfg config, presented string, now time.Time) bool {
 	return true
 }
 
-// The limiter is deliberately global: it has constant memory usage even if
-// callers rotate source IPs. Enrollment is a rare administrative operation.
 type enrollLimiter struct {
 	mu     sync.Mutex
 	tokens float64

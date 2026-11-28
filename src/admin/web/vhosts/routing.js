@@ -1,6 +1,3 @@
-// Location conditions editor and the routing tester. The pure helpers mirror
-// src/config/snapshot.rs (select_route) and src/vhost/conditions.rs and are checked
-// against the cases in tests/fixtures/routing_conditions_cases.json.
 const RT_SOURCES = [["header", "rtSourceHeader"], ["cookie", "rtSourceCookie"], ["query", "rtSourceQuery"], ["method", "rtSourceMethod"], ["ip", "rtSourceIp"], ["host", "rtSourceHost"], ["country", "rtSourceCountry"]];
 const RT_OPERATORS = [["equals", "rtOpEquals"], ["exists", "rtOpExists"], ["prefix", "rtOpPrefix"], ["suffix", "rtOpSuffix"], ["contains", "rtOpContains"], ["regex", "rtOpRegex"], ["cidr", "rtOpCidr"]];
 function rtOperatorsFor(source) {
@@ -9,7 +6,6 @@ function rtOperatorsFor(source) {
   if (source === "host") return ["equals", "prefix", "suffix", "contains", "regex"];
   return ["equals", "exists", "prefix", "suffix", "contains", "regex"];
 }
-// Rust regex → JS RegExp (common subset; a leading (?i) becomes the i flag).
 function rtRegex(pattern, insensitive = false) {
   let flags = insensitive ? "i" : "", body = pattern;
   const inline = body.match(/^\(\?([imsx]+)\)/);
@@ -33,7 +29,7 @@ function rtIpToBits(text) {
   const all = [...left, ...Array(tail === undefined ? 0 : fill).fill("0"), ...right];
   if (all.length !== 8 || all.some(h => !/^[0-9a-f]{1,4}$/i.test(h))) return null;
   const bits = all.reduce((acc, h) => (acc << 16n) | BigInt(parseInt(h, 16)), 0n);
-  if (bits >> 32n === 0xffffn) return { v6: false, bits: bits & 0xffffffffn }; // IPv4-mapped, like canonical_ip()
+  if (bits >> 32n === 0xffffn) return { v6: false, bits: bits & 0xffffffffn };
   return { v6: true, bits };
 }
 function rtCidrContains(network, ip) {
@@ -59,7 +55,6 @@ function rtConditionValues(condition, request) {
     default: return [];
   }
 }
-// Mirrors CompiledCondition::matches(). Throws for patterns the browser cannot run.
 function rtConditionMatches(condition, request) {
   const op = condition.operator || "equals", source = condition.source || "header";
   const fold = (condition.ignore_case && ["header", "cookie", "query"].includes(source)) || source === "host";
@@ -82,7 +77,6 @@ function rtConditionMatches(condition, request) {
 }
 function rtNormalizePrefix(prefix) { let value = String(prefix || "/").trim(); if (!value.startsWith("/")) value = `/${value}`; if (value.length > 1) value = value.replace(/\/+$/, ""); return value || "/"; }
 function rtPrefixMatches(prefix, path) { return prefix === "/" || path === prefix || path.startsWith(`${prefix}/`); }
-// Evaluates every location like select_route() and returns the winner plus a trace.
 function rtEvaluate(routes, request) {
   const path = String(request.path || "/").replace(/%2f/gi, "/");
   const trace = routes.map((route, index) => {
@@ -112,7 +106,6 @@ function rtEvaluate(routes, request) {
 }
 if (typeof window !== "undefined") window.rustProxyRoutingCore = { evaluate: rtEvaluate, conditionMatches: rtConditionMatches, cidrContains: rtCidrContains };
 
-// Editor for a location's conditions. Returns read() → array of conditions.
 function conditionsEditor(parent, values = [], onChange = () => { }) {
   const box = el("div", undefined, "vh-wide rt-conditions"), list = el("div", undefined, "rt-condition-list"); box.append(list); parent.append(box);
   const empty = text("p", "rtNoConditions", "fine rt-empty"); box.prepend(empty);
@@ -129,7 +122,6 @@ function conditionsEditor(parent, values = [], onChange = () => { }) {
     const fillOperators = chosen => { operator.replaceChildren(...rtOperatorsFor(source.value).map(v => { const o = text("option", RT_OPERATORS.find(([x]) => x === v)[1]); o.value = v; return o; })); operator.value = rtOperatorsFor(source.value).includes(chosen) ? chosen : rtOperatorsFor(source.value)[0]; };
     const syncRow = () => {
       const named = ["header", "cookie", "query"].includes(source.value);
-      // .check labels set their own display, so the hidden attribute is not enough.
       name.hidden = !named; ignoreLabel.hidden = !named; ignoreLabel.style.display = named ? "" : "none"; valuesInput.hidden = operator.value === "exists";
       name.placeholder = { header: "X-Beta", cookie: "session", query: "tenant" }[source.value] || "";
       valuesInput.placeholder = { ip: "10.0.0.0/8\n2001:db8::/32", method: "POST\nPUT", country: "PL\nDE", host: "beta.example.com" }[source.value] || t("rtValuesPlaceholder");
@@ -153,7 +145,6 @@ function conditionsEditor(parent, values = [], onChange = () => { }) {
   return { read: () => [...list.children].map(row => row.read()), count: () => list.children.length };
 }
 
-// Routing tester for the Locations tab: works on the unsaved draft.
 function routingTester(parent, readRoutes) {
   const box = el("details", undefined, "vh-wide rt-tester"); box.append(text("summary", "rtTester")); parent.append(box);
   const body = el("div", undefined, "rt-tester-body"); box.append(body);
@@ -196,7 +187,6 @@ function routingTester(parent, readRoutes) {
     }
     out.append(table, text("p", "rtTesterHelp", "fine"));
   };
-  // Backend for the chosen route: pinned backend, group or vhost pool + algorithm.
   const rtTarget = (route, request) => {
     if (route && (route.response || route.redirect)) return t(route.response ? "locationReturnShort" : "locationRedirectShort");
     if (route?.source?.type === "web_server") return `${t("locationWebServerShort")} ${route.source.web_service_id || ""}`;

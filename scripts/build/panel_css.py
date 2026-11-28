@@ -20,7 +20,6 @@ WHITESPACE = " \t\n\r\f"
 HEX = "0123456789abcdefABCDEF"
 DELIMITERS = frozenset("{};")
 
-
 def _escape_end(text: str, start: int) -> int:
     end = start + 1
     if end == len(text):
@@ -36,7 +35,6 @@ def _escape_end(text: str, start: int) -> int:
         return end
     return end + (2 if text[end:end + 2] == "\r\n" else 1)
 
-
 def _string_end(text: str, start: int) -> int:
     end = start + 1
     while end < len(text):
@@ -50,17 +48,13 @@ def _string_end(text: str, start: int) -> int:
             end += 1
     raise ValueError("Unterminated CSS string")
 
-
 def _comment_end(text: str, start: int) -> int:
     end = text.find("*/", start + 2)
     if end < 0:
         raise ValueError("Unterminated CSS comment")
     return end + 2
 
-
 def _group_end(text: str, start: int) -> int:
-    # Do not rewrite anything in functions or attribute selectors. This also
-    # protects unquoted data URLs and whitespace required by calc()/CSS escapes.
     closing = ")" if text[start] == "(" else "]"
     is_url = (text[start] == "(" and text[max(0, start - 3):start].lower() == "url"
               and (start < 4 or not (text[start - 4].isalnum() or text[start - 4] in "_-")))
@@ -79,10 +73,8 @@ def _group_end(text: str, start: int) -> int:
         elif text[end] in ")]" and not is_url:
             raise ValueError("Mismatched CSS delimiter")
         else:
-            # In an unquoted url(), /* and square brackets are literal data.
             end += 1
     raise ValueError(f"Unterminated CSS {text[start]} group")
-
 
 def minify(text: str) -> str:
     """Conservatively compact a stylesheet without reordering its CSS tokens."""
@@ -119,8 +111,6 @@ def minify(text: str) -> str:
     if depth:
         raise ValueError("Unterminated CSS rule")
 
-    # Source modules must stay independent of runtime imports and encoding
-    # declarations; all are UTF-8 and are delivered as one embedded response.
     for index, token in enumerate(tokens):
         if token != ("plain", "@"):
             continue
@@ -152,8 +142,6 @@ def minify(text: str) -> str:
             if (before and after and before[0] != "space" and after[0] != "space"
                     and not (before[0] == "plain" and before[1] in DELIMITERS)
                     and not (after[0] == "plain" and after[1] in DELIMITERS)):
-                # Retain a token boundary: e.g. --value:foo/**/bar must never
-                # become the single identifier foobar. No guessed whitespace.
                 compact.append(("protected", "/**/"))
             continue
         if kind == "space" and compact and compact[-1][0] == "space":
@@ -172,7 +160,6 @@ def minify(text: str) -> str:
                 continue
         output.append(value)
     return "".join(output)
-
 
 def source_files(root: Path = ROOT) -> list[Path]:
     directory = root / CSS_DIRECTORY
@@ -199,7 +186,6 @@ def source_files(root: Path = ROOT) -> list[Path]:
             raise ValueError(f"CSS source must be a regular, non-symlink file: {path.name}")
     return paths
 
-
 def bundle(root: Path = ROOT) -> tuple[str, list[Path], int]:
     paths = source_files(root)
     parts: list[str] = []
@@ -212,7 +198,6 @@ def bundle(root: Path = ROOT) -> tuple[str, list[Path], int]:
         except ValueError as error:
             raise ValueError(f"{path.name}: {error}") from error
     return "\n".join(parts) + "\n", paths, source_bytes
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -234,8 +219,6 @@ def main() -> int:
         if args.cargo:
             watched = [root / CSS_DIRECTORY, root / CSS_DIRECTORY / "manifest.json", *paths]
             if args.out_dir is not None:
-                # Cargo must rerun the generator when its cached output is
-                # removed even if every source module is unchanged.
                 watched.append(args.out_dir.resolve() / "panel-style.css")
             for path in watched:
                 if any(char in str(path) for char in "\r\n\0"):
@@ -248,7 +231,6 @@ def main() -> int:
         print(f"Panel CSS preparation failed: {error}", file=sys.stderr)
         return 1
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

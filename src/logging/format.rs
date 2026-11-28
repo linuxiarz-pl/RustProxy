@@ -11,10 +11,8 @@ pub struct LogEntry {
     pub authority: Option<String>,
     pub matched_by: Option<&'static str>,
     pub vhost: Option<String>,
-    /// Redirect host that answered the request (its own per-site log file).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub redirect_host: Option<String>,
-    /// Local 404 host that answered the request (its own per-site log file).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub local_host: Option<String>,
     pub route: Option<String>,

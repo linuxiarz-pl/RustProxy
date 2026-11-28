@@ -21,7 +21,6 @@
     if (type === "checkbox") label.append(input, text("span", key)); else label.append(text("span", key), input);
     parent.append(label); return input;
   };
-  // Live metrics of the edited stream are shown in its Backends tab, not between the title and the tabs.
   const setStreamLive = value => { $("stream-live-summary").textContent = value; const tab = $("stream-live-summary-tab"); if (tab) { tab.textContent = value; tab.hidden = !value; } };
   const group = (key, tab) => { const box = el("fieldset", undefined, "vh-group"); box.dataset.tab = tab; box.append(text("legend", key)); const body = el("div", undefined, "vh-grid"); box.append(body); container.append(box); return body; };
   const note = (parent, key) => parent.append(text("p", key, "fine vh-wide"));
@@ -74,8 +73,6 @@
     health: { mode: "off", interval_seconds: 10, timeout_ms: 1000, rise: 2, fall: 2, payload_hex: "", expect_hex: null }
   });
   let backendList = null, healthList = null;
-  // One backend = one routing-table row (summary) with its connection fields;
-  // its health check lives in the Health tab and is linked through row._health.
   function renderBackendEditor(parent, backend, protocol, open = false) {
     if (backendList?.children.length >= 32) { toast(t("streamBackendLimit"), true); return; }
     const row = el("details", undefined, "vh-location stream-backend-row"); row.open = open;
@@ -257,7 +254,6 @@
   }
   function closeEditor() { if (dirty) return window.rustProxyDrafts.dock("stream"); if (dialog.open) dialog.close(); return true; }
 
-  // Status JSON from the server is key-sorted; compare structures, not key order.
   const canonical = value => Array.isArray(value) ? `[${value.map(canonical).join(",")}]` : value && typeof value === "object" ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}` : JSON.stringify(value ?? null);
   function liveState(stream, status = latestStatus) {
     const streamStatus = status?.streams || {}, live = (streamStatus.active || []).find(item => item.id === stream.id);

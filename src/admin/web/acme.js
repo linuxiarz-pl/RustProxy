@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-    let job = null, pending = false, loading = false, renewalLogs = {}, resetIssueFormJob = null, runtimeAvailable = true;
+    let sourceUiRef = null, job = null, pending = false, loading = false, renewalLogs = {}, resetIssueFormJob = null, runtimeAvailable = true;
     const picker = $("certificate-provider");
     const secrets = ["acme-secret", "acme-cf-token", "acme-ovh-application-key", "acme-ovh-application-secret", "acme-ovh-consumer-key"];
     const tabs = [...document.querySelectorAll("[data-certificate-tab]")];
@@ -21,6 +21,7 @@
             if (selected && focus) button.focus();
         }
         document.querySelectorAll("[data-certificate-page]").forEach(page => { page.hidden = page.dataset.certificatePage !== name; });
+        syncRuntimeVisibility();
         if (persist) syncLocation();
     }
     for (const button of tabs) {
@@ -36,6 +37,7 @@
         });
     }
 
+    function syncRuntimeVisibility() { const card = $("acme-runtime-card"); if (card) card.hidden = activeTab !== "generate" && card.dataset.state !== "unavailable"; }
     const clearSecrets = () => { for (const id of secrets) $(id).value = ""; };
     function resetIssueForm() {
         $("acme-form").reset();
@@ -60,6 +62,7 @@
         }
         $("acme-domains").placeholder = provider === "http01" ? "example.org, www.example.org" : "example.org, *.example.org";
         syncSubmitState();
+        sourceUiRef?.sync();
     }
     function open(provider = "http01") {
         selectTab("generate"); picker.value = provider;
@@ -68,13 +71,79 @@
     }
     function close() { clearSecrets(); selectTab("installed"); }
     picker.addEventListener("change", () => { clearSecrets(); syncProvider(); });
+    sourceUiRef = (() => {
+        const label = picker.closest("label"); if (!label) return { sync() { } };
+        label.classList.add("provider-picker-legacy"); label.hidden = true;
+        const box = el("div", undefined, "certificate-source");
+        const modes = el("div", undefined, "certificate-source-modes"); modes.setAttribute("role", "radiogroup");
+        const modeDefs = [["acme", "certificateSourceAcme"], ["import", "certificateSourceImport"], ["existing", "certificateSourceExisting"]];
+        const modeButtons = modeDefs.map(([mode, key]) => {
+            const button = el("button", t(key)); button.type = "button"; button.dataset.i18n = key; button.dataset.sourceMode = mode; button.dataset.uiIconName = "none"; button.setAttribute("role", "radio");
+            button.addEventListener("click", () => {
+                if (mode === "acme") setProvider(["import", "existing"].includes(picker.value) ? (lastAcme || "http01") : picker.value);
+                else setProvider(mode);
+            });
+            modes.append(button); return button;
+        });
+        const acmeRow = el("div", undefined, "certificate-source-acme");
+        const validationField = el("label"), validationLabel = el("span", t("certificateSourceValidation")); validationLabel.dataset.i18n = "certificateSourceValidation";
+        const validation = el("select"); validation.id = "certificate-validation";
+        for (const [value, key] of [["dns01", "certificateValidationDns"], ["http01", "certificateValidationHttp"]]) { const option = el("option", t(key)); option.value = value; option.dataset.i18n = key; validation.append(option); }
+        validationField.append(validationLabel, validation);
+        const providerField = el("div", undefined, "certificate-dns-provider"), providerLabel = el("span", t("certificateDnsProvider")); providerLabel.dataset.i18n = "certificateDnsProvider";
+        const combo = el("div", undefined, "provider-combo");
+        const input = el("input"); input.id = "certificate-dns-provider"; input.type = "text"; input.autocomplete = "off"; input.setAttribute("role", "combobox"); input.setAttribute("aria-expanded", "false"); input.setAttribute("aria-controls", "certificate-dns-provider-list");
+        const list = el("ul", undefined, "provider-combo-list"); list.id = "certificate-dns-provider-list"; list.setAttribute("role", "listbox"); list.hidden = true;
+        combo.append(input, list); providerField.append(providerLabel, combo);
+        acmeRow.append(validationField, providerField);
+        box.append(modes, acmeRow); label.after(box);
+        const dnsProviders = () => [...picker.options].map(option => option.value).filter(value => !["http01", "import", "existing"].includes(value));
+        const providerName = value => { const option = [...picker.options].find(item => item.value === value); return String(option?.textContent || value).replace(/^Let's Encrypt\s*[-–]\s*/i, "").replace(/\s*\(DNS-01\)\s*$/i, ""); };
+        let lastAcme = "http01", lastDns = dnsProviders()[0] || "cloudflare", active = -1;
+        function setProvider(value) { if (picker.value === value) { sync(); return; } picker.value = value; picker.dispatchEvent(new Event("change", { bubbles: true })); }
+        function renderList(filter = "") {
+            const query = filter.trim().toLowerCase();
+            const items = dnsProviders().filter(value => !query || `${value} ${providerName(value)}`.toLowerCase().includes(query));
+            list.replaceChildren(...items.map((value, index) => {
+                const item = el("li", providerName(value)); item.setAttribute("role", "option"); item.dataset.value = value; item.id = `certificate-dns-provider-${value}`;
+                item.setAttribute("aria-selected", String(value === picker.value)); item.classList.toggle("is-active", index === active);
+                item.addEventListener("mousedown", event => { event.preventDefault(); choose(value); });
+                return item;
+            }));
+            if (!items.length) list.append(el("li", t("certificateDnsProviderNone"), "provider-combo-empty"));
+        }
+        function openList() { active = -1; renderList(""); list.hidden = false; input.setAttribute("aria-expanded", "true"); input.select?.(); }
+        function closeList() { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.value = providerName(lastDns); }
+        function choose(value) { lastDns = value; closeList(); setProvider(value); }
+        input.addEventListener("focus", openList); input.addEventListener("click", () => { if (list.hidden) openList(); });
+        input.addEventListener("input", () => { active = -1; renderList(input.value); list.hidden = false; input.setAttribute("aria-expanded", "true"); });
+        input.addEventListener("blur", () => setTimeout(closeList, 0));
+        input.addEventListener("keydown", event => {
+            const options = [...list.querySelectorAll("[data-value]")];
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); if (list.hidden) openList(); active = options.length ? (active + (event.key === "ArrowDown" ? 1 : options.length - 1) + (active < 0 && event.key === "ArrowUp" ? 1 : 0)) % options.length : -1; options.forEach((node, index) => node.classList.toggle("is-active", index === active)); if (options[active]) input.setAttribute("aria-activedescendant", options[active].id); }
+            else if (event.key === "Enter") { event.preventDefault(); const pick = options[active >= 0 ? active : 0]; if (pick) choose(pick.dataset.value); }
+            else if (event.key === "Escape") { event.preventDefault(); closeList(); }
+        });
+        validation.addEventListener("change", () => setProvider(validation.value === "http01" ? "http01" : lastDns));
+        function sync() {
+            const value = picker.value, mode = value === "import" || value === "existing" ? value : "acme";
+            if (mode === "acme") lastAcme = value;
+            if (dnsProviders().includes(value)) lastDns = value;
+            for (const button of modeButtons) { const on = button.dataset.sourceMode === mode; button.setAttribute("aria-checked", String(on)); button.classList.toggle("is-selected", on); }
+            acmeRow.hidden = mode !== "acme";
+            validation.value = value === "http01" ? "http01" : "dns01";
+            providerField.hidden = mode !== "acme" || value === "http01";
+            if (list.hidden) input.value = providerName(lastDns);
+        }
+        return { sync, translate() { for (const node of box.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n); sync(); } };
+    })();
     $("certificate-new").addEventListener("click", () => open());
 
     const stateKey = value => ({ running: "certificateStateRunning", ready: "certificateStateReady", complete: "certificateStateComplete", failed: "certificateStateFailed" }[value?.status] || "certificateStateIdle");
     function renderRuntime(value) {
         const status = value?.status || "checking", mode = value?.mode || "none";
         runtimeAvailable = status !== "unavailable";
-        $("acme-runtime-card").dataset.state = status;
+        $("acme-runtime-card").dataset.state = status; syncRuntimeVisibility();
         $("acme-runtime-message").textContent = t(value?.message || "acme.runtime_checking");
         $("acme-runtime-state").textContent = t(status === "unavailable" ? "certificateRuntimeUnavailable" : status === "ready" && mode === "managed" ? "certificateRuntimeManaged" : status === "ready" && mode === "system" ? "certificateRuntimeSystem" : "certificateRuntimePreparing");
         const path = value?.managed_directory;
@@ -83,6 +152,7 @@
         const availability = flag => t(flag === true ? "runtimeAvailable" : flag === false ? "runtimeUnavailable" : "certificateRuntimePreparing");
         $("acme-runtime-components").textContent = `${t("runtimePython")}: ${availability(value?.python)} · ${t("runtimePip")}: ${availability(value?.pip)} · ${t("runtimeCertbot")}: ${availability(value?.certbot)}`;
         syncSubmitState();
+        if (typeof renderCertificateSummary === "function" && envelope) renderCertificateSummary(envelope.config.tls?.certificates || []);
     }
     function renderOperation(cardId, messageId, stateId, logId, value, idleKey) {
         const card = $(cardId), message = $(messageId), state = $(stateId), log = $(logId);
@@ -121,11 +191,14 @@
             const state = values[cert.id], enabled = cert.issuer.auto_renew !== false;
             const entry = el("div", undefined, "renewal-entry"); entry.dataset.state = state?.status || "idle";
             const head = el("div", undefined, "renewal-entry-head"), identity = el("div", undefined, "renewal-entry-identity");
-            identity.append(el("strong", cert.id), el("span", `${cert.issuer.provider} / ${cert.issuer.environment}`, "fine"));
-            const mode = el("span", t(enabled ? "renewalEnabled" : "renewalDisabled"), "pill"); head.append(identity, mode); entry.append(head);
+            const dot = el("span", undefined, "certificate-state-dot"); dot.dataset.tone = state?.status === "failed" ? "bad" : enabled ? "ok" : "unknown";
+            identity.append(dot, el("strong", cert.id), el("span", `${cert.issuer.provider} / ${cert.issuer.environment}`, "pill"));
+            const mode = el("span", t(enabled ? "renewalEnabled" : "renewalDisabled"), `pill${enabled ? " live" : ""}`); head.append(identity, mode); entry.append(head);
             const meta = el("div", undefined, "renewal-meta");
             renewalMeta(meta, "renewalLast", stamp(state?.last_checked));
+            meta.append(el("span", "→", "renewal-meta-arrow"));
             renewalMeta(meta, "renewalNext", enabled ? stamp(state?.next_check) : "-");
+            meta.append(el("span", "→", "renewal-meta-arrow"));
             renewalMeta(meta, "renewalExpires", stamp(state?.not_after));
             entry.append(meta);
             if (state?.message) {
@@ -217,6 +290,6 @@
             renderRuntime(null); render(null); selectTab("installed", false, false);
         }
     };
-    window.rustProxyCertificates = { open, close, select: selectTab, reset() { clearSecrets(); picker.value = "http01"; syncProvider(); selectTab("installed", false, false); } };
+    window.rustProxyCertificates = { open, close, select: selectTab, syncSource: () => sourceUiRef?.sync(), reset() { clearSecrets(); picker.value = "http01"; syncProvider(); selectTab("installed", false, false); } };
     syncProvider(); selectTab(activeTab, false, false);
 })();

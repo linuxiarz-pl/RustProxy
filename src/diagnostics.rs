@@ -171,7 +171,6 @@ pub fn allocator_stats() -> Option<AllocatorStats> {
                 return Some(stats);
             }
         }
-        // SAFETY: mallinfo2 has no preconditions and only reads allocator state.
         let info = unsafe { libc::mallinfo2() };
         let stats = AllocatorStats {
             allocator: "glibc",

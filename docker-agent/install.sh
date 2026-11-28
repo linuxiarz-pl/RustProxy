@@ -36,7 +36,6 @@ install -d -o rustproxy-docker-agent -g docker -m 0750 /var/lib/rustproxy-docker
 if [[ ! -f /etc/rustproxy/docker-agent.env ]]; then
   install -m 0600 docker-agent.env.example /etc/rustproxy/docker-agent.env
 fi
-# Provisioning is delegated to the Go CLI, which keeps existing credentials.
 /usr/local/bin/rustproxy-docker-agent init
 install -m 0644 rustproxy-docker-agent.service /etc/systemd/system/rustproxy-docker-agent.service
 systemctl daemon-reload

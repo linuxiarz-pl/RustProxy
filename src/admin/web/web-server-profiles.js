@@ -70,7 +70,6 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
     nameInput.closest("label").append(el("small", t("phpProfileNameHelp"), "fine fastcgi-profile-identity-help"));
     const controls = {};
     const phpOnlyWrappers = [];
-    // Same section blocks as the Web Service editor.
     const section = key => { const box = el("section", undefined, "vh-wide vh-setting-section fastcgi-profile-section"), heading = el("h3", t(key)), grid = el("div", undefined, "vh-grid"); heading.dataset.i18n = key; box.append(heading, grid); editor.append(box); return { box, grid }; };
     const identitySection = section("phpProfileSectionConnection");
     for (const input of [nameInput, idInput]) identitySection.grid.append(input.closest("label"));

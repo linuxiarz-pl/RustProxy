@@ -2,8 +2,8 @@
 """Install/update a local release binary on Linux/systemd. No builds."""
 from __future__ import annotations
 
-from deploy_core import *  # stable public helper surface used by release checks
-from deploy_runtime import *  # stable install/update helper surface
+from deploy_core import *
+from deploy_runtime import *
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -74,8 +74,6 @@ def main() -> None:
         print('No demo backend or firewall changes were installed.')
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, KeyError) as error:
         parser.exit(1, f'Deployment failed: {error}\n')
-
-
 
 if __name__ == '__main__':
     main()

@@ -73,8 +73,6 @@ pub struct CompiledService {
 }
 
 impl CompiledService {
-    // Read-only diagnostics for the authenticated administration UI. Warnings
-    // come from the active compiled snapshot, not from another filesystem scan.
     pub fn htaccess_diagnostics(&self) -> Option<(usize, &[String])> {
         self.htaccess.as_ref().map(|compiled| (compiled.files_loaded, compiled.warnings.as_slice()))
     }

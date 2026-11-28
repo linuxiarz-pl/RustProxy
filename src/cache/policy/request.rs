@@ -219,8 +219,6 @@ pub fn request_policy(
     request_policy_with_vcl_cookie(method, headers, empty_body, path, has_query, settings, false)
 }
 
-/// VCL return(hash) may override the built-in Cookie pass only in compatibility
-/// mode. Authorization, no-store, invalid methods and other guards remain.
 pub fn request_policy_with_vcl_cookie(
     method: &Method,
     headers: &HeaderMap,
