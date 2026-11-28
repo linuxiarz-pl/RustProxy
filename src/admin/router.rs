@@ -187,6 +187,7 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/api/acl/dns-status", get(dns_acl_status))
         .route("/api/web-services/htaccess-warnings", get(web_service_htaccess_warnings))
         .route("/api/system-info", get(system_info))
+        .route("/api/pages/preview", get(page_preview))
         .route("/api/backends", get(backend_status))
         .route("/api/alerts", get(alerts_status))
         .route("/api/docker", get(docker_status))

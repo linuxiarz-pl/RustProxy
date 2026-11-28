@@ -121,11 +121,11 @@
   const tabDefinitions = [
     ["general", "webServiceTabGeneral"],
     ["routing", "webServiceTabRouting"],
+    ["php", "webServiceTabPhp"],
     ["htaccess", "webServiceTabHtaccess"],
-    ["mime", "webServiceTabMime"],
     ["cache", "webServiceTabCacheHeaders"],
     ["delivery", "webServiceTabDelivery"],
-    ["php", "webServiceTabPhp"],
+    ["mime", "webServiceTabMime"],
     ["security", "webServiceTabSecurity"],
   ];
 
@@ -167,6 +167,67 @@
     defaults, mapLines, lines, parseFastCgiParams, parsePhpValues, validatePhpCustomData
   });
 
+  // Radio cards (same look as the Vhost www choice) that drive the existing
+  // selects, so saving and drafts keep using the original controls.
+  function choiceCard(group, value, titleKey, helpKey) {
+    const label = el("label", undefined, "vh-www-choice"), input = document.createElement("input"), copy = el("span", undefined, "vh-www-choice-copy");
+    input.type = "radio"; input.name = group; input.value = value;
+    const title = el("strong", t(titleKey)); title.dataset.i18n = titleKey; const help = el("span", t(helpKey), "fine"); help.dataset.i18n = helpKey;
+    copy.append(title, help); label.append(input, copy); return label;
+  }
+  const PHP_APPS = ["php_generic", "wordpress", "drupal", "laravel", "symfony", "joomla", "prestashop"];
+  const kindOf = preset => PHP_APPS.includes(preset) ? "php" : ["static", "spa", "downloads"].includes(preset) ? preset : "custom";
+  const kindChoices = [["static", "webServiceKindStatic", "webServiceKindStaticHelp"], ["spa", "webServicePresetSpa", "webServiceKindSpaHelp"], ["php", "webServiceKindPhp", "webServiceKindPhpHelp"], ["downloads", "webServicePresetDownloads", "webServiceKindDownloadsHelp"], ["custom", "webServicePresetCustom", "webServiceKindCustomHelp"]];
+  $("web-service-kinds").replaceChildren(...kindChoices.map(([value, titleKey, helpKey]) => choiceCard("web-service-kind", value, titleKey, helpKey)));
+  const phpApp = el("select", undefined, "web-service-php-app"); phpApp.setAttribute("aria-label", "PHP");
+  for (const value of PHP_APPS) { const source = $("web-service-preset").querySelector(`option[value="${value}"]`); const option = el("option", source?.textContent.trim() || value); option.value = value; if (source?.dataset.i18n) option.dataset.i18n = source.dataset.i18n; phpApp.append(option); }
+  $("web-service-kinds").querySelector('input[value="php"]').closest("label").querySelector(".vh-www-choice-copy").append(phpApp);
+  function syncKinds() {
+    const preset = $("web-service-preset").value, kind = kindOf(preset);
+    for (const input of document.querySelectorAll('#web-service-kinds input[name="web-service-kind"]')) { input.checked = input.value === kind; input.closest("label").classList.toggle("is-selected", input.checked); }
+    if (PHP_APPS.includes(preset)) phpApp.value = preset;
+  }
+  function kindChanged(value) {
+    $("web-service-preset").value = value === "php" ? phpApp.value : value;
+    syncKinds(); presetChanged();
+  }
+  $("web-service-kinds").addEventListener("change", event => {
+    if (event.target === phpApp) { if (document.querySelector('#web-service-kinds input[value="php"]').checked) kindChanged("php"); return; }
+    if (event.target.name === "web-service-kind") kindChanged(event.target.value);
+  });
+  $("web-service-preset-field").hidden = true;
+
+  const phpSources = $("web-service-php-sources");
+  phpSources.replaceChildren(choiceCard("web-service-php-source", "profile", "phpSourceProfile", "phpSourceProfileHelp"), choiceCard("web-service-php-source", "local", "phpSourceLocal", "phpSourceLocalHelp"));
+  const phpLocalOnly = () => [
+    $("web-service-php-enabled").closest(".php-switch-row"), $("web-service-php-handler").closest("label"), $("web-service-php-script-prefix").closest("label"),
+    $("web-service-php-endpoint").closest("label"), $("web-service-php-extensions").closest("label"),
+    ...[...document.querySelectorAll('[data-web-service-page="php"] > section')].slice(1)
+  ];
+  function syncPhpSource() {
+    const select = $("web-service-php-profile"), attached = !!select.value, profiles = envelope?.config.php_fpm_profiles || [];
+    const profileChoice = phpSources.querySelector('input[value="profile"]');
+    profileChoice.disabled = !profiles.length && !attached; profileChoice.closest("label").classList.toggle("is-disabled", profileChoice.disabled);
+    for (const input of phpSources.querySelectorAll("input")) { input.checked = input.value === (attached ? "profile" : "local"); input.closest("label").classList.toggle("is-selected", input.checked); }
+    $("web-service-php-profile-field").hidden = !attached;
+    for (const node of phpLocalOnly()) if (node) node.hidden = attached;
+    const profile = attached ? profiles.find(item => item.id === select.value) : null, summary = $("web-service-php-profile-summary");
+    summary.hidden = !profile; $("web-service-php-profile-edit").hidden = !profile;
+    if (profile) {
+      const php = profile.php || {}, handler = { php_fpm: "PHP-FPM", fcgiwrap: "fcgiwrap", fastcgi: "FastCGI" }[php.handler || "php_fpm"] || "FastCGI";
+      const items = [["webServiceFastCgiHandler", php.enabled ? handler : `${handler} · ${t("notEnabled")}`], ["webServicePhpEndpoint", php.endpoint || "-"], ["webServicePhpExtensions", (php.extensions || []).join(", ") || "-"],
+        ["webServicePhpLimitsSection", `${php.connect_timeout_ms ?? 1000} / ${php.request_timeout_ms ?? 30000} ms · ${php.max_concurrent_requests ?? 64}`], ["webServiceUsedBy", (envelope?.config.web_services || []).filter(item => item.php_profile_id === profile.id).map(item => item.id).join(", ") || "-"]];
+      summary.replaceChildren(...items.map(([key, value]) => { const item = el("div", undefined, "vhost-detail"); item.append(el("span", t(key), "small-label"), el("b", value)); return item; }));
+    }
+  }
+  phpSources.addEventListener("change", event => {
+    if (event.target.name !== "web-service-php-source") return;
+    const select = $("web-service-php-profile");
+    if (event.target.value === "local") select.value = "";
+    else if (!select.value) select.value = (envelope?.config.php_fpm_profiles || [])[0]?.id || "";
+    dirty = true; syncPhp();
+  });
+
   function syncPhp() {
     const attached = !!$("web-service-php-profile").value;
     const enabled = $("web-service-php-enabled").checked;
@@ -187,6 +248,7 @@
       "web-service-php-body-limit", "web-service-php-header-limit", "web-service-php-stderr-limit",
       "web-service-php-custom-params"
     ]) $(id).disabled = !enabled || attached;
+    syncPhpSource();
   }
 
   function syncCompression() {
@@ -334,7 +396,7 @@
   }
 
   function presetChanged() {
-    updatePresetSummary();
+    updatePresetSummary(); syncKinds();
     if ($("web-service-preset").value !== "custom") applyPreset();
   }
 
@@ -353,7 +415,7 @@
     $("web-service-root").value = item.document_root || "";
     populateSettings(item);
     $("web-service-preset").value = "custom";
-    updatePresetSummary();
+    updatePresetSummary(); syncKinds();
     $("web-service-editing").textContent = t(editing ? "vhEditLabel" : "vhNewLabel");
     activateTab("general"); dirty = false;
     dialog.showModal();
@@ -370,7 +432,7 @@
     const saved = state.editing ? (envelope?.config.web_services || []).find(item => item.id === state.editing) : null;
     open(saved ? structuredClone(saved) : (state.editing ? { id: state.editing } : null));
     window.rustProxyDrafts.restoreControls(form, state.controls); editing = state.editing; $("web-service-editing").textContent = state.label;
-    syncPhp(); syncPrecompressed(); syncHtaccess(); syncRootPermissions(); updatePresetSummary(); activateTab(state.activeTab || "general"); dirty = true;
+    syncPhp(); syncPrecompressed(); syncHtaccess(); syncRootPermissions(); updatePresetSummary(); syncKinds(); activateTab(state.activeTab || "general"); dirty = true;
   }
   function closeEditor() { if (dirty) return window.rustProxyDrafts.dock("web-server"); clearEditor(); return true; }
 
@@ -396,11 +458,15 @@
     const cards = services.map(service => {
       const box = el("article", undefined, "vhost-card");
       const head = el("div", undefined, "vhost-card-head"), identity = el("div", undefined, "vhost-card-identity");
-      const title = el("div", undefined, "vhost-title-line");
-      title.append(el("strong", service.name || service.id, "entity-title"), el("span", t("webServer"), "pill live"));
-      identity.append(title, el("div", service.document_root, "vhost-hosts"));
+      const title = el("div", undefined, "vhost-title-line"), used = usage(service.id);
+      const profile = service.php_profile_id ? (envelope.config.php_fpm_profiles || []).find(item => item.id === service.php_profile_id) : null;
+      const php = profile ? profile.php : service.php, handler = { php_fpm: "PHP-FPM", fcgiwrap: "fcgiwrap", fastcgi: "FastCGI" }[php?.handler || "php_fpm"] || "FastCGI";
+      const kind = php?.enabled ? (profile ? `${handler}: ${profile.name || profile.id}` : handler) : t("webServiceKindStatic");
+      title.append(el("strong", service.name || service.id, "entity-title"), el("span", t(used.length ? "webServiceUsed" : "webServiceUnused"), used.length ? "pill live" : "pill"), el("span", kind, php?.enabled ? "pill warn" : "pill"));
+      identity.append(title, el("div", `${service.id} · ${service.document_root}`, "vhost-hosts"));
       const actions = el("div", undefined, "entity-actions");
       const edit = el("button", t("edit"), "quiet"); edit.type = "button"; edit.addEventListener("click", () => { window.rustProxyDrafts.prepare(); open(structuredClone(service)); });
+      const copy = el("button", t("copyEntry"), "quiet"); copy.type = "button"; copy.addEventListener("click", () => { window.rustProxyDrafts.prepare(); const clone = structuredClone(service); clone.id = ""; clone.name = `${service.name || service.id} (${t("copySuffix")})`; open(clone); $("web-service-name").dispatchEvent(new Event("input", { bubbles: true })); });
       const remove = el("button", t("remove"), "quiet"); remove.type = "button"; remove.addEventListener("click", async () => {
         const used = usage(service.id);
         if (used.length) { toast(`${t("webServiceInUse")}: ${used.join(", ")}`, true); return; }
@@ -408,20 +474,20 @@
         const next = (envelope.config.web_services || []).filter(item => item.id !== service.id);
         if (await saveSection("web-services", next)) render();
       });
-      actions.append(edit, remove); head.append(identity, actions); box.append(head);
+      actions.append(edit, copy, remove); head.append(identity, actions); box.append(head);
       const details = el("div", undefined, "vhost-detail-strip");
+      // One cell per area; "-" means the default for that area.
+      const join = parts => parts.filter(Boolean).join(" · ") || "-";
+      const tryFiles = service.try_files || [];
+      const warningsCount = htaccessWarningsRevision === envelope.revision ? (htaccessWarnings[service.id]?.warnings || []).length : 0;
       const detailItems = [
-        ["webServiceId", service.id],
-        ["webServiceIndex", (service.index || []).join(", ") || t("webServiceNoIndex")],
-        ["webServiceDirectoryListing", t(service.directory_listing ? "enabled" : "notEnabled")],
-        ["webServiceTryFiles", (service.try_files || []).length ? String(service.try_files.length) : "-"],
-        ["webServiceHtaccessEnabled", t(service.htaccess?.enabled ? "enabled" : "notEnabled")],
-        ["webServicePhpEnabled", service.php_profile_id ? `${service.php_profile_id} (${t("phpProfileShared")})` : t(service.php?.enabled ? "enabled" : "notEnabled")],
-        ["webServiceCompression", service.compression?.enabled === true ? t("enabled") : service.compression?.enabled === false ? t("notEnabled") : t("inherit")],
-        ["webServicePrecompressed", t(service.precompressed?.enabled ? "enabled" : "notEnabled")],
-        ["webServiceHardeningTitle", t((service.hardening?.block_common_attacks || service.hardening?.strip_unnecessary_headers) ? "enabled" : "notEnabled")],
-        ["webServiceCacheControl", service.cache_control || t("inherit")],
-        ["webServiceUsedBy", usage(service.id).length ? usage(service.id).join(", ") : t("webServiceUnused")],
+        ["webServiceCardFastCgi", php?.enabled ? join([php.endpoint, (php.extensions || []).join(", ")]) : "-"],
+        ["webServiceCardIndex", join([(service.index || []).join(", ") || t("webServiceNoIndex"), tryFiles.length ? `try_files → ${tryFiles[tryFiles.length - 1]}` : "", service.directory_listing ? t("webServiceDirectoryListing") : ""])],
+        ["webServiceTabHtaccess", service.htaccess?.enabled ? join([t("enabled"), warningsCount ? `${warningsCount} ${t("webServiceCardWarnings")}` : ""]) : "-"],
+        ["webServiceCardDelivery", join([service.compression?.enabled === true ? `${t("webServiceCompression")}: ${t("enabled")}` : service.compression?.enabled === false ? `${t("webServiceCompression")}: ${t("notEnabled")}` : "", service.precompressed?.enabled ? t("webServiceCardPrecompressed") : "", service.sendfile === "auto" ? "sendfile" : ""])],
+        ["webServiceCacheControl", join([service.cache_control || "", (service.cache_rules || []).length ? `${service.cache_rules.length} ${t("webServiceCardRules")}` : ""])],
+        ["webServiceHardeningTitle", join([service.hardening?.block_common_attacks ? t("webServiceCardAttacks") : "", service.hardening?.strip_unnecessary_headers ? t("webServiceCardHeaders") : "", service.symlink_policy && service.symlink_policy !== "deny" ? "symlinks" : ""])],
+        ["webServiceUsedBy", used.length ? used.join(", ") : t("webServiceUnused")],
       ];
       for (const [key, value] of detailItems) {
         const item = el("div", undefined, "vhost-detail");
@@ -605,9 +671,11 @@
     syncPhp();
   });
   $("web-service-php-profile").addEventListener("change", syncPhp);
-  $("web-service-php-profiles").addEventListener("click", openProfiles);
-  $("web-service-php-profiles-open").addEventListener("click", openProfiles);
+  $("web-service-php-profiles").addEventListener("click", () => openProfiles());
+  $("web-service-php-profile-edit").addEventListener("click", () => openProfiles($("web-service-php-profile").value));
+  $("web-service-php-profiles-open").addEventListener("click", () => openProfiles());
   $("php-fpm-profiles-close").addEventListener("click", () => $("php-fpm-profiles-dialog").close());
+  $("php-fpm-profiles-dialog").addEventListener("close", () => { if (dialog.open) syncPhp(); });
   $("php-fpm-profile-add").addEventListener("click", () => renderProfiles(true));
   $("php-fpm-profiles-help").addEventListener("click", () => $("php-help-dialog").showModal());
   $("web-service-compression").addEventListener("change", syncCompression);

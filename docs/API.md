@@ -29,6 +29,7 @@ The current bundled `src/admin/openapi.json` declares these operations (among ot
 | `GET /api/logs` · `GET /api/live-logs` | Recent and streaming request logs. |
 | `GET /api/file-logs` · `GET /api/file-logs/query` | Stored-log exploration. Source metadata includes `domains` (current configured hostnames/aliases, empty when not applicable); source and group IDs remain stable. |
 | `GET /api/traffic` · `GET /api/system-info` | Traffic and system observations. Traffic supports the lightweight `view=live` polling view. |
+| `GET /api/pages/preview?kind=&status=&host=` | Panel session only. Renders a local page (`welcome`, `builtin`, `cloudflare`, `cloudflare_welcome`, `cloudflare_placeholder`, `empty`, or `html`, which shows saved custom HTML: `host=<404 host ID>`, or `slot=direct_ip|unknown_host|response|fallback|error-<code>` with optional `vhost=<ID>` for per-vhost pages) with a `sandbox` Content-Security-Policy: no scripts, opaque origin, framing only by the panel. |
 | `GET /api/metrics/json` · `GET /api/metrics/summary` | Full JSON snapshot (includes all Prometheus samples and `summary`) or compact computed `summary` only, both pull-only. [Monitoring](MONITORING.md). |
 | `GET /api/docker` · `POST /api/docker/refresh` | Docker-agent observation and refresh. |
 | `GET /api/certificates` · `POST /api/certificates/upload` | Certificate inventory/import. |

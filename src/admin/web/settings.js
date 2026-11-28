@@ -32,6 +32,11 @@
       const haystack = `${button.textContent || ""} ${page?.textContent || ""}`.toLocaleLowerCase();
       const match = !query || haystack.includes(query); button.hidden = !match; if (match) matches.push(button);
     }
+    for (const caption of document.querySelectorAll("#settings-tabs .settings-nav-group")) {
+      let node = caption.nextElementSibling, visible = false;
+      while (node && !node.classList.contains("settings-nav-group")) { if (!node.hidden) visible = true; node = node.nextElementSibling; }
+      caption.hidden = !visible;
+    }
     if (searchStatus) searchStatus.textContent = query ? `${t("settingsSearchResults")}: ${matches.length}` : "";
     if (query && !matches.some(button => button.dataset.settingsTab === active) && matches[0]) select(matches[0].dataset.settingsTab, false, false);
   }
@@ -103,6 +108,196 @@
     button.addEventListener("keydown", event => { const index = cacheTabs.indexOf(button); let next; if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % cacheTabs.length; else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index + cacheTabs.length - 1) % cacheTabs.length; else if (event.key === "Home") next = 0; else if (event.key === "End") next = cacheTabs.length - 1; else return; event.preventDefault(); selectCacheTab(cacheTabs[next].dataset.cacheSettingsTab, true); });
   }
   selectCacheTab("general");
+  // ---- Visual flows (cache request, transformation) ----------------------
+  const FLOW_ICONS = {
+    client: '<rect x="3" y="4" width="18" height="13" rx="1"/><path d="M3 8h18M8 21h8"/>',
+    rules: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+    hot: '<rect x="6" y="6" width="12" height="12"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    cold: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/>',
+    backend: '<rect x="4" y="3" width="16" height="7"/><rect x="4" y="14" width="16" height="7"/><path d="M8 6.5h1M8 17.5h1"/>',
+    unpack: '<path d="M12 3v13M6 10l6 6 6-6M5 21h14"/>',
+    transform: '<path d="M4 7h16M4 12h10M4 17h6M16 14l4 3-4 3"/>',
+    cache: '<rect x="5" y="5" width="14" height="14"/><path d="M9 9h6v6H9z"/>',
+    pack: '<path d="M12 21V8M6 14l6-6 6 6M5 3h14"/>'
+  };
+  const flowIcon = name => { const node = document.createElementNS("http://www.w3.org/2000/svg", "svg"); node.setAttribute("viewBox", "0 0 24 24"); node.setAttribute("aria-hidden", "true"); node.classList.add("settings-flow-icon"); node.innerHTML = FLOW_ICONS[name] || ""; return node; };
+  const flowText = (tag, key, cls) => { const node = el(tag, t(key), cls); node.dataset.i18n = key; return node; };
+  function renderFlow(container, nodes, onSelect) {
+    if (!container) return;
+    const row = el("div", undefined, "settings-flow-row"); row.style.setProperty("--flow-steps", String(nodes.length));
+    nodes.forEach((node, index) => {
+      if (index) row.append(el("span", "→", "settings-flow-arrow"));
+      const step = el(node.tab ? "button" : "div", undefined, `settings-flow-step${node.state ? ` is-${node.state}` : ""}`);
+      if (node.tab) { step.type = "button"; step.addEventListener("click", () => onSelect(node.tab)); step.title = t("settingsFlowOpenTab"); }
+      step.append(flowIcon(node.icon), el("b", t(node.titleKey)));
+      for (const line of node.lines || []) step.append(el("small", line));
+      if (node.badge) step.append(el("span", node.badge, `pill${node.badgeClass ? ` ${node.badgeClass}` : ""}`));
+      row.append(step);
+    });
+    container.replaceChildren(row, ...(container._extra || []));
+  }
+  const num = id => Number($(id)?.value) || 0, on = id => $(id)?.checked === true;
+  const mib = value => value >= 1024 ? `${(value / 1024).toFixed(value % 1024 ? 1 : 0)} GiB` : `${Math.round(value)} MiB`;
+  function cacheRuleCount() { try { return (cacheRulesEditor ? cacheRulesEditor.read() : envelope?.config.cache?.rules || []).length; } catch { return (envelope?.config.cache?.rules || []).length; } }
+  function renderCacheFlow() {
+    const container = $("cache-flow"); if (!container) return;
+    if (!container._extra) {
+      const legend = el("div", undefined, "settings-flow-legend");
+      for (const [badge, cls, key] of [["HIT", "live", "cacheFlowHit"], ["MISS", "warn", "cacheFlowMiss"], ["BYPASS", "", "cacheFlowBypass"]]) { const item = el("p", undefined, "settings-flow-legend-item"); item.append(el("span", badge, `pill ${cls}`.trim()), flowText("span", key)); legend.append(item); }
+      const disabled = flowText("p", "cacheFlowDisabled", "fine settings-flow-disabled"); container._disabled = disabled;
+      container._extra = [legend, disabled];
+    }
+    const enabled = on("cache-enabled"), prefixes = ($("cache-prefixes")?.value || "").split(/\r?\n/).map(v => v.trim()).filter(Boolean).length;
+    const sie = [["cache-sie-timeout", "cacheFlowSieTimeout"], ["cache-sie-connection", "cacheFlowSieConnection"], ["cache-sie-dns", "DNS"], ["cache-sie-tls", "TLS"]].filter(([id]) => on(id)).map(([, key]) => key.startsWith("cache") ? t(key) : key);
+    const statuses = ($("cache-sie-statuses")?.value || "").split(/[\s,]+/).filter(Boolean);
+    renderFlow(container, [
+      { icon: "client", titleKey: "cacheFlowClient", lines: [t("cacheFlowClientLine")] },
+      { icon: "rules", titleKey: "cacheFlowRules", tab: "rules", state: enabled ? "on" : "", lines: [`${cacheRuleCount()} ${t("cacheFlowRulesCount")}`, on("cache-query") ? t("cacheFlowSkipQuery") : t("cacheFlowKeepQuery"), `${prefixes} ${t("cacheFlowPrefixes")}`] },
+      { icon: "hot", titleKey: "cacheFlowHot", tab: "general", state: enabled ? "on" : "", lines: [`${mib(num("cache-memory"))} · ${num("cache-entries")} ${t("cacheFlowEntries")}`, `${t("cacheFlowMaxObject")} ${mib(num("cache-object") / 1024)}`, `${t("cacheFlowMaxTtl")} ${num("cache-ttl")} s`], badge: "HIT", badgeClass: "live" },
+      { icon: "cold", titleKey: "cacheFlowCold", tab: "cold", state: enabled && on("cache-cold-enabled") ? "on" : "", lines: on("cache-cold-enabled") ? [`${mib(num("cache-cold-bytes"))} · ${num("cache-cold-entries")} ${t("cacheFlowEntries")}`, t("cacheFlowColdLine")] : [t("cacheFlowColdOff")] },
+      { icon: "backend", titleKey: "cacheFlowBackend", tab: "resilience", lines: [t("cacheFlowMissLine"), num("cache-varnish-grace") > 0 ? `grace ${num("cache-varnish-grace")} s` : t("cacheFlowNoGrace"), sie.length || statuses.length ? `stale-if-error: ${[...sie, ...statuses].join(", ")}` : t("cacheFlowNoStale")], badge: "MISS", badgeClass: "warn" }
+    ], selectCacheTab);
+    container.classList.toggle("is-disabled", !enabled); container._disabled.hidden = enabled;
+    renderCacheTimeline();
+  }
+  function renderCacheTimeline() {
+    const box = $("cache-resilience-timeline"); if (!box) return;
+    const steps = [["cacheTimelineStored", "cacheTimelineStoredLine", "ok"]];
+    if (on("cache-proactive-enabled")) steps.push([`TTL − ${num("cache-proactive-before")} s`, `${num("cache-proactive-percent")}% ${t("cacheTimelineProactiveLine")}`, "ok"]);
+    steps.push([num("cache-varnish-grace") > 0 ? `${t("cacheTimelineAfterTtl")} · grace ${num("cache-varnish-grace")} s` : t("cacheTimelineAfterTtl"), num("cache-varnish-grace") > 0 ? t("cacheTimelineGraceLine") : t("cacheTimelineNoGraceLine"), "warn"]);
+    const sie = [["cache-sie-timeout", "cacheFlowSieTimeout"], ["cache-sie-connection", "cacheFlowSieConnection"], ["cache-sie-dns", "DNS"], ["cache-sie-tls", "TLS"]].filter(([id]) => on(id)).map(([, key]) => key.startsWith("cache") ? t(key) : key);
+    const statuses = ($("cache-sie-statuses")?.value || "").split(/[\s,]+/).filter(Boolean);
+    steps.push(["cacheTimelineBackendDown", sie.length || statuses.length ? `stale-if-error: ${[...sie, ...statuses].join(", ")}` : t("cacheFlowNoStale"), "bad"]);
+    box.replaceChildren(...steps.map(([title, line, tone]) => { const step = el("div", undefined, `settings-timeline-step is-${tone}`); step.append(el("b", title.startsWith("cache") ? t(title) : title), el("small", line.startsWith("cache") ? t(line) : line)); return step; }));
+  }
+  $("cache-form")?.addEventListener("input", renderCacheFlow); $("cache-form")?.addEventListener("change", renderCacheFlow);
+  // Outputs below are what the built-in minifiers really produce for these inputs.
+  const TRANSFORM_EXAMPLES = {
+    javascript: ["app.js", "function greet ( name ) {\n    // greeting\n    return \"Hello, \" + name ;\n}", "function greet ( name ) {\n // greeting\n return \"Hello, \" + name ;\n}"],
+    css: ["site.css", ".button {\n    color : #ffffff ;\n    /* spacing */\n    margin : 0 auto ;\n}", ".button{color :#ffffff;margin :0 auto;}"],
+    html: ["index.html", "<!-- header -->\n<h1>Hello</h1>", "\n<h1>Hello</h1>"],
+    svg: ["logo.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\">\n<!-- exported by editor -->\n<path d=\"M10 10 20 20\"/>\n</svg>", "<svg xmlns=\"http://www.w3.org/2000/svg\">\n\n<path d=\"M10 10 20 20\"/>\n</svg>"],
+    json: ["data.json", "{\n    \"name\": \"RustProxy\",\n    \"tags\": [ \"proxy\" ]\n}", "{\"name\":\"RustProxy\",\"tags\":[\"proxy\"]}"]
+  };
+  function renderTransformFlow() {
+    const container = $("transform-flow"); if (!container) return;
+    const enabled = on("transform-enabled"), ops = [["javascript", "JS"], ["css", "CSS"], ["html", "HTML"], ["svg", "SVG"], ["json", "JSON"]].filter(([id]) => on(`transform-${id}`));
+    if (!container._example) {
+      const tabs = el("div", undefined, "settings-flow-example-tabs"); tabs.setAttribute("role", "tablist"); tabs.setAttribute("aria-label", t("transformExampleBefore"));
+      for (const [id, text] of [["css", "CSS"], ["json", "JSON"], ["html", "HTML"], ["svg", "SVG"], ["javascript", "JS"]]) {
+        const tab = el("button", text); tab.type = "button"; tab.dataset.example = id; tab.setAttribute("role", "tab");
+        tab.addEventListener("click", () => { container._chosen = id; renderTransformFlow(); }); tabs.append(tab);
+      }
+      const box = el("div", undefined, "settings-flow-example"), left = el("div"), right = el("div");
+      left.append(flowText("span", "transformExampleBefore", "small-label"), el("pre", "")); right.append(flowText("span", "transformExampleAfter", "small-label"), el("pre", ""));
+      box.append(left, right); container._example = box; container._tabs = tabs;
+      const disabled = flowText("p", "transformFlowDisabled", "fine settings-flow-disabled"); container._disabled = disabled;
+      container._extra = [tabs, box, disabled];
+    }
+    const example = container._chosen || ["css", "json", "html", "svg", "javascript"].find(id => on(`transform-${id}`)) || "css", [file, before, after] = TRANSFORM_EXAMPLES[example];
+    for (const tab of container._tabs.children) { const active = tab.dataset.example === example; tab.classList.toggle("active", active); tab.setAttribute("aria-selected", String(active)); }
+    const [beforePre, afterPre] = container._example.querySelectorAll("pre"); beforePre.textContent = before; afterPre.textContent = after;
+    renderFlow(container, [
+      { icon: "backend", titleKey: "transformFlowBackend", lines: [file, t("transformFlowBackendLine")] },
+      { icon: "unpack", titleKey: "transformFlowDecode", lines: [t("transformFlowDecodeLine")] },
+      { icon: "transform", titleKey: "transformFlowTransform", state: enabled && ops.length ? "on" : "", lines: [ops.length ? ops.map(([, label]) => label).join(" · ") : t("transformFlowNoOps"), `${t("transformFlowMaxBody")} ${num("transform-max-body")} KiB`, t("transformFlowNoTransform")] },
+      { icon: "cache", titleKey: "transformFlowCache", lines: [t("transformFlowCacheLine")] },
+      { icon: "pack", titleKey: "transformFlowEncode", lines: [t("transformFlowEncodeLine")] },
+      { icon: "client", titleKey: "cacheFlowClient", lines: [t("transformFlowClientLine")] }
+    ], () => {});
+    container.classList.toggle("is-disabled", !enabled); container._disabled.hidden = enabled;
+  }
+  $("transform-form")?.addEventListener("input", renderTransformFlow); $("transform-form")?.addEventListener("change", renderTransformFlow);
+  window.rustProxySettingsFlow = { renderFlow, flowText, renderCache: renderCacheFlow, renderTransform: renderTransformFlow, num, on, mib };
+  renderTransformFlow();
+  // Security page: summary tiles, default-decision cards and a client-side
+  // simulator that mirrors src/acl.rs (any matching deny wins, then any
+  // matching allow, otherwise the default; IPv4-mapped IPv6 is treated as IPv4).
+  function renderSecuritySummary() {
+    const box = $("security-summary"); if (!box) return;
+    const tokens = $("api-token-list")?.querySelectorAll(".certificate-api-credential-item") || [];
+    const rw = [...tokens].filter(item => item.querySelector(".pill.warn")).length, policies = envelope?.config.host_policies?.length || 0;
+    const tile = (target, value, titleKey, line, tone) => {
+      const node = el("button", undefined, `security-summary-tile${tone ? ` is-${tone}` : ""}`); node.type = "button";
+      node.append(el("b", value), flowText("span", titleKey), el("small", line));
+      node.addEventListener("click", () => { const card = $(target); card?.scrollIntoView({ block: "start", behavior: "smooth" }); card?.focus?.({ preventScroll: true }); });
+      return node;
+    };
+    box.replaceChildren(
+      tile("security-account-card", $("session-user")?.textContent || "-", "securitySummaryAccount", $("session-expiry")?.textContent || "", "ok"),
+      tile("api-tokens-card", String(tokens.length), "securitySummaryTokens", tokens.length ? `${tokens.length - rw} RO · ${rw} RW · ${t("securitySummaryTokensLine")}` : t("apiTokenEmpty"), rw ? "warn" : ""),
+      tile("security-policy-card", String(policies), "securitySummaryPolicies", policies ? t("securitySummaryPoliciesLine") : t("securitySummaryNoPolicies"), "")
+    );
+  }
+  for (const id of ["api-token-list", "host-policy-list", "session-user", "session-expiry"]) { const node = $(id); if (node && typeof MutationObserver !== "undefined") new MutationObserver(renderSecuritySummary).observe(node, { childList: true, characterData: true, subtree: true }); }
+  renderSecuritySummary();
+  function parseIp(text, collapseMapped = true) {
+    let value = String(text || "").trim().replace(/^\[|\]$/g, "");
+    const v4 = part => { const items = part.split("."); if (items.length !== 4 || items.some(item => !/^\d{1,3}$/.test(item) || Number(item) > 255)) return null; return items.reduce((acc, item) => (acc << 8n) | BigInt(item), 0n); };
+    if (!value.includes(":")) { const n = v4(value); return n === null ? null : { v: 4, n }; }
+    const zone = value.indexOf("%"); if (zone >= 0) value = value.slice(0, zone);
+    let tail = [];
+    const lastColon = value.lastIndexOf(":");
+    if (value.slice(lastColon + 1).includes(".")) { const n = v4(value.slice(lastColon + 1)); if (n === null) return null; tail = [Number(n >> 16n), Number(n & 0xffffn)].map(x => x.toString(16)); value = value.slice(0, lastColon + 1) + tail.join(":"); }
+    const halves = value.split("::"); if (halves.length > 2) return null;
+    const parts = halves.map(half => half ? half.split(":") : []);
+    if (parts.flat().some(item => !/^[0-9a-f]{1,4}$/i.test(item))) return null;
+    const missing = 8 - parts.flat().length; if (halves.length === 1 ? missing !== 0 : missing < 1) return null;
+    const groups = halves.length === 1 ? parts[0] : [...parts[0], ...Array(missing).fill("0"), ...parts[1]];
+    const n = groups.reduce((acc, item) => (acc << 16n) | BigInt(parseInt(item, 16)), 0n);
+    if (collapseMapped && n >> 32n === 0xffffn) return { v: 4, n: n & 0xffffffffn };
+    return { v: 6, n };
+  }
+  function parseNetwork(text) {
+    const [address, prefixText, extra] = String(text).split("/"); const ip = extra === undefined ? parseIp(address, false) : null; if (!ip) return null;
+    const bits = ip.v === 4 ? 32 : 128, prefix = prefixText === undefined ? bits : Number(prefixText);
+    if (!Number.isInteger(prefix) || prefix < 0 || prefix > bits || (prefixText !== undefined && !/^\d+$/.test(prefixText))) return null;
+    return { ...ip, prefix, bits };
+  }
+  function networkContains(net, ip) {
+    if (net.v !== ip.v) return false;
+    const shift = BigInt(net.bits - net.prefix);
+    return (net.n >> shift) === (ip.n >> shift);
+  }
+  function renderPolicySimulator() {
+    const results = $("policy-simulator-results"), input = $("policy-simulator-ips"); if (!results || !input) return;
+    const ips = (input.value || input.placeholder).split(/[\s,;]+/).map(v => v.trim()).filter(Boolean).slice(0, 8);
+    let rules = [];
+    try { rules = parseRules($("policy-rules").value); }
+    catch (error) { results.replaceChildren(el("p", error.message, "fine acl-simulator-error")); return; }
+    const fallback = $("policy-default").value === "allow" ? "allow" : "deny";
+    let anyDns = false;
+    const rows = ips.map(text => {
+      const row = el("div", undefined, "acl-simulator-row"), ip = parseIp(text);
+      row.append(el("code", text));
+      if (!ip) { row.append(flowText("span", "policySimulatorInvalidIp", "fine"), el("span", "?", "pill")); return row; }
+      let deny = null, allow = null, dns = false;
+      for (const rule of rules) {
+        const net = parseNetwork(rule.network);
+        if (!net) { dns = true; continue; }
+        if (networkContains(net, ip)) { if (rule.action === "deny") { deny = rule; break; } allow ||= rule; }
+      }
+      const matched = deny || allow, decision = matched ? matched.action : fallback;
+      const reason = matched ? `${t("policySimulatorMatches")} ${matched.action} ${matched.network}` : `${t("policySimulatorNoMatch")} (${t(fallback)})`;
+      anyDns ||= dns && !deny;
+      row.append(el("span", reason, "fine"), el("span", decision === "allow" ? t("policySimulatorAllowed") : "403", `pill ${decision === "allow" ? "live" : "danger"}`));
+      return row;
+    });
+    results.replaceChildren(...rows);
+    if (anyDns) results.append(flowText("p", "policySimulatorDns", "fine acl-simulator-note"));
+  }
+  function syncPolicyDefaultCards() {
+    const value = $("policy-default")?.value || "deny";
+    for (const radio of document.querySelectorAll('#policy-default-cards input')) { radio.checked = radio.value === value; radio.closest(".vh-www-choice").classList.toggle("is-selected", radio.checked); }
+    renderPolicySimulator();
+  }
+  for (const radio of document.querySelectorAll('#policy-default-cards input')) radio.addEventListener("change", () => { if (!radio.checked) return; $("policy-default").value = radio.value; $("policy-default").dispatchEvent(new Event("change", { bubbles: true })); });
+  for (const id of ["policy-default", "policy-rules", "policy-simulator-ips"]) for (const type of ["input", "change"]) $(id)?.addEventListener(type, syncPolicyDefaultCards);
+  $("host-policy-form")?.addEventListener("reset", () => setTimeout(syncPolicyDefaultCards));
+  $("security-policy-editor")?.addEventListener("toggle", syncPolicyDefaultCards);
+  window.rustProxySecurityPage = { renderSummary: renderSecuritySummary, syncPolicy: syncPolicyDefaultCards, parseIp, parseNetwork, networkContains };
+  syncPolicyDefaultCards();
+  renderCacheFlow();
   const cacheGuideDialog = $("cache-vcl-guide-dialog");
   let guideEditor = null;
   let guideIsLocal = false;

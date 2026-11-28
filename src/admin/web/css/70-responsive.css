@@ -886,9 +886,17 @@
     min-width: 0;
   }
 
+  .backend-table-tools {
+    position: relative;
+  }
+
+  .backend-column-picker {
+    position: static;
+  }
+
   .backend-column-options {
-    right: auto;
-    left: 0;
+    right: 0;
+    left: auto;
   }
 
   .vhost-card-head .entity-actions {
@@ -1103,7 +1111,6 @@
     max-height: calc((calc(55dvh - 230px)) / var(--ui-scale, 1));
   }
 
-  .page-editor,
   .h3-editor .vh-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -1893,6 +1900,7 @@
 .docker-service-editor[open]:not(.docker-service-metrics)>.docker-protocol-editor,
 .docker-service-editor[open]:not(.docker-service-metrics)>.docker-security-editor,
 .docker-service-editor[open]:not(.docker-service-metrics)>.docker-diagnostics-editor,
+.docker-service-editor[open]:not(.docker-service-metrics)>.docker-policy-editor,
 .docker-service-editor[open]:not(.docker-service-metrics)>.docker-timeout-editor {
   margin-top: 10px;
 }

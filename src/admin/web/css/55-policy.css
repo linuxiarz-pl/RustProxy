@@ -457,11 +457,7 @@
   min-width: 520px;
 }
 
-/* HTTP policies are nested in the Docker service "Headers" section and use the
-   same disclosure row as the other Docker service sections. */
-.docker-headers-editor .docker-policy-editor {
-  margin-top: 12px;
-}
+/* Docker service "HTTP policies" uses the same disclosure row as the other sections. */
 
 .docker-policy-editor>.http-policy-editor {
   margin-top: 10px;

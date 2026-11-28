@@ -16457,6 +16457,106 @@
         ]
       }
     },
+    "/api/pages/preview": {
+      "get": {
+        "summary": "Preview a local page (404 hosts) as the proxy would render it",
+        "tags": [
+          "Configuration"
+        ],
+        "operationId": "get_api_pages_preview",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "welcome",
+                "empty",
+                "html",
+                "builtin",
+                "cloudflare",
+                "cloudflare_welcome",
+                "cloudflare_placeholder"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 200,
+              "maximum": 599,
+              "default": 404
+            }
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "required": false,
+            "description": "404 host ID; with kind=html previews that host's saved custom HTML",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slot",
+            "in": "query",
+            "required": false,
+            "description": "With kind=html: saved default response to preview — direct_ip, unknown_host, response, fallback or error-<code>",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vhost",
+            "in": "query",
+            "required": false,
+            "description": "With slot: read the per-vhost default responses of this vhost instead of the global ones",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rendered page body, served with a sandbox Content-Security-Policy (opaque origin, no scripts) and framing limited to the panel",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid kind or status"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Invalid origin"
+          },
+          "404": {
+            "description": "No saved custom HTML for this 404 host or default response"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ]
+      }
+    },
     "/api/certificate-api/{key_id}/regenerate": {
       "post": {
         "summary": "Regenerate an existing bearer token, preserving its settings and Key ID",

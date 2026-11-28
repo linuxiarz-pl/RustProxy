@@ -83,7 +83,11 @@ For common Apache 2.2 migrations, `Order deny,allow`, `Order allow,deny`, `Order
 
 ## Admin editor layout
 
-In **Web Server → Edit → Delivery**, static file delivery, dynamic compression and precompressed assets have separate sections. In **PHP-FPM**, profile/endpoint, request options, resource limits and FastCGI/php.ini overrides are grouped. Disabled local controls indicate that PHP is off or a shared profile owns those settings; selection and saved values behave as before.
+The service list uses the same cards as Vhosts: usage and backend labels, ID and document root, **Edit / Copy / Delete**, a detail strip (FastCGI backend, index/try_files, .htaccess, delivery, Cache-Control, hardening, used by) and live metrics. **Copy** opens a new service with the same settings and an ID generated from the new name.
+
+The editor tabs are General, Routing, FastCGI / PHP, .htaccess, Cache & headers, Delivery, MIME and Security. **General** starts with the service type (static files, SPA, PHP application with a framework preset, downloads, custom); choosing a type applies the matching preset to ordinary fields, which stay editable — the document root, ID/name and FastCGI endpoint are not replaced. **FastCGI / PHP** first asks where the settings come from: a **shared FastCGI profile** (a read-only summary with *Edit profile* and *Manage FastCGI profiles*) or **settings of this service** (endpoint, handler, request options, limits and php.ini overrides). In **Delivery**, static file delivery, dynamic compression and precompressed assets have separate sections.
+
+**FastCGI profiles** list each profile with handler, number of services and endpoint; an expanded profile groups Profile and connection, Timeouts and capacity, Custom FastCGI parameters and PHP-FPM options (php.ini, PHP-FPM only). **Copy** creates a new profile with the same settings. A profile used by a Web Service cannot be deleted.
 
 ## FastCGI and error responses
 

@@ -581,7 +581,7 @@ function applyBackendOverviewView() {
       const cell = el("td"); cell.dataset.boColumn = id;
       if (id === "toggle") {
         const button = el("button", undefined, "bo-expand"); button.type = "button"; button.dataset.uiIconName = "none"; button.dataset.boKey = item.key;
-        button.setAttribute("aria-expanded", String(open)); button.setAttribute("aria-label", t("backendDetailsToggle")); button.title = t("backendDetailsToggle");
+        button.setAttribute("aria-expanded", String(open)); button.setAttribute("aria-label", t("backendDetailsToggle")); button.title = t("backendDetailsToggle"); button.dataset.i18nAria = "backendDetailsToggle"; button.dataset.i18nTitle = "backendDetailsToggle";
         button.addEventListener("click", () => { if (boOpen.has(item.key)) boOpen.delete(item.key); else boOpen.add(item.key); applyBackendOverviewView(); });
         cell.append(button);
       } else if (id === "identity") {
@@ -996,6 +996,8 @@ function renderStatus(status) {
   const editingHasProxy = editingVhost && vhostRequiresProxy(editingVhost);
   $("vhost-health-live").hidden = !!editingVhost && !editingHasProxy;
   $("vhost-health-live").textContent = editing ? (editingHasProxy ? (summaries.get(editing) || t("vhHealthEmpty")) : "") : t("vhNewHealthHint");
+  // The live line is shown inside the Backend health tab, not between the title and the tabs.
+  const liveTab = $("vhost-health-live-tab"); if (liveTab) { liveTab.hidden = $("vhost-health-live").hidden; liveTab.textContent = $("vhost-health-live").textContent; }
 }
 form.addEventListener("input", changed); form.addEventListener("change", changed);
 form.addEventListener("submit", async event => {

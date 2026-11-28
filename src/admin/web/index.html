@@ -954,7 +954,7 @@
                                 </select></label><button class="quiet backend-sort-direction"
                                 data-i18n-aria="backendSortAscending" id="docker-vhost-sort-direction"
                                 type="button">↑</button><label class="check compact-check docker-live-switch"
-                                title="Refresh this view from RustProxy memory every 5 seconds"><input class="switch"
+                                data-i18n-title="dockerLiveViewHelp" title="Refresh this view from RustProxy memory every 5 seconds"><input class="switch"
                                     id="docker-live-refresh" type="checkbox" /><span data-i18n="dockerLiveView">Live
                                     view</span></label><button class="primary" data-i18n="dockerPublishedOpen"
                                 id="docker-published-open" type="button">Published apps</button><button class="outline"
@@ -2069,32 +2069,30 @@
                     </article>
                 </section>
                 <section class="panel" hidden="" id="panel-settings">
-                    <div class="settings-shortcuts">
-                        <div><b data-i18n="security">Security</b>
-                            <p class="fine" data-i18n="settingsSecurityHint">Accounts and ACLs are global; SSL and
-                                response policies also have per-vhost controls.</p>
-                        </div><button class="outline" data-i18n="security" id="settings-security-open"
-                            type="button">Security</button><button class="quiet" data-i18n="vhosts"
-                            id="settings-vhost-open" type="button">Vhosts</button>
-                    </div>
                     <div class="settings-filter-row">
                         <label class="settings-filter"><span class="small-label" data-i18n="settingsSearch">Find
                                 settings</span><input autocomplete="off"
                                 data-i18n-placeholder="settingsSearchPlaceholder" id="settings-search"
                                 placeholder="Search settings..." type="search" /></label>
                         <span class="fine" id="settings-search-status" role="status"></span>
+                        <div class="settings-shortcuts">
+                            <p class="fine" data-i18n="settingsSecurityHint">Accounts and ACLs are global; SSL and
+                                response policies also have per-vhost controls.</p><button class="outline"
+                                data-i18n="security" id="settings-security-open" type="button">Security</button><button
+                                class="quiet" data-i18n="vhosts" id="settings-vhost-open" type="button">Vhosts</button>
+                        </div>
                     </div>
-                    <nav aria-label="Settings" class="settings-tabs" id="settings-tabs" role="tablist"><button
+                    <nav aria-label="Settings" class="settings-tabs" data-i18n-aria="settings" id="settings-tabs" role="tablist"><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupPanel">Panel</span><button
                             aria-controls="settings-page-appearance" aria-selected="false" data-i18n="appearance"
                             data-settings-tab="appearance" id="settings-tab-appearance" role="tab" tabindex="-1"
-                            type="button"></button><button aria-controls="settings-page-listeners" aria-selected="false"
+                            type="button"></button><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupNetwork">Network & input</span><button aria-controls="settings-page-listeners" aria-selected="false"
                             data-i18n="listeners" data-settings-tab="listeners" id="settings-tab-listeners" role="tab"
                             tabindex="-1" type="button"></button><button aria-controls="settings-page-connections"
                             aria-selected="false" data-i18n="httpConnections" data-settings-tab="connections"
                             id="settings-tab-connections" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-docker-agents" aria-selected="false" data-i18n="dockerAgents"
                             data-settings-tab="docker-agents" id="settings-tab-docker-agents" role="tab" tabindex="-1"
-                            type="button"></button><button aria-controls="settings-page-policies" aria-selected="false"
+                            type="button"></button><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupTraffic">Traffic & responses</span><button aria-controls="settings-page-policies" aria-selected="false"
                             data-i18n="policyRulesTitle" data-settings-tab="policies" id="settings-tab-policies"
                             role="tab" tabindex="-1" type="button">Rules & headers</button><button
                             aria-controls="settings-page-cache" aria-selected="false" data-i18n="cacheSettings"
@@ -2106,7 +2104,7 @@
                             data-i18n="forwardingSettings" data-settings-tab="forwarding" id="settings-tab-forwarding"
                             role="tab" tabindex="-1" type="button"></button><button aria-controls="settings-page-pages"
                             aria-selected="false" data-i18n="globalPages" data-settings-tab="pages"
-                            id="settings-tab-pages" role="tab" tabindex="-1" type="button"></button><button
+                            id="settings-tab-pages" role="tab" tabindex="-1" type="button"></button><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupObservability">Observability</span><button
                             aria-controls="settings-page-logging" aria-selected="false" data-i18n="logging"
                             data-settings-tab="logging" id="settings-tab-logging" role="tab" tabindex="-1"
                             type="button"></button><button aria-controls="settings-page-geoip" aria-selected="false"
@@ -2116,23 +2114,23 @@
                             id="settings-tab-prometheus" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-alerts" aria-selected="false" data-i18n="alertSettingsTitle"
                             data-settings-tab="alerts" id="settings-tab-alerts" role="tab" tabindex="-1"
+                            type="button"></button><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupAdministration">Administration</span><button
+                            aria-controls="settings-page-security" aria-selected="false" data-i18n="security"
+                            data-settings-tab="security" id="settings-tab-security" role="tab" tabindex="-1"
                             type="button"></button><button aria-controls="settings-page-administration"
                             aria-selected="false" data-i18n="administration" data-settings-tab="administration"
                             id="settings-tab-administration" role="tab" tabindex="-1" type="button"></button><button
                             aria-controls="settings-page-system-info" aria-selected="false"
                             data-i18n="systemInformation" data-settings-tab="system-info" id="settings-tab-system-info"
-                            role="tab" tabindex="-1" type="button"></button><button
-                            aria-controls="settings-page-certificate-api" aria-selected="false"
-                            data-i18n="certificateApiTitle" data-settings-tab="certificate-api"
-                            id="settings-tab-certificate-api" role="tab" tabindex="-1" type="button"></button><button
+                            role="tab" tabindex="-1" type="button"></button><button aria-controls="settings-page-manual-config"
+                            aria-selected="false" data-i18n="manualConfig" data-settings-tab="manual-config"
+                            id="settings-tab-manual-config" role="tab" tabindex="-1" type="button"></button><span aria-hidden="true" class="settings-nav-group" data-i18n="settingsGroupTls">TLS & certificates</span><button
                             aria-controls="settings-page-tls-policy" aria-selected="false" data-i18n="tlsPolicy"
                             data-settings-tab="tls-policy" id="settings-tab-tls-policy" role="tab" tabindex="-1"
-                            type="button"></button><button aria-controls="settings-page-manual-config"
-                            aria-selected="false" data-i18n="manualConfig" data-settings-tab="manual-config"
-                            id="settings-tab-manual-config" role="tab" tabindex="-1" type="button"></button><button
-                            aria-controls="settings-page-security" aria-selected="false" data-i18n="security"
-                            data-settings-tab="security" id="settings-tab-security" role="tab" tabindex="-1"
-                            type="button"></button></nav>
+                            type="button"></button><button
+                            aria-controls="settings-page-certificate-api" aria-selected="false"
+                            data-i18n="certificateApiTitle" data-settings-tab="certificate-api"
+                            id="settings-tab-certificate-api" role="tab" tabindex="-1" type="button"></button></nav>
                     <div class="settings-pages" id="settings-pages">
                         <div aria-labelledby="settings-tab-appearance" class="settings-page"
                             data-settings-page="appearance" hidden="" id="settings-page-appearance" role="tabpanel">
@@ -2519,12 +2517,11 @@
                         </div>
                         <section aria-labelledby="settings-tab-policies" class="settings-page"
                             data-settings-page="policies" hidden="" id="settings-page-policies" role="tabpanel">
-                            <div class="card edit-form">
+                            <div class="card edit-form policy-settings-card">
                                 <div class="card-heading">
-                                    <h2 data-i18n="policyRulesTitle">Rules & headers</h2><span class="pill live"
-                                        data-i18n="hotApply">LIVE APPLY</span>
+                                    <h2 data-i18n="policyRulesTitle">Rules & headers</h2>
                                 </div>
-                                <nav aria-label="Rules and headers" class="settings-tabs sub-tabs"
+                                <nav aria-label="Rules and headers" class="settings-tabs sub-tabs" data-i18n-aria="policyRulesTitle"
                                     id="policy-settings-tabs" role="tablist">
                                     <button aria-selected="true" data-policy-settings-tab="block-allow"
                                         data-i18n="globalBlockAllow" type="button">Global block / allow</button>
@@ -2538,13 +2535,12 @@
                                     <button aria-selected="false" data-policy-settings-tab="response"
                                         data-i18n="responseSettings" type="button">Client response</button>
                                 </nav>
-                            </div>
                             <div data-policy-settings-page="block-allow">
-                                <form class="card edit-form global-policy-form" id="global-security-form">
+                                <form class="edit-form embedded-settings-form global-policy-form" id="global-security-form">
                                     <div class="card-heading">
                                         <div><span class="small-label" data-i18n="globalPolicyScope">PUBLIC HTTP
                                                 LISTENERS</span>
-                                            <h2 data-i18n="globalBlockAllow">Global block / allow</h2>
+                                            <h3 data-i18n="globalBlockAllow">Global block / allow</h3>
                                         </div><span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                     </div>
                                     <p class="fine" data-i18n="globalPolicyHelp">These rules apply before routing to the
@@ -2676,11 +2672,11 @@
                                 </form>
                             </div>
                             <div data-policy-settings-page="security-headers" hidden="">
-                                <form class="card edit-form global-policy-form" id="global-security-headers-form">
+                                <form class="edit-form embedded-settings-form global-policy-form" id="global-security-headers-form">
                                     <div class="card-heading">
                                         <div><span class="small-label" data-i18n="globalPolicyScope">PUBLIC HTTP
                                                 LISTENERS</span>
-                                            <h2 data-i18n="globalSecurityHeaders">Security headers</h2>
+                                            <h3 data-i18n="globalSecurityHeaders">Security headers</h3>
                                         </div><span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                     </div>
                                     <p class="fine" data-i18n="globalHeadersSecurityHelp">Global response-header
@@ -2731,9 +2727,9 @@
                                 </form>
                             </div>
                             <div data-policy-settings-page="headers" hidden="">
-                                <form class="card edit-form" id="headers-form">
+                                <form class="edit-form embedded-settings-form" id="headers-form">
                                     <div class="card-heading">
-                                        <h2 data-i18n="customHeaders">Global custom headers</h2><span class="pill live"
+                                        <h3 data-i18n="customHeaders">Global custom headers</h3><span class="pill live"
                                             data-i18n="hotApply">LIVE APPLY</span>
                                     </div>
                                     <p class="fine" data-i18n="globalHeadersHelp">Request rules go to the backend;
@@ -2756,9 +2752,9 @@
                                 </form>
                             </div>
                             <div data-policy-settings-page="policy" hidden="">
-                                <form class="card edit-form" id="policy-form">
+                                <form class="edit-form embedded-settings-form" id="policy-form">
                                     <div class="card-heading">
-                                        <h2 data-i18n="policyTitle">HTTP policies</h2>
+                                        <h3 data-i18n="policyTitle">HTTP policies</h3>
                                         <span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                     </div>
                                     <div id="global-policy-rules-root"></div>
@@ -2767,9 +2763,9 @@
                                 </form>
                             </div>
                             <div data-policy-settings-page="response" hidden="">
-                                <form class="card edit-form" id="response-form">
+                                <form class="edit-form embedded-settings-form" id="response-form">
                                     <div class="card-heading">
-                                        <h2 data-i18n="responseSettings">Client response</h2><span class="pill live"
+                                        <h3 data-i18n="responseSettings">Client response</h3><span class="pill live"
                                             data-i18n="hotApply">LIVE APPLY</span>
                                     </div>
                                     <label data-i18n="serverHeader" for="server-mode">Server header</label><select
@@ -2813,6 +2809,7 @@
                                             type="submit">Apply response settings</button></div>
                                 </form>
                             </div>
+                            </div>
                         </section>
                         <div aria-labelledby="settings-tab-cache" class="settings-page" data-settings-page="cache"
                             hidden="" id="settings-page-cache" role="tabpanel">
@@ -2825,6 +2822,11 @@
                                         <span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                     </div>
                                 </div>
+                                <p class="fine settings-page-intro" data-i18n="cacheFlowIntro">Backend responses stored
+                                    in memory (HOT) and optionally on disk (COLD). Select a step to open its
+                                    settings.</p>
+                                <section class="settings-flow cache-flow" id="cache-flow"
+                                    aria-label="Cache request flow" data-i18n-aria="cacheFlowTitle"></section>
                                 <nav aria-label="Cache settings" class="settings-tabs sub-tabs" id="cache-settings-tabs"
                                     role="tablist">
                                     <button aria-selected="true" data-cache-settings-tab="general"
@@ -2970,6 +2972,7 @@
 
                                 </div>
                                 <div data-cache-settings-page="resilience" hidden>
+                                    <div class="settings-timeline" id="cache-resilience-timeline"></div>
                                     <h3 class="subheading" data-i18n="cacheCollapseTitle">Request collapsing</h3>
                                     <label class="check"><input class="switch" id="cache-collapse-enabled"
                                             type="checkbox" /><span data-i18n="cacheCollapseEnable">Collapse concurrent
@@ -3194,6 +3197,8 @@
                                 <p class="fine" data-i18n="transformHelp">Transformation happens after upstream decoding
                                     and before cache storage and client compression. Each vhost must opt in separately.
                                 </p>
+                                <section class="settings-flow transform-flow" id="transform-flow"
+                                    aria-label="Response transformation flow" data-i18n-aria="transformFlowTitle"></section>
                                 <div class="card soft-card cache-memory-sizing">
                                     <div class="card-heading">
                                         <h3 data-i18n="transformResourcePresetTitle">Resource preset</h3>
@@ -3234,19 +3239,19 @@
                                 <div class="switch-grid transform-operations-grid">
                                     <label class="check"><input class="switch" id="transform-javascript"
                                             type="checkbox" /><span data-i18n="transformJavascript">JavaScript
-                                            minification</span></label>
+                                            minification</span><small class="switch-help" data-i18n="transformJavascriptHelp"></small></label>
                                     <label class="check"><input class="switch" id="transform-css"
                                             type="checkbox" /><span data-i18n="transformCss">CSS
-                                            minification</span></label>
+                                            minification</span><small class="switch-help" data-i18n="transformCssHelp"></small></label>
                                     <label class="check"><input class="switch" id="transform-html"
                                             type="checkbox" /><span data-i18n="transformHtml">HTML
-                                            minification</span></label>
+                                            minification</span><small class="switch-help" data-i18n="transformHtmlHelp"></small></label>
                                     <label class="check"><input class="switch" id="transform-svg"
                                             type="checkbox" /><span data-i18n="transformSvg">SVG
-                                            optimization</span></label>
+                                            optimization</span><small class="switch-help" data-i18n="transformSvgHelp"></small></label>
                                     <label class="check"><input class="switch" id="transform-json"
                                             type="checkbox" /><span data-i18n="transformJson">JSON
-                                            compaction</span></label>
+                                            compaction</span><small class="switch-help" data-i18n="transformJsonHelp"></small></label>
                                 </div>
                                 <label data-i18n="transformExtensions" for="transform-extensions">Allowed file
                                     extensions, one per line</label>
@@ -4124,7 +4129,39 @@
                                 <button class="outline" data-i18n="securityAuditOpen" id="security-audit-open"
                                     type="button">Administration audit</button>
                             </div>
+                            <div class="security-summary" id="security-summary"></div>
                             <div class="security-stack">
+                                <article class="card security-account-card" id="security-account-card" tabindex="-1">
+                                    <div class="card-heading">
+                                        <div><span class="small-label" data-i18n="currentSession">CURRENT SESSION</span>
+                                            <h2 class="session-user" id="session-user"></h2>
+                                        </div>
+                                        <button class="outline" data-i18n="revokeAll" id="revoke-sessions"
+                                            type="button">Sign out all sessions</button>
+                                    </div>
+                                    <p class="fine" id="session-expiry"></p>
+                                    <p class="fine security-note" data-i18n="recoveryHelp">Lost access? Run rust-proxy
+                                        admin reset-password locally. Existing sessions will be revoked.</p>
+                                    <details class="security-editor" id="security-password-editor">
+                                        <summary><span data-i18n="changePassword">Change password</span><small
+                                                class="fine" data-i18n="securityPasswordHint">Requires the current
+                                                password and signs out all sessions.</small></summary>
+                                        <form class="edit-form security-inline-form" id="password-form">
+                                            <label data-i18n="currentPassword" for="current-password">Current
+                                                password</label><input autocomplete="current-password"
+                                                id="current-password" maxlength="128" required="" type="password" />
+                                            <label data-i18n="newPassword" for="new-password">New password (12-128 UTF-8
+                                                bytes)</label><input autocomplete="new-password" id="new-password"
+                                                maxlength="128" minlength="12" required="" type="password" />
+                                            <label data-i18n="confirmPassword" for="new-password-confirm">Confirm
+                                                password</label><input autocomplete="new-password"
+                                                id="new-password-confirm" maxlength="128" minlength="12" required=""
+                                                type="password" />
+                                            <div class="form-actions"><button class="primary" data-i18n="savePassword"
+                                                    type="submit">Change and sign out</button></div>
+                                        </form>
+                                    </details>
+                                </article>
                                 <article class="card edit-form certificate-api-card" id="api-tokens-card" tabindex="-1">
                                     <div class="card-heading">
                                         <h2 data-i18n="generalApiTokensTitle">API tokens (RO/RW)</h2>
@@ -4187,38 +4224,7 @@
                                         <pre class="metrics-example" id="api-token-example"></pre>
                                     </details>
                                 </article>
-                                <article class="card security-account-card">
-                                    <div class="card-heading">
-                                        <div><span class="small-label" data-i18n="currentSession">CURRENT SESSION</span>
-                                            <h2 class="session-user" id="session-user"></h2>
-                                        </div>
-                                        <button class="outline" data-i18n="revokeAll" id="revoke-sessions"
-                                            type="button">Sign out all sessions</button>
-                                    </div>
-                                    <p class="fine" id="session-expiry"></p>
-                                    <p class="fine security-note" data-i18n="recoveryHelp">Lost access? Run rust-proxy
-                                        admin reset-password locally. Existing sessions will be revoked.</p>
-                                    <details class="security-editor" id="security-password-editor">
-                                        <summary><span data-i18n="changePassword">Change password</span><small
-                                                class="fine" data-i18n="securityPasswordHint">Requires the current
-                                                password and signs out all sessions.</small></summary>
-                                        <form class="edit-form security-inline-form" id="password-form">
-                                            <label data-i18n="currentPassword" for="current-password">Current
-                                                password</label><input autocomplete="current-password"
-                                                id="current-password" maxlength="128" required="" type="password" />
-                                            <label data-i18n="newPassword" for="new-password">New password (12-128 UTF-8
-                                                bytes)</label><input autocomplete="new-password" id="new-password"
-                                                maxlength="128" minlength="12" required="" type="password" />
-                                            <label data-i18n="confirmPassword" for="new-password-confirm">Confirm
-                                                password</label><input autocomplete="new-password"
-                                                id="new-password-confirm" maxlength="128" minlength="12" required=""
-                                                type="password" />
-                                            <div class="form-actions"><button class="primary" data-i18n="savePassword"
-                                                    type="submit">Change and sign out</button></div>
-                                        </form>
-                                    </details>
-                                </article>
-                                <article class="card security-policy-card">
+                                <article class="card security-policy-card" id="security-policy-card" tabindex="-1">
                                     <div class="card-heading">
                                         <div><span class="small-label" data-i18n="securityAccessControl">ACCESS
                                                 CONTROL</span>
@@ -4238,15 +4244,30 @@
                                                 comma-separated</label><input id="policy-hosts"
                                                 placeholder="app.localhost" required="" />
                                             <label data-i18n="aclDefault" for="policy-default">Default
-                                                decision</label><select id="policy-default">
+                                                decision</label><select id="policy-default" class="policy-default-select">
                                                 <option data-i18n="deny" value="deny">Deny</option>
                                                 <option data-i18n="allow" value="allow">Allow</option>
                                             </select>
+                                            <div class="vh-www-choices policy-default-cards" id="policy-default-cards" role="radiogroup"
+                                                aria-label="Default decision" data-i18n-aria="aclDefault">
+                                                <label class="vh-www-choice"><input name="policy-default-card" type="radio" value="allow" /><span
+                                                        class="vh-www-choice-copy"><b data-i18n="policyDefaultAllowTitle">Allow by default</b><small
+                                                            data-i18n="policyDefaultAllowHelp">block only the listed deny CIDRs</small></span></label>
+                                                <label class="vh-www-choice"><input name="policy-default-card" type="radio" value="deny" /><span
+                                                        class="vh-www-choice-copy"><b data-i18n="policyDefaultDenyTitle">Deny by default</b><small
+                                                            data-i18n="policyDefaultDenyHelp">allow only the listed allow CIDRs</small></span></label>
+                                            </div>
                                             <label data-i18n="aclRules" for="policy-rules">Rules: allow/deny followed by
                                                 CIDR, one per line</label><textarea id="policy-rules"
                                                 placeholder="allow 127.0.0.1/32" rows="4" spellcheck="false"></textarea>
                                             <p class="fine" data-i18n="aclHelp">Deny wins. Route allow never overrides
                                                 host deny. The socket client IP is used.</p>
+                                            <section class="acl-simulator" id="policy-simulator" aria-live="polite">
+                                                <label for="policy-simulator-ips"><span data-i18n="policySimulatorTitle">How will it decide?</span>
+                                                    <input id="policy-simulator-ips" placeholder="10.1.2.3, 203.0.113.9, 2001:db8::5"
+                                                        spellcheck="false" autocomplete="off" /></label>
+                                                <div class="acl-simulator-results" id="policy-simulator-results"></div>
+                                            </section>
                                             <div class="form-actions"><button class="primary" data-i18n="savePolicy"
                                                     type="submit">Apply host policy</button></div>
                                         </form>
@@ -4805,7 +4826,10 @@ curl -sS -D - -o /dev/null \
                     <fieldset class="vh-group vh-wide">
                         <legend data-i18n="webServicePresetTitle">Configuration preset</legend>
                         <div class="vh-grid">
-                            <label><span data-i18n="webServicePreset">Preset</span><select id="web-service-preset">
+                            <div class="vh-wide vh-www-choices web-service-kinds" id="web-service-kinds" role="radiogroup"
+                                aria-labelledby="web-service-kind-title"></div>
+                            <span hidden id="web-service-kind-title" data-i18n="webServiceKindTitle">Service type</span>
+                            <label id="web-service-preset-field"><span data-i18n="webServicePreset">Preset</span><select id="web-service-preset">
                                     <option data-i18n="webServicePresetCustom" value="custom">Custom</option>
                                     <option data-i18n="webServicePresetStatic" value="static">Static site</option>
                                     <option data-i18n="webServicePresetSpa" value="spa">SPA</option>
@@ -4837,6 +4861,9 @@ curl -sS -D - -o /dev/null \
                                 service ID/name and PHP-FPM endpoint are not replaced.</p>
                         </div>
                     </fieldset>
+                    <section class="vh-wide vh-setting-section web-service-setting-section">
+                        <h3 data-i18n="webServiceGeneralSection">General settings</h3>
+                        <div class="vh-grid">
                     <label><span data-i18n="webServiceName">Name</span><input id="web-service-name" maxlength="96"
                             required="" /></label>
                     <label class="auto-id-field"><span data-i18n="webServiceId">Service ID</span><input
@@ -4850,6 +4877,8 @@ curl -sS -D - -o /dev/null \
                             used when PHP-FPM is enabled.</small></label>
                     <label class="check"><input class="switch" id="web-service-listing" type="checkbox" /><span
                             data-i18n="webServiceDirectoryListing">Directory listing</span></label>
+                        </div>
+                    </section>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="routing" hidden>
                     <label class="vh-wide"><span data-i18n="webServiceTryFiles">try_files</span><textarea
@@ -4995,8 +5024,10 @@ curl -sS -D - -o /dev/null \
                     <section class="vh-wide vh-setting-section web-service-setting-section">
                         <h3 data-i18n="webServicePhpSourceSection">FastCGI configuration source and endpoint</h3>
                         <div class="vh-grid">
-                            <label class="vh-wide"><span data-i18n="phpProfileSelect">FastCGI configuration
-                                    source</span>
+                            <div class="vh-wide vh-www-choices web-service-php-sources" id="web-service-php-sources"
+                                role="radiogroup" aria-labelledby="web-service-php-sources-title"></div>
+                            <span hidden id="web-service-php-sources-title" data-i18n="phpProfileSelect">FastCGI configuration source</span>
+                            <label class="vh-wide" id="web-service-php-profile-field"><span data-i18n="phpProfileLabel">Profile</span>
                                 <select id="web-service-php-profile">
                                     <option value="" data-i18n="phpProfileLocal">Local configuration</option>
                                 </select>
@@ -5004,7 +5035,10 @@ curl -sS -D - -o /dev/null \
                                     locally.
                                     Profile changes apply to all attached Web Services.</small>
                             </label>
-                            <div class="vh-wide"><button type="button" class="outline" id="web-service-php-profiles"
+                            <div class="vh-wide vhost-detail-strip web-service-php-profile-summary" hidden
+                                id="web-service-php-profile-summary"></div>
+                            <div class="vh-wide web-service-php-profile-actions"><button type="button" class="outline" hidden
+                                    id="web-service-php-profile-edit" data-i18n="phpProfileEdit">Edit profile</button><button type="button" class="outline" id="web-service-php-profiles"
                                     data-i18n="phpProfileManage">Manage FastCGI profiles</button></div>
                             <div class="vh-wide php-switch-row"><label class="check php-switch-label"><input
                                         class="switch" id="web-service-php-enabled" type="checkbox" /><span
@@ -5357,49 +5391,65 @@ log_errors = On</code></pre>
                     id="redirect-editing">NEW</span><button class="quiet" data-i18n="close" id="redirect-close"
                     type="button">Close</button>
             </div>
-            <fieldset class="vh-group editor-identity-section">
-                <legend data-i18n="hostIdentitySection">Host and domains</legend>
-                <div class="vh-grid">
-                    <label><span data-i18n="redirectName">Display name</span><input id="redirect-name"
-                            maxlength="96" /></label>
-                    <label class="auto-id-field"><span data-i18n="redirectId">Redirect ID</span><input id="redirect-id"
-                            maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
-                    <label class="check"><input class="switch" id="redirect-enabled" type="checkbox" /><span
-                            data-i18n="enabled">Enabled</span></label>
-                    <div class="vh-wide" id="redirect-hosts-editor"></div>
-                </div>
-            </fieldset>
-            <section class="vh-group">
-                <div class="card-heading">
-                    <div><span class="small-label" data-i18n="redirectFrontend">FRONTEND</span>
-                        <h3 data-i18n="redirectListeners">Listeners</h3>
+            <div class="vh-live-summary" id="redirect-summary"></div>
+            <nav aria-label="Redirect configuration" class="vh-tabs" data-i18n-aria="redirectEditor"
+                id="redirect-tabs"><button data-tab="details" data-i18n="redirectTabDetails"
+                    type="button">Details</button><button data-tab="frontend" data-i18n="redirectFrontendTab"
+                    type="button">Frontend</button><button data-tab="rules" type="button"><span
+                        data-i18n="redirectRules">Rules</span> <span class="vh-tab-count"
+                        id="redirect-rule-count"></span></button></nav>
+            <div class="editor-fields" id="redirect-fields">
+                <fieldset class="vh-group editor-identity-section" data-tab="details">
+                    <legend data-i18n="hostIdentitySection">Host and domains</legend>
+                    <div class="vh-grid">
+                        <label><span data-i18n="redirectName">Display name</span><input id="redirect-name"
+                                maxlength="96" /></label>
+                        <label class="auto-id-field"><span data-i18n="redirectId">Redirect ID</span><input
+                                id="redirect-id" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
+                        <label class="check"><input class="switch" id="redirect-enabled" type="checkbox" /><span
+                                data-i18n="enabled">Enabled</span></label>
+                        <div class="vh-wide" id="redirect-hosts-editor"></div>
                     </div>
-                </div>
-                <div class="vh-grid editor-frontend-certificate">
-                    <label><span data-i18n="vhCertificate">Certificate</span><select
-                            id="redirect-certificate"></select></label>
-                </div>
-                <div class="redirect-listeners" id="redirect-listeners"></div>
-                <div class="frontend-protocol-controls">
-                    <span class="small-label" data-i18n="vhProtocols">Protocols</span>
-                    <div class="protocol-toggle-row"><label class="check"><input class="switch" id="redirect-http2"
-                                type="checkbox" /><span data-i18n="vhHttp2Enabled">Enable HTTP/2 for this
-                                host</span></label><label class="check"><input class="switch" id="redirect-http3"
-                                type="checkbox" /><span data-i18n="vhHttp3Enabled">Enable HTTP/3 for this
-                                host</span></label></div>
-                </div>
-            </section>
-            <section class="vh-group">
-                <div class="card-heading">
-                    <div><span class="small-label" data-i18n="redirectBehavior">BEHAVIOR</span>
-                        <h3 data-i18n="redirectRules">Rules</h3>
-                    </div><button class="quiet" data-i18n="redirectAddRule" id="redirect-rule-add" type="button">Add
-                        rule</button>
-                </div>
-                <p class="fine" data-i18n="redirectRulesHelp">Longest matching path wins. 307/308 preserve the request
-                    method; 301/302/303 may change it in clients.</p>
-                <div class="redirect-rules" id="redirect-rules"></div>
-            </section>
+                </fieldset>
+                <section class="vh-group" data-tab="frontend">
+                    <div class="card-heading">
+                        <div><span class="small-label" data-i18n="redirectFrontend">FRONTEND</span>
+                            <h3 data-i18n="redirectListeners">Listeners</h3>
+                        </div>
+                    </div>
+                    <div class="vh-grid editor-frontend-certificate">
+                        <label><span data-i18n="vhCertificate">Certificate</span><select
+                                id="redirect-certificate"></select></label>
+                    </div>
+                    <div class="redirect-listeners" id="redirect-listeners"></div>
+                    <div class="frontend-protocol-controls">
+                        <span class="small-label" data-i18n="vhProtocols">Protocols</span>
+                        <div class="protocol-toggle-row"><label class="check"><input class="switch" id="redirect-http2"
+                                    type="checkbox" /><span data-i18n="vhHttp2Enabled">Enable HTTP/2 for this
+                                    host</span></label><label class="check"><input class="switch" id="redirect-http3"
+                                    type="checkbox" /><span data-i18n="vhHttp3Enabled">Enable HTTP/3 for this
+                                    host</span></label></div>
+                    </div>
+                </section>
+                <section class="vh-group" data-tab="rules">
+                    <div class="location-toolbar redirect-rule-toolbar">
+                        <div class="location-add-menu" id="redirect-rule-menu"><button aria-expanded="false"
+                                aria-haspopup="true" class="primary" data-i18n="redirectAddRule" id="redirect-rule-add"
+                                type="button">Add rule</button>
+                            <div class="location-templates" hidden="" id="redirect-rule-templates"></div>
+                        </div>
+                        <p class="fine" data-i18n="redirectRulesHelp">Longest matching path wins. 307/308 preserve the
+                            request method; 301/302/303 may change it in clients.</p>
+                    </div>
+                    <div class="vh-locations redirect-rules" id="redirect-rules"></div>
+                    <section class="redirect-tester" id="redirect-tester">
+                        <label><span data-i18n="redirectTestUrl">Test a URL against the unsaved rules</span><input
+                                autocomplete="off" id="redirect-test-url" maxlength="4096" spellcheck="false"
+                                type="text" /></label>
+                        <p class="redirect-test-result" id="redirect-test-result" aria-live="polite"></p>
+                    </section>
+                </section>
+            </div>
             <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate, save and
                     apply</button><button class="quiet" data-i18n="vhReset" id="redirect-reset" type="button">Discard
                     changes</button><button class="quiet" data-editor-cancel="redirect" data-i18n="vhCancel"
@@ -5416,66 +5466,113 @@ log_errors = On</code></pre>
                     id="notfound-editing">NEW</span><button class="quiet" data-i18n="close" id="notfound-close"
                     type="button">Close</button>
             </div>
-            <fieldset class="vh-group editor-identity-section">
-                <legend data-i18n="hostIdentitySection">Host and domains</legend>
-                <div class="vh-grid">
-                    <label><span data-i18n="notfoundName">Display name</span><input id="notfound-name"
-                            maxlength="96" /></label>
-                    <label class="auto-id-field"><span data-i18n="notfoundId">Host ID</span><input id="notfound-id"
-                            maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
-                    <label class="check"><input class="switch" id="notfound-enabled" type="checkbox" /><span
-                            data-i18n="enabled">Enabled</span></label>
-                    <div class="vh-wide" id="notfound-hosts-editor"></div>
-                </div>
-            </fieldset>
-            <section class="vh-group">
-                <div class="card-heading">
-                    <div><span class="small-label" data-i18n="notfoundFrontend">FRONTEND</span>
-                        <h3 data-i18n="redirectListeners">Listeners</h3>
+            <div class="vh-live-summary" id="notfound-summary"></div>
+            <nav aria-label="404 host configuration" class="vh-tabs" data-i18n-aria="notfoundEditor"
+                id="notfound-tabs"><button data-tab="details" data-i18n="redirectTabDetails"
+                    type="button">Details</button><button data-tab="frontend" data-i18n="redirectFrontendTab"
+                    type="button">Frontend</button><button data-tab="response" data-i18n="notfoundResponseTab"
+                    type="button">Response</button></nav>
+            <div class="editor-fields" id="notfound-fields">
+                <fieldset class="vh-group editor-identity-section" data-tab="details">
+                    <legend data-i18n="hostIdentitySection">Host and domains</legend>
+                    <div class="vh-grid">
+                        <label><span data-i18n="notfoundName">Display name</span><input id="notfound-name"
+                                maxlength="96" /></label>
+                        <label class="auto-id-field"><span data-i18n="notfoundId">Host ID</span><input
+                                id="notfound-id" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
+                        <label class="check"><input class="switch" id="notfound-enabled" type="checkbox" /><span
+                                data-i18n="enabled">Enabled</span></label>
+                        <div class="vh-wide" id="notfound-hosts-editor"></div>
                     </div>
-                </div>
-                <div class="vh-grid editor-frontend-certificate">
-                    <label><span data-i18n="vhCertificate">Certificate</span><select
-                            id="notfound-certificate"></select></label>
-                </div>
-                <div id="notfound-listeners"></div>
-                <div class="frontend-protocol-controls">
-                    <span class="small-label" data-i18n="vhProtocols">Protocols</span>
-                    <div class="protocol-toggle-row"><label class="check"><input class="switch" id="notfound-http2"
-                                type="checkbox" /><span data-i18n="vhHttp2Enabled">Enable HTTP/2 for this
-                                host</span></label><label class="check"><input class="switch" id="notfound-http3"
-                                type="checkbox" /><span data-i18n="vhHttp3Enabled">Enable HTTP/3 for this
-                                host</span></label></div>
-                </div>
-            </section>
-            <section class="vh-group">
-                <div class="card-heading">
-                    <div><span class="small-label" data-i18n="notfoundBehavior">RESPONSE</span>
-                        <h3 data-i18n="notfoundResponse">Local response</h3>
+                </fieldset>
+                <section class="vh-group" data-tab="frontend">
+                    <div class="card-heading">
+                        <div><span class="small-label" data-i18n="notfoundFrontend">FRONTEND</span>
+                            <h3 data-i18n="redirectListeners">Listeners</h3>
+                        </div>
                     </div>
-                </div>
-                <div class="vh-grid">
-                    <label><span data-i18n="notfoundMode">Response type</span><select id="notfound-mode">
-                            <option data-i18n="notfoundModeWelcome" value="welcome">RustProxy placeholder</option>
-                            <option data-i18n="notfoundModeBuiltin" value="builtin">Application-style status page
-                            </option>
-                            <option data-i18n="notfoundModeCloudflare" value="cloudflare">Cloudflare-style (offline,
-                                RustProxy-branded)</option>
-                            <option data-i18n="notfoundModeCloudflareWelcome" value="cloudflare_welcome">Cloudflare-style welcome page</option>
-                            <option data-i18n="notfoundModeCloudflarePlaceholder" value="cloudflare_placeholder">Cloudflare-style placeholder</option>
-                            <option data-i18n="notfoundModeEmpty" value="empty">Status only / empty</option>
-                            <option data-i18n="notfoundModeHtml" value="html">Custom HTML</option>
-                        </select></label>
-                    <label><span data-i18n="notfoundStatus">HTTP status</span><select id="notfound-status"
-                            required></select></label>
-                    <label class="vh-wide" id="notfound-html-field"><span data-i18n="notfoundHtml">Custom
-                            HTML</span><textarea id="notfound-html" maxlength="32768" rows="12"
-                            spellcheck="false"></textarea></label>
-                </div>
-                <p class="fine" data-i18n="notfoundResponseHelp">The host never opens an upstream connection. The
-                    built-in placeholder is no-store and intentionally omits optional RustProxy diagnostic/server
-                    headers.</p>
-            </section>
+                    <div class="vh-grid editor-frontend-certificate">
+                        <label><span data-i18n="vhCertificate">Certificate</span><select
+                                id="notfound-certificate"></select></label>
+                    </div>
+                    <div id="notfound-listeners"></div>
+                    <div class="frontend-protocol-controls">
+                        <span class="small-label" data-i18n="vhProtocols">Protocols</span>
+                        <div class="protocol-toggle-row"><label class="check"><input class="switch"
+                                    id="notfound-http2" type="checkbox" /><span data-i18n="vhHttp2Enabled">Enable
+                                    HTTP/2 for this host</span></label><label class="check"><input class="switch"
+                                    id="notfound-http3" type="checkbox" /><span data-i18n="vhHttp3Enabled">Enable
+                                    HTTP/3 for this host</span></label></div>
+                    </div>
+                </section>
+                <section class="vh-group vh-setting-section notfound-response" data-tab="response">
+                    <h3 data-i18n="notfoundResponse">Local response</h3>
+                    <div class="vh-www-choices notfound-kinds" id="notfound-kinds" role="radiogroup"
+                        aria-label="Response type" data-i18n-aria="notfoundMode">
+                        <label class="vh-www-choice"><input name="notfound-kind" type="radio" value="welcome" /><span
+                                class="vh-www-choice-copy"><b data-i18n="notfoundModeWelcome">RustProxy
+                                    placeholder</b><small data-i18n="notfoundKindWelcomeHelp">A neutral “nothing
+                                    here” page.</small></span></label>
+                        <label class="vh-www-choice"><input name="notfound-kind" type="radio" value="builtin" /><span
+                                class="vh-www-choice-copy"><b data-i18n="notfoundModeBuiltin">Application-style status
+                                    page</b><small data-i18n="notfoundKindBuiltinHelp">The built-in error
+                                    page.</small></span></label>
+                        <label class="vh-www-choice"><input name="notfound-kind" type="radio" value="cloudflare" /><span
+                                class="vh-www-choice-copy"><b data-i18n="notfoundKindCloudflare">Cloudflare style
+                                    (offline)</b><small data-i18n="notfoundKindCloudflareHelp">Status page, welcome page
+                                    or placeholder.</small></span></label>
+                        <label class="vh-www-choice"><input name="notfound-kind" type="radio" value="empty" /><span
+                                class="vh-www-choice-copy"><b data-i18n="notfoundModeEmpty">Status only /
+                                    empty</b><small data-i18n="notfoundKindEmptyHelp">No body, only the
+                                    status.</small></span></label>
+                        <label class="vh-www-choice notfound-kind-wide"><input name="notfound-kind" type="radio"
+                                value="html" /><span class="vh-www-choice-copy"><b data-i18n="notfoundModeHtml">Custom
+                                    HTML</b><small data-i18n="notfoundKindHtmlHelp">Paste the page markup (no external
+                                    resources).</small></span></label>
+                    </div>
+                    <div class="vh-grid">
+                        <label hidden="" id="notfound-mode-field"><span data-i18n="notfoundMode">Response
+                                type</span><select id="notfound-mode">
+                                <option data-i18n="notfoundModeWelcome" value="welcome">RustProxy placeholder</option>
+                                <option data-i18n="notfoundModeBuiltin" value="builtin">Application-style status page
+                                </option>
+                                <option data-i18n="notfoundModeCloudflare" value="cloudflare">Cloudflare-style
+                                    (offline, RustProxy-branded)</option>
+                                <option data-i18n="notfoundModeCloudflareWelcome" value="cloudflare_welcome">
+                                    Cloudflare-style welcome page</option>
+                                <option data-i18n="notfoundModeCloudflarePlaceholder" value="cloudflare_placeholder">
+                                    Cloudflare-style placeholder</option>
+                                <option data-i18n="notfoundModeEmpty" value="empty">Status only / empty</option>
+                                <option data-i18n="notfoundModeHtml" value="html">Custom HTML</option>
+                            </select></label>
+                        <label id="notfound-variant-field"><span data-i18n="notfoundCloudflareVariant">Cloudflare
+                                variant</span><select id="notfound-variant">
+                                <option data-i18n="notfoundVariantError" value="cloudflare">Status page</option>
+                                <option data-i18n="notfoundVariantWelcome" value="cloudflare_welcome">Welcome
+                                    page</option>
+                                <option data-i18n="notfoundVariantPlaceholder" value="cloudflare_placeholder">
+                                    Placeholder</option>
+                            </select></label>
+                        <label><span data-i18n="notfoundStatus">HTTP status</span><select id="notfound-status"
+                                required></select></label>
+                        <label class="vh-wide" id="notfound-html-field"><span data-i18n="notfoundHtml">Custom
+                                HTML</span><textarea id="notfound-html" maxlength="32768" rows="12"
+                                spellcheck="false"></textarea></label>
+                    </div>
+                    <div class="notfound-preview" id="notfound-preview">
+                        <div class="notfound-preview-head"><span class="small-label"
+                                data-i18n="notfoundPreview">Preview</span><a class="quiet notfound-preview-open"
+                                data-i18n="notfoundPreviewOpen" id="notfound-preview-open" rel="noopener noreferrer"
+                                target="_blank">Open in a new tab</a></div>
+                        <iframe id="notfound-preview-frame" loading="lazy" referrerpolicy="no-referrer"
+                            sandbox="" title="Preview"></iframe>
+                        <p class="fine" hidden="" id="notfound-preview-note"></p>
+                    </div>
+                    <p class="fine" data-i18n="notfoundResponseHelp">The host never opens an upstream connection. The
+                        built-in placeholder is no-store and intentionally omits optional RustProxy diagnostic/server
+                        headers.</p>
+                </section>
+            </div>
             <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate, save and
                     apply</button><button class="quiet" data-i18n="vhReset" id="notfound-reset" type="button">Discard
                     changes</button><button class="quiet" data-editor-cancel="notfound" data-i18n="vhCancel"

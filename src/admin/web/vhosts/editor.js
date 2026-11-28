@@ -258,7 +258,8 @@ function load(value = defaults(), migrationIds = [], show = true) {
   field(keepaliveFields, "pool-recycle-seconds", "vhPoolRecycleSeconds", keepalive.pool_recycle_seconds ?? 3600, "number", { required: true, min: 0, max: 604800 });
   field(keepaliveFields, "http1-max-buffer", "vhHttp1MaxBuffer", keepalive.http1_max_buffer_bytes ?? 131072, "number", { required: true, min: 8192, max: 1048576 });
   note(keepaliveFields, "vhPoolRecycleHelp");
-  g = group("vhHealth"); const healthMode = field(g, "health-mode", "vhHealthMode", health.mode || "tcp", "select", { values: [["off", "vhOff"], ["tcp", "vhTcp"], ["http", "vhHttp"]] });
+  g = group("vhHealth"); { const live = el("p", $("vhost-health-live")?.textContent || "", "vh-live-summary vh-live-summary-tab vh-wide"); live.id = "vhost-health-live-tab"; live.hidden = $("vhost-health-live")?.hidden === true; g.append(live); }
+  const healthMode = field(g, "health-mode", "vhHealthMode", health.mode || "tcp", "select", { values: [["off", "vhOff"], ["tcp", "vhTcp"], ["http", "vhHttp"]] });
   const healthOffWarning = note(g, "vhHealthOffWarning"); const syncHealthWarning = () => { healthOffWarning.hidden = healthMode.value !== "off"; }; healthMode.addEventListener("change", syncHealthWarning); syncHealthWarning();
   field(g, "health-path", "vhHealthPath", health.path || "/", "text", { required: true, maxLength: 1024 });
   field(g, "health-host", "vhHealthHost", health.host || "", "text", { maxLength: 260 });
@@ -586,7 +587,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
   vhostHeadersControl = headerEditors(g, value.headers || {}, headersJson.target, () => { changed(); headersJson.refresh(); });
   g.append(headersJson.node);
   g = group("policyTitle"); vhostPolicyEditor = window.rustProxyPolicy.create({ value: value.policy || {}, scope: "vhost", onChange: changed }); g.append(vhostPolicyEditor.node);
-  g = group("vhPages"); g.classList.add("vh-pages-grid"); pagesEditor = window.rustProxyPages.vhostEditor(g, value.pages || {});
+  g = group("vhPages"); g.classList.add("vh-pages-grid"); pagesEditor = window.rustProxyPages.vhostEditor(g, value.pages || {}, { vhostId: value.id || "" });
   initTabs(); dirty = false; if (latestStatus) renderStatus(latestStatus); if (show && !dialog.open) dialog.showModal();
   headersPreviewControl?.refresh(); presetsRefresh();
 

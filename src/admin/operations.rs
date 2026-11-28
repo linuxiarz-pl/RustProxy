@@ -337,3 +337,82 @@ struct CertificateDeploy {
     cert_pem: String,
     key_pem: String,
 }
+
+/// Query for the local page preview used by the 404 host editor.
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct PagePreviewQuery {
+    kind: String,
+    status: Option<u16>,
+    /// 404 host ID whose saved custom HTML is previewed.
+    host: Option<String>,
+    /// Saved custom HTML of a default response: `direct_ip`, `unknown_host`,
+    /// `response`, `fallback` or `error-<code>`; with `vhost` for per-vhost pages.
+    slot: Option<String>,
+    vhost: Option<String>,
+}
+
+/// Renders a built-in local page (or the saved custom HTML of a 404 host)
+/// exactly as `Page::render` serves it. The session guard sends this response
+/// with a sandbox CSP, so the document runs in an opaque origin without
+/// scripts and may only be framed by the panel itself.
+async fn page_preview(
+    State(state): State<Arc<App>>,
+    Query(query): Query<PagePreviewQuery>,
+) -> Result<Response, ApiError> {
+    let kind: crate::pages::Kind = serde_json::from_value(Value::String(query.kind.clone()))
+        .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "invalid page kind".into()))?;
+    let html = if matches!(kind, crate::pages::Kind::Html) {
+        let snapshot = state.config.load_full();
+        let config = &snapshot.envelope.config;
+        let saved = if let Some(id) = query.host.as_deref() {
+            config
+                .not_found_hosts
+                .iter()
+                .find(|host| host.id == id)
+                .map(|host| &host.page)
+        } else {
+            let slot = query.slot.as_deref().unwrap_or_default();
+            let error = slot
+                .strip_prefix("error-")
+                .and_then(|code| code.parse::<u16>().ok());
+            match query.vhost.as_deref() {
+                Some(id) => config.vhosts.iter().find(|vhost| vhost.id == id).and_then(|vhost| {
+                    match (slot, error) {
+                        ("response", _) => vhost.pages.response.as_ref(),
+                        ("fallback", _) => vhost.pages.fallback.as_ref(),
+                        (_, Some(code)) => vhost.pages.errors.get(&code),
+                        _ => None,
+                    }
+                }),
+                None => match (slot, error) {
+                    ("direct_ip", _) => config.pages.direct_ip.as_ref(),
+                    ("unknown_host", _) => config.pages.unknown_host.as_ref(),
+                    (_, Some(code)) => config.pages.errors.get(&code),
+                    _ => None,
+                },
+            }
+        };
+        saved
+            .filter(|page| matches!(page.kind, crate::pages::Kind::Html))
+            .map(|page| page.html.clone())
+            .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, "saved custom page not found".into()))?
+    } else {
+        String::new()
+    };
+    let page = crate::pages::Page {
+        kind,
+        status: Some(query.status.unwrap_or(404)),
+        html,
+    };
+    page.validate_local_response()
+        .map_err(|error| ApiError(StatusCode::BAD_REQUEST, error.to_string()))?;
+    let mut response = page.render(StatusCode::NOT_FOUND);
+    *response.status_mut() = StatusCode::OK;
+    response.extensions_mut().insert(PagePreview);
+    Ok(response)
+}
+
+/// Marks a sandboxed page preview for the session guard.
+#[derive(Clone, Copy)]
+struct PagePreview;

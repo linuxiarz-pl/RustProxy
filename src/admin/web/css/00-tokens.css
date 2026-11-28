@@ -687,24 +687,28 @@ html[data-chart-style] {
 }
 
 html[data-corner-style=square] {
+  --rp-radius-nested: 0px;
   --rp-radius-surface: 0px;
   --rp-radius-control: 0px;
   --rp-progress-radius: 0px;
 }
 
 html[data-corner-style=subtle] {
+  --rp-radius-nested: 3px;
   --rp-radius-surface: 5px;
   --rp-radius-control: 4px;
   --rp-progress-radius: 2px;
 }
 
 html[data-corner-style=rounded] {
+  --rp-radius-nested: 6px;
   --rp-radius-surface: 12px;
   --rp-radius-control: 8px;
   --rp-progress-radius: 4px;
 }
 
 html[data-corner-style=extra] {
+  --rp-radius-nested: 8px;
   --rp-radius-surface: 18px;
   --rp-radius-control: 12px;
   --rp-progress-radius: 999px;

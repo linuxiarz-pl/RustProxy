@@ -21,16 +21,18 @@
 .settings-shortcuts {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 1 1 320px;
   flex-wrap: wrap;
-  margin-bottom: 10px;
+  margin-left: auto;
 }
 
-.settings-shortcuts>div {
-  flex: 1;
-  min-width: 170px;
+.settings-shortcuts>p {
+  flex: 1 1 220px;
+  max-width: 420px;
+  margin: 0;
+  text-align: right;
 }
 
 .acme-card {
@@ -388,14 +390,10 @@
   padding-block: 0;
 }
 
-#panel-settings .settings-shortcuts {
-  grid-column: 1/-1;
-  width: 100%;
-}
-
 #panel-settings .settings-filter-row {
   grid-column: 1/-1;
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
   gap: 12px;
@@ -1374,19 +1372,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
     white-space: nowrap;
   }
 
-  #panel-settings #settings-tabs button:is([data-settings-tab=listeners], [data-settings-tab=policies], [data-settings-tab=logging], [data-settings-tab=administration], [data-settings-tab=certificate-api]) {
-    margin-top: 7px;
-    position: relative;
-  }
-
-  #panel-settings #settings-tabs button:is([data-settings-tab=listeners], [data-settings-tab=policies], [data-settings-tab=logging], [data-settings-tab=administration], [data-settings-tab=certificate-api])::before {
-    content: "";
-    position: absolute;
-    top: -5px;
-    right: 8px;
-    left: 8px;
-    border-top: 1px solid var(--line);
-  }
 }
 
 #cache-form .cache-section-title {
@@ -3088,6 +3073,18 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 .docs-link {
   font-size: 12px;
   justify-self: start;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.docs-link::after {
+  content: " ↗";
+  font-size: 11px;
+}
+
+.docs-link:hover,
+.docs-link:focus-visible {
+  text-decoration: underline;
 }
 
 .system-info-page {
@@ -3552,13 +3549,11 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   min-width: 0;
 }
 
-.docker-security-grid .docker-wide-field,
-.docker-diagnostics-grid .docker-wide-field {
+.docker-security-grid .docker-wide-field {
   grid-column: 1 / -1;
 }
 
-.docker-security-grid .docker-subheading,
-.docker-diagnostics-grid .docker-subheading {
+.docker-security-grid .docker-subheading {
   grid-column: 1 / -1;
   margin: 8px 0 0;
   padding-top: 8px;
@@ -3570,8 +3565,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   text-transform: uppercase;
 }
 
-.docker-security-grid .docker-subheading:first-child,
-.docker-diagnostics-grid .docker-subheading:first-child {
+.docker-security-grid .docker-subheading:first-child {
   margin-top: 0;
   padding-top: 0;
   border-top: 0;
@@ -3849,4 +3843,603 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   .cache-guide-card {
     padding: 11px;
   }
+}
+/* Settings navigation: grouped list, active item marked like other editors. */
+.settings-nav-group {
+  padding: 10px 10px 4px;
+  color: var(--muted);
+  font: 10px var(--mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.settings-nav-group:first-child {
+  padding-top: 2px;
+}
+
+.settings-nav-group[hidden] {
+  display: none;
+}
+
+#panel-settings #settings-tabs button[aria-selected=true] {
+  border-color: transparent;
+  background: var(--panel2);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--green);
+  font-weight: 650;
+}
+
+/* Sub-tabs inside a settings page and the certificate views use the same
+   underlined tabs as the Vhost editor. */
+#panel-settings .settings-tabs.sub-tabs,
+#panel-tls .settings-tabs.certificate-tabs {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 0;
+  margin-bottom: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  box-shadow: none;
+}
+
+#panel-settings .settings-tabs.sub-tabs button,
+#panel-tls .settings-tabs.certificate-tabs button {
+  width: auto;
+  min-width: 0;
+  margin-bottom: -1px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+#panel-settings .settings-tabs.sub-tabs button:hover,
+#panel-tls .settings-tabs.certificate-tabs button:hover {
+  background: var(--panel2);
+  color: var(--text);
+}
+
+#panel-settings .settings-tabs.sub-tabs button[aria-selected=true],
+#panel-tls .settings-tabs.certificate-tabs button[aria-selected=true] {
+  border-bottom-color: var(--green);
+  background: transparent;
+  color: var(--text);
+  font-weight: 650;
+  box-shadow: none;
+}
+
+html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(#panel-settings .settings-tabs.sub-tabs, #panel-tls .settings-tabs.certificate-tabs) {
+  border-radius: 0 !important;
+}
+
+@media (max-width: 760px) {
+  .settings-nav-group {
+    display: none;
+  }
+
+  .settings-shortcuts>p {
+    text-align: left;
+  }
+}
+
+/* Docker agents in Settings: routing-table rows with sections. */
+#docker-agent-settings-list {
+  gap: 9px;
+}
+
+.docker-agent-row.entity,
+.docker-agent-row.entity:first-child,
+.docker-agent-row.entity:last-child {
+  padding: 0;
+  border: 1px solid var(--line);
+}
+
+.docker-agent-summary-row {
+  grid-template-columns: 12px minmax(0, 1fr) minmax(0, 1.1fr) auto auto;
+}
+
+.docker-agent-summary-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.docker-agent-summary-title h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.docker-agent-summary-id {
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+
+.docker-agent-summary-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.docker-agent-summary-badges .docker-agent-status-badge {
+  min-width: 0;
+  min-height: 0;
+}
+
+.docker-agent-summary-badges .check {
+  margin-top: 0 !important;
+}
+
+.docker-agent-body {
+  display: grid;
+  gap: 10px;
+}
+
+.docker-agent-sections {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.docker-agent-section .docker-agent-grid {
+  margin-top: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.docker-agent-section .docker-agent-grid>:is(.docker-profile-field, .docker-agent-listener-field, .docker-agent-security, .docker-checkbox-field) {
+  grid-column: 1 / -1;
+}
+
+.docker-agent-section .docker-agent-security {
+  margin: 0;
+}
+
+.docker-agent-row .docker-agent-diagnostics:empty {
+  display: none;
+}
+
+.docker-agent-actions .entity-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .docker-agent-sections,
+  .docker-agent-section .docker-agent-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .docker-agent-summary-row {
+    grid-template-columns: 12px minmax(0, 1fr) auto;
+  }
+
+  .docker-agent-summary-endpoint,
+  .docker-agent-summary-security {
+    grid-column: 2 / -1;
+  }
+}
+
+.listener-sections {
+  margin: 10px 0;
+}
+
+.listener-section .vh-grid {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 9px;
+}
+
+.listener-section .host-chip-field {
+  grid-column: 1 / -1;
+}
+
+.listener-section .check {
+  margin: 0 !important;
+}
+
+.listener-section .listener-protocol-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+@media (max-width: 900px) {
+  .listener-sections {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Help text in agent rows uses the regular help style, not the compact
+   monospace .entity caption. */
+.docker-agent-row small {
+  font: 11px/1.45 inherit;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.docker-agent-row .docker-provision summary small {
+  color: var(--muted);
+}
+
+#docker-agent-settings-list .docker-agent-section .docker-agent-grid>.auto-id-field.auto-id-field {
+  grid-row: auto;
+  display: grid;
+  grid-template-rows: none;
+  align-content: start;
+  gap: 6px;
+}
+
+#docker-agent-settings-list .docker-agent-section .docker-agent-grid>.auto-id-field.auto-id-field>span:first-child {
+  align-self: start;
+}
+
+/* Visual request flows (cache, transformation) and the cache freshness timeline. */
+.settings-page-intro {
+  margin: 0 0 8px;
+}
+
+.settings-flow {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 var(--ui-gap);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel2);
+  container-type: inline-size;
+}
+
+.settings-flow-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(calc(var(--flow-steps, 5) - 1), 18px minmax(0, 1fr));
+  align-items: stretch;
+  gap: 6px;
+}
+
+.settings-flow-step {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+}
+
+button.settings-flow-step {
+  cursor: pointer;
+  height: auto;
+}
+
+button.settings-flow-step:hover,
+button.settings-flow-step:focus-visible {
+  border-color: var(--accent);
+}
+
+.settings-flow-step.is-on {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.settings-flow-step b {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.settings-flow-step small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.settings-flow-step .pill {
+  margin-top: 4px;
+}
+
+.settings-flow-icon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settings-flow-arrow {
+  align-self: center;
+  justify-self: center;
+  color: var(--muted);
+}
+
+.settings-flow.is-disabled .settings-flow-step {
+  opacity: .55;
+  box-shadow: none;
+}
+
+.settings-flow-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+.settings-flow-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.settings-flow-disabled {
+  margin: 0;
+  color: var(--red);
+}
+
+.settings-flow-disabled[hidden] {
+  display: none;
+}
+
+.settings-flow-example-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.settings-flow-example-tabs button {
+  min-height: 26px;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.settings-flow-example-tabs button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.settings-flow-example {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.settings-flow-example>div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.settings-flow-example pre {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel);
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#transform-form .transform-operations-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 8px;
+}
+
+#transform-form .transform-operations-grid>label.check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel2);
+}
+
+#transform-form .transform-operations-grid>label.check>span {
+  font-weight: 600;
+}
+
+#transform-form .switch-help {
+  grid-column: 2;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.settings-timeline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  margin: 0 0 var(--ui-gap);
+}
+
+.settings-timeline-step {
+  display: grid;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel2);
+}
+
+.settings-timeline-step small {
+  color: var(--muted);
+}
+
+.settings-timeline-step.is-ok {
+  border-left-color: var(--green);
+}
+
+.settings-timeline-step.is-warn {
+  border-left-color: var(--warn-line, var(--accent));
+}
+
+.settings-timeline-step.is-bad {
+  border-left-color: var(--red);
+}
+
+@container (max-width: 760px) {
+  .settings-flow-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-flow-arrow {
+    transform: rotate(90deg);
+    line-height: 1;
+  }
+
+  .settings-flow-example {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Security page: summary tiles, default-decision cards, policy simulator. */
+.security-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+  margin: 0 0 14px;
+}
+
+.security-summary-tile {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 2px;
+  height: auto;
+  min-height: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.security-summary-tile:hover {
+  border-color: var(--accent);
+}
+
+.security-summary-tile.is-ok {
+  border-left-color: var(--green);
+}
+
+.security-summary-tile.is-warn {
+  border-left-color: var(--warn-line, var(--accent));
+}
+
+.security-summary-tile b {
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.security-summary-tile span {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.security-summary-tile small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+#host-policy-form .policy-default-select {
+  display: none;
+}
+
+#host-policy-form .policy-default-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.acl-simulator {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel2);
+}
+
+.acl-simulator>label {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.acl-simulator-results {
+  display: grid;
+}
+
+.acl-simulator-row {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.acl-simulator-row code {
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.acl-simulator-note {
+  margin: 6px 0 0;
+}
+
+.acl-simulator-error {
+  margin: 0;
+  color: var(--red);
+}
+
+@media (max-width: 640px) {
+  #host-policy-form .policy-default-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .acl-simulator-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .acl-simulator-row .fine {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* Rules & headers: one card with tabs, like HTTP connections. */
+.policy-settings-card [data-policy-settings-page]>form {
+  margin-top: 14px;
 }

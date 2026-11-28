@@ -169,6 +169,7 @@
     const endpoint = row.querySelector(".docker-agent-endpoint")?.value || "", fingerprint = row.querySelector(".docker-agent-fingerprint")?.value || "";
     const info = securityInfo({ endpoint, tls_fingerprint_sha256: fingerprint }, null), badge = row.querySelector(".docker-agent-security-badge");
     if (badge) { badge.textContent = t(info.key); badge.className = `pill docker-agent-security-badge ${info.cls}`.trim(); }
+    const summaryBadge = row.querySelector(".docker-agent-summary-security"); if (summaryBadge) { summaryBadge.textContent = t(info.key); summaryBadge.className = `pill docker-agent-summary-security ${info.cls}`.trim(); }
     const hint = row.querySelector(".docker-agent-security-hint"); if (hint) hint.textContent = info.detail;
   }
 
@@ -429,7 +430,7 @@
   }
   function agentSettingsRow(agent = null, options = {}) {
     const value = agent || { id: "", name: "", enabled: true, endpoint: "https://127.0.0.1:9876", token: "", tls_fingerprint_sha256: null, domains: [], poll_interval_seconds: 30, certificate_ids: [], acl_profile_id: null, default_target_ip: null, listener_ids: [firstListener()], assignments: [] };
-    const row = el("div", undefined, "docker-agent-settings entity"); row.dataset.originalId = agent?.id || ""; row._assignments = structuredClone(value.assignments || []);
+    const row = el("details", undefined, "docker-agent-settings entity vh-location docker-agent-row"); row.open = !agent || !!options.provision; row.dataset.originalId = agent?.id || ""; row._assignments = structuredClone(value.assignments || []);
     const head = el("div", undefined, "card-heading"), title = el("div"), titleText = el("h3", value.name || value.id || t("dockerAgentNew")); title.append(el("span", t("dockerAgent"), "small-label"), titleText);
     const enabled = input("", "checkbox", "docker-agent-enabled switch"); enabled.checked = value.enabled !== false;
     const enabledLabel = el("label", undefined, "check"); enabledLabel.append(enabled, el("span", t("enabled")));
@@ -502,21 +503,43 @@
       } catch (error) { showBubble(`${t("dockerTestFailed")}: ${error.message}`, "error"); }
       finally { testButton.disabled = false; }
     });
-    const grid = el("div", undefined, "field-grid docker-agent-grid");
+    // Collapsed: one row (state, name/ID, endpoint, transport security, status, Enabled).
+    // Expanded: provisioning, diagnostics and four sections holding every field.
+    const section = (number, key, cls) => { const box = el("section", undefined, `location-card docker-agent-section ${cls}`), heading = el("h4", undefined, "location-card-title"), grid = el("div", undefined, "field-grid docker-agent-grid"); heading.append(el("span", number, "location-step"), el("span", t(key))); box.append(heading, grid); return [box, grid]; };
+    const [connectionBox, connectionGrid] = section("1", "dockerAgentSectionConnection", "docker-agent-connection");
+    const [authBox, authGrid] = section("2", "dockerAgentSectionAuth", "docker-agent-auth");
+    const [domainBox, domainGrid] = section("3", "dockerAgentSectionDomains", "docker-agent-domain-section");
+    const [publishBox, publishGrid] = section("4", "dockerAgentSectionPublish", "docker-agent-publish");
     const idField = labeled("dockerAgentId", id);
-    grid.append(labeled("dockerAgentName", name), idField, labeled("dockerAgentEndpoint", endpoint, t("dockerAgentEndpointHelp")), labeled("dockerAgentToken", token), labeled("dockerTlsFingerprint", fingerprint, t("dockerTlsFingerprintHelp")), labeled("dockerPollInterval", poll, t("dockerPollIntervalHelp")), domainsField, certificateField, labeled("dockerDefaultTarget", target.node, t("dockerDefaultTargetHelp")), defaultAclField, labelField);
-    const listenerField = el("div", undefined, "docker-agent-listener-field"); listenerField.append(el("span", t("dockerListeners"), "docker-agent-field-label"));
-    const listenerControl = window.rustProxyIntegrations.bindings(listenerField, value.listener_ids || [], !agent); listenerField.querySelector(".listener-choices")?.classList.add("docker-agent-listener-choices"); row._readListeners = listenerControl.read; grid.append(listenerField);
+    connectionGrid.append(labeled("dockerAgentName", name), idField, labeled("dockerAgentEndpoint", endpoint, t("dockerAgentEndpointHelp")), labeled("dockerPollInterval", poll, t("dockerPollIntervalHelp")));
     const security = el("div", undefined, "docker-agent-security"), secBadge = el("span", "", "pill docker-agent-security-badge"), secHint = el("span", "", "fine docker-agent-security-hint"); security.append(secBadge, secHint);
+    authGrid.append(labeled("dockerAgentToken", token), labeled("dockerTlsFingerprint", fingerprint, t("dockerTlsFingerprintHelp")), security);
+    domainGrid.append(domainsField, certificateField);
+    const listenerField = el("div", undefined, "docker-agent-listener-field"); listenerField.append(el("span", t("dockerListeners"), "docker-agent-field-label"));
+    const listenerControl = window.rustProxyIntegrations.bindings(listenerField, value.listener_ids || [], !agent); listenerField.querySelector(".listener-choices")?.classList.add("docker-agent-listener-choices"); row._readListeners = listenerControl.read;
+    publishGrid.append(listenerField, labeled("dockerDefaultTarget", target.node, t("dockerDefaultTargetHelp")), defaultAclField, labelField);
     const diagnostics = el("div", undefined, "docker-agent-diagnostics"); diagnostics.dataset.agentId = agent?.id || ""; renderAgentDiagnostics(diagnostics);
-    endpoint.addEventListener("input", () => updateSecurityBadge(row)); fingerprint.addEventListener("input", () => updateSecurityBadge(row)); row.append(head, provision, diagnostics, security, grid); updateSecurityBadge(row);
+    const summary = el("summary", undefined, "location-summary docker-agent-summary-row");
+    const sumState = el("span", undefined, `loc-state ${state?.ok ? "is-ok" : state ? "is-bad" : "is-unknown"}`), sumTitle = el("span", undefined, "docker-agent-summary-title"), sumEndpoint = el("span", value.endpoint || "-", "loc-path docker-agent-summary-endpoint"), sumSecurity = el("span", "", "pill docker-agent-summary-security"), sumBadges = el("span", undefined, "docker-agent-summary-badges");
+    const sumId = el("code", value.id || "", "docker-agent-summary-id"); sumTitle.append(titleText, sumId);
+    sumBadges.append(stateBadge, enabledLabel); summary.append(sumState, sumTitle, sumEndpoint, sumSecurity, sumBadges);
+    title.remove(); head.remove();
+    const body = el("div", undefined, "location-body docker-agent-body"), sections = el("div", undefined, "location-cards docker-agent-sections");
+    sections.append(connectionBox, authBox, domainBox, publishBox);
+    const footer = el("div", undefined, "redirect-rule-actions docker-agent-actions"); actions.replaceChildren(testWrap, remove); footer.append(actions);
+    body.append(provision, diagnostics, sections, footer);
+    row.append(summary, body);
+    row.addEventListener("invalid", () => { row.open = true; }, true);
+    const syncSummary = () => { sumEndpoint.textContent = endpoint.value.trim() || "-"; sumId.textContent = id.value.trim(); };
+    endpoint.addEventListener("input", () => { updateSecurityBadge(row); syncSummary(); }); fingerprint.addEventListener("input", () => updateSecurityBadge(row)); id.addEventListener("input", syncSummary); updateSecurityBadge(row);
     window.rustProxyAutoId.attach(id, { elements: [name], taken: () => [...(cfg().agents || []).map(item => item.id), ...[...document.querySelectorAll("#docker-agent-settings-list .docker-agent-id")].filter(node => node !== id).map(node => node.value.trim())].filter(Boolean) });
     return row;
   }
   function renderSettings() {
     const target = $("docker-agent-settings-list"); if (!target || !envelope) return;
     if (settingsDirty.has("docker-agents-form")) { renderSettingsDiagnostics(); return; }
-    target.replaceChildren(...(cfg().agents || []).map(agent => agentSettingsRow(agent))); if (!target.children.length) target.append(el("p", t("dockerNoAgents"), "empty"));
+    const openRows = new Set([...target.querySelectorAll(".docker-agent-settings[open]")].map(row => row.dataset.originalId).filter(Boolean));
+    target.replaceChildren(...(cfg().agents || []).map(agent => { const row = agentSettingsRow(agent); if (openRows.has(agent.id)) row.open = true; return row; })); if (!target.children.length) target.append(el("p", t("dockerNoAgents"), "empty"));
     renderAlertSettings();
     if (!settingsObservationsRequested && authenticated && (cfg().agents || []).length) { settingsObservationsRequested = true; void refresh(false); }
   }
@@ -875,31 +898,32 @@
       basic_auth: collectBasicAuth(row),
     };
   }
-  // "Headers": diagnostic response headers and the vhost's HTTP policy rules.
-  // The policy editor stays collapsed inside this section until it is needed.
-  function headersEditor(assignment, row) {
-    const details = el("details", undefined, "docker-diagnostics-editor docker-headers-editor"), summary = el("summary"), state = el("small", "", "fine");
-    summary.append(el("span", t("dockerHeaders")), state); details.append(summary);
+  function diagnosticsEditor(assignment) {
+    const details = el("details", undefined, "docker-diagnostics-editor"), summary = el("summary"), state = el("small", "", "fine"); summary.append(el("span", t("dockerDiagnostics")), state); details.append(summary);
     const grid = el("div", undefined, "field-grid docker-diagnostics-grid");
     const box = (cls, value) => { const node = input("", "checkbox", `${cls} switch`); node.checked = value === true; return node; };
     const timing = box("docker-timing-headers", assignment?.timing_headers), backend = box("docker-backend-header", assignment?.backend_header), backendTiming = box("docker-backend-timing-header", assignment?.backend_timing_header);
-    grid.append(el("h4", t("dockerDiagnostics"), "docker-subheading docker-wide-field"), el("p", t("dockerDiagnosticsHelp"), "fine docker-wide-field"),
-      checkboxField("vhTimingHeaders", timing), checkboxField("vhBackendHeader", backend), checkboxField("vhBackendTimingHeader", backendTiming));
-    const policyBox = el("details", undefined, "docker-policy-editor"), policySummary = el("summary"), policyState = el("small", "", "fine");
-    policySummary.append(el("span", t("policyTitle")), policyState); policyBox.append(policySummary);
-    let sync = () => { };
-    const policy = window.rustProxyPolicy.create({ value: assignment?.policy || {}, scope: "vhost", onChange: () => { row.classList.add("is-dirty"); sync(); } });
-    policyBox.append(policy.node); row._readPolicy = () => policy.read();
-    details.append(grid, policyBox);
-    let ruleCount = (assignment?.policy?.rules || []).length;
-    sync = () => {
-      const rules = policy.node.querySelector(".policy-visual:not([hidden]) .policy-rules");
-      if (rules) ruleCount = rules.querySelectorAll(":scope > .policy-rule").length;
-      const rulesText = ruleCount ? t("dockerPolicyRuleCount").replace("{count}", ruleCount) : t("dockerPolicyNone");
-      policyState.textContent = rulesText;
+    grid.append(checkboxField("vhTimingHeaders", timing), checkboxField("vhBackendHeader", backend), checkboxField("vhBackendTimingHeader", backendTiming));
+    details.append(grid);
+    const sync = () => {
       const enabled = [[timing, "Server-Timing"], [backend, "X-RustProxy-Backend"], [backendTiming, "X-RustProxy-Backend-Time"]].filter(([control]) => control.checked).map(([, label]) => label);
-      state.textContent = enabled.length || ruleCount ? [...enabled, ...(ruleCount ? [rulesText] : [])].join(" · ") : t("dockerHeadersHelp");
+      state.textContent = enabled.length ? enabled.join(" · ") : t("dockerDiagnosticsHelp");
     };
+    details.addEventListener("change", sync); sync();
+    return details;
+  }
+  // HTTP policies: an ordinary Docker service section, like Security or Proxy timeouts.
+  function policyEditor(assignment, row) {
+    const details = el("details", undefined, "docker-policy-editor"), summary = el("summary"), state = el("small", "", "fine");
+    summary.append(el("span", t("policyTitle")), state); details.append(summary);
+    let ruleCount = (assignment?.policy?.rules || []).length;
+    const sync = () => {
+      const rules = details.querySelector(".policy-visual:not([hidden]) .policy-rules");
+      if (rules) ruleCount = rules.querySelectorAll(":scope > .policy-rule").length;
+      state.textContent = ruleCount ? t("dockerPolicyRuleCount").replace("{count}", ruleCount) : t("dockerPolicyNone");
+    };
+    const policy = window.rustProxyPolicy.create({ value: assignment?.policy || {}, scope: "vhost", onChange: () => { row.classList.add("is-dirty"); sync(); } });
+    details.append(policy.node); row._readPolicy = () => policy.read();
     details.addEventListener("input", sync); details.addEventListener("change", sync); sync();
     return details;
   }
@@ -1084,7 +1108,7 @@
       protocolOptions.append(h1, checkboxField("dockerHttp2Enabled", h2Enabled), checkboxField("dockerHttp3Enabled", h3Enabled));
       protocolBox.append(protocolSummary, protocolOptions);
       route.append(hostField, aliases.node, backendIpSettings, labeled("dockerBackendScheme", scheme), switches); syncHostHelp();
-      editor.append(route, protocolBox, aclEditor(assignment, agent), securityEditor(assignment), cacheEditor(assignment, agent, key, cacheEnabled, () => expandedHost(host.value.trim() || technical, domainSelect.value)), headersEditor(assignment, row), timeoutEditor(assignment), healthEditor(assignment), passiveHealthEditor(assignment));
+      editor.append(route, protocolBox, aclEditor(assignment, agent), securityEditor(assignment), cacheEditor(assignment, agent, key, cacheEnabled, () => expandedHost(host.value.trim() || technical, domainSelect.value)), diagnosticsEditor(assignment), policyEditor(assignment, row), timeoutEditor(assignment), healthEditor(assignment), passiveHealthEditor(assignment));
       const actions = el("div", undefined, "docker-service-actions"); apply = el("button", t("dockerApplyService"), "outline docker-apply"); apply.type = "button"; apply.disabled = !publish.checked; apply.addEventListener("click", async () => { apply.disabled = true; try { await saveAssignment(agent.id, row, true); } catch (error) { toast(error.message, true); } finally { if (row.isConnected) apply.disabled = !publish.checked; } }); actions.append(apply); editor.append(actions);
       function updateHint() { syncCertificateHint(); editorHint.textContent = hintFor({ hostname: host.value.trim(), domain: domainSelect.value, targetLabel: target.selectedOptions?.[0]?.textContent || t("dockerBackendIpAuto"), scheme: scheme.value, h2: h2Enabled.checked, h3: h3Enabled.checked, aliasCount: aliases.count() }); } updateHint();
       for (const control of [host, aliases.input, target, scheme]) { control.addEventListener("input", updateHint); control.addEventListener("change", updateHint); }

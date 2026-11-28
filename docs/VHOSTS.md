@@ -92,7 +92,7 @@ Backend pools support scheduling/weighting, standby members, draining and option
 - `backup` members act as fallbacks; `drain` prevents new normal selection while letting existing work complete within normal lifetimes. Explicitly pinned backends need careful policy review.
 - Concurrency and queue limits protect overloaded origins. Retries are restricted; do not assume non-idempotent requests are automatically replayed.
 
-The **Redirects** and **404 hosts** editors distinguish host identity/domains from frontend listeners and certificate selection. The configuration options have not changed.
+The **Redirects** and **404 hosts** editors have three tabs: **Details** (name, ID, enabled, hostnames), **Frontend** (listeners, certificate, HTTP/2 and HTTP/3) and **Rules** or **Response**. Redirect rules are rows of a rule table: the collapsed row shows match, path, status and target; an expanded rule is split into **When** (ID, incoming scheme, match, source path) and **Where** (target type as URL / host / path on the same host, scheme, path and query handling, status, cache max-age). **Add rule** offers starting points (whole host → new domain, HTTP → HTTPS, one path → URL, directory → another host, empty rule). The URL tester under the rules evaluates the unsaved rules with the same longest-prefix order and `Location` construction as the proxy. The 404 host **Response** tab chooses the page with cards, offers the Cloudflare variant and status, and shows a sandboxed preview (also **Open in a new tab**); custom HTML is previewed from the saved version. Cards in both lists can be enabled or disabled directly. The configuration options have not changed.
 
 ## Hostnames, redirects and errors
 

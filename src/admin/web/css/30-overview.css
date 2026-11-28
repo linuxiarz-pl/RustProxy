@@ -609,11 +609,6 @@ html[data-theme=cream] :is(.card, .stat, dialog) {
   font: 10px var(--mono);
 }
 
-.redirect-rule legend {
-  padding: 0 .4rem;
-  font-weight: 700;
-}
-
 .traffic-protocol-legend {
   display: flex;
   flex-wrap: wrap;
@@ -1331,11 +1326,6 @@ html[data-chart-style] :is(#workspace, dialog) svg polyline {
 .docker-open-app,
 .config-history-detail-actions button {
   white-space: nowrap;
-}
-
-.stream-backend-row>legend {
-  font-weight: 650;
-  padding: 0 .35rem;
 }
 
 .dashboard-widget-toggle:focus-visible,
@@ -2056,9 +2046,42 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   border-radius: var(--rp-radius-surface) !important;
 }
 
-html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(button:not(.nav):not(.file-log-tab):not(.vhost-backend-trigger):not(.location-tab), input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea, .pill, .vhost-backend-protocol-badge, .overview-widget-type, .quiet, .outline, .primary, .code, .command, .dashboard-widget-toggle, .settings-tabs button, .overview-inline-restore),
+html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(button:not(.nav):not(.file-log-tab):not(.vhost-backend-trigger):not(.location-tab):not(.draft-dock-open):not(.draft-dock-remove), input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea, .pill, .vhost-backend-protocol-badge, .overview-widget-type, .quiet, .outline, .primary, .code, .command, .dashboard-widget-toggle, .settings-tabs button, .overview-inline-restore),
 html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(.nav, .file-log-tab, .vhost-backend-trigger, .backend-column-options, .docker-service-quick-actions a, .docker-service-quick-actions button, .docker-view-toggle, .provider-picker, .renewal-meta-item) {
   border-radius: var(--rp-radius-control) !important;
+}
+
+/* Corner style coverage for editor/settings surfaces that have no radius of their own. */
+html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(.acl-policy-mode-card, .acl-policy-builder, .acl-policy-preview, .settings-shortcuts, .top-log-menu-items, .listener-active-summary, .listener-active-item, .listener-card, .named-listener-row, .host-chip-editor, .vhost-chart, .vhost-detail-strip, .vhost-live-metric, .vh-www-panel, .vh-enable-control, .lb-simulator, .rt-tester, .hdr-card, .hdr-preview, .hdr-preview-col, .location-header-direction, .vh-header-empty, .docker-service-row, .docker-agent-summary, .lb-equivalent pre, .policy-visual>p.fine, .location-doc-intro, .docker-agent-security, .policy-action, .policy-condition-builder, .hdr-row, .vh-www-domain-pair, .vh-location, .location-conditions, .location-group, .location-preview, .redirect-tester, .redirect-rule-table, .notfound-preview, .notfound-preview iframe, .page-preview-pane, .page-preview-pane iframe, .page-editor, .settings-flow-step, .settings-flow-example pre, .settings-timeline-step, .security-summary-tile, .acl-simulator, .page-kind-chip) {
+  border-radius: var(--rp-radius-surface) !important;
+}
+
+html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(#acl-profile-preview-default, .acl-policy-condition, .acl-policy-step, .chart-style-swatches, .listener-active-feature, .host-chip, .vh-www-host-count, .vh-enable-state, .hdr-tag, .notfound-preview-head a, .entity-actions a) {
+  border-radius: var(--rp-radius-control) !important;
+}
+
+html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) .vh-location>.location-summary {
+  border-radius: calc(var(--rp-radius-surface) - 1px);
+}
+
+html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) .vh-location[open]>.location-summary {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* The sparkline runs edge to edge at the bottom of the chart box. */
+html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) .vhost-chart svg {
+  border-bottom-right-radius: max(0px, calc(var(--rp-radius-surface) - 1px));
+  border-bottom-left-radius: max(0px, calc(var(--rp-radius-surface) - 1px));
+}
+
+/* Filled cells meet the strip corners; clip them to the strip shape. */
+html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) .vhost-detail-strip {
+  overflow: hidden;
+}
+
+html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) .chart-style-swatches {
+  overflow: hidden;
 }
 
 #panel-overview .stat-meter>.overview-meter {
@@ -4080,4 +4103,17 @@ html[data-dashboard-density=ultra] #panel-overview .docker-load-list {
   border-radius: var(--rp-radius-surface, 0px);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   pointer-events: none;
+}
+/* Nested surfaces: a block inside a dialog, card or floating panel uses a
+   smaller radius than its container, and the dialog body itself is not a
+   second framed block inside the dialog. */
+html[data-corner-style] :is(dialog, .card, .stat, .settings-page, .settings-tabs, .draft-dock, .top-log-menu-items, .metric-info-popover, .backend-column-options) * {
+  --rp-radius-surface: var(--rp-radius-nested, 0px);
+}
+
+html[data-corner-style] dialog>:is(.card, form.card, article.card) {
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }

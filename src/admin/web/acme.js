@@ -52,7 +52,7 @@
         $("certificate-acme-editor").hidden = !acme;
         $("certificate-upload-form").hidden = provider !== "import";
         $("certificate-advanced").hidden = provider !== "existing";
-        $("certificate-provider-hint").textContent = t(`providerHint_${provider}`);
+        const hint = $("certificate-provider-hint"); hint.dataset.i18n = `providerHint_${provider}`; hint.textContent = t(hint.dataset.i18n);
         for (const node of document.querySelectorAll("[data-acme-provider]")) {
             const visible = acme && (node.dataset.acmeProvider === provider || (node.dataset.acmeProvider === "dns" && provider !== "http01"));
             node.hidden = !visible;

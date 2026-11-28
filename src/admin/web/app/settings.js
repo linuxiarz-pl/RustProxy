@@ -230,6 +230,7 @@ function setCacheColdPresetSelection(kind) {
     if (badge) badge.textContent = `${t("cachePresetSelected")}: ${selectedCacheColdPreset ? t("cachePresetRecommended") : t("cachePresetCustom")}`;
 }
 function updateCacheMemorySizing() {
+    window.rustProxySettingsFlow?.renderCache?.();
     const detected = effectiveCacheMemory(), badge = $("cache-memory-detected"), warning = $("cache-memory-warning");
     if (!badge || !warning) return;
     const buttons = document.querySelectorAll("[data-cache-memory-preset]");
@@ -311,6 +312,7 @@ function setTransformPresetSelection(kind) {
     if (badge) badge.textContent = `${t("cachePresetSelected")}: ${transformPresetName(selectedTransformPreset)}`;
 }
 function updateTransformResourceSizing() {
+    window.rustProxySettingsFlow?.renderTransform?.();
     const warning = $("transform-memory-warning"); if (!warning) return;
     const memoryMiB = Number($("transform-memory-budget")?.value), bodyKiB = Number($("transform-max-body")?.value), inflight = Number($("transform-max-inflight")?.value);
     const detected = effectiveCacheMemory();

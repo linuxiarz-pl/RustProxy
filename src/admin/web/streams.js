@@ -21,6 +21,8 @@
     if (type === "checkbox") label.append(input, text("span", key)); else label.append(text("span", key), input);
     parent.append(label); return input;
   };
+  // Live metrics of the edited stream are shown in its Backends tab, not between the title and the tabs.
+  const setStreamLive = value => { $("stream-live-summary").textContent = value; const tab = $("stream-live-summary-tab"); if (tab) { tab.textContent = value; tab.hidden = !value; } };
   const group = (key, tab) => { const box = el("fieldset", undefined, "vh-group"); box.dataset.tab = tab; box.append(text("legend", key)); const body = el("div", undefined, "vh-grid"); box.append(body); container.append(box); return body; };
   const note = (parent, key) => parent.append(text("p", key, "fine vh-wide"));
   const read = name => form.querySelector(`[name="${name}"]`);
@@ -29,17 +31,31 @@
   const yes = name => read(name).checked;
   const changed = () => { dirty = true; };
   const defaults = () => ({ id: "", name: "", enabled: true, protocol: "tcp", listen: "0.0.0.0:10000", upstream: "127.0.0.1:10001", connect_timeout_seconds: 5, idle_timeout_seconds: 300, max_connections: 1024 });
+  const pluralKey = (base, count) => { let kind = "other"; try { kind = new Intl.PluralRules(locale()).select(count); } catch { } return `${base}${kind === "one" ? "One" : kind === "few" ? "Few" : "Many"}`; };
+  async function toggleEnabled(stream) {
+    if (busy) return;
+    if (stream.enabled !== false && !(await appConfirm(t("streamDisableConfirm"), { danger: true, confirmLabel: t("redirectDisable") }))) return;
+    const next = structuredClone(envelope.config.streams || []), index = next.findIndex(item => item.id === stream.id); if (index < 0) return;
+    next[index].enabled = stream.enabled === false;
+    if (await saveSection("streams", next)) render();
+  }
   const allowDiscard = async () => { if (!dirty) return true; if (!(await appConfirm(t("vhUnsaved"), { danger: true, confirmLabel: t("discardAction") }))) return false; dirty = false; return true; };
 
   function activateTab(name) {
     document.querySelectorAll("#stream-tabs button").forEach(node => { node.classList.toggle("active", node.dataset.tab === name); node.setAttribute("aria-pressed", String(node.dataset.tab === name)); });
-    container.querySelectorAll(".vh-group").forEach(groupNode => groupNode.hidden = groupNode.dataset.tab !== name);
+    container.querySelectorAll(":scope > .vh-group").forEach(groupNode => groupNode.hidden = groupNode.dataset.tab !== name);
+    container.scrollTop = 0;
   }
   function initTabs() {
     const tabs = $("stream-tabs"); tabs.replaceChildren();
-    for (const [name, key] of [["details", "streamDetailsTab"], ["network", "streamNetworkTab"], ["limits", "streamLimitsTab"]]) { const node = button(key, () => activateTab(name)); node.dataset.tab = name; tabs.append(node); }
+    for (const [name, key] of [["details", "streamDetailsTab"], ["network", "streamNetworkTab"], ["backends", "streamBackendsTab"], ["health", "streamHealthTab"], ["limits", "streamLimitsTab"]]) {
+      const node = button(key, () => activateTab(name)); node.dataset.tab = name;
+      if (name === "backends") { const count = el("span", "", "vh-tab-count stream-backend-count"); node.append(" ", count); }
+      tabs.append(node);
+    }
     activateTab("details");
   }
+  function updateBackendCount() { const count = document.querySelector("#stream-tabs .stream-backend-count"); if (count && backendList) count.textContent = `· ${backendList.children.length}`; }
   function socketChipField(parent, value) {
     const wrapper = el("div", undefined, "vh-field vh-wide host-chip-field"); wrapper.append(text("span", "streamListen"));
     const box = el("div", undefined, "host-chip-editor stream-socket-editor"), input = document.createElement("input"); input.type = "text"; input.maxLength = 128; input.placeholder = "0.0.0.0:10000 / [::]:10000"; input.setAttribute("aria-label", t("streamListenAdd"));
@@ -57,19 +73,24 @@
     address, enabled: true, drain: false, weight: 1, max_sessions: null, metrics_enabled: null,
     health: { mode: "off", interval_seconds: 10, timeout_ms: 1000, rise: 2, fall: 2, payload_hex: "", expect_hex: null }
   });
-  let backendList = null;
-  function renderBackendEditor(parent, backend, protocol) {
+  let backendList = null, healthList = null;
+  // One backend = one routing-table row (summary) with its connection fields;
+  // its health check lives in the Health tab and is linked through row._health.
+  function renderBackendEditor(parent, backend, protocol, open = false) {
     if (backendList?.children.length >= 32) { toast(t("streamBackendLimit"), true); return; }
-    const row = el("fieldset", undefined, "stream-backend-row vh-wide"); row.append(el("legend", backend.id || t("streamBackend")));
-    const controls = el("div", undefined, "vh-grid"); row.append(controls);
-    const backendSection = key => {
+    const row = el("details", undefined, "vh-location stream-backend-row"); row.open = open;
+    const summary = el("summary", undefined, "location-summary stream-backend-summary");
+    const sumOrder = el("span", "", "loc-order"), sumState = el("span", undefined, "loc-state"), sumId = el("span", "", "loc-id"), sumWeight = el("span", "", "loc-match"), sumAddress = el("span", "", "loc-path"), sumLive = el("span", "", "loc-action stream-backend-live"), sumChips = el("span", undefined, "loc-chips");
+    sumState.setAttribute("role", "img"); summary.append(sumOrder, sumState, sumId, sumWeight, sumAddress, sumLive, sumChips); row.append(summary);
+    const body = el("div", undefined, "location-body"), controls = el("div", undefined, "vh-grid"); body.append(controls); row.append(body);
+    const backendSection = (key, holder) => {
       const section = el("section", undefined, "vh-wide vh-setting-section stream-backend-section");
-      section.append(text("h3", key));
-      const grid = el("div", undefined, "vh-grid"); section.append(grid); controls.append(section);
-      return grid;
+      const heading = el("h3"); heading.append(text("span", key)); section.append(heading);
+      const grid = el("div", undefined, "vh-grid"); section.append(grid); holder.append(section);
+      return [grid, section, heading];
     };
-    const connectionFields = backendSection("streamBackendConnectionSection");
-    field(connectionFields, "backend-id", "streamBackendId", backend.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_\\-]{1,64}" });
+    const [connectionFields] = backendSection("streamBackendConnectionSection", controls);
+    const idInput = field(connectionFields, "backend-id", "streamBackendId", backend.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_\\-]{1,64}" });
     field(connectionFields, "backend-name", "streamBackendName", backend.name || "", "text", { maxLength: 96 });
     field(connectionFields, "backend-address", "streamBackendAddress", backend.address, "text", { required: true, maxLength: 128 });
     field(connectionFields, "backend-weight", "streamBackendWeight", backend.weight ?? 1, "number", { min: 1, max: 16, required: true });
@@ -79,7 +100,8 @@
     const detail = backend.metrics_enabled == null ? "inherit" : String(backend.metrics_enabled);
     field(connectionFields, "backend-metrics", "streamBackendDetailMetrics", detail, "select", { values: [["inherit", "streamMetricsFromStream"], ["true", "streamMetricsOn"], ["false", "streamMetricsOff"]] });
     const hc = backend.health || backendDefaults().health;
-    const healthFields = backendSection("streamBackendHealthSection");
+    const [healthFields, healthSection, healthHeading] = backendSection("streamBackendHealthSection", healthList || controls);
+    healthSection.classList.add("stream-backend-health"); const healthTitle = el("code", "", "stream-health-backend"); healthHeading.append(" ", healthTitle);
     const healthMode = field(healthFields, "backend-health-mode", "streamHealthMode", hc.mode || "off", "select", { values: [["off", "streamHealthOff"], [protocol === "tcp" ? "tcp_connect" : "udp_probe", protocol === "tcp" ? "streamHealthTcp" : "streamHealthUdp"]] });
     const probeFields = el("div", undefined, "vh-wide vh-grid stream-health-probe-fields");
     healthFields.append(probeFields);
@@ -98,15 +120,41 @@
       field(probeFields, "backend-health-expected", "streamHealthExpected", hc.expect_hex || "", "text", { maxLength: 256 });
     }
     syncProbeFields();
-    const remove = button("remove", () => { if (backendList.children.length > 1) { row.remove(); changed(); } });
-    row.append(remove); backendList.append(row);
+    row._health = healthSection;
+    const actions = el("div", undefined, "redirect-rule-actions");
+    actions.append(button("copyEntry", () => {
+      const copy = readBackend(row), used = new Set([...backendList.children].map(item => get(item, "backend-id").value.trim()));
+      let id = `${copy.id}-copy`, index = 2; while (used.has(id)) id = `${copy.id}-copy-${index++}`;
+      copy.id = id; copy.name = copy.name ? `${copy.name} (${t("copySuffix")})` : "";
+      const added = renderBackendEditor(backendList, copy, read("protocol").value, true); if (added) { row.after(added); healthSectionsInOrder(); syncBackendRows(); changed(); }
+    }), button("remove", () => { if (backendList.children.length > 1) { row._health.remove(); row.remove(); syncBackendRows(); changed(); } }));
+    body.append(actions);
+    row.addEventListener("invalid", () => { row.open = true; activateTab("backends"); }, true);
+    healthSection.addEventListener("invalid", () => activateTab("health"), true);
+    const sync = () => syncBackendRow(row);
+    row.addEventListener("input", sync); row.addEventListener("change", sync); healthSection.addEventListener("change", sync);
+    row._summary = { sumOrder, sumState, sumId, sumWeight, sumAddress, sumLive, sumChips, healthTitle, idInput };
+    backendList.append(row); syncBackendRow(row); return row;
   }
-  const optBool = value => value === "inherit" ? null : value === "true";
-  function collectBackends() {
-    const rows = [...backendList.querySelectorAll(".stream-backend-row")];
-    if (!rows.length) throw new Error(t("streamBackendRequired"));
-    const get = (row, name) => row.querySelector(`[name="${name}"]`);
-    const selected = rows.map(row => ({
+  const get = (row, name) => row.querySelector(`[name="${name}"]`) || row._health?.querySelector(`[name="${name}"]`);
+  function healthSectionsInOrder() { if (!healthList) return; for (const row of backendList.children) healthList.append(row._health); }
+  function syncBackendRow(row) {
+    const s = row._summary; if (!s) return;
+    const id = get(row, "backend-id").value.trim(), name = get(row, "backend-name").value.trim(), enabled = get(row, "backend-enabled").checked, drain = get(row, "backend-drain").checked;
+    s.sumId.textContent = name && name !== id ? `${name} (${id || "—"})` : (id || "—"); s.healthTitle.textContent = id || "—";
+    s.sumWeight.textContent = `${t("streamWeightShort")} ${get(row, "backend-weight").value || 1}`;
+    s.sumAddress.textContent = get(row, "backend-address").value.trim() || "—";
+    row.classList.toggle("is-disabled", !enabled); s.sumState.setAttribute("aria-label", t(enabled ? "enabled" : "vhDisabled"));
+    const chips = [];
+    if (drain) chips.push(t("streamChipDrain"));
+    if (get(row, "backend-max").value) chips.push(`${t("streamChipMax")} ${get(row, "backend-max").value}`);
+    const health = get(row, "backend-health-mode").value; chips.push(health === "off" ? t("streamChipNoHealth") : t(health === "tcp_connect" ? "streamHealthTcp" : "streamChipUdpProbe"));
+    const metrics = get(row, "backend-metrics").value; if (metrics !== "inherit") chips.push(t(metrics === "true" ? "streamChipMetricsOn" : "streamChipMetricsOff"));
+    s.sumChips.replaceChildren(...chips.map(label => el("span", label, "loc-chip")));
+  }
+  function syncBackendRows() { [...(backendList?.children || [])].forEach((row, index) => { if (row._summary) row._summary.sumOrder.textContent = String(index + 1); syncBackendRow(row); }); updateBackendCount(); }
+  function readBackend(row) {
+    return {
       id: get(row, "backend-id").value.trim(), name: get(row, "backend-name").value.trim(),
       address: get(row, "backend-address").value.trim(), weight: Number(get(row, "backend-weight").value),
       max_sessions: get(row, "backend-max").value === "" ? null : Number(get(row, "backend-max").value),
@@ -119,7 +167,13 @@
         payload_hex: get(row, "backend-health-payload")?.value.trim() || "",
         expect_hex: get(row, "backend-health-expected")?.value.trim() || null
       }
-    }));
+    };
+  }
+  const optBool = value => value === "inherit" ? null : value === "true";
+  function collectBackends() {
+    const rows = [...backendList.querySelectorAll(":scope > .stream-backend-row")];
+    if (!rows.length) throw new Error(t("streamBackendRequired"));
+    const selected = rows.map(readBackend);
     if (new Set(selected.map(b => b.id)).size !== selected.length) throw new Error(t("streamBackendDuplicate"));
     return selected;
   }
@@ -141,16 +195,24 @@
 
     g = group("streamNetwork", "network");
     readListen = socketChipField(g, value.listen || "0.0.0.0:10000");
-    field(g, "balance", "streamBalance", value.balance || "round_robin", "select", { values: [["round_robin", "streamRoundRobin"], [protocol.value === "tcp" ? "least_connections" : "least_sessions", "streamLeastSessions"]] });
     field(g, "stream-metrics", "streamDetailMetrics", value.metrics_enabled == null ? "inherit" : String(value.metrics_enabled), "select", { values: [["inherit", "streamMetricsDefaultOff"], ["true", "streamMetricsOn"], ["false", "streamMetricsOff"]] });
     note(g, "streamMetricsHelp");
-    const pool = el("div", undefined, "vh-wide stream-backend-pool"); pool.append(text("h3", "streamBackendPool"));
-    backendList = el("div", undefined, "stream-backend-list"); pool.append(backendList);
+    note(g, "streamDedicatedListenerHelp");
+
+    g = group("streamBackendPool", "backends");
+    { const live = el("p", "", "vh-live-summary vh-live-summary-tab vh-wide"); live.id = "stream-live-summary-tab"; g.append(live); }
+    const toolbar = el("div", undefined, "vh-wide location-toolbar stream-backend-toolbar"); g.append(toolbar);
+    field(toolbar, "balance", "streamBalance", value.balance || "round_robin", "select", { values: [["round_robin", "streamRoundRobin"], [protocol.value === "tcp" ? "least_connections" : "least_sessions", "streamLeastSessions"]] });
+    healthList = el("div", undefined, "vh-wide stream-health-list");
+    backendList = el("div", undefined, "vh-wide vh-locations stream-backend-list");
+    toolbar.append(button("streamBackendAdd", () => { const added = renderBackendEditor(backendList, backendDefaults(backendList.children.length), protocol.value, true); if (added) { syncBackendRows(); changed(); added.querySelector('[name="backend-address"]')?.focus(); } }, "outline"));
+    g.append(backendList);
     const initial = value.backends?.length ? value.backends : [backendDefaults(0, value.upstream || "127.0.0.1:10001")];
     for (const backend of initial) renderBackendEditor(backendList, backend, protocol.value);
-    pool.append(button("streamBackendAdd", () => { renderBackendEditor(backendList, backendDefaults(backendList.children.length), protocol.value); changed(); }));
-    note(pool, "streamHealthUdpHelp"); g.append(pool);
-    note(g, "streamDedicatedListenerHelp");
+    if (!editing && backendList.children.length === 1) backendList.firstElementChild.open = true;
+
+    g = group("streamHealthTab", "health");
+    note(g, "streamHealthUdpHelp"); g.append(healthList); healthSectionsInOrder(); syncBackendRows();
 
     g = group("streamLimits", "limits");
     const connectTimeout = field(g, "connect-timeout", "streamConnectTimeout", value.connect_timeout_seconds ?? 5, "number", { min: 1, max: 300, required: true });
@@ -159,18 +221,19 @@
     const sync = () => { connectTimeout.disabled = protocol.value !== "tcp"; }; protocol.addEventListener("change", () => {
       sync();
       for (const row of backendList.children) {
-        const mode = row.querySelector('[name="backend-health-mode"]');
+        const mode = get(row, "backend-health-mode");
         if (mode?.value !== "off") mode.value = "off";
       }
-      const currentBackends = collectBackends(); backendList.replaceChildren();
+      const currentBackends = collectBackends(); backendList.replaceChildren(); healthList.replaceChildren();
       currentBackends.forEach(backend => renderBackendEditor(backendList, backend, protocol.value));
+      healthSectionsInOrder(); syncBackendRows();
       const balance = read("balance"); balance.replaceChildren();
       for (const [val, key] of [["round_robin", "streamRoundRobin"], [protocol.value === "tcp" ? "least_connections" : "least_sessions", "streamLeastSessions"]]) { const option = text("option", key); option.value = val; balance.append(option); }
       changed();
     }); sync();
     note(g, "streamLimitsHelp");
     if (show) { activateTab("details"); if (!dialog.open) dialog.showModal(); }
-    $("stream-live-summary").textContent = editing ? t("streamNoLiveMetrics") : "";
+    setStreamLive(editing ? t("streamNoLiveMetrics") : "");
     if (latestStatus) renderStatus(latestStatus);
     dirty = false;
   }
@@ -185,15 +248,24 @@
     };
   }
   function suspendDraft() {
-    const state = { editing, revision, label: $("stream-editing").textContent, fields: window.rustProxyDrafts.takeChildren(container), tabs: window.rustProxyDrafts.takeChildren($("stream-tabs")), readListen, backendList };
+    const state = { editing, revision, label: $("stream-editing").textContent, fields: window.rustProxyDrafts.takeChildren(container), tabs: window.rustProxyDrafts.takeChildren($("stream-tabs")), readListen, backendList, healthList };
     const title = read("id")?.value.trim() || editing || t("draftUntitled"); editing = null; revision = null; dirty = false; dialog.close(); return { title, state };
   }
   function restoreDraft(state) {
-    window.rustProxyDrafts.restoreChildren(container, state.fields); window.rustProxyDrafts.restoreChildren($("stream-tabs"), state.tabs); readListen = state.readListen; backendList = state.backendList;
+    window.rustProxyDrafts.restoreChildren(container, state.fields); window.rustProxyDrafts.restoreChildren($("stream-tabs"), state.tabs); readListen = state.readListen; backendList = state.backendList; healthList = state.healthList;
     editing = state.editing; revision = state.revision; initialized = true; dirty = true; $("stream-editing").textContent = state.label; if (!dialog.open) dialog.showModal(); if (latestStatus) renderStatus(latestStatus);
   }
   function closeEditor() { if (dirty) return window.rustProxyDrafts.dock("stream"); if (dialog.open) dialog.close(); return true; }
 
+  // Status JSON from the server is key-sorted; compare structures, not key order.
+  const canonical = value => Array.isArray(value) ? `[${value.map(canonical).join(",")}]` : value && typeof value === "object" ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}` : JSON.stringify(value ?? null);
+  function liveState(stream, status = latestStatus) {
+    const streamStatus = status?.streams || {}, live = (streamStatus.active || []).find(item => item.id === stream.id);
+    const desired = (streamStatus.desired || []).find(item => item.id === stream.id) || stream;
+    if (stream.enabled === false) return "disabled";
+    if (!live || canonical(live) !== canonical(desired) || canonical(desired) !== canonical({ ...desired, ...stream })) return "pending";
+    return "running";
+  }
   function render() {
     if (!envelope) return;
     if (!initialized) load(defaults(), false);
@@ -204,32 +276,40 @@
     const streams = configured.filter(stream => !query || [stream.id, stream.name, stream.protocol, stream.listen, stream.upstream, ...(stream.backends || []).flatMap(b => [b.id, b.name, b.address])].filter(Boolean).join(" ").toLowerCase().includes(query));
     const active = new Map((latestStatus?.streams?.active || []).map(item => [item.id, item]));
     const sortValue = stream => {
-      const live = active.get(stream.id), same = live && JSON.stringify(live) === JSON.stringify(stream);
-      return ({ name: String(stream.name || stream.id || "").toLowerCase(), id: String(stream.id || "").toLowerCase(), protocol: String(stream.protocol || "tcp"), listen: String(stream.listen || "").toLowerCase(), upstream: String(stream.upstream || "").toLowerCase(), status: stream.enabled === false ? 2 : same ? 0 : 1, maxConnections: Number(stream.max_connections || 0), idleTimeout: Number(stream.idle_timeout_seconds || 0) })[listPrefs.sort];
+      const state = liveState(stream);
+      return ({ name: String(stream.name || stream.id || "").toLowerCase(), id: String(stream.id || "").toLowerCase(), protocol: String(stream.protocol || "tcp"), listen: String(stream.listen || "").toLowerCase(), upstream: String(stream.upstream || "").toLowerCase(), status: state === "disabled" ? 2 : state === "running" ? 0 : 1, maxConnections: Number(stream.max_connections || 0), idleTimeout: Number(stream.idle_timeout_seconds || 0) })[listPrefs.sort];
     };
     streams.sort((left, right) => { const a = sortValue(left), b = sortValue(right); const result = typeof a === "number" && typeof b === "number" ? a - b : compareText(a, b); return listPrefs.descending ? -result : result; });
     const cards = streams.map(stream => {
       const box = el("article", undefined, "vhost-card stream-card"); box.dataset.streamCard = stream.id;
       const head = el("div", undefined, "vhost-card-head"), identity = el("div", undefined, "vhost-card-identity"), title = el("div", undefined, "vhost-title-line");
-      title.append(el("strong", stream.name || stream.id, "entity-title"), el("span", String(stream.protocol || "tcp").toUpperCase(), "pill live"));
-      if (stream.enabled === false) title.append(el("span", t("vhDisabled"), "pill"));
-      identity.append(title, el("div", stream.id, "vhost-hosts")); head.append(identity);
+      const state = liveState(stream), backends = stream.backends?.length ? stream.backends : [backendDefaults(0, stream.upstream)];
+      const statePill = el("span", t({ disabled: "vhDisabled", pending: "streamPendingRestart", running: "streamRunning" }[state]), `pill${state === "running" ? " live" : state === "pending" ? " warn" : ""}`); statePill.dataset.streamStatePill = stream.id;
+      title.append(el("strong", stream.name || stream.id, "entity-title"), statePill, el("span", String(stream.protocol || "tcp").toUpperCase(), "pill"));
+      const balance = t(stream.balance === "least_connections" || stream.balance === "least_sessions" ? "streamLeastSessions" : "streamRoundRobin");
+      identity.append(title, el("div", `${stream.id} · ${stream.listen || "-"} → ${backends.length} ${t(pluralKey("streamBackendCount", backends.length))} · ${balance}`, "vhost-hosts")); head.append(identity);
       const actions = el("div", undefined, "entity-actions");
       actions.append(button("edit", () => { window.rustProxyDrafts.prepare(); load(structuredClone(stream)); }), button("copyEntry", () => { window.rustProxyDrafts.prepare(); const copy = structuredClone(stream); copy.id = ""; copy.name = ""; copy.listen = ""; load(copy); }), button("remove", async () => {
         if (busy || !(await appConfirm(t("streamDelete"), { danger: true }))) return; const next = structuredClone(envelope.config); next.streams = (next.streams || []).filter(item => item.id !== stream.id); if (await saveSection("streams", next.streams || [])) { if (editing === stream.id) load(); render(); }
       }));
+      const toggle = button(stream.enabled === false ? "redirectEnable" : "redirectDisable", () => toggleEnabled(stream)); if (stream.enabled !== false) toggle.classList.add("danger-quiet"); actions.prepend(toggle);
       head.append(actions); box.append(head);
 
       const details = el("div", undefined, "vhost-detail-strip");
-      for (const [key, value] of [["streamProtocol", String(stream.protocol || "tcp").toUpperCase()], ["streamListen", stream.listen], ["streamUpstream", `${stream.backends?.length ? stream.backends.length + " · " : ""}${stream.upstream}`], ["streamIdleShort", `${stream.idle_timeout_seconds}s`], ["streamMaxConnections", String(stream.max_connections)]]) { const item = el("div", undefined, "vhost-detail"); item.append(text("span", key, "small-label"), el("b", value)); details.append(item); }
+      const checked = backends.filter(backend => backend.health?.mode && backend.health.mode !== "off").length;
+      const healthValue = el("b", checked ? `${t(stream.protocol === "udp" ? "streamChipUdpProbe" : "streamHealthTcp")} · ${checked}/${backends.length}` : t("streamChipNoHealth")); healthValue.dataset.streamHealthSummary = stream.id;
+      const metricsValue = stream.metrics_enabled == null ? t("streamMetricsDefaultOff") : t(stream.metrics_enabled ? "streamMetricsOn" : "streamMetricsOff");
+      const limits = `${stream.max_connections} ${t("streamLimitConnections")} · ${t("streamIdleShort").toLowerCase()} ${stream.idle_timeout_seconds} s${stream.protocol === "tcp" ? ` · ${t("streamConnectShort")} ${stream.connect_timeout_seconds ?? 5} s` : ""}`;
+      for (const [key, value] of [["streamHealthTab", healthValue], ["streamLimitsTab", el("b", limits)], ["streamDetailMetrics", el("b", metricsValue)], ["streamUpstream", el("b", stream.upstream || "-")]]) { const item = el("div", undefined, "vhost-detail"); item.append(text("span", key, "small-label"), value); details.append(item); }
       box.append(details);
-      const backendBox = el("div", undefined, "stream-backend-status");
-      backendBox.append(text("span", "streamBackendPool", "small-label"));
-      for (const backend of stream.backends?.length ? stream.backends : [backendDefaults(0, stream.upstream)]) {
-        const row = el("div", undefined, "stream-backend-status-row");
-        row.append(el("span", `${backend.name || backend.id} · ${backend.address}`));
-        const health = el("span", t("streamWidgetUnverified"), "pill"); health.dataset.streamBackendStatus = `${stream.id}|${backend.id}`;
-        row.append(health); backendBox.append(row);
+      const backendBox = el("div", undefined, "redirect-rule-table stream-backend-status");
+      for (const [index, backend] of backends.entries()) {
+        const row = el("div", undefined, `redirect-rule-line stream-backend-status-row${backend.enabled === false ? " is-disabled" : ""}`);
+        const dot = el("span", undefined, `loc-state${backend.enabled === false ? " is-off" : " is-unknown"}`); dot.dataset.streamBackendDot = `${stream.id}|${backend.id}`;
+        const health = el("span", t("streamWidgetUnverified"), "fine stream-backend-health-text"); health.dataset.streamBackendStatus = `${stream.id}|${backend.id}`;
+        const extra = [backend.drain ? t("streamChipDrain") : "", backend.max_sessions ? `${t("streamChipMax")} ${backend.max_sessions}` : ""].filter(Boolean).join(" · ");
+        row.append(el("span", String(index + 1), "loc-order"), dot, el("span", backend.name || backend.id, "loc-id"), el("span", backend.address, "redirect-rule-target"), el("span", `${t("streamWeightShort")} ${backend.weight ?? 1}`, "fine"), health, el("span", extra, "fine"));
+        backendBox.append(row);
       }
       box.append(backendBox);
 
@@ -260,12 +340,16 @@
     const now = performance.now();
     for (const desired of envelope?.config.streams || []) {
       const id = desired.id, live = active.get(id), data = metrics[id];
-      if (currentPanel === "streams") for (const backend of data?.backends || []) {
-        const node = document.querySelector(`[data-stream-backend-status="${CSS.escape(`${id}|${backend.id}`)}"]`);
-        if (node) node.textContent = `${t("streamHealthMode")}: ${t(`streamHealthState_${backend.status}`)} · ${backend.active} ${t("streamActiveSessions")}`;
+      for (const backend of data?.backends || []) {
+        const key = `${id}|${backend.id}`, label = `${t(`streamHealthState_${backend.status}`)}${backend.health?.latency_ms != null ? ` · ${backend.health.latency_ms} ms` : ""} · ${fmt(backend.active)} ${t("streamActiveSessions").toLowerCase()}`;
+        if (currentPanel === "streams") {
+          const node = document.querySelector(`[data-stream-backend-status="${CSS.escape(key)}"]`); if (node) { node.textContent = label; node.title = backend.health?.last_error || ""; }
+          const dot = document.querySelector(`[data-stream-backend-dot="${CSS.escape(key)}"]`); if (dot) { dot.classList.toggle("is-bad", backend.status === "unhealthy"); dot.classList.toggle("is-ok", backend.status === "healthy"); dot.classList.toggle("is-unknown", !["healthy", "unhealthy"].includes(backend.status)); }
+        }
+        if (editing === id && backendList) for (const row of backendList.children) if (row._summary && get(row, "backend-id").value.trim() === backend.id) { row._summary.sumLive.textContent = label; row._summary.sumState.classList.toggle("is-bad", backend.status === "unhealthy"); }
       }
-      const same = live && JSON.stringify(live) === JSON.stringify(desired);
-      const state = desired.enabled === false ? t("vhDisabled") : !live || !same ? t("streamPendingRestart") : t("streamRunning");
+      const stateKey = liveState(desired, status), state = t({ disabled: "vhDisabled", pending: "streamPendingRestart", running: "streamRunning" }[stateKey]);
+      document.querySelectorAll(`[data-stream-state-pill="${CSS.escape(id)}"]`).forEach(node => { node.textContent = state; node.className = `pill${stateKey === "running" ? " live" : stateKey === "pending" ? " warn" : ""}`; });
       const set = (suffix, value) => document.querySelectorAll(`[data-${suffix.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}="${CSS.escape(id)}"]`).forEach(node => node.textContent = value);
       set("streamState", state); set("streamActive", data ? fmt(data.active) : "-"); set("streamSessions", data ? fmt(data.sessions_total) : "-"); set("streamErrors", data ? fmt(data.errors) : "-"); set("streamRejected", data ? fmt(data.rejected) : "-"); set("streamTransferred", data ? bytes((Number(data.bytes_in) || 0) + (Number(data.bytes_out) || 0)) : "-");
       if (!data || currentPanel !== "streams") continue;
@@ -283,7 +367,7 @@
         { top: 6 / 54, bottom: 50 / 54 });
       const label = document.querySelector(`[data-stream-chart-value="${CSS.escape(id)}"]`); if (label) label.textContent = pausedRate ? "RX - · TX -" : `RX ${bytes(Math.round(rx))}/s · TX ${bytes(Math.round(tx))}/s`;
     }
-    if (editing) { const data = metrics[editing]; $("stream-live-summary").textContent = data ? `${t("streamActiveSessions")}: ${fmt(data.active)} · RX ${bytes(data.bytes_in)} · TX ${bytes(data.bytes_out)} · ${t("streamErrors")}: ${fmt(data.errors)}` : t("streamNoLiveMetrics"); }
+    if (editing) { const data = metrics[editing]; setStreamLive(data ? `${t("streamActiveSessions")}: ${fmt(data.active)} · RX ${bytes(data.bytes_in)} · TX ${bytes(data.bytes_out)} · ${t("streamErrors")}: ${fmt(data.errors)}` : t("streamNoLiveMetrics")); }
   }
 
   form.addEventListener("input", changed); form.addEventListener("change", changed);

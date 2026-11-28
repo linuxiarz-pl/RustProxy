@@ -40,13 +40,14 @@ window.rustProxyTlsConfigurator = (() => {
     const root = el("div", undefined, "tls-configurator");
     (holder || textarea).after(root);
     const presets = el("div", undefined, "tls-config-presets");
-    const presetButtons = Object.keys(PRESETS).map(id => { const button = el("button", t(`tlsPreset${id[0].toUpperCase()}${id.slice(1)}`), "outline"); button.type = "button"; button.dataset.preset = id; button.title = t(`tlsPreset${id[0].toUpperCase()}${id.slice(1)}Help`); return button; });
-    const custom = el("span", t("tlsPresetCustom"), "pill tls-config-custom");
-    presets.append(el("span", t("tlsPresets"), "small-label"), ...presetButtons, custom);
+    const i18n = (node, key) => { node.dataset.i18n = key; return node; };
+    const presetButtons = Object.keys(PRESETS).map(id => { const key = `tlsPreset${id[0].toUpperCase()}${id.slice(1)}`, button = i18n(el("button", t(key), "outline"), key); button.type = "button"; button.dataset.preset = id; button.title = t(`${key}Help`); button.dataset.i18nTitle = `${key}Help`; return button; });
+    const custom = i18n(el("span", t("tlsPresetCustom"), "pill tls-config-custom"), "tlsPresetCustom");
+    presets.append(i18n(el("span", t("tlsPresets"), "small-label"), "tlsPresets"), ...presetButtons, custom);
     const layout = el("div", undefined, "tls-config-layout");
     const tableWrap = el("div", undefined, "tls-config-suites"), side = el("div", undefined, "tls-config-side");
     layout.append(tableWrap, side);
-    root.append(presets, layout, el("p", t("tlsConfiguratorHelp"), "fine"));
+    root.append(presets, layout, i18n(el("p", t("tlsConfiguratorHelp"), "fine"), "tlsConfiguratorHelp"));
     const available = () => { const list = latestStatus?.tls?.cipher_suites; return Array.isArray(list) && list.length ? list : FALLBACK; };
     const selected = () => String(textarea.value || "").split(/[\n,]+/).map(value => value.trim()).filter(Boolean);
     const effective = () => { const names = available(), chosen = selected(); return (chosen.length ? chosen : names).filter(name => names.includes(name)); };
