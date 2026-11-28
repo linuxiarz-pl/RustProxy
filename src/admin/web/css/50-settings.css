@@ -4071,9 +4071,9 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
 
 .settings-flow {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   margin: 0 0 var(--ui-gap);
-  padding: 12px;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
   background: var(--panel2);
@@ -4082,19 +4082,21 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
 
 .settings-flow-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(calc(var(--flow-steps, 5) - 1), 18px minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) repeat(calc(var(--flow-steps, 5) - 1), 14px minmax(0, 1fr));
   align-items: stretch;
-  gap: 6px;
+  gap: 4px;
 }
 
 .settings-flow-step {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-content: start;
+  align-items: center;
   justify-items: start;
-  gap: 3px;
+  gap: 1px 6px;
   min-width: 0;
   min-height: 0;
-  padding: 10px;
+  padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
   background: var(--panel);
@@ -4120,24 +4122,26 @@ button.settings-flow-step:focus-visible {
 }
 
 .settings-flow-step b {
-  font-size: 13px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
 .settings-flow-step small {
+  grid-column: 1 / -1;
   color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.35;
+  font-size: 11px;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .settings-flow-step .pill {
-  margin-top: 4px;
+  grid-column: 1 / -1;
+  margin-top: 3px;
 }
 
 .settings-flow-icon {
-  width: 22px;
-  height: 22px;
+  width: 15px;
+  height: 15px;
   fill: none;
   stroke: var(--accent);
   stroke-width: 1.6;
@@ -4159,7 +4163,7 @@ button.settings-flow-step:focus-visible {
 .settings-flow-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  gap: 4px 16px;
 }
 
 .settings-flow-legend-item {
@@ -4168,7 +4172,7 @@ button.settings-flow-step:focus-visible {
   gap: 6px;
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .settings-flow-disabled {
@@ -4214,13 +4218,15 @@ button.settings-flow-step:focus-visible {
 }
 
 .settings-flow-example pre {
+  max-height: 92px;
+  overflow: auto;
   margin: 0;
-  padding: 8px 10px;
+  padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
   background: var(--panel);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -4289,12 +4295,12 @@ button.settings-flow-step:focus-visible {
 
 @container (max-width: 760px) {
   .settings-flow-row {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
   }
 
   .settings-flow-arrow {
-    transform: rotate(90deg);
-    line-height: 1;
+    display: none;
   }
 
   .settings-flow-example {

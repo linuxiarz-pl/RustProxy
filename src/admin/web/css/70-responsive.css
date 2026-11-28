@@ -134,7 +134,15 @@
   }
 
   #panel-settings .settings-shortcuts {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    margin-left: 0;
     margin-bottom: 10px;
+  }
+
+  #panel-settings .settings-shortcuts>p {
+    flex: 1 1 100%;
+    max-width: none;
   }
 
   #panel-settings .settings-filter-row {
@@ -2136,6 +2144,69 @@
 
 @media (max-width: 760px) {
   #panel-filelogs .file-logs-table tbody tr:not([data-event]) td[data-mobile-column=event] {
+    display: none;
+  }
+}
+@media (max-width:900px) {
+  #docker-agent-settings-list .docker-agent-summary-row {
+    grid-template-columns: 12px minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  #docker-agent-settings-list .docker-agent-summary-row>.docker-agent-summary-title {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  #docker-agent-settings-list .docker-agent-summary-row>.docker-agent-summary-badges {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  #docker-agent-settings-list .docker-agent-summary-row>.docker-agent-summary-endpoint,
+  #docker-agent-settings-list .docker-agent-summary-row>.docker-agent-summary-security {
+    grid-column: 2 / -1;
+    justify-self: start;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width:650px) {
+  .runtime-information-card>.card-heading {
+    flex-wrap: wrap;
+  }
+
+  .runtime-information-card>.card-heading>h2 {
+    flex: 1 1 100%;
+  }
+
+  .runtime-information-card .system-info-heading-actions {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    min-width: 0;
+  }
+}
+
+@media (max-width:760px) {
+  .redirect-rule-line {
+    grid-template-columns: 16px 10px auto minmax(0, 1fr) auto;
+    gap: 3px 8px;
+    padding: 8px 10px;
+  }
+
+  .redirect-rule-line>.redirect-rule-target,
+  .redirect-rule-line>.fine {
+    grid-column: 3 / -1;
+  }
+
+  .redirect-rule-line>.redirect-rule-target::before {
+    content: "→ ";
+    color: var(--muted);
+  }
+
+  .redirect-rule-line>.fine:empty {
     display: none;
   }
 }

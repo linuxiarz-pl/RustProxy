@@ -44,6 +44,9 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Default responses:** "Unmatched path" reads "Unmatched path (404 response)".
 - **Streams:** in the stream editor the Protocol field starts on its own row.
 - **Field alignment:** in ACL profile IP/CIDR exceptions the Action badge, address type, address and Delete are on one line with equal heights. A text field next to a taller field (for example Display name next to a locked Profile ID with its explanation) no longer stretches to the height of the row; FastCGI profile and Docker agent fields use the standard field height.
+- **Mobile settings:** the settings search box no longer leaves a large empty block with the Security/Vhosts shortcuts spread over it; Docker agent rows keep the name, connection badge and Enabled switch on one line (they were shown one letter per line below 900 px); the System information heading wraps its actions under the operating system name instead of squeezing it into a column.
+- **Mobile redirects:** rule rows in redirect cards show number, state, match, path and status on the first line, the target (→) and options below, instead of narrow columns.
+- **Cache and transformation flow:** the request-flow diagrams at the top of Settings → Cache and Settings → Static response transformation are more compact (icon beside the step title, smaller padding and text, shorter example code with scrolling); on narrow screens the steps form two columns instead of one tall stack.
 - **Documentation reader:** table cells no longer split short words such as "Vhosts" over several lines when a neighbouring column has long text.
 - **Translations:** ID field texts ("Generated from the name", "Change", lock reasons) follow a language change without reload.
 - **Admin panel internals:** vhosts, redirects and 404 hosts expose `edit(id)` so other views (Certificates → Where it is used) can open their editors.
