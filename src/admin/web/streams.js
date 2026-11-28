@@ -180,9 +180,10 @@
     $("stream-editing").textContent = t(editing ? "streamEditLabel" : "streamNewLabel");
     let g = group("streamEditor", "details");
     const streamName = field(g, "name", "streamName", value.name, "text", { maxLength: 96 });
-    const streamIdInput = field(g, "id", "streamId", value.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_\\-]{1,64}", readOnly: Boolean(editing) });
-    window.rustProxyAutoId.attach(streamIdInput, { elements: [streamName], taken: () => (envelope?.config.streams || []).map(item => item.id) });
+    const streamIdInput = field(g, "id", "streamId", value.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_\\-]{1,64}" });
+    window.rustProxyAutoId.attach(streamIdInput, { elements: [streamName], taken: () => (envelope?.config.streams || []).map(item => item.id).filter(id => id !== editing), original: editing, inUse: () => [], renameKey: "idRenameHelpStream" });
     const protocol = field(g, "protocol", "streamProtocol", value.protocol || "tcp", "select", { values: [["tcp", "streamTcp"], ["udp", "streamUdp"]] });
+    protocol.closest("label")?.setAttribute("data-row-start", "");
     const enabledControl = field(g, "enabled", "vhEnabled", value.enabled !== false, "checkbox", { switch: true });
     window.rustProxyEnableControl(enabledControl);
     const enabledLabel = enabledControl.closest("label");
@@ -373,7 +374,7 @@
     if (revision !== envelope.revision) { toast(t("stale"), true); return; }
     try {
       const value = collect(), next = structuredClone(envelope.config); next.streams ||= [];
-      if (!editing && next.streams.some(stream => stream.id === value.id)) throw new Error(t("streamDuplicate"));
+      if (next.streams.some(stream => stream.id === value.id && stream.id !== editing)) throw new Error(t("streamDuplicate"));
       if (!editing && next.streams.length >= 128) throw new Error(t("streamLimit"));
       const index = next.streams.findIndex(stream => stream.id === editing); if (index < 0) next.streams.push(value); else next.streams[index] = value;
       if (await saveSection("streams", next.streams || [])) { dirty = false; load(value, false); dialog.close(); render(); }

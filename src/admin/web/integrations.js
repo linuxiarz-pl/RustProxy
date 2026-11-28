@@ -132,6 +132,7 @@
         const grid = el("div", undefined, "vh-grid"); body.append(grid); const b = item.binding || {};
         const id = field(grid, "listener-id", "listenerId", item.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_\\-]{1,64}" });
         const name = field(grid, "listener-name", "listenerName", item.name, "text", { maxLength: 96 });
+        window.rustProxyAutoId.attach(id, { elements: [name], taken: () => [...$("named-listener-rows").querySelectorAll('input[name="listener-id"]')].filter(node => node !== id).map(node => node.value.trim()).filter(Boolean), original: fresh ? null : item.id, inUse: value => configReferences(value, ["listener_ids"]), renameKey: "idRenameHelpListener" });
         const scope = field(grid, "listener-scope", "listenerScope", item.scope || "internal", "select", { values: [["internal", "listenerInternal"], ["public", "listenerPublic"]] });
         const currentAddresses = [b.address, ...(item.additional_addresses || [])].filter(Boolean);
         const startupAddress = b.tls ? latestStatus?.listeners?.locked_https : latestStatus?.listeners?.locked_http;

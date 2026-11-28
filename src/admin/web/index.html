@@ -1098,8 +1098,15 @@
                             <div class="card-heading">
                                 <div><span class="small-label" data-i18n="aclProfilesReusable">REUSABLE POLICY</span>
                                     <h2 data-i18n="aclProfiles">ACL profiles</h2>
-                                </div><button class="outline" data-i18n="aclProfileNew" id="acl-profile-new"
-                                    type="button">New profile</button>
+                                </div>
+                                <div class="vhost-list-tools">
+                                    <label class="sr-only" data-i18n="aclProfileSearch" for="acl-profile-search">Search
+                                        ACL profiles</label>
+                                    <input autocomplete="off" data-i18n-aria="aclProfileSearch"
+                                        data-i18n-placeholder="aclProfileSearchPlaceholder" id="acl-profile-search"
+                                        type="search" /><button class="outline" data-i18n="aclProfileNew"
+                                        id="acl-profile-new" type="button">New profile</button>
+                                </div>
                             </div>
                             <div class="entity-list" id="acl-profile-list"></div>
                             <details id="acl-dns-status" class="acl-profile-attached">
@@ -1111,115 +1118,6 @@
                                 <div id="acl-dns-status-list" class="entity-list" aria-live="polite"></div>
                             </details>
                         </article>
-                        <form class="card edit-form" id="acl-profile-form">
-                            <div class="card-heading">
-                                <div><span class="small-label" id="acl-profile-editing"></span>
-                                    <h2 data-i18n="aclProfileEditor">Profile configuration</h2>
-                                </div>
-                            </div>
-                            <div class="field-grid">
-                                <label><span data-i18n="aclProfileName">Display name</span><input id="acl-profile-name"
-                                        maxlength="96" required /></label>
-                                <label class="auto-id-field"><span data-i18n="aclProfileId">Profile ID</span><input
-                                        id="acl-profile-id" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}"
-                                        required /></label>
-                            </div>
-                            <section class="acl-policy-builder" aria-labelledby="acl-policy-mode-label">
-                                <div class="acl-policy-step-head">
-                                    <div><span class="acl-policy-step">1</span>
-                                        <div><strong id="acl-policy-mode-label" data-i18n="aclProfilePolicyMode">Choose
-                                                the base policy</strong>
-                                            <p class="fine" data-i18n="aclProfilePolicyModeHelp">Start with a simple
-                                                allow-list or block-list. Use custom mode only when you need mixed
-                                                allow and deny rules.</p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="acl-policy-modes" id="acl-profile-mode-options">
-                                    <label class="acl-policy-mode-card"><input checked name="acl-profile-mode"
-                                            type="radio" value="allow_exceptions" /><span><b
-                                                data-i18n="aclProfileModeAllowExceptions">Block by default</b><small
-                                                data-i18n="aclProfileModeAllowExceptionsHelp">Allow selected countries
-                                                OR selected IP/CIDR ranges.</small></span></label>
-                                    <label class="acl-policy-mode-card"><input name="acl-profile-mode" type="radio"
-                                            value="block_exceptions" /><span><b
-                                                data-i18n="aclProfileModeBlockExceptions">Allow by default</b><small
-                                                data-i18n="aclProfileModeBlockExceptionsHelp">Block selected countries
-                                                OR selected IP/CIDR ranges.</small></span></label>
-                                    <label class="acl-policy-mode-card acl-policy-mode-custom"><input
-                                            name="acl-profile-mode" type="radio" value="custom" /><span><b
-                                                data-i18n="aclProfileModeCustom">Custom</b><small
-                                                data-i18n="aclProfileModeCustomHelp">Control default, country mode and
-                                                every IP action manually.</small></span></label>
-                                </div>
-                                <div class="acl-policy-custom-controls" id="acl-profile-custom-controls" hidden>
-                                    <label><span data-i18n="aclDefault">Default action</span><select
-                                            id="acl-profile-default">
-                                            <option data-i18n="deny" value="deny">Deny</option>
-                                            <option data-i18n="allow" value="allow">Allow</option>
-                                        </select></label>
-                                    <label><span data-i18n="vhCountryMode">Country access</span><select
-                                            id="acl-profile-country-mode">
-                                            <option data-i18n="vhOff" value="off">Off</option>
-                                            <option data-i18n="vhCountryBlock" value="block">Block listed countries
-                                            </option>
-                                            <option data-i18n="vhCountryAllow" value="allow">Allow only listed countries
-                                            </option>
-                                        </select></label>
-                                </div>
-                            </section>
-                            <section class="acl-policy-builder">
-                                <div class="acl-policy-step-head">
-                                    <div><span class="acl-policy-step">2</span>
-                                        <div><strong data-i18n="aclProfileCountryExceptions">Country exceptions</strong>
-                                            <p class="fine" id="acl-profile-country-help"></p>
-                                        </div>
-                                    </div><label class="acl-policy-switch"><input class="switch"
-                                            id="acl-profile-country-enabled" type="checkbox" /><span
-                                            data-i18n="aclProfileUseCountries">Use
-                                            countries</span></label>
-                                </div>
-                                <label class="acl-policy-country-list" id="acl-profile-country-field"><span
-                                        id="acl-profile-country-label"
-                                        data-i18n="vhCountryList">Countries</span><textarea id="acl-profile-countries"
-                                        rows="4" maxlength="1024" spellcheck="false"
-                                        placeholder="CN&#10;PL"></textarea></label>
-                            </section>
-                            <section class="acl-policy-builder">
-                                <div class="acl-policy-step-head">
-                                    <div><span class="acl-policy-step">3</span>
-                                        <div><strong data-i18n="aclProfileIpExceptions">IP / CIDR exceptions</strong>
-                                            <p class="fine" id="acl-profile-ip-help"></p>
-                                        </div>
-                                    </div><button class="quiet" data-i18n="aclProfileAddIpException"
-                                        id="acl-profile-rule-add" type="button">Add
-                                        IP exception</button>
-                                </div>
-                                <div class="acl-profile-rule-rows" id="acl-profile-rule-rows"></div>
-                                <details class="acl-profile-bulk" id="acl-profile-bulk">
-                                    <summary data-i18n="aclProfileBulkRules">Paste / import rules</summary>
-                                    <label><span data-i18n="aclProfileRules">IP rules — one “allow|deny CIDR” per
-                                            line</span><textarea id="acl-profile-rules" rows="6" spellcheck="false"
-                                            placeholder="allow 10.0.0.0/8&#10;allow 203.0.113.5/32"></textarea></label>
-                                    <p class="fine" data-i18n="aclProfileBulkHelp">Whitespace and invisible Unicode
-                                        separators are normalized during import.</p>
-                                    <button class="quiet" data-i18n="aclProfileImportRules"
-                                        id="acl-profile-import-rules" type="button">Import rules</button>
-                                </details>
-                            </section>
-                            <section class="acl-policy-preview" aria-live="polite">
-                                <div class="acl-policy-preview-head"><span data-i18n="aclProfilePreview">Effective
-                                        policy</span><b id="acl-profile-preview-default"></b></div>
-                                <div class="acl-policy-preview-flow" id="acl-profile-preview-flow"></div>
-                                <p class="fine" id="acl-profile-preview-note"></p>
-                            </section>
-                            <p class="fine" data-i18n="aclProfileCombineHelp">Country and IP exceptions use OR inside
-                                this profile. Explicit deny rules and blocked countries win; attached profile, vhost and
-                                location policies must still all pass.</p>
-                            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate,
-                                    save and apply</button><button class="quiet" data-i18n="clear"
-                                    id="acl-profile-reset" type="button">Clear</button></div>
-                        </form>
                     </div>
                 </section>
 
@@ -1279,6 +1177,8 @@
                                         data-i18n="certificateFilterAll" type="button">All</button>
                                     <button aria-pressed="false" data-certificate-filter="expiring"
                                         data-i18n="certificateFilterExpiring" type="button">Expiring</button>
+                                    <button aria-pressed="false" data-certificate-filter="assigned"
+                                        data-i18n="certificateFilterAssigned" type="button">Assigned</button>
                                     <button aria-pressed="false" data-certificate-filter="unassigned"
                                         data-i18n="certificateFilterUnassigned" type="button">Unassigned</button>
                                 </div>
@@ -1451,9 +1351,10 @@
                                         <summary data-i18n="certAdvanced"></summary>
                                         <form class="edit-form" id="certificate-form">
                                             <h3 data-i18n="addCertificate"></h3>
-                                            <label data-i18n="certificateId" for="certificate-id"></label><input
-                                                id="certificate-id" maxlength="64" pattern="[A-Za-z0-9_.\-]+"
-                                                placeholder="app" required="" />
+                                            <label class="certificate-id-field" for="certificate-id"><span
+                                                    data-i18n="certificateId"></span><input id="certificate-id"
+                                                    maxlength="64" pattern="[A-Za-z0-9_.\-]+" placeholder="app"
+                                                    required="" /></label>
                                             <label data-i18n="certLegacyNames" for="certificate-hosts"></label><input
                                                 id="certificate-hosts" placeholder="app.localhost" />
                                             <label data-i18n="certificateFileSource"
@@ -5516,6 +5417,117 @@ log_errors = On</code></pre>
         <article class="card location-help-content" id="location-help-body"></article>
     </dialog>
 
+    <dialog aria-labelledby="acl-profile-editor-title" class="vhost-dialog acl-profile-dialog" id="acl-profile-dialog">
+        <form class="card edit-form vh-form" id="acl-profile-form">
+            <div class="card-heading">
+                <h2 data-i18n="aclProfileEditor" id="acl-profile-editor-title">Profile configuration</h2><span
+                    class="pill" id="acl-profile-editing"></span><button class="quiet" data-i18n="close"
+                    id="acl-profile-close" type="button">Close</button>
+            </div>
+            <div class="field-grid">
+                <label><span data-i18n="aclProfileName">Display name</span><input id="acl-profile-name"
+                        maxlength="96" required /></label>
+                <label class="auto-id-field"><span data-i18n="aclProfileId">Profile ID</span><input
+                        id="acl-profile-id" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}"
+                        required /></label>
+            </div>
+            <section class="acl-policy-builder" aria-labelledby="acl-policy-mode-label">
+                <div class="acl-policy-step-head">
+                    <div><span class="acl-policy-step">1</span>
+                        <div><strong id="acl-policy-mode-label" data-i18n="aclProfilePolicyMode">Choose
+                                the base policy</strong>
+                            <p class="fine" data-i18n="aclProfilePolicyModeHelp">Start with a simple
+                                allow-list or block-list. Use custom mode only when you need mixed
+                                allow and deny rules.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="acl-policy-modes" id="acl-profile-mode-options">
+                    <label class="acl-policy-mode-card"><input checked name="acl-profile-mode"
+                            type="radio" value="allow_exceptions" /><span><b
+                                data-i18n="aclProfileModeAllowExceptions">Block by default</b><small
+                                data-i18n="aclProfileModeAllowExceptionsHelp">Allow selected countries
+                                OR selected IP/CIDR ranges.</small></span></label>
+                    <label class="acl-policy-mode-card"><input name="acl-profile-mode" type="radio"
+                            value="block_exceptions" /><span><b
+                                data-i18n="aclProfileModeBlockExceptions">Allow by default</b><small
+                                data-i18n="aclProfileModeBlockExceptionsHelp">Block selected countries
+                                OR selected IP/CIDR ranges.</small></span></label>
+                    <label class="acl-policy-mode-card acl-policy-mode-custom"><input
+                            name="acl-profile-mode" type="radio" value="custom" /><span><b
+                                data-i18n="aclProfileModeCustom">Custom</b><small
+                                data-i18n="aclProfileModeCustomHelp">Control default, country mode and
+                                every IP action manually.</small></span></label>
+                </div>
+                <div class="acl-policy-custom-controls" id="acl-profile-custom-controls" hidden>
+                    <label><span data-i18n="aclDefault">Default action</span><select
+                            id="acl-profile-default">
+                            <option data-i18n="deny" value="deny">Deny</option>
+                            <option data-i18n="allow" value="allow">Allow</option>
+                        </select></label>
+                    <label><span data-i18n="vhCountryMode">Country access</span><select
+                            id="acl-profile-country-mode">
+                            <option data-i18n="vhOff" value="off">Off</option>
+                            <option data-i18n="vhCountryBlock" value="block">Block listed countries
+                            </option>
+                            <option data-i18n="vhCountryAllow" value="allow">Allow only listed countries
+                            </option>
+                        </select></label>
+                </div>
+            </section>
+            <section class="acl-policy-builder">
+                <div class="acl-policy-step-head">
+                    <div><span class="acl-policy-step">2</span>
+                        <div><strong data-i18n="aclProfileCountryExceptions">Country exceptions</strong>
+                            <p class="fine" id="acl-profile-country-help"></p>
+                        </div>
+                    </div><label class="acl-policy-switch"><input class="switch"
+                            id="acl-profile-country-enabled" type="checkbox" /><span
+                            data-i18n="aclProfileUseCountries">Use
+                            countries</span></label>
+                </div>
+                <label class="acl-policy-country-list" id="acl-profile-country-field"><span
+                        id="acl-profile-country-label"
+                        data-i18n="vhCountryList">Countries</span><textarea id="acl-profile-countries"
+                        rows="4" maxlength="1024" spellcheck="false"
+                        placeholder="CN&#10;PL"></textarea></label>
+            </section>
+            <section class="acl-policy-builder">
+                <div class="acl-policy-step-head">
+                    <div><span class="acl-policy-step">3</span>
+                        <div><strong data-i18n="aclProfileIpExceptions">IP / CIDR exceptions</strong>
+                            <p class="fine" id="acl-profile-ip-help"></p>
+                        </div>
+                    </div><button class="quiet" data-i18n="aclProfileAddIpException"
+                        id="acl-profile-rule-add" type="button">Add
+                        IP exception</button>
+                </div>
+                <div class="acl-profile-rule-rows" id="acl-profile-rule-rows"></div>
+                <details class="acl-profile-bulk" id="acl-profile-bulk">
+                    <summary data-i18n="aclProfileBulkRules">Paste / import rules</summary>
+                    <label><span data-i18n="aclProfileRules">IP rules — one “allow|deny CIDR” per
+                            line</span><textarea id="acl-profile-rules" rows="6" spellcheck="false"
+                            placeholder="allow 10.0.0.0/8&#10;allow 203.0.113.5/32"></textarea></label>
+                    <p class="fine" data-i18n="aclProfileBulkHelp">Whitespace and invisible Unicode
+                        separators are normalized during import.</p>
+                    <button class="quiet" data-i18n="aclProfileImportRules"
+                        id="acl-profile-import-rules" type="button">Import rules</button>
+                </details>
+            </section>
+            <section class="acl-policy-preview" aria-live="polite">
+                <div class="acl-policy-preview-head"><span data-i18n="aclProfilePreview">Effective
+                        policy</span><b id="acl-profile-preview-default"></b></div>
+                <div class="acl-policy-preview-flow" id="acl-profile-preview-flow"></div>
+                <p class="fine" id="acl-profile-preview-note"></p>
+            </section>
+            <p class="fine" data-i18n="aclProfileCombineHelp">Country and IP exceptions use OR inside
+                this profile. Explicit deny rules and blocked countries win; attached profile, vhost and
+                location policies must still all pass.</p>
+            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate,
+                    save and apply</button><button class="quiet" data-i18n="vhCancel"
+                    id="acl-profile-reset" type="button">Cancel</button></div>
+        </form>
+    </dialog>
     <dialog aria-labelledby="redirect-editor-title" class="vhost-dialog" id="redirect-dialog">
         <form class="card vh-form" id="redirect-form" novalidate="">
             <div class="card-heading">

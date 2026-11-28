@@ -276,14 +276,34 @@ fn docker_runtime_views(state: &Arc<App>) -> (Vec<Value>, Vec<Value>, Value) {
             } else {
                 Vec::new()
             };
-            routes.push(json!({"agent_id": &agent.id, "service_key": &assignment.service_key, "pool_id": pool_id, "enabled": assignment.enabled, "hosts": hosts}));
+            let (certificate_id, certificate_mismatch) = crate::docker::assignment_certificate(
+                agent,
+                assignment,
+                &config.tls.certificates,
+                &hosts,
+            );
+            routes.push(json!({"agent_id": &agent.id, "service_key": &assignment.service_key, "pool_id": pool_id, "enabled": assignment.enabled, "hosts": hosts, "certificate_id": certificate_id, "certificate_mismatch": certificate_mismatch}));
         }
     }
     for publication in &publications {
         let pool_id =
             crate::docker::generated_id(&publication.agent_id, &publication.assignment.service_key);
         ids.insert(pool_id.clone());
-        routes.push(json!({"agent_id": &publication.agent_id, "service_key": &publication.assignment.service_key, "pool_id": pool_id, "source": "labels", "assignment": &publication.assignment, "hosts": &publication.hosts}));
+        let (certificate_id, certificate_mismatch) = config
+            .docker_agents
+            .agents
+            .iter()
+            .find(|agent| agent.id == publication.agent_id)
+            .map(|agent| {
+                crate::docker::assignment_certificate(
+                    agent,
+                    &publication.assignment,
+                    &config.tls.certificates,
+                    &publication.hosts,
+                )
+            })
+            .unwrap_or((None, false));
+        routes.push(json!({"agent_id": &publication.agent_id, "service_key": &publication.assignment.service_key, "pool_id": pool_id, "source": "labels", "assignment": &publication.assignment, "hosts": &publication.hosts, "certificate_id": certificate_id, "certificate_mismatch": certificate_mismatch}));
     }
     let pools = snapshot
         .pools

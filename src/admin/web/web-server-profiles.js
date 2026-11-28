@@ -60,10 +60,11 @@ window.rustProxyPhpProfiles = ({ defaults, mapLines, lines, parseFastCgiParams, 
       input.required = true; input.readOnly = readonly; wrapper.append(input); editor.append(wrapper); return input;
     };
     const nameInput = namedInput("phpProfileName", profile.name);
-    const idInput = namedInput("phpProfileId", profile.id, !creating);
+    const idInput = namedInput("phpProfileId", profile.id);
     window.rustProxyAutoId.attach(idInput, {
       elements: [nameInput],
-      taken: () => (envelope?.config.php_fpm_profiles || []).map(item => item.id)
+      taken: () => (envelope?.config.php_fpm_profiles || []).map(item => item.id).filter(id => creating || id !== profile.id),
+      original: creating ? null : profile.id, inUse: id => configReferences(id, ["php_profile_id"]), renameKey: "idRenameHelpProfile"
     });
     if (creating && nameInput.value) nameInput.dispatchEvent(new Event("input"));
     idInput.closest("label").append(el("small", t("phpProfileIdHelp"), "fine fastcgi-profile-identity-help"));

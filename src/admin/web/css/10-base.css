@@ -1329,6 +1329,7 @@ dialog .vh-form,
 #panel-vhosts .card-heading,
 #panel-web-server .card-heading,
 #panel-streams .card-heading,
+#panel-acl-profiles .card-heading,
 .activity-card .card-heading,
 .overview-presets-dialog .overview-layout-footer,
 .cache-memory-sizing .form-actions {
@@ -1339,7 +1340,8 @@ dialog .vh-form,
 #redirect-search,
 #vhost-search,
 #web-service-search,
-#stream-search {
+#stream-search,
+#acl-profile-search {
   width: calc(min(260px, calc(32 * var(--rp-vw))));
   min-width: 180px;
 }

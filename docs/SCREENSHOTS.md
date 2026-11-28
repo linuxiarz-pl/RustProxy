@@ -36,13 +36,13 @@ Reusable Web Services for static sites and PHP applications, with presets, deliv
 
 ## Certificates
 
-Certificate inventory with expiry, covered hostnames, assigned Vhosts and managed ACME renewal.
+Certificate inventory with summary tiles, search and filters (all, expiring, assigned, unassigned), days left and usage per certificate. An expanded certificate shows where it is used — Vhosts, redirects, 404 hosts, Docker vhosts and Docker agents, with hostname coverage — together with its details, renewal status and files.
 
 ![Certificates](images/certificates.png)
 
 ## Traffic
 
-Per-Vhost traffic analytics: top paths, clients, user agents, countries, methods and status codes.
+Per-Vhost traffic analytics with summary tiles and ranked lists: countries, User-Agents and client IPs (Clients tab), paths, routes, methods and status codes (Requests), cache and volume (Delivery).
 
 ![Traffic analytics](images/traffic.png)
 
@@ -60,7 +60,7 @@ Live and stored request logs with filters, search syntax and record details.
 
 ## Settings
 
-Listeners, TLS policy, security, logging, cache, compression, monitoring, administration and appearance.
+Grouped settings tabs: Appearance; listeners, HTTP connections and Docker agents; rules and headers, cache, response transformation, client identity and default responses; logging, GeoIP, Prometheus and alerts; security, administration and system information; TLS policy and the certificate API.
 
 ![Settings](images/settings.png)
 

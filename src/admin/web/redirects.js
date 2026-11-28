@@ -229,9 +229,9 @@
   function load(item = defaults()) {
     editing = item.id || null; revision = envelope?.revision ?? null; dirty = false;
     $("redirect-editing").textContent = editing ? editing : t("redirectNewLabel");
-    $("redirect-id").value = item.id || ""; $("redirect-id").disabled = Boolean(editing);
+    $("redirect-id").value = item.id || ""; $("redirect-id").disabled = false;
     $("redirect-name").value = item.name || "";
-    window.rustProxyAutoId.attach($("redirect-id"), { elements: [$("redirect-name")], taken: () => (envelope?.config.redirects || []).map(value => value.id) });
+    window.rustProxyAutoId.attach($("redirect-id"), { elements: [$("redirect-name")], taken: () => (envelope?.config.redirects || []).map(value => value.id).filter(value => value !== editing), original: editing, inUse: () => [], renameKey: "idRenameHelpRedirect" });
     const hostHolder = $("redirect-hosts-editor"); hostHolder.replaceChildren(); readRedirectHosts = window.rustProxyIntegrations.hostnames(hostHolder, item.frontend?.hosts || [], { labelKey: "redirectHosts", helpKey: "vhHostsHelp", requiredKey: "redirectHostsRequired", onChange: () => { changed(); redirectAutoCertificate?.refresh(); syncSummary(); ruleBoxes().forEach(syncRule); } });
     $("redirect-enabled").checked = item.enabled !== false; syncEnabledControl(); $("redirect-http2").checked = item.http2_enabled !== false; $("redirect-http3").checked = item.http3_enabled !== false;
     listenerChoices(item.frontend?.listener_ids || []); certificateChoices(item.certificate_id);
@@ -326,7 +326,7 @@
     event.preventDefault(); if (!envelope || busy) return; const invalid = [...form.elements].find(input => input.willValidate && !input.checkValidity());
     if (invalid) { const group = invalid.closest(".vh-group[data-tab]"); if (group) activateTab(group.dataset.tab); const row = invalid.closest("details"); if (row) row.open = true; invalid.reportValidity(); return; }
     if (revision !== envelope.revision) { toast(t("stale"), true); return; }
-    try { const item = collect(), next = structuredClone(envelope.config.redirects || []); if (!editing && next.some(value => value.id === item.id)) throw new Error(t("redirectDuplicate")); const index = next.findIndex(value => value.id === editing); if (index < 0) next.push(item); else next[index] = item; if (await saveSection("redirects", next)) { dirty = false; editing = item.id; dialog.close(); render(); } } catch (error) { toast(error.message, true); }
+    try { const item = collect(), next = structuredClone(envelope.config.redirects || []); if (next.some(value => value.id === item.id && value.id !== editing)) throw new Error(t("redirectDuplicate")); const index = next.findIndex(value => value.id === editing); if (index < 0) next.push(item); else next[index] = item; if (await saveSection("redirects", next)) { dirty = false; editing = item.id; dialog.close(); render(); } } catch (error) { toast(error.message, true); }
   });
   for (const tab of $("redirect-tabs").querySelectorAll("button[data-tab]")) tab.addEventListener("click", () => activateTab(tab.dataset.tab));
   $("redirect-id").addEventListener("input", syncSummary);

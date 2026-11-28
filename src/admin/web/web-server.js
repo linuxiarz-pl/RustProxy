@@ -407,9 +407,9 @@
     item.hardening = Object.assign(defaults().hardening, item.hardening || {});
     editing = value?.id || null;
     $("web-service-id").value = item.id || "";
-    $("web-service-id").readOnly = !!editing;
+    $("web-service-id").readOnly = false;
     $("web-service-name").value = item.name || "";
-    window.rustProxyAutoId.attach($("web-service-id"), { elements: [$("web-service-name")], taken: () => (envelope?.config.web_services || []).map(value => value.id) });
+    window.rustProxyAutoId.attach($("web-service-id"), { elements: [$("web-service-name")], taken: () => (envelope?.config.web_services || []).map(value => value.id).filter(value => value !== editing), original: editing || null, inUse: id => configReferences(id, ["web_service_id"]), renameKey: "idRenameHelpWebService" });
     $("web-service-root").value = item.document_root || "";
     populateSettings(item);
     $("web-service-preset").value = "custom";

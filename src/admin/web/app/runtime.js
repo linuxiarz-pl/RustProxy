@@ -70,17 +70,31 @@ function certificateUsage(cert) {
         vhosts: (config.vhosts || []).filter(item => item.certificate_id === cert.id).map(item => ({ id: item.id, hosts: hostsOf(item), mismatch: item.allow_certificate_mismatch === true, open: () => { setPanel("vhosts"); window.rustProxyVhosts?.edit(item.id); } })),
         redirects: (config.redirects || []).filter(item => item.certificate_id === cert.id).map(item => ({ id: item.id, hosts: hostsOf(item), open: () => { setPanel("redirects"); window.rustProxyRedirects?.edit(item.id); } })),
         notfound: (config.not_found_hosts || []).filter(item => item.certificate_id === cert.id).map(item => ({ id: item.id, hosts: hostsOf(item), open: () => { setPanel("notfound"); window.rustProxyNotFound?.edit(item.id); } })),
-        docker: (config.docker_agents?.agents || []).filter(agent => [agent.certificate_id, ...(agent.certificate_ids || [])].includes(cert.id)).map(agent => ({ id: agent.id, hosts: agent.domains || [], open: () => setPanel("settings") }))
+        dockerVhosts: certificateDockerRoutes().filter(route => route.certificate_id === cert.id).map(route => ({ id: `${route.agent_id} · ${route.service_key}`, hosts: route.hosts || [], mismatch: route.certificate_mismatch === true, docker: true, open: () => { setPanel("docker-vhosts"); const search = $("docker-search"); if (search) { search.value = (route.hosts || [])[0] || route.service_key; search.dispatchEvent(new Event("input", { bubbles: true })); } } })),
+        docker: (config.docker_agents?.agents || []).filter(agent => [agent.certificate_id, ...(agent.certificate_ids || [])].includes(cert.id)).map(agent => ({ id: agent.id, hosts: agent.domains || [], open: () => { setPanel("settings"); window.rustProxySettings?.select?.("docker-agents"); } }))
     };
     const legacy = [];
     for (const item of config.vhosts || []) if (item.certificate_id === cert.id) legacy.push(`vhost:${item.id}`);
     for (const item of config.redirects || []) if (item.certificate_id === cert.id) legacy.push(`redirect:${item.id}`);
     for (const item of config.not_found_hosts || []) if (item.certificate_id === cert.id) legacy.push(`404:${item.id}`);
+    for (const route of certificateDockerRoutes()) if (route.certificate_id === cert.id) legacy.push(`docker:${route.agent_id}/${route.service_key}`);
     const admin = config.administration?.certificate_id === cert.id, isDefault = settings.default_certificate === cert.id;
     if (admin) legacy.push(t("administration"));
     if (isDefault) legacy.push(t("defaultLabel"));
-    const count = groups.vhosts.length + groups.redirects.length + groups.notfound.length + (admin ? 1 : 0) + (isDefault ? 1 : 0);
+    const count = groups.vhosts.length + groups.dockerVhosts.length + groups.redirects.length + groups.notfound.length + (admin ? 1 : 0) + (isDefault ? 1 : 0);
     return { groups, admin, isDefault, legacy, count, inUse: legacy.length > 0 };
+}
+let certificateDockerState = { routes: [], loadedAt: 0, loading: false };
+function certificateDockerRoutes() {
+    const fromPanel = window.rustProxyDocker?.routes?.() || [];
+    if (fromPanel.length) return fromPanel;
+    const agents = envelope?.config.docker_agents?.agents || [];
+    if (agents.length && !certificateDockerState.loading && Date.now() - certificateDockerState.loadedAt > 30000) {
+        certificateDockerState.loading = true;
+        api("/api/docker").then(data => { certificateDockerState.routes = data.pool_routes || []; certificateDockerState.loadedAt = Date.now(); certificateDockerState.loading = false; if (certificateDockerState.routes.length) renderCertificates(); })
+            .catch(() => { certificateDockerState.loadedAt = Date.now(); certificateDockerState.loading = false; });
+    }
+    return certificateDockerState.routes;
 }
 function certificateCoverage(cert) {
     const inventory = certificateInventory.get(cert.id);
@@ -110,16 +124,16 @@ function formatDate(ms) { try { return new Date(ms).toLocaleDateString(typeof la
 function renderCertificateSummary(certificates) {
     const box = $("certificate-summary"); if (!box) return;
     const settings = envelope?.config.tls || {};
-    let acme = 0, external = 0, managedFiles = 0, expiring = [], assignments = 0, vhostCount = 0, redirectCount = 0, notfoundCount = 0;
+    let acme = 0, external = 0, managedFiles = 0, expiring = [], assignments = 0, vhostCount = 0, dockerCount = 0, redirectCount = 0, notfoundCount = 0;
     for (const cert of certificates) {
         if (cert.issuer) acme++; else if (certificateUsesExternalFiles(cert)) external++; else managedFiles++;
         const inventory = certificateInventory.get(cert.id);
         if (["warning", "expired"].includes(inventory?.expiry_status)) expiring.push(`${cert.id} · ${inventory?.days_remaining ?? "-"} ${t("certificateDaysShort")}`);
-        const usage = certificateUsage(cert); assignments += usage.count; vhostCount += usage.groups.vhosts.length; redirectCount += usage.groups.redirects.length; notfoundCount += usage.groups.notfound.length;
+        const usage = certificateUsage(cert); assignments += usage.count; vhostCount += usage.groups.vhosts.length; dockerCount += usage.groups.dockerVhosts.length; redirectCount += usage.groups.redirects.length; notfoundCount += usage.groups.notfound.length;
     }
     const tile = (value, titleKey, line, tone, filter) => {
         const node = el(filter ? "button" : "div", undefined, `cert-summary-tile${tone ? ` is-${tone}` : ""}`);
-        if (filter) { node.type = "button"; node.dataset.uiIconName = "none"; node.addEventListener("click", () => { window.rustProxyAcme?.select("installed"); setCertificateFilter(filter); }); }
+        if (filter) { node.type = "button"; node.dataset.uiIconName = "none"; node.addEventListener("click", () => { window.rustProxyCertificates?.select("installed"); setCertificateFilter(filter); }); }
         const title = el("span", t(titleKey)); title.dataset.i18n = titleKey;
         node.append(el("b", value), title, el("small", line)); return node;
     };
@@ -127,7 +141,7 @@ function renderCertificateSummary(certificates) {
     box.replaceChildren(
         tile(String(certificates.length), "certificateSummaryCount", `${acme} ACME · ${external} ${t("certificateSummaryExternal")} · ${managedFiles} ${t("certificateSummaryManaged")}`, certificates.length ? "ok" : "", "all"),
         tile(String(expiring.length), "certificateSummaryExpiring", expiring.length ? expiring.slice(0, 2).join(", ") : t("certificateSummaryNothingExpiring"), expiring.length ? "warn" : "ok", "expiring"),
-        tile(String(assignments), "certificateSummaryAssignments", `${vhostCount} vhost · ${redirectCount} ${t("certificateSummaryRedirects")} · ${notfoundCount} 404${settings.default_certificate ? ` · ${t("defaultLabel")}: ${settings.default_certificate}` : ""}`, "", "unassigned"),
+        tile(String(assignments), "certificateSummaryAssignments", `${vhostCount} vhost${dockerCount ? ` · ${dockerCount} Docker` : ""} · ${redirectCount} ${t("certificateSummaryRedirects")} · ${notfoundCount} 404${settings.default_certificate ? ` · ${t("defaultLabel")}: ${settings.default_certificate}` : ""}`, "", "assigned"),
         tile(runtime || "-", "certificateSummaryRuntime", $("acme-runtime-components")?.textContent || "", $("acme-runtime-card")?.dataset.state === "ready" ? "ok" : $("acme-runtime-card")?.dataset.state === "unavailable" ? "bad" : "")
     );
 }
@@ -141,7 +155,7 @@ function applyCertificateFilter() {
     let shown = 0;
     for (const row of document.querySelectorAll("#certificate-list > .certificate-row")) {
         const matchesQuery = !query || row.dataset.search.includes(query);
-        const matchesFilter = certificateFilter === "all" || (certificateFilter === "expiring" && row.dataset.expiring === "true") || (certificateFilter === "unassigned" && row.dataset.assigned === "false");
+        const matchesFilter = certificateFilter === "all" || (certificateFilter === "expiring" && row.dataset.expiring === "true") || (certificateFilter === "unassigned" && row.dataset.assigned === "false") || (certificateFilter === "assigned" && row.dataset.assigned === "true");
         row.hidden = !(matchesQuery && matchesFilter); if (!row.hidden) shown++;
     }
     const empty = $("certificate-list-filtered-empty");
@@ -161,7 +175,7 @@ function renderCertificates() {
         box.dataset.certificateId = cert.id;
         box.dataset.expiring = String(["warning", "expired"].includes(inventory?.expiry_status));
         box.dataset.assigned = String(usage.count > 0);
-        box.dataset.search = [cert.id, ...coverage, ...bindings, ...usage.groups.vhosts.map(item => item.id), ...usage.groups.redirects.map(item => item.id), ...usage.groups.notfound.map(item => item.id)].join(" ").toLowerCase();
+        box.dataset.search = [cert.id, ...coverage, ...bindings, ...usage.groups.vhosts.map(item => item.id), ...usage.groups.dockerVhosts.flatMap(item => [item.id, ...item.hosts]), ...usage.groups.redirects.map(item => item.id), ...usage.groups.notfound.map(item => item.id)].join(" ").toLowerCase();
         box.open = certificateOpenRows.has(cert.id);
         box.addEventListener("toggle", () => { if (box.open) certificateOpenRows.add(cert.id); else certificateOpenRows.delete(cert.id); });
         const summary = el("summary", undefined, "certificate-row-summary");
@@ -186,6 +200,7 @@ function renderCertificates() {
         const usageCell = el("div", undefined, "certificate-usage-cell");
         const usageParts = [];
         if (usage.groups.vhosts.length) usageParts.push(`${usage.groups.vhosts.length} vhost`);
+        if (usage.groups.dockerVhosts.length) usageParts.push(`${usage.groups.dockerVhosts.length} Docker`);
         if (usage.groups.redirects.length) usageParts.push(`${usage.groups.redirects.length} ${t("certificateSummaryRedirects")}`);
         if (usage.groups.notfound.length) usageParts.push(`${usage.groups.notfound.length} 404`);
         if (usage.admin) usageParts.push(t("administration"));
@@ -198,7 +213,7 @@ function renderCertificates() {
         const usageSection = el("section", undefined, "certificate-section certificate-usage");
         const usageHead = el("h4"); usageHead.append(el("span", t("certificateWhereUsed")), el("span", String(usage.count), "pill"));
         usageSection.append(usageHead);
-        const groupDefs = [["vhosts", "certificateGroupVhosts"], ["redirects", "certificateGroupRedirects"], ["notfound", "certificateGroupNotFound"], ["docker", "certificateGroupDocker"]];
+        const groupDefs = [["vhosts", "certificateGroupVhosts"], ["dockerVhosts", "certificateGroupDockerVhosts"], ["redirects", "certificateGroupRedirects"], ["notfound", "certificateGroupNotFound"], ["docker", "certificateGroupDocker"]];
         let anyUsage = false;
         for (const [key, labelKey] of groupDefs) {
             const items = usage.groups[key]; if (!items.length) continue; anyUsage = true;
@@ -239,7 +254,7 @@ function renderCertificates() {
             ["renewalLast", stamp(inventory?.last_renewal_attempt)],
             ["certificateRenewalError", inventory?.last_renewal_error ? t(inventory.last_renewal_error) : "-"]
         ]));
-        if (managed) { const link = el("button", t("certificateRenewalActionsLink"), "quiet"); link.type = "button"; link.dataset.uiIconName = "none"; link.addEventListener("click", () => window.rustProxyAcme?.select("renewal")); renewal.append(link); }
+        if (managed) { const link = el("button", t("certificateRenewalActionsLink"), "quiet"); link.type = "button"; link.dataset.uiIconName = "none"; link.addEventListener("click", () => window.rustProxyCertificates?.select("renewal")); renewal.append(link); }
         const files = el("section", undefined, "certificate-section certificate-files");
         files.append(el("h4", t("certificateFiles")), el("p", `${cert.cert_file}\n${cert.key_file}`, "mono certificate-file-paths"));
         const buttons = el("div", undefined, "entity-actions");
@@ -260,7 +275,7 @@ function renderCertificates() {
             }));
             buttons.append(action(t("edit"), () => {
                 window.rustProxyCertificates?.open("existing"); $("certificate-advanced").open = true;
-                $("certificate-id").value = cert.id; $("certificate-hosts").value = (cert.hosts || []).join(", ");
+                $("certificate-id").value = cert.id; $("certificate-hosts").value = (cert.hosts || []).join(", "); attachCertificateId(cert.id);
                 $("certificate-file-source").value = certificateUsesExternalFiles(cert) ? "external" : "managed";
                 $("certificate-file").value = cert.cert_file; $("certificate-key").value = cert.key_file;
                 $("certificate-default").checked = settings.default_certificate === cert.id;
@@ -355,6 +370,13 @@ $("certificate-assign-apply")?.addEventListener("click", async () => {
 });
 $("certificate-search")?.addEventListener("input", applyCertificateFilter);
 for (const button of document.querySelectorAll("[data-certificate-filter]")) button.addEventListener("click", () => setCertificateFilter(button.dataset.certificateFilter));
+let certificateEditingId = null;
+function attachCertificateId(original = null) {
+    certificateEditingId = original;
+    window.rustProxyAutoId.attach($("certificate-id"), { elements: [$("certificate-hosts")], text: () => ($("certificate-hosts").value.split(",").map(v => v.trim()).find(Boolean) || ""), taken: () => (envelope?.config.tls?.certificates || []).map(cert => cert.id).filter(id => id !== original), original, inUse: id => configReferences(id, ["certificate_id", "certificate_ids", "default_certificate"]), renameKey: "idRenameHelpCertificate" });
+}
+$("certificate-form")?.addEventListener("reset", () => setTimeout(() => attachCertificateId(null)));
+attachCertificateId(null);
 $("certificate-form").addEventListener("submit", async event => {
     event.preventDefault(); const form = event.currentTarget;
     if (!envelope || busy) return;
@@ -370,6 +392,13 @@ $("certificate-form").addEventListener("submit", async event => {
                 hosts: $("certificate-hosts").value.split(",").map(v => v.trim()).filter(Boolean),
                 cert_file: $("certificate-file").value.trim(), key_file: $("certificate-key").value.trim(),
             };
+            const original = certificateEditingId && next.tls.certificates.some(v => v.id === certificateEditingId) ? certificateEditingId : null;
+            if (original && original !== cert.id) {
+                if (next.tls.certificates.some(v => v.id === cert.id)) throw fieldError($("certificate-id"), t("certificateDuplicate"));
+                if (configReferences(original, ["certificate_id", "certificate_ids", "default_certificate"]).length) throw fieldError($("certificate-id"), t("idRenameLocked"));
+                next.tls.certificates.find(v => v.id === original).id = cert.id;
+                if (next.tls.default_certificate === original) next.tls.default_certificate = cert.id;
+            }
             const index = next.tls.certificates.findIndex(v => v.id === cert.id);
             if (index >= 0 && next.tls.certificates[index].issuer) throw fieldError($("certificate-id"), t("certManagedReadOnly"));
             if (index < 0) next.tls.certificates.push(cert);

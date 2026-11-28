@@ -844,6 +844,7 @@
   #panel-vhosts .card-heading,
   .backend-card-heading,
   #panel-streams .card-heading,
+  #panel-acl-profiles .card-heading,
   .acl-policy-preview-head,
   .acl-policy-step-head {
     align-items: stretch;
@@ -859,7 +860,8 @@
   #notfound-search,
   #redirect-search,
   #vhost-search,
-  #stream-search {
+  #stream-search,
+  #acl-profile-search {
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
@@ -1130,6 +1132,7 @@
 @media (max-width:760px) {
 
   .redirect-card .vhost-detail-strip,
+  .acl-profile-card .vhost-detail-strip,
   .redirect-rule .vh-grid,
   .listener-choices,
   .docker-health-grid,
@@ -1983,6 +1986,8 @@
 }
 
 .auto-id-hint,
+.auto-id-lock,
+.auto-id-rename-note,
 .auto-cert-hint {
   display: block;
   margin-top: 3px;
@@ -1999,6 +2004,8 @@
 }
 
 .auto-id-hint[hidden],
+.auto-id-lock[hidden],
+.auto-id-rename-note[hidden],
 .auto-cert-hint[hidden],
 .auto-id-reset[hidden] {
   display: none;
@@ -2014,10 +2021,16 @@
 
 .auto-id-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-height: 32px;
   padding: 0 2px;
+}
+
+.auto-id-row>.auto-id-lock {
+  flex: 1 0 100%;
+  margin-top: -4px;
 }
 
 .auto-id-value {

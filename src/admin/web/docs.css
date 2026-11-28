@@ -340,7 +340,8 @@ main {
     vertical-align: top;
     padding: 7px 10px;
     border: 1px solid #e0e5ea;
-    line-height: 1.5
+    line-height: 1.5;
+    overflow-wrap: break-word
 }
 
 .reader-table th {

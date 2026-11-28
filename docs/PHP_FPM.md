@@ -8,7 +8,7 @@ Install and start PHP-FPM independently, configure the application files and cre
 
 In **Web Server → PHP-FPM profiles** create a reusable profile, or set PHP options in one Web Service. Select a socket such as `unix:/run/php/app.sock` or a reachable TCP endpoint (use the syntax accepted by the editor); enable PHP, choose extensions (default `.php`) and set request/connect timeouts and concurrency. Attach the profile to a Web Service and publish that service using a Vhost.
 
-The shared profile editor generates a unique profile ID from the display name (for example, `My PHP App` → `my-php-app`). Use **Change** to enter an explicit ID while creating the profile. Existing profile IDs cannot be edited because Web Services refer to them; you can rename a profile without changing those links.
+The shared profile editor generates a unique profile ID from the display name (for example, `My PHP App` → `my-php-app`). Use **Change** to enter an explicit ID. An existing profile ID can be changed only while no Web Service uses it; while it is in use the field is locked and lists the Web Services. The display name can always be changed without affecting those links.
 
 ## Important settings
 

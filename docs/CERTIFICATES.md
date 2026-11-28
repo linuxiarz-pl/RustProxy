@@ -40,6 +40,8 @@ HTTP-01 cannot create wildcard certificates; use DNS-01. A staging certificate i
 
 Expand a certificate in the Certificates inventory and use **Assign Vhosts** to check/uncheck multiple Vhosts before applying one revisioned Vhost-section save. This updates Vhost certificate mappings, not the PEM files themselves. Verify frontend listener and certificate hostname coverage separately.
 
+The expanded certificate's **Where it is used** lists Vhosts, redirects, 404 hosts, Docker vhosts and the Docker agents that allow the certificate, with hostname coverage and an **Open** link to each editor. Docker vhosts are shown read-only: they take their certificate from the agent's allowed list (**Settings → Docker agents**), so change that list rather than assigning from the certificate. The **Assigned** / **Unassigned** filters and the Assignments tile count Docker vhosts too. A certificate ID can be changed in **Edit** while nothing references it; when a Vhost, redirect, 404 host, Docker agent or the default certificate uses it, the ID is locked and the referencing items are listed.
+
 The reserved HTTP-01 challenge path is available only during eligible issuance/renewal work. It is not a generic public file server and does not bypass authentication for unrelated URLs.
 
 ## Managed ACME runtime

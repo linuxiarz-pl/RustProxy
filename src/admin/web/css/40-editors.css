@@ -1133,7 +1133,7 @@ p,
   display: grid;
   gap: 14px;
   align-items: start;
-  grid-template-columns: minmax(260px, .72fr) minmax(440px, 1.28fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .host-chip-field>span:first-child {
@@ -1836,10 +1836,6 @@ html[data-dashboard-density=ultra] #panel-overview .dashboard-overview-grid>.car
 .acl-policy-or {
   color: var(--muted);
   font: 700 10px var(--mono);
-}
-
-.acl-profile-card .entity-details {
-  white-space: pre-line;
 }
 
 .listener-active-summary {
@@ -3098,4 +3094,41 @@ h2+.fine {
 
 .vh-live-summary.vh-live-summary-tab[hidden] {
   display: none;
+}
+
+.vh-grid>[data-row-start] {
+  grid-column-start: 1;
+}
+
+#acl-profile-list {
+  display: grid;
+  gap: 10px;
+}
+
+.acl-profile-card .vhost-detail-strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.acl-profile-card .vhost-detail b {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 761px) {
+  .acl-profile-card .vhost-card-head {
+    align-items: center;
+  }
+}
+
+.acl-profile-dialog {
+  width: calc((calc(min(1080px, 100vw - 28px))) / var(--ui-scale, 1));
+}
+
+.acl-profile-dialog #acl-profile-form>.card-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.acl-profile-dialog #acl-profile-form>.card-heading>h2 {
+  margin: 0 auto 0 0;
 }

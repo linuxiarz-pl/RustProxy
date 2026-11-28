@@ -1305,7 +1305,7 @@
           },
           "alerts": {
             "type": "object",
-            "description": "Since 0.37.2. General alert settings (Settings → Alerts): enabled, notifications, certificate_expiry, certificate_warning_days (1..90, default 14), certificate_error_days (below warning, default 3), certificate_renewal, acme_runtime, file_descriptors, file_descriptors_warning_percent (default 80), file_descriptors_error_percent (default 95), geoip, prometheus, update. Omitted when all values are defaults.",
+            "description": "Since 0.37.2. General alert settings (Settings \u2192 Alerts): enabled, notifications, certificate_expiry, certificate_warning_days (1..90, default 14), certificate_error_days (below warning, default 3), certificate_renewal, acme_runtime, file_descriptors, file_descriptors_warning_percent (default 80), file_descriptors_error_percent (default 95), geoip, prometheus, update. Omitted when all values are defaults.",
             "additionalProperties": false,
             "properties": {
               "enabled": {
@@ -2604,7 +2604,7 @@
             "items": {
               "$ref": "#/components/schemas/CacheRule"
             },
-            "description": "Global cache rules (Cache → Rules)."
+            "description": "Global cache rules (Cache \u2192 Rules)."
           },
           "static_ignore_vary_cookie": {
             "type": "boolean",
@@ -4111,6 +4111,19 @@
             "items": {
               "type": "string"
             }
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Assignment state; label publications omit it."
+          },
+          "certificate_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Certificate the generated Docker vhost uses, chosen from the agent's allowed certificates (null when none applies)."
+          },
+          "certificate_mismatch": {
+            "type": "boolean",
+            "description": "True when the certificate was used although it does not cover the hostnames (the assignment allows a mismatch)."
           }
         },
         "required": [
@@ -5095,7 +5108,7 @@
               "type": "string",
               "maxLength": 64
             },
-            "description": "Account-scoped agent shown by each optional Docker Overview card (card ID → Docker agent ID). A missing card uses all agents."
+            "description": "Account-scoped agent shown by each optional Docker Overview card (card ID \u2192 Docker agent ID). A missing card uses all agents."
           }
         },
         "required": [
@@ -10711,7 +10724,7 @@
             }
           }
         },
-        "description": "Sets an HttpOnly SameSite=Strict session cookie. Browser sessions use the configured 7–30 day absolute lifetime. Use the panel sign-in page. No bearer token or URL token is accepted.",
+        "description": "Sets an HttpOnly SameSite=Strict session cookie. Browser sessions use the configured 7\u201330 day absolute lifetime. Use the panel sign-in page. No bearer token or URL token is accepted.",
         "security": [],
         "parameters": [
           {
@@ -15521,7 +15534,7 @@
         }
       },
       "patch": {
-        "summary": "Edit one credential’s comment and permissions without rotating the token",
+        "summary": "Edit one credential\u2019s comment and permissions without rotating the token",
         "tags": [
           "Certificates"
         ],
@@ -16506,7 +16519,7 @@
             "name": "slot",
             "in": "query",
             "required": false,
-            "description": "With kind=html: saved default response to preview — direct_ip, unknown_host, response, fallback or error-<code>",
+            "description": "With kind=html: saved default response to preview \u2014 direct_ip, unknown_host, response, fallback or error-<code>",
             "schema": {
               "type": "string"
             }

@@ -308,23 +308,33 @@ pub fn label_publications(
     (publications, issues)
 }
 
+pub fn assignment_certificate(
+    agent: &Agent,
+    assignment: &Assignment,
+    certificates: &[crate::tls::Certificate],
+    hosts: &[String],
+) -> (Option<String>, bool) {
+    let certificate_list = agent.certificate_list();
+    if certificate_list.is_empty() {
+        (None, false)
+    } else if let Some(id) = select_certificate(&certificate_list, certificates, hosts) {
+        (Some(id), false)
+    } else if assignment.allow_certificate_mismatch {
+        (certificate_list.first().cloned(), true)
+    } else {
+        (None, false)
+    }
+}
+
 fn build_vhost(
     agent: &Agent,
     assignment: &Assignment,
     inventory: Option<&Inventory>,
     certificates: &[crate::tls::Certificate],
 ) -> Result<crate::vhost::Vhost> {
-    let certificate_list = agent.certificate_list();
     let hosts = assignment_hosts(assignment, agent)?;
-    let (certificate_id, allow_certificate_mismatch) = if certificate_list.is_empty() {
-        (None, false)
-    } else if let Some(id) = select_certificate(&certificate_list, certificates, &hosts) {
-        (Some(id), false)
-    } else if assignment.allow_certificate_mismatch {
-        (certificate_list.first().cloned(), true)
-    } else {
-        (None, false)
-    };
+    let (certificate_id, allow_certificate_mismatch) =
+        assignment_certificate(agent, assignment, certificates, &hosts);
     let target = inventory
         .and_then(|inventory| {
             inventory
