@@ -697,6 +697,43 @@
   z-index: 2;
 }
 
+/* Vhost editor: heading and tabs stay on top, only the fields scroll and the
+   save bar is a plain footer. No sticky positioning inside the scrolled area,
+   so long Custom Location editors cannot push the bar into the content. */
+#vhost-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#vhost-dialog>#vhost-form {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+#vhost-form>#vhost-fields {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+
+#vhost-form>.card-heading,
+#vhost-form>.vh-tabs,
+#vhost-form>.vh-live-summary,
+#vhost-form>.form-actions,
+#vhost-form>.fine {
+  flex: none;
+  position: static;
+}
+
+#vhost-form>.form-actions {
+  margin-top: 8px;
+}
+
 .vh-header-row {
   display: grid;
   grid-template-columns: 88px minmax(110px, 1fr) minmax(140px, 2fr) auto;
