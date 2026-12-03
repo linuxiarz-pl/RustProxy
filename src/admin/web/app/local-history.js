@@ -1,6 +1,3 @@
-// Persisted metrics are read only when the Overview is visible. The server
-// chooses a bounded number of points; the replay uses the same chart engines
-// as the live view and never invokes the administrative status handlers.
 window.rustProxyLocalHistory = (() => {
     const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600,
         7200, 14400, 28800, 43200, 86400];
@@ -67,10 +64,7 @@ window.rustProxyLocalHistory = (() => {
     function rememberLive() {
         if (!isHistory()) { recordFlag = true; return; }
         if (replaying) { recordFlag = false; return; }
-        // Preserve the live polling resolution, independently from historical downsampling.
-        // Refresh from disk before the extra live points can evict long-term samples.
         recordFlag = true;
-        // Short ranges expire quickly; long ranges are rehydrated less often.
         const activeRange = window.rustProxyOverviewSamples.getRange();
         const refreshAfter = Math.min(8 * 60 * 1000, Math.max(15000, activeRange * 1000 / 3));
         if (loadedSignature && !scheduled && Date.now() - lastLoadedAt >= refreshAfter)
@@ -122,7 +116,6 @@ window.rustProxyLocalHistory = (() => {
             currentStep = interval;
             lastRecordedAt = null;
             history.reset();
-            // A monotonic reference avoids Date.now drift inside each replay batch.
             const baseAt = Date.now(), baseClock = performance.now();
             let earlier = null;
             try {
@@ -138,7 +131,6 @@ window.rustProxyLocalHistory = (() => {
                     beginReplaySample();
                     const status = { ...entry.status, revision: latestStatus?.revision ?? entry.status.revision };
                     history.replay(status);
-                    // Yield between batches to preserve dashboard responsiveness.
                     if (index % 16 === 15) await new Promise(resolve => setTimeout(resolve, 0));
                 }
             } finally {

@@ -248,8 +248,8 @@ dedda129e173a347ebca9445c8a313849d1d678c256deabeb18f9977559e021a  src/admin/web/
 d0a3f522998890b0701b237c570507b9ae8026bfbc183a409ffa183643593597  src/admin/web/app/dashboard-presets.js
 833b96db2f64309e38370fdca47a529598319c0dd4eb556c57a933f751681902  src/admin/web/app/docker-dashboard.js
 a426adcfe1d971d6fca0d24239c89d931301c4fafe85ec53aa509bce5b781d34  src/admin/web/app/icons.js
-062476ebcc0ed265ed45e44df0432fe0a9546d501def454896be8e4a88c36161  src/admin/web/app/local-history.js
-1fe8cc16c1c9ab93c754dc5cdad09e919e986f7e24d5aa1d06c76021ea65244a  src/admin/web/app/local-metrics-storage.js
+ed316bd0986b930dd497803dea8eed0c80beb09141946f6708649a1ebe02b11a  src/admin/web/app/local-history.js
+31eee22845324324f99e1f25ed8b1933791c7f4fa00403922401fcd7b89b9d2c  src/admin/web/app/local-metrics-storage.js
 9fc3165febd83a6661b2827aacd612fbc0f834e99ef1585ec54e03e97fe54a72  src/admin/web/app/logo-animation.js
 56058d7af1c712ec9d7dc21c310b8c6d8740b78930d2d4086722d330c44e5f27  src/admin/web/app/memory-breakdown.js
 2a864551463addd8de9591e167405692b82189b604804e2dd86fb21a67ec491b  src/admin/web/app/overview-extra-metrics.js

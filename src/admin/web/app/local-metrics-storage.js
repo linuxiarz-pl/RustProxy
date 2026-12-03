@@ -1,5 +1,3 @@
-// Storage inspection is control-plane only: poll while the Local metrics tab is
-// open, never in the request pipeline or while other settings tabs are visible.
 window.rustProxyLocalMetricsStorage = (() => {
     const ids = {
         total: "local-metrics-storage-total",
@@ -27,8 +25,6 @@ window.rustProxyLocalMetricsStorage = (() => {
             const distance = Math.abs(point.at - cutoff);
             if (distance < offset) { baseline = point; offset = distance; }
         }
-        // Do not label 5 minutes of data as a full 1h/24h change. Allow one
-        // 5-minute storage sampling interval plus minor scheduling jitter.
         if (!baseline || offset > 360) return null;
         return total - baseline.bytes;
     }
