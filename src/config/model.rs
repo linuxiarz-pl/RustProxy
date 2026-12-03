@@ -33,6 +33,8 @@ pub struct Config {
     #[serde(default)]
     pub prometheus: crate::prometheus::Settings,
     #[serde(default)]
+    pub local_metrics: crate::local_metrics::Settings,
+    #[serde(default)]
     pub geoip_updates: crate::geoip::UpdateSettings,
     #[serde(default)]
     pub listeners: crate::settings::Listeners,

@@ -2,6 +2,16 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.44.0 — Optional local Overview metrics history
+
+- **Metrics path and dashboard UX:** the SQLite database is created directly in the configured data directory (`/var/lib/rustproxy/metrics.sqlite3` in the standard installation). The authenticated disk-usage card displays the actual absolute runtime path
+- **Settings → Local metrics:** opt-in, disk-backed dashboard history. Disabled by default; configurable retention from 1 hour to 30 days (24-hour default), automatic/manual downsampling and validation.
+- **Binary database:** dedicated `metrics.sqlite3` in the persistent data directory (SQLite WAL + Zstandard), nonblocking bounded sampling, asynchronous batch writes, multi-resolution retention, and incremental cleanup. No metric-database I/O on the proxy request path.
+- **Overview:** time-range picker follows configured retention; history downsampling selector, bounded fetch and chart rehydration, with the original live-rate updates preserved. Browser-only mode and preset sample preferences remain available when disk history is disabled.
+- **UI refinement:** Settings separates history controls from disk-usage telemetry, conditionally shows the manual step, distinguishes saved state from unsaved changes, and fixes the untranslated Save button. The dashboard downsampling button is compact (`Auto` / `Manual`) and remains a view-only override.
+- **Disk usage:** current SQLite + WAL + SHM bytes, 1-hour/24-hour signed growth and a persistent 24-hour chart, with 5-minute background measurements in a bounded SQLite table, a 30-second settings-only UI refresh and authenticated `GET /api/metrics/local/storage`.
+- Authenticated `GET /api/metrics/local/history` (up to 600 points), OpenAPI schema, Polish/English translations and documentation. Includes Rust tests for retention validation and persistence; throughput and browser end-to-end tests still require a built runtime.
+
 ## 0.43.1 — Panel redesign: Settings, redirects, 404 hosts, streams, default responses, security
 
 - **Appearance corner style everywhere:** 37 more bordered elements now follow Settings → Appearance → corners (previously always square): ACL policy cards, builder and preview with their condition/step tags, listener cards and active-listener summary, chip editors (hostnames, Prometheus CIDRs, stream sockets) and their chips, Vhost card charts, detail strips and live metrics, the "www" panel and the enable switch row, load-balancing simulator and HAProxy equivalent, route tester, header cards, previews and empty states, HTTP policy empty state, Docker service rows and agent summary, Settings shortcuts and the chart palette swatches. With the default corner style the panel looks exactly as before.

@@ -81,7 +81,7 @@ window.rustProxyWideOverview = (() => {
     function render(status, record = true) {
         if (!status || currentPanel !== "overview") return;
         if (revision !== status.revision) { reset(); revision = status.revision; }
-        const now = performance.now();
+        const now = rustProxyRateSampling.now();
         for (const [id, config] of Object.entries(configurations)) {
             const node = tile(id);
             if (!node) { baselines.delete(id); continue; }
@@ -89,7 +89,7 @@ window.rustProxyWideOverview = (() => {
                 : config.values(status).map(finite);
             const series = history.get(id) || config.names.map(() => []);
             if (record) {
-                if (!config.counters || values.every(value => value !== null)) {
+                if (window.rustProxyLocalHistory?.recordNow?.() !== false && (!config.counters || values.every(value => value !== null))) {
                     values.forEach((value, i) => {
                         series[i].push(value);
                         if (series[i].length > limit()) series[i].shift();

@@ -1,9 +1,14 @@
 const rustProxyRateSampling = (() => {
     let generation = 0;
+    let historyAt = null;
+    let historyInterval = 3;
+    const now = () => historyAt === null ? performance.now() : historyAt;
+    function replay(at, intervalSeconds = 3) { historyAt = at; historyInterval = Math.max(1, intervalSeconds); }
     const pause = () => { generation += 1; };
     document.addEventListener?.("visibilitychange", () => { if (document.hidden) pause(); });
     window.addEventListener?.("pagehide", pause);
     function cadence(key) {
+        if (historyAt !== null) return historyInterval;
         const value = window.rustProxyRefresh?.current?.()?.[key];
         const fallback = key === "cache_seconds" ? 5 : 3;
         return Number.isFinite(value) && value > 0 ? value : fallback;
@@ -29,5 +34,5 @@ const rustProxyRateSampling = (() => {
         return { next, deltas: values.map((value, i) => value - previous.values[i]),
             seconds: (at - previous.at) / 1000 };
     }
-    return { cadence, stamp, continuous, difference };
+    return { cadence, stamp, continuous, difference, now, replay };
 })();

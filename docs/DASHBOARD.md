@@ -17,7 +17,7 @@ The Overview contains live counters, charts and optional backend, cache, PHP, Do
 Optional quick-health tiles (since 0.35.2, hidden by default; enable them in the layout editor or **Settings → Appearance → Dashboard layout**):
 
 | Tile | Shows |
-|---|---|
+| --- | --- |
 | **Healthy backends** | Monitored backend members passing health checks as `up / total`, with the names of failing members. |
 | **Error share** | Percentage of HTTP requests that ended with an error during the last sampling interval. |
 | **Rejected by limits / s** | Requests and connections refused by `--max-connections` / `--max-inflight`; sustained values mean the limits are too low for the load. |
@@ -33,7 +33,7 @@ In **Overview → Backends → Columns**, enable **Responsive charts** to let th
 
 Live status refreshes update the **Backends** table in place. The filter buttons, expansion controls and unchanged rows remain mounted, so refreshing counters does not clear keyboard focus or reset the table's scroll position. Sorting, searching and changing columns still take effect immediately; saved preferences and the update interval are unchanged.
 
-The Overview history sample count is saved in the browser immediately when the selection changes; no separate confirmation button is required.
+When **Settings → Local metrics** is disabled (default), the Overview history sample count is saved in the browser immediately when the selection changes; no separate confirmation button is required. Once enabled, the same control selects a **time window** from 1 minute up to the configured retention (maximum 30 days), and a separate **Downsampling** button offers automatic or manually chosen history steps. The server loads at most 600 historical points and the live stream continues at the normal dashboard resolution. See [Local metrics history](LOCAL_METRICS.md) for how disk history, compaction and cleanup work.
 
 The sidebar application-status indicator runs a lightweight self-check from the live status already used by the dashboard. Green means healthy, amber means attention is needed, and red means a problem was detected; click it to see API, listener, backend and logging details.
 
@@ -57,7 +57,7 @@ After **Unlock layout**, every block shows a compact toolbar: the **⠿** handle
 Laid out for a Full HD screen (1920×1080, 12-column grid, every row filled):
 
 | Preset | Cards | History |
-|---|---|---|
+| --- | --- | --- |
 | Operations (NOC) | requests, active exchanges, bandwidth, errors, process memory, latency; traffic and connection charts; backend health, errors, probe RTT, unhealthy history; backend table | 5 min |
 | Traffic and protocols | requests, requests/s, bandwidth, protocol mix, HTTP/2 and HTTP/3 share; protocol rates and traffic chart; HTTP/2, HTTP/3, TLS, WebSocket; connections | 5 min |
 | Cache and compression | cache, outcomes, hit and miss rate, HOT memory, COLD storage; cache activity and diagnostics; compression and transformations; COLD queue, bandwidth, latency | 5 min |
@@ -77,12 +77,12 @@ Laid out for a Full HD screen (1920×1080, 12-column grid, every row filled):
 For phones (on screens up to about 700 px the small counters sit two per row and charts and tables take the full width):
 
 | Preset | Cards | History |
-|---|---|---|
+| --- | --- | --- |
 | Phone: status | requests, errors, active exchanges, bandwidth, latency, cache hit rate; backend health; traffic chart | 1 min |
 | Phone: on call | errors, request error rate, unhealthy backends, certificate expiry; backend errors; compact backend list | 1 min |
 | Phone: quick diagnostics | requests/s, latency, errors, backend health, memory and certificate expiry; traffic chart, compact backend list and memory breakdown | 2 min |
 
-History durations assume a one-second sampling interval; the presets select a sample count rather than changing the polling interval. Existing named presets and the factory layout are unchanged. Docker widget scope selections are independent of the layout; for the two-host comparison, select an agent on each card in a set.
+History durations assume a one-second sampling interval when local metrics are disabled; the presets select a sample count rather than changing the polling interval. With persistent history enabled, the dashboard range picker selects seconds; stored samples are downsampled independently of the live polling interval. The compact **Auto / Manual** control only overrides downsampling for the current view and never changes the saved Settings value; the manual interval selector appears only in manual mode. Disk usage and 24-hour growth are displayed in **Settings → Local metrics**. Existing named presets and the factory layout are unchanged. Docker widget scope selections are independent of the layout; for the two-host comparison, select an agent on each card in a set.
 
 A preset only shows cards that have data on this installation; for example the Docker and Web Server presets stay mostly empty without Docker agents or Web services.
 
@@ -147,7 +147,6 @@ Under **Settings → Appearance → Charts**, **Show values on hover** is **off 
 - The **Cache hit ratio** donut and recent cache activity charts use final HTTP request outcomes, not internal cache lookups. The cumulative ratio is `HIT / (HIT + MISS)`; BYPASS and OTHER are excluded. A request that waits for a fill and then hits, serves stale on error or receives a validated cached response is one HIT.
 - The **Cache outcomes** compact horizontal 100% bar is **hidden by default**; enable it in **Settings → Appearance → Dashboard layout** or the Overview layout editor. It summarizes cumulative mutually exclusive final HTTP request outcomes since service start. The upper-right number and percentages use the sum of HIT, MISS, BYPASS and OTHER from the same snapshot. Requests are classified when response headers are ready; rejected requests and cancellations before headers without a final response are OTHER. Requests still awaiting a response are not counted yet. BYPASS includes requests where caching was considered but disabled or skipped; OTHER includes redirects, local responses and early rejects without a cache decision. Background refreshes and repeated lookups cannot add client request outcomes. Reloading the browser or changing cache settings does not reset these process counters; a service restart does. No data is shown before the first classified request.
 - **Error share** uses completed exchanges with an error divided by all completed admitted exchanges in the same sampling interval (not new requests); a period with no completions has no ratio. The HTTP protocol shares use the sum of incoming H1, H2 and H3 counters; H1 includes HTTP/1.0 and HTTP/1.1.
-
 
 - Live views are process/sampling-based and can show no-data when an integration has not reported yet.
 - Per-backend protocol badges can distinguish configured HTTP mode from the protocol actually observed in connection traffic.

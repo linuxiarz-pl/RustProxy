@@ -38,6 +38,7 @@ window.rustProxyBackendDashboard = (() => {
         }
     }
     function push(name, value) {
+        if (window.rustProxyLocalHistory?.recordNow?.() === false) return;
         samples[name].push(Math.max(0, value));
         if (samples[name].length > window.rustProxyOverviewSamples.getLimit()) samples[name].shift();
     }
@@ -143,7 +144,7 @@ window.rustProxyBackendDashboard = (() => {
         const additional = { http5xx: 0, timeouts: 0, network: 0, retries: 0, queue: 0 };
         let fraction = null, pausedRate = false;
         if (recordSample) {
-            const now = performance.now();
+            const now = rustProxyRateSampling.now();
             const next = memberCounters(members);
             const valid = rustProxyRateSampling.continuous(previous, now, rustProxyRateSampling.cadence("overview_seconds"));
             pausedRate = previous !== null && !valid;

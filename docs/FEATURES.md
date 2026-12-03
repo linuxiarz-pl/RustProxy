@@ -4,6 +4,11 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 
 ![Overview dashboard](images/overview.png)
 
+## Local Overview metric retention
+
+- **Optional (off by default)** persistent main-dashboard metrics in a dedicated `metrics.sqlite3` database in the application data directory, with Zstandard compression and automatic cleanup.
+- **24 h default, 30 days maximum**, with automatic/manual downsampling, capped historical responses and uninterrupted higher-resolution live charts. Settings shows database + WAL/SHM disk usage, 1 h / 24 h changes and a persistent 24-hour size graph. See [Local metrics](LOCAL_METRICS.md).
+
 ## Reverse proxy
 
 | Feature | Details |

@@ -10,6 +10,7 @@ enum ConfigSection {
     Headers,
     Policy,
     Prometheus,
+    LocalMetrics,
     Geoip,
     Administration,
     Tls,
@@ -40,6 +41,7 @@ impl ConfigSection {
             "headers" => Some(Self::Headers),
             "policy" => Some(Self::Policy),
             "prometheus" => Some(Self::Prometheus),
+            "local-metrics" => Some(Self::LocalMetrics),
             "geoip" => Some(Self::Geoip),
             "administration" => Some(Self::Administration),
             "tls" => Some(Self::Tls),
@@ -71,6 +73,7 @@ impl ConfigSection {
             Self::Headers => json!(&config.headers),
             Self::Policy => json!(&config.policy),
             Self::Prometheus => json!(&config.prometheus),
+            Self::LocalMetrics => json!(&config.local_metrics),
             Self::Geoip => json!(&config.geoip_updates),
             Self::Administration => json!(&config.administration),
             Self::Tls => json!(&config.tls),
@@ -137,6 +140,10 @@ impl ConfigSection {
             }
             Self::Headers => {
                 config.headers =
+                    serde_json::from_value(value).map_err(|error| invalid_section(name, error))?
+            }
+            Self::LocalMetrics => {
+                config.local_metrics =
                     serde_json::from_value(value).map_err(|error| invalid_section(name, error))?
             }
             Self::Prometheus => {

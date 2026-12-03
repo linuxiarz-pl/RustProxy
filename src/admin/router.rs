@@ -56,6 +56,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/dashboard-defaults.json"),
             ");",
             include_str!("web/app/overview-samples.js"),
+            include_str!("web/app/local-history.js"),
             include_str!("web/app/core.js"),
             include_str!("web/app/icons.js"),
             include_str!("web/app/logo-animation.js"),
@@ -88,6 +89,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/app/memory-breakdown.js"),
             include_str!("web/app/runtime.js"),
             include_str!("web/app/settings.js"),
+            include_str!("web/app/local-metrics-storage.js"),
             include_str!("web/management.js"),
             include_str!("web/drafts.js"),
             include_str!("web/integrations.js"),
@@ -184,6 +186,8 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/favicon.svg", get(panel_assets::serve))
         .route("/healthz", get(|| async { Json(json!({"status":"ok"})) }))
         .route("/api/status", get(status))
+        .route("/api/metrics/local/history", get(local_metrics_history))
+        .route("/api/metrics/local/storage", get(local_metrics_storage))
         .route("/api/acl/dns-status", get(dns_acl_status))
         .route("/api/web-services/htaccess-warnings", get(web_service_htaccess_warnings))
         .route("/api/system-info", get(system_info))

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.43.1",
+    "version": "0.44.0",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -1305,7 +1305,7 @@
           },
           "alerts": {
             "type": "object",
-            "description": "Since 0.37.2. General alert settings (Settings \u2192 Alerts): enabled, notifications, certificate_expiry, certificate_warning_days (1..90, default 14), certificate_error_days (below warning, default 3), certificate_renewal, acme_runtime, file_descriptors, file_descriptors_warning_percent (default 80), file_descriptors_error_percent (default 95), geoip, prometheus, update. Omitted when all values are defaults.",
+            "description": "Since 0.37.2. General alert settings (Settings → Alerts): enabled, notifications, certificate_expiry, certificate_warning_days (1..90, default 14), certificate_error_days (below warning, default 3), certificate_renewal, acme_runtime, file_descriptors, file_descriptors_warning_percent (default 80), file_descriptors_error_percent (default 95), geoip, prometheus, update. Omitted when all values are defaults.",
             "additionalProperties": false,
             "properties": {
               "enabled": {
@@ -1362,6 +1362,9 @@
           },
           "policy": {
             "$ref": "#/components/schemas/HttpPolicy"
+          },
+          "local_metrics": {
+            "$ref": "#/components/schemas/LocalMetricsSettings"
           }
         },
         "additionalProperties": false,
@@ -2604,7 +2607,7 @@
             "items": {
               "$ref": "#/components/schemas/CacheRule"
             },
-            "description": "Global cache rules (Cache \u2192 Rules)."
+            "description": "Global cache rules (Cache → Rules)."
           },
           "static_ignore_vary_cookie": {
             "type": "boolean",
@@ -5115,7 +5118,7 @@
               "type": "string",
               "maxLength": 64
             },
-            "description": "Account-scoped agent shown by each optional Docker Overview card (card ID \u2192 Docker agent ID). A missing card uses all agents."
+            "description": "Account-scoped agent shown by each optional Docker Overview card (card ID → Docker agent ID). A missing card uses all agents."
           }
         },
         "required": [
@@ -10369,6 +10372,57 @@
             }
           }
         }
+      },
+      "LocalMetricsSettings": {
+        "type": "object",
+        "description": "Optional local binary SQLite/Zstandard dashboard history. Disabled by default; live-applied settings.",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "default": false
+          },
+          "retention_hours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 720,
+            "default": 24,
+            "description": "1 hour to 30 days."
+          },
+          "downsampling": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "manual"
+            ],
+            "default": "auto",
+            "description": "The effective step is increased if necessary to bound the historical response to 600 points."
+          },
+          "manual_step_seconds": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              5,
+              10,
+              15,
+              30,
+              60,
+              120,
+              300,
+              600,
+              900,
+              1800,
+              3600,
+              7200,
+              14400,
+              28800,
+              43200,
+              86400
+            ],
+            "default": 60
+          }
+        },
+        "additionalProperties": false
       }
     }
   },
@@ -10731,7 +10785,7 @@
             }
           }
         },
-        "description": "Sets an HttpOnly SameSite=Strict session cookie. Browser sessions use the configured 7\u201330 day absolute lifetime. Use the panel sign-in page. No bearer token or URL token is accepted.",
+        "description": "Sets an HttpOnly SameSite=Strict session cookie. Browser sessions use the configured 7–30 day absolute lifetime. Use the panel sign-in page. No bearer token or URL token is accepted.",
         "security": [],
         "parameters": [
           {
@@ -13565,6 +13619,7 @@
                 "forwarding",
                 "headers",
                 "prometheus",
+                "local-metrics",
                 "geoip",
                 "administration",
                 "http2",
@@ -13699,6 +13754,9 @@
           ],
           "alerts": [
             "alerts"
+          ],
+          "local-metrics": [
+            "local_metrics"
           ]
         }
       },
@@ -13727,6 +13785,7 @@
                 "forwarding",
                 "headers",
                 "prometheus",
+                "local-metrics",
                 "geoip",
                 "administration",
                 "http2",
@@ -13872,6 +13931,9 @@
           ],
           "alerts": [
             "alerts"
+          ],
+          "local-metrics": [
+            "local_metrics"
           ]
         }
       }
@@ -15541,7 +15603,7 @@
         }
       },
       "patch": {
-        "summary": "Edit one credential\u2019s comment and permissions without rotating the token",
+        "summary": "Edit one credential’s comment and permissions without rotating the token",
         "tags": [
           "Certificates"
         ],
@@ -16526,7 +16588,7 @@
             "name": "slot",
             "in": "query",
             "required": false,
-            "description": "With kind=html: saved default response to preview \u2014 direct_ip, unknown_host, response, fallback or error-<code>",
+            "description": "With kind=html: saved default response to preview — direct_ip, unknown_host, response, fallback or error-<code>",
             "schema": {
               "type": "string"
             }
@@ -18379,6 +18441,253 @@
           },
           "503": {
             "description": "Control-plane storage/worker unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/metrics/local/history": {
+      "get": {
+        "operationId": "get_local_metrics_history",
+        "summary": "Read bounded local Overview chart history",
+        "description": "Returns a maximum of 600 timestamped Zstandard-decoded metric snapshots. Available only when local_metrics.enabled is true. Not available to General API Bearer tokens. The browser continues to receive live metrics independently. May return an empty array before the first sample is persisted.",
+        "tags": [
+          "Metrics"
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 2592000,
+              "default": 600
+            },
+            "description": "Window duration, must be <= configured retention."
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 86400,
+              "default": 0
+            },
+            "description": "0 means automatic downsampling; otherwise a supported fixed step. Effective step is never smaller than ceil(seconds / 600)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Historical metric snapshots ordered by Unix timestamp, oldest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "seconds",
+                    "step_seconds",
+                    "retention_hours",
+                    "samples"
+                  ],
+                  "properties": {
+                    "seconds": {
+                      "type": "integer"
+                    },
+                    "step_seconds": {
+                      "type": "integer"
+                    },
+                    "retention_hours": {
+                      "type": "integer"
+                    },
+                    "samples": {
+                      "type": "array",
+                      "maxItems": 600,
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "at",
+                          "status"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "at": {
+                            "type": "integer",
+                            "format": "int64",
+                            "description": "Unix epoch seconds"
+                          },
+                          "status": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/metrics/local/storage": {
+      "get": {
+        "operationId": "get_local_metrics_storage",
+        "summary": "Get local metrics disk usage and its 24-hour trend",
+        "description": "Session-only, read-only accounting. Available even when collection is disabled. Disk usage is the current combined size of metrics.sqlite3, -wal and -shm. A background collector records one total-size sample every five minutes while enabled; samples are retained for 24 hours. Growth can be negative after WAL checkpoints or file compaction. No filesystem reads are performed in proxy request handlers.",
+        "tags": [
+          "Metrics"
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current SQLite disk usage with 24-hour measurements (oldest first).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "database_path",
+                    "database_bytes",
+                    "wal_bytes",
+                    "shm_bytes",
+                    "total_bytes",
+                    "sample_interval_seconds",
+                    "samples"
+                  ],
+                  "properties": {
+                    "database_path": {
+                      "type": "string",
+                      "description": "Absolute runtime path to the metrics database (may not exist when collection is disabled)."
+                    },
+                    "database_bytes": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "wal_bytes": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "shm_bytes": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "total_bytes": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 0
+                    },
+                    "sample_interval_seconds": {
+                      "type": "integer",
+                      "enum": [
+                        300
+                      ]
+                    },
+                    "samples": {
+                      "type": "array",
+                      "maxItems": 512,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "at",
+                          "bytes"
+                        ],
+                        "properties": {
+                          "at": {
+                            "type": "integer",
+                            "format": "int64",
+                            "description": "Unix epoch seconds"
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request rejected",
             "content": {
               "application/json": {
                 "schema": {

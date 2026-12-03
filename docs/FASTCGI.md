@@ -1,13 +1,13 @@
 # FastCGI and CGI applications in the Web Server
 
-RustProxy 0.42.2 can serve executable application scripts through **existing external FastCGI backends**. It does not embed PHP, execute scripts in the RustProxy process, start a CGI worker, or parse Nginx/Angie configuration files. The routing and application settings are generic: they work with PHP sites, CGI control panels, monitoring tools, custom FastCGI applications, and other programs using compatible FastCGI responders.
+RustProxy can serve executable application scripts through **existing external FastCGI backends**. It does not embed PHP, execute scripts in the RustProxy process, start a CGI worker, or parse Nginx/Angie configuration files. The routing and application settings are generic: they work with PHP sites, CGI control panels, monitoring tools, custom FastCGI applications, and other programs using compatible FastCGI responders.
 
 ## Supported backends
 
 Select **Web Server → Web Service → PHP-FPM / FastCGI → Handler** (or edit a shared profile). The persisted field is `php.handler` for backwards compatibility; older `php` configurations still default to `php_fpm`.
 
 | Handler (`php.handler`) | Use | Example `php.endpoint` | Example `php.extensions` |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `php_fpm` | Existing PHP-FPM pool | `unix:/run/php/site.sock` | `php`, `phtml` |
 | `fcgiwrap` | Existing CGI scripts executed by a separately running **fcgiwrap** service | `unix:/run/fcgiwrap.socket` | `cgi`, `pl` |
 | `fastcgi` | Other compatible FastCGI responders (no CGI process launcher built into RustProxy) | `tcp:127.0.0.1:9001` | `fcgi` |
@@ -21,7 +21,7 @@ The existing **PHP-FPM profiles** section also stores the new handler choices wi
 When a request is routed to a Web Service, RustProxy resolves the effective path **inside that service's `document_root`**. The path is validated and the script must exist as a regular file; symlinks are disallowed for FastCGI script execution. The FastCGI request contains:
 
 | Parameter | Source and behavior |
-|---|---|
+| --- | --- |
 | `SCRIPT_FILENAME` | Canonical Web Service document root plus the validated effective script path; never taken from an HTTP header or arbitrary custom FastCGI parameter. |
 | `SCRIPT_NAME` | `php.script_name_prefix` + effective script path. Leave the prefix empty for normal mounts. Set it to the public URL prefix stripped/replaced by the Vhost location, such as `/portal/cgi-bin`. |
 | `REQUEST_URI` | Original public path and query, for example `/portal/cgi-bin/status.cgi?view=1`. |
@@ -48,7 +48,7 @@ unix:/run/fcgiwrap.socket       # existing fcgiwrap worker
 Create **three reusable Web Services** (one safe default, one PHP/static application root and one isolated CGI root):
 
 | Service ID | Document root | Handler | Extensions | Public `SCRIPT_NAME` prefix |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | `empty-default` | `/srv/www/empty` (empty directory) | Disabled | — | — |
 | `console-web` | `/srv/apps/console/public` | `php_fpm`, endpoint `unix:/run/php/console.sock` | `php` | `/console` |
 | `console-cgi` | `/srv/apps/console/cgi-bin` | `fcgiwrap`, endpoint `unix:/run/fcgiwrap.socket` | `cgi` | `/console/cgi-bin` |
@@ -58,7 +58,7 @@ For PHP/CGI services, enable FastCGI and set `symlink_policy=deny`. The PHP Web 
 Create a **Vhost** bound to the HTTP and HTTPS listeners, select the appropriate certificate (RustProxy ACME or an imported certificate), enable **Force HTTPS** (and HTTP/2 if desired), and choose `empty-default` as the default Web Server source to avoid unintentionally exposing the application at unprefixed `/index.php` paths. Add these **Custom locations** (keep the CGI regex rule ahead of the fallback prefix rule):
 
 | Match type | Path/pattern | Source | Path rewrite mode and value |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `regex` | `^/console/cgi-bin/(.*\.cgi(?:/.*)?)$` | `console-cgi` | `regex` → `/$1` |
 | `prefix` | `/console/` | `console-web` | `strip_prefix` |
 | `exact` | `/` | Redirect to `/console/` (302) | Not applicable |
@@ -79,7 +79,7 @@ The following is a **site-specific example** of the generic three-service arrang
 3. Create these **Web Services** (the profile and service are separate objects):
 
    | Web Service ID | Document root | Shared profile | Index files | `try_files` |
-   |---|---|---|---|---|
+   | --- | --- | --- | --- | --- |
    | `nagios-web` | `/usr/local/nagios/share` | `nagios-php` | `index.php`, `index.html`, `index.htm` | `$uri`, `$uri/`, `=404` |
    | `nagios-cgi-scripts` | `/usr/local/nagios/sbin` | `nagios-cgi` | none | `$uri`, `=404` |
    | `nagios-empty` | An existing, empty directory such as `/srv/rustproxy/empty` | disabled | none | `=404` |
@@ -89,10 +89,10 @@ The following is a **site-specific example** of the generic three-service arrang
 5. In **Vhost → Custom locations**, add these entries in the order shown. Choose action **Web Server** for the two service routes, **Redirect** for the first two, and **Local response** for the hidden-file deny. Enter full HTTPS URLs for redirect targets (the Custom location redirect editor requires an absolute URL).
 
    | Match | Pattern | Action / target | Path rewrite |
-   |---|---|---|---|
+   | --- | --- | --- | --- |
    | `exact` | `/` | `302` to `https://n.linuxiarz.pl/nagios/` | — |
    | `exact` | `/nagios` | `301` to `https://n.linuxiarz.pl/nagios/` | — |
-   | `regex` | `^/nagios/(?:[^/]+/)*\.[^/]+(?:/|$)` | Local response `403`, no content | — |
+   | `regex` | `^/nagios/(?:[^/]+/)*\.[^/]+(?:/ | $)` | Local response `403`, no content | — |
    | `regex` | `^/nagios/cgi-bin/(.*\.cgi)$` | Web Service `nagios-cgi-scripts` | `regex` → `/$1` |
    | `prefix` | `/nagios/` | Web Service `nagios-web` | `strip_prefix` |
 
@@ -123,7 +123,7 @@ Each FastCGI request uses one new connection to the configured endpoint (no `FCG
 ## Migrating from Nginx / Angie
 
 | Original directive | RustProxy equivalent |
-|---|---|
+| --- | --- |
 | `listen 80` / `listen 443 ssl` / `http2 on` | Named HTTP / HTTPS listeners, HTTPS Vhost selection, HTTP/2 setting |
 | `return 302 https://$host$request_uri` | Force HTTPS (RustProxy's configured HTTPS redirect status/semantics may differ from 302) |
 | `server_name` | Vhost hostnames |

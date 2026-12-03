@@ -2201,6 +2201,33 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   min-width: 100px;
 }
 
+/* Dashboard mode is a temporary override, not another settings form. */
+.page-intro .overview-samples-toolbar #overview-history-downsampling {
+  white-space: nowrap;
+  min-width: 52px;
+  max-width: 76px;
+  padding: 5px 8px;
+  text-align: center;
+  font-size: 11px;
+}
+
+.page-intro .overview-samples-toolbar #overview-history-step {
+  /* Global form selects use width: 100%; the history step must be compact. */
+  flex: 0 0 84px;
+  width: 84px;
+  min-width: 84px;
+  max-width: 84px;
+  box-sizing: border-box;
+  padding: 5px 22px 5px 7px;
+  font: 11px var(--mono);
+}
+
+.page-intro .overview-samples-toolbar #overview-history-indicator {
+  flex: 1 1 100%;
+  min-width: 0;
+  text-align: right;
+}
+
 #panel-overview .stat-donut .overview-donut-info {
   display: flex;
   flex-direction: column;
@@ -4100,6 +4127,7 @@ html[data-dashboard-density=ultra] #panel-overview .docker-load-list {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   pointer-events: none;
 }
+
 html[data-corner-style] :is(dialog, .card, .stat, .settings-page, .settings-tabs, .draft-dock, .top-log-menu-items, .metric-info-popover, .backend-column-options) * {
   --rp-radius-surface: var(--rp-radius-nested, 0px);
 }

@@ -58,7 +58,7 @@ window.rustProxyWebOverview = (() => {
     }
     function rates(a, record) {
         if (!record) return last;
-        const sample = rustProxyRateSampling.difference(baseline, compact(a), performance.now(),
+        const sample = rustProxyRateSampling.difference(baseline, compact(a), rustProxyRateSampling.now(),
             rustProxyRateSampling.cadence("overview_seconds"));
         baseline = sample.next;
         if (!sample.deltas) { last = null; return null; }
@@ -154,7 +154,7 @@ window.rustProxyWebOverview = (() => {
         meter("www_error_rate", r?.errorRate);
         show("www_error_rate-detail", t("webMetricErrorRateHelp"));
         show("www_php_requests-value", fmtRate(r?.phpRps));
-        if (record && r) {
+        if (record && r && window.rustProxyLocalHistory?.recordNow?.() !== false) {
             const values = histories.get("www_php_requests") || [];
             values.push(r.phpRps); window.rustProxyOverviewSamples.trim(values);
             histories.set("www_php_requests", values);
@@ -171,7 +171,7 @@ window.rustProxyWebOverview = (() => {
         for (const [id, names] of Object.entries(seriesNames)) {
             const series = histories.get(id) || names.map(() => []);
 
-            if (record && r) {
+            if (record && r && window.rustProxyLocalHistory?.recordNow?.() !== false) {
                 names.forEach((_, i) => { series[i].push(set[id]?.[i] ?? null); window.rustProxyOverviewSamples.trim(series[i]); });
                 histories.set(id, series);
             }
@@ -196,7 +196,7 @@ window.rustProxyWebOverview = (() => {
             for (const id of serviceBaselines.keys()) if (!currentIds.has(id)) serviceBaselines.delete(id);
             const rows = Object.entries(a.perService).map(([id, total]) => {
                 const old = serviceBaselines.get(id);
-                const delta = rustProxyRateSampling.difference(old, [total], performance.now(),
+                const delta = rustProxyRateSampling.difference(old, [total], rustProxyRateSampling.now(),
                     rustProxyRateSampling.cadence("overview_seconds"));
                 serviceBaselines.set(id, delta.next);
                 return { id, value: delta.deltas ? delta.deltas[0] / delta.seconds : null };

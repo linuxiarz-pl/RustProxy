@@ -13,11 +13,17 @@ mod tests {
     async fn fixture_with_config(
         config: Config,
     ) -> (Router, Store, tempfile::TempDir, String, String) {
+        fixture_with_metrics_dir(config, false).await
+    }
+    async fn fixture_with_metrics_dir(
+        config: Config,
+        with_data_dir: bool,
+    ) -> (Router, Store, tempfile::TempDir, String, String) {
         let dir = tempfile::tempdir().unwrap();
         let policy = ValidationPolicy {
             tls_addr: None,
             cert_dir: None,
-            data_dir: None,
+            data_dir: with_data_dir.then(|| dir.path().to_path_buf()),
             proxy_addr: "127.0.0.1:8080".parse().unwrap(),
             admin_addr: "127.0.0.1:9090".parse().unwrap(),
         };
@@ -103,6 +109,116 @@ mod tests {
             .uri(path)
             .header("host", "127.0.0.1:9090")
     }
+    #[tokio::test]
+    async fn local_metrics_history_is_session_only_and_opt_in() {
+        let (router, store, _dir, secret, _) = fixture().await;
+        let anon = router
+            .clone()
+            .oneshot(
+                request("/api/metrics/local/history?seconds=60")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(anon.status(), StatusCode::UNAUTHORIZED);
+        let cookie = format!("{}={secret}", auth::COOKIE_NAME);
+        let config_response = router
+            .clone()
+            .oneshot(
+                request("/api/config/local-metrics")
+                    .header("cookie", &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(config_response.status(), StatusCode::OK);
+        let config = json_body(config_response).await;
+        assert_eq!(config["section"], "local-metrics");
+        assert_eq!(config["value"]["enabled"], false);
+        assert_eq!(config["value"]["retention_hours"], 24);
+        assert_eq!(config["value"]["downsampling"], "auto");
+        let response = router
+            .oneshot(
+                request("/api/metrics/local/history?seconds=60")
+                    .header("cookie", cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        store.close().await;
+    }
+
+    #[tokio::test]
+    async fn local_metrics_storage_is_session_only_and_available_when_disabled() {
+        let (router, store, dir, secret, _) =
+            fixture_with_metrics_dir(Config::default(), true).await;
+        let anon = router
+            .clone()
+            .oneshot(
+                request("/api/metrics/local/storage")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(anon.status(), StatusCode::UNAUTHORIZED);
+        let cookie = format!("{}={secret}", auth::COOKIE_NAME);
+        let response = router
+            .oneshot(
+                request("/api/metrics/local/storage")
+                    .header("cookie", cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let storage = json_body(response).await;
+        assert_eq!(storage["total_bytes"], 0);
+        let expected = std::path::absolute(crate::local_metrics::path(dir.path())).unwrap();
+        assert_eq!(
+            storage["database_path"],
+            expected.to_string_lossy().as_ref()
+        );
+        assert_eq!(storage["sample_interval_seconds"], 300);
+        assert_eq!(storage["samples"], json!([]));
+        store.close().await;
+    }
+
+    #[tokio::test]
+    async fn enabled_local_metrics_history_reports_missing_data_directory() {
+        let mut config = Config::default();
+        config.local_metrics.enabled = true;
+        let (router, store, _dir, secret, _) = fixture_with_config(config).await;
+        let cookie = format!("{}={secret}", auth::COOKIE_NAME);
+        let invalid = router
+            .clone()
+            .oneshot(
+                request("/api/metrics/local/history?seconds=99999999")
+                    .header("cookie", &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
+        let unconfigured = router
+            .oneshot(
+                request("/api/metrics/local/history?seconds=300")
+                    .header("cookie", cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(unconfigured.status(), StatusCode::SERVICE_UNAVAILABLE);
+        store.close().await;
+    }
+
     #[test]
     fn administration_authority_uses_http2_pseudo_authority_without_legacy_host() {
         let request = Request::builder()
@@ -2623,7 +2739,10 @@ mod tests {
         assert_eq!(status["refresh_seconds"], 60);
         assert_eq!(status["hostnames"][0]["hostname"], "home.example.ddns.net");
         assert_eq!(status["hostnames"][0]["state"], "pending");
-        assert!(status["hostnames"][0]["addresses"].as_array().unwrap().is_empty());
+        assert!(status["hostnames"][0]["addresses"]
+            .as_array()
+            .unwrap()
+            .is_empty());
         store.close().await;
     }
 
@@ -2653,6 +2772,7 @@ mod tests {
             "/api/auth/session",
             "/api/metrics",
             "/api/metrics/json",
+            "/api/metrics/local/history",
             "/metrics",
             "/docs/openapi.json",
             "/docs/content.json",
@@ -3910,7 +4030,9 @@ mod tests {
         ] {
             let response = get(path, true).await.unwrap();
             assert_eq!(response.status(), StatusCode::OK, "{path}");
-            let csp = response.headers()["content-security-policy"].to_str().unwrap();
+            let csp = response.headers()["content-security-policy"]
+                .to_str()
+                .unwrap();
             assert!(csp.starts_with("sandbox;"), "{path}: {csp}");
             assert!(!csp.contains("script-src"), "{path}: {csp}");
             assert!(csp.contains("frame-ancestors 'self'"), "{path}: {csp}");
@@ -3928,26 +4050,61 @@ mod tests {
             }
         }
         for (path, expected) in [
-            ("/api/pages/preview?kind=html&slot=unknown_host".to_string(), "Global unknown host"),
-            ("/api/pages/preview?kind=html&slot=error-502&status=502".to_string(), "Global 502"),
-            (format!("/api/pages/preview?kind=html&vhost={vhost_id}&slot=fallback"), "Vhost fallback"),
+            (
+                "/api/pages/preview?kind=html&slot=unknown_host".to_string(),
+                "Global unknown host",
+            ),
+            (
+                "/api/pages/preview?kind=html&slot=error-502&status=502".to_string(),
+                "Global 502",
+            ),
+            (
+                format!("/api/pages/preview?kind=html&vhost={vhost_id}&slot=fallback"),
+                "Vhost fallback",
+            ),
         ] {
             let response = get(&path, true).await.unwrap();
             assert_eq!(response.status(), StatusCode::OK, "{path}");
-            assert!(response.headers()["content-security-policy"].to_str().unwrap().starts_with("sandbox;"));
-            let body = axum::body::to_bytes(response.into_body(), 256 * 1024).await.unwrap();
+            assert!(response.headers()["content-security-policy"]
+                .to_str()
+                .unwrap()
+                .starts_with("sandbox;"));
+            let body = axum::body::to_bytes(response.into_body(), 256 * 1024)
+                .await
+                .unwrap();
             assert!(String::from_utf8_lossy(&body).contains(expected), "{path}");
         }
         for (path, status) in [
-            ("/api/pages/preview?kind=html&slot=direct_ip", StatusCode::NOT_FOUND),
-            ("/api/pages/preview?kind=html&slot=error-404", StatusCode::NOT_FOUND),
-            ("/api/pages/preview?kind=html&vhost=missing&slot=fallback", StatusCode::NOT_FOUND),
-            ("/api/pages/preview?kind=html&host=parked", StatusCode::NOT_FOUND),
-            ("/api/pages/preview?kind=html&host=missing", StatusCode::NOT_FOUND),
+            (
+                "/api/pages/preview?kind=html&slot=direct_ip",
+                StatusCode::NOT_FOUND,
+            ),
+            (
+                "/api/pages/preview?kind=html&slot=error-404",
+                StatusCode::NOT_FOUND,
+            ),
+            (
+                "/api/pages/preview?kind=html&vhost=missing&slot=fallback",
+                StatusCode::NOT_FOUND,
+            ),
+            (
+                "/api/pages/preview?kind=html&host=parked",
+                StatusCode::NOT_FOUND,
+            ),
+            (
+                "/api/pages/preview?kind=html&host=missing",
+                StatusCode::NOT_FOUND,
+            ),
             ("/api/pages/preview?kind=html", StatusCode::NOT_FOUND),
             ("/api/pages/preview?kind=bogus", StatusCode::BAD_REQUEST),
-            ("/api/pages/preview?kind=welcome&status=99", StatusCode::BAD_REQUEST),
-            ("/api/pages/preview?kind=welcome&extra=1", StatusCode::BAD_REQUEST),
+            (
+                "/api/pages/preview?kind=welcome&status=99",
+                StatusCode::BAD_REQUEST,
+            ),
+            (
+                "/api/pages/preview?kind=welcome&extra=1",
+                StatusCode::BAD_REQUEST,
+            ),
         ] {
             let response = get(path, true).await.unwrap();
             assert_eq!(response.status(), status, "{path}");

@@ -88,14 +88,14 @@ window.rustProxyStreamDashboard = (() => {
         }
         const rxTotal = views.reduce((sum, view) => sum + (Number(view.bytes_in) || 0), 0);
         const txTotal = views.reduce((sum, view) => sum + (Number(view.bytes_out) || 0), 0);
-        const now = performance.now();
+        const now = rustProxyRateSampling.now();
         const sample = rustProxyRateSampling.difference(history.last, [rxTotal, txTotal], now, rustProxyRateSampling.cadence("overview_seconds"));
         const pausedRate = history.last !== null && sample.deltas === null;
         history.last = sample.next;
         const rx = sample.deltas ? sample.deltas[0] / sample.seconds : 0;
         const tx = sample.deltas ? sample.deltas[1] / sample.seconds : 0;
         if (!pausedRate) {
-            history.rx.push(rx); history.tx.push(tx);
+            if (window.rustProxyLocalHistory?.recordNow?.() !== false) { history.rx.push(rx); history.tx.push(tx); }
             if (history.rx.length > window.rustProxyOverviewSamples.getLimit()) { history.rx.shift(); history.tx.shift(); }
         }
         set("stream-dashboard-traffic", pausedRate ? "-" : `${bytes(Math.round(rx))}/s`);

@@ -16,6 +16,7 @@ pub mod headers;
 mod hex;
 pub mod logging;
 pub mod metrics;
+pub mod local_metrics;
 pub mod not_found;
 pub mod policy;
 pub mod proxy;

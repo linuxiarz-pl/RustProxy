@@ -5,6 +5,7 @@ include!("session.rs");
 include!("preferences.rs");
 include!("dashboard_presets.rs");
 include!("status.rs");
+include!("local_metrics_api.rs");
 include!("config_sections.rs");
 include!("logging_api.rs");
 include!("config_reload.rs");

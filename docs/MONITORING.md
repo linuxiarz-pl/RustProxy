@@ -39,6 +39,10 @@ The application status (the health indicator in the sidebar, *Application status
 
 Unavailable values are shown as N/A and never estimated. The short history lines are kept only in the open browser tab (they reuse Overview samples when available) and are not stored by RustProxy, so the page adds no server memory. **Settings → Appearance → Data refresh** stores the per-account refresh intervals; switching off automatic refresh does not disable manual refresh. Overview keeps the full process and network charts; see [Dashboard](DASHBOARD.md).
 
+## Local persistent Overview history
+
+Since 0.44.0, **Settings → Local metrics** can enable a separate compressed SQLite history for the main Overview charts, with 24-hour default retention, up to 30 days, automatic/manual downsampling, disk usage and a persistent 24-hour growth trend, and background-only collection. The feature starts disabled and does not change Prometheus, request logging or traffic analysis. See [Local metrics history](LOCAL_METRICS.md) for setup, disk format, API and retention.
+
 ## Prometheus exporter
 
 The exporter is **disabled by default** and uses a separate HTTP listener, normally `127.0.0.1:9191`, at `/metrics`. It is not protected by the admin browser cookie; it has its **own** client-network and bearer-token policy. **Settings → Prometheus** is split into **Endpoint** (enable switch, bind address and path — both marked *RESTART* —, metrics path and **allowed scraper addresses** entered as IP/CIDR chips), **Prometheus bearer token** (status badge, generate/rotate, revoke, one-time token box with **Copy**, token-free trusted networks) and **Metric groups**; the generated `scrape_configs` example is collapsible. Fields without the RESTART badge apply immediately. Configure:

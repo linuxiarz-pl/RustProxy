@@ -213,6 +213,10 @@ impl App {
                     .spawn(crate::acme::runtime_setup_once(Arc::downgrade(&app)));
             }
         }
+        app.tunnels.spawn(crate::local_metrics::sampler(
+            Arc::downgrade(&app),
+            app.shutdown.clone(),
+        ));
         app.tunnels.spawn(crate::docker::poll_loop(
             Arc::downgrade(&app),
             app.shutdown.clone(),

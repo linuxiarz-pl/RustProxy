@@ -51,6 +51,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 
 - [Dashboard](DASHBOARD.md) — Overview cards, responsive backend mini charts, layouts, 18 built-in presets, saved layouts and configuration history.
 - [Monitoring](MONITORING.md) — Prometheus exporter, JSON metrics, Grafana and Nagios.
+- [Local metrics history](LOCAL_METRICS.md) — optional compressed SQLite Overview history, automatic/manual downsampling, 24-hour default, 30-day maximum and 24-hour disk-usage trend.
 - [Logs](LOGS.md) — live, stored and error logs, per-site domain labels and rotation.
 - [Backup and recovery](BACKUP.md) — encrypted backups, restore and the Secret Store.
 - [Migration](MIGRATION.md) — upgrades and Nginx Proxy Manager import.
@@ -60,7 +61,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 ## Integrations
 
 | Integration | Purpose | Guide |
-|---|---|---|
+| --- | --- | --- |
 | Docker agent | Discover containers on Docker hosts and publish them as Vhosts | [Docker discovery](DOCKER_DISCOVERY.md) |
 | Tinyauth, Authelia, authentik | Forward Auth for selected Vhosts | [Access](ACCESS.md) |
 | OIDC (Authelia, authentik, Pocket ID, others) | Central login across unrelated domains | [Access](ACCESS.md) |

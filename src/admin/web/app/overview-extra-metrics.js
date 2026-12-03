@@ -182,7 +182,7 @@ window.rustProxyExtraOverview = (() => {
     }
     function render(status, record = true) {
         if (!status || currentPanel !== "overview") return;
-        const now = performance.now();
+        const now = rustProxyRateSampling.now();
         for (const id of names) {
             const tile = node(id);
             if (!tile) { lastCounter.delete(id); continue; }
@@ -195,7 +195,7 @@ window.rustProxyExtraOverview = (() => {
             }
             if (!bounded.has(id) && id !== "extra_cache_hit_rate") {
                 const history = histories.get(id) || [];
-                if (record && value !== null) {
+                if (record && value !== null && window.rustProxyLocalHistory?.recordNow?.() !== false) {
                     history.push(value);
                     if (history.length > limit()) history.shift();
                     histories.set(id, history);

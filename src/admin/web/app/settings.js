@@ -2,6 +2,21 @@ let cacheRulesEditor = null, cacheRulesRendered = "";
 let globalPolicyEditor = null, globalPolicyRendered = "";
 function renderSettings() {
     if (!envelope) return; const config = envelope.config; window.rustProxySettings?.render();
+    const localMetrics = config.local_metrics || {};
+    window.rustProxyOverviewSamples?.configure?.(localMetrics);
+    window.rustProxyLocalHistory?.configure?.(localMetrics);
+    if (!settingsDirty.has("local-metrics-form")) {
+        $("local-metrics-enabled").checked = localMetrics.enabled === true;
+        $("local-metrics-retention").value = String(localMetrics.retention_hours ?? 24);
+        $("local-metrics-mode").value = localMetrics.downsampling === "manual" ? "manual" : "auto";
+        $("local-metrics-step").value = String(localMetrics.manual_step_seconds ?? 60);
+    }
+    syncLocalMetricsMode();
+    const badge = $("local-metrics-runtime-badge");
+    badge.dataset.state = localMetrics.enabled ? "on" : "off";
+    badge.dataset.i18n = localMetrics.enabled ? "localMetricsStateOn" : "localMetricsStateOff";
+    badge.textContent = t(badge.dataset.i18n);
+    $("local-metrics-storage-status").textContent = t(localMetrics.enabled ? "localMetricsRunning" : "localMetricsStopped");
     if (!settingsDirty.has("listeners-form")) window.rustProxyIntegrations?.renderListeners();
     if (!settingsDirty.has("http2-form")) window.rustProxyIntegrations?.renderHttp2Settings();
     if (!settingsDirty.has("http3-form")) window.rustProxyIntegrations?.renderHttp3Settings();
@@ -372,6 +387,24 @@ function bindSettingsForm(id, apply, section, selectValue = next => next[section
         } catch (error) { toast(error.message, true); }
     });
 }
+// Local history settings apply without restarting the proxy or changing log storage.
+function syncLocalMetricsMode() {
+    const manual = $("local-metrics-mode").value === "manual";
+    $("local-metrics-step-field").hidden = !manual;
+    $("local-metrics-step").disabled = !manual;
+}
+$("local-metrics-mode")?.addEventListener("change", syncLocalMetricsMode);
+bindSettingsForm("local-metrics-form", next => {
+    const retention = Number($("local-metrics-retention").value);
+    if (!Number.isInteger(retention) || retention < 1 || retention > 720)
+        throw fieldError($("local-metrics-retention"), t("localMetricsRetentionInvalid"));
+    next.local_metrics = {
+        enabled: $("local-metrics-enabled").checked,
+        retention_hours: retention,
+        downsampling: $("local-metrics-mode").value,
+        manual_step_seconds: Number($("local-metrics-step").value),
+    };
+}, "local-metrics", next => next.local_metrics);
 bindSettingsForm("listeners-form", next => { next.listeners = window.rustProxyIntegrations.collectListeners(); }, "listeners");
 bindSettingsForm("http2-form", next => {
     if (settingsDirty.has("listeners-form")) throw new Error(t("http2ListenersDirty"));

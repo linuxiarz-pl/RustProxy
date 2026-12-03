@@ -134,6 +134,15 @@
                                         <option value="600">600</option>
                                     </select>
                                 </label>
+                                <button class="quiet" id="overview-history-downsampling" type="button" hidden
+                                    aria-pressed="false" data-i18n-title="localMetricsDashboardModeHint"
+                                    title="Switch historical detail level without changing saved settings"
+                                    data-i18n-aria="localMetricsDashboardModeLabel"
+                                    aria-label="History downsampling mode">Auto</button>
+                                <select id="overview-history-step" hidden aria-label="History sampling interval"
+                                    data-i18n-aria="localMetricsStep"></select>
+                                <span class="fine" id="overview-history-indicator" role="status" aria-live="polite"
+                                    hidden></span>
                             </div>
                         </div>
                         <div class="page-intro-title-row">
@@ -2060,7 +2069,10 @@
                             data-i18n="settingsGroupObservability">Observability</span><button
                             aria-controls="settings-page-logging" aria-selected="false" data-i18n="logging"
                             data-settings-tab="logging" id="settings-tab-logging" role="tab" tabindex="-1"
-                            type="button"></button><button aria-controls="settings-page-geoip" aria-selected="false"
+                            type="button"></button><button aria-controls="settings-page-local-metrics"
+                            aria-selected="false" data-i18n="localMetricsTitle" data-settings-tab="local-metrics"
+                            id="settings-tab-local-metrics" role="tab" tabindex="-1" type="button">Local
+                            metrics</button><button aria-controls="settings-page-geoip" aria-selected="false"
                             data-i18n="geoipUpdatesTitle" data-settings-tab="geoip" id="settings-tab-geoip" role="tab"
                             tabindex="-1" type="button"></button><button aria-controls="settings-page-prometheus"
                             aria-selected="false" data-i18n="prometheusTitle" data-settings-tab="prometheus"
@@ -3274,6 +3286,150 @@
                                 <div id="global-pages-fields"></div>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
                                         type="submit">Validate, save and apply</button></div>
+                            </form>
+                        </div>
+                        <div aria-labelledby="settings-tab-local-metrics" class="settings-page"
+                            data-settings-page="local-metrics" hidden id="settings-page-local-metrics" role="tabpanel">
+                            <form class="card edit-form local-metrics-editor" id="local-metrics-form">
+                                <div class="card-heading">
+                                    <div><span class="small-label" data-i18n="localMetricsSubtitle">LOCAL
+                                            OBSERVABILITY</span>
+                                        <h2 data-i18n="localMetricsTitle">Local metrics</h2>
+                                    </div>
+                                    <span class="pill">SQLite + Zstandard</span>
+                                </div>
+                                <p class="fine local-metrics-intro" data-i18n="localMetricsHelp">Optional disk-backed
+                                    Overview chart history. Collection runs in the background without blocking proxy
+                                    requests.</p>
+                                <div class="local-metrics-columns">
+                                    <section class="local-metrics-options"
+                                        aria-labelledby="local-metrics-options-title">
+                                        <h3 id="local-metrics-options-title" data-i18n="localMetricsSettingsHeading">
+                                            History settings</h3>
+                                        <div class="local-metrics-toggle-row">
+                                            <label class="check local-metrics-switch" for="local-metrics-enabled">
+                                                <input type="checkbox" id="local-metrics-enabled" class="switch" />
+                                                <span><strong data-i18n="localMetricsEnabled">Enable local metrics
+                                                        history</strong>
+                                                    <small data-i18n="localMetricsEnabledNote">Starts after saving;
+                                                        disabling preserves the database.</small></span>
+                                            </label>
+                                            <span class="pill local-metrics-runtime-badge"
+                                                id="local-metrics-runtime-badge" data-state="off"
+                                                data-i18n="localMetricsStateOff">Off</span>
+                                        </div>
+                                        <div class="local-metrics-controls">
+                                            <label class="local-metrics-control" for="local-metrics-retention">
+                                                <span data-i18n="localMetricsRetentionShort">Retention</span>
+                                                <span class="local-metrics-retention-input"><input
+                                                        id="local-metrics-retention" type="number" min="1" max="720"
+                                                        step="1" value="24" required /><span
+                                                        data-i18n="localMetricsHours">hours</span></span>
+                                                <small data-i18n="localMetricsRetentionNote">1 hour – 30 days; default
+                                                    24 hours</small>
+                                            </label>
+                                            <label class="local-metrics-control" for="local-metrics-mode">
+                                                <span data-i18n="localMetricsMode">Downsampling</span>
+                                                <select id="local-metrics-mode">
+                                                    <option value="auto" data-i18n="localMetricsAuto">Automatic</option>
+                                                    <option value="manual" data-i18n="localMetricsManual">Manual
+                                                    </option>
+                                                </select>
+                                                <small data-i18n="localMetricsModeNote">Automatic adjusts the detail
+                                                    level to the selected history range.</small>
+                                            </label>
+                                            <label class="local-metrics-control" id="local-metrics-step-field"
+                                                for="local-metrics-step" hidden>
+                                                <span data-i18n="localMetricsStep">Manual history interval</span>
+                                                <select id="local-metrics-step">
+                                                    <option value="1">1 s</option>
+                                                    <option value="2">2 s</option>
+                                                    <option value="5">5 s</option>
+                                                    <option value="10">10 s</option>
+                                                    <option value="15">15 s</option>
+                                                    <option value="30">30 s</option>
+                                                    <option value="60">1 min</option>
+                                                    <option value="120">2 min</option>
+                                                    <option value="300">5 min</option>
+                                                    <option value="600">10 min</option>
+                                                    <option value="900">15 min</option>
+                                                    <option value="1800">30 min</option>
+                                                    <option value="3600">1 h</option>
+                                                    <option value="7200">2 h</option>
+                                                    <option value="14400">4 h</option>
+                                                    <option value="28800">8 h</option>
+                                                    <option value="43200">12 h</option>
+                                                    <option value="86400">24 h</option>
+                                                </select>
+                                                <small data-i18n="localMetricsStepNote">Minimum historical step; the
+                                                    server limits the chart to 600 points.</small>
+                                            </label>
+                                        </div>
+                                        <p class="fine local-metrics-storage-status" id="local-metrics-storage-status"
+                                            role="status" aria-live="polite"></p>
+                                    </section>
+                                    <section class="local-metrics-storage"
+                                        aria-labelledby="local-metrics-storage-title">
+                                        <div class="local-metrics-storage-header">
+                                            <h3 id="local-metrics-storage-title" data-i18n="localMetricsStorageTitle">
+                                                Disk usage</h3>
+                                            <button type="button" class="quiet" id="local-metrics-storage-refresh"
+                                                data-i18n="localMetricsRefresh">Refresh</button>
+                                        </div>
+                                        <div class="local-metrics-storage-total"><strong
+                                                id="local-metrics-storage-total">—</strong>
+                                            <span data-i18n="localMetricsStorageTotalNote">SQLite database + WAL +
+                                                SHM</span>
+                                        </div>
+                                        <div class="local-metrics-storage-changes">
+                                            <div><span data-i18n="localMetricsGrowth1h">Change · 1 h</span><strong
+                                                    id="local-metrics-growth-1h">—</strong></div>
+                                            <div><span data-i18n="localMetricsGrowth24h">Change · 24 h</span><strong
+                                                    id="local-metrics-growth-24h">—</strong></div>
+                                        </div>
+                                        <div class="local-metrics-storage-chart">
+                                            <svg viewBox="0 0 500 92" preserveAspectRatio="none" role="img"
+                                                data-i18n-aria="localMetricsChartLabel"
+                                                aria-label="Disk usage over the last 24 hours">
+                                                <path class="chart-grid" d="M0 23H500 M0 46H500 M0 69H500"></path>
+                                                <polyline id="local-metrics-storage-line" points="" fill="none"
+                                                    stroke-linecap="round" stroke-linejoin="round"></polyline>
+                                            </svg>
+                                            <span id="local-metrics-chart-placeholder" class="fine"
+                                                data-i18n="localMetricsChartEmpty">The graph appears after the second
+                                                disk measurement.</span>
+                                        </div>
+                                        <div class="local-metrics-storage-chart-axis"><span
+                                                data-i18n="localMetricsChart24h">24 h ago</span><span
+                                                data-i18n="localMetricsChartNow">Now</span></div>
+                                        <dl class="local-metrics-storage-parts">
+                                            <div>
+                                                <dt data-i18n="localMetricsDatabasePart">Database</dt>
+                                                <dd id="local-metrics-database-size">—</dd>
+                                            </div>
+                                            <div>
+                                                <dt>WAL</dt>
+                                                <dd id="local-metrics-wal-size">—</dd>
+                                            </div>
+                                            <div>
+                                                <dt>SHM</dt>
+                                                <dd id="local-metrics-shm-size">—</dd>
+                                            </div>
+                                        </dl>
+                                        <div class="local-metrics-storage-path"><span
+                                                data-i18n="localMetricsDatabasePathLabel">Database file</span>
+                                            <code id="local-metrics-database-path">&mdash;</code>
+                                        </div>
+                                        <p class="fine local-metrics-storage-updated" id="local-metrics-storage-updated"
+                                            role="status" aria-live="polite" data-i18n="localMetricsStorageLoading">
+                                            Reading disk usage…</p>
+                                    </section>
+                                </div>
+                                <p class="fine local-metrics-disk-help" data-i18n="localMetricsDiskHelp">Old metrics are
+                                    compacted and deleted automatically. Live charts continue at full refresh
+                                    resolution.</p>
+                                <div class="form-actions"><button class="primary" type="submit"
+                                        data-i18n="localMetricsSave">Save settings</button></div>
                             </form>
                         </div>
                         <div aria-labelledby="settings-tab-logging" class="settings-page" data-settings-page="logging"
@@ -5425,11 +5581,10 @@ log_errors = On</code></pre>
                     id="acl-profile-close" type="button">Close</button>
             </div>
             <div class="field-grid">
-                <label><span data-i18n="aclProfileName">Display name</span><input id="acl-profile-name"
-                        maxlength="96" required /></label>
-                <label class="auto-id-field"><span data-i18n="aclProfileId">Profile ID</span><input
-                        id="acl-profile-id" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}"
+                <label><span data-i18n="aclProfileName">Display name</span><input id="acl-profile-name" maxlength="96"
                         required /></label>
+                <label class="auto-id-field"><span data-i18n="aclProfileId">Profile ID</span><input id="acl-profile-id"
+                        maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required /></label>
             </div>
             <section class="acl-policy-builder" aria-labelledby="acl-policy-mode-label">
                 <div class="acl-policy-step-head">
@@ -5443,30 +5598,25 @@ log_errors = On</code></pre>
                     </div>
                 </div>
                 <div class="acl-policy-modes" id="acl-profile-mode-options">
-                    <label class="acl-policy-mode-card"><input checked name="acl-profile-mode"
-                            type="radio" value="allow_exceptions" /><span><b
-                                data-i18n="aclProfileModeAllowExceptions">Block by default</b><small
-                                data-i18n="aclProfileModeAllowExceptionsHelp">Allow selected countries
+                    <label class="acl-policy-mode-card"><input checked name="acl-profile-mode" type="radio"
+                            value="allow_exceptions" /><span><b data-i18n="aclProfileModeAllowExceptions">Block by
+                                default</b><small data-i18n="aclProfileModeAllowExceptionsHelp">Allow selected countries
                                 OR selected IP/CIDR ranges.</small></span></label>
                     <label class="acl-policy-mode-card"><input name="acl-profile-mode" type="radio"
-                            value="block_exceptions" /><span><b
-                                data-i18n="aclProfileModeBlockExceptions">Allow by default</b><small
-                                data-i18n="aclProfileModeBlockExceptionsHelp">Block selected countries
+                            value="block_exceptions" /><span><b data-i18n="aclProfileModeBlockExceptions">Allow by
+                                default</b><small data-i18n="aclProfileModeBlockExceptionsHelp">Block selected countries
                                 OR selected IP/CIDR ranges.</small></span></label>
-                    <label class="acl-policy-mode-card acl-policy-mode-custom"><input
-                            name="acl-profile-mode" type="radio" value="custom" /><span><b
-                                data-i18n="aclProfileModeCustom">Custom</b><small
+                    <label class="acl-policy-mode-card acl-policy-mode-custom"><input name="acl-profile-mode"
+                            type="radio" value="custom" /><span><b data-i18n="aclProfileModeCustom">Custom</b><small
                                 data-i18n="aclProfileModeCustomHelp">Control default, country mode and
                                 every IP action manually.</small></span></label>
                 </div>
                 <div class="acl-policy-custom-controls" id="acl-profile-custom-controls" hidden>
-                    <label><span data-i18n="aclDefault">Default action</span><select
-                            id="acl-profile-default">
+                    <label><span data-i18n="aclDefault">Default action</span><select id="acl-profile-default">
                             <option data-i18n="deny" value="deny">Deny</option>
                             <option data-i18n="allow" value="allow">Allow</option>
                         </select></label>
-                    <label><span data-i18n="vhCountryMode">Country access</span><select
-                            id="acl-profile-country-mode">
+                    <label><span data-i18n="vhCountryMode">Country access</span><select id="acl-profile-country-mode">
                             <option data-i18n="vhOff" value="off">Off</option>
                             <option data-i18n="vhCountryBlock" value="block">Block listed countries
                             </option>
@@ -5481,15 +5631,13 @@ log_errors = On</code></pre>
                         <div><strong data-i18n="aclProfileCountryExceptions">Country exceptions</strong>
                             <p class="fine" id="acl-profile-country-help"></p>
                         </div>
-                    </div><label class="acl-policy-switch"><input class="switch"
-                            id="acl-profile-country-enabled" type="checkbox" /><span
-                            data-i18n="aclProfileUseCountries">Use
+                    </div><label class="acl-policy-switch"><input class="switch" id="acl-profile-country-enabled"
+                            type="checkbox" /><span data-i18n="aclProfileUseCountries">Use
                             countries</span></label>
                 </div>
                 <label class="acl-policy-country-list" id="acl-profile-country-field"><span
-                        id="acl-profile-country-label"
-                        data-i18n="vhCountryList">Countries</span><textarea id="acl-profile-countries"
-                        rows="4" maxlength="1024" spellcheck="false"
+                        id="acl-profile-country-label" data-i18n="vhCountryList">Countries</span><textarea
+                        id="acl-profile-countries" rows="4" maxlength="1024" spellcheck="false"
                         placeholder="CN&#10;PL"></textarea></label>
             </section>
             <section class="acl-policy-builder">
@@ -5498,8 +5646,8 @@ log_errors = On</code></pre>
                         <div><strong data-i18n="aclProfileIpExceptions">IP / CIDR exceptions</strong>
                             <p class="fine" id="acl-profile-ip-help"></p>
                         </div>
-                    </div><button class="quiet" data-i18n="aclProfileAddIpException"
-                        id="acl-profile-rule-add" type="button">Add
+                    </div><button class="quiet" data-i18n="aclProfileAddIpException" id="acl-profile-rule-add"
+                        type="button">Add
                         IP exception</button>
                 </div>
                 <div class="acl-profile-rule-rows" id="acl-profile-rule-rows"></div>
@@ -5510,8 +5658,8 @@ log_errors = On</code></pre>
                             placeholder="allow 10.0.0.0/8&#10;allow 203.0.113.5/32"></textarea></label>
                     <p class="fine" data-i18n="aclProfileBulkHelp">Whitespace and invisible Unicode
                         separators are normalized during import.</p>
-                    <button class="quiet" data-i18n="aclProfileImportRules"
-                        id="acl-profile-import-rules" type="button">Import rules</button>
+                    <button class="quiet" data-i18n="aclProfileImportRules" id="acl-profile-import-rules"
+                        type="button">Import rules</button>
                 </details>
             </section>
             <section class="acl-policy-preview" aria-live="polite">
@@ -5524,8 +5672,8 @@ log_errors = On</code></pre>
                 this profile. Explicit deny rules and blocked countries win; attached profile, vhost and
                 location policies must still all pass.</p>
             <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate,
-                    save and apply</button><button class="quiet" data-i18n="vhCancel"
-                    id="acl-profile-reset" type="button">Cancel</button></div>
+                    save and apply</button><button class="quiet" data-i18n="vhCancel" id="acl-profile-reset"
+                    type="button">Cancel</button></div>
         </form>
     </dialog>
     <dialog aria-labelledby="redirect-editor-title" class="vhost-dialog" id="redirect-dialog">
@@ -5540,7 +5688,8 @@ log_errors = On</code></pre>
                 <button data-tab="details" data-i18n="redirectTabDetails" type="button">Details</button><button
                     data-tab="frontend" data-i18n="redirectFrontendTab" type="button">Frontend</button><button
                     data-tab="rules" type="button"><span data-i18n="redirectRules">Rules</span> <span
-                        class="vh-tab-count" id="redirect-rule-count"></span></button></nav>
+                        class="vh-tab-count" id="redirect-rule-count"></span></button>
+            </nav>
             <div class="editor-fields" id="redirect-fields">
                 <fieldset class="vh-group editor-identity-section" data-tab="details">
                     <legend data-i18n="hostIdentitySection">Host and domains</legend>
@@ -5613,7 +5762,8 @@ log_errors = On</code></pre>
             <nav aria-label="404 host configuration" class="vh-tabs" data-i18n-aria="notfoundEditor" id="notfound-tabs">
                 <button data-tab="details" data-i18n="redirectTabDetails" type="button">Details</button><button
                     data-tab="frontend" data-i18n="redirectFrontendTab" type="button">Frontend</button><button
-                    data-tab="response" data-i18n="notfoundResponseTab" type="button">Response</button></nav>
+                    data-tab="response" data-i18n="notfoundResponseTab" type="button">Response</button>
+            </nav>
             <div class="editor-fields" id="notfound-fields">
                 <fieldset class="vh-group editor-identity-section" data-tab="details">
                     <legend data-i18n="hostIdentitySection">Host and domains</legend>

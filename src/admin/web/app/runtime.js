@@ -715,6 +715,7 @@ function renderCacheMix(mix, totalRequests) {
         : unavailable);
 }
 function renderDiagnostics(status, appendSample = true, systemSample = appendSample) {
+    appendSample = appendSample && window.rustProxyLocalHistory?.recordNow?.() !== false;
     const d = status.system || {}, live = status.live_system || d, c = status.cache || {}, m = status.metrics || {};
     $("metric-h3").textContent = fmt(m.http3_requests);
     $("metric-h3-active").textContent = fmt(m.http3_active_connections || 0);
@@ -779,7 +780,7 @@ function renderDiagnostics(status, appendSample = true, systemSample = appendSam
         if (c.cold_bytes != null) { cacheColdStorageSamples.push(Number(c.cold_bytes)); cacheColdStorageSamples = cacheColdStorageSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
         const currentCounters = [c.hits, c.misses, c.bypasses].map(Number);
         if (currentCounters.every(Number.isFinite)) {
-            const delta = rustProxyRateSampling.difference(lastCacheCounters, currentCounters, performance.now(), rustProxyRateSampling.cadence("overview_seconds"));
+            const delta = rustProxyRateSampling.difference(lastCacheCounters, currentCounters, rustProxyRateSampling.now(), rustProxyRateSampling.cadence("overview_seconds"));
             const values = delta.deltas || lastCacheOutcomeRates || (!lastCacheCounters ? [0, 0, 0] : null);
             if (values) {
                 cacheHitSamples.push(values[0]); cacheMissSamples.push(values[1]); cacheBypassSamples.push(values[2]);

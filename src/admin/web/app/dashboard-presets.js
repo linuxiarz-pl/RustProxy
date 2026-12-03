@@ -21,7 +21,7 @@ window.rustProxyDashboardLayout = (() => {
             dashboard_widget_sizes: normalizeDashboardWidgetSizes(current.dashboard_widget_sizes),
             dashboard_widget_heights: normalizeDashboardWidgetHeights(current.dashboard_widget_heights),
             dashboard_density: normalizeAdminDensity(current.dashboard_density, "compact"),
-            overview_samples: window.rustProxyOverviewSamples.getLimit(),
+            overview_samples: window.rustProxyOverviewSamples.getPreference(),
         };
     };
     const translateName = (key, name) => t(key).replace("{name}", name);

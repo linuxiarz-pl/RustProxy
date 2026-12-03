@@ -3831,6 +3831,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
     padding: 11px;
   }
 }
+
 .settings-nav-group {
   padding: 10px 10px 4px;
   color: var(--muted);
@@ -3997,6 +3998,7 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
 }
 
 @media (max-width: 900px) {
+
   .docker-agent-sections,
   .docker-agent-section .docker-agent-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -5127,5 +5129,323 @@ button.cert-summary-tile:hover {
   .certificate-usage-row>.fine,
   .certificate-usage-row>.pill {
     grid-column: 1 / -1;
+  }
+}
+
+/* Optional local Overview history: compact controls and disk accounting. */
+#settings-page-local-metrics .local-metrics-editor {
+  max-width: none;
+}
+
+#settings-page-local-metrics .local-metrics-intro {
+  margin: 4px 0 15px;
+  max-width: 930px;
+}
+
+#settings-page-local-metrics .local-metrics-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+#settings-page-local-metrics :is(.local-metrics-options, .local-metrics-storage) {
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--field-bg);
+  padding: 15px;
+}
+
+#settings-page-local-metrics :is(.local-metrics-options, .local-metrics-storage) h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+
+#settings-page-local-metrics .local-metrics-toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px 0 18px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+#settings-page-local-metrics .local-metrics-switch {
+  flex: 1 1 220px;
+  margin: 0 !important;
+  cursor: pointer;
+  color: var(--text);
+}
+
+#settings-page-local-metrics .local-metrics-switch>span {
+  display: grid;
+  gap: 4px;
+}
+
+#settings-page-local-metrics .local-metrics-switch strong {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#settings-page-local-metrics .local-metrics-switch small {
+  color: var(--muted);
+  line-height: 1.45;
+  font-size: 10px;
+}
+
+#settings-page-local-metrics .local-metrics-runtime-badge[data-state="on"] {
+  color: var(--green);
+  border-color: var(--green);
+}
+
+#settings-page-local-metrics .local-metrics-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px 14px;
+  align-items: start;
+}
+
+#settings-page-local-metrics .local-metrics-control {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+#settings-page-local-metrics .local-metrics-control[hidden] {
+  display: none;
+}
+
+#settings-page-local-metrics .local-metrics-control>span:first-child {
+  color: var(--text);
+  font-weight: 550;
+  font-size: 11px;
+}
+
+#settings-page-local-metrics .local-metrics-control :is(input, select) {
+  width: 100%;
+  margin: 0;
+}
+
+#settings-page-local-metrics .local-metrics-control small {
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+#settings-page-local-metrics .local-metrics-retention-input {
+  display: flex;
+  width: 100%;
+  align-items: stretch;
+}
+
+#settings-page-local-metrics .local-metrics-retention-input input {
+  max-width: 110px;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+#settings-page-local-metrics .local-metrics-retention-input>span {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--field-line);
+  border-left: none;
+  border-start-end-radius: var(--rp-radius-control, 3px);
+  border-end-end-radius: var(--rp-radius-control, 3px);
+  white-space: nowrap;
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+
+#settings-page-local-metrics .local-metrics-storage-status {
+  margin: 17px 0 0;
+  line-height: 1.5;
+}
+
+#settings-page-local-metrics .local-metrics-storage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#settings-page-local-metrics .local-metrics-storage-header button {
+  padding: 4px 9px;
+  min-height: 26px;
+  font-size: 10px;
+}
+
+#settings-page-local-metrics .local-metrics-storage-total {
+  display: grid;
+  gap: 3px;
+  padding: 15px 0 12px;
+}
+
+#settings-page-local-metrics .local-metrics-storage-total strong {
+  font: 500 clamp(22px, 2.4vw, 30px) / 1.15 var(--mono);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+#settings-page-local-metrics .local-metrics-storage-total span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+#settings-page-local-metrics .local-metrics-storage-changes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+#settings-page-local-metrics .local-metrics-storage-changes>div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+}
+
+#settings-page-local-metrics .local-metrics-storage-changes span {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+#settings-page-local-metrics .local-metrics-storage-changes strong {
+  font: 550 13px var(--mono);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+#settings-page-local-metrics .local-metrics-storage-changes strong[data-trend="up"] {
+  color: var(--accent);
+}
+
+#settings-page-local-metrics .local-metrics-storage-changes strong[data-trend="down"] {
+  color: var(--green);
+}
+
+#settings-page-local-metrics .local-metrics-storage-chart {
+  position: relative;
+  margin-top: 12px;
+  height: 74px;
+}
+
+#settings-page-local-metrics .local-metrics-storage-chart svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#settings-page-local-metrics #local-metrics-storage-line {
+  stroke: var(--chart-accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+#settings-page-local-metrics #local-metrics-chart-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: var(--field-bg);
+  padding: 12px;
+  color: var(--muted);
+}
+
+#settings-page-local-metrics #local-metrics-chart-placeholder[hidden] {
+  display: none;
+}
+
+#settings-page-local-metrics .local-metrics-storage-chart-axis {
+  display: flex;
+  justify-content: space-between;
+  font: 10px var(--mono);
+  color: var(--muted);
+}
+
+#settings-page-local-metrics .local-metrics-storage-parts {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+
+#settings-page-local-metrics .local-metrics-storage-parts>div {
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+#settings-page-local-metrics .local-metrics-storage-parts dt {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+#settings-page-local-metrics .local-metrics-storage-parts dd {
+  color: var(--text);
+  margin: 4px 0 0;
+  font: 11px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+#settings-page-local-metrics .local-metrics-storage-path {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+#settings-page-local-metrics .local-metrics-storage-path>span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+#settings-page-local-metrics .local-metrics-storage-path>code {
+  color: var(--text);
+  font: 11px var(--mono);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+#settings-page-local-metrics .local-metrics-storage-updated {
+  margin: 12px 0 0;
+  font-size: 10px;
+}
+
+#settings-page-local-metrics .local-metrics-disk-help {
+  margin: 14px 0 0;
+  line-height: 1.5;
+}
+
+#settings-page-local-metrics>.local-metrics-editor>.form-actions {
+  justify-content: flex-start;
+  margin-top: 16px;
+}
+
+@media (max-width: 920px) {
+  #settings-page-local-metrics .local-metrics-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  #settings-page-local-metrics .local-metrics-controls {
+    grid-template-columns: 1fr;
+  }
+
+  #settings-page-local-metrics :is(.local-metrics-options, .local-metrics-storage) {
+    padding: 11px;
   }
 }

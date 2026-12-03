@@ -79,7 +79,10 @@ window.rustProxyMemoryBreakdown = (() => {
         }
 
         if (appendSample) {
-            samples.push({ t: Date.now(), v: data.outside });
+            // Convert the replay's synthetic monotonic clock into epoch time.
+            const replayClock = rustProxyRateSampling.now();
+            const capturedAt = Date.now() - (performance.now() - replayClock);
+            samples.push({ t: capturedAt, v: data.outside });
             samples = samples.slice(-limit());
         }
         const values = samples.map(sample => sample.v);
@@ -115,5 +118,5 @@ window.rustProxyMemoryBreakdown = (() => {
     }
 
     window.rustProxyOverviewSamples?.onChange?.(() => { samples = samples.slice(-limit()); });
-    return { render, compute };
+    return { render, compute, reset() { samples = []; } };
 })();

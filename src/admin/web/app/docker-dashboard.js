@@ -82,7 +82,7 @@ window.rustProxyDockerDashboard = (() => {
     function line(points, peak) {
         return points.map((value, i) => `${i * 300 / Math.max(1, points.length - 1)},${55 - value / Math.max(1, peak) * 50}`).join(" ");
     }
-    function push(list, value) { list.push(value); if (list.length > window.rustProxyOverviewSamples.getLimit()) list.shift(); }
+    function push(list, value) { if (window.rustProxyLocalHistory?.recordNow?.() === false) return; list.push(value); if (list.length > window.rustProxyOverviewSamples.getLimit()) list.shift(); }
     function unavailable(id) {
         const sfx = suffixOf(id), base = baseOf(id);
         if (base === "docker_host_network") { set(`docker-dashboard-network${sfx}`, "-"); set(`docker-dashboard-rx-rate${sfx}`, "-"); set(`docker-dashboard-tx-rate${sfx}`, "-"); }
@@ -123,7 +123,7 @@ window.rustProxyDockerDashboard = (() => {
             const total = views.reduce((sum, view) => sum + (Number(view.requests) || 0), 0), active = views.reduce((sum, view) => sum + (Number(view.active) || 0), 0), errors = views.reduce((sum, view) => sum + (Number(view.errors) || 0), 0);
             if (!views.length) { set(`docker-dashboard-requests${sfx}`, "-"); set(`docker-dashboard-requests-detail${sfx}`, t("dockerWidgetNoTraffic")); return; }
             if (!recordSample) return;
-            const sample = rustProxyRateSampling.difference(requests.last, [total], performance.now(), rustProxyRateSampling.cadence("overview_seconds"));
+            const sample = rustProxyRateSampling.difference(requests.last, [total], rustProxyRateSampling.now(), rustProxyRateSampling.cadence("overview_seconds"));
             const paused = requests.last !== null && sample.deltas === null; requests.last = sample.next;
             const rate = sample.deltas ? sample.deltas[0] / sample.seconds : 0;
             if (!paused) push(requests.points, rate);

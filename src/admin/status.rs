@@ -87,6 +87,7 @@ fn status_payload(state: &App) -> Value {
         "static_cookie_cache",
         "per_vhost_http3",
         "structured_log_sinks",
+        "local_metrics_history",
         "admin_https",
         "tls_policy",
         "cache_resident_age",
@@ -234,6 +235,7 @@ fn status_payload(state: &App) -> Value {
         .filter(|h| h.enabled)
         .map(|h| h.routes.iter().filter(|r| r.enabled).count())
         .sum::<usize>());
+    payload["local_metrics"] = json!(&snapshot.envelope.config.local_metrics);
     payload["metrics"] = json!(state.metrics.view());
     payload["web_server_metrics"] = web_server_metrics_payload(&snapshot);
     payload["transform_metrics"] = json!(state.transform_metrics.total());
@@ -318,7 +320,8 @@ fn docker_runtime_views(state: &Arc<App>) -> (Vec<Value>, Vec<Value>, Value) {
                 &config.tls.certificates,
                 &hosts,
             );
-            let sni_certificate_ids = sni_certificates(certificate_id.as_deref(), &hosts, &sni_pool);
+            let sni_certificate_ids =
+                sni_certificates(certificate_id.as_deref(), &hosts, &sni_pool);
             routes.push(json!({"agent_id": &agent.id, "service_key": &assignment.service_key, "pool_id": pool_id, "enabled": assignment.enabled, "hosts": hosts, "certificate_id": certificate_id, "certificate_mismatch": certificate_mismatch, "sni_certificate_ids": sni_certificate_ids}));
         }
     }
@@ -340,7 +343,8 @@ fn docker_runtime_views(state: &Arc<App>) -> (Vec<Value>, Vec<Value>, Value) {
                 )
             })
             .unwrap_or((None, false));
-        let sni_certificate_ids = sni_certificates(certificate_id.as_deref(), &publication.hosts, &sni_pool);
+        let sni_certificate_ids =
+            sni_certificates(certificate_id.as_deref(), &publication.hosts, &sni_pool);
         routes.push(json!({"agent_id": &publication.agent_id, "service_key": &publication.assignment.service_key, "pool_id": pool_id, "source": "labels", "assignment": &publication.assignment, "hosts": &publication.hosts, "certificate_id": certificate_id, "certificate_mismatch": certificate_mismatch, "sni_certificate_ids": sni_certificate_ids}));
     }
     let pools = snapshot
