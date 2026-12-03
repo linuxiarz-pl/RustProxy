@@ -87,6 +87,36 @@ window.rustProxyChartScale = (() => {
         const token = `${series.node.id || ""} ${series.node.getAttribute("class") || ""}`.match(/(?:-|^)(h1|h2|h3|total|transform|hit|miss|bypass|open|exchange|rx|tx|[a-z0-9_]+?)-(?:line|sparkline)\b/i)?.[1];
         return token ? token.replace(/_/g, " ").toUpperCase() : "";
     }
+    const hasHistoricTime = svg => Boolean(svg?.closest("#panel-overview") &&
+        !window.rustProxyLocalHistory?.isReplaying?.() &&
+        window.rustProxyOverviewSamples?.isHistory?.() &&
+        window.rustProxyLocalHistory?.timestampAt?.(svg.rustProxyAxisData?.count || 0, 1) != null);
+    function sampleTime(count, sample) {
+        return window.rustProxyLocalHistory?.timestampAt?.(count, sample) ?? null;
+    }
+    function formatTimestamp(milliseconds, full = false) {
+        if (!Number.isFinite(milliseconds)) return "";
+        const range = window.rustProxyOverviewSamples?.getRange?.() ?? 600;
+        const options = full
+            ? { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }
+            : range >= 86400
+                ? { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }
+                : range <= 3600
+                    ? { hour: "2-digit", minute: "2-digit", second: "2-digit" }
+                    : { hour: "2-digit", minute: "2-digit" };
+        return new Intl.DateTimeFormat(typeof locale === "function" ? locale() : undefined, options)
+            .format(new Date(milliseconds));
+    }
+    // The following history plots show the bucket maximum rather than the last
+    // gauge observation; their tooltips must explicitly identify that semantic.
+    const historicPeakGaugeByChart = {
+        "system-chart": "live_system.cpu_percent",
+        "process-cpu-sparkline": "live_system.process_cpu_percent",
+        "process-rss-sparkline": "live_system.process_rss_bytes",
+        "cache-memory-sparkline": "cache.resident_bytes",
+        "cache-transient-sparkline": "cache.transient_bytes",
+        "cache-cold-sparkline": "cache.cold_bytes",
+    };
     function crosshairValues(svg, event) {
         const data = svg.rustProxyAxisData, box = svg.getBoundingClientRect();
         if (!data || !box.width || !box.height) return null;
@@ -110,7 +140,12 @@ window.rustProxyChartScale = (() => {
             });
         }
         const y = scales ? "" : `Y ${axisValue(data.peak * ratio(fy), data.unit)}`;
-        return { box, fx, fy, snap, y, sample, count: data.count, rows };
+        const sampleWindow = hasHistoricTime(svg)
+            ? window.rustProxyLocalHistory?.sampleWindowAt?.(data.count, sample) : null;
+        const peakGauge = historicPeakGaugeByChart[svg.id];
+        return { box, fx, fy, snap, y, sample, count: data.count, rows,
+            historicPeak: Boolean(peakGauge && sampleWindow?.gauges?.[peakGauge]),
+            timestamp: hasHistoricTime(svg) ? sampleTime(data.count, sample) : null };
     }
     let activeCrosshair = null;
     function attachCrosshair(host, svg) {
@@ -130,7 +165,14 @@ window.rustProxyChartScale = (() => {
             cross.style.setProperty("--rp-cross-x", `${x}px`); cross.style.setProperty("--rp-cross-y", `${y}px`);
             yLabel.textContent = values.y; yLabel.hidden = !values.y;
             dots.replaceChildren(...values.rows.map(row => { const dot = document.createElement("i"); dot.style.left = `${x}px`; dot.style.top = `${top + row.fy * height}px`; dot.style.background = row.color; return dot; }));
-            const head = document.createElement("b"); head.textContent = values.count ? `${t("chartAxisSample")} ${values.sample}/${values.count}` : "–";
+            const head = document.createElement("b");
+            head.textContent = values.timestamp != null
+                ? `${formatTimestamp(values.timestamp, true)} · ${t("chartAxisSample")} ${values.sample}/${values.count}`
+                : values.count ? `${t("chartAxisSample")} ${values.sample}/${values.count}` : "–";
+            if (values.historicPeak) {
+                head.textContent += " · max";
+                head.title = typeof t === "function" ? t("chartAxisHistoricPeak") : "Peak during saved sampling interval";
+            } else head.removeAttribute("title");
             tip.replaceChildren(head, ...values.rows.map(row => {
                 const line = document.createElement("span"), key = document.createElement("i"), name = document.createElement("span"), value = document.createElement("strong");
                 key.style.background = row.color; name.textContent = row.name; value.textContent = row.value; line.append(key, name, value); return line;
@@ -151,7 +193,7 @@ window.rustProxyChartScale = (() => {
     }
     const axesOn = () => document.documentElement.dataset.chartAxes === "true";
     const tooltipsOn = () => document.documentElement.dataset.chartTooltips === "true";
-    const axesWanted = () => axesOn() || tooltipsOn();
+    const axesWanted = svg => axesOn() || tooltipsOn() || hasHistoricTime(svg);
     function renderAxes(svg) {
         if (!svg?.isConnected || !svg.rustProxyAxisData) return;
         let host = svg.parentElement;
@@ -183,7 +225,9 @@ window.rustProxyChartScale = (() => {
             attachCrosshair(host, svg);
         }
         const { peak: maximum, unit, count, top, bottom, clipped, seriesScales } = svg.rustProxyAxisData;
-        host.classList.toggle("rp-chart-axis-off", !axesOn());
+        const timeAxis = hasHistoricTime(svg);
+        host.classList.toggle("rp-chart-axis-off", !axesOn() && !timeAxis);
+        host.classList.toggle("rp-chart-axis-time-only", !axesOn() && timeAxis);
         const compact = svg.closest(".stat-chart") !== null;
         host.classList.toggle("rp-chart-axis-compact", compact);
         const multi = Array.isArray(seriesScales) && seriesScales.length > 0;
@@ -206,11 +250,18 @@ window.rustProxyChartScale = (() => {
         setAxisText(host.querySelector(".rp-chart-axis-top"), `Y ${axisValue(maximum, unit)}${clipped ? " ↑" : ""}`);
         setAxisText(host.querySelector(".rp-chart-axis-middle"), axisValue(maximum / 2, unit));
         setAxisText(host.querySelector(".rp-chart-axis-bottom"), "0");
-        setAxisText(host.querySelector(".rp-chart-axis-start"), compact && !multi
-            ? `Y 0–${axisValue(maximum, unit)}` : count ? "1" : "–");
-        setAxisText(host.querySelector(".rp-chart-axis-caption"), `X · ${typeof t === "function" ? t("chartAxisSamples") : "samples"}`);
-        setAxisText(host.querySelector(".rp-chart-axis-end"), count ? (compact ? `1–${count}` : String(count)) : "–");
-        host.querySelector(".rp-chart-axis-x").title = typeof t === "function" ? t("chartAxisSamplesHint") : "Sample indices, not elapsed time";
+        setAxisText(host.querySelector(".rp-chart-axis-start"), timeAxis
+            ? formatTimestamp(sampleTime(count, 1))
+            : compact && !multi ? `Y 0–${axisValue(maximum, unit)}` : count ? "1" : "–");
+        setAxisText(host.querySelector(".rp-chart-axis-caption"), timeAxis
+            ? (typeof t === "function" ? t("chartAxisTime") : "sample times")
+            : `X · ${typeof t === "function" ? t("chartAxisSamples") : "samples"}`);
+        setAxisText(host.querySelector(".rp-chart-axis-end"), timeAxis
+            ? formatTimestamp(sampleTime(count, count))
+            : count ? (compact ? `1–${count}` : String(count)) : "–");
+        host.querySelector(".rp-chart-axis-x").title = timeAxis
+            ? (typeof t === "function" ? t("chartAxisTimeHint") : "Actual sample timestamps")
+            : (typeof t === "function" ? t("chartAxisSamplesHint") : "Sample indices, not elapsed time");
     }
     function axes(target, peakValue, unit, count,
         { top = 0.08, bottom = 0.92, clipped = false, seriesScales = null } = {}) {
@@ -224,18 +275,21 @@ window.rustProxyChartScale = (() => {
             seriesScales: Array.isArray(seriesScales) ? seriesScales.filter(row =>
                 Array.isArray(row) && typeof row[0] === "string" && Number.isFinite(row[1]) && row[1] >= 0) : null,
         };
-        if (axesWanted()) renderAxes(svg);
+        if (axesWanted(svg)) renderAxes(svg);
+        else if (svg.parentElement?.classList.contains("rp-chart-axis-host")) {
+            const host = svg.parentElement;
+            host.before(svg); host.remove();
+        }
     }
     function refreshAxes() {
-        const show = axesWanted();
         for (const svg of document.querySelectorAll("svg:not(.ui-icon)")) {
-            if (show && svg.rustProxyAxisData) renderAxes(svg);
-            else if (!show && svg.parentElement?.classList.contains("rp-chart-axis-host")) {
+            if (axesWanted(svg) && svg.rustProxyAxisData) renderAxes(svg);
+            else if (!axesWanted(svg) && svg.parentElement?.classList.contains("rp-chart-axis-host")) {
                 const host = svg.parentElement;
                 host.before(svg);
                 host.remove();
             }
         }
     }
-    return { peak, liveRate, reset, axes, refreshAxes, axisValue };
+    return { peak, liveRate, reset, axes, refreshAxes, axisValue, formatTimestamp };
 })();

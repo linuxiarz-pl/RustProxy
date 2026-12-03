@@ -138,6 +138,7 @@ mod tests {
         assert_eq!(config["section"], "local-metrics");
         assert_eq!(config["value"]["enabled"], false);
         assert_eq!(config["value"]["retention_hours"], 24);
+        assert_eq!(config["value"]["sampling_interval_seconds"], 5);
         assert_eq!(config["value"]["downsampling"], "auto");
         let response = router
             .oneshot(
@@ -4148,7 +4149,8 @@ mod tests {
         assert!(live["live_system"].get("process_cpu_percent").is_some());
         assert!(live["live_system"].get("process_rss_bytes").is_some());
         assert!(live["live_system"].get("network_interfaces").is_some());
-        assert!(live["live_system"].get("open_fds").is_none());
+        assert!(live["live_system"].get("open_fds").is_some());
+        assert!(live["live_system"].get("process_threads").is_some());
         assert!(live.get("backend_pools").is_some());
         assert!(live["listeners"].get("active_endpoints").is_some());
         assert!(live.get("system").is_none());

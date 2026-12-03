@@ -8,6 +8,7 @@ function renderSettings() {
     if (!settingsDirty.has("local-metrics-form")) {
         $("local-metrics-enabled").checked = localMetrics.enabled === true;
         $("local-metrics-retention").value = String(localMetrics.retention_hours ?? 24);
+        $("local-metrics-sampling").value = String(localMetrics.sampling_interval_seconds ?? 5);
         $("local-metrics-mode").value = localMetrics.downsampling === "manual" ? "manual" : "auto";
         $("local-metrics-step").value = String(localMetrics.manual_step_seconds ?? 60);
     }
@@ -401,6 +402,7 @@ bindSettingsForm("local-metrics-form", next => {
     next.local_metrics = {
         enabled: $("local-metrics-enabled").checked,
         retention_hours: retention,
+        sampling_interval_seconds: Number($("local-metrics-sampling").value),
         downsampling: $("local-metrics-mode").value,
         manual_step_seconds: Number($("local-metrics-step").value),
     };

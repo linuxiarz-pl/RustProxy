@@ -4,6 +4,9 @@ Release history focused on **features, settings, default behavior, compatibility
 
 ## 0.44.0 — Optional local Overview metrics history
 
+- **Independent disk sampling:** configurable 1/5/10/30-second collection interval (5 s default). Intermediate one-second observations are aggregated in RAM; only completed buckets enter the compressed SQLite writer. Per-bucket cumulative counters and gauge min/max/avg/sum are retained. The older-data compactor and historical queries select by real time buckets, independent of timestamp alignment.
+- **Historical time labels:** Overview charts show local sample timestamps on the X axis and full date/time in enabled hover tooltips. Browser-only live chart behavior and visual downsampling remain independent of disk sampling.
+
 - **Metrics path and dashboard UX:** the SQLite database is created directly in the configured data directory (`/var/lib/rustproxy/metrics.sqlite3` in the standard installation). The authenticated disk-usage card displays the actual absolute runtime path
 - **Settings → Local metrics:** opt-in, disk-backed dashboard history. Disabled by default; configurable retention from 1 hour to 30 days (24-hour default), automatic/manual downsampling and validation.
 - **Binary database:** dedicated `metrics.sqlite3` in the persistent data directory (SQLite WAL + Zstandard), nonblocking bounded sampling, asynchronous batch writes, multi-resolution retention, and incremental cleanup. No metric-database I/O on the proxy request path.

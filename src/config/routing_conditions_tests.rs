@@ -45,7 +45,11 @@ mod routing_conditions_tests {
                 headers: &headers,
                 query: case["query"].as_str(),
                 host,
-                client_ip: case["client_ip"].as_str().unwrap_or("203.0.113.5").parse().unwrap(),
+                client_ip: case["client_ip"]
+                    .as_str()
+                    .unwrap_or("203.0.113.5")
+                    .parse()
+                    .unwrap(),
                 country: case["country"].as_str(),
             };
             let route = snapshot
@@ -60,9 +64,13 @@ mod routing_conditions_tests {
         let fixture: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
         let snapshot = config(fixture["vhost"].clone()).unwrap();
         let local: std::net::SocketAddr = "127.0.0.1:8080".parse().unwrap();
-        let route = snapshot.select_on("site.test", "/api/x", local, false).unwrap();
+        let route = snapshot
+            .select_on("site.test", "/api/x", local, false)
+            .unwrap();
         assert_eq!(route.name, "api");
-        let route = snapshot.select_on("site.test", "/a.mp3", local, false).unwrap();
+        let route = snapshot
+            .select_on("site.test", "/a.mp3", local, false)
+            .unwrap();
         assert_eq!(route.name, "mp3");
         let frontend = snapshot.frontend("site.test", local, false).unwrap();
         assert!(frontend.conditional_routes);
@@ -126,7 +134,10 @@ mod routing_conditions_tests {
                 {"id":"y","path_prefix":"/x"}
             ]),
         ] {
-            assert!(config(vhost(routes.clone())).is_err(), "{routes} should be rejected");
+            assert!(
+                config(vhost(routes.clone())).is_err(),
+                "{routes} should be rejected"
+            );
         }
         assert!(config(vhost(serde_json::json!([
             {"id":"y","match_type":"regex","path_prefix":"\\.js$","conditions":[{"source":"method","values":["GET"]}]},

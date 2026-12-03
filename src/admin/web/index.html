@@ -3328,8 +3328,19 @@
                                                 <small data-i18n="localMetricsRetentionNote">1 hour – 30 days; default
                                                     24 hours</small>
                                             </label>
+                                            <label class="local-metrics-control" for="local-metrics-sampling">
+                                                <span data-i18n="localMetricsSampling">Disk sampling interval</span>
+                                                <select id="local-metrics-sampling">
+                                                    <option value="1">1 s</option>
+                                                    <option value="5" selected>5 s</option>
+                                                    <option value="10">10 s</option>
+                                                    <option value="30">30 s</option>
+                                                </select>
+                                                <small data-i18n="localMetricsSamplingNote">One aggregated disk sample
+                                                    per selected interval; live charts remain unchanged.</small>
+                                            </label>
                                             <label class="local-metrics-control" for="local-metrics-mode">
-                                                <span data-i18n="localMetricsMode">Downsampling</span>
+                                                <span data-i18n="localMetricsMode">Visual downsampling</span>
                                                 <select id="local-metrics-mode">
                                                     <option value="auto" data-i18n="localMetricsAuto">Automatic</option>
                                                     <option value="manual" data-i18n="localMetricsManual">Manual

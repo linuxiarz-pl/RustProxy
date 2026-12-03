@@ -7,6 +7,7 @@ use sqlx::{
     Row, SqlitePool,
 };
 use std::{
+    collections::BTreeMap,
     io::ErrorKind,
     path::{Path, PathBuf},
     sync::Weak,
@@ -19,6 +20,7 @@ pub const MAX_RETENTION_HOURS: u32 = 720;
 pub const MAX_HISTORY_POINTS: u32 = 600;
 const MAX_SAMPLE_BYTES: usize = 512 * 1024;
 const BATCH_SIZE: usize = 8;
+const DISK_SAMPLE_INTERVALS: &[u32] = &[1, 5, 10, 30];
 const STORAGE_SAMPLE_INTERVAL: i64 = 300; // 5 minutes, in the existing writer task
 const STORAGE_HISTORY_SECONDS: i64 = 86400; // only 24 hours of small disk-size samples
 const MAX_STORAGE_POINTS: i64 = 512;
@@ -36,6 +38,7 @@ pub enum Downsampling {
 pub struct Settings {
     pub enabled: bool,
     pub retention_hours: u32,
+    pub sampling_interval_seconds: u32,
     pub downsampling: Downsampling,
     pub manual_step_seconds: u32,
 }
@@ -44,6 +47,7 @@ impl Default for Settings {
         Self {
             enabled: false,
             retention_hours: 24,
+            sampling_interval_seconds: 5,
             downsampling: Downsampling::Auto,
             manual_step_seconds: 60,
         }
@@ -53,6 +57,9 @@ impl Settings {
     pub fn validate(&self) -> Result<()> {
         if !(1..=MAX_RETENTION_HOURS).contains(&self.retention_hours) {
             bail!("local_metrics.retention_hours must be 1..=720");
+        }
+        if !DISK_SAMPLE_INTERVALS.contains(&self.sampling_interval_seconds) {
+            bail!("local_metrics.sampling_interval_seconds must be 1, 5, 10 or 30");
         }
         if !STEPS.contains(&self.manual_step_seconds) {
             bail!("local_metrics.manual_step_seconds must be a supported sampling interval");
@@ -206,6 +213,163 @@ struct Sample {
     document: Vec<u8>,
 }
 
+// Snapshot counters are cumulative: preserve the last reading of each bucket so
+// rates across buckets remain correct. Min/max/avg are tracked only for actual
+// gauges; summing cumulative counters would corrupt dashboard calculations.
+const GAUGE_FIELDS: &[(&str, &str)] = &[
+    ("metrics", "active"),
+    ("metrics", "active_connections"),
+    ("metrics", "websocket_active"),
+    ("live_system", "cpu_percent"),
+    ("live_system", "process_cpu_percent"),
+    ("live_system", "process_rss_bytes"),
+    ("live_system", "open_fds"),
+    ("live_system", "process_threads"),
+    ("live_system", "network_rx_bytes_per_second"),
+    ("live_system", "network_tx_bytes_per_second"),
+    ("system", "cpu_percent"),
+    ("system", "process_cpu_percent"),
+    ("system", "process_rss_bytes"),
+    ("system", "memory_used_bytes"),
+    ("system", "system_swap_used_bytes"),
+    ("cache", "resident_bytes"),
+    ("cache", "transient_bytes"),
+    ("cache", "fill_bytes_active"),
+    ("cache", "cold_queue_bytes"),
+    ("cache", "cold_bytes"),
+];
+
+#[derive(Default)]
+struct GaugeAggregate {
+    count: u32,
+    min: f64,
+    max: f64,
+    sum: f64,
+}
+
+impl GaugeAggregate {
+    fn add(&mut self, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
+        if self.count == 0 {
+            self.min = value;
+            self.max = value;
+        } else {
+            self.min = self.min.min(value);
+            self.max = self.max.max(value);
+        }
+        self.count += 1;
+        self.sum += value;
+    }
+}
+
+struct SampleBucket {
+    index: i64,
+    interval: u32,
+    first_at: i64,
+    last_at: i64,
+    observations: u32,
+    last: Value,
+    gauges: BTreeMap<String, GaugeAggregate>,
+}
+
+impl SampleBucket {
+    fn new(at: i64, interval: u32, value: Value) -> Self {
+        let mut bucket = Self {
+            index: at.div_euclid(i64::from(interval)),
+            interval,
+            first_at: at,
+            last_at: at,
+            observations: 0,
+            last: Value::Null,
+            gauges: BTreeMap::new(),
+        };
+        bucket.add(at, value);
+        bucket
+    }
+
+    fn add(&mut self, at: i64, value: Value) {
+        self.observations += 1;
+        self.last_at = at;
+        for (section, field) in GAUGE_FIELDS {
+            if let Some(number) = value
+                .get(section)
+                .and_then(|item| item.get(field))
+                .and_then(Value::as_f64)
+            {
+                self.gauges
+                    .entry(format!("{section}.{field}"))
+                    .or_default()
+                    .add(number);
+            }
+        }
+        self.last = value;
+    }
+
+    fn finish(mut self) -> Result<Sample> {
+        let gauges = self
+            .gauges
+            .into_iter()
+            .filter(|(_, aggregate)| aggregate.count > 0)
+            .map(|(name, stats)| {
+                (
+                    name,
+                    serde_json::json!({
+                        "min": stats.min, "max": stats.max,
+                        "avg": stats.sum / f64::from(stats.count), "sum": stats.sum,
+                    }),
+                )
+            })
+            .collect::<serde_json::Map<String, Value>>();
+        self.last["sample_window"] = serde_json::json!({
+            "interval_seconds": self.interval,
+            "first_at": self.first_at,
+            "last_at": self.last_at,
+            "observations": self.observations,
+            "gauges": gauges,
+        });
+        Ok(Sample {
+            at: self.last_at,
+            document: serde_json::to_vec(&self.last)?,
+        })
+    }
+}
+
+#[derive(Default)]
+struct DiskSampler {
+    pending: Option<SampleBucket>,
+}
+
+impl DiskSampler {
+    // Returns a completed window, if any; the new window remains only in RAM.
+    fn observe(&mut self, at: i64, interval: u32, value: Value) -> Result<Option<Sample>> {
+        let index = at.div_euclid(i64::from(interval));
+        let complete = match self.pending.as_ref() {
+            Some(bucket)
+                if bucket.index != index || bucket.interval != interval || at < bucket.last_at =>
+            {
+                self.pending.take().map(SampleBucket::finish).transpose()?
+            }
+            _ => None,
+        };
+        if let Some(bucket) = &mut self.pending {
+            bucket.add(at, value);
+        } else {
+            self.pending = Some(SampleBucket::new(at, interval, value));
+        }
+        Ok(complete)
+    }
+
+    fn clear(&mut self) {
+        self.pending = None;
+    }
+
+    fn finish(&mut self) -> Result<Option<Sample>> {
+        self.pending.take().map(SampleBucket::finish).transpose()
+    }
+}
+
 async fn open_writer(path: &Path) -> Result<SqlitePool> {
     if let Some(parent) = path.parent() {
         tokio::fs::create_dir_all(parent).await?;
@@ -264,11 +428,13 @@ async fn sweep(pool: &SqlitePool, hours: u32) -> Result<()> {
         .bind(cutoff)
         .execute(pool)
         .await?;
+    // Keep the latest sample in each time bucket, regardless of timestamp phase.
+    // Samples may arrive at :04/:09/... for a 5-second interval, so modulus-based
+    // deletion would otherwise wipe entire ranges during maintenance.
     for (limit, step) in [(old_1s, 10i64), (old_10s, 60), (old_60s, 300)] {
-        sqlx::query("DELETE FROM samples WHERE at < ? AND at >= ? AND at % ? != 0")
-            .bind(limit)
-            .bind(cutoff)
-            .bind(step)
+        sqlx::query("DELETE FROM samples WHERE at < ? AND at >= ? AND at NOT IN (SELECT MAX(at) FROM samples WHERE at < ? AND at >= ? GROUP BY at / ?)")
+            .bind(limit).bind(cutoff)
+            .bind(limit).bind(cutoff).bind(step)
             .execute(pool)
             .await?;
     }
@@ -286,6 +452,16 @@ async fn writer(pool: SqlitePool, mut channel: mpsc::Receiver<Sample>, config: W
     flush_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     maintenance.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
+        // Turning history off must not drain buffered snapshots to disk after
+        // the setting is saved. Uncommitted batches are intentionally dropped.
+        if config
+            .upgrade()
+            .is_some_and(|app| !app.config.load().envelope.config.local_metrics.enabled)
+        {
+            batch.clear();
+            pool.close().await;
+            return;
+        }
         tokio::select! {
             sample = channel.recv() => match sample {
                 Some(sample) => {
@@ -327,13 +503,16 @@ pub async fn sampler(config: Weak<App>, shutdown: CancellationToken) {
     let mut interval = tokio::time::interval(Duration::from_secs(1));
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut channel: Option<mpsc::Sender<Sample>> = None;
+    let mut disk_sampler = DiskSampler::default();
     let mut failed_until = 0;
     loop {
         tokio::select! {
             _ = shutdown.cancelled() => break,
             _ = interval.tick() => {
                 let Some(app) = config.upgrade() else { break; };
-                if !app.config.load().envelope.config.local_metrics.enabled {
+                let settings = app.config.load().envelope.config.local_metrics.clone();
+                if !settings.enabled {
+                    disk_sampler.clear();
                     channel.take();
                     continue;
                 }
@@ -343,7 +522,6 @@ pub async fn sampler(config: Weak<App>, shutdown: CancellationToken) {
                     let Some(data_dir) = app.policy.data_dir.as_deref() else { continue; };
                     match open_writer(&path(data_dir)).await {
                         Ok(pool) => {
-                            let settings = app.config.load().envelope.config.local_metrics.clone();
                             if let Err(error) = sweep(&pool, settings.retention_hours).await {
                                 tracing::warn!(%error, "local metrics initial cleanup failed");
                             }
@@ -358,22 +536,37 @@ pub async fn sampler(config: Weak<App>, shutdown: CancellationToken) {
                         }
                     }
                 }
-                let document = match serde_json::to_vec(&crate::admin::local_metrics_snapshot(&app)) {
-                    Ok(document) if document.len() <= MAX_SAMPLE_BYTES => document,
-                    Ok(_) => { tracing::warn!("local metrics snapshot exceeds 512 KiB; skipping"); continue; }
-                    Err(error) => { tracing::warn!(%error, "local metrics serialization failed"); continue; }
-                };
-                if let Some(sender) = &channel {
-                    match sender.try_send(Sample { at: now, document }) {
-                        Ok(()) => {},
-                        Err(mpsc::error::TrySendError::Closed(_)) => channel = None,
-                        Err(mpsc::error::TrySendError::Full(_)) => tracing::warn!("local metrics writer queue full; dropping sample"),
-                    }
+                // Capture live gauges once per second in RAM, but serialize a single
+                // aggregate for each configured disk interval.
+                let status = crate::admin::local_metrics_snapshot(&app);
+                match disk_sampler.observe(now, settings.sampling_interval_seconds, status) {
+                    Ok(Some(sample)) => send_sample(&mut channel, sample),
+                    Ok(None) => {},
+                    Err(error) => tracing::warn!(%error, "local metrics sampling failed"),
                 }
             }
         }
     }
+    if let Ok(Some(sample)) = disk_sampler.finish() {
+        send_sample(&mut channel, sample);
+    }
     drop(channel);
+}
+
+fn send_sample(channel: &mut Option<mpsc::Sender<Sample>>, sample: Sample) {
+    if sample.document.len() > MAX_SAMPLE_BYTES {
+        tracing::warn!("local metrics aggregate exceeds 512 KiB; skipping");
+        return;
+    }
+    if let Some(sender) = channel {
+        match sender.try_send(sample) {
+            Ok(()) => {}
+            Err(mpsc::error::TrySendError::Closed(_)) => *channel = None,
+            Err(mpsc::error::TrySendError::Full(_)) => {
+                tracing::warn!("local metrics writer queue full; dropping sample")
+            }
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -396,8 +589,10 @@ pub async fn history(data_dir: &Path, seconds: u32, step: u32) -> Result<Vec<His
         .connect_with(options)
         .await?;
     let cutoff = epoch_seconds() - i64::from(seconds);
+    // Select the latest real timestamp per bucket. This also handles sampling
+    // periods (5/10/30 s) that are not aligned to wall-clock whole minutes.
     let rows = sqlx::query(
-        "SELECT at, payload FROM samples WHERE at >= ? AND at % ? = 0 ORDER BY at DESC LIMIT ?",
+        "SELECT s.at, s.payload FROM samples s JOIN (SELECT MAX(at) AS at FROM samples WHERE at >= ? GROUP BY at / ?) b ON b.at = s.at ORDER BY s.at DESC LIMIT ?",
     )
     .bind(cutoff)
     .bind(i64::from(step))
@@ -431,7 +626,16 @@ mod tests {
         let mut settings = Settings::default();
         assert!(!settings.enabled);
         assert_eq!(settings.retention_hours, 24);
+        assert_eq!(settings.sampling_interval_seconds, 5);
         assert!(settings.validate().is_ok());
+        for invalid in [0, 2, 15, 31] {
+            settings.sampling_interval_seconds = invalid;
+            assert!(settings.validate().is_err());
+        }
+        for valid in [1, 5, 10, 30] {
+            settings.sampling_interval_seconds = valid;
+            assert!(settings.validate().is_ok());
+        }
         for invalid in [0, 721] {
             settings.retention_hours = invalid;
             assert!(settings.validate().is_err());
@@ -447,6 +651,79 @@ mod tests {
         assert_eq!(settings.effective_step(600, None).unwrap(), 5);
         assert!(settings.effective_step(600, Some(999)).is_err());
     }
+    #[test]
+    fn sampled_windows_keep_cumulative_counters_and_gauge_extrema() {
+        let mut sampler = DiskSampler::default();
+        let mut completed = None;
+        for (i, cpu) in [5, 20, 99, 10, 1, 8].into_iter().enumerate() {
+            let at = 100 + i as i64;
+            completed = sampler
+                .observe(
+                    at,
+                    5,
+                    serde_json::json!({
+                        "metrics": {"requests": 100 + i, "active": i},
+                        "live_system": {"cpu_percent": cpu},
+                    }),
+                )
+                .unwrap()
+                .or(completed);
+        }
+        let sample = completed.expect("one aggregated 5s bucket");
+        assert_eq!(sample.at, 104);
+        let decoded: Value = serde_json::from_slice(&sample.document).unwrap();
+        assert_eq!(decoded["metrics"]["requests"], 104);
+        assert_eq!(decoded["sample_window"]["observations"], 5);
+        assert_eq!(decoded["sample_window"]["first_at"], 100);
+        assert_eq!(decoded["sample_window"]["last_at"], 104);
+        let stats = &decoded["sample_window"]["gauges"]["live_system.cpu_percent"];
+        assert_eq!(stats["min"], 1.0);
+        assert_eq!(stats["max"], 99.0);
+        assert_eq!(stats["sum"], 135.0);
+        assert_eq!(stats["avg"], 27.0);
+        assert_eq!(sampler.finish().unwrap().unwrap().at, 105);
+    }
+
+    #[test]
+    fn sampling_interval_change_finishes_old_bucket_without_losing_new_sample() {
+        let mut sampler = DiskSampler::default();
+        assert!(sampler
+            .observe(100, 30, serde_json::json!({"metrics":{"requests": 4}}))
+            .unwrap()
+            .is_none());
+        let former = sampler
+            .observe(101, 5, serde_json::json!({"metrics":{"requests": 6}}))
+            .unwrap()
+            .unwrap();
+        assert_eq!(former.at, 100);
+        let latest = sampler.finish().unwrap().unwrap();
+        assert_eq!(latest.at, 101);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&latest.document).unwrap()["metrics"]["requests"],
+            6
+        );
+    }
+
+    #[tokio::test]
+    async fn non_aligned_disk_samples_survive_sweep_and_history_bucketing() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = open_writer(&path(dir.path())).await.unwrap();
+        let start = (epoch_seconds() - 1800).div_euclid(5) * 5 + 4;
+        let mut batch = (0..60)
+            .map(|i| Sample {
+                at: start + i * 5,
+                document: br#"{"metrics":{"requests":12}}"#.to_vec(),
+            })
+            .collect::<Vec<_>>();
+        persist(&pool, &mut batch).await.unwrap();
+        // The old modulo implementation would lose almost all these timestamps.
+        sweep(&pool, 1).await.unwrap();
+        let points = history(dir.path(), 3600, 60).await.unwrap();
+        assert!(!points.is_empty());
+        assert!(points.len() <= 6);
+        pool.close().await;
+    }
+
     #[tokio::test]
     async fn storage_usage_counts_sqlite_sidecars_and_survives_reload() {
         let dir = tempfile::tempdir().unwrap();

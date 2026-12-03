@@ -1783,6 +1783,16 @@
                   "type": "object",
                   "additionalProperties": true
                 }
+              },
+              "open_fds": {
+                "type": "integer",
+                "format": "int64",
+                "nullable": true
+              },
+              "process_threads": {
+                "type": "integer",
+                "format": "int64",
+                "nullable": true
               }
             },
             "additionalProperties": false
@@ -10388,6 +10398,12 @@
             "default": 24,
             "description": "1 hour to 30 days."
           },
+          "sampling_interval_seconds": {
+            "type": "integer",
+            "enum": [1, 5, 10, 30],
+            "default": 5,
+            "description": "Independent disk sampling resolution in seconds. Every 1 s the collector updates an in-memory bucket; one snapshot with cumulative counters and min/max/avg/sum of supported gauges is persisted per selected interval. Live chart refresh and visual downsampling are independent."
+          },
           "downsampling": {
             "type": "string",
             "enum": [
@@ -18456,7 +18472,7 @@
       "get": {
         "operationId": "get_local_metrics_history",
         "summary": "Read bounded local Overview chart history",
-        "description": "Returns a maximum of 600 timestamped Zstandard-decoded metric snapshots. Available only when local_metrics.enabled is true. Not available to General API Bearer tokens. The browser continues to receive live metrics independently. May return an empty array before the first sample is persisted.",
+        "description": "Returns a maximum of 600 timestamped Zstandard-decoded metric snapshots grouped into time buckets. Each snapshot preserves the most recent cumulative counters, plus sample_window gauge min/max/avg/sum metadata. Available only when local_metrics.enabled is true. Not available to General API Bearer tokens. The browser continues to receive live metrics independently. May return an empty array before the first sample is persisted.",
         "tags": [
           "Metrics"
         ],
@@ -18529,7 +18545,7 @@
                           "at": {
                             "type": "integer",
                             "format": "int64",
-                            "description": "Unix epoch seconds"
+                            "description": "Actual Unix epoch seconds of the latest observation within the aggregated disk sample"
                           },
                           "status": {
                             "type": "object",
@@ -18661,7 +18677,7 @@
                           "at": {
                             "type": "integer",
                             "format": "int64",
-                            "description": "Unix epoch seconds"
+                            "description": "Actual Unix epoch seconds of the latest observation within the aggregated disk sample"
                           },
                           "bytes": {
                             "type": "integer",

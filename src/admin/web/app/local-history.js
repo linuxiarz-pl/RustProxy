@@ -13,6 +13,24 @@ window.rustProxyLocalHistory = (() => {
     let loadedSignature = "";
     let lastRecordedAt = null;
     let scheduled = false;
+    // Real wall-clock timestamps of the Overview samples (up to 600 entries).
+    // Chart series use a common history stream; shorter series align to its end.
+    let timestamps = [];
+    const appendTimestamp = (milliseconds, sampleWindow = null) => {
+        if (!Number.isFinite(milliseconds)) return;
+        timestamps.push({ at: milliseconds, sampleWindow });
+        if (timestamps.length > 600) timestamps.splice(0, timestamps.length - 600);
+    };
+    function timestampAt(count, sample) {
+        if (!isHistory() || !Number.isInteger(count) || count < 1 ||
+            !Number.isInteger(sample) || sample < 1 || sample > count) return null;
+        return timestamps[timestamps.length - count + sample - 1]?.at ?? null;
+    }
+    function sampleWindowAt(count, sample) {
+        if (!isHistory() || !Number.isInteger(count) || count < 1 ||
+            !Number.isInteger(sample) || sample < 1 || sample > count) return null;
+        return timestamps[timestamps.length - count + sample - 1]?.sampleWindow ?? null;
+    }
     const isHistory = () => window.rustProxyOverviewSamples?.isHistory?.() === true;
     const manual = () => manualOverride ?? configuration.downsampling === "manual";
     const selectedStep = () => (stepOverride ?? Number(configuration.manual_step_seconds)) || 60;
@@ -62,9 +80,10 @@ window.rustProxyLocalHistory = (() => {
         sync();
     }
     function rememberLive() {
-        if (!isHistory()) { recordFlag = true; return; }
+        if (!isHistory()) { recordFlag = true; timestamps = []; return; }
         if (replaying) { recordFlag = false; return; }
         recordFlag = true;
+        appendTimestamp(Date.now());
         const activeRange = window.rustProxyOverviewSamples.getRange();
         const refreshAfter = Math.min(8 * 60 * 1000, Math.max(15000, activeRange * 1000 / 3));
         if (loadedSignature && !scheduled && Date.now() - lastLoadedAt >= refreshAfter)
@@ -74,7 +93,10 @@ window.rustProxyLocalHistory = (() => {
             !loadedSignature) scheduleReload();
     }
     const recordNow = () => recordFlag;
-    const beginReplaySample = () => { recordFlag = true; };
+    const beginReplaySample = (at, status) => {
+        recordFlag = true;
+        appendTimestamp(at * 1000, status?.sample_window ?? null);
+    };
     const isReplaying = () => replaying;
     function announce(text) {
         const indicator = document.getElementById("overview-history-indicator");
@@ -85,6 +107,7 @@ window.rustProxyLocalHistory = (() => {
         if (!isHistory()) {
             const hadHistory = loadedSignature !== "";
             loadedSignature = ""; replaying = false; replayOwner = 0; lastRecordedAt = null;
+            timestamps = [];
             currentStep = 3; recordFlag = true; lastLoadedAt = 0;
             if (typeof rustProxyRateSampling !== "undefined") rustProxyRateSampling.replay(null);
             sync();
@@ -115,6 +138,7 @@ window.rustProxyLocalHistory = (() => {
             loadedSignature = signature;
             currentStep = interval;
             lastRecordedAt = null;
+            timestamps = [];
             history.reset();
             const baseAt = Date.now(), baseClock = performance.now();
             let earlier = null;
@@ -128,7 +152,7 @@ window.rustProxyLocalHistory = (() => {
                     const distance = earlier === null ? interval : Math.max(1, at - earlier);
                     earlier = at;
                     rustProxyRateSampling.replay(clock, distance);
-                    beginReplaySample();
+                    beginReplaySample(at, entry.status);
                     const status = { ...entry.status, revision: latestStatus?.revision ?? entry.status.revision };
                     history.replay(status);
                     if (index % 16 === 15) await new Promise(resolve => setTimeout(resolve, 0));
@@ -170,5 +194,5 @@ window.rustProxyLocalHistory = (() => {
     }
     if (document.readyState === "complete") queueMicrotask(init);
     else document.addEventListener("DOMContentLoaded", init, { once: true });
-    return { configure, reload, rememberLive, recordNow, isReplaying, sync };
+    return { configure, reload, rememberLive, recordNow, isReplaying, timestampAt, sampleWindowAt, sync };
 })();

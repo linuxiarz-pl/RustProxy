@@ -154,6 +154,8 @@ html[data-theme=cream] :is(.card, .stat, dialog) {
 
 .rp-chart-axis-x .rp-chart-axis-end {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: right;
 }
 
@@ -167,6 +169,10 @@ html[data-theme=cream] :is(.card, .stat, dialog) {
 .rp-chart-axis-compact .rp-chart-axis-x {
   font-size: 8px;
   gap: 2px;
+}
+
+.rp-chart-axis-time-only :is(.rp-chart-axis-y, .rp-chart-axis-series) {
+  display: none;
 }
 
 .rp-chart-axis-off :is(.rp-chart-axis-y, .rp-chart-axis-x, .rp-chart-axis-series, .rp-chart-crosshair-h, .rp-chart-crosshair-y) {
