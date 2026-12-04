@@ -18472,7 +18472,7 @@
       "get": {
         "operationId": "get_local_metrics_history",
         "summary": "Read bounded local metric history, optionally incremental or projected",
-        "description": "Returns at most 600 timestamped metrics samples, oldest first, grouped by the effective time step. Without view, full snapshots (including sample_window gauge min/max/avg/sum metadata) are returned for compatibility. view=cache, transform or system returns only the named panel's chart fields. Use after=<last received at> on refreshes to return only later samples; a newer sample in the same time bucket replaces the previous bucket's record. Keep the latest record per bucket, prune expired points and re-fetch without after if the range or effective step changes. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens. May return an empty array before samples are persisted or when no newer samples exist.",
+        "description": "Returns at most 600 timestamped metrics samples, oldest first, grouped by the effective time step. Without view, full snapshots (including sample_window gauge min/max/avg/sum metadata) are returned for compatibility. view=overview returns only Overview chart inputs, trims repeated per-Vhost/Docker/service diagnostics and keeps only gauge peaks; view=cache, transform or system returns only the named panel's chart fields. The Overview dashboard uses view=overview and its automatic resolution targets approximately 360 points up to 24 h, 180 points up to 7 days and 120 for longer windows. The history endpoint negotiates HTTP response compression from Accept-Encoding. Use after=<last received at> on refreshes to return only later samples; a newer sample in the same time bucket replaces the previous bucket's record. Keep the latest record per bucket, prune expired points and re-fetch without after if the range or effective step changes. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens. May return an empty array before samples are persisted or when no newer samples exist.",
         "tags": [
           "Metrics"
         ],
@@ -18504,7 +18504,7 @@
               "maximum": 86400,
               "default": 0
             },
-            "description": "0 means automatic downsampling; otherwise a supported fixed step. Effective step is never smaller than ceil(seconds / 600)."
+            "description": "0 means automatic downsampling (targeting about 360 samples up to 24 h, 180 to 7 days, 120 beyond); otherwise a supported fixed step. Effective step is never smaller than ceil(seconds / 600)."
           },
           {
             "name": "after",
@@ -18523,10 +18523,10 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["full", "cache", "transform", "system"],
+              "enum": ["full", "overview", "cache", "transform", "system"],
               "default": "full"
             },
-            "description": "Return full saved snapshots (default), or only the counters and gauges needed by the selected panel."
+            "description": "Return full saved snapshots (default), compact Overview chart inputs, or only the counters and gauges needed by another selected panel."
           }
         ],
         "responses": {

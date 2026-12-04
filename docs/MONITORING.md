@@ -41,7 +41,7 @@ Unavailable values are shown as N/A and never estimated. The short live history 
 
 ## Local persistent Overview history
 
-Since 0.44.0, **Settings → Local metrics** can enable a separate compressed SQLite history for the main Overview charts, with 24-hour default retention, up to 30 days, separate 1/5/10/30-second disk sampling and visual downsampling, timestamped Overview charts, disk usage and a persistent 24-hour growth trend, and background-only collection. The feature starts disabled and does not change Prometheus, request logging or traffic analysis. See [Local metrics history](LOCAL_METRICS.md) for setup, disk format, API and retention.
+Since 0.44.0, **Settings → Local metrics** can enable a separate compressed SQLite history for the main Overview charts, with 24-hour default retention, up to 30 days, separate 1/5/10/30-second disk sampling and adaptive Overview downsampling with compact compressed chart responses, timestamped Overview charts, disk usage and a persistent 24-hour growth trend, and background-only collection. The feature starts disabled and does not change Prometheus, request logging or traffic analysis. See [Local metrics history](LOCAL_METRICS.md) for setup, disk format, API and retention.
 
 ## Prometheus exporter
 

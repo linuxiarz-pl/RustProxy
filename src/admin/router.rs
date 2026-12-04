@@ -47,6 +47,7 @@ use std::{
     sync::{atomic::Ordering, Arc},
     time::Duration,
 };
+use tower_http::compression::CompressionLayer;
 
 fn admin_app_javascript() -> &'static str {
     static ASSET: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
@@ -187,7 +188,10 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/favicon.svg", get(panel_assets::serve))
         .route("/healthz", get(|| async { Json(json!({"status":"ok"})) }))
         .route("/api/status", get(status))
-        .route("/api/metrics/local/history", get(local_metrics_history))
+        .route(
+            "/api/metrics/local/history",
+            get(local_metrics_history).layer(CompressionLayer::new()),
+        )
         .route("/api/metrics/local/storage", get(local_metrics_storage))
         .route("/api/acl/dns-status", get(dns_acl_status))
         .route(

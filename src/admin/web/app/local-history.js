@@ -2,8 +2,16 @@ window.rustProxyLocalHistory = (() => {
     const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600,
         7200, 14400, 28800, 43200, 86400];
     let configuration = { downsampling: "auto", manual_step_seconds: 60 };
+    const modeKey = "rustproxy.overview.historyDownsamplingMode";
+    const stepKey = "rustproxy.overview.historyManualStepSeconds";
     let manualOverride = null;
     let stepOverride = null;
+    try {
+        const storedMode = localStorage.getItem(modeKey);
+        if (storedMode === "auto" || storedMode === "manual") manualOverride = storedMode === "manual";
+        const storedStep = Number(localStorage.getItem(stepKey));
+        if (steps.includes(storedStep)) stepOverride = storedStep;
+    } catch { /* Storage can be disabled; controls still work for this session. */ }
     let currentStep = 3;
     let recordFlag = true;
     let lastLoadedAt = 0;
@@ -11,13 +19,9 @@ window.rustProxyLocalHistory = (() => {
     let replayOwner = 0;
     let generation = 0;
     let loadedSignature = "";
-    // Only the most recent, downsampled window is retained. The API sends
-    // changes to its tail instead of repeating hundreds of full snapshots.
     let cachedEntries = [];
     let activeRequest = null;
     let scheduled = false;
-    // Real wall-clock timestamps of the Overview samples (up to 600 entries).
-    // Chart series use a common history stream; shorter series align to its end.
     let timestamps = [];
     const appendTimestamp = (milliseconds, sampleWindow = null) => {
         if (!Number.isFinite(milliseconds)) return;
@@ -87,11 +91,11 @@ window.rustProxyLocalHistory = (() => {
         const changed = next.downsampling !== configuration.downsampling ||
             next.manual_step_seconds !== configuration.manual_step_seconds;
         configuration = next;
-        if (changed) { manualOverride = null; stepOverride = null; scheduleReload(); }
+        if (changed) scheduleReload();
         sync();
     }
 
-    const refreshInterval = () => Math.min(60000, Math.max(15000, currentStep * 1000 / 4));
+    const refreshInterval = () => Math.min(300000, Math.max(15000, currentStep * 1000 / 4));
     function mergeEntries(previous, updates, step, seconds, now = Date.now() / 1000) {
         const cutoff = now - seconds;
         const buckets = new Map();
@@ -155,11 +159,10 @@ window.rustProxyLocalHistory = (() => {
         activeRequest = request;
         try {
             const reuse = signature === loadedSignature && cachedEntries.length > 0;
-            const url = `/api/metrics/local/history?seconds=${seconds}&step=${step}`;
+            const url = `/api/metrics/local/history?seconds=${seconds}&step=${step}&view=overview`;
             let result = await api(url + (reuse ? `&after=${cachedEntries.at(-1).at}` : ""),
                 { signal: request.signal });
             if (id !== generation || !isHistory() || currentPanel !== "overview") return;
-            // A server-side resolution change invalidates the bucket identities.
             if (reuse && Number(result.step_seconds) !== currentStep) {
                 result = await api(url, { signal: request.signal });
                 if (id !== generation || !isHistory() || currentPanel !== "overview") return;
@@ -230,12 +233,15 @@ window.rustProxyLocalHistory = (() => {
     function init() {
         document.getElementById("overview-history-downsampling")?.addEventListener("click", () => {
             manualOverride = !manual();
+            try { localStorage.setItem(modeKey, manualOverride ? "manual" : "auto"); } catch { }
             sync(); scheduleReload();
         });
         document.getElementById("overview-history-step")?.addEventListener("change", event => {
             const step = Number(event.target.value);
             if (!steps.includes(step)) return;
-            stepOverride = step; scheduleReload();
+            stepOverride = step;
+            try { localStorage.setItem(stepKey, String(step)); } catch { }
+            scheduleReload();
         });
         sync();
     }

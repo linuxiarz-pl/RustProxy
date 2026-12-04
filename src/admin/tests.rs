@@ -175,7 +175,7 @@ mod tests {
                 .unwrap();
             assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{path}");
         }
-        for view in ["full", "cache", "transform", "system"] {
+        for view in ["full", "overview", "cache", "transform", "system"] {
             let response = router
                 .clone()
                 .oneshot(

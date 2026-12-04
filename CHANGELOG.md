@@ -2,6 +2,13 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## Dashboard history defaults and transfer optimization (source update based on 0.44.1)
+
+- **Persistent Overview resolution choice:** Auto remains the factory default and adapts whenever the history window changes. Switching to Manual or selecting its interval stores a dashboard-only browser preference until Auto is selected again; configuration refreshes no longer discard this choice. Server-side settings and historical API compatibility are unchanged.
+- **Responsive multi-day Overview:** automatic history resolution now targets about 360 points through one day, 180 through seven days, and 120 for longer windows. Manual resolution remains available with the existing 600-point server cap. No changes to disk sampling, stored data or retention.
+- **Lightweight historical chart responses:** Overview loads `view=overview` instead of replaying full status snapshots. The API omits unneeded diagnostics, non-Docker Vhost counters and non-chart details, but retains all chart inputs and recorded gauge peaks. The historical default `view=full` remains unchanged for API clients.
+- **Smaller network transfers:** the local-history API supports negotiated HTTP response compression, and deep history uses a slower refresh cadence (up to five minutes) instead of polling large windows every minute.
+
 ## 0.44.1 — Consistent metrics history, on-demand panels and storage forecast
 
 - **Database history transfer:** Overview fetches only samples newer than the last received timestamp after its first bounded load, merges updates to the active time bucket and skips redraws when nothing changed. Cache, Transform and System information request narrow history projections instead of entire snapshots. No database migration or sampling change is required.
