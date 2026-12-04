@@ -2,6 +2,12 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.44.1 — Consistent metrics history, on-demand panels and storage forecast
+
+- **Overview rendering:** saved history is committed in one visual update instead of progressively replaying chart points; returning to Overview reuses recently loaded history. Live status updates still update numeric tiles at their normal cadence, but no longer add 5-second samples to charts set to downsample over hours. The main request and connection plots position points by timestamps.
+- **On-demand database history:** Cache and Transform show global HIT/MISS/BYPASS or transformation trends and stored size gauges; Settings → System information shows CPU, memory and network trends. The buttons appear only when local metrics are enabled. Per-Vhost history cannot be reconstructed from snapshots containing global Cache/Transform counters and is deliberately unavailable in scoped views.
+- **Retention-size forecast:** Settings → Local metrics estimates the database + WAL + SHM footprint for the retention entered in the form, based on disk growth measurements and the age of retained samples. Shorter proposed retention is estimated separately from the already stored size. The storage API exposes `oldest_sample_at` for this calculation. Unstable trends are not projected as reliable growth. The forecast now uses the panel's existing notice styling without dedicated framing, and the Cache/Transform database-history actions sit in their top toolbars.
+
 ## 0.44.0 — Optional local Overview metrics history
 
 - **Independent disk sampling:** configurable 1/5/10/30-second collection interval (5 s default). Intermediate one-second observations are aggregated in RAM; only completed buckets enter the compressed SQLite writer. Per-bucket cumulative counters and gauge min/max/avg/sum are retained. The older-data compactor and historical queries select by real time buckets, independent of timestamp alignment.

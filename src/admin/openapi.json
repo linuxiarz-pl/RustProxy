@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.44.0",
+    "version": "0.44.1",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -18606,7 +18606,7 @@
       "get": {
         "operationId": "get_local_metrics_storage",
         "summary": "Get local metrics disk usage and its 24-hour trend",
-        "description": "Session-only, read-only accounting. Available even when collection is disabled. Disk usage is the current combined size of metrics.sqlite3, -wal and -shm. A background collector records one total-size sample every five minutes while enabled; samples are retained for 24 hours. Growth can be negative after WAL checkpoints or file compaction. No filesystem reads are performed in proxy request handlers.",
+        "description": "Session-only, read-only accounting. Available even when collection is disabled. Disk usage is the current combined size of metrics.sqlite3, -wal and -shm. A background collector records one total-size sample every five minutes while enabled; samples are retained for 24 hours. Growth can be negative after WAL checkpoints or file compaction. No filesystem reads are performed in proxy request handlers. Returns oldest_sample_at for a retention-size growth estimate.",
         "tags": [
           "Metrics"
         ],
@@ -18630,7 +18630,8 @@
                     "shm_bytes",
                     "total_bytes",
                     "sample_interval_seconds",
-                    "samples"
+                    "samples",
+                    "oldest_sample_at"
                   ],
                   "properties": {
                     "database_path": {
@@ -18686,6 +18687,12 @@
                           }
                         }
                       }
+                    },
+                    "oldest_sample_at": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true,
+                      "description": "Oldest saved metrics sample Unix timestamp, or null when no samples exist; used to estimate remaining growth until retention is filled."
                     }
                   }
                 }

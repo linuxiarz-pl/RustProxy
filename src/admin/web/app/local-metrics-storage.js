@@ -10,6 +10,8 @@ window.rustProxyLocalMetricsStorage = (() => {
         line: "local-metrics-storage-line",
         placeholder: "local-metrics-chart-placeholder",
         updated: "local-metrics-storage-updated",
+        forecast: "local-metrics-storage-forecast",
+        forecastDetail: "local-metrics-storage-forecast-detail",
     };
     const node = key => document.getElementById(ids[key]);
     const size = n => typeof bytes === "function" ? bytes(n) : `${n} B`;
@@ -49,7 +51,58 @@ window.rustProxyLocalMetricsStorage = (() => {
         chart?.setAttribute("points", path);
         if (empty) empty.hidden = true;
     }
+    let cached = null;
+    function forecast(data) {
+        const target = node("forecast"), detail = node("forecastDetail");
+        if (!target || !detail) return;
+        const hours = Number(document.getElementById("local-metrics-retention")?.value);
+        const enabled = envelope?.config?.local_metrics?.enabled === true;
+        const note = (key, fallback) => typeof t === "function" ? t(key) : fallback;
+        target.textContent = "—";
+        if (!enabled) { detail.textContent = note("localMetricsForecastDisabled", "Enable history collection to estimate database growth."); return; }
+        if (!Number.isInteger(hours) || hours < 1 || hours > 720) {
+            detail.textContent = note("localMetricsRetentionInvalid", "Select a retention period from 1 to 720 hours."); return;
+        }
+        const now = Math.floor(Date.now() / 1000);
+        const total = Number(data?.total_bytes), oldest = Number(data?.oldest_sample_at);
+        const points = samplesFrom(data?.samples).filter(item => item.at >= now - 86400 && item.at <= now);
+        if (!Number.isSafeInteger(total) || total < 0 || !Number.isSafeInteger(oldest) || oldest <= 0 || oldest > now) {
+            detail.textContent = note("localMetricsForecastWaiting", "Needs at least 15 minutes of growth measurements."); return;
+        }
+
+        const observedHours = (now - oldest) / 3600;
+        if (observedHours > hours + 1 / 12) {
+            const sidecars = Number(data?.wal_bytes) + Number(data?.shm_bytes);
+            if (!Number.isSafeInteger(sidecars) || sidecars < 0 || sidecars > total) return;
+            const estimate = sidecars + (total - sidecars) * hours / observedHours;
+            target.textContent = `≈ ${size(Math.round(estimate))}`;
+            detail.textContent = note("localMetricsForecastShorter", "Scaled from stored history age; cleanup, compaction and WAL affect the actual size.");
+            return;
+        }
+        if (observedHours >= hours - 1 / 12) {
+            target.textContent = `≈ ${size(total)}`;
+            detail.textContent = note("localMetricsForecastSteady", "Retention window already filled; size may still fluctuate with WAL and vacuum.");
+            return;
+        }
+
+        if (points.length < 3 || points.at(-1).at - points[0].at < 900 || now - points.at(-1).at > 900) {
+            detail.textContent = note("localMetricsForecastWaiting", "Needs at least 15 minutes of growth measurements."); return;
+        }
+        const first = points[0], last = points.at(-1);
+        const perSecond = (last.bytes - first.bytes) / (last.at - first.at);
+        if (!Number.isFinite(perSecond) || perSecond < 0) {
+            detail.textContent = note("localMetricsForecastUnstable", "Disk use is shrinking or fluctuating; growth cannot be projected reliably."); return;
+        }
+        const remaining = Math.max(0, hours - observedHours) * 3600;
+        const estimate = total + perSecond * remaining;
+        if (!Number.isFinite(estimate) || estimate > Number.MAX_SAFE_INTEGER) return;
+        target.textContent = `≈ ${size(Math.round(estimate))}`;
+        detail.textContent = note("localMetricsForecastRate", "Based on {growth} / day over {hours} h; approximate, WAL and compaction may change it.")
+            .replace("{growth}", size(Math.round(perSecond * 86400)))
+            .replace("{hours}", String(Math.round((last.at - first.at) / 3600 * 10) / 10));
+    }
     function render(data) {
+        cached = data;
         const total = Number(data?.total_bytes), database = Number(data?.database_bytes),
             wal = Number(data?.wal_bytes), shm = Number(data?.shm_bytes);
         if (![total, database, wal, shm].every(n => Number.isSafeInteger(n) && n >= 0))
@@ -69,10 +122,12 @@ window.rustProxyLocalMetricsStorage = (() => {
             node(key).dataset.trend = delta > 0 ? "up" : delta < 0 ? "down" : "flat";
         }
         draw(samples, total, now);
+        forecast(data);
         node("updated").textContent = `${t("localMetricsStorageUpdated")}: ${formatDateParts(new Date(), false, false)}`;
     }
     const refresh = () => window.rustProxyRefresh?.manual?.("local-metrics-storage");
     document.getElementById("local-metrics-storage-refresh")?.addEventListener("click", () => { void refresh(); });
+    document.getElementById("local-metrics-retention")?.addEventListener("input", () => { if (cached) forecast(cached); });
     window.rustProxyRefresh?.register?.("local-metrics-storage", {
         interval: () => 30,
         active: () => currentPanel === "settings" && window.rustProxySettings?.current?.() === "local-metrics",
@@ -86,5 +141,5 @@ window.rustProxyLocalMetricsStorage = (() => {
             if (error?.status !== 401) console.warn("Local metrics storage inspection failed:", error);
         },
     });
-    return { render, refresh };
+    return { render, refresh, forecast: () => { if (cached) forecast(cached); } };
 })();

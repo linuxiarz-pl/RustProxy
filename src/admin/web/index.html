@@ -1582,8 +1582,11 @@
                                 <option data-i18n="logAllVhosts" value="*">All vhosts</option>
                             </select></label><button class="quiet" data-i18n="cacheRefresh" id="cache-refresh"
                             type="button">Refresh</button><button class="quiet" data-i18n="settings"
-                            id="cache-panel-settings" type="button">Settings</button><button class="quiet"
-                            data-i18n="cacheColdCleanup" id="cache-panel-cleanup" type="button">Clean cold
+                            id="cache-panel-settings" type="button">Settings</button><button
+                            id="cache-db-history-button" type="button" class="quiet" hidden aria-expanded="false"
+                            aria-controls="cache-db-history" data-i18n="localHistoryLoadButton">History from
+                            database</button><button class="quiet" data-i18n="cacheColdCleanup" id="cache-panel-cleanup"
+                            type="button">Clean cold
                             cache</button><button class="outline" data-i18n="cachePurgeScope" id="cache-panel-purge"
                             type="button">Purge selected scope</button><button class="outline"
                             data-i18n="cacheInvalidationOpen" id="cache-invalidation-open" type="button">Purge /
@@ -1634,6 +1637,15 @@
                             </div>
                         </div>
                     </details>
+                    <section class="card local-panel-history" id="cache-db-history" hidden>
+                        <div class="local-panel-history-controls">
+                            <strong data-i18n="localHistoryGlobalHeading">Stored history · all Vhosts</strong>
+                            <label><span data-i18n="localMetricsWindow">History window</span>
+                                <select id="cache-db-history-range"></select></label>
+                        </div>
+                        <div id="cache-db-history-plots"></div>
+                        <p class="fine" role="status" aria-live="polite" id="cache-db-history-status"></p>
+                    </section>
                     <div class="stats-grid cache-stats">
                         <article class="stat"><span data-i18n="cacheHotObjects" id="cache-hot-objects-label">Hot
                                 objects</span><strong id="cp-entries">-</strong><small
@@ -1746,7 +1758,10 @@
                                 <option data-i18n="logAllVhosts" value="*">All vhosts</option>
                             </select></label><button class="quiet" data-i18n="cacheRefresh" id="transform-refresh"
                             type="button">Refresh</button><button class="quiet" data-i18n="settings"
-                            id="transform-panel-settings" type="button">Settings</button>
+                            id="transform-panel-settings" type="button">Settings</button><button
+                            id="transform-db-history-button" type="button" class="quiet" hidden aria-expanded="false"
+                            aria-controls="transform-db-history" data-i18n="localHistoryLoadButton">History from
+                            database</button>
                         <div class="cache-toolbar-status"><span class="fine" id="transform-panel-state"
                                 role="status"></span><label class="check cache-live-toggle"><input class="switch"
                                     checked="" id="transform-live" type="checkbox" /><span
@@ -1798,6 +1813,15 @@
                             </div>
                         </div>
                     </details>
+                    <section class="card local-panel-history" id="transform-db-history" hidden>
+                        <div class="local-panel-history-controls">
+                            <strong data-i18n="localHistoryGlobalHeading">Stored history · all Vhosts</strong>
+                            <label><span data-i18n="localMetricsWindow">History window</span>
+                                <select id="transform-db-history-range"></select></label>
+                        </div>
+                        <div id="transform-db-history-plots"></div>
+                        <p class="fine" role="status" aria-live="polite" id="transform-db-history-status"></p>
+                    </section>
                     <div class="stats-grid cache-stats transform-stats">
                         <article class="stat"><span data-i18n="transformApplied">Transformed responses</span><strong
                                 id="tp-applied">-</strong><small id="tp-examined">-</small></article>
@@ -3398,6 +3422,13 @@
                                             <div><span data-i18n="localMetricsGrowth24h">Change · 24 h</span><strong
                                                     id="local-metrics-growth-24h">—</strong></div>
                                         </div>
+                                        <p class="notice" aria-live="polite">
+                                            <span><span data-i18n="localMetricsForecastTitle">Estimated size at selected
+                                                    retention</span>: <b id="local-metrics-storage-forecast">—</b>
+                                                <small id="local-metrics-storage-forecast-detail"
+                                                    data-i18n="localMetricsForecastWaiting">Needs at least 15 minutes of
+                                                    growth measurements.</small></span>
+                                        </p>
                                         <div class="local-metrics-storage-chart">
                                             <svg viewBox="0 0 500 92" preserveAspectRatio="none" role="img"
                                                 data-i18n-aria="localMetricsChartLabel"
@@ -3886,6 +3917,21 @@
                                 </div>
                                 <p class="fine" id="system-info-help"></p>
                                 <p class="fine" id="system-info-refresh-note" role="status"></p>
+                                <div class="local-panel-history-action">
+                                    <button id="system-info-db-history-button" type="button" class="quiet" hidden
+                                        aria-expanded="false" aria-controls="system-info-db-history"
+                                        data-i18n="localHistoryLoadButton">History from database</button>
+                                </div>
+                                <section class="local-panel-history" id="system-info-db-history" hidden>
+                                    <div class="local-panel-history-controls">
+                                        <strong data-i18n="localHistorySystemHeading">Stored system metrics</strong>
+                                        <label><span data-i18n="localMetricsWindow">History window</span>
+                                            <select id="system-info-db-history-range"></select></label>
+                                    </div>
+                                    <div id="system-info-db-history-plots"></div>
+                                    <p class="fine" role="status" aria-live="polite" id="system-info-db-history-status">
+                                    </p>
+                                </section>
                                 <dl class="pr-chips system-info-chips">
                                     <div class="pr-chip">
                                         <dt data-i18n="systemArchitecture">Architecture</dt>

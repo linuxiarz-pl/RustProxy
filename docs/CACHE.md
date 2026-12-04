@@ -42,6 +42,8 @@ To avoid unnecessary variants, RustProxy normalizes optional whitespace around c
 
 The corrected key algorithm uses a new internal variant-key domain. On upgrading an existing installation to the updated **0.38.7** sources, previously persisted COLD variants keyed by the older algorithm will miss and be repopulated; unvaried cached responses do not change. These cold misses are intentional to avoid unsafe cross-version reuse. No configuration changes or cache clearing are required.
 
+When **Settings → Local metrics** history is enabled, the Cache panel also offers **History from database** for global HIT/MISS/BYPASS rates and HOT/COLD size, with a retention-bounded range selector. Historical rates use actual elapsed seconds and handle counter resets. The button is disabled for an individual Vhost because currently saved snapshots contain only global cache counters. See [Local metrics](LOCAL_METRICS.md).
+
 ## Enable caching safely
 
 1. Open **Settings → Cache**, enable the global cache and choose memory limits. Enable COLD only if you want durable disk storage and have enough private disk capacity.

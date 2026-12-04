@@ -105,6 +105,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/redirects.js"),
             include_str!("web/host404.js"),
             include_str!("web/traffic-panel.js"),
+            include_str!("web/app/local-panel-history.js"),
             include_str!("web/cache-panel.js"),
             include_str!("web/transform-panel.js"),
             include_str!("web/acme.js"),
@@ -189,7 +190,10 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/api/metrics/local/history", get(local_metrics_history))
         .route("/api/metrics/local/storage", get(local_metrics_storage))
         .route("/api/acl/dns-status", get(dns_acl_status))
-        .route("/api/web-services/htaccess-warnings", get(web_service_htaccess_warnings))
+        .route(
+            "/api/web-services/htaccess-warnings",
+            get(web_service_htaccess_warnings),
+        )
         .route("/api/system-info", get(system_info))
         .route("/api/pages/preview", get(page_preview))
         .route("/api/backends", get(backend_status))

@@ -384,6 +384,7 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
 .transform-reason-list {
   display: flex;
   flex-wrap: wrap;
+  gap: 4px 12px;
 }
 
 .cache-transform-badge {
@@ -1330,10 +1331,6 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
   font-weight: 600;
 }
 
-.transform-reason-list {
-  gap: 4px 12px;
-}
-
 .transform-reason-list .cache-reason-line {
   margin: 0;
 }
@@ -1526,6 +1523,7 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
     border-radius: 0 0 max(0px, calc(var(--rp-radius-control, 0px) - 1px)) 0 !important;
   }
 }
+
 #panel-traffic .traffic-toolbar {
   display: flex;
   flex-wrap: wrap;

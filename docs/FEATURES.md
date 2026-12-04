@@ -97,6 +97,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Prometheus exporter with token/CIDR protection, JSON metrics and a compact summary endpoint.
 - Cache and Traffic scope selectors include Docker-generated Vhosts with readable container/domain/agent labels and a Docker-inventory fingerprint, even when the saved configuration revision is unchanged.
 - Lightweight revision-aware polling views for Cache, Traffic and Transform keep the administration panel responsive without repeatedly transferring static configuration.
+- Opt-in SQLite metrics history for Overview, on-demand global Cache and Transform graphs and host/process/network trends in System information; a retention-size projection based on measured database growth in Settings → Local metrics.
 - Grafana dashboard and Nagios checks included.
 
 ![Live logs](images/logs.png)

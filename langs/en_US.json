@@ -4858,6 +4858,23 @@
         "localMetricsDownsamplingAutoShort": "Auto",
         "localMetricsDownsamplingManualShort": "Manual",
         "localMetricsDashboardModeHint": "Change history sampling in this view only, without modifying saved settings.",
-        "localMetricsDashboardModeLabel": "History downsampling mode"
+        "localMetricsDashboardModeLabel": "History downsampling mode",
+        "localMetricsForecastTitle": "Estimated size at selected retention",
+        "localMetricsForecastWaiting": "Needs at least 15 minutes of growth measurements.",
+        "localMetricsForecastDisabled": "Enable history collection to estimate database growth.",
+        "localMetricsForecastSteady": "Retention window already filled; size may still fluctuate with WAL and vacuum.",
+        "localMetricsForecastShorter": "Scaled from the existing history span; cleanup, compaction and WAL may change the result.",
+        "localMetricsForecastUnstable": "Disk use is shrinking or fluctuating; growth cannot be projected reliably.",
+        "localMetricsForecastRate": "Based on {growth} / day over {hours} h; approximate, WAL and compaction may change it.",
+        "localHistoryLoadButton": "History from database",
+        "localHistoryGlobalHeading": "Stored history · all Vhosts",
+        "localHistorySystemHeading": "Stored system metrics",
+        "localHistoryGlobalOnly": "Database history is available only for all Vhosts.",
+        "localHistoryCacheRates": "Cache HIT / MISS / BYPASS per second",
+        "localHistoryCacheMemory": "HOT / COLD cache size",
+        "localHistoryTransformRates": "Transforms / cache HIT / skipped / errors per second",
+        "localHistorySystemCpu": "CPU usage (%)",
+        "localHistorySystemMemory": "Memory usage",
+        "localHistorySystemNetwork": "Network RX / TX (bytes/s)"
     }
 }

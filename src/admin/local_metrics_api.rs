@@ -72,7 +72,7 @@ async fn local_metrics_storage(State(state): State<Arc<App>>) -> Result<Json<Val
                 "local metrics storage unavailable".into(),
             )
         })?;
-    let points = crate::local_metrics::storage_history(dir)
+    let usage = crate::local_metrics::storage_history(dir)
         .await
         .map_err(|error| {
             tracing::warn!(%error, "cannot read local metrics storage trend");
@@ -88,6 +88,7 @@ async fn local_metrics_storage(State(state): State<Arc<App>>) -> Result<Json<Val
         "shm_bytes": sizes.shm_bytes,
         "total_bytes": sizes.total_bytes,
         "sample_interval_seconds": 300,
-        "samples": points,
+        "samples": usage.samples,
+        "oldest_sample_at": usage.oldest_sample_at,
     })))
 }

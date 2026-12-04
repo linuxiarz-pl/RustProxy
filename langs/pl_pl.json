@@ -4858,6 +4858,23 @@
         "localMetricsDownsamplingAutoShort": "Auto",
         "localMetricsDownsamplingManualShort": "Ręczny",
         "localMetricsDashboardModeHint": "Zmień próbkowanie historii tylko w tym widoku. Ustawienia zapisane pozostaną bez zmian.",
-        "localMetricsDashboardModeLabel": "Tryb downsamplingu historii"
+        "localMetricsDashboardModeLabel": "Tryb downsamplingu historii",
+        "localMetricsForecastTitle": "Szacowany rozmiar przy wybranej retencji",
+        "localMetricsForecastWaiting": "Potrzeba co najmniej 15 minut pomiarów przyrostu.",
+        "localMetricsForecastDisabled": "Włącz historię metryk, aby oszacować przyrost bazy.",
+        "localMetricsForecastSteady": "Okres retencji jest już zapełniony; rozmiar może się zmieniać przez WAL i vacuum.",
+        "localMetricsForecastShorter": "Przeliczenie z obecnego okresu historii; usuwanie danych, kompaktowanie i WAL zmienią rzeczywisty rozmiar.",
+        "localMetricsForecastUnstable": "Rozmiar bazy maleje lub się waha; prognoza nie jest wiarygodna.",
+        "localMetricsForecastRate": "Na podstawie przyrostu {growth} / dobę przez {hours} h; szacunek uwzględnia niepewność WAL i kompaktowania.",
+        "localHistoryLoadButton": "Historia z bazy danych",
+        "localHistoryGlobalHeading": "Historia zapisana · wszystkie Vhosty",
+        "localHistorySystemHeading": "Zapisane metryki systemowe",
+        "localHistoryGlobalOnly": "Historia z bazy jest dostępna tylko dla wszystkich Vhostów.",
+        "localHistoryCacheRates": "Cache HIT / MISS / BYPASS na sekundę",
+        "localHistoryCacheMemory": "Rozmiar pamięci HOT / COLD",
+        "localHistoryTransformRates": "Transformacje / cache HIT / pominięcia / błędy na sekundę",
+        "localHistorySystemCpu": "Obciążenie CPU (%)",
+        "localHistorySystemMemory": "Wykorzystanie pamięci",
+        "localHistorySystemNetwork": "Sieć RX / TX (bajty/s)"
     }
 }

@@ -121,6 +121,12 @@ pub struct StoragePoint {
     pub bytes: i64,
 }
 
+#[derive(Debug, Default)]
+pub struct StorageHistory {
+    pub samples: Vec<StoragePoint>,
+    pub oldest_sample_at: Option<i64>,
+}
+
 fn sidecar_path(database: &Path, suffix: &str) -> PathBuf {
     let mut name = database.as_os_str().to_os_string();
     name.push(suffix);
@@ -165,10 +171,10 @@ async fn record_storage_usage(pool: &SqlitePool, data_dir: &Path) -> Result<()> 
     Ok(())
 }
 
-pub async fn storage_history(data_dir: &Path) -> Result<Vec<StoragePoint>> {
+pub async fn storage_history(data_dir: &Path) -> Result<StorageHistory> {
     let database = path(data_dir);
     if !database.is_file() {
-        return Ok(Vec::new());
+        return Ok(StorageHistory::default());
     }
     let options = SqliteConnectOptions::new()
         .filename(database)
@@ -204,8 +210,15 @@ pub async fn storage_history(data_dir: &Path) -> Result<Vec<StoragePoint>> {
         recent.reverse();
         recent
     };
+
+    let oldest_sample_at: Option<i64> = sqlx::query_scalar("SELECT MIN(at) FROM samples")
+        .fetch_one(&pool)
+        .await?;
     pool.close().await;
-    Ok(points)
+    Ok(StorageHistory {
+        samples: points,
+        oldest_sample_at,
+    })
 }
 
 struct Sample {
@@ -213,9 +226,6 @@ struct Sample {
     document: Vec<u8>,
 }
 
-// Snapshot counters are cumulative: preserve the last reading of each bucket so
-// rates across buckets remain correct. Min/max/avg are tracked only for actual
-// gauges; summing cumulative counters would corrupt dashboard calculations.
 const GAUGE_FIELDS: &[(&str, &str)] = &[
     ("metrics", "active"),
     ("metrics", "active_connections"),
@@ -342,7 +352,6 @@ struct DiskSampler {
 }
 
 impl DiskSampler {
-    // Returns a completed window, if any; the new window remains only in RAM.
     fn observe(&mut self, at: i64, interval: u32, value: Value) -> Result<Option<Sample>> {
         let index = at.div_euclid(i64::from(interval));
         let complete = match self.pending.as_ref() {
@@ -428,9 +437,6 @@ async fn sweep(pool: &SqlitePool, hours: u32) -> Result<()> {
         .bind(cutoff)
         .execute(pool)
         .await?;
-    // Keep the latest sample in each time bucket, regardless of timestamp phase.
-    // Samples may arrive at :04/:09/... for a 5-second interval, so modulus-based
-    // deletion would otherwise wipe entire ranges during maintenance.
     for (limit, step) in [(old_1s, 10i64), (old_10s, 60), (old_60s, 300)] {
         sqlx::query("DELETE FROM samples WHERE at < ? AND at >= ? AND at NOT IN (SELECT MAX(at) FROM samples WHERE at < ? AND at >= ? GROUP BY at / ?)")
             .bind(limit).bind(cutoff)
@@ -452,8 +458,6 @@ async fn writer(pool: SqlitePool, mut channel: mpsc::Receiver<Sample>, config: W
     flush_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     maintenance.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
-        // Turning history off must not drain buffered snapshots to disk after
-        // the setting is saved. Uncommitted batches are intentionally dropped.
         if config
             .upgrade()
             .is_some_and(|app| !app.config.load().envelope.config.local_metrics.enabled)
@@ -536,8 +540,6 @@ pub async fn sampler(config: Weak<App>, shutdown: CancellationToken) {
                         }
                     }
                 }
-                // Capture live gauges once per second in RAM, but serialize a single
-                // aggregate for each configured disk interval.
                 let status = crate::admin::local_metrics_snapshot(&app);
                 match disk_sampler.observe(now, settings.sampling_interval_seconds, status) {
                     Ok(Some(sample)) => send_sample(&mut channel, sample),
@@ -589,8 +591,6 @@ pub async fn history(data_dir: &Path, seconds: u32, step: u32) -> Result<Vec<His
         .connect_with(options)
         .await?;
     let cutoff = epoch_seconds() - i64::from(seconds);
-    // Select the latest real timestamp per bucket. This also handles sampling
-    // periods (5/10/30 s) that are not aligned to wall-clock whole minutes.
     let rows = sqlx::query(
         "SELECT s.at, s.payload FROM samples s JOIN (SELECT MAX(at) AS at FROM samples WHERE at >= ? GROUP BY at / ?) b ON b.at = s.at ORDER BY s.at DESC LIMIT ?",
     )
@@ -716,7 +716,6 @@ mod tests {
             })
             .collect::<Vec<_>>();
         persist(&pool, &mut batch).await.unwrap();
-        // The old modulo implementation would lose almost all these timestamps.
         sweep(&pool, 1).await.unwrap();
         let points = history(dir.path(), 3600, 60).await.unwrap();
         assert!(!points.is_empty());
@@ -738,17 +737,22 @@ mod tests {
         );
         record_storage_usage(&pool, dir.path()).await.unwrap();
         let points = storage_history(dir.path()).await.unwrap();
-        assert_eq!(points.len(), 1);
-        assert!(points[0].bytes >= 0);
+        assert_eq!(points.samples.len(), 1);
+        assert!(points.samples[0].bytes >= 0);
+        assert_eq!(points.oldest_sample_at, None);
         pool.close().await;
         let persisted = storage_history(dir.path()).await.unwrap();
-        assert_eq!(persisted.len(), 1);
+        assert_eq!(persisted.samples.len(), 1);
         let missing = tempfile::tempdir().unwrap();
         assert_eq!(
             storage_sizes(missing.path()).await.unwrap(),
             StorageSizes::default()
         );
-        assert!(storage_history(missing.path()).await.unwrap().is_empty());
+        assert!(storage_history(missing.path())
+            .await
+            .unwrap()
+            .samples
+            .is_empty());
     }
 
     #[tokio::test]
@@ -762,6 +766,8 @@ mod tests {
         }];
         persist(&pool, &mut batch).await.unwrap();
         assert!(batch.is_empty());
+        let usage = storage_history(dir.path()).await.unwrap();
+        assert_eq!(usage.oldest_sample_at, Some(now - 2));
         let results = history(dir.path(), 600, 1).await.unwrap();
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].status["metrics"]["requests"], 42);

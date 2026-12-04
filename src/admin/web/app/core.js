@@ -32,7 +32,7 @@ function activePack() { return languagePacks.get(language) || languagePacks.get(
 let canonicalLocale = { source: null, value: "und" };
 function locale() {
     const source = activePack()?.meta.locale || "und";
-    if (canonicalLocale.source !== source) { let value = "und"; try { value = Intl.getCanonicalLocales(source)[0]; } catch {  } canonicalLocale = { source, value }; }
+    if (canonicalLocale.source !== source) { let value = "und"; try { value = Intl.getCanonicalLocales(source)[0]; } catch { } canonicalLocale = { source, value }; }
     return canonicalLocale.value;
 }
 const intlFormatters = new Map();
@@ -198,7 +198,7 @@ function setPanel(name, navigate = true) {
     if (name === "settings") { if (previousPanel !== name) window.rustProxySettings?.render?.(); window.rustProxySettings?.syncLocation?.(); }
     window.rustProxyRefresh?.setPanel(name);
     if (name === "overview") { window.rustProxyVhosts?.flushOverviewViews?.(); if (previousPanel !== name) redrawOverviewHistoryCharts(); }
-    if (name === "overview" && previousPanel !== name) window.rustProxyLocalHistory?.reload?.();
+    if (name === "overview" && previousPanel !== name) window.rustProxyLocalHistory?.reload?.({ skipIfFresh: true });
     if (name === "overview" && previousPanel !== name && typeof latestStatus !== "undefined" && latestStatus) { window.rustProxyStreamDashboard?.render?.(latestStatus, null, false); window.rustProxyDockerDashboard?.render?.(latestStatus, null, false); window.rustProxyBackendDashboard?.render?.(latestStatus, null, false); window.rustProxyExtraOverview?.render?.(latestStatus, false); window.rustProxyWideOverview?.render?.(latestStatus, false); window.rustProxyWebOverview?.render?.(latestStatus, false); }
     if (name === "docker-vhosts" && previousPanel !== name && authenticated && envelope) void window.rustProxyRefresh?.manual("docker");
     if (name === "tls") window.rustProxyAcme?.syncLocation?.();
@@ -302,13 +302,15 @@ window.rustProxyEnableControl = enhanceEnabledControl;
 function action(label, fn) { const b = el("button", label, "quiet"); b.type = "button"; b.addEventListener("click", fn); return b; }
 function redrawOverviewHistoryCharts() {
     const connectionPeak = Math.max(1, ...connectionOpenSamples, ...connectionExchangeSamples);
-    const connectionPoints = values => values.map((value, index) => `${index * 300 / Math.max(1, values.length - 1)},${95 - value / connectionPeak * 85}`).join(" ");
+    const timeline = (count, index, width) => window.rustProxyLocalHistory?.timelineX?.(count, index + 1, width)
+        ?? index * width / Math.max(1, count - 1);
+    const connectionPoints = values => values.map((value, index) => `${timeline(values.length, index, 300)},${95 - value / connectionPeak * 85}`).join(" ");
     $("connection-open-sparkline").setAttribute("points", connectionPoints(connectionOpenSamples));
     $("connection-exchange-sparkline").setAttribute("points", connectionPoints(connectionExchangeSamples));
     window.rustProxyChartScale.axes("connection-chart", connectionPeak, "count", connectionOpenSamples.length,
         { top: 10 / 100, bottom: 95 / 100 });
     const peak = Math.max(1, ...samples, ...transformSamples);
-    const points = values => values.map((n, i) => `${i * 600 / Math.max(1, values.length - 1)},${120 - n / peak * 105}`).join(" ");
+    const points = values => values.map((n, i) => `${timeline(values.length, i, 600)},${120 - n / peak * 105}`).join(" ");
     $("sparkline").setAttribute("points", points(samples));
     $("sparkline-h1").setAttribute("points", points(protocolSamples.h1));
     $("sparkline-h2").setAttribute("points", points(protocolSamples.h2));
@@ -323,13 +325,13 @@ function redrawOverviewHistoryCharts() {
     const httpValues = Object.values(protocolSamples), websocketValues = Object.values(websocketProtocolSamples);
     window.rustProxyChartScale.axes("http-protocol-chart", Math.max(1, ...httpValues.flat()), "rate",
         protocolSamples.h1.length, {
-            seriesScales: Object.entries(protocolSamples).map(([name, values]) =>
-                [name.toUpperCase(), Math.max(1, ...values)])
+        seriesScales: Object.entries(protocolSamples).map(([name, values]) =>
+            [name.toUpperCase(), Math.max(1, ...values)])
     });
     window.rustProxyChartScale.axes("ws-protocol-chart", Math.max(1, ...websocketValues.flat()), "count",
         websocketProtocolSamples.h1.length, {
-            seriesScales: Object.entries(websocketProtocolSamples).map(([name, values]) =>
-                [name.toUpperCase(), Math.max(1, ...values)])
+        seriesScales: Object.entries(websocketProtocolSamples).map(([name, values]) =>
+            [name.toUpperCase(), Math.max(1, ...values)])
     });
     $("chart-peak").textContent = `max ${Math.max(0, ...samples).toFixed(1)} req/s`;
 }
@@ -425,8 +427,6 @@ function renderStatusNow(s, systemSample = false) {
     window.rustProxyStreams?.renderStatus(s); window.rustProxyDockerDashboard?.notify?.(s);
     window.rustProxyAlerts?.notify?.(s); window.rustProxyWebServer?.renderLive?.(s);
 }
-// Rebuild the existing Overview chart engines from persisted counter snapshots.
-// This deliberately avoids notifications, settings writes and administrative side effects.
 function resetOverviewHistory() {
     previous = null;
     samples = []; transformSamples = [];
@@ -455,8 +455,8 @@ function replayOverviewSample(s) {
     window.rustProxyOverviewSamples.trim(connectionOpenSamples);
     window.rustProxyOverviewSamples.trim(connectionExchangeSamples);
     const values = [Number(m.requests) || 0, Number(m.http1_requests) || 0,
-        Number(m.http2_requests) || 0, Number(m.http3_requests) || 0,
-        (Number(transformed.applied) || 0) + (Number(transformed.cache_hits) || 0)];
+    Number(m.http2_requests) || 0, Number(m.http3_requests) || 0,
+    (Number(transformed.applied) || 0) + (Number(transformed.cache_hits) || 0)];
     const change = rustProxyRateSampling.difference(previous, values, rustProxyRateSampling.now(),
         rustProxyRateSampling.cadence("overview_seconds"));
     previous = change.next;
@@ -480,8 +480,10 @@ function replayOverviewSample(s) {
     window.rustProxyWideOverview?.render(s);
     window.rustProxyWebOverview?.render(s);
 }
-window.rustProxyDashboardHistory = { reset: resetOverviewHistory, replay: replayOverviewSample,
-    redraw: redrawOverviewHistoryCharts };
+window.rustProxyDashboardHistory = {
+    reset: resetOverviewHistory, replay: replayOverviewSample,
+    redraw: redrawOverviewHistoryCharts
+};
 
 function renderFooter(s) {
     const apiLatency = lastApiLatencyMs == null ? "API -" : `API ${lastApiLatencyMs.toFixed(lastApiLatencyMs < 10 ? 1 : 0)} ms`;

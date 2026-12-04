@@ -187,6 +187,7 @@ mod tests {
         );
         assert_eq!(storage["sample_interval_seconds"], 300);
         assert_eq!(storage["samples"], json!([]));
+        assert_eq!(storage["oldest_sample_at"], Value::Null);
         store.close().await;
     }
 

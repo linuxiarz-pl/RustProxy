@@ -5,6 +5,7 @@ function renderSettings() {
     const localMetrics = config.local_metrics || {};
     window.rustProxyOverviewSamples?.configure?.(localMetrics);
     window.rustProxyLocalHistory?.configure?.(localMetrics);
+    window.rustProxyLocalPanelHistory?.sync?.();
     if (!settingsDirty.has("local-metrics-form")) {
         $("local-metrics-enabled").checked = localMetrics.enabled === true;
         $("local-metrics-retention").value = String(localMetrics.retention_hours ?? 24);
@@ -18,6 +19,7 @@ function renderSettings() {
     badge.dataset.i18n = localMetrics.enabled ? "localMetricsStateOn" : "localMetricsStateOff";
     badge.textContent = t(badge.dataset.i18n);
     $("local-metrics-storage-status").textContent = t(localMetrics.enabled ? "localMetricsRunning" : "localMetricsStopped");
+    window.rustProxyLocalMetricsStorage?.forecast?.();
     if (!settingsDirty.has("listeners-form")) window.rustProxyIntegrations?.renderListeners();
     if (!settingsDirty.has("http2-form")) window.rustProxyIntegrations?.renderHttp2Settings();
     if (!settingsDirty.has("http3-form")) window.rustProxyIntegrations?.renderHttp3Settings();

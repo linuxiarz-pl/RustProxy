@@ -11,7 +11,7 @@ window.rustProxyLocalHistory = (() => {
     let replayOwner = 0;
     let generation = 0;
     let loadedSignature = "";
-    let lastRecordedAt = null;
+    let activeRequest = null;
     let scheduled = false;
     // Real wall-clock timestamps of the Overview samples (up to 600 entries).
     // Chart series use a common history stream; shorter series align to its end.
@@ -31,6 +31,14 @@ window.rustProxyLocalHistory = (() => {
             !Number.isInteger(sample) || sample < 1 || sample > count) return null;
         return timestamps[timestamps.length - count + sample - 1]?.sampleWindow ?? null;
     }
+
+    function timelineX(count, sample, width) {
+        if (!isHistory() || timestamps.length < 2) return (sample - 1) * width / Math.max(1, count - 1);
+        const at = timestampAt(count, sample), first = timestamps[0].at, last = timestamps.at(-1).at;
+        if (at === null || last <= first) return (sample - 1) * width / Math.max(1, count - 1);
+        return Math.max(0, Math.min(width, (at - first) / (last - first) * width));
+    }
+
     const isHistory = () => window.rustProxyOverviewSamples?.isHistory?.() === true;
     const manual = () => manualOverride ?? configuration.downsampling === "manual";
     const selectedStep = () => (stepOverride ?? Number(configuration.manual_step_seconds)) || 60;
@@ -79,18 +87,17 @@ window.rustProxyLocalHistory = (() => {
         if (changed) { manualOverride = null; stepOverride = null; scheduleReload(); }
         sync();
     }
+
+    const refreshInterval = () => Math.min(60000, Math.max(15000, currentStep * 1000 / 4));
     function rememberLive() {
         if (!isHistory()) { recordFlag = true; timestamps = []; return; }
-        if (replaying) { recordFlag = false; return; }
-        recordFlag = true;
-        appendTimestamp(Date.now());
-        const activeRange = window.rustProxyOverviewSamples.getRange();
-        const refreshAfter = Math.min(8 * 60 * 1000, Math.max(15000, activeRange * 1000 / 3));
-        if (loadedSignature && !scheduled && Date.now() - lastLoadedAt >= refreshAfter)
+        if (replaying) return;
+        recordFlag = false;
+        if (typeof authenticated === "undefined" || !authenticated ||
+            typeof currentPanel === "undefined" || currentPanel !== "overview" ||
+            activeRequest || scheduled) return;
+        if (!loadedSignature || Date.now() - lastLoadedAt >= refreshInterval())
             scheduleReload();
-        if (typeof authenticated !== "undefined" && authenticated &&
-            typeof currentPanel !== "undefined" && currentPanel === "overview" &&
-            !loadedSignature) scheduleReload();
     }
     const recordNow = () => recordFlag;
     const beginReplaySample = (at, status) => {
@@ -102,11 +109,13 @@ window.rustProxyLocalHistory = (() => {
         const indicator = document.getElementById("overview-history-indicator");
         if (indicator) { indicator.textContent = text; indicator.hidden = !isHistory(); }
     }
-    async function reload() {
+    async function reload({ skipIfFresh = false } = {}) {
         const id = ++generation;
+        activeRequest?.abort();
+        activeRequest = null;
         if (!isHistory()) {
             const hadHistory = loadedSignature !== "";
-            loadedSignature = ""; replaying = false; replayOwner = 0; lastRecordedAt = null;
+            loadedSignature = ""; replaying = false; replayOwner = 0;
             timestamps = [];
             currentStep = 3; recordFlag = true; lastLoadedAt = 0;
             if (typeof rustProxyRateSampling !== "undefined") rustProxyRateSampling.replay(null);
@@ -117,6 +126,7 @@ window.rustProxyLocalHistory = (() => {
             }
             return;
         }
+        recordFlag = false;
         sync();
         if (typeof authenticated === "undefined" || !authenticated || !envelope ||
             typeof currentPanel === "undefined" || currentPanel !== "overview" ||
@@ -124,10 +134,15 @@ window.rustProxyLocalHistory = (() => {
         const seconds = window.rustProxyOverviewSamples.getRange();
         const step = manual() ? selectedStep() : 0;
         const signature = `${seconds}:${step}`;
+        if (skipIfFresh && signature === loadedSignature &&
+            Date.now() - lastLoadedAt < refreshInterval()) return;
         announce(label("localMetricsLoading", "Loading saved history…"));
         lastLoadedAt = Date.now();
+        const request = new AbortController();
+        activeRequest = request;
         try {
-            const result = await api(`/api/metrics/local/history?seconds=${seconds}&step=${step}`);
+            const result = await api(`/api/metrics/local/history?seconds=${seconds}&step=${step}`,
+                { signal: request.signal });
             if (id !== generation || !isHistory() || currentPanel !== "overview") return;
             const entries = Array.isArray(result.samples) ? result.samples : [];
             const interval = Number(result.step_seconds) || 3;
@@ -135,9 +150,7 @@ window.rustProxyLocalHistory = (() => {
             if (!history) return;
             replaying = true;
             replayOwner = id;
-            loadedSignature = signature;
             currentStep = interval;
-            lastRecordedAt = null;
             timestamps = [];
             history.reset();
             const baseAt = Date.now(), baseClock = performance.now();
@@ -155,28 +168,28 @@ window.rustProxyLocalHistory = (() => {
                     beginReplaySample(at, entry.status);
                     const status = { ...entry.status, revision: latestStatus?.revision ?? entry.status.revision };
                     history.replay(status);
-                    if (index % 16 === 15) await new Promise(resolve => setTimeout(resolve, 0));
                 }
             } finally {
                 if (replayOwner === id) {
                     rustProxyRateSampling.replay(null);
                     replaying = false;
                     replayOwner = 0;
-                    recordFlag = true;
+                    recordFlag = false;
                 }
             }
             if (id !== generation || !isHistory() || currentPanel !== "overview") return;
+            loadedSignature = signature;
             history.redraw();
-            lastRecordedAt = earlier;
-            announce(entries.length ? `${entries.length} ${label("localMetricsPoints", "points")} · ${duration(interval)} ${label("localMetricsHistoryStep", "history")} + live`
+            announce(entries.length ? `${timestamps.length} ${label("localMetricsPoints", "points")} · ${duration(interval)} ${label("localMetricsHistoryStep", "history")}`
                 : label("localMetricsNoData", "No saved history yet"));
             if (latestStatus) renderStatus(latestStatus, false);
         } catch (error) {
-            if (id !== generation) return;
+            if (id !== generation || request.signal.aborted) return;
             loadedSignature = signature;
             announce(`${label("localMetricsLoadError", "Cannot read saved history")}: ${error.message}`);
             if (error.status === 401 && typeof lock === "function") lock();
         } finally {
+            if (activeRequest === request) activeRequest = null;
             if (id === generation) sync();
         }
     }
@@ -194,5 +207,5 @@ window.rustProxyLocalHistory = (() => {
     }
     if (document.readyState === "complete") queueMicrotask(init);
     else document.addEventListener("DOMContentLoaded", init, { once: true });
-    return { configure, reload, rememberLive, recordNow, isReplaying, timestampAt, sampleWindowAt, sync };
+    return { configure, reload, rememberLive, recordNow, isReplaying, timestampAt, sampleWindowAt, timelineX, sync };
 })();

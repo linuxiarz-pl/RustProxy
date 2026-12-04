@@ -37,7 +37,7 @@ The application status (the health indicator in the sidebar, *Application status
 | Certificate toolchain | Python → pip → Certbot versions (green when available, red when missing), the managed/system mode and the managed environment path with **Copy**. |
 | Data locations | Data directory and SQLite database path with **Copy**, and the metric sources used on this platform. |
 
-Unavailable values are shown as N/A and never estimated. The short history lines are kept only in the open browser tab (they reuse Overview samples when available) and are not stored by RustProxy, so the page adds no server memory. **Settings → Appearance → Data refresh** stores the per-account refresh intervals; switching off automatic refresh does not disable manual refresh. Overview keeps the full process and network charts; see [Dashboard](DASHBOARD.md).
+Unavailable values are shown as N/A and never estimated. The short live history lines are kept only in the browser tab (reusing Overview samples when available). If **Settings → Local metrics** history is enabled, a separate **History from database** button shows stored CPU, RAM and network RX/TX over a selectable range. Those snapshots already exist in `metrics.sqlite3`; the feature adds no new collector. **Settings → Appearance → Data refresh** stores the per-account refresh intervals; switching off automatic refresh does not disable manual refresh. Overview keeps the full process and network charts; see [Dashboard](DASHBOARD.md).
 
 ## Local persistent Overview history
 
