@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.44.1",
+    "version": "0.45.0",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -10411,7 +10411,7 @@
               "manual"
             ],
             "default": "auto",
-            "description": "The effective step is increased if necessary to bound the historical response to 600 points."
+            "description": "auto uses the detail level; manual uses manual_step_seconds. The effective step is increased if necessary to bound the historical response to 600 points and is never finer than the disk sampling interval."
           },
           "manual_step_seconds": {
             "type": "integer",
@@ -10430,12 +10430,25 @@
               1800,
               3600,
               7200,
+              10800,
               14400,
+              21600,
               28800,
               43200,
               86400
             ],
-            "default": 60
+            "default": 60,
+            "description": "Used when downsampling is manual. Never finer than sampling_interval_seconds."
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "low",
+              "standard",
+              "high"
+            ],
+            "default": "standard",
+            "description": "Automatic downsampling target: about 120, 240 or 480 points per chart for every range. Only affects reads; stored data is unchanged."
           }
         },
         "additionalProperties": false
@@ -18472,7 +18485,7 @@
       "get": {
         "operationId": "get_local_metrics_history",
         "summary": "Read bounded local metric history, optionally incremental or projected",
-        "description": "Returns at most 600 timestamped metrics samples, oldest first, grouped by the effective time step. Without view, full snapshots (including sample_window gauge min/max/avg/sum metadata) are returned for compatibility. view=overview returns only Overview chart inputs, trims repeated per-Vhost/Docker/service diagnostics and keeps only gauge peaks; view=cache, transform or system returns only the named panel's chart fields. The Overview dashboard uses view=overview and its automatic resolution targets approximately 360 points up to 24 h, 180 points up to 7 days and 120 for longer windows. The history endpoint negotiates HTTP response compression from Accept-Encoding. Use after=<last received at> on refreshes to return only later samples; a newer sample in the same time bucket replaces the previous bucket's record. Keep the latest record per bucket, prune expired points and re-fetch without after if the range or effective step changes. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens. May return an empty array before samples are persisted or when no newer samples exist.",
+        "description": "Returns at most 600 timestamped metrics samples, oldest first, grouped by the effective time step (the newest stored sample of every bucket). Without view, full snapshots (including sample_window gauge min/max/avg/sum metadata) are returned for compatibility. view=overview returns only Overview chart inputs (precomputed when the sample is written), trims repeated per-Vhost/Docker/service diagnostics and keeps only gauge peaks; view=cache, transform or system returns only the named panel's chart fields. Every sample may carry peaks: the maximum of tracked gauges over all stored samples of its bucket, also preserved when older samples are thinned. Automatic resolution targets local_metrics.detail (about 120, 240 or 480 points) for every range. The history endpoint negotiates HTTP response compression from Accept-Encoding. With complete=true only closed buckets are returned, so a client can append them: pass after=<last received at> on refreshes and slide the window; re-fetch without after if the range or effective step changes. Without complete the newest bucket may still change. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens. May return an empty array before samples are persisted or when no newer samples exist.",
         "tags": [
           "Metrics"
         ],
@@ -18504,7 +18517,7 @@
               "maximum": 86400,
               "default": 0
             },
-            "description": "0 means automatic downsampling (targeting about 360 samples up to 24 h, 180 to 7 days, 120 beyond); otherwise a supported fixed step. Effective step is never smaller than ceil(seconds / 600)."
+            "description": "0 means automatic downsampling (targeting local_metrics.detail points); otherwise a supported fixed step. The effective step is never smaller than ceil(seconds / 600) or the disk sampling interval."
           },
           {
             "name": "after",
@@ -18515,7 +18528,7 @@
               "format": "int64",
               "minimum": 0
             },
-            "description": "Exclusive Unix-second cursor for incremental reads. Samples newer than after are grouped into buckets; the newest record may update the last previously returned bucket. Omit for a full window."
+            "description": "Exclusive Unix-second cursor for incremental reads. Samples newer than after are grouped into buckets. Without complete=true the newest record may update the last previously returned bucket. Omit for a full window."
           },
           {
             "name": "view",
@@ -18527,6 +18540,16 @@
               "default": "full"
             },
             "description": "Return full saved snapshots (default), compact Overview chart inputs, or only the counters and gauges needed by another selected panel."
+          },
+          {
+            "name": "complete",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Return only buckets that ended before complete_before (bucket end plus the disk sampling interval and a flush margin); such buckets never change, so clients can append them."
           }
         ],
         "responses": {
@@ -18553,6 +18576,23 @@
                     "retention_hours": {
                       "type": "integer"
                     },
+                    "sampling_interval_seconds": {
+                      "type": "integer",
+                      "description": "Configured disk sampling interval."
+                    },
+                    "detail_points": {
+                      "type": "integer",
+                      "description": "Automatic downsampling target for the configured detail level."
+                    },
+                    "complete": {
+                      "type": "boolean"
+                    },
+                    "complete_before": {
+                      "type": "integer",
+                      "nullable": true,
+                      "format": "int64",
+                      "description": "Exclusive Unix-second bound of returned buckets when complete=true; null otherwise."
+                    },
                     "samples": {
                       "type": "array",
                       "maxItems": 600,
@@ -18568,6 +18608,13 @@
                             "type": "integer",
                             "format": "int64",
                             "description": "Actual Unix epoch seconds of the latest observation within the aggregated disk sample"
+                          },
+                          "peaks": {
+                            "type": "object",
+                            "description": "Bucket maximum per tracked gauge path (for example live_system.cpu_percent, live_system.process_rss_bytes, cache.resident_bytes). Omitted when unknown.",
+                            "additionalProperties": {
+                              "type": "number"
+                            }
                           },
                           "status": {
                             "type": "object",

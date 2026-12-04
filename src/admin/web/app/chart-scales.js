@@ -107,8 +107,6 @@ window.rustProxyChartScale = (() => {
         return new Intl.DateTimeFormat(typeof locale === "function" ? locale() : undefined, options)
             .format(new Date(milliseconds));
     }
-    // The following history plots show the bucket maximum rather than the last
-    // gauge observation; their tooltips must explicitly identify that semantic.
     const historicPeakGaugeByChart = {
         "system-chart": "live_system.cpu_percent",
         "process-cpu-sparkline": "live_system.process_cpu_percent",
@@ -123,9 +121,7 @@ window.rustProxyChartScale = (() => {
         const fx = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
         const fy = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
         const span = data.bottom - data.top || 1, ratio = y => Math.max(0, (data.bottom - y) / span);
-        // Stored panel charts know the original samples. Use their exact values
-        // and timestamps instead of attempting to infer them from SVG paths
-        // (which may contain gaps for missing/reset counters).
+
         if (data.historyRows?.length) {
             const entries = data.historyRows, start = entries[0].at, end = entries.at(-1).at;
             const target = start + fx * (end - start);
@@ -169,9 +165,11 @@ window.rustProxyChartScale = (() => {
         const sampleWindow = hasHistoricTime(svg)
             ? window.rustProxyLocalHistory?.sampleWindowAt?.(data.count, sample) : null;
         const peakGauge = historicPeakGaugeByChart[svg.id];
-        return { box, fx, fy, snap, y, sample, count: data.count, rows,
+        return {
+            box, fx, fy, snap, y, sample, count: data.count, rows,
             historicPeak: Boolean(peakGauge && sampleWindow?.gauges?.[peakGauge]),
-            timestamp: hasHistoricTime(svg) ? sampleTime(data.count, sample) : null };
+            timestamp: hasHistoricTime(svg) ? sampleTime(data.count, sample) : null
+        };
     }
     let activeCrosshair = null;
     function attachCrosshair(host, svg) {
@@ -295,6 +293,7 @@ window.rustProxyChartScale = (() => {
     function axes(target, peakValue, unit, count,
         { top = 0.08, bottom = 0.92, clipped = false, seriesScales = null,
             historyRows = null, historyNames = null, historyRangeSeconds = null } = {}) {
+        if (window.rustProxyLocalHistory?.paintDeferred?.()) return;
         const node = typeof target === "string" ? document.getElementById(target) : target;
         const svg = node?.tagName?.toLowerCase() === "svg" ? node : node?.ownerSVGElement;
         if (!svg || svg.classList.contains("ui-icon")) return;

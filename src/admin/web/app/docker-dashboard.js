@@ -50,7 +50,7 @@ window.rustProxyDockerDashboard = (() => {
         const agentId = scopeOf(id); if (!agentId) return "";
         const agent = configuredAgents().find(item => item.id === agentId); return agent ? agent.name || agent.id : "";
     }
-    const card = id => document.querySelector(`[data-dashboard-widget="${id}"]`);
+    const card = id => dashboardWidget(id);
     const shown = id => card(id) && !card(id).hidden;
     function syncCardControls() {
         for (const id of ids) {
@@ -80,6 +80,7 @@ window.rustProxyDockerDashboard = (() => {
         wasVisible = ids.some(shown);
     }
     function line(points, peak) {
+        if (window.rustProxyLocalHistory?.paintDeferred?.()) return "";
         return points.map((value, i) => `${i * 300 / Math.max(1, points.length - 1)},${55 - value / Math.max(1, peak) * 50}`).join(" ");
     }
     function push(list, value) { if (window.rustProxyLocalHistory?.recordNow?.() === false) return; list.push(value); if (list.length > window.rustProxyOverviewSamples.getLimit()) list.shift(); }

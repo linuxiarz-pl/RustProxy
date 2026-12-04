@@ -10,8 +10,10 @@ function renderSettings() {
         $("local-metrics-enabled").checked = localMetrics.enabled === true;
         $("local-metrics-retention").value = String(localMetrics.retention_hours ?? 24);
         $("local-metrics-sampling").value = String(localMetrics.sampling_interval_seconds ?? 5);
-        $("local-metrics-mode").value = localMetrics.downsampling === "manual" ? "manual" : "auto";
+        $("local-metrics-fixed-step").checked = localMetrics.downsampling === "manual";
         $("local-metrics-step").value = String(localMetrics.manual_step_seconds ?? 60);
+        const detail = ["low", "standard", "high"].includes(localMetrics.detail) ? localMetrics.detail : "standard";
+        for (const radio of document.querySelectorAll('input[name="local-metrics-detail"]')) radio.checked = radio.value === detail;
     }
     syncLocalMetricsMode();
     const badge = $("local-metrics-runtime-badge");
@@ -390,13 +392,68 @@ function bindSettingsForm(id, apply, section, selectValue = next => next[section
         } catch (error) { toast(error.message, true); }
     });
 }
-// Local history settings apply without restarting the proxy or changing log storage.
+
+const localMetricsPlan = (() => {
+    const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800,
+        14400, 21600, 28800, 43200, 86400];
+    const detailPoints = { low: 120, standard: 240, high: 480 };
+    const tiers = [[900, 10], [21600, 60], [259200, 300]];
+    const snap = target => steps.find(step => step >= target) ?? 86400;
+    const span = seconds => seconds >= 86400 && seconds % 86400 === 0 ? `${seconds / 86400} d`
+        : seconds >= 3600 && seconds % 3600 === 0 ? `${seconds / 3600} h`
+            : seconds >= 60 ? `${Math.round(seconds / 60)} min` : `${seconds} s`;
+    function step(range, { sampling, detail, fixed, manualStep }) {
+        const requested = fixed ? manualStep : snap(Math.ceil(range / (detailPoints[detail] || 240)));
+        return snap(Math.max(requested, Math.ceil(range / 600), sampling));
+    }
+    function values() {
+        return {
+            retention: Number($("local-metrics-retention")?.value),
+            sampling: Number($("local-metrics-sampling")?.value) || 5,
+            detail: document.querySelector('input[name="local-metrics-detail"]:checked')?.value || "standard",
+            fixed: $("local-metrics-fixed-step")?.checked === true,
+            manualStep: Number($("local-metrics-step")?.value) || 60,
+        };
+    }
+    function row(cells) {
+        const tr = document.createElement("tr");
+        for (const text of cells) { const td = document.createElement("td"); td.textContent = text; tr.append(td); }
+        return tr;
+    }
+    function render() {
+        const tierBody = $("local-metrics-plan-tiers"), rangeBody = $("local-metrics-plan-ranges"), rows = $("local-metrics-plan-rows");
+        if (!tierBody || !rangeBody) return;
+        const options = values();
+        const hours = Number.isInteger(options.retention) && options.retention >= 1 && options.retention <= 720 ? options.retention : 24;
+        const retention = hours * 3600;
+        const bands = [[0, options.sampling], ...tiers.map(([age, spacing]) => [age, Math.max(spacing, options.sampling)])];
+        let stored = 0;
+        const tierRows = [];
+        bands.forEach(([start, every], index) => {
+            const end = Math.min(bands[index + 1]?.[0] ?? Infinity, retention);
+            if (end <= start) return;
+            stored += (end - start) / every;
+            tierRows.push(row([`${start ? span(start) : "0"} – ${span(end)}`, span(every)]));
+        });
+        tierBody.replaceChildren(...tierRows);
+        const ranges = [...new Set([3600, 21600, 86400, 604800, 2592000].filter(value => value <= retention).concat(retention))]
+            .sort((a, b) => a - b);
+        rangeBody.replaceChildren(...ranges.map(range => {
+            const chosen = step(range, options);
+            return row([span(range), span(chosen), `${Math.ceil(range / chosen)}`]);
+        }));
+        if (rows) rows.textContent = t("localMetricsPlanRows").replace("{count}", fmt(Math.round(stored)));
+    }
+    return { render };
+})();
 function syncLocalMetricsMode() {
-    const manual = $("local-metrics-mode").value === "manual";
+    const manual = $("local-metrics-fixed-step").checked;
     $("local-metrics-step-field").hidden = !manual;
     $("local-metrics-step").disabled = !manual;
+    localMetricsPlan.render();
 }
-$("local-metrics-mode")?.addEventListener("change", syncLocalMetricsMode);
+$("local-metrics-form")?.addEventListener("input", syncLocalMetricsMode);
+$("local-metrics-form")?.addEventListener("change", syncLocalMetricsMode);
 bindSettingsForm("local-metrics-form", next => {
     const retention = Number($("local-metrics-retention").value);
     if (!Number.isInteger(retention) || retention < 1 || retention > 720)
@@ -405,8 +462,9 @@ bindSettingsForm("local-metrics-form", next => {
         enabled: $("local-metrics-enabled").checked,
         retention_hours: retention,
         sampling_interval_seconds: Number($("local-metrics-sampling").value),
-        downsampling: $("local-metrics-mode").value,
+        downsampling: $("local-metrics-fixed-step").checked ? "manual" : "auto",
         manual_step_seconds: Number($("local-metrics-step").value),
+        detail: document.querySelector('input[name="local-metrics-detail"]:checked')?.value || "standard",
     };
 }, "local-metrics", next => next.local_metrics);
 bindSettingsForm("listeners-form", next => { next.listeners = window.rustProxyIntegrations.collectListeners(); }, "listeners");

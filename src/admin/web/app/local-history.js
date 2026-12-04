@@ -1,7 +1,7 @@
 window.rustProxyLocalHistory = (() => {
     const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600,
-        7200, 14400, 28800, 43200, 86400];
-    let configuration = { downsampling: "auto", manual_step_seconds: 60 };
+        7200, 10800, 14400, 21600, 28800, 43200, 86400];
+    let configuration = { downsampling: "auto", manual_step_seconds: 60, detail: "standard" };
     const modeKey = "rustproxy.overview.historyDownsamplingMode";
     const stepKey = "rustproxy.overview.historyManualStepSeconds";
     let manualOverride = null;
@@ -12,21 +12,27 @@ window.rustProxyLocalHistory = (() => {
         const storedStep = Number(localStorage.getItem(stepKey));
         if (steps.includes(storedStep)) stepOverride = storedStep;
     } catch { /* Storage can be disabled; controls still work for this session. */ }
+
+    let loaded = null; // { signature, seconds, step, sampling, limit, last }
     let currentStep = 3;
     let recordFlag = true;
-    let lastLoadedAt = 0;
     let replaying = false;
+    let finalFrame = false;
     let replayOwner = 0;
     let generation = 0;
-    let loadedSignature = "";
-    let cachedEntries = [];
     let activeRequest = null;
     let scheduled = false;
+    let nextDueAt = 0;
     let timestamps = [];
+
+    const limitTimestamps = () => {
+        const limit = window.rustProxyOverviewSamples?.getLimit?.() || 600;
+        if (timestamps.length > limit) timestamps.splice(0, timestamps.length - limit);
+    };
     const appendTimestamp = (milliseconds, sampleWindow = null) => {
         if (!Number.isFinite(milliseconds)) return;
         timestamps.push({ at: milliseconds, sampleWindow });
-        if (timestamps.length > 600) timestamps.splice(0, timestamps.length - 600);
+        limitTimestamps();
     };
     function timestampAt(count, sample) {
         if (!isHistory() || !Number.isInteger(count) || count < 1 ||
@@ -38,7 +44,6 @@ window.rustProxyLocalHistory = (() => {
             !Number.isInteger(sample) || sample < 1 || sample > count) return null;
         return timestamps[timestamps.length - count + sample - 1]?.sampleWindow ?? null;
     }
-
     function timelineX(count, sample, width) {
         if (!isHistory() || timestamps.length < 2) return (sample - 1) * width / Math.max(1, count - 1);
         const at = timestampAt(count, sample), first = timestamps[0].at, last = timestamps.at(-1).at;
@@ -53,6 +58,9 @@ window.rustProxyLocalHistory = (() => {
         : seconds >= 3600 ? `${seconds / 3600} h`
             : seconds >= 60 ? `${seconds / 60} min` : `${seconds} s`;
     const label = (key, fallback) => typeof t === "function" ? t(key) : fallback;
+    const onOverview = () => typeof currentPanel !== "undefined" && currentPanel === "overview";
+    const signed = () => typeof authenticated !== "undefined" && authenticated;
+
     function sync() {
         const enabled = isHistory();
         const button = document.getElementById("overview-history-downsampling");
@@ -68,7 +76,7 @@ window.rustProxyLocalHistory = (() => {
         if (select) {
             select.hidden = !enabled || !manual();
             const value = selectedStep();
-            if (!select.options.length) select.replaceChildren(...steps.map(step => {
+            if (select.options.length !== steps.length) select.replaceChildren(...steps.map(step => {
                 const option = document.createElement("option");
                 option.value = String(step); option.textContent = duration(step);
                 return option;
@@ -87,142 +95,169 @@ window.rustProxyLocalHistory = (() => {
             downsampling: settings.downsampling === "manual" ? "manual" : "auto",
             manual_step_seconds: steps.includes(Number(settings.manual_step_seconds))
                 ? Number(settings.manual_step_seconds) : 60,
+            detail: ["low", "standard", "high"].includes(settings.detail) ? settings.detail : "standard",
         };
         const changed = next.downsampling !== configuration.downsampling ||
-            next.manual_step_seconds !== configuration.manual_step_seconds;
+            next.manual_step_seconds !== configuration.manual_step_seconds ||
+            next.detail !== configuration.detail;
         configuration = next;
-        if (changed) scheduleReload();
+        if (changed) { loaded = null; scheduleReload(); }
         sync();
     }
 
-    const refreshInterval = () => Math.min(300000, Math.max(15000, currentStep * 1000 / 4));
-    function mergeEntries(previous, updates, step, seconds, now = Date.now() / 1000) {
-        const cutoff = now - seconds;
-        const buckets = new Map();
-        for (const entry of [...previous, ...updates]) {
-            if (!Number.isSafeInteger(entry?.at) || entry.at < cutoff || !entry.status?.metrics) continue;
-            const key = Math.floor(entry.at / step);
-            if (!buckets.has(key) || buckets.get(key).at < entry.at) buckets.set(key, entry);
-        }
-        return [...buckets.values()].sort((a, b) => a.at - b.at).slice(-600);
+    function planNextPoll(fetchedNothing) {
+        const now = Date.now();
+        if (!loaded) { nextDueAt = now + 15000; return; }
+        const step = loaded.step, grace = loaded.sampling + 6;
+        const lastAt = loaded.last?.at;
+        let due = Number.isFinite(lastAt)
+            ? ((Math.floor(lastAt / step) + 2) * step + grace) * 1000 + 500
+            : now + Math.min(60000, Math.max(5000, step * 1000));
+        if (fetchedNothing) due = Math.max(due, now + Math.min(60000, Math.max(5000, step * 1000)));
+        nextDueAt = Math.max(due, now + 5000);
     }
     function rememberLive() {
         if (!isHistory()) { recordFlag = true; timestamps = []; return; }
         if (replaying) return;
         recordFlag = false;
-        if (typeof authenticated === "undefined" || !authenticated ||
-            typeof currentPanel === "undefined" || currentPanel !== "overview" ||
-            activeRequest || scheduled) return;
-        if (!loadedSignature || Date.now() - lastLoadedAt >= refreshInterval())
-            scheduleReload();
+        if (!signed() || !onOverview() || activeRequest || scheduled) return;
+        if (!loaded || Date.now() >= nextDueAt) scheduleReload();
     }
     const recordNow = () => recordFlag;
-    const beginReplaySample = (at, status) => {
-        recordFlag = true;
-        appendTimestamp(at * 1000, status?.sample_window ?? null);
-    };
     const isReplaying = () => replaying;
+    const paintDeferred = () => replaying && !finalFrame;
+
     function announce(text) {
         const indicator = document.getElementById("overview-history-indicator");
         if (indicator) { indicator.textContent = text; indicator.hidden = !isHistory(); }
     }
-    async function reload({ skipIfFresh = false } = {}) {
+    function summary() {
+        if (!loaded?.last) return label("localMetricsNoData", "No saved history yet");
+        const until = new Date(loaded.last.at * 1000);
+        const time = until.toLocaleTimeString(typeof locale === "function" ? locale() : undefined,
+            { hour: "2-digit", minute: "2-digit" });
+        return `${timestamps.length} ${label("localMetricsPoints", "points")} · ${duration(loaded.step)} ${label("localMetricsHistoryStep", "history")} · ${label("localMetricsUntil", "until")} ${time}`;
+    }
+
+    function withPeaks(entry) {
+        const peaks = entry.peaks;
+        if (!peaks || typeof peaks !== "object") return entry.status;
+        const window = entry.status.sample_window || {};
+        const gauges = { ...(window.gauges || {}) };
+        for (const [key, value] of Object.entries(peaks)) {
+            if (Number.isFinite(value)) gauges[key] = { ...(gauges[key] || {}), max: value };
+        }
+        return { ...entry.status, sample_window: { ...window, gauges } };
+    }
+    const usable = entry => Number.isSafeInteger(entry?.at) && entry.status?.metrics;
+
+    function replayEntries(id, entries, prime) {
+        const history = window.rustProxyDashboardHistory;
+        if (!history || (!entries.length && !prime)) return true;
+        const baseAt = Date.now(), baseClock = performance.now();
+        const clockOf = at => baseClock - (baseAt - at * 1000);
+        replaying = true; finalFrame = false; replayOwner = id;
+        try {
+            let earlier = null;
+            if (prime) {
+                earlier = prime.at;
+                recordFlag = false;
+                rustProxyRateSampling.replay(clockOf(prime.at), loaded.step);
+                history.replay({ ...withPeaks(prime), revision: latestStatus?.revision ?? prime.status.revision }, false);
+            }
+            for (let index = 0; index < entries.length; index++) {
+                if (id !== generation || !isHistory() || !onOverview()) return false;
+                const entry = entries[index];
+                const distance = earlier === null ? loaded.step : Math.max(1, entry.at - earlier);
+                earlier = entry.at;
+                finalFrame = index === entries.length - 1;
+                rustProxyRateSampling.replay(clockOf(entry.at), distance);
+                const status = withPeaks(entry);
+                recordFlag = true;
+                appendTimestamp(entry.at * 1000, status.sample_window ?? null);
+                history.replay({ ...status, revision: latestStatus?.revision ?? entry.status.revision }, true);
+            }
+        } finally {
+            if (replayOwner === id) {
+                rustProxyRateSampling.replay(null);
+                replaying = false; finalFrame = false;
+                replayOwner = 0;
+                recordFlag = false;
+            }
+        }
+        return true;
+    }
+
+    function leaveHistory() {
+        const hadHistory = loaded !== null || timestamps.length > 0;
+        loaded = null; replaying = false; replayOwner = 0;
+        timestamps = []; currentStep = 3; recordFlag = true; nextDueAt = 0;
+        window.rustProxyOverviewSamples?.setHistoryLimit?.(600);
+        if (typeof rustProxyRateSampling !== "undefined") rustProxyRateSampling.replay(null);
+        sync();
+        if (hadHistory && typeof latestStatus !== "undefined") {
+            window.rustProxyDashboardHistory?.reset?.();
+            if (latestStatus) renderStatus(latestStatus, false);
+        }
+    }
+
+    async function reload() {
         const id = ++generation;
         activeRequest?.abort();
         activeRequest = null;
-        if (!isHistory()) {
-            const hadHistory = loadedSignature !== "";
-            loadedSignature = ""; cachedEntries = []; replaying = false; replayOwner = 0;
-            timestamps = [];
-            currentStep = 3; recordFlag = true; lastLoadedAt = 0;
-            if (typeof rustProxyRateSampling !== "undefined") rustProxyRateSampling.replay(null);
-            sync();
-            if (hadHistory && typeof latestStatus !== "undefined") {
-                window.rustProxyDashboardHistory?.reset?.();
-                if (latestStatus) renderStatus(latestStatus, false);
-            }
-            return;
-        }
+        if (!isHistory()) { leaveHistory(); return; }
         recordFlag = false;
         sync();
-        if (typeof authenticated === "undefined" || !authenticated || !envelope ||
-            typeof currentPanel === "undefined" || currentPanel !== "overview" ||
+        if (!signed() || typeof envelope === "undefined" || !envelope || !onOverview() ||
             typeof latestStatus === "undefined" || !latestStatus) return;
         const seconds = window.rustProxyOverviewSamples.getRange();
-        const step = manual() ? selectedStep() : 0;
-        const signature = `${seconds}:${step}`;
-        if (skipIfFresh && signature === loadedSignature &&
-            Date.now() - lastLoadedAt < refreshInterval()) return;
-        announce(label("localMetricsLoading", "Loading saved history…"));
-        lastLoadedAt = Date.now();
+        const requestedStep = manual() ? selectedStep() : 0;
+        const signature = `${seconds}:${requestedStep}:${configuration.detail}`;
+        const incremental = loaded?.signature === signature && loaded.last !== null;
+        if (!incremental) announce(label("localMetricsLoading", "Loading saved history…"));
         const request = new AbortController();
         activeRequest = request;
+        const stale = () => id !== generation || !isHistory() || !onOverview();
         try {
-            const reuse = signature === loadedSignature && cachedEntries.length > 0;
-            const url = `/api/metrics/local/history?seconds=${seconds}&step=${step}&view=overview`;
-            let result = await api(url + (reuse ? `&after=${cachedEntries.at(-1).at}` : ""),
-                { signal: request.signal });
-            if (id !== generation || !isHistory() || currentPanel !== "overview") return;
-            if (reuse && Number(result.step_seconds) !== currentStep) {
-                result = await api(url, { signal: request.signal });
-                if (id !== generation || !isHistory() || currentPanel !== "overview") return;
+            const base = `/api/metrics/local/history?seconds=${seconds}&step=${requestedStep}&view=overview&complete=true`;
+            let result = await api(base + (incremental ? `&after=${loaded.last.at}` : ""), { signal: request.signal });
+            if (stale()) return;
+            const step = Number(result.step_seconds) || 3;
+            let full = !incremental || step !== loaded.step;
+            if (incremental && full) {
+                result = await api(base, { signal: request.signal });
+                if (stale()) return;
             }
-            const interval = Number(result.step_seconds) || 3;
-            const updates = Array.isArray(result.samples) ? result.samples : [];
-            const nextEntries = mergeEntries(
-                reuse && interval === currentStep ? cachedEntries : [], updates, interval, seconds);
-            const entriesChanged = nextEntries.length !== cachedEntries.length || nextEntries.some((entry, i) => entry !== cachedEntries[i]);
-            const appendOnly = reuse && interval === currentStep && nextEntries.length > cachedEntries.length &&
-                cachedEntries.every((entry, i) => nextEntries[i] === entry);
-            const replayFrom = appendOnly ? cachedEntries.length : 0;
-            const precedingAt = appendOnly ? cachedEntries.at(-1).at : null;
-            cachedEntries = nextEntries;
-            loadedSignature = signature;
-            currentStep = interval;
-            if (!entriesChanged) {
-                announce(cachedEntries.length ? `${cachedEntries.length} ${label("localMetricsPoints", "points")} · ${duration(interval)} ${label("localMetricsHistoryStep", "history")}`
-                    : label("localMetricsNoData", "No saved history yet"));
-                return;
+            const sampling = Number(result.sampling_interval_seconds) || 5;
+            const cutoff = Date.now() / 1000 - seconds;
+            let entries = (Array.isArray(result.samples) ? result.samples : [])
+                .filter(entry => usable(entry) && entry.at >= cutoff)
+                .sort((a, b) => a.at - b.at);
+            if (!full) {
+                const lastKey = Math.floor(loaded.last.at / step);
+                entries = entries.filter(entry => Math.floor(entry.at / step) > lastKey);
+                if (!entries.length) { planNextPoll(true); announce(summary()); return; }
             }
-            const history = window.rustProxyDashboardHistory;
-            if (!history) return;
-            replaying = true;
-            replayOwner = id;
-            if (!appendOnly) {
+            const limit = Math.min(600, Math.max(2, Math.ceil(seconds / step) + 1));
+            window.rustProxyOverviewSamples.setHistoryLimit?.(limit);
+            const prime = full ? null : loaded.last;
+            if (full) {
                 timestamps = [];
-                history.reset();
+                window.rustProxyDashboardHistory?.reset();
             }
-            const baseAt = Date.now(), baseClock = performance.now();
-            let earlier = precedingAt;
-            try {
-                for (let index = replayFrom; index < cachedEntries.length; index++) {
-                    if (id !== generation || !isHistory() || currentPanel !== "overview") return;
-                    const entry = cachedEntries[index];
-                    const at = Number(entry.at);
-                    if (!Number.isFinite(at) || !entry.status?.metrics) continue;
-                    const clock = baseClock - (baseAt - at * 1000);
-                    const distance = earlier === null ? interval : Math.max(1, at - earlier);
-                    earlier = at;
-                    rustProxyRateSampling.replay(clock, distance);
-                    beginReplaySample(at, entry.status);
-                    const status = { ...entry.status, revision: latestStatus?.revision ?? entry.status.revision };
-                    history.replay(status);
-                }
-            } finally {
-                if (replayOwner === id) {
-                    rustProxyRateSampling.replay(null);
-                    replaying = false;
-                    replayOwner = 0;
-                    recordFlag = false;
-                }
-            }
-            if (id !== generation || !isHistory() || currentPanel !== "overview") return;
-            history.redraw();
-            announce(cachedEntries.length ? `${timestamps.length} ${label("localMetricsPoints", "points")} · ${duration(interval)} ${label("localMetricsHistoryStep", "history")}`
-                : label("localMetricsNoData", "No saved history yet"));
+            loaded = { signature, seconds, step, sampling, limit, last: loaded?.last ?? null };
+            if (full) loaded.last = null;
+            currentStep = step;
+            if (!replayEntries(id, entries, prime)) { loaded = null; return; }
+            if (entries.length) loaded.last = entries.at(-1);
+            planNextPoll(false);
+            if (stale()) return;
+            window.rustProxyDashboardHistory?.redraw();
+            announce(summary());
             if (latestStatus) renderStatus(latestStatus, false);
         } catch (error) {
             if (id !== generation || request.signal.aborted) return;
+            loaded = null; nextDueAt = Date.now() + 30000;
             announce(`${label("localMetricsLoadError", "Cannot read saved history")}: ${error.message}`);
             if (error.status === 401 && typeof lock === "function") lock();
         } finally {
@@ -230,22 +265,27 @@ window.rustProxyLocalHistory = (() => {
             if (id === generation) sync();
         }
     }
+    function forceReload() { loaded = null; scheduleReload(); }
+    const publicReload = (options = {}) => options?.skipIfFresh ? scheduleReload() : forceReload();
     function init() {
         document.getElementById("overview-history-downsampling")?.addEventListener("click", () => {
             manualOverride = !manual();
             try { localStorage.setItem(modeKey, manualOverride ? "manual" : "auto"); } catch { }
-            sync(); scheduleReload();
+            sync(); forceReload();
         });
         document.getElementById("overview-history-step")?.addEventListener("change", event => {
             const step = Number(event.target.value);
             if (!steps.includes(step)) return;
             stepOverride = step;
             try { localStorage.setItem(stepKey, String(step)); } catch { }
-            scheduleReload();
+            forceReload();
         });
         sync();
     }
     if (document.readyState === "complete") queueMicrotask(init);
     else document.addEventListener("DOMContentLoaded", init, { once: true });
-    return { configure, reload, rememberLive, recordNow, isReplaying, timestampAt, sampleWindowAt, timelineX, sync };
+    return {
+        configure, reload: publicReload, rememberLive, recordNow, isReplaying, paintDeferred,
+        timestampAt, sampleWindowAt, timelineX, sync,
+    };
 })();

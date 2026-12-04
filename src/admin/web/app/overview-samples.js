@@ -10,6 +10,9 @@ window.rustProxyOverviewSamples = (() => {
     let range = 600;
     let historyEnabled = false;
     let retention = 86400;
+    // Points in the loaded history window; every chart trims to this so new
+    // buckets slide the window instead of growing it.
+    let historyLimit = 600;
     try {
         const stored = Number(localStorage.getItem(storageKey));
         if (allowed.has(stored)) preference = stored;
@@ -17,7 +20,11 @@ window.rustProxyOverviewSamples = (() => {
         if (Number.isInteger(savedRange) && savedRange >= 60) range = savedRange;
     } catch { /* localStorage may be unavailable */ }
     const callbacks = new Set();
-    const getLimit = () => historyEnabled ? 600 : preference;
+    const getLimit = () => historyEnabled ? historyLimit : preference;
+    const setHistoryLimit = value => {
+        const next = Math.trunc(Number(value));
+        historyLimit = Number.isFinite(next) ? Math.min(600, Math.max(2, next)) : 600;
+    };
     const getPreference = () => preference;
     const getRange = () => historyEnabled ? range : preference;
     const isHistory = () => historyEnabled;
@@ -104,6 +111,6 @@ window.rustProxyOverviewSamples = (() => {
     }
     if (document.readyState !== "complete") document.addEventListener("DOMContentLoaded", init, { once: true });
     else queueMicrotask(init);
-    return { getLimit, getPreference, getRange, isHistory, trim, setLimit, setRange, configure,
+    return { getLimit, setHistoryLimit, getPreference, getRange, isHistory, trim, setLimit, setRange, configure,
         onChange: callback => callbacks.add(callback), sync };
 })();

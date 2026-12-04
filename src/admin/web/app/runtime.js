@@ -542,6 +542,7 @@ function occupancyText(used, limit) {
     return `${fmtBytes(usedNumber)} / ${fmtBytes(limitNumber)} · ${fmt(usedNumber / limitNumber * 100, 1)}%`;
 }
 function sparklinePoints(values, width = 300, height = 60, padding = 5, peakOverride = null) {
+    if (window.rustProxyLocalHistory?.paintDeferred?.()) return "";
     const peak = Math.max(1, peakOverride ?? Math.max(0, ...values));
     return values.map((value, index) => `${index * width / Math.max(1, values.length - 1)},${height - padding - Math.max(0, value) / peak * (height - padding * 2)}`).join(" ");
 }
@@ -674,7 +675,8 @@ function cacheOutcomeMix(outcomes) {
 }
 function fitCacheMixLabels() {
     const bar = $("cache-mix-bar");
-    if (!bar) return;
+    // Measuring forces a layout; replayed history only needs the final frame.
+    if (!bar || window.rustProxyLocalHistory?.paintDeferred?.()) return;
     bar.querySelectorAll(":scope > span").forEach(segment => {
         segment.classList.remove("is-tight");
         segment.classList.toggle("is-tight", segment.textContent !== "" && segment.scrollWidth > segment.clientWidth);
@@ -761,7 +763,7 @@ function renderDiagnostics(status, appendSample = true, systemSample = appendSam
         if (systemUptime && d.system_uptime_seconds != null) systemUptime.textContent = uptime(d.system_uptime_seconds);
     }
     $("system-chart").hidden = live.cpu_percent == null; if (appendSample && live.cpu_percent != null) { systemSamples.push(Number(plottedGauge("live_system.cpu_percent", live.cpu_percent))); systemSamples = systemSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
-    $("system-sparkline").setAttribute("points", systemSamples.map((n, i) => `${i * 300 / Math.max(1, systemSamples.length - 1)},${95 - Math.max(0, Math.min(100, n)) * .9}`).join(" "));
+    if (!window.rustProxyLocalHistory?.paintDeferred?.()) $("system-sparkline").setAttribute("points", systemSamples.map((n, i) => `${i * 300 / Math.max(1, systemSamples.length - 1)},${95 - Math.max(0, Math.min(100, n)) * .9}`).join(" "));
     window.rustProxyChartScale.axes("system-chart", 100, "percent", systemSamples.length,
         { top: 5 / 100, bottom: 95 / 100 });
     $("cache-state").textContent = t(envelope?.config.cache?.enabled ? "enabled" : "notEnabled");
@@ -876,7 +878,8 @@ function renderDiagnostics(status, appendSample = true, systemSample = appendSam
     window.rustProxyMemoryBreakdown?.render(status, appendSample);
     window.rustProxyOverviewRows?.schedule();
     window.rustProxyOverviewRows?.dataReady?.();
-    updateCacheMemorySizing();
+    // Settings cache sizing only reflects the live state, not replayed history.
+    if (!window.rustProxyLocalHistory?.isReplaying?.()) updateCacheMemorySizing();
     const networkRateSupported = live.network_rx_bytes_per_second != null && live.network_tx_bytes_per_second != null;
     if (systemSample) setOptionalMetric("system-network", d.network_rx_bytes_per_second != null && d.network_tx_bytes_per_second != null, `${fmtBytes(d.network_rx_bytes_per_second)} / ${fmtBytes(d.network_tx_bytes_per_second)}`);
     setOptionalMetric("mean-latency", m.mean_duration_ms != null, m.mean_duration_ms == null ? "" : `${fmt(m.mean_duration_ms, 2)} ms`);

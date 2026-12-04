@@ -18,7 +18,7 @@ window.rustProxyExtraOverview = (() => {
     const histories = new Map(), lastCounter = new Map(), lastValue = new Map();
     const lastUnits = new Map(), lastSegments = new Map();
     const positive = value => value != null && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
-    const node = id => document.querySelector(`[data-dashboard-widget="${id}"]`);
+    const node = id => dashboardWidget(id);
     function meter(id, percent) {
         const track = $(`${id}-meter`), fill = $(`${id}-meter-fill`);
         if (!track || !fill) return;
@@ -176,6 +176,7 @@ window.rustProxyExtraOverview = (() => {
         return fmt(value);
     }
     function points(id, history, unit) {
+        if (window.rustProxyLocalHistory?.paintDeferred?.()) return "";
         if (!history.length) return "0,55 300,55";
         const peak = window.rustProxyChartScale.peak(`extra:${id}`, unit, [history]);
         return history.map((v, i) => `${i * 300 / Math.max(1, history.length - 1)},${55 - Math.min(v, peak) / peak * 50}`).join(" ");

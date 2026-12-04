@@ -5331,6 +5331,11 @@ button.cert-summary-tile:hover {
   color: var(--green);
 }
 
+/* Keep the forecast notice clear of the change tiles above and the chart below. */
+#settings-page-local-metrics .local-metrics-forecast {
+  margin: 12px 0 0;
+}
+
 #settings-page-local-metrics .local-metrics-storage-chart {
   position: relative;
   margin-top: 12px;
@@ -5427,6 +5432,130 @@ button.cert-summary-tile:hover {
 #settings-page-local-metrics .local-metrics-disk-help {
   margin: 14px 0 0;
   line-height: 1.5;
+}
+
+#settings-page-local-metrics .local-metrics-detail {
+  grid-column: 1 / -1;
+  border: 0;
+  padding: 0;
+}
+
+#settings-page-local-metrics .local-metrics-detail legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--text);
+  font-weight: 550;
+  font-size: 11px;
+}
+
+#settings-page-local-metrics .local-metrics-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--field-line);
+  border-radius: var(--rp-radius-control, 3px);
+  overflow: hidden;
+}
+
+#settings-page-local-metrics .local-metrics-segmented label {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+
+#settings-page-local-metrics .local-metrics-segmented label+label {
+  border-inline-start: 1px solid var(--field-line);
+}
+
+/* The radio stays focusable for keyboard use; the segment shows the state. */
+#settings-page-local-metrics .local-metrics-segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#settings-page-local-metrics .local-metrics-segmented span {
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px;
+  text-align: center;
+}
+
+#settings-page-local-metrics .local-metrics-segmented b {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+#settings-page-local-metrics .local-metrics-segmented small {
+  font: 10px var(--mono);
+  color: var(--muted);
+}
+
+#settings-page-local-metrics .local-metrics-segmented input:checked+span {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+#settings-page-local-metrics .local-metrics-segmented input:focus-visible+span {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+#settings-page-local-metrics .local-metrics-fixed {
+  grid-column: 1 / -1;
+  margin: 0 !important;
+}
+
+#settings-page-local-metrics .local-metrics-plan {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+#settings-page-local-metrics .local-metrics-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#settings-page-local-metrics .local-metrics-plan table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+#settings-page-local-metrics .local-metrics-plan caption {
+  text-align: start;
+  font-size: 10px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-bottom: 4px;
+}
+
+#settings-page-local-metrics .local-metrics-plan :is(th, td) {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  white-space: nowrap;
+}
+
+#settings-page-local-metrics .local-metrics-plan th {
+  font-weight: 550;
+  color: var(--muted);
+}
+
+#settings-page-local-metrics .local-metrics-plan td {
+  font-family: var(--mono);
+}
+
+#settings-page-local-metrics .local-metrics-plan p {
+  margin: 8px 0 0;
+}
+
+@media (max-width: 520px) {
+  #settings-page-local-metrics :is(.local-metrics-plan-grid, .local-metrics-segmented) {
+    grid-template-columns: 1fr;
+  }
 }
 
 #settings-page-local-metrics>.local-metrics-editor>.form-actions {

@@ -5,6 +5,7 @@ struct LocalMetricsHistoryQuery {
     step: Option<u32>,
     after: Option<i64>,
     view: Option<crate::local_metrics::HistoryView>,
+    complete: Option<bool>,
 }
 
 async fn local_metrics_history(
@@ -40,12 +41,21 @@ async fn local_metrics_history(
             "metrics data directory unavailable".into(),
         )
     })?;
-    let points = crate::local_metrics::history(
-        dir,
-        seconds,
+    let complete_before = crate::local_metrics::complete_before(
+        crate::local_metrics::now_seconds(),
         step,
-        query.after,
-        query.view.unwrap_or_default(),
+        settings.sampling_interval_seconds,
+    );
+    let complete = query.complete.unwrap_or(false);
+    let points = crate::local_metrics::read_history(
+        dir,
+        crate::local_metrics::HistoryRequest {
+            seconds,
+            step,
+            after: query.after,
+            view: query.view.unwrap_or_default(),
+            before: complete.then_some(complete_before),
+        },
     )
     .await
     .map_err(|error| {
@@ -59,6 +69,10 @@ async fn local_metrics_history(
         "seconds": seconds,
         "step_seconds": step,
         "retention_hours": settings.retention_hours,
+        "sampling_interval_seconds": settings.sampling_interval_seconds,
+        "detail_points": settings.detail.points(),
+        "complete": complete,
+        "complete_before": complete.then_some(complete_before),
         "samples": points,
     })))
 }

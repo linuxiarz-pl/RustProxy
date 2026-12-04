@@ -1,6 +1,6 @@
 [package]
 name = "rust-proxy"
-version = "0.44.1"
+version = "0.45.0"
 edition = "2021"
 rust-version = "1.99.1"
 description = "RustProxy - independent reverse proxy with local administration"
@@ -33,7 +33,7 @@ hyper-util = { version = "0.1.21", features = ["client-legacy", "server-auto", "
 rand = "0.10.4"
 regex = "1.13.2"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = { version = "1.0.154", features = ["raw_value"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
 libsqlite3-sys = { version = "0.40.0", default-features = false }
 subtle = "2.6.1"

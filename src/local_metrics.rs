@@ -33,6 +33,25 @@ pub enum Downsampling {
     Manual,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Detail {
+    Low,
+    #[default]
+    Standard,
+    High,
+}
+
+impl Detail {
+    pub const fn points(self) -> u32 {
+        match self {
+            Self::Low => 120,
+            Self::Standard => 240,
+            Self::High => 480,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Settings {
@@ -41,6 +60,7 @@ pub struct Settings {
     pub sampling_interval_seconds: u32,
     pub downsampling: Downsampling,
     pub manual_step_seconds: u32,
+    pub detail: Detail,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -50,6 +70,7 @@ impl Default for Settings {
             sampling_interval_seconds: 5,
             downsampling: Downsampling::Auto,
             manual_step_seconds: 60,
+            detail: Detail::Standard,
         }
     }
 }
@@ -69,40 +90,52 @@ impl Settings {
     pub fn retention_seconds(&self) -> u32 {
         self.retention_hours * 3600
     }
+
     pub fn effective_step(&self, range_seconds: u32, override_step: Option<u32>) -> Result<u32> {
+        let automatic = || auto_step(range_seconds, self.detail.points());
         let requested = match override_step {
-            Some(0) => auto_step(range_seconds),
+            Some(0) => automatic(),
             Some(value) if STEPS.contains(&value) => value,
             Some(_) => bail!("invalid downsampling step"),
             None if self.downsampling == Downsampling::Manual => self.manual_step_seconds,
-            None => auto_step(range_seconds),
+            None => automatic(),
         };
-        let floor = range_seconds.div_ceil(MAX_HISTORY_POINTS);
-        Ok(STEPS
-            .iter()
-            .copied()
-            .find(|step| *step >= requested.max(floor))
-            .unwrap_or(86400))
+        let floor = range_seconds
+            .div_ceil(MAX_HISTORY_POINTS)
+            .max(self.sampling_interval_seconds);
+        Ok(snap_step(requested.max(floor)))
     }
 }
 
-const STEPS: &[u32] = &[
-    1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 28800, 43200, 86400,
+pub const STEPS: &[u32] = &[
+    1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 28800,
+    43200, 86400,
 ];
-fn auto_step(span: u32) -> u32 {
-    let budget = if span > 7 * 86400 {
-        120
-    } else if span > 86400 {
-        180
-    } else {
-        360
-    };
-    let target = span.div_ceil(budget);
+
+fn snap_step(target: u32) -> u32 {
     STEPS
         .iter()
         .copied()
         .find(|v| *v >= target)
         .unwrap_or(86400)
+}
+
+fn auto_step(span: u32, points: u32) -> u32 {
+    snap_step(span.div_ceil(points.clamp(2, MAX_HISTORY_POINTS)))
+}
+
+pub const STORAGE_TIERS: &[(i64, i64)] = &[(900, 10), (6 * 3600, 60), (3 * 86400, 300)];
+const SCHEMA_VERSION: i64 = 2;
+const PEAK_COLUMNS: &[(&str, &str, &str)] = &[
+    ("peak_cpu", "live_system", "cpu_percent"),
+    ("peak_process_cpu", "live_system", "process_cpu_percent"),
+    ("peak_process_rss", "live_system", "process_rss_bytes"),
+    ("peak_cache_resident", "cache", "resident_bytes"),
+    ("peak_cache_transient", "cache", "transient_bytes"),
+    ("peak_cache_cold", "cache", "cold_bytes"),
+];
+pub fn now_seconds() -> i64 {
+    epoch_seconds()
 }
 fn epoch_seconds() -> i64 {
     SystemTime::now()
@@ -231,6 +264,32 @@ pub async fn storage_history(data_dir: &Path) -> Result<StorageHistory> {
 struct Sample {
     at: i64,
     document: Vec<u8>,
+    peaks: [Option<f64>; PEAK_COLUMNS.len()],
+}
+
+impl Sample {
+    fn encode(at: i64, status: &Value) -> Result<Self> {
+        Ok(Self {
+            at,
+            document: serde_json::to_vec(status)?,
+            peaks: sample_peaks(status),
+        })
+    }
+}
+
+fn sample_peaks(status: &Value) -> [Option<f64>; PEAK_COLUMNS.len()] {
+    let gauges = status
+        .get("sample_window")
+        .and_then(|window| window.get("gauges"));
+    std::array::from_fn(|index| {
+        let (_, section, field) = PEAK_COLUMNS[index];
+        gauges
+            .and_then(|gauges| gauges.get(format!("{section}.{field}")))
+            .and_then(|stats| stats.get("max"))
+            .or_else(|| status.get(section).and_then(|item| item.get(field)))
+            .and_then(Value::as_f64)
+            .filter(|value| value.is_finite())
+    })
 }
 
 const GAUGE_FIELDS: &[(&str, &str)] = &[
@@ -346,10 +405,7 @@ impl SampleBucket {
             "observations": self.observations,
             "gauges": gauges,
         });
-        Ok(Sample {
-            at: self.last_at,
-            document: serde_json::to_vec(&self.last)?,
-        })
+        Sample::encode(self.last_at, &self.last)
     }
 }
 
@@ -403,11 +459,57 @@ async fn open_writer(path: &Path) -> Result<SqlitePool> {
     sqlx::query("PRAGMA auto_vacuum=INCREMENTAL")
         .execute(&pool)
         .await?;
-    sqlx::query("CREATE TABLE IF NOT EXISTS samples (at INTEGER PRIMARY KEY NOT NULL, payload BLOB NOT NULL)")
-        .execute(&pool).await?;
+
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&pool)
+        .await?;
+    let existing: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'samples'",
+    )
+    .fetch_one(&pool)
+    .await?;
+    let reset = version != SCHEMA_VERSION && existing > 0;
+    if reset {
+        tracing::info!(
+            version,
+            "local metrics history schema changed; starting a new history"
+        );
+        sqlx::query("DROP TABLE samples").execute(&pool).await?;
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TABLE IF NOT EXISTS samples (at INTEGER PRIMARY KEY NOT NULL, payload BLOB NOT NULL, {})",
+        PEAK_COLUMNS
+            .iter()
+            .map(|(column, _, _)| format!("{column} REAL"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )))
+    .execute(&pool)
+    .await?;
     sqlx::query("CREATE TABLE IF NOT EXISTS storage_usage (at INTEGER PRIMARY KEY NOT NULL, total_bytes INTEGER NOT NULL)")
         .execute(&pool).await?;
+    if version != SCHEMA_VERSION {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "PRAGMA user_version = {SCHEMA_VERSION}"
+        )))
+        .execute(&pool)
+        .await?;
+    }
+    if reset {
+        sqlx::query("VACUUM").execute(&pool).await?;
+        sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+            .execute(&pool)
+            .await?;
+    }
     Ok(pool)
+}
+
+fn peak_list(prefix: &str) -> String {
+    PEAK_COLUMNS
+        .iter()
+        .map(|(column, _, _)| format!("{prefix}{column}"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 async fn persist(pool: &SqlitePool, batch: &mut Vec<Sample>) -> Result<()> {
@@ -415,20 +517,33 @@ async fn persist(pool: &SqlitePool, batch: &mut Vec<Sample>) -> Result<()> {
         return Ok(());
     }
     let samples = std::mem::take(batch);
-    let encoded = tokio::task::spawn_blocking(move || -> Result<Vec<(i64, Vec<u8>)>> {
+    let encoded = tokio::task::spawn_blocking(move || -> Result<Vec<_>> {
         samples
             .into_iter()
-            .map(|sample| Ok((sample.at, zstd::bulk::compress(&sample.document, 1)?)))
+            .map(|sample| {
+                Ok((
+                    sample.at,
+                    zstd::bulk::compress(&sample.document, 1)?,
+                    sample.peaks,
+                ))
+            })
             .collect()
     })
     .await??;
+    let statement = format!(
+        "INSERT OR REPLACE INTO samples (at, payload, {}) VALUES (?, ?{})",
+        peak_list(""),
+        ", ?".repeat(PEAK_COLUMNS.len())
+    );
     let mut tx = pool.begin().await?;
-    for (at, payload) in encoded {
-        sqlx::query("INSERT OR REPLACE INTO samples (at, payload) VALUES (?, ?)")
+    for (at, payload, peaks) in encoded {
+        let mut query = sqlx::query(sqlx::AssertSqlSafe(statement.as_str()))
             .bind(at)
-            .bind(payload)
-            .execute(&mut *tx)
-            .await?;
+            .bind(payload);
+        for peak in peaks {
+            query = query.bind(peak);
+        }
+        query.execute(&mut *tx).await?;
     }
     tx.commit().await?;
     Ok(())
@@ -437,14 +552,33 @@ async fn persist(pool: &SqlitePool, batch: &mut Vec<Sample>) -> Result<()> {
 async fn sweep(pool: &SqlitePool, hours: u32) -> Result<()> {
     let now = epoch_seconds();
     let cutoff = now - i64::from(hours) * 3600;
-    let old_1s = now - 900;
-    let old_10s = now - 6 * 3600;
-    let old_60s = now - 3 * 86400;
     sqlx::query("DELETE FROM samples WHERE at < ?")
         .bind(cutoff)
         .execute(pool)
         .await?;
-    for (limit, step) in [(old_1s, 10i64), (old_10s, 60), (old_60s, 300)] {
+    let merge = format!(
+        "UPDATE samples SET {} FROM (SELECT MAX(at) AS at, {} FROM samples \
+         WHERE at < ? AND at >= ? GROUP BY at / ? HAVING COUNT(*) > 1) AS agg \
+         WHERE samples.at = agg.at",
+        PEAK_COLUMNS
+            .iter()
+            .map(|(column, _, _)| format!("{column} = agg.{column}"))
+            .collect::<Vec<_>>()
+            .join(", "),
+        PEAK_COLUMNS
+            .iter()
+            .map(|(column, _, _)| format!("MAX({column}) AS {column}"))
+            .collect::<Vec<_>>()
+            .join(", "),
+    );
+    for &(age, step) in STORAGE_TIERS {
+        let limit = now - age;
+        sqlx::query(sqlx::AssertSqlSafe(merge.as_str()))
+            .bind(limit)
+            .bind(cutoff)
+            .bind(step)
+            .execute(pool)
+            .await?;
         sqlx::query("DELETE FROM samples WHERE at < ? AND at >= ? AND at NOT IN (SELECT MAX(at) FROM samples WHERE at < ? AND at >= ? GROUP BY at / ?)")
             .bind(limit).bind(cutoff)
             .bind(limit).bind(cutoff).bind(step)
@@ -581,7 +715,22 @@ fn send_sample(channel: &mut Option<mpsc::Sender<Sample>>, sample: Sample) {
 #[derive(Debug, Serialize)]
 pub struct HistoricalSample {
     pub at: i64,
-    pub status: Value,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub peaks: BTreeMap<String, f64>,
+    pub status: Box<serde_json::value::RawValue>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct HistoryRequest {
+    pub seconds: u32,
+    pub step: u32,
+    pub after: Option<i64>,
+    pub view: HistoryView,
+    pub before: Option<i64>,
+}
+pub fn complete_before(now: i64, step: u32, sampling_interval: u32) -> i64 {
+    let grace = i64::from(sampling_interval) + 6;
+    (now - grace).div_euclid(i64::from(step.max(1))) * i64::from(step.max(1))
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -633,8 +782,6 @@ fn history_view(status: Value, view: HistoryView) -> Value {
     Value::Object(result)
 }
 
-// Overview replays only counters and gauges consumed by chart widgets. Keep
-// full samples on disk and preserve the original API view=full contract.
 fn keep_fields(value: &mut Value, fields: &[&str]) {
     if let Some(object) = value.as_object_mut() {
         object.retain(|key, _| fields.contains(&key.as_str()));
@@ -892,6 +1039,23 @@ pub async fn history(
     after: Option<i64>,
     view: HistoryView,
 ) -> Result<Vec<HistoricalSample>> {
+    read_history(
+        data_dir,
+        HistoryRequest {
+            seconds,
+            step,
+            after,
+            view,
+            before: None,
+        },
+    )
+    .await
+}
+
+pub async fn read_history(
+    data_dir: &Path,
+    request: HistoryRequest,
+) -> Result<Vec<HistoricalSample>> {
     let database = path(data_dir);
     if !database.is_file() {
         return Ok(Vec::new());
@@ -904,28 +1068,58 @@ pub async fn history(
         .max_connections(1)
         .connect_with(options)
         .await?;
-    let cutoff = epoch_seconds() - i64::from(seconds);
-    let rows = sqlx::query(
-        "SELECT s.at, s.payload FROM samples s JOIN (SELECT MAX(at) AS at FROM samples WHERE at >= ? AND at > ? GROUP BY at / ?) b ON b.at = s.at ORDER BY s.at DESC LIMIT ?",
-    )
-    .bind(cutoff)
-    .bind(after.unwrap_or(i64::MIN))
-    .bind(i64::from(step))
-    .bind(i64::from(MAX_HISTORY_POINTS))
-    .fetch_all(&pool)
-    .await?;
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&pool)
+        .await?;
+    if version != SCHEMA_VERSION {
+        pool.close().await;
+        return Ok(Vec::new());
+    }
+    let cutoff = epoch_seconds() - i64::from(request.seconds);
+    let peaks = peak_list("b.");
+    let maxima = PEAK_COLUMNS
+        .iter()
+        .map(|(column, _, _)| format!("MAX({column}) AS {column}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+
+    let sql = format!(
+        "SELECT s.at, s.payload, {peaks} FROM samples s JOIN \
+         (SELECT MAX(at) AS at, {maxima} FROM samples WHERE at >= ? AND at > ? AND at < ? GROUP BY at / ?) b \
+         ON b.at = s.at ORDER BY s.at DESC LIMIT ?"
+    );
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(cutoff)
+        .bind(request.after.unwrap_or(i64::MIN))
+        .bind(request.before.unwrap_or(i64::MAX))
+        .bind(i64::from(request.step.max(1)))
+        .bind(i64::from(MAX_HISTORY_POINTS))
+        .fetch_all(&pool)
+        .await?;
     pool.close().await;
+    let view = request.view;
     let decoded = tokio::task::spawn_blocking(move || -> Result<Vec<HistoricalSample>> {
         let mut output = Vec::with_capacity(rows.len());
         for row in rows.into_iter().rev() {
             let at: i64 = row.try_get("at")?;
+            let mut peaks = BTreeMap::new();
+            for (column, section, field) in PEAK_COLUMNS {
+                if let Some(value) = row.try_get::<Option<f64>, _>(*column)? {
+                    peaks.insert(format!("{section}.{field}"), value);
+                }
+            }
             let compressed: Vec<u8> = row.try_get("payload")?;
             let body = zstd::bulk::decompress(&compressed, MAX_SAMPLE_BYTES)
                 .context("invalid compressed metrics sample")?;
-            output.push(HistoricalSample {
-                at,
-                status: history_view(serde_json::from_slice(&body)?, view),
-            });
+            let status = if view == HistoryView::Full {
+                serde_json::value::RawValue::from_string(String::from_utf8(body)?)?
+            } else {
+                serde_json::value::to_raw_value(&history_view(
+                    serde_json::from_slice(&body)?,
+                    view,
+                ))?
+            };
+            output.push(HistoricalSample { at, peaks, status });
         }
         Ok(output)
     })
@@ -936,6 +1130,9 @@ pub async fn history(
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn status(sample: &HistoricalSample) -> Value {
+        serde_json::from_str(sample.status.get()).unwrap()
+    }
     #[test]
     fn default_is_off_and_retention_bounded() {
         let mut settings = Settings::default();
@@ -959,10 +1156,29 @@ mod tests {
     #[test]
     fn steps_are_bounded_and_manual_cannot_explode_results() {
         let mut settings = Settings::default();
-        assert_eq!(settings.effective_step(86400, None).unwrap(), 300);
+        assert_eq!(settings.effective_step(900, None).unwrap(), 5);
+        assert_eq!(settings.effective_step(86400, None).unwrap(), 600);
         assert_eq!(settings.effective_step(604800, None).unwrap(), 3600);
-        assert_eq!(settings.effective_step(2592000, None).unwrap(), 28800);
+        assert_eq!(settings.effective_step(2592000, None).unwrap(), 10800);
         assert_eq!(settings.effective_step(2592000, Some(1)).unwrap(), 7200);
+        settings.detail = Detail::High;
+        assert_eq!(settings.effective_step(86400, None).unwrap(), 300);
+        settings.detail = Detail::Low;
+        assert_eq!(settings.effective_step(86400, None).unwrap(), 900);
+        settings.sampling_interval_seconds = 30;
+        assert_eq!(settings.effective_step(600, Some(1)).unwrap(), 30);
+        settings.sampling_interval_seconds = 5;
+        for range in [60, 900, 3600, 86400, 604800, 2592000] {
+            for detail in [Detail::Low, Detail::Standard, Detail::High] {
+                settings.detail = detail;
+                let step = settings.effective_step(range, None).unwrap();
+                assert!(
+                    range.div_ceil(step) <= detail.points(),
+                    "{range} {detail:?}"
+                );
+            }
+        }
+        settings.detail = Detail::Standard;
         settings.downsampling = Downsampling::Manual;
         settings.manual_step_seconds = 5;
         assert_eq!(settings.effective_step(600, None).unwrap(), 5);
@@ -1027,9 +1243,12 @@ mod tests {
         let pool = open_writer(&path(dir.path())).await.unwrap();
         let start = (epoch_seconds() - 1800).div_euclid(5) * 5 + 4;
         let mut batch = (0..60)
-            .map(|i| Sample {
-                at: start + i * 5,
-                document: br#"{"metrics":{"requests":12}}"#.to_vec(),
+            .map(|i| {
+                Sample::encode(
+                    start + i * 5,
+                    &serde_json::json!({"metrics":{"requests":12}}),
+                )
+                .unwrap()
             })
             .collect::<Vec<_>>();
         persist(&pool, &mut batch).await.unwrap();
@@ -1179,10 +1398,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let pool = open_writer(&path(dir.path())).await.unwrap();
         let start = (epoch_seconds() - 150).div_euclid(60) * 60 + 2;
-        let sample = |at| Sample {
-            at,
-            document: format!(r#"{{"metrics":{{"requests":{at}}},"cache":{{"hits":{at}}}}}"#)
-                .into_bytes(),
+        let sample = |at: i64| {
+            Sample::encode(
+                at,
+                &serde_json::json!({"metrics": {"requests": at}, "cache": {"hits": at}}),
+            )
+            .unwrap()
         };
         let mut initial = vec![sample(start), sample(start + 1)];
         persist(&pool, &mut initial).await.unwrap();
@@ -1206,14 +1427,14 @@ mod tests {
             delta.iter().map(|row| row.at).collect::<Vec<_>>(),
             vec![start + 2, start + 60]
         );
-        assert_eq!(delta[0].status["cache"]["hits"], start + 2);
-        assert!(delta[0].status.get("metrics").is_none());
+        assert_eq!(status(&delta[0])["cache"]["hits"], start + 2);
+        assert!(status(&delta[0]).get("metrics").is_none());
         let overview = history(dir.path(), 600, 60, None, HistoryView::Overview)
             .await
             .unwrap();
         assert_eq!(overview.len(), 2);
-        assert_eq!(overview[0].status["metrics"]["requests"], start + 2);
-        assert_eq!(overview[1].status["metrics"]["requests"], start + 60);
+        assert_eq!(status(&overview[0])["metrics"]["requests"], start + 2);
+        assert_eq!(status(&overview[1])["metrics"]["requests"], start + 60);
         assert!(
             history(dir.path(), 600, 60, Some(start + 60), HistoryView::Full)
                 .await
@@ -1228,10 +1449,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let pool = open_writer(&path(dir.path())).await.unwrap();
         let now = epoch_seconds();
-        let mut batch = vec![Sample {
-            at: now - 2,
-            document: br#"{"metrics":{"requests":42}}"#.to_vec(),
-        }];
+        let mut batch =
+            vec![Sample::encode(now - 2, &serde_json::json!({"metrics":{"requests":42}})).unwrap()];
         persist(&pool, &mut batch).await.unwrap();
         assert!(batch.is_empty());
         let usage = storage_history(dir.path()).await.unwrap();
@@ -1240,8 +1459,177 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(results.len(), 1);
-        assert_eq!(results[0].status["metrics"]["requests"], 42);
+        assert_eq!(status(&results[0])["metrics"]["requests"], 42);
         sweep(&pool, 1).await.unwrap();
+        pool.close().await;
+    }
+
+    #[test]
+    fn complete_boundary_waits_for_the_disk_flush() {
+        assert_eq!(complete_before(130, 60, 5), 60);
+        assert_eq!(complete_before(131, 60, 5), 120);
+        assert_eq!(complete_before(1_000, 300, 30), 900);
+    }
+
+    #[test]
+    fn detail_is_optional_in_existing_configs() {
+        let settings: Settings = serde_json::from_value(serde_json::json!({
+            "enabled": true, "retention_hours": 48, "sampling_interval_seconds": 5,
+            "downsampling": "auto", "manual_step_seconds": 60
+        }))
+        .unwrap();
+        assert_eq!(settings.detail, Detail::Standard);
+        let high: Settings = serde_json::from_value(serde_json::json!({"detail": "high"})).unwrap();
+        assert_eq!(high.detail.points(), 480);
+        assert!(
+            serde_json::from_value::<Settings>(serde_json::json!({"detail": "ultra"})).is_err()
+        );
+    }
+
+    fn cpu_sample(at: i64, cpu: f64) -> Sample {
+        Sample::encode(
+            at,
+            &serde_json::json!({
+                "metrics": {"requests": at},
+                "live_system": {"cpu_percent": cpu},
+                "sample_window": {"gauges": {"live_system.cpu_percent": {"max": cpu}}},
+                "private": "not in overview",
+            }),
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn bucket_peaks_survive_downsampling_and_thinning() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = open_writer(&path(dir.path())).await.unwrap();
+        let start = (epoch_seconds() - 7 * 3600).div_euclid(60) * 60;
+        let mut batch = (0..12)
+            .map(|i| cpu_sample(start + i * 5, if i == 3 { 97.0 } else { 2.0 }))
+            .collect::<Vec<_>>();
+        persist(&pool, &mut batch).await.unwrap();
+        let before = read_history(
+            dir.path(),
+            HistoryRequest {
+                seconds: 8 * 3600,
+                step: 60,
+                after: None,
+                view: HistoryView::Overview,
+                before: None,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(before.len(), 1);
+        assert_eq!(before[0].at, start + 55);
+        assert_eq!(before[0].peaks["live_system.cpu_percent"], 97.0);
+        assert!(status(&before[0]).get("private").is_none());
+        sweep(&pool, 24).await.unwrap();
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM samples")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(rows, 1);
+        let after = history(dir.path(), 8 * 3600, 60, None, HistoryView::Overview)
+            .await
+            .unwrap();
+        assert_eq!(after[0].peaks["live_system.cpu_percent"], 97.0);
+        pool.close().await;
+    }
+
+    #[tokio::test]
+    async fn complete_reads_exclude_the_open_bucket() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = open_writer(&path(dir.path())).await.unwrap();
+        let now = epoch_seconds();
+        let boundary = complete_before(now, 60, 5);
+        let mut batch = vec![
+            cpu_sample(boundary - 10, 1.0),
+            cpu_sample(boundary + 1, 2.0),
+        ];
+        persist(&pool, &mut batch).await.unwrap();
+        let request = HistoryRequest {
+            seconds: 3600,
+            step: 60,
+            after: None,
+            view: HistoryView::Overview,
+            before: Some(boundary),
+        };
+        let closed = read_history(dir.path(), request).await.unwrap();
+        assert_eq!(
+            closed.iter().map(|row| row.at).collect::<Vec<_>>(),
+            vec![boundary - 10]
+        );
+        let cursor = read_history(
+            dir.path(),
+            HistoryRequest {
+                after: Some(boundary - 10),
+                ..request
+            },
+        )
+        .await
+        .unwrap();
+        assert!(cursor.is_empty());
+        let open = read_history(
+            dir.path(),
+            HistoryRequest {
+                before: None,
+                ..request
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(open.len(), 2);
+        pool.close().await;
+    }
+
+    #[tokio::test]
+    async fn other_schema_versions_start_a_new_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = path(dir.path());
+        {
+            let options = SqliteConnectOptions::new()
+                .filename(&file)
+                .create_if_missing(true);
+            let legacy = SqlitePoolOptions::new()
+                .max_connections(1)
+                .connect_with(options)
+                .await
+                .unwrap();
+            for statement in [
+                "CREATE TABLE samples (at INTEGER PRIMARY KEY NOT NULL, payload BLOB NOT NULL)",
+                "CREATE TABLE storage_usage (at INTEGER PRIMARY KEY NOT NULL, total_bytes INTEGER NOT NULL)",
+                "INSERT INTO samples VALUES (1, x'00')",
+                "INSERT INTO storage_usage VALUES (2, 4096)",
+            ] {
+                sqlx::query(statement).execute(&legacy).await.unwrap();
+            }
+            assert!(history(dir.path(), 600, 5, None, HistoryView::Overview)
+                .await
+                .unwrap()
+                .is_empty());
+            legacy.close().await;
+        }
+        let pool = open_writer(&file).await.unwrap();
+        let samples: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM samples")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(samples, 0);
+        let usage: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM storage_usage")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(usage, 1);
+        let mut batch = vec![cpu_sample(epoch_seconds() - 30, 42.0)];
+        persist(&pool, &mut batch).await.unwrap();
+        pool.close().await;
+        let pool = open_writer(&file).await.unwrap();
+        let rows = history(dir.path(), 600, 5, None, HistoryView::Overview)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].peaks["live_system.cpu_percent"], 42.0);
         pool.close().await;
     }
 }

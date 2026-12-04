@@ -3363,15 +3363,35 @@
                                                 <small data-i18n="localMetricsSamplingNote">One aggregated disk sample
                                                     per selected interval; live charts remain unchanged.</small>
                                             </label>
-                                            <label class="local-metrics-control" for="local-metrics-mode">
-                                                <span data-i18n="localMetricsMode">Visual downsampling</span>
-                                                <select id="local-metrics-mode">
-                                                    <option value="auto" data-i18n="localMetricsAuto">Automatic</option>
-                                                    <option value="manual" data-i18n="localMetricsManual">Manual
-                                                    </option>
-                                                </select>
-                                                <small data-i18n="localMetricsModeNote">Automatic adjusts the detail
-                                                    level to the selected history range.</small>
+                                            <fieldset class="local-metrics-control local-metrics-detail">
+                                                <legend data-i18n="localMetricsDetail">Chart detail</legend>
+                                                <div class="local-metrics-segmented" role="radiogroup"
+                                                    data-i18n-aria="localMetricsDetail" aria-label="Chart detail">
+                                                    <label><input type="radio" name="local-metrics-detail"
+                                                            value="low" /><span><b
+                                                                data-i18n="localMetricsDetailLow">Light</b><small>≈
+                                                                120</small></span></label>
+                                                    <label><input type="radio" name="local-metrics-detail"
+                                                            value="standard" checked /><span><b
+                                                                data-i18n="localMetricsDetailStandard">Standard</b><small>≈
+                                                                240</small></span></label>
+                                                    <label><input type="radio" name="local-metrics-detail"
+                                                            value="high" /><span><b
+                                                                data-i18n="localMetricsDetailHigh">Detailed</b><small>≈
+                                                                480</small></span></label>
+                                                </div>
+                                                <small data-i18n="localMetricsDetailNote">Points per Overview chart for
+                                                    any
+                                                    range. Fewer points load faster; stored data is unchanged.</small>
+                                            </fieldset>
+                                            <label class="check local-metrics-switch local-metrics-fixed"
+                                                for="local-metrics-fixed-step">
+                                                <input type="checkbox" id="local-metrics-fixed-step" class="switch" />
+                                                <span><strong data-i18n="localMetricsFixedStep">Fixed step instead of
+                                                        automatic</strong>
+                                                    <small data-i18n="localMetricsFixedStepNote">Advanced: the same step
+                                                        for
+                                                        every range (still at most 600 points).</small></span>
                                             </label>
                                             <label class="local-metrics-control" id="local-metrics-step-field"
                                                 for="local-metrics-step" hidden>
@@ -3391,17 +3411,51 @@
                                                     <option value="1800">30 min</option>
                                                     <option value="3600">1 h</option>
                                                     <option value="7200">2 h</option>
+                                                    <option value="10800">3 h</option>
                                                     <option value="14400">4 h</option>
+                                                    <option value="21600">6 h</option>
                                                     <option value="28800">8 h</option>
                                                     <option value="43200">12 h</option>
                                                     <option value="86400">24 h</option>
                                                 </select>
-                                                <small data-i18n="localMetricsStepNote">Minimum historical step; the
-                                                    server limits the chart to 600 points.</small>
                                             </label>
                                         </div>
                                         <p class="fine local-metrics-storage-status" id="local-metrics-storage-status"
                                             role="status" aria-live="polite"></p>
+                                        <div class="local-metrics-plan" aria-labelledby="local-metrics-plan-title">
+                                            <h3 id="local-metrics-plan-title" data-i18n="localMetricsPlanTitle">Storage
+                                                and
+                                                chart plan</h3>
+                                            <div class="local-metrics-plan-grid">
+                                                <table>
+                                                    <caption data-i18n="localMetricsPlanStored">Stored on disk</caption>
+                                                    <thead>
+                                                        <tr>
+                                                            <th data-i18n="localMetricsPlanAge">Data age</th>
+                                                            <th data-i18n="localMetricsPlanEvery">One sample per</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody id="local-metrics-plan-tiers"></tbody>
+                                                </table>
+                                                <table>
+                                                    <caption data-i18n="localMetricsPlanCharts">Overview charts
+                                                    </caption>
+                                                    <thead>
+                                                        <tr>
+                                                            <th data-i18n="localMetricsPlanRange">Range</th>
+                                                            <th data-i18n="localMetricsPlanStep">Step</th>
+                                                            <th data-i18n="localMetricsPlanPoints">Points</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody id="local-metrics-plan-ranges"></tbody>
+                                                </table>
+                                            </div>
+                                            <p class="fine" id="local-metrics-plan-rows"></p>
+                                            <p class="fine" data-i18n="localMetricsPeaksNote">CPU, RSS and cache size
+                                                charts
+                                                show the maximum of every bucket, so short spikes stay visible on long
+                                                ranges.</p>
+                                        </div>
                                     </section>
                                     <section class="local-metrics-storage"
                                         aria-labelledby="local-metrics-storage-title">
@@ -3422,7 +3476,7 @@
                                             <div><span data-i18n="localMetricsGrowth24h">Change · 24 h</span><strong
                                                     id="local-metrics-growth-24h">—</strong></div>
                                         </div>
-                                        <p class="notice" aria-live="polite">
+                                        <p class="notice local-metrics-forecast" aria-live="polite">
                                             <span><span data-i18n="localMetricsForecastTitle">Estimated size at selected
                                                     retention</span>: <b id="local-metrics-storage-forecast">—</b>
                                                 <small id="local-metrics-storage-forecast-detail"

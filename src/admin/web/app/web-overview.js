@@ -2,7 +2,7 @@ window.rustProxyWebOverview = (() => {
     const valid = n => n != null && Number.isFinite(Number(n)) && Number(n) >= 0 ? Number(n) : null;
     const show = (id, text) => { const el = $(id); if (el) el.textContent = text; };
     const fmtRate = n => n == null ? "-" : `${fmt(n, 1)}/s`;
-    const tile = id => document.querySelector(`[data-dashboard-widget="${id}"]`);
+    const tile = id => dashboardWidget(id);
     const seriesNames = {
         www_requests: ["all", "php"], www_latency: ["web", "php"],
         www_failures: ["timeout", "connection", "protocol", "capacity"],
@@ -78,6 +78,7 @@ window.rustProxyWebOverview = (() => {
         return last;
     }
     function chartPath(values, peak) {
+        if (window.rustProxyLocalHistory?.paintDeferred?.()) return "";
         let output = "", painting = false;
         values.forEach((value, i) => {
             if (value == null) { painting = false; return; }
@@ -87,6 +88,7 @@ window.rustProxyWebOverview = (() => {
         return output;
     }
     function smallPath(values) {
+        if (window.rustProxyLocalHistory?.paintDeferred?.()) return "";
         const peak = window.rustProxyChartScale.peak("web:php-small", "rate", [values]);
         return values.filter(value => value !== null).map((value, i, present) => `${i * 300 / Math.max(1, present.length - 1)},${55 - value / peak * 50}`).join(" ");
     }

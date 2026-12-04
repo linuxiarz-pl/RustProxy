@@ -5,7 +5,7 @@ window.rustProxyBackendDashboard = (() => {
     const tracked = ["requests", "errors", "inbound", "outbound", "http5xx", "timeouts", "network", "retries", "queue"];
     let previous = null;
     let previousRevision = null;
-    const card = id => document.querySelector(`[data-dashboard-widget="${id}"]`);
+    const card = id => dashboardWidget(id);
     const visible = id => card(id) && !card(id).hidden;
     const set = (id, value) => { const node = $(id); if (node) node.textContent = String(value); };
     const count = value => Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : 0;
@@ -24,10 +24,12 @@ window.rustProxyBackendDashboard = (() => {
         if (![...charts].some(visible)) reset();
     }
     function line(series, peak) {
+        if (window.rustProxyLocalHistory?.paintDeferred?.()) return "";
         if (!series.length) return "0,55 300,55";
         return series.map((value, i) => `${i * 300 / Math.max(1, series.length - 1)},${55 - value / peak * 50}`).join(" ");
     }
     function paintSeries(name, id, scale) {
+        if (window.rustProxyLocalHistory?.paintDeferred?.()) return;
         const node = $(id);
         if (node) {
             node.setAttribute("points", line(samples[name], scale));

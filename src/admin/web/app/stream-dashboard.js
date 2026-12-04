@@ -3,7 +3,7 @@ window.rustProxyStreamDashboard = (() => {
     const ids = ["stream_overview", "stream_traffic", "stream_sessions", "stream_backend_health"];
     const history = { last: null, rx: [], tx: [] };
     let wasVisible = false;
-    const card = id => document.querySelector(`[data-dashboard-widget="${id}"]`);
+    const card = id => dashboardWidget(id);
     const set = (id, value) => { const node = $(id); if (node) node.textContent = value; };
     const trafficRates = (rx, tx) => {
         set("stream-dashboard-rx-rate", rx);
@@ -23,6 +23,7 @@ window.rustProxyStreamDashboard = (() => {
         wasVisible = !card("stream_traffic")?.hidden;
     }
     function line(points) {
+        if (window.rustProxyLocalHistory?.paintDeferred?.()) return "";
         const peak = Math.max(1, ...history.rx, ...history.tx);
         return points.map((value, i) => `${i * 300 / Math.max(1, points.length - 1)},${55 - value / peak * 50}`).join(" ");
     }

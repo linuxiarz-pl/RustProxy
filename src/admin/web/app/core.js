@@ -172,6 +172,16 @@ function apiErrorMessage(path, response, value) {
     return area ? t("errorContext").replace("{area}", t(area)).replace("{message}", detail) : detail;
 }
 new MutationObserver(records => { if (!records.some(r => r.target.tagName === "DIALOG")) return; const node = toastNode(); if (!node.hidden) raiseToast(); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
+// Dashboard cards are looked up for every rendered (and replayed) sample;
+// cache the element and re-query only when it left the document.
+const dashboardWidgetNodes = new Map();
+function dashboardWidget(id) {
+    const cached = dashboardWidgetNodes.get(id);
+    if (cached?.isConnected && cached.dataset.dashboardWidget === id) return cached;
+    const node = document.querySelector(`[data-dashboard-widget="${id}"]`);
+    if (node) dashboardWidgetNodes.set(id, node); else dashboardWidgetNodes.delete(id);
+    return node;
+}
 async function api(path, options = {}) {
     const started = performance.now(), trackLatency = path.startsWith("/api/");
     try {
@@ -446,21 +456,24 @@ function resetOverviewHistory() {
     window.rustProxyMemoryBreakdown?.reset?.();
     window.rustProxyChartScale?.reset?.();
 }
-function replayOverviewSample(s) {
+// `record === false` only re-establishes rate baselines (incremental history
+// loads prime with the previous bucket) without appending chart points.
+function replayOverviewSample(s, record = true) {
     if (!s?.metrics || currentPanel !== "overview") return;
     const m = s.metrics, transformed = s.transform_metrics || {};
-    const limit = window.rustProxyOverviewSamples.getLimit();
-    connectionOpenSamples.push(Math.max(0, Number(m.active_connections) || 0));
-    connectionExchangeSamples.push(Math.max(0, Number(m.active) || 0));
-    window.rustProxyOverviewSamples.trim(connectionOpenSamples);
-    window.rustProxyOverviewSamples.trim(connectionExchangeSamples);
+    if (record) {
+        connectionOpenSamples.push(Math.max(0, Number(m.active_connections) || 0));
+        connectionExchangeSamples.push(Math.max(0, Number(m.active) || 0));
+        window.rustProxyOverviewSamples.trim(connectionOpenSamples);
+        window.rustProxyOverviewSamples.trim(connectionExchangeSamples);
+    }
     const values = [Number(m.requests) || 0, Number(m.http1_requests) || 0,
     Number(m.http2_requests) || 0, Number(m.http3_requests) || 0,
     (Number(transformed.applied) || 0) + (Number(transformed.cache_hits) || 0)];
     const change = rustProxyRateSampling.difference(previous, values, rustProxyRateSampling.now(),
         rustProxyRateSampling.cadence("overview_seconds"));
     previous = change.next;
-    if (change.deltas) {
+    if (record && change.deltas) {
         const rates = change.deltas.map(value => value / change.seconds);
         samples.push(rates[0]); transformSamples.push(rates[4]);
         for (const [i, key] of ["h1", "h2", "h3"].entries()) protocolSamples[key].push(rates[i + 1]);
@@ -468,7 +481,7 @@ function replayOverviewSample(s) {
         window.rustProxyOverviewSamples.trim(transformSamples);
         for (const values of Object.values(protocolSamples)) window.rustProxyOverviewSamples.trim(values);
     }
-    for (const key of ["h1", "h2", "h3"]) {
+    if (record) for (const key of ["h1", "h2", "h3"]) {
         websocketProtocolSamples[key].push(Number(m[`websocket_${key}_active`]) || 0);
         window.rustProxyOverviewSamples.trim(websocketProtocolSamples[key]);
     }

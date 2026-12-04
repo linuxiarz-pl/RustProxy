@@ -56,7 +56,7 @@ window.rustProxyWideOverview = (() => {
     const format = (n, unit) => n === null ? "-" : unit === "bytes" ? fmtBytes(n)
         : unit === "percent" ? `${fmt(n, 1)}%` : unit === "ms" ? `${fmt(n, 1)} ms`
             : unit === "rate" ? `${fmt(n, 1)}/s` : fmt(n);
-    const tile = id => document.querySelector(`[data-dashboard-widget="${id}"]`);
+    const tile = id => dashboardWidget(id);
     function counterRates(id, values, now, record) {
         const counters = values.map(finite);
         if (counters.some(n => n === null)) { baselines.delete(id); return counters.map(() => null); }
@@ -66,6 +66,7 @@ window.rustProxyWideOverview = (() => {
         return result.deltas ? result.deltas.map(delta => delta / result.seconds) : counters.map(() => null);
     }
     function path(values, peak) {
+        if (window.rustProxyLocalHistory?.paintDeferred?.()) return "";
         const count = values.length;
         let result = "", drawing = false;
         for (let i = 0; i < count; i++) {

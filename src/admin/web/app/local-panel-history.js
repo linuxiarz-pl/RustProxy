@@ -5,7 +5,9 @@ window.rustProxyLocalPanelHistory = (() => {
     const enabled = () => settings()?.enabled === true;
     const tr = (key, fallback) => typeof t === "function" ? t(key) : fallback;
     const byId = id => document.getElementById(id);
-    const duration = value => value >= 86400 ? `${value / 86400} d` : `${value / 3600} h`;
+    const duration = value => value >= 86400 && value % 86400 === 0 ? `${value / 86400} d`
+        : value >= 3600 && value % 3600 === 0 ? `${value / 3600} h`
+            : value >= 60 ? `${Math.round(value / 60)} min` : `${value} s`;
     const common = {
         cache: {
             scope: "cache-scope", target: "cache", groups: [
