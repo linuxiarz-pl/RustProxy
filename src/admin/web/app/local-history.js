@@ -11,6 +11,9 @@ window.rustProxyLocalHistory = (() => {
     let replayOwner = 0;
     let generation = 0;
     let loadedSignature = "";
+    // Only the most recent, downsampled window is retained. The API sends
+    // changes to its tail instead of repeating hundreds of full snapshots.
+    let cachedEntries = [];
     let activeRequest = null;
     let scheduled = false;
     // Real wall-clock timestamps of the Overview samples (up to 600 entries).
@@ -89,6 +92,16 @@ window.rustProxyLocalHistory = (() => {
     }
 
     const refreshInterval = () => Math.min(60000, Math.max(15000, currentStep * 1000 / 4));
+    function mergeEntries(previous, updates, step, seconds, now = Date.now() / 1000) {
+        const cutoff = now - seconds;
+        const buckets = new Map();
+        for (const entry of [...previous, ...updates]) {
+            if (!Number.isSafeInteger(entry?.at) || entry.at < cutoff || !entry.status?.metrics) continue;
+            const key = Math.floor(entry.at / step);
+            if (!buckets.has(key) || buckets.get(key).at < entry.at) buckets.set(key, entry);
+        }
+        return [...buckets.values()].sort((a, b) => a.at - b.at).slice(-600);
+    }
     function rememberLive() {
         if (!isHistory()) { recordFlag = true; timestamps = []; return; }
         if (replaying) return;
@@ -115,7 +128,7 @@ window.rustProxyLocalHistory = (() => {
         activeRequest = null;
         if (!isHistory()) {
             const hadHistory = loadedSignature !== "";
-            loadedSignature = ""; replaying = false; replayOwner = 0;
+            loadedSignature = ""; cachedEntries = []; replaying = false; replayOwner = 0;
             timestamps = [];
             currentStep = 3; recordFlag = true; lastLoadedAt = 0;
             if (typeof rustProxyRateSampling !== "undefined") rustProxyRateSampling.replay(null);
@@ -141,24 +154,47 @@ window.rustProxyLocalHistory = (() => {
         const request = new AbortController();
         activeRequest = request;
         try {
-            const result = await api(`/api/metrics/local/history?seconds=${seconds}&step=${step}`,
+            const reuse = signature === loadedSignature && cachedEntries.length > 0;
+            const url = `/api/metrics/local/history?seconds=${seconds}&step=${step}`;
+            let result = await api(url + (reuse ? `&after=${cachedEntries.at(-1).at}` : ""),
                 { signal: request.signal });
             if (id !== generation || !isHistory() || currentPanel !== "overview") return;
-            const entries = Array.isArray(result.samples) ? result.samples : [];
+            // A server-side resolution change invalidates the bucket identities.
+            if (reuse && Number(result.step_seconds) !== currentStep) {
+                result = await api(url, { signal: request.signal });
+                if (id !== generation || !isHistory() || currentPanel !== "overview") return;
+            }
             const interval = Number(result.step_seconds) || 3;
+            const updates = Array.isArray(result.samples) ? result.samples : [];
+            const nextEntries = mergeEntries(
+                reuse && interval === currentStep ? cachedEntries : [], updates, interval, seconds);
+            const entriesChanged = nextEntries.length !== cachedEntries.length || nextEntries.some((entry, i) => entry !== cachedEntries[i]);
+            const appendOnly = reuse && interval === currentStep && nextEntries.length > cachedEntries.length &&
+                cachedEntries.every((entry, i) => nextEntries[i] === entry);
+            const replayFrom = appendOnly ? cachedEntries.length : 0;
+            const precedingAt = appendOnly ? cachedEntries.at(-1).at : null;
+            cachedEntries = nextEntries;
+            loadedSignature = signature;
+            currentStep = interval;
+            if (!entriesChanged) {
+                announce(cachedEntries.length ? `${cachedEntries.length} ${label("localMetricsPoints", "points")} · ${duration(interval)} ${label("localMetricsHistoryStep", "history")}`
+                    : label("localMetricsNoData", "No saved history yet"));
+                return;
+            }
             const history = window.rustProxyDashboardHistory;
             if (!history) return;
             replaying = true;
             replayOwner = id;
-            currentStep = interval;
-            timestamps = [];
-            history.reset();
+            if (!appendOnly) {
+                timestamps = [];
+                history.reset();
+            }
             const baseAt = Date.now(), baseClock = performance.now();
-            let earlier = null;
+            let earlier = precedingAt;
             try {
-                for (let index = 0; index < entries.length; index++) {
+                for (let index = replayFrom; index < cachedEntries.length; index++) {
                     if (id !== generation || !isHistory() || currentPanel !== "overview") return;
-                    const entry = entries[index];
+                    const entry = cachedEntries[index];
                     const at = Number(entry.at);
                     if (!Number.isFinite(at) || !entry.status?.metrics) continue;
                     const clock = baseClock - (baseAt - at * 1000);
@@ -178,14 +214,12 @@ window.rustProxyLocalHistory = (() => {
                 }
             }
             if (id !== generation || !isHistory() || currentPanel !== "overview") return;
-            loadedSignature = signature;
             history.redraw();
-            announce(entries.length ? `${timestamps.length} ${label("localMetricsPoints", "points")} · ${duration(interval)} ${label("localMetricsHistoryStep", "history")}`
+            announce(cachedEntries.length ? `${timestamps.length} ${label("localMetricsPoints", "points")} · ${duration(interval)} ${label("localMetricsHistoryStep", "history")}`
                 : label("localMetricsNoData", "No saved history yet"));
             if (latestStatus) renderStatus(latestStatus, false);
         } catch (error) {
             if (id !== generation || request.signal.aborted) return;
-            loadedSignature = signature;
             announce(`${label("localMetricsLoadError", "Cannot read saved history")}: ${error.message}`);
             if (error.status === 401 && typeof lock === "function") lock();
         } finally {

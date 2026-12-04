@@ -3,6 +3,8 @@
 struct LocalMetricsHistoryQuery {
     seconds: Option<u32>,
     step: Option<u32>,
+    after: Option<i64>,
+    view: Option<crate::local_metrics::HistoryView>,
 }
 
 async fn local_metrics_history(
@@ -23,6 +25,12 @@ async fn local_metrics_history(
             "requested range exceeds local metrics retention".into(),
         ));
     }
+    if query.after.is_some_and(|after| after < 0) {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "invalid history cursor".into(),
+        ));
+    }
     let step = settings
         .effective_step(seconds, query.step)
         .map_err(|error| ApiError(StatusCode::BAD_REQUEST, error.to_string()))?;
@@ -32,15 +40,21 @@ async fn local_metrics_history(
             "metrics data directory unavailable".into(),
         )
     })?;
-    let points = crate::local_metrics::history(dir, seconds, step)
-        .await
-        .map_err(|error| {
-            tracing::warn!(%error, "cannot read local metrics history");
-            ApiError(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "local metrics history unavailable".into(),
-            )
-        })?;
+    let points = crate::local_metrics::history(
+        dir,
+        seconds,
+        step,
+        query.after,
+        query.view.unwrap_or_default(),
+    )
+    .await
+    .map_err(|error| {
+        tracing::warn!(%error, "cannot read local metrics history");
+        ApiError(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "local metrics history unavailable".into(),
+        )
+    })?;
     Ok(Json(json!({
         "seconds": seconds,
         "step_seconds": step,

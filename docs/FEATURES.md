@@ -7,7 +7,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 ## Local Overview metric retention
 
 - **Optional (off by default)** persistent main-dashboard metrics in a dedicated `metrics.sqlite3` database in the application data directory, with Zstandard compression and automatic cleanup.
-- **24 h default, 30 days maximum**, with independent 1/5/10/30-second disk sampling, automatic/manual visual downsampling, timestamped charts and capped historical responses and uninterrupted higher-resolution live charts. Settings shows database + WAL/SHM disk usage, 1 h / 24 h changes and a persistent 24-hour size graph. See [Local metrics](LOCAL_METRICS.md).
+- **24 h default, 30 days maximum**, with independent 1/5/10/30-second disk sampling, automatic/manual visual downsampling, timestamped charts, incremental history refreshes, capped historical responses and uninterrupted higher-resolution live charts. Settings shows database + WAL/SHM disk usage, 1 h / 24 h changes and a persistent 24-hour size graph. See [Local metrics](LOCAL_METRICS.md).
 
 ## Reverse proxy
 
@@ -97,7 +97,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Prometheus exporter with token/CIDR protection, JSON metrics and a compact summary endpoint.
 - Cache and Traffic scope selectors include Docker-generated Vhosts with readable container/domain/agent labels and a Docker-inventory fingerprint, even when the saved configuration revision is unchanged.
 - Lightweight revision-aware polling views for Cache, Traffic and Transform keep the administration panel responsive without repeatedly transferring static configuration.
-- Opt-in SQLite metrics history for Overview, on-demand global Cache and Transform graphs and host/process/network trends in System information; a retention-size projection based on measured database growth in Settings → Local metrics.
+- Opt-in SQLite metrics history for Overview, on-demand global Cache and Transform graphs and host/process/network trends in System information with shared axes/hover tooltips and field-limited responses; a retention-size projection based on measured database growth in Settings → Local metrics.
 - Grafana dashboard and Nagios checks included.
 
 ![Live logs](images/logs.png)

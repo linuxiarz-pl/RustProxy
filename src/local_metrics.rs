@@ -577,7 +577,62 @@ pub struct HistoricalSample {
     pub status: Value,
 }
 
-pub async fn history(data_dir: &Path, seconds: u32, step: u32) -> Result<Vec<HistoricalSample>> {
+/// The stored snapshot remains complete. These projections reduce the JSON sent
+/// to narrow, on-demand charts without changing the persistent database format.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HistoryView {
+    #[default]
+    Full,
+    Cache,
+    Transform,
+    System,
+}
+
+fn history_view(status: Value, view: HistoryView) -> Value {
+    let (section, fields): (&str, &[&str]) = match view {
+        HistoryView::Full => return status,
+        HistoryView::Cache => (
+            "cache",
+            &["hits", "misses", "bypasses", "resident_bytes", "cold_bytes"],
+        ),
+        HistoryView::Transform => (
+            "transform_metrics",
+            &["applied", "cache_hits", "skipped", "errors"],
+        ),
+        HistoryView::System => (
+            "system",
+            &[
+                "cpu_percent",
+                "process_cpu_percent",
+                "memory_used_bytes",
+                "process_rss_bytes",
+                "network_rx_bytes_per_second",
+                "network_tx_bytes_per_second",
+            ],
+        ),
+    };
+    let source = status.get(section).and_then(Value::as_object);
+    let selected = fields
+        .iter()
+        .filter_map(|field| {
+            source?
+                .get(*field)
+                .map(|value| ((*field).to_owned(), value.clone()))
+        })
+        .collect::<serde_json::Map<_, _>>();
+    let mut result = serde_json::Map::new();
+    result.insert(section.to_owned(), Value::Object(selected));
+    Value::Object(result)
+}
+
+pub async fn history(
+    data_dir: &Path,
+    seconds: u32,
+    step: u32,
+    after: Option<i64>,
+    view: HistoryView,
+) -> Result<Vec<HistoricalSample>> {
     let database = path(data_dir);
     if !database.is_file() {
         return Ok(Vec::new());
@@ -592,9 +647,10 @@ pub async fn history(data_dir: &Path, seconds: u32, step: u32) -> Result<Vec<His
         .await?;
     let cutoff = epoch_seconds() - i64::from(seconds);
     let rows = sqlx::query(
-        "SELECT s.at, s.payload FROM samples s JOIN (SELECT MAX(at) AS at FROM samples WHERE at >= ? GROUP BY at / ?) b ON b.at = s.at ORDER BY s.at DESC LIMIT ?",
+        "SELECT s.at, s.payload FROM samples s JOIN (SELECT MAX(at) AS at FROM samples WHERE at >= ? AND at > ? GROUP BY at / ?) b ON b.at = s.at ORDER BY s.at DESC LIMIT ?",
     )
     .bind(cutoff)
+    .bind(after.unwrap_or(i64::MIN))
     .bind(i64::from(step))
     .bind(i64::from(MAX_HISTORY_POINTS))
     .fetch_all(&pool)
@@ -609,7 +665,7 @@ pub async fn history(data_dir: &Path, seconds: u32, step: u32) -> Result<Vec<His
                 .context("invalid compressed metrics sample")?;
             output.push(HistoricalSample {
                 at,
-                status: serde_json::from_slice(&body)?,
+                status: history_view(serde_json::from_slice(&body)?, view),
             });
         }
         Ok(output)
@@ -717,7 +773,9 @@ mod tests {
             .collect::<Vec<_>>();
         persist(&pool, &mut batch).await.unwrap();
         sweep(&pool, 1).await.unwrap();
-        let points = history(dir.path(), 3600, 60).await.unwrap();
+        let points = history(dir.path(), 3600, 60, None, HistoryView::Full)
+            .await
+            .unwrap();
         assert!(!points.is_empty());
         assert!(points.len() <= 6);
         pool.close().await;
@@ -755,6 +813,76 @@ mod tests {
             .is_empty());
     }
 
+    #[test]
+    fn history_views_include_only_the_fields_used_by_each_panel() {
+        let source = serde_json::json!({
+            "metrics": {"requests": 100},
+            "cache": {"hits": 5, "misses": 2, "bypasses": 1,
+                "resident_bytes": 1024, "cold_bytes": 2048, "private_key": "never-send"},
+            "transform_metrics": {"applied": 2, "cache_hits": 3, "skipped": 4, "errors": 5, "unused": 9},
+            "system": {"cpu_percent": 12.5, "process_cpu_percent": 4.5,
+                "memory_used_bytes": 1024, "process_rss_bytes": 512,
+                "network_rx_bytes_per_second": 3, "network_tx_bytes_per_second": 2,
+                "host_id": "never-send"},
+        });
+        assert_eq!(history_view(source.clone(), HistoryView::Full), source);
+        let cache = history_view(source.clone(), HistoryView::Cache);
+        assert_eq!(cache.as_object().unwrap().len(), 1);
+        assert_eq!(cache["cache"].as_object().unwrap().len(), 5);
+        assert_eq!(cache["cache"]["hits"], 5);
+        assert!(cache["cache"].get("private_key").is_none());
+        let transform = history_view(source.clone(), HistoryView::Transform);
+        assert_eq!(transform["transform_metrics"].as_object().unwrap().len(), 4);
+        assert_eq!(transform["transform_metrics"]["cache_hits"], 3);
+        let system = history_view(source, HistoryView::System);
+        assert_eq!(system["system"].as_object().unwrap().len(), 6);
+        assert_eq!(system["system"]["cpu_percent"], 12.5);
+        assert!(system["system"].get("host_id").is_none());
+    }
+
+    #[tokio::test]
+    async fn history_cursor_returns_only_new_buckets_and_updates_last_bucket() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = open_writer(&path(dir.path())).await.unwrap();
+        let start = (epoch_seconds() - 150).div_euclid(60) * 60 + 2;
+        let sample = |at| Sample {
+            at,
+            document: format!(r#"{{"metrics":{{"requests":{at}}},"cache":{{"hits":{at}}}}}"#)
+                .into_bytes(),
+        };
+        let mut initial = vec![sample(start), sample(start + 1)];
+        persist(&pool, &mut initial).await.unwrap();
+        let first = history(dir.path(), 600, 60, None, HistoryView::Full)
+            .await
+            .unwrap();
+        assert_eq!(first.len(), 1);
+        assert_eq!(first[0].at, start + 1);
+        assert!(
+            history(dir.path(), 600, 60, Some(start + 1), HistoryView::Full)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        let mut additional = vec![sample(start + 2), sample(start + 60)];
+        persist(&pool, &mut additional).await.unwrap();
+        let delta = history(dir.path(), 600, 60, Some(start + 1), HistoryView::Cache)
+            .await
+            .unwrap();
+        assert_eq!(
+            delta.iter().map(|row| row.at).collect::<Vec<_>>(),
+            vec![start + 2, start + 60]
+        );
+        assert_eq!(delta[0].status["cache"]["hits"], start + 2);
+        assert!(delta[0].status.get("metrics").is_none());
+        assert!(
+            history(dir.path(), 600, 60, Some(start + 60), HistoryView::Full)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        pool.close().await;
+    }
+
     #[tokio::test]
     async fn database_roundtrip_and_retention() {
         let dir = tempfile::tempdir().unwrap();
@@ -768,7 +896,9 @@ mod tests {
         assert!(batch.is_empty());
         let usage = storage_history(dir.path()).await.unwrap();
         assert_eq!(usage.oldest_sample_at, Some(now - 2));
-        let results = history(dir.path(), 600, 1).await.unwrap();
+        let results = history(dir.path(), 600, 1, None, HistoryView::Full)
+            .await
+            .unwrap();
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].status["metrics"]["requests"], 42);
         sweep(&pool, 1).await.unwrap();

@@ -154,6 +154,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn local_metrics_history_validates_cursor_and_projection() {
+        let mut config = Config::default();
+        config.local_metrics.enabled = true;
+        let (router, store, _dir, secret, _) = fixture_with_metrics_dir(config, true).await;
+        let cookie = format!("{}={secret}", auth::COOKIE_NAME);
+        for path in [
+            "/api/metrics/local/history?seconds=60&after=-1",
+            "/api/metrics/local/history?seconds=60&view=unknown",
+        ] {
+            let response = router
+                .clone()
+                .oneshot(
+                    request(path)
+                        .header("cookie", &cookie)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{path}");
+        }
+        for view in ["full", "cache", "transform", "system"] {
+            let response = router
+                .clone()
+                .oneshot(
+                    request(&format!(
+                        "/api/metrics/local/history?seconds=60&after=1&view={view}"
+                    ))
+                    .header("cookie", &cookie)
+                    .body(Body::empty())
+                    .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK, "{view}");
+            assert_eq!(json_body(response).await["samples"], json!([]));
+        }
+        store.close().await;
+    }
+
+    #[tokio::test]
     async fn local_metrics_storage_is_session_only_and_available_when_disabled() {
         let (router, store, dir, secret, _) =
             fixture_with_metrics_dir(Config::default(), true).await;

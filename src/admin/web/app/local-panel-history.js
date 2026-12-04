@@ -85,6 +85,11 @@ window.rustProxyLocalPanelHistory = (() => {
         const svg = document.createElementNS(svgNS, "svg");
         svg.setAttribute("viewBox", "0 0 900 180"); svg.setAttribute("preserveAspectRatio", "none");
         svg.setAttribute("role", "img"); svg.setAttribute("aria-label", head.textContent);
+        svg.classList.add("local-panel-history-svg");
+        svg.historyPlot = {
+            rows: valid, names: group.fields.map(field => field[2]), peak: max,
+            unit: group.kind === "bytes-rate" ? "bytes/s" : group.kind,
+        };
         const grid = document.createElementNS(svgNS, "path"); grid.setAttribute("class", "chart-grid");
         grid.setAttribute("d", "M0 50H900 M0 90H900 M0 130H900"); svg.append(grid);
         group.fields.forEach((field, index) => {
@@ -168,14 +173,26 @@ window.rustProxyLocalPanelHistory = (() => {
         if (status) status.textContent = tr("localMetricsLoading", "Loading saved history…");
         if (button) button.disabled = true;
         try {
-            const result = await api(`/api/metrics/local/history?seconds=${current.range}`, { signal: controller.signal });
+            const result = await api(`/api/metrics/local/history?seconds=${current.range}&view=${id}`, { signal: controller.signal });
             if (token !== current.generation || !active(id) || !current.shown) return;
             const entries = Array.isArray(result.samples) ? result.samples
                 .filter(row => Number.isSafeInteger(row?.at) && row.status).sort((a, b) => a.at - b.at) : [];
-            if (area) area.replaceChildren(...definition.groups.map(group => {
-                const rows = group.kind === "rate" ? rateRows(entries, group.fields) : gaugeRows(entries, group.fields);
-                return makePlot(group, rows);
-            }));
+            if (area) {
+                area.replaceChildren(...definition.groups.map(group => {
+                    const rows = group.kind === "rate" ? rateRows(entries, group.fields) : gaugeRows(entries, group.fields);
+                    return makePlot(group, rows);
+                }));
+                // Attach the same axis/hover machinery used by the live plots,
+                // after the SVGs have entered the document.
+                for (const svg of area.querySelectorAll("svg.local-panel-history-svg")) {
+                    const plot = svg.historyPlot;
+                    window.rustProxyChartScale?.axes(svg, plot.peak, plot.unit, plot.rows.length, {
+                        top: 15 / 180, bottom: 170 / 180,
+                        historyRows: plot.rows, historyNames: plot.names, historyRangeSeconds: current.range,
+                    });
+                    delete svg.historyPlot;
+                }
+            }
             if (status) status.textContent = entries.length
                 ? `${entries.length} ${tr("localMetricsPoints", "points")} · ${duration(Number(result.step_seconds) || 0)}`
                 : tr("localMetricsNoData", "No saved history yet");
