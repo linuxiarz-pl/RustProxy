@@ -75,6 +75,7 @@ const UI_PANEL_ICONS = Object.freeze({
     overview: "grid", vhosts: "network", "web-server": "globe", "docker-vhosts": "box",
     redirects: "route", notfound: "fileX", streams: "transfer", "acl-profiles": "shield",
     tls: "certificate", traffic: "activity", cache: "database", transform: "wand", settings: "settings",
+    "metrics-history": "history",
 });
 const UI_SETTINGS_TAB_ICONS = Object.freeze({
     appearance: "palette", listeners: "plug", connections: "globe", "docker-agents": "box",

@@ -3858,7 +3858,8 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 #panel-settings .settings-tabs.sub-tabs,
 #panel-tls .settings-tabs.certificate-tabs,
-#panel-traffic .settings-tabs.traffic-tabs {
+#panel-traffic .settings-tabs.traffic-tabs,
+#panel-metrics-history .settings-tabs.mh-tabs {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -3873,7 +3874,8 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 #panel-settings .settings-tabs.sub-tabs button,
 #panel-tls .settings-tabs.certificate-tabs button,
-#panel-traffic .settings-tabs.traffic-tabs button {
+#panel-traffic .settings-tabs.traffic-tabs button,
+#panel-metrics-history .settings-tabs.mh-tabs button {
   width: auto;
   min-width: 0;
   margin-bottom: -1px;
@@ -3889,14 +3891,16 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 #panel-settings .settings-tabs.sub-tabs button:hover,
 #panel-tls .settings-tabs.certificate-tabs button:hover,
-#panel-traffic .settings-tabs.traffic-tabs button:hover {
+#panel-traffic .settings-tabs.traffic-tabs button:hover,
+#panel-metrics-history .settings-tabs.mh-tabs button:hover {
   background: var(--panel2);
   color: var(--text);
 }
 
 #panel-settings .settings-tabs.sub-tabs button[aria-selected=true],
 #panel-tls .settings-tabs.certificate-tabs button[aria-selected=true],
-#panel-traffic .settings-tabs.traffic-tabs button[aria-selected=true] {
+#panel-traffic .settings-tabs.traffic-tabs button[aria-selected=true],
+#panel-metrics-history .settings-tabs.mh-tabs button[aria-selected=true] {
   border-bottom-color: var(--green);
   background: transparent;
   color: var(--text);
@@ -3904,7 +3908,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   box-shadow: none;
 }
 
-html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(#panel-settings .settings-tabs.sub-tabs, #panel-tls .settings-tabs.certificate-tabs, #panel-traffic .settings-tabs.traffic-tabs) {
+html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(#panel-settings .settings-tabs.sub-tabs, #panel-tls .settings-tabs.certificate-tabs, #panel-traffic .settings-tabs.traffic-tabs, #panel-metrics-history .settings-tabs.mh-tabs) {
   border-radius: 0 !important;
 }
 
@@ -5715,7 +5719,7 @@ html[data-button-style=compact] .settings-tabs button {
   font-size: 11px;
 }
 
-html[data-button-style=compact] :is(#panel-settings .settings-tabs.sub-tabs, #panel-tls .settings-tabs.certificate-tabs, #panel-traffic .settings-tabs.traffic-tabs) button {
+html[data-button-style=compact] :is(#panel-settings .settings-tabs.sub-tabs, #panel-tls .settings-tabs.certificate-tabs, #panel-traffic .settings-tabs.traffic-tabs, #panel-metrics-history .settings-tabs.mh-tabs) button {
   padding: 4px 10px;
 }
 
@@ -6258,10 +6262,6 @@ html[data-button-style=compact] .file-log-tab {
   border-inline: 1px solid var(--accent);
 }
 
-.mh-tabs {
-  grid-template-columns: repeat(4, minmax(110px, 200px));
-  margin-bottom: var(--mh-gap);
-}
 
 .mh-series {
   display: grid;

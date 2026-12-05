@@ -2,7 +2,7 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
-## 0.46.1 — Metrics history page
+## 0.46.2 — Metrics history page
 
 - **Metrics history:** new menu item under Overview, shown only while local metrics are enabled, with four sub-tabs sharing the range and previous-period controls.
 - **Objects:** every object with stored history (vhosts, Docker services, Web Services, backend pools) with type filters, search, sparklines, range totals, comparison of up to four objects, previous-period overlay and a *Most active in this range* ranking.
@@ -13,11 +13,15 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Longer retention:** local metrics retention can be set in hours or days, from 1 hour up to 365 days; data older than 30 days is kept at one sample per hour. Range buttons add 90 and 365 days.
 - **Enlarged charts:** every stored-history chart opens in a large window, reloaded at the finest step for the range; dragging across it zooms into a time window read again at a finer step.
 - **Tabs:** Vhosts, Web Server and Docker keep their live view; their *Metrics* button opens the page filtered to their objects. Cache and Transform replace their database-history panels with a *Metrics* button that opens their Proxy section. *Open in tab* returns with the object prefilled in the tab search (Docker services by domain).
-- **Readable names:** vhost and backend-pool objects use the same labels as the Cache vhost filter (domains, Docker services with their agent).
 - **Accurate totals:** range totals sum positive counter increments, so a restart inside the range no longer drops the traffic counted before it.
 - **API:** new `GET /api/metrics/local/entities/summary`, `GET /api/metrics/local/catalog`, `GET /api/metrics/local/series` and `/api/metric-views` (list, create, update, delete); history endpoints accept `until` and `view=proxy`; the entity listing also returns `catalog` labels.
 - **Web Server handlers:** responses from fcgiwrap and generic FastCGI handlers are counted as *FastCGI/CGI* instead of PHP (`fastcgi_requests`, Prometheus `kind="fastcgi"`); the Overview tile is now *Static / PHP / FastCGI* with a fourth segment. Capacity, requests/s, latency, traffic and failure widgets that aggregate every FastCGI handler are labelled *FastCGI* instead of *PHP*, as are the shared FastCGI fields of a Web Service and the Prometheus help texts (metric names unchanged).
-- **Fixes:** direct links to `/web-server` and `/metrics-history` survive the login page; button, select and search heights follow the button-size setting across the dashboard.
+- **Fixes:** direct links to `/metrics-history` (including saved-view links) survive the login page.
+
+## 0.46.1 — Control sizes and readable object names
+
+- **Readable names:** vhost and backend-pool objects use the same labels as the Cache vhost filter (domains, Docker services with their agent).
+- **Fixes:** direct links to `/web-server` survive the login page; button, select and search heights follow the button-size setting across the dashboard.
 
 ## 0.46.0 — Optional per-object history
 
