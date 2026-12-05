@@ -280,7 +280,7 @@ async fn forward_request(
         || snapshot.global_security.rate_limit.needs_geoip()
     {
         country = cloudflare_country
-            .clone()
+            .take()
             .or_else(|| state.geoip.load().country(context.client_ip));
         country_resolved = true;
         if capture_country {
@@ -343,14 +343,9 @@ async fn forward_request(
                 || frontend.route_conditions_country)
         {
             country = cloudflare_country
-                .clone()
+                .take()
                 .or_else(|| state.geoip.load().country(context.client_ip));
             country_resolved = true;
-        }
-        if capture_country {
-            if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
-                *exchange.country.lock().unwrap_or_else(|e| e.into_inner()) = country.clone();
-            }
         }
         if !crate::acl::allows_profiles_with_country(
             &frontend.profile_policies,
@@ -589,13 +584,8 @@ async fn forward_request(
             && !country_resolved
         {
             country = cloudflare_country
-                .clone()
+                .take()
                 .or_else(|| state.geoip.load().country(context.client_ip));
-            if capture_country {
-                if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
-                    *exchange.country.lock().unwrap_or_else(|e| e.into_inner()) = country.clone();
-                }
-            }
         }
         if !crate::acl::allows_with_country(
             route.profile_acl.as_ref(),

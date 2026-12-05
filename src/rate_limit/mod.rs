@@ -360,9 +360,13 @@ impl Limiter {
         let Some((limit, ua_index)) = settings.effective(country, user_agent) else {
             return Ok(());
         };
+        let ua_key;
         let bucket_key = match ua_index {
-            Some(index) => format!("{vhost}\u{1f}ua:{index}"),
-            None => vhost.to_owned(),
+            Some(index) => {
+                ua_key = format!("{vhost}\u{1f}ua:{index}");
+                ua_key.as_str()
+            }
+            None => vhost,
         };
         let now = Instant::now();
         let mut state = lock(&self.state);
@@ -373,7 +377,7 @@ impl Limiter {
         state.sweep_expired(now, false);
         let new_client = !state
             .buckets
-            .get(&bucket_key)
+            .get(bucket_key)
             .is_some_and(|clients| clients.contains_key(&client));
         if new_client && state.bucket_count >= MAX_BUCKETS {
             state.sweep_expired(now, true);
@@ -386,16 +390,17 @@ impl Limiter {
         if new_client {
             state.bucket_count = state.bucket_count.saturating_add(1);
         }
-        let bucket = state
-            .buckets
-            .entry(bucket_key)
-            .or_default()
-            .entry(client)
-            .or_insert(Bucket {
-                started: now,
-                count: 0,
-                window_seconds: limit.window_seconds,
-            });
+        if !state.buckets.contains_key(bucket_key) {
+            state.buckets.insert(bucket_key.to_owned(), HashMap::new());
+        }
+        let Some(clients) = state.buckets.get_mut(bucket_key) else {
+            return Ok(());
+        };
+        let bucket = clients.entry(client).or_insert(Bucket {
+            started: now,
+            count: 0,
+            window_seconds: limit.window_seconds,
+        });
         if bucket.window_seconds != limit.window_seconds
             || now.duration_since(bucket.started) >= Duration::from_secs(limit.window_seconds)
         {

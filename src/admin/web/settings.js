@@ -219,12 +219,13 @@
       return node;
     };
     box.replaceChildren(
-      tile("security-account-card", $("session-user")?.textContent || "-", "securitySummaryAccount", $("session-expiry")?.textContent || "", "ok"),
+      tile("security-account-card", sessionInfo?.username || "-", "securitySummaryAccount", sessionInfo ? t("expires") + formatDateTime(sessionInfo.expires_at * 1000) : "", ""),
       tile("api-tokens-card", String(tokens.length), "securitySummaryTokens", tokens.length ? `${tokens.length - rw} RO · ${rw} RW · ${t("securitySummaryTokensLine")}` : t("apiTokenEmpty"), rw ? "warn" : ""),
       tile("security-policy-card", String(policies), "securitySummaryPolicies", policies ? t("securitySummaryPoliciesLine") : t("securitySummaryNoPolicies"), "")
     );
   }
-  for (const id of ["api-token-list", "host-policy-list", "session-user", "session-expiry"]) { const node = $(id); if (node && typeof MutationObserver !== "undefined") new MutationObserver(renderSecuritySummary).observe(node, { childList: true, characterData: true, subtree: true }); }
+  window.rustProxySecuritySummary = renderSecuritySummary;
+  for (const id of ["api-token-list", "host-policy-list"]) { const node = $(id); if (node && typeof MutationObserver !== "undefined") new MutationObserver(renderSecuritySummary).observe(node, { childList: true, characterData: true, subtree: true }); }
   renderSecuritySummary();
   function parseIp(text, collapseMapped = true) {
     let value = String(text || "").trim().replace(/^\[|\]$/g, "");

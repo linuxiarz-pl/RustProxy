@@ -133,7 +133,6 @@
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--line);
-  border-left: 3px solid var(--accent);
   background: var(--panel2);
   border-radius: var(--rp-radius-surface, 0px);
 }

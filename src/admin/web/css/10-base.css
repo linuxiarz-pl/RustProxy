@@ -891,7 +891,6 @@ progress::-moz-progress-bar {
 
 .page-editor.is-previewed>.page-editor-summary {
   background: var(--panel2);
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .page-editor-head {
@@ -948,7 +947,6 @@ progress::-moz-progress-bar {
   min-width: 0;
   padding: 4px 10px 12px 30px;
   background: var(--panel2);
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .page-editor-controls[hidden] {

@@ -143,7 +143,7 @@ const UI_ID_ICONS = Object.freeze({
     "overview-layout-unlock": "unlock", "overview-inline-save": "lock", "overview-inline-compact": "grid",
     "overview-layout-open": "layers", "overview-layout-open-settings": "layers",
     "overview-presets-close": "x", "overview-presets-save": "save", "overview-presets-factory": "undo",
-    "docker-settings-open": "settings", "settings-vhost-open": "network", "settings-file-logs-open": "list",
+    "docker-settings-open": "settings", "settings-file-logs-open": "list",
     "log-format-open": "sliders", "file-log-tab-counts": "hash", "refresh-reset": "undo",
     "acme-submit": "certificate", "geoip-update-now": "download",
     "cache-panel-cleanup": "eraser", "cache-invalidation-open": "ban", "cache-bans-open": "ban",

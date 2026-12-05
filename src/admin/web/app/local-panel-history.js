@@ -66,8 +66,11 @@ window.rustProxyLocalPanelHistory = (() => {
             const empty = document.createElement("p"); empty.className = "fine";
             empty.textContent = tr("localMetricsNoData", "No saved history yet"); figure.append(empty); return figure;
         }
-        const max = group.kind === "percent" ? Math.max(100, ...valid.flatMap(row => row.values.filter(v => v !== null)))
-            : Math.max(1e-9, ...valid.flatMap(row => row.values.filter(v => v !== null)));
+        const hidden = group.hidden || new Set();
+        const shown = group.fields.map((_, index) => index).filter(index => !hidden.has(index));
+        const peakOf = indexes => valid.flatMap(row => indexes.map(index => row.values[index]).filter(v => v !== null));
+        const visible = peakOf(shown).length ? peakOf(shown) : peakOf(group.fields.map((_, index) => index));
+        const max = Math.max(group.kind === "percent" ? 100 : 1e-9, ...visible);
         const svg = document.createElementNS(svgNS, "svg");
         svg.setAttribute("viewBox", "0 0 900 180"); svg.setAttribute("preserveAspectRatio", "none");
         svg.setAttribute("role", "img"); svg.setAttribute("aria-label", head.textContent);
@@ -80,7 +83,7 @@ window.rustProxyLocalPanelHistory = (() => {
         grid.setAttribute("d", "M0 50H900 M0 90H900 M0 130H900"); svg.append(grid);
         group.fields.forEach((field, index) => {
             let path = "", drawing = false;
-            for (const row of valid) {
+            for (const row of hidden.has(index) ? [] : valid) {
                 const value = row.values[index];
                 if (value === null) { drawing = false; continue; }
                 const x = ((row.at - start) / (end - start) * 900).toFixed(2);
@@ -90,6 +93,7 @@ window.rustProxyLocalPanelHistory = (() => {
             const line = document.createElementNS(svgNS, "path");
             line.setAttribute("d", path.trim());
             line.setAttribute("class", `local-panel-history-line local-panel-history-series-${index}`);
+            if (hidden.has(index)) line.classList.add("is-off");
             svg.append(line);
         });
         figure.append(svg);
@@ -99,23 +103,40 @@ window.rustProxyLocalPanelHistory = (() => {
         footer.append(dates);
         const legend = document.createElement("div"); legend.className = "local-panel-history-legend";
         group.fields.forEach((field, index) => {
-            const entry = document.createElement("span"); entry.className = `local-panel-history-series-${index}`;
+            const toggle = typeof group.onToggle === "function" && group.fields.length > 1;
+            const entry = document.createElement(toggle ? "button" : "span");
+            entry.className = `local-panel-history-series-${index}`;
             const mark = document.createElement("i"); const values = valid.map(row => row.values[index]);
             const recent = values.findLast(value => value !== null);
             entry.append(mark, document.createTextNode(`${field[2]}: ${recent === undefined ? "—" : format(group.kind, recent)}`));
+            if (toggle) {
+                const off = hidden.has(index);
+                entry.type = "button"; entry.dataset.uiIconName = "none";
+                entry.classList.toggle("is-off", off);
+                entry.setAttribute("aria-pressed", String(!off));
+                entry.title = tr("historySeriesToggle", "Show or hide this series");
+                entry.disabled = !off && shown.length === 1;
+                entry.addEventListener("click", () => group.onToggle(index));
+            }
             legend.append(entry);
         });
         footer.append(legend); figure.append(footer);
         return figure;
     }
-    function plotFigure(plot) {
+    function toggleSeries(plot, index) {
+        plot.hidden ||= new Set();
+        if (plot.hidden.has(index)) plot.hidden.delete(index);
+        else if (plot.names.length - plot.hidden.size > 1) plot.hidden.add(index);
+    }
+    const focusSeries = (root, index) => root?.querySelectorAll(".local-panel-history-legend>button")[index]?.focus();
+    function plotFigure(plot, onToggle) {
         const figure = makePlot({
-            title: plot.title, fallback: plot.fallback, kind: plot.kind,
+            title: plot.title, fallback: plot.fallback, kind: plot.kind, hidden: plot.hidden, onToggle,
             fields: plot.names.map(name => [null, null, name]),
         }, plot.rows);
         for (const index of plot.dashed || []) {
             figure.querySelectorAll(".local-panel-history-line")[index]?.classList.add("is-ghost");
-            figure.querySelectorAll(".local-panel-history-legend>span")[index]?.classList.add("is-ghost");
+            figure.querySelectorAll(".local-panel-history-legend>*")[index]?.classList.add("is-ghost");
         }
         return figure;
     }
@@ -150,7 +171,10 @@ window.rustProxyLocalPanelHistory = (() => {
     function drawModal() {
         const body = byId("history-chart-body"), view = modal.view, spec = modal.spec;
         if (!body || !view || !spec) return;
-        const figure = plotFigure({ ...spec, rows: view.rows });
+        const figure = plotFigure({ ...spec, rows: view.rows }, index => {
+            toggleSeries(spec, index); drawModal(); spec.refresh?.();
+            focusSeries(byId("history-chart-body"), index);
+        });
         figure.classList.add("is-large");
         body.replaceChildren(figure);
         const svg = figure.querySelector("svg.local-panel-history-svg");
@@ -249,16 +273,33 @@ window.rustProxyLocalPanelHistory = (() => {
         drawModal();
         void fetchView(modal.view);
     }
+    function mount(figure, rangeSeconds) {
+        const svg = figure.querySelector("svg.local-panel-history-svg");
+        const plot = svg?.historyPlot;
+        if (!plot) return;
+        window.rustProxyChartScale?.axes(svg, plot.peak, plot.unit, plot.rows.length, {
+            top: 15 / 180, bottom: 170 / 180,
+            historyRows: plot.rows, historyNames: plot.names, historyRangeSeconds: rangeSeconds,
+        });
+        delete svg.historyPlot;
+    }
     function renderPlots(area, plots, rangeSeconds) {
-        area.replaceChildren(...plots.map(plot => expandable(plotFigure(plot), plot)));
-        for (const svg of area.querySelectorAll("svg.local-panel-history-svg")) {
-            const plot = svg.historyPlot;
-            window.rustProxyChartScale?.axes(svg, plot.peak, plot.unit, plot.rows.length, {
-                top: 15 / 180, bottom: 170 / 180,
-                historyRows: plot.rows, historyNames: plot.names, historyRangeSeconds: rangeSeconds,
-            });
-            delete svg.historyPlot;
-        }
+        const build = plot => {
+            const figure = expandable(plotFigure(plot, index => {
+                toggleSeries(plot, index);
+                focusSeries(plot.refresh(), index);
+            }), plot);
+            plot.refresh = () => {
+                if (!figure.isConnected) return null;
+                const next = build(plot);
+                figure.replaceWith(next); mount(next, rangeSeconds);
+                return next;
+            };
+            return figure;
+        };
+        const figures = plots.map(build);
+        area.replaceChildren(...figures);
+        for (const figure of figures) mount(figure, rangeSeconds);
     }
     function active(id) {
         if (typeof authenticated === "undefined" || !authenticated || !enabled()) return false;
@@ -318,9 +359,9 @@ window.rustProxyLocalPanelHistory = (() => {
             if (area) {
                 const range = current.range, end = Math.floor(Date.now() / 1000);
                 const rowsFor = (group, list) => group.kind === "rate" ? rateRows(list, group.fields) : gaugeRows(list, group.fields);
-                area.replaceChildren(...definition.groups.map(group => {
+                renderPlots(area, definition.groups.map(group => {
                     const rows = rowsFor(group, entries);
-                    return expandable(makePlot(group, rows), {
+                    return {
                         title: tr(group.title, group.fallback), fallback: group.fallback, kind: group.kind,
                         names: group.fields.map(field => field[2]), rows, start: end - range, end,
                         step: Number(result.step_seconds) || 0,
@@ -332,18 +373,8 @@ window.rustProxyLocalPanelHistory = (() => {
                                 .filter(row => Number.isSafeInteger(row?.at) && row.status).sort((a, b) => a.at - b.at);
                             return { rows: rowsFor(group, list), step: Number(detail.step_seconds) || 0 };
                         },
-                    });
-                }));
-                // Attach the same axis/hover machinery used by the live plots,
-                // after the SVGs have entered the document.
-                for (const svg of area.querySelectorAll("svg.local-panel-history-svg")) {
-                    const plot = svg.historyPlot;
-                    window.rustProxyChartScale?.axes(svg, plot.peak, plot.unit, plot.rows.length, {
-                        top: 15 / 180, bottom: 170 / 180,
-                        historyRows: plot.rows, historyNames: plot.names, historyRangeSeconds: current.range,
-                    });
-                    delete svg.historyPlot;
-                }
+                    };
+                }), current.range);
             }
             if (status) status.textContent = entries.length
                 ? `${entries.length} ${tr("localMetricsPoints", "points")} · ${duration(Number(result.step_seconds) || 0)}`

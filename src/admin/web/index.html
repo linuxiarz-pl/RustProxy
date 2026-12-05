@@ -921,8 +921,6 @@
                 </section>
 
                 <section class="panel" hidden="" id="panel-web-server">
-                    <p class="notice fine" data-i18n="webServerIntro">Create reusable local Web Services here, then
-                        attach them to a vhost or Custom location.</p>
                     <div class="vhost-layout">
                         <article class="card">
                             <div class="card-heading">
@@ -1182,7 +1180,6 @@
                                 <button class="outline" data-i18n="reloadCertificates" id="reload-certificates"
                                     type="button"></button>
                             </div>
-                            <p class="fine certificate-safety" data-i18n="certificateSafety"></p>
                             <div class="certificate-toolbar">
                                 <input autocomplete="off" data-i18n-aria="certificateSearchPlaceholder"
                                     data-i18n-placeholder="certificateSearchPlaceholder" id="certificate-search"
@@ -1206,10 +1203,11 @@
                                         data-i18n="certificateColumnValidity">Validity</span><span
                                         data-i18n="certificateColumnUsage">Usage</span><span></span></div>
                                 <div id="certificate-list"></div>
-                                <div class="certificate-library-footer">
+                                <details class="certificate-library-footer certificate-api-example">
+                                    <summary data-i18n="certificateSourcesTitle">Certificate sources and external renewal</summary>
                                     <p class="fine" data-i18n="certificateHelp"></p>
                                     <code class="command" data-i18n="certificateHint"></code>
-                                </div>
+                                </details>
                             </article>
                         </div>
                         <div aria-labelledby="certificate-tab-renewal" class="certificate-page"
@@ -1397,7 +1395,7 @@
                                                     type="checkbox" /><span
                                                     data-i18n="defaultCertificate"></span></label>
                                             <div class="form-actions"><button class="primary"
-                                                    data-i18n="saveCertificate" type="submit"></button>
+                                                    data-i18n="saveCertificate" type="submit">Save</button>
                                                 <button class="quiet" data-i18n="clear" id="reset-certificate"
                                                     type="button"></button>
                                             </div>
@@ -2207,12 +2205,6 @@
                                 data-i18n-placeholder="settingsSearchPlaceholder" id="settings-search"
                                 placeholder="Search settings..." type="search" /></label>
                         <span class="fine" id="settings-search-status" role="status"></span>
-                        <div class="settings-shortcuts">
-                            <p class="fine" data-i18n="settingsSecurityHint">Accounts and ACLs are global; SSL and
-                                response policies also have per-vhost controls.</p><button class="outline"
-                                data-i18n="security" id="settings-security-open" type="button">Security</button><button
-                                class="quiet" data-i18n="vhosts" id="settings-vhost-open" type="button">Vhosts</button>
-                        </div>
                     </div>
                     <nav aria-label="Settings" class="settings-tabs" data-i18n-aria="settings" id="settings-tabs"
                         role="tablist"><span aria-hidden="true" class="settings-nav-group"
@@ -2571,7 +2563,7 @@
                                 <p class="fine" data-i18n="lowPortsHelp">Privileged ports may need CAP_NET_BIND_SERVICE.
                                     Do not run the whole application as root.</p>
                                 <div class="form-actions"><button class="primary" data-i18n="saveListeners"
-                                        type="submit">Save listeners</button></div>
+                                        type="submit">Save</button></div>
                             </form>
                         </div>
                         <div aria-labelledby="settings-tab-connections" class="settings-page"
@@ -2607,7 +2599,7 @@
                                             data-i18n="http2NoEnabledListeners">No listener has HTTP/2 enabled. Enable
                                             HTTP/2 or h2c in Settings &gt; Listeners first.</p>
                                         <div class="form-actions"><button class="primary" data-i18n="http2Save"
-                                                id="http2-save" type="submit">Save HTTP/2 settings</button></div>
+                                                id="http2-save" type="submit">Save</button></div>
                                     </form>
                                 </div>
                                 <div data-http-settings-page="http3" hidden>
@@ -2628,7 +2620,7 @@
                                             data-i18n="http3NoTlsListeners">No TLS listeners are configured. Add and
                                             save a TLS listener first.</p>
                                         <div class="form-actions"><button class="primary" data-i18n="http3Save"
-                                                id="http3-save" type="submit">Save HTTP/3 settings</button></div>
+                                                id="http3-save" type="submit">Save</button></div>
                                     </form>
                                 </div>
                             </div>
@@ -2655,7 +2647,7 @@
                                         id="docker-agent-provision" type="button">Paste provisioning code</button></div>
                                 <div class="docker-alert-settings" id="docker-alert-settings"></div>
                                 <div class="form-actions"><button class="primary" data-i18n="dockerAgentsSave"
-                                        type="submit">Save and connect agents</button></div>
+                                        type="submit">Save</button></div>
                             </form>
                         </div>
                         <section aria-labelledby="settings-tab-policies" class="settings-page"
@@ -2825,7 +2817,7 @@
                                             </div>
                                         </section>
                                         <div class="form-actions"><button class="primary" data-i18n="globalPolicySave"
-                                                type="submit">Apply global block / allow rules</button></div>
+                                                type="submit">Save</button></div>
                                     </form>
                                 </div>
                                 <div data-policy-settings-page="security-headers" hidden="">
@@ -2886,8 +2878,7 @@
                                                     placeholder="camera=(), microphone=()" /></label>
                                         </section>
                                         <div class="form-actions"><button class="primary"
-                                                data-i18n="globalSecurityHeadersSave" type="submit">Apply security
-                                                headers</button></div>
+                                                data-i18n="globalSecurityHeadersSave" type="submit">Save</button></div>
                                     </form>
                                 </div>
                                 <div data-policy-settings-page="headers" hidden="">
@@ -2914,7 +2905,7 @@
                                             body
                                             encoding and client-identity headers are protected.</p>
                                         <div class="form-actions"><button class="primary" data-i18n="saveHeaders"
-                                                type="submit">Apply header rules</button></div>
+                                                type="submit">Save</button></div>
                                     </form>
                                 </div>
                                 <div data-policy-settings-page="policy" hidden="">
@@ -2925,7 +2916,7 @@
                                         </div>
                                         <div id="global-policy-rules-root"></div>
                                         <div class="form-actions"><button class="primary" data-i18n="policySave"
-                                                type="submit">Apply HTTP policies</button></div>
+                                                type="submit">Save</button></div>
                                     </form>
                                 </div>
                                 <div data-policy-settings-page="response" hidden="">
@@ -2975,7 +2966,7 @@
                                             are
                                             passed through.</p>
                                         <div class="form-actions"><button class="primary" data-i18n="saveResponse"
-                                                type="submit">Apply response settings</button></div>
+                                                type="submit">Save</button></div>
                                     </form>
                                 </div>
                             </div>
@@ -3348,7 +3339,7 @@
                                         wire-only and do not change cache freshness.</p>
                                 </div>
                                 <div class="form-actions"><button class="primary" data-i18n="saveCache"
-                                        type="submit">Apply cache policy</button><button class="outline"
+                                        type="submit">Save</button><button class="outline"
                                         data-i18n="purgeCache" id="purge-cache" type="button">Purge all cache</button>
                                 </div>
                             </form>
@@ -3435,7 +3426,7 @@
                                     respected. Transformed representations receive a new ETag and are cached before
                                     gzip, Brotli or zstd encoding.</p>
                                 <div class="form-actions"><button class="primary" data-i18n="saveTransform"
-                                        type="submit">Apply transformation policy</button></div>
+                                        type="submit">Save</button></div>
                             </form>
                         </div>
                         <div aria-labelledby="settings-tab-forwarding" class="settings-page"
@@ -3448,7 +3439,7 @@
                                     class="check"><input class="switch" id="trusted-proto" type="checkbox" /><span
                                         data-i18n="trustForwardedProto"></span></label>
                                 <p class="fine" data-i18n="forwardingCanonical"></p><button class="primary"
-                                    data-i18n="apply" type="submit"></button>
+                                    data-i18n="apply" type="submit">Save</button>
                             </form>
                         </div>
                         <div aria-labelledby="settings-tab-pages" class="settings-page" data-settings-page="pages"
@@ -3461,7 +3452,7 @@
                                     and errors. Custom errors keep their status unless explicitly overridden.</p>
                                 <div id="global-pages-fields"></div>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
-                                        type="submit">Validate, save and apply</button></div>
+                                        type="submit">Save</button></div>
                             </form>
                         </div>
                         <div aria-labelledby="settings-tab-local-metrics" class="settings-page"
@@ -3728,7 +3719,7 @@
                                     compacted and deleted automatically. Live charts continue at full refresh
                                     resolution.</p>
                                 <div class="form-actions"><button class="primary" type="submit"
-                                        data-i18n="localMetricsSave">Save settings</button></div>
+                                        data-i18n="localMetricsSave">Save</button></div>
                             </form>
                         </div>
                         <div aria-labelledby="settings-tab-logging" class="settings-page" data-settings-page="logging"
@@ -3864,8 +3855,7 @@
                                         </details>
                                     </div>
                                     <div class="form-actions"><button class="primary" data-i18n="apply"
-                                            type="submit">Validate, save
-                                            and apply</button></div>
+                                            type="submit">Save</button></div>
                                 </form>
                                 <form class="logging-settings-subform" data-logging-settings-page="errors" hidden
                                     id="error-log-form">
@@ -3887,7 +3877,7 @@
                                     </div>
                                     <p class="fine" id="error-log-status" role="status"></p>
                                     <div class="form-actions"><button class="primary" data-i18n="apply"
-                                            type="submit">Validate, save and apply</button></div>
+                                            type="submit">Save</button></div>
                                 </form>
                             </div>
                         </div>
@@ -3929,7 +3919,7 @@
                                 <p class="fine" data-i18n="geoipSourceHelp"></p>
                                 <p class="fine" id="geoip-status" role="status"></p>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
-                                        type="submit"></button><button class="outline" data-i18n="geoipUpdateNow"
+                                        type="submit">Save</button><button class="outline" data-i18n="geoipUpdateNow"
                                         id="geoip-update-now" type="button"></button></div>
                                 <p class="fine" data-i18n="geoipUpdateNowHelp"></p>
                             </form>
@@ -4003,7 +3993,7 @@
                                     <pre class="metrics-example" id="prom-scrape-example"></pre>
                                 </details>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
-                                        type="submit"></button><button class="quiet" data-i18n="prometheusPreview"
+                                        type="submit">Save</button><button class="quiet" data-i18n="prometheusPreview"
                                         id="prom-preview" type="button"></button></div>
                                 <pre class="metrics-preview" hidden="" id="prom-preview-output"></pre>
                             </form>
@@ -4089,7 +4079,7 @@
                                     </p>
                                 </section>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
-                                        type="submit">Validate, save and apply</button></div>
+                                        type="submit">Save</button></div>
                             </form>
                         </div>
                         <div aria-labelledby="settings-tab-administration" class="settings-page"
@@ -4156,7 +4146,7 @@
                                     re-encode the response.</p>
                                 <p class="fine" id="admin-status" role="status"></p>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
-                                        type="submit">Validate, save and apply</button></div>
+                                        type="submit">Save</button></div>
                             </form>
                         </div>
                         <div aria-labelledby="settings-tab-system-info" class="settings-page system-info-page"
@@ -4541,7 +4531,7 @@
                                 <p class="fine tls-policy-effective" id="tls-policy-effective"></p>
                                 <p class="fine" id="tls-policy-available"></p>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
-                                        type="submit">Validate, save and apply</button></div>
+                                        type="submit">Save</button></div>
                             </form>
                         </div>
                         <div aria-labelledby="settings-tab-manual-config" class="settings-page"
@@ -4570,7 +4560,7 @@
                                 <label class="sr-only" for="config-editor">JSON</label><textarea id="config-editor"
                                     rows="24" spellcheck="false"></textarea>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
-                                        id="save-json">Validate, save and apply</button><span class="fine"
+                                        id="save-json">Save</button><span class="fine"
                                         data-i18n="noRestart">Listener changes require restart; other settings apply
                                         live.</span></div>
                             </article>
@@ -4590,13 +4580,10 @@
                             <div class="security-stack">
                                 <article class="card security-account-card" id="security-account-card" tabindex="-1">
                                     <div class="card-heading">
-                                        <div><span class="small-label" data-i18n="currentSession">CURRENT SESSION</span>
-                                            <h2 class="session-user" id="session-user"></h2>
-                                        </div>
+                                        <h2 data-i18n="securitySessionsTitle">Sessions and password</h2>
                                         <button class="outline" data-i18n="revokeAll" id="revoke-sessions"
                                             type="button">Sign out all sessions</button>
                                     </div>
-                                    <p class="fine" id="session-expiry"></p>
                                     <p class="fine security-note" data-i18n="recoveryHelp">Lost access? Run rust-proxy
                                         admin reset-password locally. Existing sessions will be revoked.</p>
                                     <details class="security-editor" id="security-password-editor">
@@ -4683,13 +4670,7 @@
                                 </article>
                                 <article class="card security-policy-card" id="security-policy-card" tabindex="-1">
                                     <div class="card-heading">
-                                        <div><span class="small-label" data-i18n="securityAccessControl">ACCESS
-                                                CONTROL</span>
-                                            <h2 data-i18n="hostPolicies">Host access policies</h2>
-                                            <p class="fine" data-i18n="securityPoliciesHint">Keep the policy list
-                                                visible; open the editor only when adding or changing a rule set.</p>
-                                        </div>
-                                        <span class="pill" id="security-policy-count">0</span>
+                                        <h2 data-i18n="hostPolicies">Host access policies</h2>
                                     </div>
                                     <div id="host-policy-list"></div>
                                     <details class="security-editor" id="security-policy-editor">
@@ -4734,7 +4715,7 @@
                                                 <div class="acl-simulator-results" id="policy-simulator-results"></div>
                                             </section>
                                             <div class="form-actions"><button class="primary" data-i18n="savePolicy"
-                                                    type="submit">Apply host policy</button></div>
+                                                    type="submit">Save</button></div>
                                         </form>
                                     </details>
                                 </article>
@@ -5694,7 +5675,7 @@ curl -sS -D - -o /dev/null \
                 </div>
             </div>
             <div class="form-actions">
-                <button class="primary" data-i18n="apply" type="submit">Validate, save and apply</button>
+                <button class="primary" data-i18n="apply" type="submit">Save</button>
                 <button class="quiet" data-i18n="vhReset" id="web-service-reset" type="button">Discard
                     changes</button><button class="quiet" data-editor-cancel="web-server" data-i18n="vhCancel"
                     type="button">Cancel</button>
@@ -5750,7 +5731,7 @@ RewriteRule . /index.php [L]</code></pre>
                 unchanged default index list also tries index.php last when PHP-FPM for .php is enabled. Apache
                 SetHandler proxy socket syntax is intentionally not accepted.</p>
             <h3 data-i18n="webServiceHtaccessDocsReloadTitle">Loading and limits</h3>
-            <p data-i18n="webServiceHtaccessDocsReload">Files are read and compiled on Validate, save and apply.
+            <p data-i18n="webServiceHtaccessDocsReload">Files are read and compiled when the configuration is saved.
                 RustProxy does not parse .htaccess per request. Re-apply after changing a file. The scan is bounded to
                 128 files, depth 16, 128 KiB per file and 1 MiB total.</p>
             <h3 data-i18n="webServiceHtaccessDocsUnsupportedTitle">Not Apache-complete</h3>
@@ -5862,7 +5843,7 @@ log_errors = On</code></pre>
                     restart.</p>
                 <span class="certificate-assign-actions"><button class="quiet" data-i18n="vhCancel"
                         id="certificate-assign-cancel" type="button">Cancel</button><button class="primary"
-                        data-i18n="certAssignApply" id="certificate-assign-apply" type="button">Apply</button></span>
+                        data-i18n="certAssignApply" id="certificate-assign-apply" type="button">Save</button></span>
             </div>
         </div>
     </dialog>
@@ -5876,8 +5857,7 @@ log_errors = On</code></pre>
             <div class="vh-live-summary" id="vhost-health-live"></div>
             <nav aria-label="Vhost configuration" class="vh-tabs" id="vhost-tabs"></nav>
             <div id="vhost-fields"></div>
-            <div class="form-actions"><button class="primary" data-i18n="apply" id="vhost-save" type="submit">Validate,
-                    save and apply</button><button class="quiet" data-i18n="vhReset" id="vhost-reset"
+            <div class="form-actions"><button class="primary" data-i18n="apply" id="vhost-save" type="submit">Save</button><button class="quiet" data-i18n="vhReset" id="vhost-reset"
                     type="button">Discard changes</button><button class="quiet" data-editor-cancel="vhost"
                     data-i18n="vhCancel" type="button">Cancel</button></div>
             <p class="fine" data-i18n="vhSafetyHint">Private IP binding is not authentication. Keep firewall/ACL rules.
@@ -5990,8 +5970,7 @@ log_errors = On</code></pre>
             <p class="fine" data-i18n="aclProfileCombineHelp">Country and IP exceptions use OR inside
                 this profile. Explicit deny rules and blocked countries win; attached profile, vhost and
                 location policies must still all pass.</p>
-            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate,
-                    save and apply</button><button class="quiet" data-i18n="vhCancel" id="acl-profile-reset"
+            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Save</button><button class="quiet" data-i18n="vhCancel" id="acl-profile-reset"
                     type="button">Cancel</button></div>
         </form>
     </dialog>
@@ -6061,8 +6040,7 @@ log_errors = On</code></pre>
                     </section>
                 </section>
             </div>
-            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate, save and
-                    apply</button><button class="quiet" data-i18n="vhReset" id="redirect-reset" type="button">Discard
+            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Save</button><button class="quiet" data-i18n="vhReset" id="redirect-reset" type="button">Discard
                     changes</button><button class="quiet" data-editor-cancel="redirect" data-i18n="vhCancel"
                     type="button">Cancel</button></div>
             <p class="fine" data-i18n="redirectSafetyHint">Redirect hosts do not contact a backend. Global host ACLs
@@ -6184,8 +6162,7 @@ log_errors = On</code></pre>
                         headers.</p>
                 </section>
             </div>
-            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Validate, save and
-                    apply</button><button class="quiet" data-i18n="vhReset" id="notfound-reset" type="button">Discard
+            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Save</button><button class="quiet" data-i18n="vhReset" id="notfound-reset" type="button">Discard
                     changes</button><button class="quiet" data-editor-cancel="notfound" data-i18n="vhCancel"
                     type="button">Cancel</button></div>
         </form>
@@ -6201,8 +6178,7 @@ log_errors = On</code></pre>
             <div class="vh-live-summary" id="stream-live-summary"></div>
             <nav aria-label="Stream configuration" class="vh-tabs" id="stream-tabs"></nav>
             <div id="stream-fields"></div>
-            <div class="form-actions"><button class="primary" data-i18n="apply" id="stream-save" type="submit">Validate,
-                    save and apply</button><button class="quiet" data-i18n="vhReset" id="stream-reset"
+            <div class="form-actions"><button class="primary" data-i18n="apply" id="stream-save" type="submit">Save</button><button class="quiet" data-i18n="vhReset" id="stream-reset"
                     type="button">Discard changes</button><button class="quiet" data-editor-cancel="stream"
                     data-i18n="vhCancel" type="button">Cancel</button></div>
             <p class="fine" data-i18n="streamRestartHelp">Changing a stream listener requires a RustProxy restart.</p>
@@ -6318,7 +6294,7 @@ log_errors = On</code></pre>
                 </section>
             </div>
             <div class="form-actions"><button class="primary" data-i18n="apply" id="logging-format-apply"
-                    type="button">Apply</button><button class="quiet" data-i18n="close" id="logging-format-cancel"
+                    type="button">Save</button><button class="quiet" data-i18n="close" id="logging-format-cancel"
                     type="button">Close</button></div>
         </div>
     </dialog>

@@ -2,6 +2,16 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.46.3 — Interface cleanup
+
+- **Chart legends:** clicking a series in a stored-history legend hides it until clicked again (the scale follows the visible series); the state is shared between the chart and its enlarged view, and the last visible series cannot be hidden.
+- **Save buttons:** every configuration form uses a single *Save* label instead of mixed *Validate, save and apply* / *Apply …* / *Save …* labels.
+- **Panels:** removed decorative coloured edges from stat tiles (including Traffic), Security and Certificate summary tiles, the open certificate row, policy rules, page editors and the ACME runtime card; state-coded edges (Latest ACME operation, Traffic errors, alerts, validation states, cache resilience timeline) remain.
+- **Security:** the session card is now *Sessions and password*; the account name and session expiry are shown only in the summary tile above it. The Host access policies card drops its extra label, hint and count badge.
+- **Certificates:** the Installed tab has one description line; certificate sources and the external-renewal command moved into a collapsible *Certificate sources and external renewal* section.
+- **Settings:** removed the hint and Security/Vhosts shortcut buttons next to settings search (both are in the settings menu and the main menu).
+- **Web Server:** removed the notice that repeated the page description.
+
 ## 0.46.2 — Metrics history page
 
 - **Metrics history:** new menu item under Overview, shown only while local metrics are enabled, with four sub-tabs sharing the range and previous-period controls.

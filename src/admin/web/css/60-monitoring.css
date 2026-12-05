@@ -1581,16 +1581,8 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
   margin: 0 0 10px;
 }
 
-.traffic-kpis .stat {
-  border-left: 3px solid var(--line);
-}
-
-.traffic-kpis .stat:first-child {
-  border-left-color: var(--green);
-}
-
 .traffic-kpis .stat.is-warn {
-  border-left-color: var(--accent);
+  border-left: 3px solid var(--accent);
 }
 
 .traffic-kpis .stat strong {

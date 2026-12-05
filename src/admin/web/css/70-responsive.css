@@ -133,18 +133,6 @@
     display: block;
   }
 
-  #panel-settings .settings-shortcuts {
-    flex: 0 0 auto;
-    justify-content: flex-start;
-    margin-left: 0;
-    margin-bottom: 10px;
-  }
-
-  #panel-settings .settings-shortcuts>p {
-    flex: 1 1 100%;
-    max-width: none;
-  }
-
   #panel-settings .settings-filter-row {
     align-items: stretch;
     flex-direction: column;
@@ -936,8 +924,7 @@
     font-size: 10px;
   }
 
-  .page-intro,
-  .settings-shortcuts {
+  .page-intro {
     align-items: flex-start;
   }
 

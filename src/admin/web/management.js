@@ -233,8 +233,6 @@
   }
   window.rustProxyPages = { render, vhostEditor };
   bindSettingsForm("pages-form", next => { next.pages = global.read(); }, "pages");
-  $("settings-security-open").addEventListener("click", () => setPanel("security"));
-  $("settings-vhost-open").addEventListener("click", () => setPanel("vhosts"));
   if (envelope) render();
 })();
 
