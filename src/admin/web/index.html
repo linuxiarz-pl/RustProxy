@@ -910,7 +910,7 @@
                                     <button class="quiet backend-sort-direction" data-i18n-aria="backendSortAscending"
                                         id="vhost-sort-direction" type="button">↑</button>
                                     <button class="quiet" hidden id="vhosts-entity-history-button" type="button"
- data-i18n="metricsHistoryOpenButton">Metrics history</button>
+ data-i18n="metricsHistoryOpenButton">Metrics</button>
                                     <button class="outline" data-i18n="vhNew" id="vhost-new" type="button">New
                                         vhost</button>
                                 </div>
@@ -936,7 +936,7 @@
                                     <button class="outline" data-i18n="phpProfileToolbar"
                                         id="web-service-php-profiles-open" type="button">FastCGI profiles</button>
                                     <button class="quiet" hidden id="web-entity-history-button" type="button"
- data-i18n="metricsHistoryOpenButton">Metrics history</button>
+ data-i18n="metricsHistoryOpenButton">Metrics</button>
                                     <button class="outline" data-i18n="webServiceNew" id="web-service-new"
                                         type="button">New Web Service</button>
                                 </div>
@@ -978,7 +978,7 @@
                                 agents</button><button class="outline" data-i18n="dockerExpandAllMetrics"
                                 id="docker-metrics-toggle-all" type="button" aria-expanded="false" disabled>Expand all
                                 statistics</button><button class="quiet" hidden id="docker-entity-history-button" type="button"
- data-i18n="metricsHistoryOpenButton">Metrics history</button><button class="quiet"
+ data-i18n="metricsHistoryOpenButton">Metrics</button><button class="quiet"
                                 data-i18n="dockerAgentsSettings" id="docker-settings-open" type="button">Docker agents
                                 settings</button><button class="quiet" data-i18n="dockerHideDisabled"
                                 id="docker-hide-disabled" type="button" disabled>Hide disabled</button><button
@@ -1584,6 +1584,15 @@
                     </div>
                 </section>
                 <section class="panel" hidden="" id="panel-metrics-history">
+                    <nav aria-label="Metrics history views" class="settings-tabs mh-tabs" data-i18n-aria="metricsHistoryViews"
+                        id="mh-tabs" role="tablist">
+                        <button aria-controls="mh-layout" aria-selected="true" data-i18n="metricsHistoryTabObjects"
+                            data-mh-tab="objects" id="mh-tab-objects" role="tab" tabindex="0"
+                            type="button">Objects</button>
+                        <button aria-controls="mh-proxy" aria-selected="false" data-i18n="metricsHistoryTabProxy"
+                            data-mh-tab="proxy" id="mh-tab-proxy" role="tab" tabindex="-1" type="button">Proxy (whole
+                            server)</button>
+                    </nav>
                     <div class="card mh-toolbar">
                         <div class="mh-ranges" id="mh-ranges" role="group" data-i18n-aria="metricsHistoryRange"
                             aria-label="Range"></div>
@@ -1592,6 +1601,19 @@
                                 data-i18n="metricsHistoryComparePrevious">Compare with the previous period</span></label>
                         <span class="fine mono mh-status" id="mh-status" role="status" aria-live="polite"></span>
                         <button class="quiet" data-i18n="refreshNow" id="mh-refresh" type="button">Refresh</button>
+                    </div>
+                    <div class="mh-proxy" id="mh-proxy" hidden role="tabpanel" aria-labelledby="mh-tab-proxy">
+                        <div class="card mh-head">
+                            <div class="mh-head-text">
+                                <div class="mh-head-title">
+                                    <h2 data-i18n="metricsHistoryProxyTitle">RustProxy — whole server</h2>
+                                </div>
+                                <small class="mono" data-i18n="metricsHistoryProxySub">Traffic, connections, cache and
+                                    resources from the stored Overview samples</small>
+                            </div>
+                        </div>
+                        <div class="mh-kpis" id="mh-proxy-kpis"></div>
+                        <div class="mh-proxy-groups" id="mh-proxy-groups"></div>
                     </div>
                     <div class="card mh-empty" id="mh-empty" hidden>
                         <h2 data-i18n="metricsHistoryEmptyTitle">Nothing is being collected per object yet</h2>
@@ -5130,6 +5152,24 @@ curl -sS -D - -o /dev/null \
                 </table>
             </div>
             <p class="empty" data-i18n="noAudit" id="empty-audit">No audit entries.</p>
+        </article>
+    </dialog>
+    <dialog aria-labelledby="history-chart-title" class="audit-dialog history-chart-dialog" id="history-chart-dialog">
+        <div class="window-heading">
+            <div><span class="small-label" id="history-chart-context"></span>
+                <h2 id="history-chart-title"></h2>
+            </div>
+            <div class="window-tools"><span class="fine" id="history-chart-status"></span><button class="quiet"
+                    data-i18n="historyChartBack" hidden id="history-chart-back" type="button">Zoom out</button><button
+                    class="quiet" data-i18n="historyChartReset" hidden id="history-chart-reset" type="button">Full
+                    range</button><button class="outline" data-i18n="close" id="history-chart-close"
+                    type="button">Close</button></div>
+        </div>
+        <article class="card history-chart-card">
+            <div id="history-chart-body"></div>
+            <p class="fine" data-i18n="historyChartHint">Drag across the chart to zoom into a time window; the selected
+                window is read again from the database at the finest stored resolution. Double-click returns to the
+                full range.</p>
         </article>
     </dialog>
     <dialog aria-labelledby="log-window-title" class="logs-dialog" id="logs-dialog">

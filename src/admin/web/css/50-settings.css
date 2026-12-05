@@ -6200,3 +6200,87 @@ html[data-button-style=compact] .file-log-tab {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.local-panel-history-plot figcaption:has(.local-panel-history-expand) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.local-panel-history-plot figcaption>span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.local-panel-history-expand {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.history-chart-dialog {
+  width: calc((calc(min(1440px, 100vw - 24px))) / var(--ui-scale, 1));
+}
+
+.history-chart-dialog .window-tools {
+  align-items: center;
+}
+
+.history-chart-card {
+  border: 0;
+  padding: 12px;
+  background: var(--bg);
+}
+
+.history-chart-card .local-panel-history-plot.is-large {
+  position: relative;
+  margin: 0 0 10px;
+}
+
+.history-chart-card .local-panel-history-plot.is-large figcaption {
+  display: none;
+}
+
+.history-chart-card .local-panel-history-plot.is-large svg {
+  height: calc((calc(min(520px, 100dvh - 300px))) / var(--ui-scale, 1));
+  min-height: 220px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.local-panel-history-zoom {
+  position: absolute;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-inline: 1px solid var(--accent);
+}
+
+.mh-tabs {
+  grid-template-columns: repeat(2, minmax(128px, 220px));
+  margin-bottom: var(--mh-gap);
+}
+
+.mh-proxy {
+  display: grid;
+  gap: var(--mh-gap);
+}
+
+.mh-proxy[hidden] {
+  display: none;
+}
+
+.mh-proxy-groups {
+  display: grid;
+  gap: var(--mh-gap);
+}
+
+.mh-proxy-group {
+  display: grid;
+  gap: 8px;
+}
+
+.mh-proxy-group>h3 {
+  margin: 4px 0 0;
+}

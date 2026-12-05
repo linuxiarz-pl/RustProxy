@@ -6,6 +6,18 @@ struct LocalMetricsHistoryQuery {
     after: Option<i64>,
     view: Option<crate::local_metrics::HistoryView>,
     complete: Option<bool>,
+    until: Option<i64>,
+}
+
+fn window_end(until: Option<i64>) -> Option<i64> {
+    until.map(|until| until.min(crate::local_metrics::now_seconds()))
+}
+
+fn window_before(complete_before: Option<i64>, until: Option<i64>) -> Option<i64> {
+    match (complete_before, until.map(|until| until + 1)) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    }
 }
 
 async fn local_metrics_history(
@@ -26,12 +38,13 @@ async fn local_metrics_history(
             "requested range exceeds local metrics retention".into(),
         ));
     }
-    if query.after.is_some_and(|after| after < 0) {
+    if query.after.is_some_and(|after| after < 0) || query.until.is_some_and(|until| until <= 0) {
         return Err(ApiError(
             StatusCode::BAD_REQUEST,
             "invalid history cursor".into(),
         ));
     }
+    let until = window_end(query.until);
     let step = settings
         .effective_step(seconds, query.step)
         .map_err(|error| ApiError(StatusCode::BAD_REQUEST, error.to_string()))?;
@@ -54,7 +67,8 @@ async fn local_metrics_history(
             step,
             after: query.after,
             view: query.view.unwrap_or_default(),
-            before: complete.then_some(complete_before),
+            before: window_before(complete.then_some(complete_before), until),
+            until,
         },
     )
     .await
@@ -71,6 +85,7 @@ async fn local_metrics_history(
         "retention_hours": settings.retention_hours,
         "sampling_interval_seconds": settings.sampling_interval_seconds,
         "detail_points": settings.detail.points(),
+        "until": until,
         "complete": complete,
         "complete_before": complete.then_some(complete_before),
         "samples": points,
@@ -85,6 +100,7 @@ struct LocalMetricsEntitiesQuery {
     step: Option<u32>,
     after: Option<i64>,
     complete: Option<bool>,
+    until: Option<i64>,
 }
 
 async fn local_metrics_entities(
@@ -106,6 +122,7 @@ async fn local_metrics_entities(
         ));
     }
     if query.after.is_some_and(|after| after < 0)
+        || query.until.is_some_and(|until| until <= 0)
         || query
             .id
             .as_ref()
@@ -145,6 +162,7 @@ async fn local_metrics_entities(
     let step = settings
         .effective_step(seconds, query.step)
         .map_err(|error| ApiError(StatusCode::BAD_REQUEST, error.to_string()))?;
+    let until = window_end(query.until);
     let complete = query.complete.unwrap_or(false);
     let complete_before = crate::local_metrics::complete_before(
         crate::local_metrics::now_seconds(),
@@ -159,7 +177,8 @@ async fn local_metrics_entities(
             seconds,
             step,
             after: query.after,
-            before: complete.then_some(complete_before),
+            before: window_before(complete.then_some(complete_before), until),
+            until,
         },
     )
     .await
@@ -179,6 +198,7 @@ async fn local_metrics_entities(
             crate::local_metrics::entities::Kind::Web => settings.entities.web,
             crate::local_metrics::entities::Kind::Docker => settings.entities.docker,
         },
+        "until": until,
         "complete": complete,
         "complete_before": complete.then_some(complete_before),
         "columns": columns,

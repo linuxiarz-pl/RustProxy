@@ -18573,11 +18573,12 @@
                 "overview",
                 "cache",
                 "transform",
-                "system"
+                "system",
+                "proxy"
               ],
               "default": "full"
             },
-            "description": "Return full saved snapshots (default), compact Overview chart inputs, or only the counters and gauges needed by another selected panel."
+            "description": "Return full saved snapshots (default), compact Overview chart inputs, only the counters and gauges needed by another selected panel, or (proxy) the global proxy, cache, transform and resource counters used by Metrics history → Proxy."
           },
           {
             "name": "complete",
@@ -18588,6 +18589,17 @@
               "default": false
             },
             "description": "Return only buckets that ended before complete_before (bucket end plus the disk sampling interval and a flush margin); such buckets never change, so clients can append them."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Window end as a Unix timestamp (default: now; later values are clamped to now). The window is [until - seconds, until]. Used to read an older part of the range at a finer step."
           }
         ],
         "responses": {
@@ -18660,6 +18672,12 @@
                           }
                         }
                       }
+                    },
+                    "until": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true,
+                      "description": "Applied window end, when until was given."
                     }
                   }
                 }
@@ -18792,6 +18810,17 @@
               "default": false
             },
             "description": "Return only closed buckets."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Window end as a Unix timestamp (default: now; later values are clamped to now). The window is [until - seconds, until]. Used to read an older part of the range at a finer step."
           }
         ],
         "responses": {
@@ -18873,6 +18902,12 @@
                           "nullable": true
                         }
                       }
+                    },
+                    "until": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true,
+                      "description": "Applied window end, when until was given."
                     }
                   }
                 }

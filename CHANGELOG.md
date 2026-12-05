@@ -6,11 +6,13 @@ Release history focused on **features, settings, default behavior, compatibility
 
 - **Metrics history:** new menu item under Overview, shown only while local metrics are enabled. One page lists every object with stored history (vhosts, Docker services, Web Services, backend pools, Docker hosts) with type filters, search, sparklines and range totals.
 - **Detail view:** totals and peaks, charts per object type, comparison of up to four objects of the same type and an optional dashed overlay of the previous period of equal length.
+- **Proxy sub-tab:** *Proxy (whole server)* next to *Objects* shows stored totals, peaks and charts for traffic, connections, cache and transformations, and server resources, with the previous-period overlay.
+- **Enlarged charts:** every stored-history chart opens in a large window, reloaded at the finest step for the range; dragging across it zooms into a time window read again at a finer step.
 - **Ranking:** *Most active in this range* table sorted by requests, errors or outgoing traffic.
-- **Tabs:** Vhosts, Web Server and Docker keep their live view and open the page filtered to their objects; *Open in tab* returns with the object prefilled in the tab search. The per-tab history panels were removed.
+- **Tabs:** Vhosts, Web Server and Docker keep their live view; their *Metrics* button opens the page filtered to their objects. *Open in tab* returns with the object prefilled in the tab search (Docker services by domain). The per-tab history panels were removed.
 - **Readable names:** vhost and backend-pool objects use the same labels as the Cache vhost filter (domains, Docker services with their agent).
 - **Accurate totals:** range totals sum positive counter increments, so a restart inside the range no longer drops the traffic counted before it.
-- **API:** `GET /api/metrics/local/entities/summary` returns per-object totals, maxima and sparklines for a range; the entity listing also returns `catalog` labels for vhosts and backends.
+- **API:** `GET /api/metrics/local/entities/summary` returns per-object totals, maxima and sparklines for a range; history endpoints accept `until` and `view=proxy`; the entity listing also returns `catalog` labels for vhosts and backends.
 - **Fixes:** direct links to `/web-server` and `/metrics-history` survive the login page; button, select and search heights follow the button-size setting across the dashboard.
 
 ## 0.46.0 — Optional per-object history

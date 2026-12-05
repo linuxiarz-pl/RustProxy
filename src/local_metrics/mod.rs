@@ -763,6 +763,7 @@ pub struct HistoryRequest {
     pub after: Option<i64>,
     pub view: HistoryView,
     pub before: Option<i64>,
+    pub until: Option<i64>,
 }
 pub fn complete_before(now: i64, step: u32, sampling_interval: u32) -> i64 {
     let grace = i64::from(sampling_interval) + 6;
@@ -778,12 +779,67 @@ pub enum HistoryView {
     Cache,
     Transform,
     System,
+    Proxy,
+}
+
+const PROXY_SECTIONS: &[(&str, &[&str])] = &[
+    ("metrics", &[]),
+    ("live_system", &[]),
+    ("system", &[]),
+    ("memory_allocator", &[]),
+    (
+        "cache",
+        &[
+            "hits",
+            "misses",
+            "bypasses",
+            "entries",
+            "resident_bytes",
+            "transient_bytes",
+            "cold_bytes",
+            "evictions",
+        ],
+    ),
+    (
+        "transform_metrics",
+        &[
+            "applied",
+            "cache_hits",
+            "skipped",
+            "errors",
+            "original_bytes",
+            "saved_bytes",
+        ],
+    ),
+];
+
+fn proxy_history_view(status: Value) -> Value {
+    let mut result = serde_json::Map::new();
+    for (section, fields) in PROXY_SECTIONS {
+        let Some(source) = status.get(*section).and_then(Value::as_object) else {
+            continue;
+        };
+        let selected = source
+            .iter()
+            .filter(|(key, value)| {
+                if fields.is_empty() {
+                    value.is_number() || key.as_str() == "load_average"
+                } else {
+                    fields.contains(&key.as_str())
+                }
+            })
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect::<serde_json::Map<_, _>>();
+        result.insert((*section).to_owned(), Value::Object(selected));
+    }
+    Value::Object(result)
 }
 
 fn history_view(status: Value, view: HistoryView) -> Value {
     let (section, fields): (&str, &[&str]) = match view {
         HistoryView::Full => return status,
         HistoryView::Overview => return overview_history_view(status),
+        HistoryView::Proxy => return proxy_history_view(status),
         HistoryView::Cache => (
             "cache",
             &["hits", "misses", "bypasses", "resident_bytes", "cold_bytes"],
@@ -1083,6 +1139,7 @@ pub async fn history(
             after,
             view,
             before: None,
+            until: None,
         },
     )
     .await
@@ -1119,6 +1176,7 @@ pub struct EntityRequest<'a> {
     pub step: u32,
     pub after: Option<i64>,
     pub before: Option<i64>,
+    pub until: Option<i64>,
 }
 
 pub async fn entity_ids(
@@ -1166,7 +1224,7 @@ pub async fn entity_history(
         entities::Request {
             kind: request.kind,
             id: request.id,
-            from: epoch_seconds() - i64::from(request.seconds),
+            from: request.until.unwrap_or_else(epoch_seconds) - i64::from(request.seconds),
             after: request.after,
             before: request.before,
             step: request.step,
@@ -1201,7 +1259,7 @@ pub async fn read_history(
         pool.close().await;
         return Ok(Vec::new());
     }
-    let cutoff = epoch_seconds() - i64::from(request.seconds);
+    let cutoff = request.until.unwrap_or_else(epoch_seconds) - i64::from(request.seconds);
     let peaks = peak_list("b.");
     let maxima = PEAK_COLUMNS
         .iter()
@@ -1513,10 +1571,16 @@ mod tests {
         let transform = history_view(source.clone(), HistoryView::Transform);
         assert_eq!(transform["transform_metrics"].as_object().unwrap().len(), 4);
         assert_eq!(transform["transform_metrics"]["cache_hits"], 3);
-        let system = history_view(source, HistoryView::System);
+        let system = history_view(source.clone(), HistoryView::System);
         assert_eq!(system["system"].as_object().unwrap().len(), 6);
         assert_eq!(system["system"]["cpu_percent"], 12.5);
         assert!(system["system"].get("host_id").is_none());
+        let proxy = history_view(source, HistoryView::Proxy);
+        assert_eq!(proxy["cache"]["hits"], 5);
+        assert!(proxy["cache"].get("private_key").is_none());
+        assert_eq!(proxy["system"]["cpu_percent"], 12.5);
+        assert!(proxy["system"].get("host_id").is_none());
+        assert!(proxy.get("vhost_metrics").is_none());
     }
 
     #[tokio::test]
@@ -1642,6 +1706,7 @@ mod tests {
                 after: None,
                 view: HistoryView::Overview,
                 before: None,
+                until: None,
             },
         )
         .await
@@ -1680,6 +1745,7 @@ mod tests {
             after: None,
             view: HistoryView::Overview,
             before: Some(boundary),
+            until: None,
         };
         let closed = read_history(dir.path(), request).await.unwrap();
         assert_eq!(
@@ -1794,6 +1860,7 @@ mod tests {
             step: 5,
             after: None,
             before: None,
+            until: None,
         };
         let rows = entity_history(dir.path(), request).await.unwrap();
         assert_eq!(rows.len(), 8);
@@ -1812,6 +1879,22 @@ mod tests {
         assert_eq!(bucket.len(), 1);
         assert_eq!(bucket[0][1], 21);
         assert_eq!(bucket[0][1 + entities::COUNTERS.len()], 9.0);
+        let window = entity_history(
+            dir.path(),
+            EntityRequest {
+                seconds: 60,
+                before: Some(start + 31),
+                until: Some(start + 30),
+                ..request
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(window[0][0], start);
+        assert!(window.len() < 8);
+        assert!(window
+            .iter()
+            .all(|row| row[0].as_i64().unwrap() <= start + 30));
         sweep(&pool, 24).await.unwrap();
         let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM entity_samples")
             .fetch_one(&pool)

@@ -74,6 +74,8 @@ window.rustProxyLocalPanelHistory = (() => {
                 : kind === "ms" ? `${value.toFixed(1)} ms`
                     : kind === "bytes-rate" ? `${bytes(value)}/s` : bytes(value);
     const svgNS = "http://www.w3.org/2000/svg";
+    const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 28800, 43200, 86400];
+    const fineStep = seconds => steps.find(value => value >= Math.ceil(seconds / 600)) || 86400;
     function makePlot(group, rows) {
         const figure = document.createElement("figure"); figure.className = "local-panel-history-plot";
         const head = document.createElement("figcaption");
@@ -126,18 +128,144 @@ window.rustProxyLocalPanelHistory = (() => {
         footer.append(legend); figure.append(footer);
         return figure;
     }
+    function plotFigure(plot) {
+        const figure = makePlot({
+            title: plot.title, fallback: plot.fallback, kind: plot.kind,
+            fields: plot.names.map(name => [null, null, name]),
+        }, plot.rows);
+        for (const index of plot.dashed || []) {
+            figure.querySelectorAll(".local-panel-history-line")[index]?.classList.add("is-ghost");
+            figure.querySelectorAll(".local-panel-history-legend>span")[index]?.classList.add("is-ghost");
+        }
+        return figure;
+    }
+    function expandable(figure, spec) {
+        const caption = figure.querySelector("figcaption");
+        if (!caption || !figure.querySelector("svg")) return figure;
+        const title = document.createElement("span"); title.textContent = caption.textContent;
+        const button = document.createElement("button");
+        const label = tr("historyChartOpen", "Enlarge chart");
+        button.type = "button"; button.className = "rp-info-icon local-panel-history-expand";
+        button.title = label; button.setAttribute("aria-label", label); button.textContent = "⤢";
+        button.addEventListener("click", () => openChart(spec));
+        caption.replaceChildren(title, button);
+        return figure;
+    }
+    const modal = { spec: null, stack: [], view: null, controller: null, token: 0 };
+    const windowOf = rows => {
+        const valid = rows.filter(row => Number.isSafeInteger(row.at) && row.at > 0);
+        return { start: valid[0]?.at, end: valid.at(-1)?.at };
+    };
+    function modalStatus(text) { const node = byId("history-chart-status"); if (node) node.textContent = text; }
+    function stepStatus(view) {
+        const points = view.rows.filter(row => row.values.some(value => value !== null)).length;
+        return view.step ? `${tr("localMetricsHistoryStep", "step")} ${duration(view.step)} · ${points} ${tr("localMetricsPoints", "points")}`
+            : `${points} ${tr("localMetricsPoints", "points")}`;
+    }
+    function drawModal() {
+        const body = byId("history-chart-body"), view = modal.view, spec = modal.spec;
+        if (!body || !view || !spec) return;
+        const figure = plotFigure({ ...spec, rows: view.rows });
+        figure.classList.add("is-large");
+        body.replaceChildren(figure);
+        const svg = figure.querySelector("svg.local-panel-history-svg");
+        if (svg) {
+            const plot = svg.historyPlot;
+            window.rustProxyChartScale?.axes(svg, plot.peak, plot.unit, plot.rows.length, {
+                top: 15 / 180, bottom: 170 / 180,
+                historyRows: plot.rows, historyNames: plot.names, historyRangeSeconds: Math.max(1, view.end - view.start),
+            });
+            delete svg.historyPlot;
+            attachZoom(figure, svg, view.rows);
+        }
+        byId("history-chart-back").hidden = !modal.stack.length;
+        byId("history-chart-reset").hidden = modal.stack.length < 2;
+    }
+    async function fetchView(view) {
+        if (!modal.spec?.load) { modalStatus(stepStatus(view)); return; }
+        const token = ++modal.token;
+        modal.controller?.abort();
+        const controller = new AbortController(); modal.controller = controller;
+        modalStatus(tr("localMetricsLoading", "Loading saved history…"));
+        try {
+            const result = await modal.spec.load({ start: view.start, end: view.end, step: fineStep(view.end - view.start) }, controller.signal);
+            if (token !== modal.token || modal.view !== view) return;
+            view.rows = result.rows; view.step = result.step;
+            drawModal();
+            modalStatus(stepStatus(view));
+        } catch (error) {
+            if (controller.signal.aborted || token !== modal.token) return;
+            modalStatus(`${tr("localMetricsLoadError", "Cannot read saved history")}: ${error.message}`);
+            if (error.status === 401 && typeof lock === "function") lock();
+        } finally {
+            if (modal.controller === controller) modal.controller = null;
+        }
+    }
+    function zoomTo(start, end) {
+        if (!modal.view || end - start < 60) return;
+        modal.stack.push(modal.view);
+        const view = { start, end, step: 0, rows: modal.view.rows.filter(row => row.at >= start && row.at <= end) };
+        modal.view = view;
+        drawModal();
+        void fetchView(view);
+    }
+    function zoomBack(all) {
+        if (!modal.stack.length) return;
+        modal.view = all ? modal.stack[0] : modal.stack.pop();
+        if (all) modal.stack = [];
+        modal.token++; modal.controller?.abort();
+        drawModal();
+        modalStatus(stepStatus(modal.view));
+    }
+    function attachZoom(figure, svg, rows) {
+        const { start, end } = windowOf(rows);
+        if (!(end > start)) return;
+        const band = document.createElement("div"); band.className = "local-panel-history-zoom"; band.hidden = true;
+        figure.append(band);
+        let drag = null;
+        const paint = () => {
+            const box = figure.getBoundingClientRect();
+            const left = Math.max(drag.rect.left, Math.min(drag.origin, drag.current));
+            const right = Math.min(drag.rect.right, Math.max(drag.origin, drag.current));
+            Object.assign(band.style, {
+                left: `${left - box.left}px`, width: `${Math.max(0, right - left)}px`,
+                top: `${drag.rect.top - box.top}px`, height: `${drag.rect.height}px`,
+            });
+            band.hidden = false;
+        };
+        svg.addEventListener("pointerdown", event => {
+            if (event.button !== 0) return;
+            drag = { rect: svg.getBoundingClientRect(), origin: event.clientX, current: event.clientX };
+            svg.setPointerCapture(event.pointerId);
+            event.preventDefault();
+        });
+        svg.addEventListener("pointermove", event => { if (drag) { drag.current = event.clientX; paint(); } });
+        const finish = event => {
+            if (!drag) return;
+            const { rect, origin } = drag; drag = null; band.hidden = true;
+            if (svg.hasPointerCapture?.(event.pointerId)) svg.releasePointerCapture(event.pointerId);
+            if (event.type !== "pointerup" || Math.abs(event.clientX - origin) < 8) return;
+            const time = x => start + Math.min(1, Math.max(0, (x - rect.left) / rect.width)) * (end - start);
+            zoomTo(Math.floor(time(Math.min(origin, event.clientX))), Math.ceil(time(Math.max(origin, event.clientX))));
+        };
+        svg.addEventListener("pointerup", finish);
+        svg.addEventListener("pointercancel", finish);
+        svg.addEventListener("dblclick", () => zoomBack(true));
+    }
+    function openChart(spec) {
+        const dialog = byId("history-chart-dialog");
+        if (!dialog) return;
+        const bounds = windowOf(spec.rows);
+        modal.spec = spec; modal.stack = []; modal.token++; modal.controller?.abort();
+        modal.view = { start: spec.start ?? bounds.start, end: spec.end ?? bounds.end, step: spec.step || 0, rows: spec.rows };
+        byId("history-chart-title").textContent = spec.title;
+        byId("history-chart-context").textContent = spec.context || "";
+        if (!dialog.open) dialog.showModal();
+        drawModal();
+        void fetchView(modal.view);
+    }
     function renderPlots(area, plots, rangeSeconds) {
-        area.replaceChildren(...plots.map(plot => {
-            const figure = makePlot({
-                title: plot.title, fallback: plot.fallback, kind: plot.kind,
-                fields: plot.names.map(name => [null, null, name]),
-            }, plot.rows);
-            for (const index of plot.dashed || []) {
-                figure.querySelectorAll(".local-panel-history-line")[index]?.classList.add("is-ghost");
-                figure.querySelectorAll(".local-panel-history-legend>span")[index]?.classList.add("is-ghost");
-            }
-            return figure;
-        }));
+        area.replaceChildren(...plots.map(plot => expandable(plotFigure(plot), plot)));
         for (const svg of area.querySelectorAll("svg.local-panel-history-svg")) {
             const plot = svg.historyPlot;
             window.rustProxyChartScale?.axes(svg, plot.peak, plot.unit, plot.rows.length, {
@@ -203,9 +331,23 @@ window.rustProxyLocalPanelHistory = (() => {
             const entries = Array.isArray(result.samples) ? result.samples
                 .filter(row => Number.isSafeInteger(row?.at) && row.status).sort((a, b) => a.at - b.at) : [];
             if (area) {
+                const range = current.range, end = Math.floor(Date.now() / 1000);
+                const rowsFor = (group, list) => group.kind === "rate" ? rateRows(list, group.fields) : gaugeRows(list, group.fields);
                 area.replaceChildren(...definition.groups.map(group => {
-                    const rows = group.kind === "rate" ? rateRows(entries, group.fields) : gaugeRows(entries, group.fields);
-                    return makePlot(group, rows);
+                    const rows = rowsFor(group, entries);
+                    return expandable(makePlot(group, rows), {
+                        title: tr(group.title, group.fallback), fallback: group.fallback, kind: group.kind,
+                        names: group.fields.map(field => field[2]), rows, start: end - range, end,
+                        step: Number(result.step_seconds) || 0,
+                        context: `${(id === "system" ? byId("settings-tab-system-info") : document.querySelector(`.nav[data-panel="${id}"] b`))?.textContent?.trim() || ""} · ${duration(range)}`,
+                        load: async (view, signal) => {
+                            const query = new URLSearchParams({ seconds: String(Math.max(60, view.end - view.start)), until: String(view.end), step: String(view.step), view: id });
+                            const detail = await api(`/api/metrics/local/history?${query}`, { signal });
+                            const list = (Array.isArray(detail.samples) ? detail.samples : [])
+                                .filter(row => Number.isSafeInteger(row?.at) && row.status).sort((a, b) => a.at - b.at);
+                            return { rows: rowsFor(group, list), step: Number(detail.step_seconds) || 0 };
+                        },
+                    });
                 }));
                 // Attach the same axis/hover machinery used by the live plots,
                 // after the SVGs have entered the document.
@@ -231,6 +373,15 @@ window.rustProxyLocalPanelHistory = (() => {
         }
     }
     function init() {
+        const dialog = byId("history-chart-dialog");
+        byId("history-chart-close")?.addEventListener("click", () => dialog.close());
+        byId("history-chart-back")?.addEventListener("click", () => zoomBack(false));
+        byId("history-chart-reset")?.addEventListener("click", () => zoomBack(true));
+        dialog?.addEventListener("close", () => {
+            modal.token++; modal.controller?.abort(); modal.controller = null;
+            modal.spec = null; modal.view = null; modal.stack = [];
+            byId("history-chart-body")?.replaceChildren();
+        });
         for (const [id, definition] of Object.entries(common)) {
             const button = byId(`${definition.target}-db-history-button`);
             const panel = byId(`${definition.target}-db-history`);
@@ -252,5 +403,5 @@ window.rustProxyLocalPanelHistory = (() => {
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
     else init();
-    return { sync, clear, rateRows, gaugeRows, renderPlots, duration };
+    return { sync, clear, rateRows, gaugeRows, renderPlots, duration, openChart };
 })();

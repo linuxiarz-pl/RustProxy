@@ -181,6 +181,8 @@ mod tests {
             "/api/metrics/local/entities?kind=vhost&seconds=10",
             "/api/metrics/local/entities/summary?kind=stream",
             "/api/metrics/local/entities/summary?kind=vhost&seconds=10",
+            "/api/metrics/local/entities?kind=vhost&id=a&until=0",
+            "/api/metrics/local/history?seconds=3600&until=-5",
         ] {
             let response = router
                 .clone()
@@ -198,6 +200,8 @@ mod tests {
             ("/api/metrics/local/entities?kind=vhost", "ids"),
             ("/api/metrics/local/entities?kind=docker&id=d1&complete=true", "rows"),
             ("/api/metrics/local/entities/summary?kind=web&seconds=3600", "items"),
+            ("/api/metrics/local/entities?kind=vhost&id=a&until=1700000000", "rows"),
+            ("/api/metrics/local/history?seconds=3600&view=proxy&until=1700000000", "samples"),
         ] {
             let response = router
                 .clone()
