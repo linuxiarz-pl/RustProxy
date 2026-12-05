@@ -16,7 +16,7 @@ window.rustProxyWebOverview = (() => {
         if (!services || typeof services !== "object") return null;
         const web = {
             requests: 0, response_headers_us: 0, response_bytes: 0,
-            status: [0, 0, 0, 0], kinds: [0, 0, 0], methods: [0, 0, 0, 0, 0],
+            status: [0, 0, 0, 0], kinds: [0, 0, 0, 0], methods: [0, 0, 0, 0, 0],
             selected: Array(8).fill(0), active: 0
         };
         const php = {
@@ -31,7 +31,7 @@ window.rustProxyWebOverview = (() => {
                 web[key] += valid(w[key]) || 0;
             for (const [i, key] of ["status_2xx", "status_3xx", "status_4xx", "status_5xx"].entries())
                 web.status[i] += valid(w[key]) || 0;
-            for (const [i, key] of ["static_requests", "php_requests", "other_requests"].entries())
+            for (const [i, key] of ["static_requests", "php_requests", "fastcgi_requests", "other_requests"].entries())
                 web.kinds[i] += valid(w[key]) || 0;
             ["methods", "selected_status"].forEach((field, index) => {
                 const output = index ? web.selected : web.methods;
@@ -52,9 +52,8 @@ window.rustProxyWebOverview = (() => {
         return Object.keys(perService).length ? { web, php, perService } : null;
     }
     function compact(a) {
-        return [a.web.requests, ...a.web.status, ...a.web.kinds, ...a.web.methods,
-        a.web.response_headers_us, a.web.response_bytes, a.php.requests,
-        a.php.response_headers_us, a.php.response_bytes, ...a.php.failures];
+        return [a.web.requests, ...a.web.status, a.web.response_headers_us, a.web.response_bytes,
+        a.php.requests, a.php.response_headers_us, a.php.response_bytes, ...a.php.failures];
     }
     function rates(a, record) {
         if (!record) return last;
@@ -65,15 +64,15 @@ window.rustProxyWebOverview = (() => {
         const d = sample.deltas, seconds = sample.seconds;
         const perSec = value => value / seconds;
         last = {
-            rps: [perSec(d[0]), perSec(d[15])],
+            rps: [perSec(d[0]), perSec(d[7])],
             status: d.slice(1, 5).map(perSec),
-            latency: [d[0] > 0 ? d[13] / d[0] / 1000 : null,
-            d[15] > 0 ? d[16] / d[15] / 1000 : null],
-            traffic: [perSec(Math.max(0, d[14] - d[17])), perSec(d[17])],
-            failures: [perSec(d[19] + d[21] + d[23]),
-            perSec(d[20] + d[22] + d[24]), perSec(d[25] + d[26]), perSec(d[18])],
+            latency: [d[0] > 0 ? d[5] / d[0] / 1000 : null,
+            d[7] > 0 ? d[8] / d[7] / 1000 : null],
+            traffic: [perSec(Math.max(0, d[6] - d[9])), perSec(d[9])],
+            failures: [perSec(d[11] + d[13] + d[15]),
+            perSec(d[12] + d[14] + d[16]), perSec(d[17] + d[18]), perSec(d[10])],
             errorRate: d[0] > 0 ? d[4] / d[0] * 100 : null,
-            phpRps: perSec(d[15]),
+            phpRps: perSec(d[7]),
         };
         return last;
     }
@@ -131,7 +130,7 @@ window.rustProxyWebOverview = (() => {
         meter("www_capacity", null);
         meter("www_error_rate", null);
         ring("www_status", [0, 0, 0, 0]);
-        ring("www_kind", [0, 0, 0]);
+        ring("www_kind", [0, 0, 0, 0]);
     }
     function render(s, record = true) {
         const a = aggregate(s);

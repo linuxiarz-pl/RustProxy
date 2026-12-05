@@ -7,6 +7,8 @@ include!("dashboard_presets.rs");
 include!("metric_views.rs");
 include!("status.rs");
 include!("local_metrics_api.rs");
+include!("local_metrics_entities_api.rs");
+include!("local_metrics_series_api.rs");
 include!("config_sections.rs");
 include!("logging_api.rs");
 include!("config_reload.rs");

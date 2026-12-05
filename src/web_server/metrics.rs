@@ -6,6 +6,21 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub(super) enum ResponseKind {
     Static,
     Php,
+    FastCgi,
+}
+
+impl ResponseKind {
+    pub(super) fn of_handler(handler: super::config::FastCgiHandler) -> Self {
+        if handler == super::config::FastCgiHandler::PhpFpm {
+            Self::Php
+        } else {
+            Self::FastCgi
+        }
+    }
+
+    pub(super) fn is_fastcgi(kind: Option<&Self>) -> bool {
+        matches!(kind, Some(Self::Php | Self::FastCgi))
+    }
 }
 
 pub(crate) const PHP_FAILURE_NAMES: [&str; 9] = [
@@ -32,6 +47,7 @@ pub(crate) struct PhpMetrics {
     pub(crate) in_flight_headers: AtomicU64,
     pub(crate) static_requests: AtomicU64,
     pub(crate) php_requests: AtomicU64,
+    pub(crate) fastcgi_requests: AtomicU64,
     pub(crate) other_requests: AtomicU64,
     pub(crate) methods: [AtomicU64; 5],
     pub(crate) selected_status: [AtomicU64; 8],
@@ -92,6 +108,7 @@ impl PhpMetrics {
         match kind {
             Some(ResponseKind::Static) => &self.static_requests,
             Some(ResponseKind::Php) => &self.php_requests,
+            Some(ResponseKind::FastCgi) => &self.fastcgi_requests,
             None => &self.other_requests,
         }
         .fetch_add(1, Ordering::Relaxed);
@@ -129,7 +146,8 @@ impl PhpMetrics {
             "response_bytes": n(&self.response_bytes),
             "active_headers": n(&self.in_flight_headers),
             "static_requests": n(&self.static_requests),
-            "php_requests": n(&self.php_requests), "other_requests": n(&self.other_requests),
+            "php_requests": n(&self.php_requests), "fastcgi_requests": n(&self.fastcgi_requests),
+            "other_requests": n(&self.other_requests),
             "methods": self.methods.iter().map(n).collect::<Vec<_>>(),
             "selected_status": self.selected_status.iter().map(n).collect::<Vec<_>>(),
             "failures": self.failures.iter().map(n).collect::<Vec<_>>(),

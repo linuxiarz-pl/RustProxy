@@ -630,7 +630,7 @@
 <article class="stat stat-donut" data-dashboard-widget="www_kind" hidden>
     <span data-i18n="webMetricKind">webMetricKind</span>
     <div class="overview-donut-row">
-        <svg class="overview-donut-svg" id="www_kind-chart" role="img" viewBox="0 0 64 64" aria-label="Static / PHP"
+        <svg class="overview-donut-svg" id="www_kind-chart" role="img" viewBox="0 0 64 64" aria-label="Static / PHP / FastCGI"
             data-i18n-aria="webMetricKind">
             <circle class="overview-donut-track" cx="32" cy="32" r="24"></circle>
             <circle class="www-ring-arc www-ring-0" id="www_kind-arc-0" cx="32" cy="32" r="24" pathLength="100"
@@ -639,16 +639,20 @@
                 stroke-dasharray="0 100" />
             <circle class="www-ring-arc www-ring-2" id="www_kind-arc-2" cx="32" cy="32" r="24" pathLength="100"
                 stroke-dasharray="0 100" />
+            <circle class="www-ring-arc www-ring-3" id="www_kind-arc-3" cx="32" cy="32" r="24" pathLength="100"
+                stroke-dasharray="0 100" />
         </svg>
         <div class="overview-donut-info"><strong id="www_kind-value">-</strong><small
                 class="overview-donut-legend www-ring-legend"><span><i class="www-dot-0"></i>Static <b
                         id="www_kind-count-0">0</b></span>
                 <span><i class="www-dot-1"></i>PHP <b id="www_kind-count-1">0</b></span>
-                <span><i class="www-dot-2"></i>Other <b id="www_kind-count-2">0</b></span></small></div>
+                <span><i class="www-dot-2"></i>FastCGI/CGI <b id="www_kind-count-2">0</b></span>
+                <span><i class="www-dot-3"></i><span data-i18n="webKindOther">Other</span> <b
+                        id="www_kind-count-3">0</b></span></small></div>
     </div>
 </article>
 <article class="stat stat-meter" data-dashboard-widget="www_capacity" hidden>
-    <span data-i18n="webMetricCapacity">webMetricCapacity</span><strong id="www_capacity-value">-</strong>
+    <span data-i18n="webMetricCapacity">FastCGI request capacity</span><strong id="www_capacity-value">-</strong>
     <div class="overview-meter" id="www_capacity-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100"
         aria-valuetext="-">
         <span class="overview-meter-fill" id="www_capacity-meter-fill"></span>
@@ -671,8 +675,8 @@
     <small class="www-method-legend" id="www_methods-detail">-</small>
 </article>
 <article class="stat stat-chart" data-dashboard-widget="www_php_requests" hidden>
-    <span data-i18n="webMetricPhpRequests">PHP requests/s</span><strong id="www_php_requests-value">-</strong>
-    <svg preserveAspectRatio="none" role="img" viewBox="0 0 300 60" aria-label="PHP requests per second"
+    <span data-i18n="webMetricPhpRequests">FastCGI requests/s</span><strong id="www_php_requests-value">-</strong>
+    <svg preserveAspectRatio="none" role="img" viewBox="0 0 300 60" aria-label="FastCGI requests per second"
         data-i18n-aria="webMetricPhpRequests">
         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
         <polyline class="diagnostic-line proto-h2-line" id="www_php_requests-line" points="0,55 300,55"></polyline>

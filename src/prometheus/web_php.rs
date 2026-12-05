@@ -10,7 +10,7 @@ fn render_web_php(snapshot: &crate::config::Snapshot, f: &mut Families) {
         f.add(
             "rust_proxy_web_server_requests_total",
             "counter",
-            "Web Server responses through headers, including PHP.",
+            "Web Server responses through headers, including FastCGI (PHP, CGI).",
             &wl,
             web.requests.load(Ordering::Relaxed),
         );
@@ -46,6 +46,7 @@ fn render_web_php(snapshot: &crate::config::Snapshot, f: &mut Families) {
         for (kind, count) in [
             ("static", &web.static_requests),
             ("php", &web.php_requests),
+            ("fastcgi", &web.fastcgi_requests),
             ("other", &web.other_requests),
         ] {
             f.add(
@@ -91,7 +92,7 @@ fn render_web_php(snapshot: &crate::config::Snapshot, f: &mut Families) {
         f.add(
             "rust_proxy_php_requests_total",
             "counter",
-            "PHP requests completed through response headers.",
+            "FastCGI requests (PHP-FPM, fcgiwrap, generic FastCGI) completed through response headers.",
             &wl,
             m.requests.load(Ordering::Relaxed),
         );
@@ -104,7 +105,7 @@ fn render_web_php(snapshot: &crate::config::Snapshot, f: &mut Families) {
             f.add(
                 "rust_proxy_php_responses_total",
                 "counter",
-                "PHP response headers by status class.",
+                "FastCGI response headers by status class.",
                 &format!("{wl},class=\"{class}\""),
                 count.load(Ordering::Relaxed),
             );
@@ -112,14 +113,14 @@ fn render_web_php(snapshot: &crate::config::Snapshot, f: &mut Families) {
         f.add(
             "rust_proxy_php_response_header_duration_microseconds_total",
             "counter",
-            "Cumulative PHP response-header latency, excludes streamed body.",
+            "Cumulative FastCGI response-header latency, excludes streamed body.",
             &wl,
             m.response_headers_us.load(Ordering::Relaxed),
         );
         f.add(
             "rust_proxy_php_response_body_bytes_total",
             "counter",
-            "PHP response body bytes emitted before downstream compression, not network traffic.",
+            "FastCGI response body bytes emitted before downstream compression, not network traffic.",
             &wl,
             m.response_bytes.load(Ordering::Relaxed),
         );
@@ -127,15 +128,15 @@ fn render_web_php(snapshot: &crate::config::Snapshot, f: &mut Families) {
         f.add(
             "rust_proxy_php_concurrency_available",
             "gauge",
-            "Available PHP-FPM request permits in RustProxy for this service.",
+            "Available FastCGI request permits in RustProxy for this service.",
             &wl,
             available,
         );
-        f.add("rust_proxy_php_concurrency_limit", "gauge", "Configured PHP request concurrency limit within RustProxy (not PHP-FPM process capacity).", &wl, php.max_concurrent);
+        f.add("rust_proxy_php_concurrency_limit", "gauge", "Configured FastCGI request concurrency limit within RustProxy (not backend process capacity).", &wl, php.max_concurrent);
         f.add(
             "rust_proxy_php_concurrency_in_use",
             "gauge",
-            "Permits acquired for requests to PHP-FPM (includes body streaming).",
+            "Permits acquired for FastCGI requests (includes body streaming).",
             &wl,
             php.max_concurrent.saturating_sub(available),
         );
@@ -143,7 +144,7 @@ fn render_web_php(snapshot: &crate::config::Snapshot, f: &mut Families) {
             f.add(
                 "rust_proxy_php_failures_total",
                 "counter",
-                "PHP connection, request and response failures by fixed reason.",
+                "FastCGI connection, request and response failures by fixed reason.",
                 &format!("{wl},reason=\"{reason}\""),
                 count.load(Ordering::Relaxed),
             );

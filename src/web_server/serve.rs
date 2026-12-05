@@ -450,11 +450,10 @@ pub async fn serve(
     let original_status = response.status();
     let mut used_local_error_document = false;
     if (original_status.is_client_error() || original_status.is_server_error())
-        && !matches!(
+        && !crate::web_server::metrics::ResponseKind::is_fastcgi(
             response
                 .extensions()
                 .get::<crate::web_server::metrics::ResponseKind>(),
-            Some(crate::web_server::metrics::ResponseKind::Php)
         )
     {
         if let Some((mut error_headers, replacement_context)) = error_request {
@@ -495,11 +494,10 @@ pub async fn serve(
         }
     }
     if used_local_error_document
-        || matches!(
+        || crate::web_server::metrics::ResponseKind::is_fastcgi(
             response
                 .extensions()
                 .get::<crate::web_server::metrics::ResponseKind>(),
-            Some(crate::web_server::metrics::ResponseKind::Php)
         )
     {
         response
@@ -529,7 +527,7 @@ pub async fn serve(
         kind,
     );
     let web = service.web_metrics.clone();
-    let php = if matches!(kind, Some(crate::web_server::metrics::ResponseKind::Php)) {
+    let php = if crate::web_server::metrics::ResponseKind::is_fastcgi(kind.as_ref()) {
         service.php.as_ref().map(|p| p.metrics.clone())
     } else {
         None

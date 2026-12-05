@@ -65,7 +65,7 @@ Laid out for a Full HD screen (1920×1080, 12-column grid, every row filled):
 | Resources and process | process CPU, RSS, file descriptors, connections, memory, exchanges; CPU and memory charts; system load and memory breakdown; process and network diagnostics | 10 min |
 | Errors and security | errors, error rate and share, rejected requests, TLS errors, certificate expiry; backend 5xx, errors, timeouts; traffic and latency charts | 5 min |
 | Docker | agents, applications, host load, containers; Docker requests and host network; requests, errors, backend health, latency; backend table | 5 min |
-| Web Server and PHP | status, kind, capacity, methods, error rate, PHP requests; requests, latency, traffic, failures, top services, status trend | 5 min |
+| Web Server and FastCGI | status, kind (static / PHP / FastCGI-CGI / other), FastCGI capacity, methods, error rate, FastCGI requests (PHP-FPM, fcgiwrap, generic FastCGI); requests, latency, traffic, failures, top services, status trend | 5 min |
 | TCP/UDP streams | stream overview, sessions, stream backend health, stream traffic; active exchanges, bandwidth; connection charts | 5 min |
 | Wall display | four large counters, a full-width traffic chart, backend health, latency, cache hit rate; normal density for reading from a distance | 10 min |
 | Daily operations (compact) | dense traffic and latency overview, backend health, memory breakdown, cache outcomes and HOT/COLD usage, certificate expiry, CPU, process/network diagnostics, backend table; taller traffic chart | 10 min |

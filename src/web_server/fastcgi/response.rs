@@ -30,7 +30,9 @@ pub(super) async fn php_response(
     );
     response
         .extensions_mut()
-        .insert(crate::web_server::metrics::ResponseKind::Php);
+        .insert(crate::web_server::metrics::ResponseKind::of_handler(
+            php.handler,
+        ));
     response
 }
 

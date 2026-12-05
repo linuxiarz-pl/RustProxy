@@ -5,7 +5,9 @@ include!("runtime/updates.rs");
 include!("runtime/certificates.rs");
 include!("runtime/docker.rs");
 include!("runtime/headless.rs");
-include!("runtime/headless_tls.rs");
+include!("runtime/headless_tls/settings.rs");
+include!("runtime/headless_tls/acme.rs");
+include!("runtime/headless_tls/files.rs");
 include!("runtime/health_endpoint.rs");
 
 #[cfg(test)]

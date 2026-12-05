@@ -16,6 +16,7 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Readable names:** vhost and backend-pool objects use the same labels as the Cache vhost filter (domains, Docker services with their agent).
 - **Accurate totals:** range totals sum positive counter increments, so a restart inside the range no longer drops the traffic counted before it.
 - **API:** new `GET /api/metrics/local/entities/summary`, `GET /api/metrics/local/catalog`, `GET /api/metrics/local/series` and `/api/metric-views` (list, create, update, delete); history endpoints accept `until` and `view=proxy`; the entity listing also returns `catalog` labels.
+- **Web Server handlers:** responses from fcgiwrap and generic FastCGI handlers are counted as *FastCGI/CGI* instead of PHP (`fastcgi_requests`, Prometheus `kind="fastcgi"`); the Overview tile is now *Static / PHP / FastCGI* with a fourth segment. Capacity, requests/s, latency, traffic and failure widgets that aggregate every FastCGI handler are labelled *FastCGI* instead of *PHP*, as are the shared FastCGI fields of a Web Service and the Prometheus help texts (metric names unchanged).
 - **Fixes:** direct links to `/web-server` and `/metrics-history` survive the login page; button, select and search heights follow the button-size setting across the dashboard.
 
 ## 0.46.0 — Optional per-object history

@@ -527,3 +527,502 @@ fn builtin_dashboard_presets_are_valid_layouts_with_translations() {
         );
     }
 }
+
+#[tokio::test]
+async fn named_dashboard_presets_are_private_validated_and_persistent() {
+    let (router, store, _dir, secret, csrf) = fixture().await;
+    let cookie = format!("{}={secret}", auth::COOKIE_NAME);
+    let preset = DashboardPresetLayout {
+        dashboard_widgets: AdminPreferences::default().dashboard_widgets,
+        dashboard_hidden_widgets: default_hidden_dashboard_widgets(),
+        dashboard_widget_sizes: None,
+        dashboard_widget_heights: None,
+        dashboard_density: "compact".to_owned(),
+        overview_samples: 600,
+    };
+    let body = serde_json::to_string(&preset).unwrap();
+    let anon = router
+        .clone()
+        .oneshot(
+            request("/api/dashboard-presets")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(anon.status(), StatusCode::UNAUTHORIZED);
+    let forbidden = router
+        .clone()
+        .oneshot(
+            request("/api/dashboard-presets/Daily")
+                .method("PUT")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("content-type", "application/json")
+                .body(Body::from(body.clone()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(forbidden.status(), StatusCode::FORBIDDEN);
+    let saved = router
+        .clone()
+        .oneshot(
+            request("/api/dashboard-presets/Daily")
+                .method("PUT")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("x-csrf-token", &csrf)
+                .header("content-type", "application/json")
+                .body(Body::from(body.clone()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(saved.status(), StatusCode::NO_CONTENT);
+    let listing = router
+        .clone()
+        .oneshot(
+            request("/api/dashboard-presets")
+                .header("cookie", &cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(listing.status(), StatusCode::OK);
+    let entries = json_body(listing).await;
+    assert_eq!(entries[0]["name"], "Daily");
+    assert_eq!(entries[0]["overview_samples"], 600);
+    assert_eq!(entries[0]["dashboard_widget_sizes"], Value::Null);
+    assert_eq!(
+        store
+            .list_admin_dashboard_presets("owner")
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(store
+        .list_admin_dashboard_presets("someone-else")
+        .await
+        .unwrap()
+        .is_empty());
+    let rejected = router
+        .clone()
+        .oneshot(
+            request("/api/dashboard-presets/Invalid")
+                .method("PUT")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("x-csrf-token", &csrf)
+                .header("content-type", "application/json")
+                .body(Body::from(body.replace(
+                    "\"overview_samples\":600",
+                    "\"overview_samples\":999",
+                )))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(rejected.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let renamed = router
+        .clone()
+        .oneshot(
+            request("/api/dashboard-presets/Daily")
+                .method("PATCH")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("x-csrf-token", &csrf)
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"name":"Nightly"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(renamed.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        store.list_admin_dashboard_presets("owner").await.unwrap()[0].0,
+        "Nightly"
+    );
+    let deleted = router
+        .oneshot(
+            request("/api/dashboard-presets/Nightly")
+                .method("DELETE")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("x-csrf-token", &csrf)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    assert!(store
+        .list_admin_dashboard_presets("owner")
+        .await
+        .unwrap()
+        .is_empty());
+    store.close().await;
+}
+#[tokio::test]
+async fn admin_preferences_are_account_scoped_and_csrf_guarded() {
+    let (router, store, _dir, secret, csrf) = fixture().await;
+    let cookie = format!("{}={secret}", auth::COOKIE_NAME);
+
+    let response = router
+        .clone()
+        .oneshot(
+            request("/api/preferences")
+                .header("cookie", &cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let initial = json_body(response).await;
+    assert_eq!(
+        initial["live_log_columns"].as_array().unwrap().len(),
+        LIVE_LOG_COLUMNS.len()
+    );
+    assert_eq!(
+        initial["refresh"],
+        json!({
+            "live_enabled":true, "overview_seconds":3, "traffic_seconds":5,
+            "cache_seconds":5, "system_info_seconds":60
+        })
+    );
+    assert_eq!(initial["theme"], "dark");
+    assert_eq!(initial["language"], "auto");
+    assert_eq!(initial["ui_scale"], 100);
+    assert_eq!(initial["time_format"], "24h");
+    assert_eq!(initial["chart_style"], "default");
+    assert_eq!(initial["chart_axes"], false);
+    assert_eq!(initial["chart_tooltips"], false);
+    assert_eq!(initial["interface_icons"], false);
+    assert_eq!(initial["logo_animation"], false);
+    assert_eq!(initial["stable_dialog_position"], true);
+    assert_eq!(initial["switch_controls"], true);
+    assert_eq!(initial["button_style"], "normal");
+    assert_eq!(initial["corner_style"], "default");
+    assert_eq!(
+        initial["file_log_columns"].as_array().unwrap().len(),
+        default_file_log_columns().len()
+    );
+    assert_eq!(
+        initial["backend_table_columns"].as_array().unwrap().len(),
+        BACKEND_TABLE_COLUMNS.len() - BACKEND_TABLE_OPTIONAL_COLUMNS.len()
+    );
+    assert!(initial["backend_table_columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|column| column == "cache"));
+    assert!(!initial["backend_table_columns"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|column| column == "probe"));
+    assert_eq!(initial["backend_table_sort"], "vhost");
+    assert_eq!(initial["backend_table_descending"], false);
+    assert_eq!(initial["backend_table_responsive_charts"], false);
+
+    assert!(store
+        .save_admin_preferences("owner", r#"{"live_log_columns":["time","status"]}"#)
+        .await
+        .unwrap());
+    let response = router
+        .clone()
+        .oneshot(
+            request("/api/preferences")
+                .header("cookie", &cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let legacy = json_body(response).await;
+    assert_eq!(legacy["live_log_columns"], json!(["time", "status"]));
+    assert_eq!(legacy["refresh"], initial["refresh"]);
+    assert_eq!(legacy["theme"], "dark");
+    assert_eq!(legacy["language"], "auto");
+    assert_eq!(legacy["ui_scale"], 100);
+    assert_eq!(legacy["time_format"], "24h");
+    assert_eq!(legacy["chart_style"], "default");
+    assert_eq!(legacy["chart_axes"], false);
+    assert_eq!(legacy["chart_tooltips"], false);
+    assert_eq!(legacy["interface_icons"], false);
+    assert_eq!(legacy["logo_animation"], false);
+    assert_eq!(legacy["stable_dialog_position"], true);
+    assert_eq!(legacy["switch_controls"], true);
+    assert_eq!(legacy["button_style"], "normal");
+    assert_eq!(legacy["corner_style"], "default");
+    assert_eq!(
+        legacy["file_log_columns"],
+        json!(default_file_log_columns())
+    );
+    assert_eq!(
+        legacy["backend_table_columns"],
+        json!(default_backend_table_columns())
+    );
+    assert_eq!(legacy["backend_table_sort"], "vhost");
+    assert_eq!(legacy["backend_table_descending"], false);
+    assert_eq!(legacy["backend_table_responsive_charts"], false);
+
+    let selected = json!({
+        "refresh":{"live_enabled":false,"overview_seconds":10,"traffic_seconds":0,"cache_seconds":3,"system_info_seconds":300},
+        "live_log_columns":["time","request","status","upstream_error"],
+        "theme":"light",
+        "language":"pl_pl",
+        "ui_scale":70,
+        "time_format":"12h",
+        "chart_style":"neon",
+        "chart_axes":true,
+        "chart_tooltips":true,
+        "interface_icons":true,
+        "logo_animation":true,
+        "stable_dialog_position":false,
+        "switch_controls":false,
+        "button_style":"compact",
+        "corner_style":"rounded",
+        "table_density":"ultra",
+        "dashboard_density":"ultra",
+        "dashboard_widgets":["errors","requests","active","bandwidth","cache","memory","websocket","http2","http3","tls","http_protocol","websocket_protocol"],
+        "dashboard_hidden_widgets":["http3","tls"],
+        "file_log_columns":["time","event","client_ip","record"],
+        "backend_table_columns":["vhost","backend","status","requests","latency"],
+        "backend_table_sort":"requests",
+        "backend_table_descending":true,
+        "backend_table_responsive_charts":true
+    });
+    let normalized = serde_json::to_value(
+        serde_json::from_value::<AdminPreferences>(selected.clone()).unwrap(),
+    )
+    .unwrap();
+    for (field, value) in selected.as_object().unwrap() {
+        assert_eq!(&normalized[field], value, "selected field {field}");
+    }
+    assert_eq!(normalized["dashboard_widget_sizes"], Value::Null);
+    assert_eq!(normalized["file_log_sort"], "time");
+    assert_eq!(normalized["file_log_descending"], true);
+    assert_eq!(normalized["vhost_list_sort"], "id");
+    assert_eq!(normalized["docker_vhost_sort"], "service");
+    assert_eq!(normalized["stream_list_sort"], "name");
+    assert_eq!(normalized["redirect_list_sort"], "id");
+    assert_eq!(normalized["notfound_list_sort"], "id");
+    for field in [
+        "vhost_list_descending",
+        "docker_vhost_descending",
+        "stream_list_descending",
+        "redirect_list_descending",
+        "notfound_list_descending",
+    ] {
+        assert_eq!(normalized[field], false, "default field {field}");
+    }
+    let response = router
+        .clone()
+        .oneshot(
+            request("/api/preferences")
+                .method("PUT")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("x-csrf-token", &csrf)
+                .header("content-type", "application/json")
+                .body(Body::from(selected.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(json_body(response).await, normalized);
+
+    let saved: Value =
+        serde_json::from_str(&store.admin_preferences("owner").await.unwrap().unwrap())
+            .unwrap();
+    assert_eq!(saved, normalized);
+    let persisted = router
+        .clone()
+        .oneshot(
+            request("/api/preferences")
+                .header("cookie", &cookie)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let mut upgraded = normalized.clone();
+    for widget in DASHBOARD_WIDGETS.iter() {
+        let id = json!(widget.id);
+        if selected["dashboard_widgets"]
+            .as_array()
+            .unwrap()
+            .contains(&id)
+        {
+            continue;
+        }
+        upgraded["dashboard_widgets"]
+            .as_array_mut()
+            .unwrap()
+            .push(id.clone());
+        if widget.default_hidden {
+            upgraded["dashboard_hidden_widgets"]
+                .as_array_mut()
+                .unwrap()
+                .push(id);
+        }
+    }
+    assert_eq!(json_body(persisted).await, upgraded);
+    let mut invalid = selected.clone();
+    invalid["refresh"]["traffic_seconds"] = json!(4);
+    let rejected = router
+        .clone()
+        .oneshot(
+            request("/api/preferences")
+                .method("PUT")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("x-csrf-token", &csrf)
+                .header("content-type", "application/json")
+                .body(Body::from(invalid.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(rejected.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    let response = router
+        .clone()
+        .oneshot(
+            request("/api/preferences")
+                .method("PUT")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("content-type", "application/json")
+                .body(Body::from(selected.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+
+    let response = router
+        .clone()
+        .oneshot(
+            request("/api/preferences")
+                .method("PUT")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("x-csrf-token", &csrf)
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"live_log_columns":[]}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    let response = router
+        .clone()
+        .oneshot(
+            request("/api/preferences")
+                .method("PUT")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("x-csrf-token", &csrf)
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"live_log_columns":["time"],"theme":"sepia"}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    let response = router
+        .clone()
+        .oneshot(
+            request("/api/preferences")
+                .method("PUT")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("x-csrf-token", &csrf)
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"live_log_columns":["time"],"ui_scale":150}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    let response = router
+        .oneshot(
+            request("/api/preferences")
+                .method("PUT")
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("x-csrf-token", &csrf)
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"live_log_columns":["time"],"backend_table_columns":["unknown"]}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    store.close().await;
+}
+#[test]
+fn defaults_and_partial_legacy_refresh_documents() {
+    let previous = serde_json::to_value(AdminPreferences::default()).unwrap();
+    let mut legacy = previous.as_object().unwrap().clone();
+    legacy.remove("refresh");
+    let loaded: AdminPreferences = serde_json::from_value(Value::Object(legacy)).unwrap();
+    assert_eq!(loaded.refresh, RefreshPreferences::default());
+    let partial: RefreshPreferences = serde_json::from_str(r#"{"traffic_seconds":0}"#).unwrap();
+    assert_eq!(partial.traffic_seconds, 0);
+    assert_eq!(partial.system_info_seconds, 60);
+    assert!(validate_admin_preferences(&loaded).is_ok());
+    assert_eq!(loaded.refresh.overview_seconds, 3);
+}
+#[test]
+fn refresh_values_are_allowlisted() {
+    let mut value = RefreshPreferences::default();
+    for seconds in [0, 4, 11, 65000] {
+        value.overview_seconds = seconds;
+        assert!(validate_refresh_preferences(&value).is_err());
+    }
+    value.overview_seconds = 3;
+    assert!(validate_refresh_preferences(&value).is_ok());
+    value.overview_seconds = 2;
+    assert!(validate_refresh_preferences(&value).is_ok());
+    value.overview_seconds = 1;
+    for seconds in [1, 2, 4, 31] {
+        value.traffic_seconds = seconds;
+        assert!(validate_refresh_preferences(&value).is_err());
+    }
+    value.traffic_seconds = 0;
+    value.cache_seconds = 0;
+    value.system_info_seconds = 0;
+    assert!(validate_refresh_preferences(&value).is_ok());
+    value.system_info_seconds = 16;
+    assert!(validate_refresh_preferences(&value).is_err());
+    assert!(serde_json::from_str::<RefreshPreferences>(r#"{"unexpected":1}"#).is_err());
+}
