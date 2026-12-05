@@ -17,6 +17,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 pub mod entities;
+pub mod series;
 
 pub const MAX_RETENTION_HOURS: u32 = 720;
 pub const MAX_HISTORY_POINTS: u32 = 600;
@@ -1311,6 +1312,78 @@ pub async fn read_history(
     Ok(decoded)
 }
 
+pub async fn metric_catalog(data_dir: &Path, seconds: u32) -> Result<Vec<String>> {
+    let Some(pool) = open_reader(data_dir).await? else {
+        return Ok(Vec::new());
+    };
+    let cutoff = epoch_seconds() - i64::from(seconds);
+    let payloads: Vec<Vec<u8>> = sqlx::query_scalar(
+        "SELECT payload FROM (SELECT payload FROM samples ORDER BY at DESC LIMIT 1) \
+         UNION ALL SELECT payload FROM (SELECT payload FROM samples WHERE at >= ? ORDER BY at LIMIT 1)",
+    )
+    .bind(cutoff)
+    .fetch_all(&pool)
+    .await?;
+    pool.close().await;
+    tokio::task::spawn_blocking(move || -> Result<Vec<String>> {
+        let mut paths = BTreeSet::new();
+        for payload in payloads {
+            let body = zstd::bulk::decompress(&payload, MAX_SAMPLE_BYTES)
+                .context("invalid compressed metrics sample")?;
+            series::flatten(&serde_json::from_slice(&body)?, &mut paths);
+        }
+        Ok(paths.into_iter().collect())
+    })
+    .await?
+}
+
+pub async fn metric_series(
+    data_dir: &Path,
+    request: HistoryRequest,
+    paths: &[String],
+) -> Result<Vec<Vec<Value>>> {
+    let parsed = paths
+        .iter()
+        .map(|path| series::parse(path))
+        .collect::<Result<Vec<_>>>()?;
+    let peaks = paths
+        .iter()
+        .map(|path| {
+            PEAK_COLUMNS
+                .iter()
+                .find(|(_, section, field)| *path == format!("/{section}/{field}"))
+                .map(|(_, section, field)| format!("{section}.{field}"))
+        })
+        .collect::<Vec<_>>();
+    let samples = read_history(
+        data_dir,
+        HistoryRequest {
+            view: HistoryView::Full,
+            ..request
+        },
+    )
+    .await?;
+    tokio::task::spawn_blocking(move || -> Result<Vec<Vec<Value>>> {
+        samples
+            .into_iter()
+            .map(|sample| {
+                let status: Value = serde_json::from_str(sample.status.get())?;
+                let mut row = Vec::with_capacity(parsed.len() + 1);
+                row.push(Value::from(sample.at));
+                for (segments, peak) in parsed.iter().zip(&peaks) {
+                    let value = peak
+                        .as_ref()
+                        .and_then(|key| sample.peaks.get(key).copied())
+                        .or_else(|| series::resolve(&status, segments));
+                    row.push(value.map_or(Value::Null, Value::from));
+                }
+                Ok(row)
+            })
+            .collect()
+    })
+    .await?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1581,6 +1654,73 @@ mod tests {
         assert_eq!(proxy["system"]["cpu_percent"], 12.5);
         assert!(proxy["system"].get("host_id").is_none());
         assert!(proxy.get("vhost_metrics").is_none());
+    }
+
+    #[tokio::test]
+    async fn metric_catalog_and_series_read_selected_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = open_writer(&path(dir.path())).await.unwrap();
+        let start = (epoch_seconds() - 600).div_euclid(60) * 60;
+        let mut batch = (0..3)
+            .map(|i| {
+                let status = serde_json::json!({
+                    "revision": i,
+                    "metrics": {"requests": 10 * i},
+                    "live_system": {"cpu_percent": 5},
+                    "sample_window": {"gauges": {"live_system.cpu_percent": {"max": 50 + i}}},
+                    "backend_pools": [{"id": "p", "members": [{"id": "m", "active": i}]}],
+                });
+                Sample::encode(start + i * 60, &status).unwrap()
+            })
+            .collect::<Vec<_>>();
+        persist(&pool, &mut batch).await.unwrap();
+        let catalog = metric_catalog(dir.path(), 3600).await.unwrap();
+        assert_eq!(
+            catalog,
+            [
+                "/backend_pools/@p/members/@m/active",
+                "/live_system/cpu_percent",
+                "/metrics/requests",
+            ]
+        );
+        let paths = [
+            "/metrics/requests".to_owned(),
+            "/backend_pools/@p/members/@m/active".to_owned(),
+            "/live_system/cpu_percent".to_owned(),
+        ];
+        let request = HistoryRequest {
+            seconds: 3600,
+            step: 60,
+            after: None,
+            view: HistoryView::Overview,
+            before: None,
+            until: None,
+        };
+        let rows = metric_series(dir.path(), request, &paths).await.unwrap();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(
+            rows[2],
+            serde_json::json!([start + 120, 20.0, 2.0, 52.0])
+                .as_array()
+                .unwrap()
+                .clone()
+        );
+        let window = metric_series(
+            dir.path(),
+            HistoryRequest {
+                seconds: 60,
+                until: Some(start + 60),
+                before: Some(start + 61),
+                ..request
+            },
+            &paths,
+        )
+        .await
+        .unwrap();
+        assert_eq!(window.len(), 2);
+        assert!(metric_series(dir.path(), request, &["metrics".to_owned()])
+            .await
+            .is_err());
     }
 
     #[tokio::test]

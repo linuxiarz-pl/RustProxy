@@ -19175,6 +19175,266 @@
         }
       }
     },
+    "/api/metrics/local/catalog": {
+      "get": {
+        "operationId": "get_local_metrics_catalog",
+        "summary": "List the numeric values stored in local metrics samples",
+        "description": "Returns the paths of all numeric values found in the newest stored sample and the oldest sample of the window. A path is a sequence of /-separated segments: object keys, @id to select an array element by its id, name, key or address, and #index otherwise; ~0, ~1 and a leading ~2 escape ~, / and a leading @ or #. Used by Metrics history → Explorer. Administrator session only; not available to General API Bearer tokens.",
+        "tags": [
+          "Metrics"
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 2592000,
+              "default": 86400
+            },
+            "description": "Window duration, must be <= configured retention."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metric paths.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seconds": {
+                      "type": "integer"
+                    },
+                    "paths": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 20000
+                    },
+                    "catalog": {
+                      "type": "array",
+                      "description": "Vhost and backend-pool listings only: display labels shared with the Cache vhost filter.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "hosts": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "docker": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/metrics/local/series": {
+      "get": {
+        "operationId": "get_local_metrics_series",
+        "summary": "Read selected stored values over time",
+        "description": "Returns one row per time bucket, oldest first, with the newest sample of each bucket: [at, value for each path]. Values with stored bucket peaks (live_system cpu_percent, process_cpu_percent, process_rss_bytes, cache resident_bytes, transient_bytes, cold_bytes) use the peak. Missing values are null. Administrator session only; not available to General API Bearer tokens.",
+        "tags": [
+          "Metrics"
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "paths",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "JSON array of 1–128 metric paths as returned by /api/metrics/local/catalog."
+          },
+          {
+            "name": "seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 2592000,
+              "default": 3600
+            },
+            "description": "Window duration, must be <= configured retention."
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 86400,
+              "default": 0
+            },
+            "description": "0 means automatic; otherwise a supported fixed step."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Window end as a Unix timestamp (default: now; later values are clamped to now). The window is [until - seconds, until]. Used to read an older part of the range at a finer step."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "seconds": {
+                      "type": "integer"
+                    },
+                    "step_seconds": {
+                      "type": "integer"
+                    },
+                    "until": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true
+                    },
+                    "paths": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "rows": {
+                      "type": "array",
+                      "maxItems": 600,
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/metrics/local/storage": {
       "get": {
         "operationId": "get_local_metrics_storage",

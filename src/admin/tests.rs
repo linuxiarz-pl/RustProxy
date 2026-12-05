@@ -183,6 +183,11 @@ mod tests {
             "/api/metrics/local/entities/summary?kind=vhost&seconds=10",
             "/api/metrics/local/entities?kind=vhost&id=a&until=0",
             "/api/metrics/local/history?seconds=3600&until=-5",
+            "/api/metrics/local/series?paths=%5B%5D",
+            "/api/metrics/local/series?paths=metrics",
+            "/api/metrics/local/series?paths=%5B%22metrics%22%5D",
+            "/api/metrics/local/series?paths=%5B%22%2Fmetrics%2F%2Fx%22%5D",
+            "/api/metrics/local/catalog?seconds=10",
         ] {
             let response = router
                 .clone()
@@ -202,6 +207,8 @@ mod tests {
             ("/api/metrics/local/entities/summary?kind=web&seconds=3600", "items"),
             ("/api/metrics/local/entities?kind=vhost&id=a&until=1700000000", "rows"),
             ("/api/metrics/local/history?seconds=3600&view=proxy&until=1700000000", "samples"),
+            ("/api/metrics/local/catalog?seconds=3600", "paths"),
+            ("/api/metrics/local/series?paths=%5B%22%2Fmetrics%2Frequests%22%2C%22%2Fbackend_pools%2F%40a%2Fmembers%2F%230%2Factive%22%5D&until=1700000000", "rows"),
         ] {
             let response = router
                 .clone()
@@ -2864,6 +2871,8 @@ mod tests {
             "/api/metrics/local/history",
             "/api/metrics/local/entities",
             "/api/metrics/local/entities/summary",
+            "/api/metrics/local/catalog",
+            "/api/metrics/local/series",
             "/metrics",
             "/docs/openapi.json",
             "/docs/content.json",

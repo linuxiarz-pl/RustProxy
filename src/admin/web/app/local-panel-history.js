@@ -9,27 +9,6 @@ window.rustProxyLocalPanelHistory = (() => {
         : value >= 3600 && value % 3600 === 0 ? `${value / 3600} h`
             : value >= 60 ? `${Math.round(value / 60)} min` : `${value} s`;
     const common = {
-        cache: {
-            scope: "cache-scope", target: "cache", groups: [
-                {
-                    title: "localHistoryCacheRates", fallback: "HIT / MISS / BYPASS per second", kind: "rate", fields: [
-                        ["cache", "hits", "HIT"], ["cache", "misses", "MISS"], ["cache", "bypasses", "BYPASS"]]
-                },
-                {
-                    title: "localHistoryCacheMemory", fallback: "Cache memory / disk", kind: "bytes", fields: [
-                        ["cache", "resident_bytes", "HOT"], ["cache", "cold_bytes", "COLD"]]
-                }
-            ]
-        },
-        transform: {
-            scope: "transform-scope", target: "transform", groups: [
-                {
-                    title: "localHistoryTransformRates", fallback: "Applied / cache HIT / skipped / errors per second", kind: "rate", fields: [
-                        ["transform_metrics", "applied", "Applied"], ["transform_metrics", "cache_hits", "Cache HIT"],
-                        ["transform_metrics", "skipped", "Skipped"], ["transform_metrics", "errors", "Errors"]]
-                }
-            ]
-        },
         system: {
             target: "system-info", groups: [
                 {
@@ -72,6 +51,7 @@ window.rustProxyLocalPanelHistory = (() => {
         : kind === "rate" ? `${value.toFixed(2)}/s`
             : kind === "count" ? fmt(value)
                 : kind === "ms" ? `${value.toFixed(1)} ms`
+                    : kind === "number" ? value.toFixed(2)
                     : kind === "bytes-rate" ? `${bytes(value)}/s` : bytes(value);
     const svgNS = "http://www.w3.org/2000/svg";
     const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 28800, 43200, 86400];

@@ -108,6 +108,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/traffic-panel.js"),
             include_str!("web/app/local-panel-history.js"),
             include_str!("web/app/metrics-history.js"),
+            include_str!("web/app/metrics-history-series.js"),
             include_str!("web/cache-panel.js"),
             include_str!("web/transform-panel.js"),
             include_str!("web/acme.js"),
@@ -201,6 +202,14 @@ pub fn router(state: Arc<App>) -> Router {
         .route(
             "/api/metrics/local/entities/summary",
             get(local_metrics_entity_summary).layer(CompressionLayer::new()),
+        )
+        .route(
+            "/api/metrics/local/catalog",
+            get(local_metrics_catalog).layer(CompressionLayer::new()),
+        )
+        .route(
+            "/api/metrics/local/series",
+            get(local_metrics_series).layer(CompressionLayer::new()),
         )
         .route("/api/metrics/local/storage", get(local_metrics_storage))
         .route("/api/acl/dns-status", get(dns_acl_status))

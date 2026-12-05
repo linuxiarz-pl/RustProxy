@@ -4,15 +4,16 @@ Release history focused on **features, settings, default behavior, compatibility
 
 ## 0.46.1 — Metrics history page
 
-- **Metrics history:** new menu item under Overview, shown only while local metrics are enabled. One page lists every object with stored history (vhosts, Docker services, Web Services, backend pools, Docker hosts) with type filters, search, sparklines and range totals.
-- **Detail view:** totals and peaks, charts per object type, comparison of up to four objects of the same type and an optional dashed overlay of the previous period of equal length.
-- **Proxy sub-tab:** *Proxy (whole server)* next to *Objects* shows stored totals, peaks and charts for traffic, connections, cache and transformations, and server resources, with the previous-period overlay.
+- **Metrics history:** new menu item under Overview, shown only while local metrics are enabled, with four sub-tabs sharing the range and previous-period controls.
+- **Objects:** every object with stored history (vhosts, Docker services, Web Services, backend pools) with type filters, search, sparklines, range totals, comparison of up to four objects, previous-period overlay and a *Most active in this range* ranking.
+- **Proxy:** the whole instance in sections that can be shown or hidden — traffic, connections, cache and transformations — each with its own totals, peaks and charts.
+- **Servers:** the RustProxy host (CPU, load, memory, swap, RSS and heap, network, files and threads) and each Docker node (CPU, load, memory, disk, network, containers, published-service requests), with a node comparison.
+- **Explorer:** a searchable tree of every numeric value in the stored samples (including each backend member and vhost); up to 8 metrics as values or per-second rates, separately or on one chart.
 - **Enlarged charts:** every stored-history chart opens in a large window, reloaded at the finest step for the range; dragging across it zooms into a time window read again at a finer step.
-- **Ranking:** *Most active in this range* table sorted by requests, errors or outgoing traffic.
-- **Tabs:** Vhosts, Web Server and Docker keep their live view; their *Metrics* button opens the page filtered to their objects. *Open in tab* returns with the object prefilled in the tab search (Docker services by domain). The per-tab history panels were removed.
+- **Tabs:** Vhosts, Web Server and Docker keep their live view; their *Metrics* button opens the page filtered to their objects. Cache and Transform replace their database-history panels with a *Metrics* button that opens their Proxy section. *Open in tab* returns with the object prefilled in the tab search (Docker services by domain).
 - **Readable names:** vhost and backend-pool objects use the same labels as the Cache vhost filter (domains, Docker services with their agent).
 - **Accurate totals:** range totals sum positive counter increments, so a restart inside the range no longer drops the traffic counted before it.
-- **API:** `GET /api/metrics/local/entities/summary` returns per-object totals, maxima and sparklines for a range; history endpoints accept `until` and `view=proxy`; the entity listing also returns `catalog` labels for vhosts and backends.
+- **API:** new `GET /api/metrics/local/entities/summary`, `GET /api/metrics/local/catalog` and `GET /api/metrics/local/series`; history endpoints accept `until` and `view=proxy`; the entity listing also returns `catalog` labels.
 - **Fixes:** direct links to `/web-server` and `/metrics-history` survive the login page; button, select and search heights follow the button-size setting across the dashboard.
 
 ## 0.46.0 — Optional per-object history
