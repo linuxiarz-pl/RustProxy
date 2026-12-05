@@ -6,25 +6,35 @@ window.rustProxyMetricsSeries = (() => {
     const finite = value => typeof value === "number" && Number.isFinite(value) ? value : null;
     const maxPaths = 128, maxSelected = 8;
     const storageKey = "rustproxy.metricsSeries";
-    const state = { node: null, selected: [], combined: false, hidden: {}, open: new Set(), search: "", focus: null, view: null, views: null };
+    const state = { node: null, selected: [], hidden: {}, open: new Set(), search: "", focus: null, view: null, views: null };
     const linkParameter = (() => {
         if (typeof location === "undefined" || location.pathname !== "/metrics-history") return null;
         const value = new URLSearchParams(location.search).get("v") || "";
         return /^[a-hjkmnp-z2-9]{8}$/.test(value) ? value : null;
     })();
     let pendingLink = linkParameter;
+    function normalizeCharts(list) {
+        const numbers = new Map();
+        for (const item of list) {
+            const key = Number.isInteger(item.chart) && item.chart >= 1 && item.chart <= maxSelected ? item.chart : Symbol();
+            if (!numbers.has(key)) numbers.set(key, numbers.size + 1);
+            item.chart = numbers.get(key);
+        }
+        return list;
+    }
+    const chartCount = () => state.selected.reduce((max, item) => Math.max(max, item.chart), 0);
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
         if (typeof saved.node === "string") state.node = saved.node;
         if (Array.isArray(saved.selected)) state.selected = saved.selected
             .filter(item => typeof item?.path === "string" && item.path.startsWith("/")).slice(0, maxSelected)
-            .map(item => ({ path: item.path, rate: item.rate === true }));
-        state.combined = saved.combined === true;
+            .map(item => ({ path: item.path, rate: item.rate === true, chart: item.chart }));
+        normalizeCharts(state.selected);
         if (typeof saved.view === "string") state.view = saved.view;
         if (saved.hidden && typeof saved.hidden === "object") for (const [key, value] of Object.entries(saved.hidden)) if (Array.isArray(value)) state.hidden[key] = value.filter(item => typeof item === "string");
     } catch { }
     const save = () => {
-        try { localStorage.setItem(storageKey, JSON.stringify({ node: state.node, selected: state.selected, combined: state.combined, hidden: state.hidden, view: state.view })); } catch { }
+        try { localStorage.setItem(storageKey, JSON.stringify({ node: state.node, selected: state.selected, hidden: state.hidden, view: state.view })); } catch { }
     };
     const segment = value => value.replace(/~/g, "~0").replace(/\//g, "~1");
     const unescape = value => value.replace(/^~2/, "").replace(/~1/g, "/").replace(/~0/g, "~");
@@ -99,7 +109,7 @@ window.rustProxyMetricsSeries = (() => {
                 last = point.at;
             }
             if (ghost) names.push(`${names[0]} · ${tr("metricsHistoryPrevious", "previous period")}`);
-            return { title, fallback: title, kind: chart.kind, names, rows, dashed: ghost ? [names.length - 1] : [] };
+            return { title, fallback: title, kind: chart.kind, names, rows, colors: chart.colors, kinds: chart.kinds, dashed: ghost ? [names.length - 1] : [] };
         }) }));
     }
     function sum(points, pick) {
@@ -455,10 +465,21 @@ window.rustProxyMetricsSeries = (() => {
         for (const agent of (typeof envelope !== "undefined" ? envelope?.config?.docker_agents?.agents : null) || []) map.set(agent.id, agent.name || agent.id);
         return map;
     }
+    const sampledFields = new Set(["cpu_percent", "process_cpu_percent", "process_rss_bytes"]);
+    const sectionNotes = {
+        system: ["metricsHistorySystemNote", "One reading taken when the sample is stored."],
+        live_system: ["metricsHistoryLiveSystemNote", "Values of the live sampler used by the Overview charts. CPU and RSS show the highest value within each step, so they are higher than single readings in System."],
+    };
+    const peakSuffix = path => {
+        const [section, field, extra] = path.slice(1).split("/");
+        if (extra !== undefined || !sampledFields.has(field)) return "";
+        if (section === "live_system") return ` (${tr("metricsHistoryPeakInStep", "peak per step")})`;
+        return section === "system" ? ` (${tr("metricsHistorySingleReading", "single reading")})` : "";
+    };
     function readable(path, map) {
         const [section, ...rest] = parts(path);
         const shown = section === "docker" ? rest.filter(part => part !== "agents" && part !== "system") : rest;
-        return [label(sectionNames[section] || section), ...shown.map(part => map.get(part) || part)].join(" › ");
+        return [label(sectionNames[section] || section), ...shown.map(part => map.get(part) || part)].join(" › ") + peakSuffix(path);
     }
     const counterPattern = /(^|_)(requests|errors|bytes_in|bytes_out|hits|misses|bypasses|connections|completed|completed_success|applied|skipped|examined|evictions|expired|duration_us|rejected|total|failures|successes|saved_bytes|original_bytes|transformed_bytes|rx_bytes|tx_bytes|cache_hits|by_kind|reasons)$|_total$|^compression_|^http\d_requests$|^tls_|^websocket_(bytes_in|bytes_out|errors|handshake_errors|total|h\d_total)$/;
     function guessRate(path) {
@@ -498,8 +519,9 @@ window.rustProxyMetricsSeries = (() => {
             const input = document.createElement("input"); input.type = "checkbox"; input.checked = selected.has(path);
             input.disabled = !input.checked && state.selected.length >= maxSelected;
             input.addEventListener("change", () => {
-                if (input.checked) state.selected.push({ path, rate: guessRate(path) });
+                if (input.checked) state.selected.push({ path, rate: guessRate(path), chart: 0 });
                 else state.selected = state.selected.filter(item => item.path !== path);
+                normalizeCharts(state.selected);
                 save(); rerender();
             });
             row.append(input, el("span", text));
@@ -521,12 +543,13 @@ window.rustProxyMetricsSeries = (() => {
             const count = countLeaves(node);
             const summary = el("summary"); summary.append(el("span", display), el("b", String(count)));
             details.append(summary);
+            if (depth === 0 && sectionNotes[node.key]) { summary.title = label(sectionNotes[node.key]); details.append(el("p", label(sectionNotes[node.key]), "fine mh-tree-note")); }
             details.open = state.open.has(key);
             const fill = () => {
                 if (details.dataset.filled) return;
                 details.dataset.filled = "1";
                 for (const [part, child] of [...node.children.entries()].sort((a, b) => a[0].localeCompare(b[0]))) details.append(nodeView(child, [...path, part], depth + 1));
-                for (const leafPath of node.leaves) details.append(leaf(leafPath, unescape(leafPath.split("/").at(-1)).replace(/^#/, "#")));
+                for (const leafPath of node.leaves) details.append(leaf(leafPath, unescape(leafPath.split("/").at(-1)).replace(/^#/, "#") + peakSuffix(leafPath)));
             };
             details.addEventListener("toggle", () => { if (details.open) { state.open.add(key); fill(); } else state.open.delete(key); });
             if (details.open) fill();
@@ -541,17 +564,29 @@ window.rustProxyMetricsSeries = (() => {
     function renderChips(map, rerender) {
         const holder = byId("mh-explorer-chips");
         byId("mh-explorer-count").textContent = `${state.selected.length} / ${maxSelected}`;
-        byId("mh-explorer-combined").checked = state.combined;
+        const charts = chartCount();
+        byId("mh-explorer-one-chart").disabled = charts < 2;
+        byId("mh-explorer-separate").disabled = charts === state.selected.length;
         byId("mh-explorer-clear").disabled = !state.selected.length;
         holder.replaceChildren(...state.selected.map((item, index) => {
             const chip = el("span", undefined, `mh-chip local-panel-history-series-${index}`);
             const mode = el("button", item.rate ? tr("metricsHistoryPerSecond", "per second") : tr("metricsHistoryValue", "value"), "quiet mh-chip-mode"); mode.type = "button"; mode.dataset.uiIconName = "none";
             mode.title = tr("metricsHistoryModeHint", "Switch between the stored value and its change per second");
             mode.addEventListener("click", () => { item.rate = !item.rate; save(); rerender(); });
+            const target = document.createElement("select"); target.className = "mh-chip-chart";
+            target.setAttribute("aria-label", `${tr("metricsHistoryChartFor", "Chart for")}: ${readable(item.path, map)}`);
+            target.title = tr("metricsHistoryChartHint", "Metrics with the same chart number are drawn together");
+            const alone = state.selected.filter(other => other.chart === item.chart).length === 1;
+            for (let number = 1; number <= charts + (alone ? 0 : 1) && number <= maxSelected; number++) {
+                const option = el("option", number > charts ? tr("metricsHistoryChartNew", "New chart") : `${tr("metricsHistoryChart", "Chart")} ${number}`);
+                option.value = String(number); target.append(option);
+            }
+            target.value = String(item.chart);
+            target.addEventListener("change", () => { item.chart = Number(target.value); normalizeCharts(state.selected); save(); rerender(); });
             const remove = el("button", "×", "quiet"); remove.type = "button";
             remove.setAttribute("aria-label", `${tr("metricsHistoryRemoveCompare", "Remove")}: ${readable(item.path, map)}`);
-            remove.addEventListener("click", () => { state.selected = state.selected.filter(other => other !== item); save(); rerender(); });
-            chip.append(el("i"), el("span", readable(item.path, map)), mode, remove);
+            remove.addEventListener("click", () => { state.selected = normalizeCharts(state.selected.filter(other => other !== item)); save(); rerender(); });
+            chip.append(el("i"), el("span", readable(item.path, map)), mode, target, remove);
             chip.title = item.path;
             return chip;
         }));
@@ -564,13 +599,12 @@ window.rustProxyMetricsSeries = (() => {
         return state.views;
     }
     const currentView = () => state.views?.find(view => view.id === state.view) || null;
-    const sameMetrics = view => view && view.combined === state.combined && view.metrics.length === state.selected.length
-        && view.metrics.every((item, index) => item.path === state.selected[index]?.path && (item.rate === true) === state.selected[index]?.rate);
+    const sameMetrics = view => view && view.metrics.length === state.selected.length
+        && view.metrics.every((item, index) => item.path === state.selected[index]?.path && (item.rate === true) === state.selected[index]?.rate && item.chart === state.selected[index]?.chart);
     function viewLink(id) { return `${location.origin}/metrics-history?v=${id}`; }
     function applyView(view) {
         state.view = view.id;
-        state.selected = view.metrics.slice(0, maxSelected).map(item => ({ path: item.path, rate: item.rate === true }));
-        state.combined = view.combined === true;
+        state.selected = normalizeCharts(view.metrics.slice(0, maxSelected).map(item => ({ path: item.path, rate: item.rate === true, chart: item.chart })));
         save();
         const name = byId("mh-view-name"); if (name) name.value = view.name;
         return Number.isInteger(view.range) ? help().setRange(view.range) : false;
@@ -596,7 +630,7 @@ window.rustProxyMetricsSeries = (() => {
     async function saveView(asNew) {
         const name = byId("mh-view-name").value.trim();
         const view = asNew ? null : currentView();
-        const body = JSON.stringify({ name, metrics: state.selected, combined: state.combined, range: help().range() });
+        const body = JSON.stringify({ name, metrics: state.selected, range: help().range() });
         try {
             if (view) await api(`/api/metric-views/${view.id}`, { method: "PUT", body });
             else { const result = await api("/api/metric-views", { method: "POST", body }); state.view = result.id; }
@@ -656,11 +690,15 @@ window.rustProxyMetricsSeries = (() => {
         if (!state.selected.length) { target.replaceChildren(); context.status(`${(data.paths || []).length} ${tr("metricsHistoryMetricsAvailable", "metrics available")}`); return; }
         const items = state.selected;
         const pick = item => p => item.rate ? p.rate(item.path) : p.raw(item.path);
-        const charts = state.combined
-            ? [{ title: items.map(item => parts(item.path).at(-1)).join(" · "), kind: guessKind(items[0].path, items[0].rate), noGhost: items.length > 1,
-                values: items.map(item => [readable(item.path, map).split(" › ").slice(-2).join(" › "), pick(item)]) }]
-            : items.map(item => ({ title: `${readable(item.path, map)}${item.rate ? ` (${tr("metricsHistoryPerSecond", "per second")})` : ""}`, kind: guessKind(item.path, item.rate),
-                values: [[parts(item.path).at(-1), pick(item)]] }));
+        const charts = Array.from({ length: chartCount() }, (_, index) => items.filter(item => item.chart === index + 1)).filter(group => group.length).map(group => {
+            const colors = group.map(item => items.indexOf(item));
+            return group.length === 1
+                ? { title: `${readable(group[0].path, map)}${group[0].rate ? ` (${tr("metricsHistoryPerSecond", "per second")})` : ""}`, kind: guessKind(group[0].path, group[0].rate),
+                    colors, values: [[parts(group[0].path).at(-1), pick(group[0])]] }
+                : { title: group.map(item => parts(item.path).at(-1)).join(" · "), kind: guessKind(group[0].path, group[0].rate), noGhost: true, colors,
+                    kinds: group.map(item => guessKind(item.path, item.rate)),
+                    values: group.map(item => [readable(item.path, map).split(" › ").slice(-2).join(" › "), pick(item)]) };
+        });
         const definition = { title: ["metricsHistoryTabExplorer", "Explorer"], subtitle: "", paths: items.map(item => item.path), groups: [{ title: "", charts }], kpis: () => [] };
         await renderDefinition(definition, context, target, byId("mh-explorer-kpis"));
         const missing = items.filter(item => !available.has(item.path));
@@ -677,7 +715,8 @@ window.rustProxyMetricsSeries = (() => {
             clearTimeout(timer);
             timer = setTimeout(() => { if (catalogCache.data) explorerList(catalogCache.data, names(catalogCache.data), rerender); }, 150);
         });
-        byId("mh-explorer-combined")?.addEventListener("change", event => { state.combined = event.target.checked; save(); rerender(); });
+        byId("mh-explorer-one-chart")?.addEventListener("click", () => { for (const item of state.selected) item.chart = 1; save(); rerender(); });
+        byId("mh-explorer-separate")?.addEventListener("click", () => { state.selected.forEach((item, index) => { item.chart = index + 1; }); save(); rerender(); });
         byId("mh-explorer-clear")?.addEventListener("click", () => { state.selected = []; save(); rerender(); });
         byId("mh-view-select")?.addEventListener("change", event => {
             const view = state.views?.find(item => item.id === event.target.value);

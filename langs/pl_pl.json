@@ -5074,7 +5074,6 @@
         "metricsHistoryMetricsAvailable": "dostępnych metryk",
         "metricsHistorySectionMetrics": "Ruch proxy",
         "metricsHistoryClear": "Wyczyść",
-        "metricsHistoryCombined": "Jeden wspólny wykres",
         "metricsHistorySections": "Sekcje",
         "metricsHistorySelected": "Wybrane metryki",
         "metricsHistorySearchMetrics": "Szukaj metryk",
@@ -5103,6 +5102,16 @@
         "webKindOther": "Inne",
         "historySeriesToggle": "Pokaż lub ukryj tę serię",
         "securitySessionsTitle": "Sesje i hasło",
-        "certificateSourcesTitle": "Źródła certyfikatów i odnawianie zewnętrzne"
+        "certificateSourcesTitle": "Źródła certyfikatów i odnawianie zewnętrzne",
+        "metricsHistoryPeakInStep": "szczyt w kroku",
+        "metricsHistoryOneChart": "Wszystkie na jednym wykresie",
+        "metricsHistorySeparateCharts": "Każda na osobnym wykresie",
+        "metricsHistoryChart": "Wykres",
+        "metricsHistoryChartNew": "Nowy wykres",
+        "metricsHistoryChartFor": "Wykres dla",
+        "metricsHistoryChartHint": "Metryki z tym samym numerem wykresu są rysowane razem",
+        "metricsHistorySingleReading": "pojedynczy odczyt",
+        "metricsHistorySystemNote": "Jeden odczyt wykonany w chwili zapisu próbki.",
+        "metricsHistoryLiveSystemNote": "Wartości próbkowania na żywo używane przez wykresy Overview. CPU i RSS pokazują najwyższą wartość w każdym kroku, dlatego są wyższe niż pojedyncze odczyty w sekcji System."
     }
 }

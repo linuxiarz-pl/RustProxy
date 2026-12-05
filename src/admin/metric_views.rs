@@ -4,14 +4,13 @@ struct MetricViewMetric {
     path: String,
     #[serde(default)]
     rate: bool,
+    #[serde(default)]
+    chart: u8,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
 struct MetricViewDocument {
     metrics: Vec<MetricViewMetric>,
-    #[serde(default)]
-    combined: bool,
     #[serde(default)]
     range: Option<u32>,
 }
@@ -63,6 +62,7 @@ fn validate_metric_view(input: &MetricViewInput) -> Result<(), ApiError> {
     for metric in metrics {
         if crate::local_metrics::series::parse(&metric.path).is_err()
             || !seen.insert(metric.path.as_str())
+            || !(1..=8).contains(&metric.chart)
         {
             return Err(invalid("invalid metric path"));
         }
@@ -196,9 +196,12 @@ mod metric_view_validation_tests {
             document: MetricViewDocument {
                 metrics: paths
                     .iter()
-                    .map(|path| MetricViewMetric { path: (*path).into(), rate: true })
+                    .map(|path| MetricViewMetric {
+                        path: (*path).into(),
+                        rate: true,
+                        chart: 1,
+                    })
                     .collect(),
-                combined: false,
                 range,
             },
         }
@@ -226,6 +229,11 @@ mod metric_view_validation_tests {
             input("Ruch", &["/metrics/requests"], Some(10)),
         ] {
             assert!(validate_metric_view(&invalid).is_err());
+        }
+        for chart in [0, 9] {
+            let mut view = input("Ruch", &["/metrics/requests"], None);
+            view.document.metrics[0].chart = chart;
+            assert!(validate_metric_view(&view).is_err());
         }
     }
 }

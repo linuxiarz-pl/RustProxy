@@ -219,7 +219,7 @@ async fn metric_views_can_be_created_edited_and_deleted() {
             .unwrap();
         async move { router.oneshot(request).await.unwrap() }
     };
-    let view = json!({"name": "Ruch", "metrics": [{"path": "/metrics/requests", "rate": true}], "range": 86400});
+    let view = json!({"name": "Ruch", "metrics": [{"path": "/metrics/requests", "rate": true, "chart": 1}], "range": 86400});
     let anonymous = router
         .clone()
         .oneshot(request("/api/metric-views").body(Body::empty()).unwrap())
@@ -246,19 +246,19 @@ async fn metric_views_can_be_created_edited_and_deleted() {
     let second = call(
         "POST",
         "/api/metric-views",
-        Some(json!({"name": "CPU", "metrics": [{"path": "/live_system/cpu_percent"}]})),
+        Some(json!({"name": "CPU", "metrics": [{"path": "/live_system/cpu_percent", "chart": 1}]})),
         true,
     )
     .await;
     assert_eq!(second.status(), StatusCode::CREATED);
-    let edited = json!({"name": "Ruch i błędy", "combined": true,
-        "metrics": [{"path": "/metrics/requests", "rate": true}, {"path": "/metrics/errors", "rate": true}]});
+    let edited = json!({"name": "Ruch i błędy",
+        "metrics": [{"path": "/metrics/requests", "rate": true, "chart": 1}, {"path": "/metrics/errors", "rate": true, "chart": 1}]});
     assert_eq!(
         call("PUT", &format!("/api/metric-views/{id}"), Some(edited), true).await.status(),
         StatusCode::NO_CONTENT
     );
     assert_eq!(
-        call("PUT", &format!("/api/metric-views/{id}"), Some(json!({"name": "CPU", "metrics": [{"path": "/metrics/requests"}]})), true)
+        call("PUT", &format!("/api/metric-views/{id}"), Some(json!({"name": "CPU", "metrics": [{"path": "/metrics/requests", "chart": 1}]})), true)
             .await
             .status(),
         StatusCode::CONFLICT
@@ -267,7 +267,7 @@ async fn metric_views_can_be_created_edited_and_deleted() {
     assert_eq!(listing.as_array().unwrap().len(), 2);
     let first = listing.as_array().unwrap().iter().find(|entry| entry["id"] == id.as_str()).unwrap();
     assert_eq!(first["name"], "Ruch i błędy");
-    assert_eq!(first["combined"], true);
+    assert_eq!(first["metrics"][1]["chart"], 1);
     assert_eq!(first["metrics"][1]["path"], "/metrics/errors");
     assert_eq!(first["range"], Value::Null);
     assert_eq!(

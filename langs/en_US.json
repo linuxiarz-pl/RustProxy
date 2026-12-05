@@ -5074,7 +5074,6 @@
         "metricsHistoryMetricsAvailable": "metrics available",
         "metricsHistorySectionMetrics": "Proxy traffic",
         "metricsHistoryClear": "Clear",
-        "metricsHistoryCombined": "One combined chart",
         "metricsHistorySections": "Sections",
         "metricsHistorySelected": "Selected metrics",
         "metricsHistorySearchMetrics": "Search metrics",
@@ -5103,6 +5102,16 @@
         "webKindOther": "Other",
         "historySeriesToggle": "Show or hide this series",
         "securitySessionsTitle": "Sessions and password",
-        "certificateSourcesTitle": "Certificate sources and external renewal"
+        "certificateSourcesTitle": "Certificate sources and external renewal",
+        "metricsHistoryPeakInStep": "peak per step",
+        "metricsHistoryOneChart": "All on one chart",
+        "metricsHistorySeparateCharts": "Each on its own chart",
+        "metricsHistoryChart": "Chart",
+        "metricsHistoryChartNew": "New chart",
+        "metricsHistoryChartFor": "Chart for",
+        "metricsHistoryChartHint": "Metrics with the same chart number are drawn together",
+        "metricsHistorySingleReading": "single reading",
+        "metricsHistorySystemNote": "One reading taken when the sample is stored.",
+        "metricsHistoryLiveSystemNote": "Values of the live sampler used by the Overview charts. CPU and RSS show the highest value within each step, so they are higher than single readings in System."
     }
 }

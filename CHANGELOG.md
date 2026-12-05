@@ -11,6 +11,8 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Certificates:** the Installed tab has one description line; certificate sources and the external-renewal command moved into a collapsible *Certificate sources and external renewal* section.
 - **Settings:** removed the hint and Security/Vhosts shortcut buttons next to settings search (both are in the settings menu and the main menu).
 - **Web Server:** removed the notice that repeated the page description.
+- **Explorer charts:** each selected metric has a chart number, so any metrics can share a chart (e.g. network RX/TX on one, memory on another); *All on one chart* and *Each on its own chart* replace the combined-chart switch. Saved views store the chart numbers (`chart` per metric) instead of `combined`. Series keep the colour of their metric chip, and legend values use each metric's own unit.
+- **Explorer tree:** tighter rows with disclosure arrows and indentation guides; *System* and *System (live sampler)* show what their values mean, and host CPU/RSS fields are marked *single reading* or *peak per step*.
 
 ## 0.46.2 — Metrics history page
 

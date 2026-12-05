@@ -19490,7 +19490,8 @@
                             "items": {
                               "type": "object",
                               "required": [
-                                "path"
+                                "path",
+                                "chart"
                               ],
                               "properties": {
                                 "path": {
@@ -19502,13 +19503,15 @@
                                   "type": "boolean",
                                   "default": false,
                                   "description": "Show the change per second instead of the stored value."
+                                },
+                                "chart": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 8,
+                                  "description": "Chart number; metrics with the same number are drawn on one chart."
                                 }
                               }
                             }
-                          },
-                          "combined": {
-                            "type": "boolean",
-                            "default": false
                           },
                           "range": {
                             "type": "integer",
@@ -19573,7 +19576,8 @@
                     "items": {
                       "type": "object",
                       "required": [
-                        "path"
+                        "path",
+                        "chart"
                       ],
                       "properties": {
                         "path": {
@@ -19585,13 +19589,15 @@
                           "type": "boolean",
                           "default": false,
                           "description": "Show the change per second instead of the stored value."
+                        },
+                        "chart": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 8,
+                          "description": "Chart number; metrics with the same number are drawn on one chart."
                         }
                       }
                     }
-                  },
-                  "combined": {
-                    "type": "boolean",
-                    "default": false
                   },
                   "range": {
                     "type": "integer",
@@ -19711,7 +19717,8 @@
                     "items": {
                       "type": "object",
                       "required": [
-                        "path"
+                        "path",
+                        "chart"
                       ],
                       "properties": {
                         "path": {
@@ -19723,13 +19730,15 @@
                           "type": "boolean",
                           "default": false,
                           "description": "Show the change per second instead of the stored value."
+                        },
+                        "chart": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 8,
+                          "description": "Chart number; metrics with the same number are drawn on one chart."
                         }
                       }
                     }
-                  },
-                  "combined": {
-                    "type": "boolean",
-                    "default": false
                   },
                   "range": {
                     "type": "integer",

@@ -92,7 +92,7 @@ window.rustProxyLocalPanelHistory = (() => {
             }
             const line = document.createElementNS(svgNS, "path");
             line.setAttribute("d", path.trim());
-            line.setAttribute("class", `local-panel-history-line local-panel-history-series-${index}`);
+            line.setAttribute("class", `local-panel-history-line local-panel-history-series-${group.colors?.[index] ?? index}`);
             if (hidden.has(index)) line.classList.add("is-off");
             svg.append(line);
         });
@@ -105,10 +105,10 @@ window.rustProxyLocalPanelHistory = (() => {
         group.fields.forEach((field, index) => {
             const toggle = typeof group.onToggle === "function" && group.fields.length > 1;
             const entry = document.createElement(toggle ? "button" : "span");
-            entry.className = `local-panel-history-series-${index}`;
+            entry.className = `local-panel-history-series-${group.colors?.[index] ?? index}`;
             const mark = document.createElement("i"); const values = valid.map(row => row.values[index]);
             const recent = values.findLast(value => value !== null);
-            entry.append(mark, document.createTextNode(`${field[2]}: ${recent === undefined ? "—" : format(group.kind, recent)}`));
+            entry.append(mark, document.createTextNode(`${field[2]}: ${recent === undefined ? "—" : format(group.kinds?.[index] || group.kind, recent)}`));
             if (toggle) {
                 const off = hidden.has(index);
                 entry.type = "button"; entry.dataset.uiIconName = "none";
@@ -131,7 +131,7 @@ window.rustProxyLocalPanelHistory = (() => {
     const focusSeries = (root, index) => root?.querySelectorAll(".local-panel-history-legend>button")[index]?.focus();
     function plotFigure(plot, onToggle) {
         const figure = makePlot({
-            title: plot.title, fallback: plot.fallback, kind: plot.kind, hidden: plot.hidden, onToggle,
+            title: plot.title, fallback: plot.fallback, kind: plot.kind, hidden: plot.hidden, onToggle, colors: plot.colors, kinds: plot.kinds,
             fields: plot.names.map(name => [null, null, name]),
         }, plot.rows);
         for (const index of plot.dashed || []) {

@@ -231,6 +231,7 @@ mod tests {
                     "revision": i,
                     "metrics": {"requests": 10 * i},
                     "live_system": {"cpu_percent": 5},
+                    "system": {"cpu_percent": 1, "memory_used_bytes": 100},
                     "sample_window": {"gauges": {"live_system.cpu_percent": {"max": 50 + i}}},
                     "backend_pools": [{"id": "p", "members": [{"id": "m", "active": i}]}],
                 });
@@ -245,6 +246,8 @@ mod tests {
                 "/backend_pools/@p/members/@m/active",
                 "/live_system/cpu_percent",
                 "/metrics/requests",
+                "/system/cpu_percent",
+                "/system/memory_used_bytes",
             ]
         );
         let paths = [
