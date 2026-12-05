@@ -888,6 +888,19 @@
                     </div>
                 </section>
                 <section class="panel" hidden="" id="panel-vhosts">
+                    <section class="card local-panel-history entity-history" id="vhosts-entity-history" hidden>
+                        <div class="local-panel-history-controls">
+                            <strong data-i18n="entityHistoryHeading">Stored history</strong>
+                            <label><span data-i18n="entityHistoryKindLabel">Data</span>
+                                <select id="vhosts-entity-history-kind"></select></label>
+                            <label><span data-i18n="entityHistoryObject">Object</span>
+                                <select id="vhosts-entity-history-object"></select></label>
+                            <label><span data-i18n="localMetricsWindow">History window</span>
+                                <select id="vhosts-entity-history-range"></select></label>
+                        </div>
+                        <div id="vhosts-entity-history-plots"></div>
+                        <p class="fine" role="status" aria-live="polite" id="vhosts-entity-history-status"></p>
+                    </section>
                     <div class="vhost-layout">
                         <article class="card">
                             <div class="card-heading">
@@ -907,6 +920,9 @@
                                         </select></label>
                                     <button class="quiet backend-sort-direction" data-i18n-aria="backendSortAscending"
                                         id="vhost-sort-direction" type="button">↑</button>
+                                    <button class="quiet" hidden id="vhosts-entity-history-button" type="button"
+                                        aria-expanded="false" aria-controls="vhosts-entity-history"
+                                        data-i18n="localHistoryLoadButton">History from database</button>
                                     <button class="outline" data-i18n="vhNew" id="vhost-new" type="button">New
                                         vhost</button>
                                 </div>
@@ -919,6 +935,19 @@
                 <section class="panel" hidden="" id="panel-web-server">
                     <p class="notice fine" data-i18n="webServerIntro">Create reusable local Web Services here, then
                         attach them to a vhost or Custom location.</p>
+                    <section class="card local-panel-history entity-history" id="web-entity-history" hidden>
+                        <div class="local-panel-history-controls">
+                            <strong data-i18n="entityHistoryHeading">Stored history</strong>
+                            <label><span data-i18n="entityHistoryKindLabel">Data</span>
+                                <select id="web-entity-history-kind"></select></label>
+                            <label><span data-i18n="entityHistoryObject">Object</span>
+                                <select id="web-entity-history-object"></select></label>
+                            <label><span data-i18n="localMetricsWindow">History window</span>
+                                <select id="web-entity-history-range"></select></label>
+                        </div>
+                        <div id="web-entity-history-plots"></div>
+                        <p class="fine" role="status" aria-live="polite" id="web-entity-history-status"></p>
+                    </section>
                     <div class="vhost-layout">
                         <article class="card">
                             <div class="card-heading">
@@ -931,6 +960,9 @@
                                         type="search" />
                                     <button class="outline" data-i18n="phpProfileToolbar"
                                         id="web-service-php-profiles-open" type="button">FastCGI profiles</button>
+                                    <button class="quiet" hidden id="web-entity-history-button" type="button"
+                                        aria-expanded="false" aria-controls="web-entity-history"
+                                        data-i18n="localHistoryLoadButton">History from database</button>
                                     <button class="outline" data-i18n="webServiceNew" id="web-service-new"
                                         type="button">New Web Service</button>
                                 </div>
@@ -971,13 +1003,28 @@
                                 data-i18n="dockerRefresh" id="docker-refresh" type="button">Refresh
                                 agents</button><button class="outline" data-i18n="dockerExpandAllMetrics"
                                 id="docker-metrics-toggle-all" type="button" aria-expanded="false" disabled>Expand all
-                                statistics</button><button class="quiet" data-i18n="dockerAgentsSettings"
-                                id="docker-settings-open" type="button">Docker agents
+                                statistics</button><button class="quiet" hidden id="docker-entity-history-button"
+                                type="button" aria-expanded="false" aria-controls="docker-entity-history"
+                                data-i18n="localHistoryLoadButton">History from database</button><button class="quiet"
+                                data-i18n="dockerAgentsSettings" id="docker-settings-open" type="button">Docker agents
                                 settings</button><button class="quiet" data-i18n="dockerHideDisabled"
                                 id="docker-hide-disabled" type="button" disabled>Hide disabled</button><button
                                 class="quiet" data-i18n="dockerShowHidden" id="docker-show-hidden" type="button">Show
                                 hidden</button></div>
                     </article>
+                    <section class="card local-panel-history entity-history" id="docker-entity-history" hidden>
+                        <div class="local-panel-history-controls">
+                            <strong data-i18n="entityHistoryHeading">Stored history</strong>
+                            <label><span data-i18n="entityHistoryKindLabel">Data</span>
+                                <select id="docker-entity-history-kind"></select></label>
+                            <label><span data-i18n="entityHistoryObject">Object</span>
+                                <select id="docker-entity-history-object"></select></label>
+                            <label><span data-i18n="localMetricsWindow">History window</span>
+                                <select id="docker-entity-history-range"></select></label>
+                        </div>
+                        <div id="docker-entity-history-plots"></div>
+                        <p class="fine" role="status" aria-live="polite" id="docker-entity-history-status"></p>
+                    </section>
                     <div class="docker-agent-observations" id="docker-discovery-list"></div>
                 </section>
 
@@ -3363,7 +3410,7 @@
                                                 <small data-i18n="localMetricsSamplingNote">One aggregated disk sample
                                                     per selected interval; live charts remain unchanged.</small>
                                             </label>
-                                            <fieldset class="local-metrics-control local-metrics-detail">
+                                            <fieldset class="local-metrics-detail">
                                                 <legend data-i18n="localMetricsDetail">Chart detail</legend>
                                                 <div class="local-metrics-segmented" role="radiogroup"
                                                     data-i18n-aria="localMetricsDetail" aria-label="Chart detail">
@@ -3419,6 +3466,53 @@
                                                     <option value="86400">24 h</option>
                                                 </select>
                                             </label>
+                                            <fieldset class="local-metrics-entities">
+                                                <legend data-i18n="localMetricsEntities">Per-object history</legend>
+                                                <label class="check local-metrics-switch"
+                                                    for="local-metrics-entity-vhosts">
+                                                    <input type="checkbox" class="switch"
+                                                        id="local-metrics-entity-vhosts" />
+                                                    <span><strong data-i18n="localMetricsEntityVhosts">Vhost
+                                                            traffic</strong><small
+                                                            data-i18n="localMetricsEntityVhostsNote">Requests, errors,
+                                                            bytes, active requests and p95 latency per vhost · Vhosts
+                                                            tab</small></span>
+                                                </label>
+                                                <label class="check local-metrics-switch"
+                                                    for="local-metrics-entity-backends">
+                                                    <input type="checkbox" class="switch"
+                                                        id="local-metrics-entity-backends" />
+                                                    <span><strong data-i18n="localMetricsEntityBackends">Backend
+                                                            pools</strong><small
+                                                            data-i18n="localMetricsEntityBackendsNote">Upstream
+                                                            requests, errors, bytes, active and probe latency per pool ·
+                                                            Vhosts tab</small></span>
+                                                </label>
+                                                <label class="check local-metrics-switch"
+                                                    for="local-metrics-entity-web">
+                                                    <input type="checkbox" class="switch"
+                                                        id="local-metrics-entity-web" />
+                                                    <span><strong data-i18n="localMetricsEntityWeb">Web Services
+                                                            (www)</strong><small
+                                                            data-i18n="localMetricsEntityWebNote">Requests, 5xx, body
+                                                            bytes and time to headers per service · Web Server
+                                                            tab</small></span>
+                                                </label>
+                                                <label class="check local-metrics-switch"
+                                                    for="local-metrics-entity-docker">
+                                                    <input type="checkbox" class="switch"
+                                                        id="local-metrics-entity-docker" />
+                                                    <span><strong data-i18n="localMetricsEntityDocker">Docker
+                                                            hosts</strong><small
+                                                            data-i18n="localMetricsEntityDockerNote">CPU, memory,
+                                                            network, containers and published-service traffic per agent
+                                                            · Docker tab</small></span>
+                                                </label>
+                                                <small data-i18n="localMetricsEntitiesNote">Optional, off by default. A
+                                                    row is written only while an object changes,
+                                                    on the same background writer; proxy requests never touch the
+                                                    database.</small>
+                                            </fieldset>
                                         </div>
                                         <p class="fine local-metrics-storage-status" id="local-metrics-storage-status"
                                             role="status" aria-live="polite"></p>

@@ -179,7 +179,7 @@
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 16px;
-  --toolbar-control-height: min(var(--button-min-height), var(--ui-field-min-height));
+  --toolbar-control-height: var(--ui-field-min-height);
 }
 
 .docker-agent-observations,
@@ -403,7 +403,7 @@
   display: grid;
   gap: 5px;
   width: min(520px, 100%);
-  --toolbar-control-height: min(var(--button-min-height), var(--ui-field-min-height));
+  --toolbar-control-height: var(--ui-field-min-height);
 }
 
 #panel-settings .settings-filter input,
@@ -4550,12 +4550,9 @@ button.cert-summary-tile:hover {
 }
 
 .certificate-filters button {
-  min-height: 28px;
-  padding: 2px 11px;
   border: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
-  font-size: 12px;
 }
 
 .certificate-filters button[aria-pressed=true] {
@@ -5436,8 +5433,18 @@ button.cert-summary-tile:hover {
 
 #settings-page-local-metrics .local-metrics-detail {
   grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
   border: 0;
   padding: 0;
+}
+
+#settings-page-local-metrics .local-metrics-detail>small {
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--muted);
 }
 
 #settings-page-local-metrics .local-metrics-detail legend {
@@ -5466,7 +5473,6 @@ button.cert-summary-tile:hover {
   border-inline-start: 1px solid var(--field-line);
 }
 
-/* The radio stays focusable for keyboard use; the segment shows the state. */
 #settings-page-local-metrics .local-metrics-segmented input {
   position: absolute;
   opacity: 0;
@@ -5498,6 +5504,33 @@ button.cert-summary-tile:hover {
 #settings-page-local-metrics .local-metrics-segmented input:focus-visible+span {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+#settings-page-local-metrics .local-metrics-entities {
+  grid-column: 1 / -1;
+  border: 0;
+  padding: 0;
+  margin: 4px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+#settings-page-local-metrics .local-metrics-entities legend {
+  padding: 0;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-weight: 550;
+  font-size: 11px;
+}
+
+#settings-page-local-metrics .local-metrics-entities .check {
+  margin: 0 !important;
+}
+
+#settings-page-local-metrics .local-metrics-entities>small {
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--muted);
 }
 
 #settings-page-local-metrics .local-metrics-fixed {
@@ -5680,4 +5713,17 @@ button.cert-summary-tile:hover {
   border-radius: 50%;
   display: inline-block;
   background: var(--history-series-color);
+}
+html[data-button-style=compact] .settings-tabs button {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+html[data-button-style=compact] :is(#panel-settings .settings-tabs.sub-tabs, #panel-tls .settings-tabs.certificate-tabs, #panel-traffic .settings-tabs.traffic-tabs) button {
+  padding: 4px 10px;
+}
+
+html[data-button-style=compact] .file-log-tab {
+  padding: 5px 12px;
+  font-size: 11px;
 }

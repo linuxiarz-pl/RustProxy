@@ -2212,9 +2212,7 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   white-space: nowrap;
   min-width: 52px;
   max-width: 76px;
-  padding: 5px 8px;
   text-align: center;
-  font-size: 11px;
 }
 
 .page-intro .overview-samples-toolbar #overview-history-step {
@@ -2224,8 +2222,8 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   min-width: 84px;
   max-width: 84px;
   box-sizing: border-box;
-  padding: 5px 22px 5px 7px;
-  font: 11px var(--mono);
+  padding-inline: 7px 22px;
+  font-family: var(--mono);
 }
 
 .page-intro .overview-samples-toolbar #overview-history-indicator {
@@ -2895,12 +2893,13 @@ html[data-dashboard-density] #panel-overview .stat :is(.stat-chart-legend, .over
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  min-height: var(--button-min-height);
+  padding: var(--button-padding);
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-control, 0);
   background: transparent;
   color: var(--muted);
-  font: 500 12px/1 var(--sans);
+  font: 500 var(--button-font-size)/1 var(--sans);
   cursor: pointer;
 }
 
@@ -2917,7 +2916,7 @@ html[data-dashboard-density] #panel-overview .stat :is(.stat-chart-legend, .over
 
 .bo-chip b {
   color: var(--text-subtle);
-  font: 600 11px var(--mono);
+  font: 600 var(--button-font-size) var(--mono);
 }
 
 .bo-chip[aria-pressed=true] b {

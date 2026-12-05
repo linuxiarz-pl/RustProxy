@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.45.0",
+    "version": "0.46.0",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -10449,6 +10449,33 @@
             ],
             "default": "standard",
             "description": "Automatic downsampling target: about 120, 240 or 480 points per chart for every range. Only affects reads; stored data is unchanged."
+          },
+          "entities": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Optional per-object history, all off by default. Rows are written by the background metrics writer only while an object's counters change (gauge-only changes at most every 5 minutes); proxy requests never access the database.",
+            "properties": {
+              "vhosts": {
+                "type": "boolean",
+                "default": false,
+                "description": "Requests, errors, bytes, active requests and p95 latency per vhost."
+              },
+              "backends": {
+                "type": "boolean",
+                "default": false,
+                "description": "Summed member requests, errors, bytes, active requests and mean probe latency per backend pool."
+              },
+              "web": {
+                "type": "boolean",
+                "default": false,
+                "description": "Requests, 5xx responses, response body bytes, cumulative time to headers and requests waiting for headers per Web Service."
+              },
+              "docker": {
+                "type": "boolean",
+                "default": false,
+                "description": "CPU, used memory, network rates and running containers per Docker agent, plus the summed traffic of its published pools."
+              }
+            }
           }
         },
         "additionalProperties": false
@@ -18620,6 +18647,195 @@
                             "type": "object",
                             "additionalProperties": true
                           }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/metrics/local/entities": {
+      "get": {
+        "operationId": "get_local_metrics_entities",
+        "summary": "Read stored per-object history (vhost, backend pool, Web Service, Docker agent)",
+        "description": "Without id, lists object ids that have stored rows in the window. With id, returns at most 600 rows, oldest first, one per time bucket: counters (requests, errors, bytes_in, bytes_out, duration_us) are the newest stored values of the bucket and gauges (active, latency_ms, cpu_percent, memory_bytes, rx_bytes_per_second, tx_bytes_per_second) are bucket maxima. Rows exist only where the object changed, so consecutive rows with equal counters mean no traffic. The step follows local_metrics.detail like /api/metrics/local/history. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens. Data stays readable after its collection option is switched off (collecting=false).",
+        "tags": [
+          "Metrics"
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vhost",
+                "backend",
+                "web",
+                "docker"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "description": "Object id. Omit to list ids with stored data."
+          },
+          {
+            "name": "seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 2592000,
+              "default": 3600
+            },
+            "description": "Window duration, must be <= configured retention."
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 86400,
+              "default": 0
+            },
+            "description": "0 means automatic; otherwise a supported fixed step."
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Exclusive Unix-second cursor."
+          },
+          {
+            "name": "complete",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Return only closed buckets."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Object ids, or columnar history rows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "seconds": {
+                      "type": "integer"
+                    },
+                    "step_seconds": {
+                      "type": "integer"
+                    },
+                    "collecting": {
+                      "type": "boolean",
+                      "description": "Whether this kind is currently being collected."
+                    },
+                    "complete": {
+                      "type": "boolean"
+                    },
+                    "complete_before": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true
+                    },
+                    "ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "at, then counters, then gauges."
+                    },
+                    "rows": {
+                      "type": "array",
+                      "maxItems": 600,
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "nullable": true
                         }
                       }
                     }

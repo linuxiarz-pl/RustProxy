@@ -175,6 +175,40 @@ mod tests {
                 .unwrap();
             assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{path}");
         }
+        for path in [
+            "/api/metrics/local/entities?kind=stream",
+            "/api/metrics/local/entities?kind=vhost&id=",
+            "/api/metrics/local/entities?kind=vhost&seconds=10",
+        ] {
+            let response = router
+                .clone()
+                .oneshot(
+                    request(path)
+                        .header("cookie", &cookie)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{path}");
+        }
+        for (path, key) in [
+            ("/api/metrics/local/entities?kind=vhost", "ids"),
+            ("/api/metrics/local/entities?kind=docker&id=d1&complete=true", "rows"),
+        ] {
+            let response = router
+                .clone()
+                .oneshot(
+                    request(path)
+                        .header("cookie", &cookie)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+            assert_eq!(json_body(response).await[key], json!([]), "{path}");
+        }
         for view in ["full", "overview", "cache", "transform", "system"] {
             let response = router
                 .clone()
@@ -2816,6 +2850,7 @@ mod tests {
             "/api/metrics",
             "/api/metrics/json",
             "/api/metrics/local/history",
+            "/api/metrics/local/entities",
             "/metrics",
             "/docs/openapi.json",
             "/docs/content.json",

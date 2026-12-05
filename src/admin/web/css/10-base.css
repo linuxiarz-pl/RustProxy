@@ -37,7 +37,7 @@ body {
   --ui-control: 27px;
   --button-padding: 6px 10px;
   --button-font-size: 11px;
-  --button-min-height: var(--ui-control);
+  --button-min-height: var(--ui-field-min-height);
   font-size: var(--ui-font);
 }
 
@@ -450,6 +450,13 @@ input:not([type=checkbox]):not([type=radio]) {
   padding: var(--ui-field-pad-y) var(--ui-field-pad-x);
   font-size: var(--ui-field-font-size);
   min-height: var(--ui-field-min-height);
+}
+
+select:not([multiple]):not([size]),
+input:is(:not([type]), [type=text], [type=search], [type=number], [type=email], [type=url], [type=password], [type=tel], [type=date], [type=time], [type=datetime-local]) {
+  box-sizing: border-box;
+  height: var(--ui-field-min-height);
+  padding-block: 0;
 }
 
 input:not([type=checkbox]):not([type=radio]):focus,
@@ -1352,6 +1359,7 @@ dialog .vh-form,
 
 .toolbar-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;

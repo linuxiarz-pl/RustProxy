@@ -326,7 +326,7 @@
   flex-wrap: wrap;
   gap: 7px;
   margin-left: auto;
-  --toolbar-control-height: min(var(--button-min-height), var(--ui-field-min-height));
+  --toolbar-control-height: var(--ui-field-min-height);
 }
 
 .backend-sort-control {
@@ -1039,7 +1039,7 @@ p,
   flex-wrap: wrap;
   gap: 8px;
   margin-left: auto;
-  --toolbar-control-height: min(var(--button-min-height), var(--ui-field-min-height));
+  --toolbar-control-height: var(--ui-field-min-height);
 }
 
 .vhost-card {
@@ -1682,8 +1682,10 @@ html[data-dashboard-density=ultra] #panel-overview .dashboard-overview-grid>.car
 }
 
 .backend-sort-direction {
-  min-width: 36px;
-  font-size: 16px;
+  min-width: calc(var(--button-min-height) + 9px);
+  height: var(--button-min-height);
+  padding-block: 0;
+  font-size: calc(var(--button-font-size) + 5px);
   line-height: 1;
 }
 

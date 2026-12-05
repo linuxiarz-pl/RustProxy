@@ -125,7 +125,7 @@ function applyAdminUiScale(value, cache = true) {
     root.style.setProperty("--ui-field-font-size", `${(12 * fieldScale).toFixed(2)}px`);
     root.style.setProperty("--ui-field-pad-y", `${(6 * fieldScale).toFixed(2)}px`);
     root.style.setProperty("--ui-field-pad-x", `${(8 * fieldScale).toFixed(2)}px`);
-    root.style.setProperty("--ui-field-min-height", `${(27 * fieldScale).toFixed(2)}px`);
+    root.style.setProperty("--ui-field-min-height", `${(31 * fieldScale).toFixed(2)}px`);
     root.style.setProperty("--ui-check-size", `${(15 * fieldScale).toFixed(2)}px`);
     root.style.setProperty("--ui-range-height", `${(18 * fieldScale).toFixed(2)}px`);
     const slider = $("ui-scale"), output = $("ui-scale-value"); if (slider) slider.value = String(scale); if (output) output.textContent = `${scale}%`;

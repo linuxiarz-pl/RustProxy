@@ -2,6 +2,17 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.46.0 — Optional per-object history
+
+- **Settings → Local metrics → Per-object history:** four independent options, all off by default: **Vhost traffic**, **Backend pools**, **Web Services (www)** and **Docker hosts** (`local_metrics.entities.vhosts|backends|web|docker`). Existing configurations keep working without the new section.
+- **Collection:** the existing background sampler derives one compact numeric row per object from the snapshot it already takes; nothing is added to the proxy request path. A row is stored only while an object's counters or active requests change; gauge-only changes (probe latency, host CPU) are stored at most every 5 minutes. Rows share the retention and thinning tiers of the Overview history and keep gauge maxima when thinned.
+- **Data:** vhost requests, errors, bytes, active requests and p95 latency; backend pool totals and mean probe latency; Web Service requests, 5xx, body bytes and time to headers; Docker agent CPU, used memory, network rates, running containers and the traffic of its published services.
+- **Tabs:** **Vhosts** (vhost or backend pool), **Web Server** and **Docker** get a **History from database** button next to the live view, with object and window selectors. Objects that were removed from the configuration remain selectable while they have stored data. Live views are unchanged.
+- **API:** authenticated `GET /api/metrics/local/entities?kind=vhost|backend|web|docker[&id=…]` lists objects with stored data or returns columnar bucketed rows (counters at the newest stored row, gauges as bucket maxima), with `seconds`, `step`, `after` and `complete` like `/api/metrics/local/history`.
+- **Storage:** a separate `entity_samples` table in `metrics.sqlite3`, created on start; the existing Overview history is kept.
+- **Consistent control sizes:** buttons, selects and single-line inputs share one height that follows **Appearance → Button style** and the UI scale (31 px normal, 23 px compact). Selects no longer grow taller than the buttons next to them, toolbar buttons are no longer stretched to the tallest item, search fields line up with their labels, and the Backends filter chips, sort-direction buttons, certificate filters, Overview history controls and Traffic capture actions follow the compact style. Settings, certificate, Traffic and log tab bars are smaller in the compact style; the normal style is unchanged.
+- **Fix:** Settings → Local metrics per-object options rendered with full-width checkboxes when switch controls were turned off.
+
 ## 0.45.0 — Fast local metrics history for every range
 
 - **Constant chart detail:** automatic downsampling now targets the same number of points for every range, set in **Settings → Local metrics → Chart detail**: Light (≈ 120), Standard (≈ 240, default) or Detailed (≈ 480). New `local_metrics.detail` setting (optional; existing configurations keep working and get `standard`). Supported steps add 3 h and 6 h, and a step is never finer than the disk sampling interval.

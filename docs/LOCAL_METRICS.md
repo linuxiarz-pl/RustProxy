@@ -39,6 +39,22 @@ When local metrics history is enabled, **Cache**, **Transform** and **Settings �
 
 Saved Cache and Transform snapshots currently contain **global totals only**, not Vhost-scoped counters. Their history button is therefore disabled when an individual Vhost is selected; scope-specific live cards continue to function as before. Counter resets create gaps in historical rate plots rather than negative spikes. No history is available for a period before the feature was enabled.
 
+## Per-object history (0.46.0)
+
+**Settings → Local metrics → Per-object history** adds optional history for individual objects. Each option is independent and **off by default**:
+
+| Option | Stored per object | Shown in |
+|---|---|---|
+| Vhost traffic | requests, errors, bytes in/out, active requests, p95 latency | Vhosts → History from database → Vhost traffic |
+| Backend pools | summed member requests, errors, bytes, active requests, mean probe latency of healthy members | Vhosts → History from database → Backend pool |
+| Web Services (www) | requests, 5xx responses, response body bytes, cumulative time to headers, requests waiting for headers | Web Server → History from database |
+| Docker hosts | CPU, used memory, network RX/TX, running containers, summed traffic of the agent's published pools | Docker → History from database |
+
+- **How it is collected:** the same background sampler that writes Overview history derives one numeric row per object from the snapshot it already takes. Proxy request handlers never touch the database. A row is written only while an object's counters or active requests change; when only gauges change (probe latency, host CPU), at most one row per 5 minutes is written. An idle object therefore costs almost nothing.
+- **Reading:** the tabs keep their live view; the **History from database** button opens a panel with data type (Vhosts tab), object and window selectors. Rates are computed from consecutive stored counters; equal counters across a gap mean no traffic. Gauges show the bucket maximum. Objects removed from the configuration stay selectable (marked *removed*) while stored data exists. Switching an option off stops collection; already stored rows remain readable until they expire.
+- **Storage:** rows live in the `entity_samples` table of `metrics.sqlite3` (primary key `kind, id, at` plus an index on `at`), follow the same retention and thinning tiers as the Overview history and keep gauge maxima when thinned. Size grows with the number of *changing* objects, not configured ones; check **Disk usage** after enabling.
+- **API:** `GET /api/metrics/local/entities?kind=vhost|backend|web|docker` lists object ids with stored data in `seconds`; adding `id=` returns `{columns, rows}` with at most 600 bucketed rows (`at`, counters `requests, errors, bytes_in, bytes_out, duration_us`, gauges `active, latency_ms, cpu_percent, memory_bytes, rx_bytes_per_second, tx_bytes_per_second`) and `collecting` for the current option state. `step`, `after` and `complete` work as for `/api/metrics/local/history`. Administrator session only.
+
 ## Storage and resource isolation
 
 By default, the database location is **`/var/lib/rustproxy/metrics.sqlite3`**, directly beside `config.sqlite3` in the persistent data directory. With a custom `--data-dir` or `RUST_PROXY_DATA_DIR`, the location is the configured data directory followed by `/metrics.sqlite3`; the panel reports the absolute path for the running instance. The collector creates a new database at that location when first enabled; it does not search for or relocate databases from other directories. SQLite may also create `-wal`/`-shm` sidecars during operation. This is a separate **binary SQLite WAL database**, independent of the authoritative configuration database, log files and backup file format. Each sample stores only the main dashboard's chart-counter/gauge snapshot, compressed with **Zstandard level 1**. Request headers, bodies, access logs, backend addresses, probe error details and administrator credentials are not recorded. Agent diagnostic metadata is limited to the information needed by the Overview widgets.

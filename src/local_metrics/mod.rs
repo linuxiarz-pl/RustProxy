@@ -16,6 +16,8 @@ use std::{
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+pub mod entities;
+
 pub const MAX_RETENTION_HOURS: u32 = 720;
 pub const MAX_HISTORY_POINTS: u32 = 600;
 const MAX_SAMPLE_BYTES: usize = 512 * 1024;
@@ -61,6 +63,7 @@ pub struct Settings {
     pub downsampling: Downsampling,
     pub manual_step_seconds: u32,
     pub detail: Detail,
+    pub entities: entities::Kinds,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -71,6 +74,7 @@ impl Default for Settings {
             downsampling: Downsampling::Auto,
             manual_step_seconds: 60,
             detail: Detail::Standard,
+            entities: entities::Kinds::default(),
         }
     }
 }
@@ -265,6 +269,7 @@ struct Sample {
     at: i64,
     document: Vec<u8>,
     peaks: [Option<f64>; PEAK_COLUMNS.len()],
+    entities: Vec<entities::Row>,
 }
 
 impl Sample {
@@ -273,6 +278,7 @@ impl Sample {
             at,
             document: serde_json::to_vec(status)?,
             peaks: sample_peaks(status),
+            entities: Vec::new(),
         })
     }
 }
@@ -341,6 +347,7 @@ impl GaugeAggregate {
 }
 
 struct SampleBucket {
+    kinds: entities::Kinds,
     index: i64,
     interval: u32,
     first_at: i64,
@@ -353,6 +360,7 @@ struct SampleBucket {
 impl SampleBucket {
     fn new(at: i64, interval: u32, value: Value) -> Self {
         let mut bucket = Self {
+            kinds: entities::Kinds::default(),
             index: at.div_euclid(i64::from(interval)),
             interval,
             first_at: at,
@@ -405,13 +413,16 @@ impl SampleBucket {
             "observations": self.observations,
             "gauges": gauges,
         });
-        Sample::encode(self.last_at, &self.last)
+        let mut sample = Sample::encode(self.last_at, &self.last)?;
+        sample.entities = entities::extract(&self.last, self.kinds);
+        Ok(sample)
     }
 }
 
 #[derive(Default)]
 struct DiskSampler {
     pending: Option<SampleBucket>,
+    kinds: entities::Kinds,
 }
 
 impl DiskSampler {
@@ -429,6 +440,9 @@ impl DiskSampler {
             bucket.add(at, value);
         } else {
             self.pending = Some(SampleBucket::new(at, interval, value));
+        }
+        if let Some(bucket) = &mut self.pending {
+            bucket.kinds = self.kinds;
         }
         Ok(complete)
     }
@@ -488,6 +502,7 @@ async fn open_writer(path: &Path) -> Result<SqlitePool> {
     .await?;
     sqlx::query("CREATE TABLE IF NOT EXISTS storage_usage (at INTEGER PRIMARY KEY NOT NULL, total_bytes INTEGER NOT NULL)")
         .execute(&pool).await?;
+    entities::create(&pool).await?;
     if version != SCHEMA_VERSION {
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "PRAGMA user_version = {SCHEMA_VERSION}"
@@ -512,11 +527,24 @@ fn peak_list(prefix: &str) -> String {
         .join(", ")
 }
 
+#[cfg(test)]
 async fn persist(pool: &SqlitePool, batch: &mut Vec<Sample>) -> Result<()> {
+    persist_tracked(pool, batch, &mut entities::Tracker::default()).await
+}
+
+async fn persist_tracked(
+    pool: &SqlitePool,
+    batch: &mut Vec<Sample>,
+    tracker: &mut entities::Tracker,
+) -> Result<()> {
     if batch.is_empty() {
         return Ok(());
     }
-    let samples = std::mem::take(batch);
+    let mut samples = std::mem::take(batch);
+    let entity_rows = samples
+        .iter_mut()
+        .flat_map(|sample| tracker.admit(sample.at, std::mem::take(&mut sample.entities)))
+        .collect::<Vec<_>>();
     let encoded = tokio::task::spawn_blocking(move || -> Result<Vec<_>> {
         samples
             .into_iter()
@@ -545,13 +573,19 @@ async fn persist(pool: &SqlitePool, batch: &mut Vec<Sample>) -> Result<()> {
         }
         query.execute(&mut *tx).await?;
     }
+    entities::persist(&mut tx, &entity_rows).await?;
     tx.commit().await?;
     Ok(())
 }
 
 async fn sweep(pool: &SqlitePool, hours: u32) -> Result<()> {
+    sweep_tables(pool, hours, true).await
+}
+
+async fn sweep_tables(pool: &SqlitePool, hours: u32, full: bool) -> Result<()> {
     let now = epoch_seconds();
     let cutoff = now - i64::from(hours) * 3600;
+    entities::sweep(pool, now, cutoff, full).await?;
     sqlx::query("DELETE FROM samples WHERE at < ?")
         .bind(cutoff)
         .execute(pool)
@@ -594,6 +628,7 @@ async fn sweep(pool: &SqlitePool, hours: u32) -> Result<()> {
 async fn writer(pool: SqlitePool, mut channel: mpsc::Receiver<Sample>, config: Weak<App>) {
     let mut batch = Vec::with_capacity(BATCH_SIZE);
     let mut last_storage_sample = 0i64;
+    let mut tracker = entities::Tracker::default();
     let mut flush_tick = tokio::time::interval(Duration::from_secs(5));
     let mut maintenance = tokio::time::interval(Duration::from_secs(60));
     flush_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -612,17 +647,17 @@ async fn writer(pool: SqlitePool, mut channel: mpsc::Receiver<Sample>, config: W
                 Some(sample) => {
                     batch.push(sample);
                     if batch.len() >= BATCH_SIZE {
-                        if let Err(error) = persist(&pool, &mut batch).await { tracing::warn!(%error, "local metrics batch failed"); }
+                        if let Err(error) = persist_tracked(&pool, &mut batch, &mut tracker).await { tracing::warn!(%error, "local metrics batch failed"); }
                     }
                 }
                 None => break,
             },
             _ = flush_tick.tick() => {
-                if let Err(error) = persist(&pool, &mut batch).await { tracing::warn!(%error, "local metrics flush failed"); }
+                if let Err(error) = persist_tracked(&pool, &mut batch, &mut tracker).await { tracing::warn!(%error, "local metrics flush failed"); }
             }
             _ = maintenance.tick() => {
                 if let Some(app) = config.upgrade() {
-                    if let Err(error) = sweep(&pool, app.config.load().envelope.config.local_metrics.retention_hours).await {
+                    if let Err(error) = sweep_tables(&pool, app.config.load().envelope.config.local_metrics.retention_hours, false).await {
                         tracing::warn!(%error, "local metrics retention cleanup failed");
                     }
                     let now = epoch_seconds();
@@ -638,7 +673,7 @@ async fn writer(pool: SqlitePool, mut channel: mpsc::Receiver<Sample>, config: W
             }
         }
     }
-    if let Err(error) = persist(&pool, &mut batch).await {
+    if let Err(error) = persist_tracked(&pool, &mut batch, &mut tracker).await {
         tracing::warn!(%error, "local metrics final flush failed");
     }
     let _ = pool.close().await;
@@ -682,6 +717,7 @@ pub async fn sampler(config: Weak<App>, shutdown: CancellationToken) {
                     }
                 }
                 let status = crate::admin::local_metrics_snapshot(&app);
+                disk_sampler.kinds = settings.entities;
                 match disk_sampler.observe(now, settings.sampling_interval_seconds, status) {
                     Ok(Some(sample)) => send_sample(&mut channel, sample),
                     Ok(None) => {},
@@ -1050,6 +1086,76 @@ pub async fn history(
         },
     )
     .await
+}
+
+async fn open_reader(data_dir: &Path) -> Result<Option<SqlitePool>> {
+    let database = path(data_dir);
+    if !database.is_file() {
+        return Ok(None);
+    }
+    let options = SqliteConnectOptions::new()
+        .filename(&database)
+        .read_only(true)
+        .busy_timeout(Duration::from_secs(2));
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(options)
+        .await?;
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&pool)
+        .await?;
+    if version != SCHEMA_VERSION {
+        pool.close().await;
+        return Ok(None);
+    }
+    Ok(Some(pool))
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct EntityRequest<'a> {
+    pub kind: entities::Kind,
+    pub id: &'a str,
+    pub seconds: u32,
+    pub step: u32,
+    pub after: Option<i64>,
+    pub before: Option<i64>,
+}
+
+pub async fn entity_ids(
+    data_dir: &Path,
+    kind: entities::Kind,
+    seconds: u32,
+) -> Result<Vec<String>> {
+    let Some(pool) = open_reader(data_dir).await? else {
+        return Ok(Vec::new());
+    };
+    let ids = entities::ids(&pool, kind, epoch_seconds() - i64::from(seconds)).await;
+    pool.close().await;
+    ids
+}
+
+pub async fn entity_history(
+    data_dir: &Path,
+    request: EntityRequest<'_>,
+) -> Result<Vec<Vec<Value>>> {
+    let Some(pool) = open_reader(data_dir).await? else {
+        return Ok(Vec::new());
+    };
+    let rows = entities::read(
+        &pool,
+        entities::Request {
+            kind: request.kind,
+            id: request.id,
+            from: epoch_seconds() - i64::from(request.seconds),
+            after: request.after,
+            before: request.before,
+            step: request.step,
+            limit: MAX_HISTORY_POINTS,
+        },
+    )
+    .await;
+    pool.close().await;
+    rows
 }
 
 pub async fn read_history(
@@ -1631,5 +1737,96 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].peaks["live_system.cpu_percent"], 42.0);
         pool.close().await;
+    }
+
+    #[tokio::test]
+    async fn entity_history_roundtrip_skips_idle_and_keeps_peaks() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = open_writer(&path(dir.path())).await.unwrap();
+        let kinds = entities::Kinds {
+            vhosts: true,
+            ..entities::Kinds::default()
+        };
+        let start = (epoch_seconds() - 7 * 3600).div_euclid(60) * 60;
+        let mut tracker = entities::Tracker::default();
+        let mut batch = (0..12)
+            .map(|i| {
+                let requests = if i < 6 { 10 } else { 10 + i };
+                let status = serde_json::json!({"metrics": {"requests": i},
+                    "vhost_metrics": {"app": {"requests": requests, "active": if i == 8 { 9 } else { 1 }}}});
+                let mut sample = Sample::encode(start + i * 5, &status).unwrap();
+                sample.entities = entities::extract(&status, kinds);
+                sample
+            })
+            .collect::<Vec<_>>();
+        persist_tracked(&pool, &mut batch, &mut tracker)
+            .await
+            .unwrap();
+        let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM entity_samples")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(stored, 8);
+        let request = EntityRequest {
+            kind: entities::Kind::Vhost,
+            id: "app",
+            seconds: 8 * 3600,
+            step: 5,
+            after: None,
+            before: None,
+        };
+        let rows = entity_history(dir.path(), request).await.unwrap();
+        assert_eq!(rows.len(), 8);
+        assert_eq!(rows[0][0], start);
+        assert_eq!(rows[1][0], start + 25);
+        assert_eq!(rows[1][1], 10);
+        let bucket = entity_history(
+            dir.path(),
+            EntityRequest {
+                step: 60,
+                ..request
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(bucket.len(), 1);
+        assert_eq!(bucket[0][1], 21);
+        assert_eq!(bucket[0][1 + entities::COUNTERS.len()], 9.0);
+        sweep(&pool, 24).await.unwrap();
+        let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM entity_samples")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(stored, 1);
+        let thinned = entity_history(dir.path(), request).await.unwrap();
+        assert_eq!(thinned[0][1], 21);
+        assert_eq!(thinned[0][1 + entities::COUNTERS.len()], 9.0);
+        assert_eq!(
+            entity_ids(dir.path(), entities::Kind::Vhost, 8 * 3600)
+                .await
+                .unwrap(),
+            vec!["app".to_owned()]
+        );
+        assert!(entity_ids(dir.path(), entities::Kind::Docker, 8 * 3600)
+            .await
+            .unwrap()
+            .is_empty());
+        pool.close().await;
+    }
+
+    #[test]
+    fn entity_kinds_are_optional_in_settings() {
+        let settings: Settings =
+            serde_json::from_value(serde_json::json!({"enabled": true})).unwrap();
+        assert!(!settings.entities.any());
+        let settings: Settings = serde_json::from_value(
+            serde_json::json!({"entities": {"vhosts": true, "docker": true}}),
+        )
+        .unwrap();
+        assert!(settings.entities.vhosts && settings.entities.docker && !settings.entities.web);
+        assert!(serde_json::from_value::<Settings>(
+            serde_json::json!({"entities": {"streams": true}})
+        )
+        .is_err());
     }
 }

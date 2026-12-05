@@ -70,7 +70,9 @@ window.rustProxyLocalPanelHistory = (() => {
     }
     const format = (kind, value) => kind === "percent" ? `${value.toFixed(1)}%`
         : kind === "rate" ? `${value.toFixed(2)}/s`
-            : kind === "bytes-rate" ? `${bytes(value)}/s` : bytes(value);
+            : kind === "count" ? fmt(value)
+                : kind === "ms" ? `${value.toFixed(1)} ms`
+                    : kind === "bytes-rate" ? `${bytes(value)}/s` : bytes(value);
     const svgNS = "http://www.w3.org/2000/svg";
     function makePlot(group, rows) {
         const figure = document.createElement("figure"); figure.className = "local-panel-history-plot";
@@ -123,6 +125,20 @@ window.rustProxyLocalPanelHistory = (() => {
         });
         footer.append(legend); figure.append(footer);
         return figure;
+    }
+    function renderPlots(area, plots, rangeSeconds) {
+        area.replaceChildren(...plots.map(plot => makePlot({
+            title: plot.title, fallback: plot.fallback, kind: plot.kind,
+            fields: plot.names.map(name => [null, null, name]),
+        }, plot.rows)));
+        for (const svg of area.querySelectorAll("svg.local-panel-history-svg")) {
+            const plot = svg.historyPlot;
+            window.rustProxyChartScale?.axes(svg, plot.peak, plot.unit, plot.rows.length, {
+                top: 15 / 180, bottom: 170 / 180,
+                historyRows: plot.rows, historyNames: plot.names, historyRangeSeconds: rangeSeconds,
+            });
+            delete svg.historyPlot;
+        }
     }
     function active(id) {
         if (typeof authenticated === "undefined" || !authenticated || !enabled()) return false;
@@ -229,5 +245,5 @@ window.rustProxyLocalPanelHistory = (() => {
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
     else init();
-    return { sync, clear, rateRows, gaugeRows };
+    return { sync, clear, rateRows, gaugeRows, renderPlots, duration };
 })();
