@@ -87,3 +87,34 @@ fn idle_entities_are_written_only_around_changes() {
     assert!(gone.is_empty());
     assert_eq!(tracker.admit(125, rows(4)).len(), 2);
 }
+
+#[test]
+fn held_observations_are_folded_into_written_gauge_statistics() {
+    let kinds = Kinds {
+        vhosts: true,
+        ..Kinds::default()
+    };
+    let mut tracker = Tracker::default();
+    let row = |requests: u64, latency: f64| {
+        extract(
+            &serde_json::json!({"vhost_metrics": {"app": {"requests": requests, "active": 1, "p95_latency_ms": latency}}}),
+            kinds,
+        )
+    };
+    assert_eq!(tracker.admit(100, row(1, 10.0)).len(), 1);
+    assert!(tracker.admit(105, row(1, 20.0)).is_empty());
+    assert!(tracker.admit(110, row(1, 30.0)).is_empty());
+    let written = tracker.admit(405, row(1, 40.0));
+    assert_eq!(written.len(), 1);
+    let stats = written[0].1.aggregates[1].unwrap();
+    assert_eq!(
+        (stats.min, stats.max, stats.sum, stats.count),
+        (20.0, 40.0, 90.0, 3)
+    );
+    assert!(tracker.admit(410, row(1, 60.0)).is_empty());
+    let resumed = tracker.admit(415, row(5, 50.0));
+    assert_eq!(resumed.len(), 2);
+    assert_eq!(resumed[0].0, 410);
+    assert_eq!(resumed[0].1.aggregates[1].unwrap().sum, 60.0);
+    assert_eq!(resumed[1].1.aggregates[1].unwrap().count, 1);
+}

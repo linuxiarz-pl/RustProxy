@@ -1,8 +1,8 @@
-html[data-theme=ultra_dark] :is(.card, .stat, dialog) {
+html:is([data-theme=ultra_dark], [data-theme=graphite], [data-theme=espresso]) :is(.card, .stat, dialog) {
   box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
 }
 
-html[data-theme=cream] :is(.card, .stat, dialog) {
+html:is([data-theme=cream], [data-theme=mist]) :is(.card, .stat, dialog) {
   box-shadow: 0 6px 20px rgba(78, 58, 38, .055);
 }
 
@@ -4137,4 +4137,44 @@ html[data-corner-style] dialog>:is(.card, form.card, article.card) {
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+}
+
+.overview-inline-toolbar .overview-inline-bars[aria-pressed=true] {
+  color: var(--text);
+  background: var(--panel2);
+  border-color: var(--accent);
+}
+
+svg.is-bar-chart>:is(polyline, path):not(.chart-grid, .overview-bar) {
+  opacity: 0;
+}
+
+.overview-bar {
+  fill: none;
+  stroke-linecap: butt;
+  stroke-dasharray: none;
+  vector-effect: none;
+  opacity: .85;
+}
+
+.page-intro-lead-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.page-intro-lead-row>.overview-history-stat {
+  display: flex;
+  margin-left: auto;
+}
+
+.page-intro-lead-row>.overview-history-stat[hidden] {
+  display: none;
+}
+
+.page-intro-lead-row>.overview-history-stat>button {
+  padding: 2px 12px;
+  font-size: 11px;
 }

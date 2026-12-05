@@ -4,6 +4,9 @@ window.rustProxyLocalHistory = (() => {
     let configuration = { downsampling: "auto", manual_step_seconds: 60, detail: "standard" };
     const modeKey = "rustproxy.overview.historyDownsamplingMode";
     const stepKey = "rustproxy.overview.historyManualStepSeconds";
+    const statKey = "rustproxy.overview.historyStat";
+    const stats = ["avg", "max", "min"];
+    let stat = "avg";
     let manualOverride = null;
     let stepOverride = null;
     try {
@@ -11,6 +14,8 @@ window.rustProxyLocalHistory = (() => {
         if (storedMode === "auto" || storedMode === "manual") manualOverride = storedMode === "manual";
         const storedStep = Number(localStorage.getItem(stepKey));
         if (steps.includes(storedStep)) stepOverride = storedStep;
+        const storedStat = localStorage.getItem(statKey);
+        if (stats.includes(storedStat)) stat = storedStat;
     } catch { /* Storage can be disabled; controls still work for this session. */ }
 
     let loaded = null; // { signature, seconds, step, sampling, limit, last }
@@ -84,6 +89,11 @@ window.rustProxyLocalHistory = (() => {
             select.value = String(value);
         }
         if (indicator && !enabled) { indicator.hidden = true; indicator.textContent = ""; }
+        const statGroup = document.getElementById("overview-history-stat");
+        if (statGroup) {
+            statGroup.hidden = !enabled || !onOverview();
+            for (const button of statGroup.querySelectorAll("button[data-stat]")) button.setAttribute("aria-pressed", String(button.dataset.stat === stat));
+        }
     }
     function scheduleReload() {
         if (scheduled) return;
@@ -139,15 +149,17 @@ window.rustProxyLocalHistory = (() => {
         return `${timestamps.length} ${label("localMetricsPoints", "points")} · ${duration(loaded.step)} ${label("localMetricsHistoryStep", "history")} · ${label("localMetricsUntil", "until")} ${time}`;
     }
 
-    function withPeaks(entry) {
-        const peaks = entry.peaks;
-        if (!peaks || typeof peaks !== "object") return entry.status;
-        const window = entry.status.sample_window || {};
-        const gauges = { ...(window.gauges || {}) };
-        for (const [key, value] of Object.entries(peaks)) {
-            if (Number.isFinite(value)) gauges[key] = { ...(gauges[key] || {}), max: value };
+    function withStats(entry) {
+        const gauges = entry.gauges;
+        if (!gauges || typeof gauges !== "object") return entry.status;
+        const status = { ...entry.status };
+        for (const [key, value] of Object.entries(gauges)) {
+            const [section, field] = key.split(".");
+            const number = value?.[stat];
+            if (!Number.isFinite(number) || !status[section] || typeof status[section] !== "object") continue;
+            status[section] = { ...status[section], [field]: number };
         }
-        return { ...entry.status, sample_window: { ...window, gauges } };
+        return status;
     }
     const usable = entry => Number.isSafeInteger(entry?.at) && entry.status?.metrics;
 
@@ -163,7 +175,7 @@ window.rustProxyLocalHistory = (() => {
                 earlier = prime.at;
                 recordFlag = false;
                 rustProxyRateSampling.replay(clockOf(prime.at), loaded.step);
-                history.replay({ ...withPeaks(prime), revision: latestStatus?.revision ?? prime.status.revision }, false);
+                history.replay({ ...withStats(prime), revision: latestStatus?.revision ?? prime.status.revision }, false);
             }
             for (let index = 0; index < entries.length; index++) {
                 if (id !== generation || !isHistory() || !onOverview()) return false;
@@ -172,7 +184,7 @@ window.rustProxyLocalHistory = (() => {
                 earlier = entry.at;
                 finalFrame = index === entries.length - 1;
                 rustProxyRateSampling.replay(clockOf(entry.at), distance);
-                const status = withPeaks(entry);
+                const status = withStats(entry);
                 recordFlag = true;
                 appendTimestamp(entry.at * 1000, status.sample_window ?? null);
                 history.replay({ ...status, revision: latestStatus?.revision ?? entry.status.revision }, true);
@@ -271,6 +283,12 @@ window.rustProxyLocalHistory = (() => {
         document.getElementById("overview-history-downsampling")?.addEventListener("click", () => {
             manualOverride = !manual();
             try { localStorage.setItem(modeKey, manualOverride ? "manual" : "auto"); } catch { }
+            sync(); forceReload();
+        });
+        for (const button of document.querySelectorAll("#overview-history-stat button[data-stat]")) button.addEventListener("click", () => {
+            if (!stats.includes(button.dataset.stat) || button.dataset.stat === stat) return;
+            stat = button.dataset.stat;
+            try { localStorage.setItem(statKey, stat); } catch { }
             sync(); forceReload();
         });
         document.getElementById("overview-history-step")?.addEventListener("change", event => {

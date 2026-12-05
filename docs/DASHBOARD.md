@@ -50,6 +50,10 @@ After **Unlock layout**, every block shows a compact toolbar: the **⠿** handle
 
 **Dashboard Presets** supports up to **16 named layouts per administrator**. Save, load, rename, overwrite and delete presets; a factory layout can be restored. Presets preserve the dashboard arrangement, not the live traffic values. Interface theme, scale and other display settings are also account-scoped and do not alter proxy routing or rewrite shared configuration.
 
+### Lines or bars
+
+Cards whose charts show rates per second (requests and protocol rates, traffic, errors, retries, timeouts, cache HIT/MISS/BYPASS, transformations, compression, network RX/TX, Docker, stream and Web Server rates) have a **▥** button in their toolbar after **Unlock layout**; it switches the card between lines and bars right away as a preview. Bars draw each sample as a column, series side by side. The choice is saved with **Save and lock** (`dashboard_bar_widgets` in the administrator preferences) and discarded by **Cancel**; gauges such as CPU, memory, latency or connection counts stay line charts.
+
 ### Built-in presets
 
 **Dashboard presets** also offers eighteen ready-made layouts (six added in 0.41.3). They are part of the application, cannot be changed or deleted and do not count towards the 16 saved presets. Loading one shows only its cards in a fixed order and width, hides all other cards, switches back to automatic arrangement and sets the card density, optional minimum card heights and the history length. To keep your adjustments, load a preset, change it, then save it under your own name.

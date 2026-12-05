@@ -64,7 +64,15 @@ window.rustProxyMetricsSeries = (() => {
         });
         return { step: Number(results[0]?.step_seconds) || step || 60, paths, rows: [...merged.values()].sort((a, b) => a[0] - b[0]) };
     }
-    function points(data, shift = 0) {
+    const statIndex = { min: 0, avg: 1, max: 2, last: 3 };
+    const newSelector = () => ({ stat: "avg", touched: false });
+    function withStat(list, stat, run) {
+        const selector = list?.selector;
+        if (!selector) return run();
+        const before = selector.stat; selector.stat = stat;
+        try { return run(); } finally { selector.stat = before; }
+    }
+    function points(data, shift = 0, selector = newSelector()) {
         const index = new Map(data.paths.map((path, i) => [path, i + 1]));
         const spacing = data.rows.slice(1).map((row, i) => row[0] - data.rows[i][0]).sort((a, b) => a - b);
         const limit = 3 * Math.max(data.step, spacing[Math.floor(spacing.length / 2)] || 0);
@@ -72,7 +80,14 @@ window.rustProxyMetricsSeries = (() => {
         return data.rows.map(row => {
             const before = previous; previous = row;
             const elapsed = before ? row[0] - before[0] : 0;
-            const raw = path => { const i = index.get(path); return i ? finite(row[i]) : null; };
+            const raw = path => {
+                const i = index.get(path);
+                if (!i) return null;
+                const cell = row[i];
+                if (!Array.isArray(cell)) return finite(cell);
+                selector.touched = true;
+                return finite(cell[statIndex[selector.stat]]);
+            };
             const inc = path => {
                 const i = index.get(path);
                 if (!before || elapsed <= 0 || !i) return null;
@@ -85,12 +100,16 @@ window.rustProxyMetricsSeries = (() => {
     }
     async function fetchData(paths, start, end, context, signal, step = 0, until = null) {
         const main = await loadRows(paths, end - start, signal, step, until);
+        const selector = newSelector();
         let previous = null;
         if (context.comparePrevious) {
             const before = await loadRows(paths, end - start + main.step, signal, main.step, end - context.range);
-            previous = points(before, context.range).filter(point => point.at >= start);
+            previous = points(before, context.range, selector).filter(point => point.at >= start);
+            previous.selector = selector;
         }
-        return { step: main.step, points: points(main).filter(point => point.at >= start), previous };
+        const current = points(main, 0, selector).filter(point => point.at >= start);
+        current.selector = selector;
+        return { step: main.step, points: current, previous, selector };
     }
     const label = value => Array.isArray(value) ? tr(...value) : value;
     function chartsFrom(groups, data) {
@@ -99,11 +118,13 @@ window.rustProxyMetricsSeries = (() => {
             const title = label(chart.title);
             const names = chart.values.map(([name]) => label(name));
             const ghost = data.previous && chart.values.length && !chart.noGhost;
+            const series = chart.values.map(([, pick]) => statSeries(data, data.points, pick));
+            const ghostSeries = ghost ? statSeries(data, data.points, point => { const other = lookup.get(Math.floor(point.at / data.step)); return other ? chart.values[0][1](other) : null; }) : null;
             const rows = [];
             let last = null;
-            for (const point of data.points) {
-                const values = chart.values.map(([, pick]) => finite(pick(point)));
-                if (ghost) { const other = lookup.get(Math.floor(point.at / data.step)); values.push(other ? finite(chart.values[0][1](other)) : null); }
+            for (const [position, point] of data.points.entries()) {
+                const values = series.map(column => column[position]);
+                if (ghost) values.push(ghostSeries[position]);
                 if (last !== null && point.gap) rows.push({ at: last + data.step, values: values.map(() => null) });
                 rows.push({ at: point.at, values });
                 last = point.at;
@@ -111,6 +132,16 @@ window.rustProxyMetricsSeries = (() => {
             if (ghost) names.push(`${names[0]} · ${tr("metricsHistoryPrevious", "previous period")}`);
             return { title, fallback: title, kind: chart.kind, names, rows, colors: chart.colors, kinds: chart.kinds, dashed: ghost ? [names.length - 1] : [] };
         }) }));
+    }
+    function statSeries(data, list, pick) {
+        const selector = data.selector;
+        if (!selector) return list.map(point => finite(pick(point)));
+        selector.touched = false;
+        const mean = withStat(list, "avg", () => list.map(point => finite(pick(point))));
+        if (!selector.touched) return mean;
+        const high = withStat(list, "max", () => list.map(point => finite(pick(point))));
+        const low = withStat(list, "min", () => list.map(point => finite(pick(point))));
+        return mean.map((value, index) => value === null && high[index] === null ? null : { avg: value, max: high[index], min: low[index] });
     }
     function sum(points, pick) {
         if (!points) return null;
@@ -120,12 +151,12 @@ window.rustProxyMetricsSeries = (() => {
     }
     function peak(points, pick) {
         if (!points) return null;
-        const values = points.map(pick).filter(value => value !== null);
+        const values = withStat(points, "max", () => points.map(pick)).filter(value => value !== null);
         return values.length ? Math.max(...values) : null;
     }
     function average(points, pick) {
         if (!points) return null;
-        const values = points.map(pick).filter(value => value !== null);
+        const values = withStat(points, "avg", () => points.map(pick)).filter(value => value !== null);
         return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
     }
     const lastValue = (points, pick) => { for (let i = (points?.length || 0) - 1; i >= 0; i--) { const value = pick(points[i]); if (value !== null) return value; } return null; };
@@ -168,7 +199,7 @@ window.rustProxyMetricsSeries = (() => {
                     charts: [
                         { title: ["entityHistoryRequests", "Requests / errors per second"], kind: "rate", values: [[["metricsHistoryRequests", "Requests"], p => p.rate(m("requests"))], [["metricsHistoryErrors", "Errors"], p => p.rate(m("errors"))]] },
                         { title: ["entityHistoryTraffic", "Traffic in / out"], kind: "bytes-rate", values: [["IN", p => p.rate(m("bytes_in"))], ["OUT", p => p.rate(m("bytes_out"))]] },
-                        { title: ["metricsHistoryActiveRequests", "Active requests / WebSocket (peak)"], kind: "count", values: [[["metricsHistoryActive", "Active"], p => p.raw(m("active"))], ["WebSocket", p => p.raw(m("websocket_active"))]] },
+                        { title: ["metricsHistoryActiveRequests", "Active requests / WebSocket"], kind: "count", values: [[["metricsHistoryActive", "Active"], p => p.raw(m("active"))], ["WebSocket", p => p.raw(m("websocket_active"))]] },
                         { title: ["metricsHistoryProtocols", "Requests by protocol per second"], kind: "rate", values: [["HTTP/1", p => p.rate(m("http1_requests"))], ["HTTP/2", p => p.rate(m("http2_requests"))], ["HTTP/3", p => p.rate(m("http3_requests"))]] },
                         { title: ["metricsHistoryCompression", "Compressed responses per second"], kind: "rate", values: [["br", p => p.rate(m("compression_br"))], ["gzip", p => p.rate(m("compression_gzip"))], ["zstd", p => p.rate(m("compression_zstd"))], ["deflate", p => p.rate(m("compression_deflate"))]] },
                     ] },
@@ -181,7 +212,7 @@ window.rustProxyMetricsSeries = (() => {
                     ]),
                     charts: [
                         { title: ["metricsHistoryNewConnections", "New connections per second"], kind: "rate", values: [[["metricsHistoryAll", "All"], p => p.rate(m("connections"))], ["TLS", p => p.rate(m("tls_connections"))], [["metricsHistoryTlsErrors", "TLS errors"], p => p.rate(m("tls_handshake_errors"))]] },
-                        { title: ["metricsHistoryOpenConnections", "Open connections (peak)"], kind: "count", values: [[["metricsHistoryAll", "All"], p => p.raw(m("active_connections"))], ["HTTP/2", p => p.raw(m("http2_active_connections"))], ["HTTP/3", p => p.raw(m("http3_active_connections"))]] },
+                        { title: ["metricsHistoryOpenConnections", "Open connections"], kind: "count", values: [[["metricsHistoryAll", "All"], p => p.raw(m("active_connections"))], ["HTTP/2", p => p.raw(m("http2_active_connections"))], ["HTTP/3", p => p.raw(m("http3_active_connections"))]] },
                         { title: ["metricsHistoryRejected", "Rejected per second"], kind: "rate", values: [[["metricsHistoryConnections", "Connections"], p => p.rate(m("rejected_connections"))], [["metricsHistoryRequests", "Requests"], p => p.rate(m("rejected_requests"))]] },
                     ] },
                 { id: "cache", title: ["metricsHistoryCacheTitle", "Cache"],

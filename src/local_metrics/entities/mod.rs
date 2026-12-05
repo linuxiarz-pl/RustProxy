@@ -6,6 +6,7 @@ mod store;
 mod tests;
 mod tracker;
 
+use super::database::Aggregate;
 use serde::{Deserialize, Serialize};
 
 pub use extract::extract;
@@ -65,9 +66,22 @@ pub struct Row {
     pub id: String,
     pub counters: [Option<i64>; COUNTERS.len()],
     pub gauges: [Option<f64>; GAUGES.len()],
+    pub(super) aggregates: [Option<Aggregate>; GAUGES.len()],
 }
 
 impl Row {
+    fn fold_into(&self, target: &mut [Option<Aggregate>; GAUGES.len()]) {
+        for (slot, value) in target.iter_mut().zip(self.gauges) {
+            let Some(value) = value.filter(|value| value.is_finite()) else {
+                continue;
+            };
+            match slot {
+                Some(aggregate) => aggregate.add(value),
+                None => *slot = Some(Aggregate::single(value)),
+            }
+        }
+    }
+
     fn traffic_equals(&self, other: &Self) -> bool {
         self.counters == other.counters && self.gauges[0] == other.gauges[0]
     }
@@ -78,6 +92,7 @@ impl Row {
             id: id.to_owned(),
             counters: [None; COUNTERS.len()],
             gauges: [None; GAUGES.len()],
+            aggregates: [None; GAUGES.len()],
         }
     }
 }

@@ -94,6 +94,8 @@ struct DashboardWidgetDefinition {
     id: String,
     default_hidden: bool,
     display_type: String,
+    #[serde(default)]
+    bars: bool,
 }
 static DASHBOARD_WIDGETS: std::sync::LazyLock<Vec<DashboardWidgetDefinition>> =
     std::sync::LazyLock::new(|| {

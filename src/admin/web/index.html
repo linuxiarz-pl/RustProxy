@@ -175,7 +175,19 @@
                                     data-i18n="overviewLayoutInlineCancel">Cancel changes</button>
                             </div>
                         </div>
-                        <p class="lead" id="page-description"></p>
+                        <div class="page-intro-lead-row">
+                            <p class="lead" id="page-description"></p>
+                            <div class="local-panel-history-stats overview-history-stat" id="overview-history-stat" role="group" hidden
+                                aria-label="Statistic per step" data-i18n-aria="historyStatLabel"
+                                title="Value shown for each step: mean, highest or lowest reading"
+                                data-i18n-title="historyStatHint">
+                                <button type="button" data-stat="avg" data-ui-icon-name="none" data-i18n="historyStatMean"
+                                aria-pressed="true">Mean</button><button type="button" data-stat="max"
+                                data-ui-icon-name="none" data-i18n="historyStatMax" aria-pressed="false">Max</button><button
+                                type="button" data-stat="min" data-ui-icon-name="none" data-i18n="historyStatMin"
+                                aria-pressed="false">Min</button>
+                            </div>
+                        </div>
                     </div>
                 </section>
                 <section class="panel" id="panel-overview">
@@ -229,7 +241,7 @@
                                 <div class="mini-live-chart">
                                     <div class="mini-live-chart-head"><span data-i18n="cacheOutcomeHistory">HIT / MISS /
                                             BYPASS activity</span><b id="cache-outcome-chart-value">-</b></div>
-                                    <svg preserveAspectRatio="none" aria-label="HIT MISS BYPASS activity"
+                                    <svg data-bars="" preserveAspectRatio="none" aria-label="HIT MISS BYPASS activity"
                                         data-i18n-aria="cacheOutcomeHistory" role="img" viewbox="0 0 300 60">
                                         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                         <polyline class="diagnostic-line cache-hit-line" id="cache-hit-sparkline"
@@ -670,7 +682,7 @@
                                 <div class="mini-live-chart">
                                     <div class="mini-live-chart-head"><span data-i18n="networkHistory">RX / TX
                                             history</span><b id="network-chart-value">-</b></div>
-                                    <svg preserveAspectRatio="none" aria-label="Network throughput history"
+                                    <svg data-bars="" preserveAspectRatio="none" aria-label="Network throughput history"
                                         data-i18n-aria="networkHistory" role="img" viewbox="0 0 300 60">
                                         <path class="chart-grid" d="M0 15H300 M0 30H300 M0 45H300"></path>
                                         <polyline class="diagnostic-line network-rx-line" id="network-rx-sparkline"
@@ -2292,8 +2304,11 @@
                                                 <option data-i18n="themeDark" value="dark">Dark</option>
                                                 <option data-i18n="themeUltraDark" value="ultra_dark">Ultra dark ·
                                                     near-black</option>
+                                                <option data-i18n="themeGraphite" value="graphite">Graphite · cool dark</option>
+                                                <option data-i18n="themeEspresso" value="espresso">Espresso · warm dark</option>
                                                 <option data-i18n="themeLight" value="light">Light</option>
                                                 <option data-i18n="themeCream" value="cream">Warm cream</option>
+                                                <option data-i18n="themeMist" value="mist">Mist · soft cool light</option>
                                             </select></label>
                                         <label><span data-i18n="language">Language</span><select aria-label="Language"
                                                 data-i18n-aria="language" id="language"></select></label>
@@ -2366,7 +2381,7 @@
                                     <div class="appearance-settings-grid appearance-chart-settings">
                                         <label><span data-i18n="chartStyle">Chart style</span><select
                                                 id="ui-chart-style">
-                                                <option data-i18n="chartStyleDefault" value="default">Default</option>
+                                                <option data-i18n="chartStyleDefault" value="default">Default · follows theme</option>
                                                 <option data-i18n="chartStyleSoft" value="soft">Soft</option>
                                                 <option data-i18n="chartStyleTechnical" value="technical">Technical
                                                 </option>
@@ -2388,6 +2403,13 @@
                                                 </option>
                                                 <option data-i18n="chartStyleColorblind" value="colorblind">Colorblind
                                                     safe</option>
+                                                <option data-i18n="chartStyleOlive" value="olive">Olive · Dark theme</option>
+                                                <option data-i18n="chartStyleMint" value="mint">Mint · Ultra dark theme</option>
+                                                <option data-i18n="chartStyleSage" value="sage">Sage · Light theme</option>
+                                                <option data-i18n="chartStyleCream" value="cream">Cream · Warm cream theme</option>
+                                                <option data-i18n="chartStyleGraphite" value="graphite">Graphite · Graphite theme</option>
+                                                <option data-i18n="chartStyleEspresso" value="espresso">Espresso · Espresso theme</option>
+                                                <option data-i18n="chartStyleMist" value="mist">Mist · Mist theme</option>
                                             </select></label>
                                         <label class="check appearance-chart-axes-setting"><input class="switch"
                                                 id="ui-chart-axes" type="checkbox" /><span><b data-i18n="chartAxes">Show

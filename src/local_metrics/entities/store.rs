@@ -1,5 +1,37 @@
+use super::super::database::Aggregate;
 use super::super::STORAGE_TIERS;
 use super::{Row, COUNTERS, GAUGES};
+
+pub(super) const PARTS: [(&str, &str, &str); 4] = [
+    ("min", "REAL", "MIN"),
+    ("max", "REAL", "MAX"),
+    ("sum", "REAL", "SUM"),
+    ("n", "INTEGER", "SUM"),
+];
+
+pub(super) fn part_columns(prefix: &str) -> String {
+    GAUGES
+        .iter()
+        .flat_map(|name| {
+            PARTS
+                .iter()
+                .map(move |(part, _, _)| format!("{prefix}{name}_{part}"))
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub(super) fn part_merge() -> String {
+    GAUGES
+        .iter()
+        .flat_map(|name| {
+            PARTS
+                .iter()
+                .map(move |(part, _, merge)| format!("{merge}({name}_{part}) AS {name}_{part}"))
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
 use anyhow::Result;
 use sqlx::SqlitePool;
 
@@ -8,6 +40,11 @@ pub async fn create(pool: &SqlitePool) -> Result<()> {
         .iter()
         .map(|name| format!("{name} INTEGER"))
         .chain(GAUGES.iter().map(|name| format!("{name} REAL")))
+        .chain(GAUGES.iter().flat_map(|name| {
+            PARTS
+                .iter()
+                .map(move |(part, kind, _)| format!("{name}_{part} {kind}"))
+        }))
         .collect::<Vec<_>>()
         .join(", ");
     sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -30,10 +67,11 @@ pub async fn persist(
         return Ok(());
     }
     let statement = format!(
-        "INSERT OR REPLACE INTO entity_samples (kind, id, at, {}, {}) VALUES (?, ?, ?{})",
+        "INSERT OR REPLACE INTO entity_samples (kind, id, at, {}, {}, {}) VALUES (?, ?, ?{})",
         COUNTERS.join(", "),
         GAUGES.join(", "),
-        ", ?".repeat(COUNTERS.len() + GAUGES.len())
+        part_columns(""),
+        ", ?".repeat(COUNTERS.len() + GAUGES.len() * (1 + PARTS.len()))
     );
     for (at, row) in rows {
         let mut query = sqlx::query(sqlx::AssertSqlSafe(statement.as_str()))
@@ -45,6 +83,18 @@ pub async fn persist(
         }
         for value in row.gauges {
             query = query.bind(value);
+        }
+        for (aggregate, value) in row.aggregates.iter().zip(row.gauges) {
+            let aggregate = aggregate.or_else(|| {
+                value
+                    .filter(|value| value.is_finite())
+                    .map(Aggregate::single)
+            });
+            query = query
+                .bind(aggregate.map(|item| item.min))
+                .bind(aggregate.map(|item| item.max))
+                .bind(aggregate.map(|item| item.sum))
+                .bind(aggregate.map(|item| item.count));
         }
         query.execute(&mut **tx).await?;
     }
@@ -62,14 +112,14 @@ pub async fn sweep(pool: &SqlitePool, now: i64, cutoff: i64, full: bool) -> Resu
          WHERE entity_samples.kind = agg.kind AND entity_samples.id = agg.id AND entity_samples.at = agg.at",
         GAUGES
             .iter()
-            .map(|name| format!("{name} = agg.{name}"))
+            .flat_map(|name| {
+                PARTS
+                    .iter()
+                    .map(move |(part, _, _)| format!("{name}_{part} = agg.{name}_{part}"))
+            })
             .collect::<Vec<_>>()
             .join(", "),
-        GAUGES
-            .iter()
-            .map(|name| format!("MAX({name}) AS {name}"))
-            .collect::<Vec<_>>()
-            .join(", "),
+        part_merge(),
     );
     for &(age, step) in STORAGE_TIERS {
         let limit = now - age;

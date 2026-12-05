@@ -225,6 +225,8 @@ struct AdminPreferences {
     stream_list_descending: bool,
     #[serde(default)]
     docker_widget_agents: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    dashboard_bar_widgets: Vec<String>,
 }
 
 impl Default for AdminPreferences {
@@ -275,6 +277,7 @@ impl Default for AdminPreferences {
             stream_list_sort: default_stream_list_sort(),
             stream_list_descending: false,
             docker_widget_agents: std::collections::BTreeMap::new(),
+            dashboard_bar_widgets: Vec::new(),
         }
     }
 }
@@ -327,7 +330,7 @@ fn validate_admin_preferences(preferences: &AdminPreferences) -> Result<(), ApiE
     }
     if !matches!(
         preferences.theme.as_str(),
-        "dark" | "ultra_dark" | "light" | "cream"
+        "dark" | "ultra_dark" | "graphite" | "espresso" | "light" | "cream" | "mist"
     ) {
         return Err(ApiError(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -377,6 +380,13 @@ fn validate_admin_preferences(preferences: &AdminPreferences) -> Result<(), ApiE
             | "terminal"
             | "blueprint"
             | "colorblind"
+            | "olive"
+            | "mint"
+            | "sage"
+            | "cream"
+            | "graphite"
+            | "espresso"
+            | "mist"
     ) {
         return Err(ApiError(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -471,6 +481,18 @@ fn validate_admin_preferences(preferences: &AdminPreferences) -> Result<(), ApiE
         return Err(ApiError(
             StatusCode::UNPROCESSABLE_ENTITY,
             "invalid Docker dashboard card agent preference".into(),
+        ));
+    }
+    let mut bars = std::collections::HashSet::new();
+    if preferences.dashboard_bar_widgets.iter().any(|widget| {
+        !DASHBOARD_WIDGETS
+            .iter()
+            .any(|entry| entry.bars && entry.id == *widget)
+            || !bars.insert(widget.as_str())
+    }) {
+        return Err(ApiError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid dashboard bar chart preference".into(),
         ));
     }
     if preferences

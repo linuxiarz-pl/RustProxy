@@ -52,7 +52,7 @@ window.rustProxyChartScale = (() => {
     }
     function lineSeries(svg) {
         const box = svg.viewBox?.baseVal, height = box?.height || svg.clientHeight || 1;
-        return [...svg.querySelectorAll("polyline, path")].filter(node => !node.classList.contains("chart-grid") && !node.closest(".rp-chart-crosshair")).map(node => {
+        return [...svg.querySelectorAll("polyline, path")].filter(node => !node.classList.contains("chart-grid") && !node.classList.contains("overview-bar") && !node.closest(".rp-chart-crosshair")).map(node => {
             const style = getComputedStyle(node);
             if (style.display === "none" || style.visibility === "hidden" || style.stroke === "none" || Number(style.strokeOpacity) === 0) return null;
             const numbers = (node.getAttribute(node.tagName.toLowerCase() === "polyline" ? "points" : "d") || "").match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];

@@ -198,7 +198,7 @@ function setPanel(name, navigate = true) {
     const previousPanel = currentPanel; if (name !== "overview" && previousPanel === "overview") window.rustProxyInlineLayout?.cancel?.();
     currentPanel = name;
     $("overview-refresh").hidden = name !== "overview";
-    $("overview-samples-toolbar").hidden = name !== "overview";
+    $("overview-samples-toolbar").hidden = name !== "overview"; window.rustProxyLocalHistory?.sync?.();
     for (const id of ["overview-layout-open", "overview-layout-unlock"]) if ($(id)) $(id).hidden = name !== "overview" || (id === "overview-layout-unlock" && !!window.rustProxyInlineLayout?.isEditing?.());
     document.querySelectorAll(".nav").forEach(e => e.classList.toggle("active", e.dataset.panel === name));
     document.querySelectorAll(".panel").forEach(e => e.hidden = e.id !== `panel-${name}`);
@@ -344,6 +344,7 @@ function redrawOverviewHistoryCharts() {
             [name.toUpperCase(), Math.max(1, ...values)])
     });
     $("chart-peak").textContent = `max ${Math.max(0, ...samples).toFixed(1)} req/s`;
+    window.rustProxyOverviewBars?.sync();
 }
 window.rustProxyOverviewSamples.onChange(() => {
     for (const history of [samples, transformSamples, connectionOpenSamples, connectionExchangeSamples,

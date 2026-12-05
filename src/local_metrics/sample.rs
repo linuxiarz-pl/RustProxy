@@ -1,13 +1,12 @@
-use super::database::PEAK_COLUMNS;
+use super::database::{Aggregate, GAUGES};
 use super::entities;
 use anyhow::Result;
 use serde_json::Value;
-use std::collections::BTreeMap;
 
 pub(super) struct Sample {
     pub(super) at: i64,
     pub(super) document: Vec<u8>,
-    pub(super) peaks: [Option<f64>; PEAK_COLUMNS.len()],
+    pub(super) gauges: [Option<Aggregate>; GAUGES.len()],
     pub(super) entities: Vec<entities::Row>,
 }
 
@@ -16,73 +15,47 @@ impl Sample {
         Ok(Self {
             at,
             document: serde_json::to_vec(status)?,
-            peaks: sample_peaks(status),
+            gauges: sample_gauges(status),
             entities: Vec::new(),
         })
     }
 }
 
-fn sample_peaks(status: &Value) -> [Option<f64>; PEAK_COLUMNS.len()] {
-    let gauges = status
+fn gauge_value(status: &Value, section: &str, field: &str) -> Option<f64> {
+    status
+        .get(section)
+        .and_then(|item| item.get(field))
+        .and_then(Value::as_f64)
+        .filter(|value| value.is_finite())
+}
+
+fn sample_gauges(status: &Value) -> [Option<Aggregate>; GAUGES.len()] {
+    let window = status
         .get("sample_window")
         .and_then(|window| window.get("gauges"));
     std::array::from_fn(|index| {
-        let (_, section, field) = PEAK_COLUMNS[index];
-        gauges
-            .and_then(|gauges| gauges.get(format!("{section}.{field}")))
-            .and_then(|stats| stats.get("max"))
-            .or_else(|| status.get(section).and_then(|item| item.get(field)))
-            .and_then(Value::as_f64)
-            .filter(|value| value.is_finite())
+        let (_, section, field) = GAUGES[index];
+        let stats = window.and_then(|gauges| gauges.get(format!("{section}.{field}")));
+        let number = |key: &str| {
+            stats
+                .and_then(|stats| stats.get(key))
+                .and_then(Value::as_f64)
+                .filter(|value| value.is_finite())
+        };
+        let count = stats
+            .and_then(|stats| stats.get("count"))
+            .and_then(Value::as_i64)
+            .filter(|count| *count > 0);
+        match (number("min"), number("max"), number("sum"), count) {
+            (Some(min), Some(max), Some(sum), Some(count)) => Some(Aggregate {
+                min,
+                max,
+                sum,
+                count,
+            }),
+            _ => gauge_value(status, section, field).map(Aggregate::single),
+        }
     })
-}
-
-const GAUGE_FIELDS: &[(&str, &str)] = &[
-    ("metrics", "active"),
-    ("metrics", "active_connections"),
-    ("metrics", "websocket_active"),
-    ("live_system", "cpu_percent"),
-    ("live_system", "process_cpu_percent"),
-    ("live_system", "process_rss_bytes"),
-    ("live_system", "open_fds"),
-    ("live_system", "process_threads"),
-    ("live_system", "network_rx_bytes_per_second"),
-    ("live_system", "network_tx_bytes_per_second"),
-    ("system", "cpu_percent"),
-    ("system", "process_cpu_percent"),
-    ("system", "process_rss_bytes"),
-    ("system", "memory_used_bytes"),
-    ("system", "system_swap_used_bytes"),
-    ("cache", "resident_bytes"),
-    ("cache", "transient_bytes"),
-    ("cache", "fill_bytes_active"),
-    ("cache", "cold_queue_bytes"),
-    ("cache", "cold_bytes"),
-];
-
-#[derive(Default)]
-struct GaugeAggregate {
-    count: u32,
-    min: f64,
-    max: f64,
-    sum: f64,
-}
-
-impl GaugeAggregate {
-    fn add(&mut self, value: f64) {
-        if !value.is_finite() {
-            return;
-        }
-        if self.count == 0 {
-            self.min = value;
-            self.max = value;
-        } else {
-            self.min = self.min.min(value);
-            self.max = self.max.max(value);
-        }
-        self.count += 1;
-        self.sum += value;
-    }
 }
 
 struct SampleBucket {
@@ -93,7 +66,7 @@ struct SampleBucket {
     last_at: i64,
     observations: u32,
     last: Value,
-    gauges: BTreeMap<String, GaugeAggregate>,
+    gauges: [Option<Aggregate>; GAUGES.len()],
 }
 
 impl SampleBucket {
@@ -106,7 +79,7 @@ impl SampleBucket {
             last_at: at,
             observations: 0,
             last: Value::Null,
-            gauges: BTreeMap::new(),
+            gauges: [None; GAUGES.len()],
         };
         bucket.add(at, value);
         bucket
@@ -115,16 +88,12 @@ impl SampleBucket {
     fn add(&mut self, at: i64, value: Value) {
         self.observations += 1;
         self.last_at = at;
-        for (section, field) in GAUGE_FIELDS {
-            if let Some(number) = value
-                .get(section)
-                .and_then(|item| item.get(field))
-                .and_then(Value::as_f64)
-            {
-                self.gauges
-                    .entry(format!("{section}.{field}"))
-                    .or_default()
-                    .add(number);
+        for (slot, (_, section, field)) in self.gauges.iter_mut().zip(GAUGES) {
+            if let Some(number) = gauge_value(&value, section, field) {
+                match slot {
+                    Some(aggregate) => aggregate.add(number),
+                    None => *slot = Some(Aggregate::single(number)),
+                }
             }
         }
         self.last = value;
@@ -133,16 +102,17 @@ impl SampleBucket {
     fn finish(mut self) -> Result<Sample> {
         let gauges = self
             .gauges
-            .into_iter()
-            .filter(|(_, aggregate)| aggregate.count > 0)
-            .map(|(name, stats)| {
-                (
-                    name,
+            .iter()
+            .zip(GAUGES)
+            .filter_map(|(aggregate, (_, section, field))| {
+                let stats = aggregate.as_ref()?;
+                Some((
+                    format!("{section}.{field}"),
                     serde_json::json!({
-                        "min": stats.min, "max": stats.max,
-                        "avg": stats.sum / f64::from(stats.count), "sum": stats.sum,
+                        "min": stats.min, "max": stats.max, "avg": stats.mean(),
+                        "sum": stats.sum, "count": stats.count,
                     }),
-                )
+                ))
             })
             .collect::<serde_json::Map<String, Value>>();
         self.last["sample_window"] = serde_json::json!({
@@ -234,6 +204,20 @@ mod tests {
         assert_eq!(stats["max"], 99.0);
         assert_eq!(stats["sum"], 135.0);
         assert_eq!(stats["avg"], 27.0);
+        assert_eq!(stats["count"], 5);
+        let cpu = GAUGES
+            .iter()
+            .position(|(_, section, field)| *section == "live_system" && *field == "cpu_percent")
+            .unwrap();
+        assert_eq!(
+            sample.gauges[cpu],
+            Some(Aggregate {
+                min: 1.0,
+                max: 99.0,
+                sum: 135.0,
+                count: 5
+            })
+        );
         assert_eq!(sampler.finish().unwrap().unwrap().at, 105);
     }
 

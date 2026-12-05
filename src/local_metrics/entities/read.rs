@@ -1,3 +1,5 @@
+use super::super::history::GaugeStats;
+use super::store::{part_columns, part_merge};
 use super::{Kind, COUNTERS, GAUGES};
 use anyhow::Result;
 use serde::Serialize;
@@ -45,13 +47,12 @@ pub async fn read(pool: &SqlitePool, request: Request<'_>) -> Result<Vec<Vec<Val
     let sql = format!(
         "WITH b AS MATERIALIZED (SELECT MAX(at) AS at, {} FROM entity_samples \
          WHERE kind = ?1 AND id = ?2 AND +at >= ?3 AND +at > ?4 AND +at < ?5 GROUP BY at / ?6) \
-         SELECT s.at, {}, {} FROM b CROSS JOIN entity_samples AS s \
+         SELECT s.at, {}, {}, {} FROM b CROSS JOIN entity_samples AS s \
          ON s.kind = ?1 AND s.id = ?2 AND s.at = b.at ORDER BY s.at DESC LIMIT ?7",
-        GAUGES
-            .map(|name| format!("MAX({name}) AS {name}"))
-            .join(", "),
+        part_merge(),
         COUNTERS.map(|name| format!("s.{name}")).join(", "),
-        GAUGES.map(|name| format!("b.{name}")).join(", "),
+        GAUGES.map(|name| format!("s.{name}")).join(", "),
+        part_columns("b."),
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(request.kind.as_str())
@@ -73,15 +74,37 @@ pub async fn read(pool: &SqlitePool, request: Request<'_>) -> Result<Vec<Vec<Val
             );
         }
         for name in GAUGES {
-            values.push(
-                row.try_get::<Option<f64>, _>(name)?
-                    .and_then(serde_json::Number::from_f64)
-                    .map_or(Value::Null, Value::Number),
-            );
+            let last = row
+                .try_get::<Option<f64>, _>(name)?
+                .and_then(serde_json::Number::from_f64)
+                .map_or(Value::Null, Value::Number);
+            values.push(match stats(&row, name)? {
+                Some(stats) => serde_json::json!([stats.min, stats.avg, stats.max, last]),
+                None => last,
+            });
         }
         output.push(values);
     }
     Ok(output)
+}
+
+fn stats(row: &sqlx::sqlite::SqliteRow, name: &str) -> Result<Option<GaugeStats>> {
+    let count = row
+        .try_get::<Option<i64>, _>(format!("{name}_n").as_str())?
+        .filter(|count| *count > 0);
+    let (Some(min), Some(max), Some(sum), Some(count)) = (
+        row.try_get::<Option<f64>, _>(format!("{name}_min").as_str())?,
+        row.try_get::<Option<f64>, _>(format!("{name}_max").as_str())?,
+        row.try_get::<Option<f64>, _>(format!("{name}_sum").as_str())?,
+        count,
+    ) else {
+        return Ok(None);
+    };
+    Ok(Some(GaugeStats {
+        min,
+        avg: sum / count as f64,
+        max,
+    }))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -90,7 +113,7 @@ pub struct Summary {
     pub first_at: i64,
     pub last_at: i64,
     pub counters: [Option<i64>; COUNTERS.len()],
-    pub gauges: [Option<f64>; GAUGES.len()],
+    pub gauges: [Option<GaugeStats>; GAUGES.len()],
     pub spark: Vec<(i64, Option<i64>, Option<f64>)>,
 }
 
@@ -111,10 +134,11 @@ pub async fn summaries(
          GROUP BY id HAVING MAX(at) >= ?2 ORDER BY id",
         columns = COUNTERS
             .iter()
-            .chain(GAUGES.iter())
             .map(|name| format!("e.{name}"))
             .collect::<Vec<_>>()
-            .join(", "),
+            .join(", ")
+            + ", "
+            + &part_columns("e."),
         previous = COUNTERS
             .map(|name| format!("LAG(e.{name}) OVER (PARTITION BY e.id ORDER BY e.at) AS p_{name}"))
             .join(", "),
@@ -125,7 +149,12 @@ pub async fn summaries(
             ))
             .join(", "),
         gauges = GAUGES
-            .map(|name| format!("MAX(CASE WHEN at >= ?2 THEN {name} END) AS {name}"))
+            .map(|name| format!(
+                "MIN(CASE WHEN at >= ?2 THEN {name}_min END) AS {name}_min, \
+                 MAX(CASE WHEN at >= ?2 THEN {name}_max END) AS {name}_max, \
+                 SUM(CASE WHEN at >= ?2 THEN {name}_sum END) AS {name}_sum, \
+                 SUM(CASE WHEN at >= ?2 THEN {name}_n END) AS {name}_n"
+            ))
             .join(", "),
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
@@ -143,7 +172,7 @@ pub async fn summaries(
         }
         let mut gauges = [None; GAUGES.len()];
         for (slot, name) in gauges.iter_mut().zip(GAUGES) {
-            *slot = row.try_get::<Option<f64>, _>(name)?;
+            *slot = stats(&row, name)?;
         }
         index.insert(id.clone(), output.len());
         output.push(Summary {
@@ -157,7 +186,7 @@ pub async fn summaries(
     }
     let step = i64::from(spark_step.max(1));
     let buckets = sqlx::query(
-        "SELECT id, at / ?3 AS bucket, MAX(requests) AS requests, MAX(cpu_percent) AS cpu \
+        "SELECT id, at / ?3 AS bucket, MAX(requests) AS requests, SUM(cpu_percent_sum) / SUM(cpu_percent_n) AS cpu \
          FROM entity_samples WHERE kind = ?1 AND at >= ?2 GROUP BY id, bucket ORDER BY id, bucket",
     )
     .bind(kind.as_str())

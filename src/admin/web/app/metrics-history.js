@@ -26,6 +26,19 @@ window.rustProxyMetricsHistory = (() => {
     const anyCollecting = () => kinds.some(collecting);
     const now = () => Math.floor(Date.now() / 1000);
     const finite = value => typeof value === "number" && Number.isFinite(value) ? value : null;
+    const statCell = value => Array.isArray(value)
+        ? { min: finite(value[0]), avg: finite(value[1]), max: finite(value[2]), last: finite(value[3]) }
+        : value && typeof value === "object" ? value : finite(value);
+    const high = value => value && typeof value === "object" ? finite(value.max) : finite(value);
+    const mean = value => value && typeof value === "object" ? finite(value.avg) : finite(value);
+    function mergeCell(current, value) {
+        if (current === undefined || current === null) return value;
+        if (value === null) return current;
+        if (typeof current !== "object" || typeof value !== "object") return value;
+        const pick = (a, b, choose) => a === null ? b : b === null ? a : choose(a, b);
+        return { min: pick(current.min, value.min, Math.min), max: pick(current.max, value.max, Math.max),
+            avg: pick(current.avg, value.avg, (a, b) => (a + b) / 2), last: value.last ?? current.last };
+    }
     const state = {
         tab: null, range: 86400, comparePrevious: false, filter: "all", search: "", selected: null, compared: [],
         topSort: "requests", summaries: new Map(), generation: 0, controller: null, loadedAt: null,
@@ -69,7 +82,7 @@ window.rustProxyMetricsHistory = (() => {
             const label = entry?.label || names.get(item.id) || item.id;
             const spark = sparkValues(kind, item.spark || [], data.spark_step_seconds || 3600);
             return { key: `${kind}:${item.id}`, kind, id: item.id, docker, type, removed, label, item, spark, hosts: entry?.hosts || [],
-                value: kind === "docker" ? percent(finite(item.cpu_percent)) : count(finite(item.requests)) };
+                value: kind === "docker" ? percent(mean(item.cpu_percent)) : count(finite(item.requests)) };
         });
     }
     function sparkValues(kind, points, step) {
@@ -144,7 +157,7 @@ window.rustProxyMetricsHistory = (() => {
             const key = Math.floor(row[0] / step);
             const bucket = buckets.get(key) || {};
             for (const name of counters) { const v = finite(row[column(name)]); if (v !== null) bucket[name] = v; }
-            for (const name of gauges) { const v = finite(row[column(name)]); if (v !== null) bucket[name] = Math.max(bucket[name] ?? v, v); }
+            for (const name of gauges) { const v = statCell(row[column(name)]); if (v !== null) bucket[name] = mergeCell(bucket[name], v); }
             buckets.set(key, bucket);
         }
         const first = Math.floor(start / step) + 1, last = Math.floor(end / step);
@@ -179,13 +192,13 @@ window.rustProxyMetricsHistory = (() => {
             { title: ["entityHistoryRequests5xx", "Requests / 5xx per second"], kind: "rate", values: [[tr("metricsHistoryRequests", "Requests"), p => p.rates.requests], ["5xx", p => p.rates.errors]] },
             { title: ["entityHistoryBody", "Response body bytes"], kind: "bytes-rate", values: [["OUT", p => p.rates.bytes_out]] },
             { title: ["entityHistoryHeaderLatency", "Average time to headers"], kind: "ms", values: [["ms", p => p.latencyFromCounters]] },
-            { title: ["entityHistoryActiveHeaders", "Waiting for headers (peak)"], kind: "count", values: [[tr("metricsHistoryActive", "Active"), p => p.gauges.active]] },
+            { title: ["entityHistoryActiveHeaders", "Waiting for headers"], kind: "count", values: [[tr("metricsHistoryActive", "Active"), p => p.gauges.active]] },
         ];
         return [
             { title: ["entityHistoryRequests", "Requests / errors per second"], kind: "rate", values: [[tr("metricsHistoryRequests", "Requests"), p => p.rates.requests], [tr("metricsHistoryErrors", "Errors"), p => p.rates.errors]] },
             { title: ["entityHistoryTraffic", "Traffic in / out"], kind: "bytes-rate", values: [["IN", p => p.rates.bytes_in], ["OUT", p => p.rates.bytes_out]] },
-            { title: ["entityHistoryActive", "Active requests (peak)"], kind: "count", values: [[tr("metricsHistoryActive", "Active"), p => p.gauges.active]] },
-            { title: type === "backend" ? ["entityHistoryLatencyProbe", "Probe latency (peak)"] : ["entityHistoryLatencyP95", "Latency p95 (peak)"], kind: "ms", values: [["ms", p => p.gauges.latency_ms]] },
+            { title: ["entityHistoryActive", "Active requests"], kind: "count", values: [[tr("metricsHistoryActive", "Active"), p => p.gauges.active]] },
+            { title: type === "backend" ? ["entityHistoryLatencyProbe", "Probe latency"] : ["entityHistoryLatencyP95", "Latency p95"], kind: "ms", values: [["ms", p => p.gauges.latency_ms]] },
         ];
     }
     function buildPlots(series) {
@@ -197,12 +210,12 @@ window.rustProxyMetricsHistory = (() => {
                 const pick = definition.kind === "bytes-rate" && definition.values.length > 1 ? definition.values[1][1] : definition.values[0][1];
                 return { title, fallback: title, kind: definition.kind, names: series.map(entry => entry.object.label),
                     rows: main.grid.points.map((point, index) => ({ at: point.at, values: series.map(entry => {
-                        const other = entry.grid.points[index]; return other ? finite(pick(other)) : null; }) })) };
+                        const other = entry.grid.points[index]; return other ? statCell(pick(other)) : null; }) })) };
             }
             const names = definition.values.map(([name]) => name);
             const rows = main.grid.points.map((point, index) => {
-                const values = definition.values.map(([, pick]) => finite(pick(point)));
-                if (main.previous) values.push(finite(definition.values[0][1](main.previous.points[index] || {})));
+                const values = definition.values.map(([, pick]) => statCell(pick(point)));
+                if (main.previous) values.push(statCell(definition.values[0][1](main.previous.points[index] || { gauges: {}, rates: {} })));
                 return { at: point.at, values };
             });
             if (main.previous) names.push(`${definition.values[0][0]} · ${tr("metricsHistoryPrevious", "previous period")}`);
@@ -211,10 +224,10 @@ window.rustProxyMetricsHistory = (() => {
     }
     function totals(grid) {
         const sum = name => grid.points.reduce((total, point) => total + (point.rates[name] ?? 0) * grid.step, 0);
-        const max = pick => grid.points.reduce((peak, point) => Math.max(peak, pick(point) ?? -Infinity), -Infinity);
-        const has = pick => grid.points.some(point => pick(point) != null);
+        const max = pick => grid.points.reduce((peak, point) => Math.max(peak, high(pick(point)) ?? -Infinity), -Infinity);
+        const has = pick => grid.points.some(point => high(pick(point)) !== null);
         const peak = pick => has(pick) ? max(pick) : null;
-        const avg = pick => { const values = grid.points.map(pick).filter(value => value != null); return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null; };
+        const avg = pick => { const values = grid.points.map(point => mean(pick(point))).filter(value => value !== null); return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null; };
         const requests = sum("requests");
         return { requests, errors: sum("errors"), out: sum("bytes_out"), in: sum("bytes_in"),
             peakRate: peak(p => p.rates.requests), active: peak(p => p.gauges.active), latency: peak(p => p.gauges.latency_ms ?? p.latencyFromCounters),
@@ -322,7 +335,7 @@ window.rustProxyMetricsHistory = (() => {
             const trend = el("td"); trend.append(sparkSvg(object.spark, "mh-spark-accent"));
             row.append(nameCell, el("td", tr(...typeLabel[object.type]), "mh-muted"), el("td", count(object.item.requests ?? null), "mh-num"),
                 el("td", percent(errors), "mh-num"), el("td", size(object.item.bytes_out ?? null), "mh-num"),
-                el("td", object.item.active === null || object.item.active === undefined ? "—" : fmt(object.item.active), "mh-num"), trend);
+                el("td", high(object.item.active) === null ? "—" : fmt(high(object.item.active)), "mh-num"), trend);
             return row;
         }));
         byId("mh-top-empty").hidden = rows.length > 0;

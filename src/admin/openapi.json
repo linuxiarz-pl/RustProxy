@@ -4274,8 +4274,11 @@
             "enum": [
               "dark",
               "ultra_dark",
+              "graphite",
+              "espresso",
               "light",
-              "cream"
+              "cream",
+              "mist"
             ],
             "default": "dark",
             "description": "Account-scoped administration interface theme (dark, ultra_dark, light or cream). Existing accounts and omitted values continue to default to dark."
@@ -4321,7 +4324,14 @@
               "pastel",
               "terminal",
               "blueprint",
-              "colorblind"
+              "colorblind",
+              "olive",
+              "mint",
+              "sage",
+              "cream",
+              "graphite",
+              "espresso",
+              "mist"
             ],
             "default": "default",
             "description": "Account-scoped visual presentation preset applied consistently to administration charts."
@@ -5129,6 +5139,14 @@
               "maxLength": 64
             },
             "description": "Account-scoped agent shown by each optional Docker Overview card (card ID → Docker agent ID). A missing card uses all agents."
+          },
+          "dashboard_bar_widgets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "description": "Account-scoped Overview cards drawn as bar charts instead of lines. Only cards whose charts show rates per second (registry flag bars) are accepted, each once."
           }
         },
         "required": [
@@ -18517,7 +18535,7 @@
       "get": {
         "operationId": "get_local_metrics_history",
         "summary": "Read bounded local metric history, optionally incremental or projected",
-        "description": "Returns at most 600 timestamped metrics samples, oldest first, grouped by the effective time step (the newest stored sample of every bucket). Without view, full snapshots (including sample_window gauge min/max/avg/sum metadata) are returned for compatibility. view=overview returns only Overview chart inputs (precomputed when the sample is written), trims repeated per-Vhost/Docker/service diagnostics and keeps only gauge peaks; view=cache, transform or system returns only the named panel's chart fields. Every sample may carry peaks: the maximum of tracked gauges over all stored samples of its bucket, also preserved when older samples are thinned. Automatic resolution targets local_metrics.detail (about 120, 240 or 480 points) for every range. The history endpoint negotiates HTTP response compression from Accept-Encoding. With complete=true only closed buckets are returned, so a client can append them: pass after=<last received at> on refreshes and slide the window; re-fetch without after if the range or effective step changes. Without complete the newest bucket may still change. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens. May return an empty array before samples are persisted or when no newer samples exist.",
+        "description": "Returns at most 600 timestamped metrics samples, oldest first, grouped by the effective time step (the newest stored sample of every bucket). Without view, full snapshots (including sample_window gauge min/max/avg/sum metadata) are returned for compatibility. view=overview returns only Overview chart inputs (precomputed when the sample is written), trims repeated per-Vhost/Docker/service diagnostics and keeps only gauge statistics; view=cache, transform or system returns only the named panel's chart fields. Every sample may carry gauges: the minimum, mean and maximum of tracked gauges over every observation of its bucket, also preserved when older samples are thinned. Automatic resolution targets local_metrics.detail (about 120, 240 or 480 points) for every range. The history endpoint negotiates HTTP response compression from Accept-Encoding. With complete=true only closed buckets are returned, so a client can append them: pass after=<last received at> on refreshes and slide the window; re-fetch without after if the range or effective step changes. Without complete the newest bucket may still change. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens. May return an empty array before samples are persisted or when no newer samples exist.",
         "tags": [
           "Metrics"
         ],
@@ -18659,16 +18677,27 @@
                             "format": "int64",
                             "description": "Actual Unix epoch seconds of the latest observation within the aggregated disk sample"
                           },
-                          "peaks": {
-                            "type": "object",
-                            "description": "Bucket maximum per tracked gauge path (for example live_system.cpu_percent, live_system.process_rss_bytes, cache.resident_bytes). Omitted when unknown.",
-                            "additionalProperties": {
-                              "type": "number"
-                            }
-                          },
                           "status": {
                             "type": "object",
                             "additionalProperties": true
+                          },
+                          "gauges": {
+                            "type": "object",
+                            "description": "Minimum, mean and maximum of every observation in the bucket per tracked gauge path (for example live_system.cpu_percent, system.memory_used_bytes, cache.resident_bytes). Omitted when unknown.",
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "min": {
+                                  "type": "number"
+                                },
+                                "avg": {
+                                  "type": "number"
+                                },
+                                "max": {
+                                  "type": "number"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -18731,7 +18760,7 @@
       "get": {
         "operationId": "get_local_metrics_entities",
         "summary": "Read stored per-object history (vhost, backend pool, Web Service, Docker agent)",
-        "description": "Without id, lists object ids that have stored rows in the window. With id, returns at most 600 rows, oldest first, one per time bucket: counters (requests, errors, bytes_in, bytes_out, duration_us) are the newest stored values of the bucket and gauges (active, latency_ms, cpu_percent, memory_bytes, rx_bytes_per_second, tx_bytes_per_second) are bucket maxima. Rows exist only where the object changed, so consecutive rows with equal counters mean no traffic. The step follows local_metrics.detail like /api/metrics/local/history. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens. Data stays readable after its collection option is switched off (collecting=false).",
+        "description": "Without id, lists object ids that have stored rows in the window. With id, returns at most 600 rows, oldest first, one per time bucket: counters (requests, errors, bytes_in, bytes_out, duration_us) are the newest stored values of the bucket and gauges (active, latency_ms, cpu_percent, memory_bytes, rx_bytes_per_second, tx_bytes_per_second) are [min, mean, max, last] over every observation of the bucket (null when the object has no value). Rows exist only where the object changed, so consecutive rows with equal counters mean no traffic. The step follows local_metrics.detail like /api/metrics/local/history. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens. Data stays readable after its collection option is switched off (collecting=false).",
         "tags": [
           "Metrics"
         ],
@@ -18961,7 +18990,7 @@
       "get": {
         "operationId": "get_local_metrics_entity_summary",
         "summary": "Summarize stored per-object history for a range",
-        "description": "Returns one entry per object with stored rows in the window, with counter totals, gauge maxima and a short sparkline. Used by the Metrics history page. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens.",
+        "description": "Returns one entry per object with stored rows in the window, with counter totals, gauge statistics ({min, avg, max} over the range) and a short sparkline. Used by the Metrics history page. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens.",
         "tags": [
           "Metrics"
         ],
@@ -19084,34 +19113,100 @@
                             "description": "Sum of positive counter increments in the range; a restart counts the post-restart value."
                           },
                           "active": {
-                            "type": "number",
+                            "type": "object",
                             "nullable": true,
-                            "description": "Maximum in the range."
+                            "description": "Minimum, mean and maximum over the range.",
+                            "properties": {
+                              "min": {
+                                "type": "number"
+                              },
+                              "avg": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            }
                           },
                           "latency_ms": {
-                            "type": "number",
+                            "type": "object",
                             "nullable": true,
-                            "description": "Maximum in the range."
+                            "description": "Minimum, mean and maximum over the range.",
+                            "properties": {
+                              "min": {
+                                "type": "number"
+                              },
+                              "avg": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            }
                           },
                           "cpu_percent": {
-                            "type": "number",
+                            "type": "object",
                             "nullable": true,
-                            "description": "Maximum in the range."
+                            "description": "Minimum, mean and maximum over the range.",
+                            "properties": {
+                              "min": {
+                                "type": "number"
+                              },
+                              "avg": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            }
                           },
                           "memory_bytes": {
-                            "type": "number",
+                            "type": "object",
                             "nullable": true,
-                            "description": "Maximum in the range."
+                            "description": "Minimum, mean and maximum over the range.",
+                            "properties": {
+                              "min": {
+                                "type": "number"
+                              },
+                              "avg": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            }
                           },
                           "rx_bytes_per_second": {
-                            "type": "number",
+                            "type": "object",
                             "nullable": true,
-                            "description": "Maximum in the range."
+                            "description": "Minimum, mean and maximum over the range.",
+                            "properties": {
+                              "min": {
+                                "type": "number"
+                              },
+                              "avg": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            }
                           },
                           "tx_bytes_per_second": {
-                            "type": "number",
+                            "type": "object",
                             "nullable": true,
-                            "description": "Maximum in the range."
+                            "description": "Minimum, mean and maximum over the range.",
+                            "properties": {
+                              "min": {
+                                "type": "number"
+                              },
+                              "avg": {
+                                "type": "number"
+                              },
+                              "max": {
+                                "type": "number"
+                              }
+                            }
                           },
                           "spark": {
                             "type": "array",
@@ -19296,7 +19391,7 @@
       "get": {
         "operationId": "get_local_metrics_series",
         "summary": "Read selected stored values over time",
-        "description": "Returns one row per time bucket, oldest first, with the newest sample of each bucket: [at, value for each path]. Values with stored bucket peaks (live_system cpu_percent, process_cpu_percent, process_rss_bytes, cache resident_bytes, transient_bytes, cold_bytes) use the peak. Missing values are null. Administrator session only; not available to General API Bearer tokens.",
+        "description": "Returns one row per time bucket, oldest first, with the newest sample of each bucket: [at, value for each path]. Tracked gauges (live_system CPU, RSS, open files, threads and network rates; system CPU, RSS, memory, swap and network rates; metrics active requests, connections and WebSockets; cache sizes) are returned as [min, mean, max, last] over every observation of the bucket; other values are the newest stored value. Missing values are null. Administrator session only; not available to General API Bearer tokens.",
         "tags": [
           "Metrics"
         ],

@@ -34,7 +34,8 @@ window.rustProxyInlineLayout = (() => {
         || JSON.stringify(draft.sizes) !== JSON.stringify(original.sizes)
         || JSON.stringify(normalizeDashboardWidgetHeights(draft.heights)) !== JSON.stringify(normalizeDashboardWidgetHeights(original.heights))
         || draft.autoFit !== original.autoFit
-        || JSON.stringify(cleanPositions(draft.positions)) !== JSON.stringify(cleanPositions(original.positions)));
+        || JSON.stringify(cleanPositions(draft.positions)) !== JSON.stringify(cleanPositions(original.positions))
+        || [...draft.bars].some(id => !original.bars.has(id)) || [...original.bars].some(id => !draft.bars.has(id)));
     const rows = () => window.rustProxyOverviewRows;
     function cleanPositions(value) { return value ? normalizeDashboardWidgetPositions({ columns: value.columns, items: value.items }) : null; }
     function capturePositions() {
@@ -169,6 +170,18 @@ window.rustProxyInlineLayout = (() => {
         button.addEventListener("click", run);
         return button;
     }
+    function syncBarsControl(button, id, title) {
+        const on = draft.bars.has(id);
+        const label = `${t(on ? "overviewChartAsLines" : "overviewChartAsBars")}: ${title}`;
+        button.title = label; button.setAttribute("aria-label", label); button.setAttribute("aria-pressed", String(on));
+    }
+    function toggleBars(id) {
+        if (!draft) return;
+        if (draft.bars.has(id)) draft.bars.delete(id); else draft.bars.add(id);
+        const button = nodeFor(id)?.querySelector(".overview-inline-bars");
+        if (button) syncBarsControl(button, id, label(id));
+        window.rustProxyOverviewBars?.sync();
+    }
     function toolbar(node) {
         const id = node.dataset.dashboardWidget;
         const title = label(id);
@@ -192,7 +205,9 @@ window.rustProxyInlineLayout = (() => {
             control("+", `${t("overviewLayoutTaller")}: ${title}`, "overview-inline-taller", () => resizeHeight(id, 1)));
         const name = el("span", title, "overview-inline-name");
         name.title = title;
-        bar.append(grip, name, dashboardWidgetTypeBadge(id), sizeControls, heightControls,
+        const chartMode = ADMIN_DASHBOARD_BY_ID.get(id)?.bars === true ? control("▥", "", "overview-inline-bars", () => toggleBars(id)) : null;
+        if (chartMode) syncBarsControl(chartMode, id, title);
+        bar.append(grip, name, dashboardWidgetTypeBadge(id), sizeControls, heightControls, ...(chartMode ? [chartMode] : []),
             control("←", `${t("moveUp")}: ${title}`, "overview-inline-up", () => nudge(id, -1)),
             control("→", `${t("moveDown")}: ${title}`, "overview-inline-down", () => nudge(id, 1)),
             control("×", `${t("overviewLayoutInlineHide")}: ${title}`, "overview-inline-hide", () => hide(id)));
@@ -238,6 +253,7 @@ window.rustProxyInlineLayout = (() => {
             applyDashboardLayout(original.order, [...original.hidden], original.sizes, original.heights);
         }
         draft = original = null;
+        window.rustProxyOverviewBars?.sync();
         window.rustProxyOverviewRows?.flush?.();
     }
     async function begin() {
@@ -255,7 +271,8 @@ window.rustProxyInlineLayout = (() => {
             original = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null, autoFit };
             const positions = normalizeDashboardWidgetPositions(saved.dashboard_widget_positions);
             original.positions = positions ? structuredClone(positions) : null;
-            draft = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null, autoFit, positions: positions ? structuredClone(positions) : null };
+            original.bars = new Set(saved.dashboard_bar_widgets || []);
+            draft = { order: [...order], hidden: new Set(hidden), sizes: sizes === null ? null : { ...sizes }, heights: heights ? { ...heights } : null, autoFit, positions: positions ? structuredClone(positions) : null, bars: new Set(original.bars) };
             manual = !!positions;
             if (autoFitToggle) autoFitToggle.checked = autoFit;
             showEditing();
@@ -274,6 +291,7 @@ window.rustProxyInlineLayout = (() => {
                 dashboard_widget_heights: normalizeDashboardWidgetHeights(draft.heights),
                 dashboard_auto_fit: draft.autoFit !== false,
                 dashboard_widget_positions: manual ? cleanPositions(draft.positions) : null,
+                dashboard_bar_widgets: [...draft.bars],
             });
             finish(true);
             toast(t("overviewLayoutEditorSaved"));
@@ -532,6 +550,7 @@ window.rustProxyInlineLayout = (() => {
             heights: draft.heights ? { ...draft.heights } : null,
             autoFit: draft.autoFit !== false,
             positions: manual && draft.positions ? structuredClone(draft.positions) : null,
+            bars: [...draft.bars],
         } : null,
         cancel,
     };

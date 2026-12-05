@@ -78,7 +78,7 @@ mod tests {
     use crate::local_metrics::sample::Sample;
 
     #[tokio::test]
-    async fn entity_history_roundtrip_skips_idle_and_keeps_peaks() {
+    async fn entity_history_roundtrip_skips_idle_and_keeps_gauge_statistics() {
         let dir = tempfile::tempdir().unwrap();
         let pool = open_writer(&path(dir.path())).await.unwrap();
         let kinds = Kinds {
@@ -130,7 +130,8 @@ mod tests {
         .unwrap();
         assert_eq!(bucket.len(), 1);
         assert_eq!(bucket[0][1], 21);
-        assert_eq!(bucket[0][1 + entities::COUNTERS.len()], 9.0);
+        let active = serde_json::json!([1.0, 20.0 / 12.0, 9.0, 1.0]);
+        assert_eq!(bucket[0][1 + entities::COUNTERS.len()], active);
         let window = entity_history(
             dir.path(),
             EntityRequest {
@@ -155,7 +156,7 @@ mod tests {
         assert_eq!(stored, 1);
         let thinned = entity_history(dir.path(), request).await.unwrap();
         assert_eq!(thinned[0][1], 21);
-        assert_eq!(thinned[0][1 + entities::COUNTERS.len()], 9.0);
+        assert_eq!(thinned[0][1 + entities::COUNTERS.len()], active);
         assert_eq!(
             entity_ids(dir.path(), Kind::Vhost, 8 * 3600).await.unwrap(),
             vec!["app".to_owned()]
@@ -199,7 +200,9 @@ mod tests {
         assert_eq!(app.last_at, now - 300);
         assert_eq!(app.counters[0], Some(110));
         assert_eq!(app.counters[3], Some(1100));
-        assert_eq!(app.gauges[0], Some(4.0));
+        let active = app.gauges[0].unwrap();
+        assert_eq!((active.min, active.max), (1.0, 4.0));
+        assert!((active.avg - 7.0 / 3.0).abs() < 1e-9);
         assert_eq!(app.spark.len(), 3);
         let earlier = entity_summaries(dir.path(), Kind::Vhost, 3600 * 3, 300)
             .await

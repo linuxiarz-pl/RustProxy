@@ -136,7 +136,15 @@ fn optional_chart_axes_preference_is_backward_compatible() {
 fn interface_themes_include_optional_black_and_cream_without_changing_default() {
     let mut preferences = AdminPreferences::default();
     assert_eq!(preferences.theme, "dark");
-    for theme in ["dark", "ultra_dark", "light", "cream"] {
+    for theme in [
+        "dark",
+        "ultra_dark",
+        "graphite",
+        "espresso",
+        "light",
+        "cream",
+        "mist",
+    ] {
         preferences.theme = theme.to_owned();
         assert!(validate_admin_preferences(&preferences).is_ok(), "{theme}");
     }
@@ -457,6 +465,17 @@ fn docker_widget_agents_accept_only_docker_cards_and_valid_ids() {
     prefs
         .docker_widget_agents
         .insert("docker_apps".into(), "bad id!".into());
+    assert!(validate_admin_preferences(&prefs).is_err());
+}
+
+#[test]
+fn dashboard_bar_widgets_accept_only_rate_cards_once() {
+    let mut prefs = AdminPreferences::default();
+    prefs.dashboard_bar_widgets = vec!["traffic_chart".into(), "docker_requests_2".into()];
+    assert!(validate_admin_preferences(&prefs).is_ok());
+    prefs.dashboard_bar_widgets.push("traffic_chart".into());
+    assert!(validate_admin_preferences(&prefs).is_err());
+    prefs.dashboard_bar_widgets = vec!["wide_cpu".into()];
     assert!(validate_admin_preferences(&prefs).is_err());
 }
 

@@ -4,11 +4,11 @@ struct MetricViewMetric {
     path: String,
     #[serde(default)]
     rate: bool,
-    #[serde(default)]
     chart: u8,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct MetricViewDocument {
     metrics: Vec<MetricViewMetric>,
     #[serde(default)]

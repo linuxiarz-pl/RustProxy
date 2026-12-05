@@ -613,7 +613,7 @@ function renderNetworkInterfaceCharts(interfaces, appendSample) {
                 const actions = el("span", undefined, "network-interface-head-actions");
                 actions.append(rate, hide);
                 head.append(el("b", name, "mono"), actions);
-                const svg = svgNode("svg", { viewBox: "0 0 300 60", preserveAspectRatio: "none", role: "img", "aria-label": `${name} ${t("networkInterfacesHistory")}` });
+                const svg = svgNode("svg", { viewBox: "0 0 300 60", preserveAspectRatio: "none", role: "img", "aria-label": `${name} ${t("networkInterfacesHistory")}`, "data-bars": "" });
                 svg.append(svgNode("path", { class: "chart-grid", d: "M0 15H300 M0 30H300 M0 45H300" }));
                 svg.append(svgNode("polyline", { class: "diagnostic-line network-rx-line", points: "0,55 300,55" }));
                 svg.append(svgNode("polyline", { class: "diagnostic-line network-tx-line", points: "0,55 300,55" }));
@@ -719,11 +719,6 @@ function renderCacheMix(mix, totalRequests) {
 function renderDiagnostics(status, appendSample = true, systemSample = appendSample) {
     appendSample = appendSample && window.rustProxyLocalHistory?.recordNow?.() !== false;
     const d = status.system || {}, live = status.live_system || d, c = status.cache || {}, m = status.metrics || {};
-    const plottedGauge = (path, value) => {
-        const peak = status.sample_window?.gauges?.[path]?.max;
-        return window.rustProxyLocalHistory?.isReplaying?.() && Number.isFinite(peak)
-            ? peak : value;
-    };
     $("metric-h3").textContent = fmt(m.http3_requests);
     $("metric-h3-active").textContent = fmt(m.http3_active_connections || 0);
     const outcomes = m.cache_request_outcomes;
@@ -762,7 +757,7 @@ function renderDiagnostics(status, appendSample = true, systemSample = appendSam
         if (systemUptimeMeta) systemUptimeMeta.hidden = d.system_uptime_seconds == null;
         if (systemUptime && d.system_uptime_seconds != null) systemUptime.textContent = uptime(d.system_uptime_seconds);
     }
-    $("system-chart").hidden = live.cpu_percent == null; if (appendSample && live.cpu_percent != null) { systemSamples.push(Number(plottedGauge("live_system.cpu_percent", live.cpu_percent))); systemSamples = systemSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
+    $("system-chart").hidden = live.cpu_percent == null; if (appendSample && live.cpu_percent != null) { systemSamples.push(Number(live.cpu_percent)); systemSamples = systemSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
     if (!window.rustProxyLocalHistory?.paintDeferred?.()) $("system-sparkline").setAttribute("points", systemSamples.map((n, i) => `${i * 300 / Math.max(1, systemSamples.length - 1)},${95 - Math.max(0, Math.min(100, n)) * .9}`).join(" "));
     window.rustProxyChartScale.axes("system-chart", 100, "percent", systemSamples.length,
         { top: 5 / 100, bottom: 95 / 100 });
@@ -778,13 +773,13 @@ function renderDiagnostics(status, appendSample = true, systemSample = appendSam
         : t("notEnabled");
     $("cache-evictions").textContent = `${fmt(c.evictions)} / ${fmt(c.expired)}`;
     if (appendSample) {
-        if (c.resident_bytes != null) { cacheMemorySamples.push(Number(plottedGauge("cache.resident_bytes", c.resident_bytes))); cacheMemorySamples = cacheMemorySamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
-        if (c.transient_bytes != null) { cacheTransientSamples.push(Number(plottedGauge("cache.transient_bytes", c.transient_bytes))); cacheTransientSamples = cacheTransientSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
+        if (c.resident_bytes != null) { cacheMemorySamples.push(Number(c.resident_bytes)); cacheMemorySamples = cacheMemorySamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
+        if (c.transient_bytes != null) { cacheTransientSamples.push(Number(c.transient_bytes)); cacheTransientSamples = cacheTransientSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
         if (c.fill_bytes_active != null) { cacheFillSamples.push(Number(c.fill_bytes_active)); cacheFillSamples = cacheFillSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
         if (c.cold_queue_bytes != null) { cacheColdQueueSamples.push(Number(c.cold_queue_bytes)); cacheColdQueueSamples = cacheColdQueueSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
         const coldIoBytes = (Number(c.cold_write_bytes_active) || 0) + (Number(c.cold_read_bytes_active) || 0);
         if (c.cold_write_bytes_active != null || c.cold_read_bytes_active != null) { cacheColdIoSamples.push(coldIoBytes); cacheColdIoSamples = cacheColdIoSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
-        if (c.cold_bytes != null) { cacheColdStorageSamples.push(Number(plottedGauge("cache.cold_bytes", c.cold_bytes))); cacheColdStorageSamples = cacheColdStorageSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
+        if (c.cold_bytes != null) { cacheColdStorageSamples.push(Number(c.cold_bytes)); cacheColdStorageSamples = cacheColdStorageSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
         const currentCounters = [c.hits, c.misses, c.bypasses].map(Number);
         if (currentCounters.every(Number.isFinite)) {
             const delta = rustProxyRateSampling.difference(lastCacheCounters, currentCounters, rustProxyRateSampling.now(), rustProxyRateSampling.cadence("overview_seconds"));
@@ -798,8 +793,8 @@ function renderDiagnostics(status, appendSample = true, systemSample = appendSam
         }
     }
     if (appendSample) {
-        if (live.process_cpu_percent != null) { processCpuSamples.push(Number(plottedGauge("live_system.process_cpu_percent", live.process_cpu_percent))); processCpuSamples = processCpuSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
-        if (live.process_rss_bytes != null) { processRssSamples.push(Number(plottedGauge("live_system.process_rss_bytes", live.process_rss_bytes))); processRssSamples = processRssSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
+        if (live.process_cpu_percent != null) { processCpuSamples.push(Number(live.process_cpu_percent)); processCpuSamples = processCpuSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
+        if (live.process_rss_bytes != null) { processRssSamples.push(Number(live.process_rss_bytes)); processRssSamples = processRssSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
         const openFds = live.open_fds ?? d.open_fds, threadCount = live.process_threads ?? d.process_threads;
         if (openFds != null) { processFdSamples.push(Number(openFds)); processFdSamples = processFdSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }
         if (threadCount != null) { processThreadSamples.push(Number(threadCount)); processThreadSamples = processThreadSamples.slice(-window.rustProxyOverviewSamples.getLimit()); }

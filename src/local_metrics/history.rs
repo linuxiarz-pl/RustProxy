@@ -1,4 +1,4 @@
-use super::database::{open_reader, peak_list, PEAK_COLUMNS};
+use super::database::{gauge_columns, gauge_merge, open_reader, read_gauges, Aggregate, GAUGES};
 use super::views::{history_view, HistoryView};
 use super::{epoch_seconds, series, MAX_HISTORY_POINTS, MAX_SAMPLE_BYTES};
 use anyhow::{Context, Result};
@@ -8,11 +8,28 @@ use sqlx::Row;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct GaugeStats {
+    pub min: f64,
+    pub avg: f64,
+    pub max: f64,
+}
+
+impl From<Aggregate> for GaugeStats {
+    fn from(aggregate: Aggregate) -> Self {
+        Self {
+            min: aggregate.min,
+            avg: aggregate.mean(),
+            max: aggregate.max,
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct HistoricalSample {
     pub at: i64,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub peaks: BTreeMap<String, f64>,
+    pub gauges: BTreeMap<String, GaugeStats>,
     pub status: Box<serde_json::value::RawValue>,
 }
 
@@ -60,17 +77,12 @@ pub async fn read_history(
         return Ok(Vec::new());
     };
     let cutoff = request.until.unwrap_or_else(epoch_seconds) - i64::from(request.seconds);
-    let peaks = peak_list("b.");
-    let maxima = PEAK_COLUMNS
-        .iter()
-        .map(|(column, _, _)| format!("MAX({column}) AS {column}"))
-        .collect::<Vec<_>>()
-        .join(", ");
-
     let sql = format!(
-        "SELECT s.at, s.payload, {peaks} FROM samples s JOIN \
-         (SELECT MAX(at) AS at, {maxima} FROM samples WHERE at >= ? AND at > ? AND at < ? GROUP BY at / ?) b \
-         ON b.at = s.at ORDER BY s.at DESC LIMIT ?"
+        "SELECT s.at, s.payload, {} FROM samples s JOIN \
+         (SELECT MAX(at) AS at, {} FROM samples WHERE at >= ? AND at > ? AND at < ? GROUP BY at / ?) b \
+         ON b.at = s.at ORDER BY s.at DESC LIMIT ?",
+        gauge_columns("b."),
+        gauge_merge()
     );
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(cutoff)
@@ -86,12 +98,13 @@ pub async fn read_history(
         let mut output = Vec::with_capacity(rows.len());
         for row in rows.into_iter().rev() {
             let at: i64 = row.try_get("at")?;
-            let mut peaks = BTreeMap::new();
-            for (column, section, field) in PEAK_COLUMNS {
-                if let Some(value) = row.try_get::<Option<f64>, _>(*column)? {
-                    peaks.insert(format!("{section}.{field}"), value);
-                }
-            }
+            let gauges = read_gauges(&row)?
+                .into_iter()
+                .zip(GAUGES)
+                .filter_map(|(aggregate, (_, section, field))| {
+                    Some((format!("{section}.{field}"), aggregate?.into()))
+                })
+                .collect();
             let compressed: Vec<u8> = row.try_get("payload")?;
             let body = zstd::bulk::decompress(&compressed, MAX_SAMPLE_BYTES)
                 .context("invalid compressed metrics sample")?;
@@ -103,7 +116,7 @@ pub async fn read_history(
                     view,
                 ))?
             };
-            output.push(HistoricalSample { at, peaks, status });
+            output.push(HistoricalSample { at, gauges, status });
         }
         Ok(output)
     })
@@ -145,10 +158,10 @@ pub async fn metric_series(
         .iter()
         .map(|path| series::parse(path))
         .collect::<Result<Vec<_>>>()?;
-    let peaks = paths
+    let gauges = paths
         .iter()
         .map(|path| {
-            PEAK_COLUMNS
+            GAUGES
                 .iter()
                 .find(|(_, section, field)| *path == format!("/{section}/{field}"))
                 .map(|(_, section, field)| format!("{section}.{field}"))
@@ -169,12 +182,13 @@ pub async fn metric_series(
                 let status: Value = serde_json::from_str(sample.status.get())?;
                 let mut row = Vec::with_capacity(parsed.len() + 1);
                 row.push(Value::from(sample.at));
-                for (segments, peak) in parsed.iter().zip(&peaks) {
-                    let value = peak
-                        .as_ref()
-                        .and_then(|key| sample.peaks.get(key).copied())
-                        .or_else(|| series::resolve(&status, segments));
-                    row.push(value.map_or(Value::Null, Value::from));
+                for (segments, gauge) in parsed.iter().zip(&gauges) {
+                    let last = series::resolve(&status, segments);
+                    let stats = gauge.as_ref().and_then(|key| sample.gauges.get(key));
+                    row.push(match stats {
+                        Some(stats) => serde_json::json!([stats.min, stats.avg, stats.max, last]),
+                        None => last.map_or(Value::Null, Value::from),
+                    });
                 }
                 Ok(row)
             })
@@ -232,7 +246,7 @@ mod tests {
                     "metrics": {"requests": 10 * i},
                     "live_system": {"cpu_percent": 5},
                     "system": {"cpu_percent": 1, "memory_used_bytes": 100},
-                    "sample_window": {"gauges": {"live_system.cpu_percent": {"max": 50 + i}}},
+                    "sample_window": {"gauges": {"live_system.cpu_percent": {"min": 1, "max": 50 + i, "sum": 60, "count": 3}}},
                     "backend_pools": [{"id": "p", "members": [{"id": "m", "active": i}]}],
                 });
                 Sample::encode(start + i * 60, &status).unwrap()
@@ -267,7 +281,7 @@ mod tests {
         assert_eq!(rows.len(), 3);
         assert_eq!(
             rows[2],
-            serde_json::json!([start + 120, 20.0, 2.0, 52.0])
+            serde_json::json!([start + 120, 20.0, 2.0, [1.0, 20.0, 52.0, 5.0]])
                 .as_array()
                 .unwrap()
                 .clone()
@@ -374,7 +388,6 @@ mod tests {
             &serde_json::json!({
                 "metrics": {"requests": at},
                 "live_system": {"cpu_percent": cpu},
-                "sample_window": {"gauges": {"live_system.cpu_percent": {"max": cpu}}},
                 "private": "not in overview",
             }),
         )
@@ -382,7 +395,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn bucket_peaks_survive_downsampling_and_thinning() {
+    async fn bucket_aggregates_survive_downsampling_and_thinning() {
         let dir = tempfile::tempdir().unwrap();
         let pool = open_writer(&path(dir.path())).await.unwrap();
         let start = (epoch_seconds() - 7 * 3600).div_euclid(60) * 60;
@@ -405,7 +418,12 @@ mod tests {
         .unwrap();
         assert_eq!(before.len(), 1);
         assert_eq!(before[0].at, start + 55);
-        assert_eq!(before[0].peaks["live_system.cpu_percent"], 97.0);
+        let expected = GaugeStats {
+            min: 2.0,
+            avg: (11.0 * 2.0 + 97.0) / 12.0,
+            max: 97.0,
+        };
+        assert_eq!(before[0].gauges["live_system.cpu_percent"], expected);
         assert!(status(&before[0]).get("private").is_none());
         sweep(&pool, 24).await.unwrap();
         let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM samples")
@@ -416,7 +434,7 @@ mod tests {
         let after = history(dir.path(), 8 * 3600, 60, None, HistoryView::Overview)
             .await
             .unwrap();
-        assert_eq!(after[0].peaks["live_system.cpu_percent"], 97.0);
+        assert_eq!(after[0].gauges["live_system.cpu_percent"], expected);
         pool.close().await;
     }
 
@@ -513,7 +531,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].peaks["live_system.cpu_percent"], 42.0);
+        assert_eq!(rows[0].gauges["live_system.cpu_percent"].max, 42.0);
         pool.close().await;
     }
 }

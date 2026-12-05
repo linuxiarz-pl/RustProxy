@@ -77,6 +77,7 @@ fn admin_app_javascript() -> &'static str {
             ");",
             include_str!("web/app/dashboard-presets.js"),
             include_str!("web/app/dashboard-inline-layout.js"),
+            include_str!("web/app/overview-bars.js"),
             include_str!("web/app/stream-dashboard.js"),
             include_str!("web/app/docker-dashboard.js"),
             include_str!("web/app/alerts.js"),

@@ -129,7 +129,8 @@
     "no_data": "neutral_dash",
     "category": "overview",
     "default_hidden": false,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "websocket_protocol",
@@ -162,7 +163,8 @@
     "no_data": "neutral_dash",
     "category": "streams",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "stream_sessions",
@@ -217,7 +219,8 @@
     "no_data": "neutral_dash",
     "category": "docker",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "docker_host_network",
@@ -228,7 +231,8 @@
     "no_data": "neutral_dash",
     "category": "docker",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "docker_host_load",
@@ -286,7 +290,8 @@
     "category": "docker",
     "default_hidden": true,
     "display_type": "value_chart",
-    "instance": 2
+    "instance": 2,
+    "bars": true
   },
   {
     "id": "docker_host_network_2",
@@ -298,7 +303,8 @@
     "category": "docker",
     "default_hidden": true,
     "display_type": "value_chart",
-    "instance": 2
+    "instance": 2,
+    "bars": true
   },
   {
     "id": "docker_host_load_2",
@@ -358,7 +364,8 @@
     "category": "docker",
     "default_hidden": true,
     "display_type": "value_chart",
-    "instance": 3
+    "instance": 3,
+    "bars": true
   },
   {
     "id": "docker_host_network_3",
@@ -370,7 +377,8 @@
     "category": "docker",
     "default_hidden": true,
     "display_type": "value_chart",
-    "instance": 3
+    "instance": 3,
+    "bars": true
   },
   {
     "id": "docker_host_load_3",
@@ -430,7 +438,8 @@
     "category": "docker",
     "default_hidden": true,
     "display_type": "value_chart",
-    "instance": 4
+    "instance": 4,
+    "bars": true
   },
   {
     "id": "docker_host_network_4",
@@ -442,7 +451,8 @@
     "category": "docker",
     "default_hidden": true,
     "display_type": "value_chart",
-    "instance": 4
+    "instance": 4,
+    "bars": true
   },
   {
     "id": "docker_host_load_4",
@@ -499,7 +509,8 @@
     "no_data": "neutral_dash",
     "category": "backends",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "backend_latency",
@@ -521,7 +532,8 @@
     "no_data": "neutral_dash",
     "category": "backends",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "backend_protocols",
@@ -543,7 +555,8 @@
     "no_data": "neutral_dash",
     "category": "backends",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "backend_capacity",
@@ -565,7 +578,8 @@
     "no_data": "neutral_dash",
     "category": "backends",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "backend_timeouts",
@@ -576,7 +590,8 @@
     "no_data": "neutral_dash",
     "category": "backends",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "backend_network",
@@ -587,7 +602,8 @@
     "no_data": "neutral_dash",
     "category": "backends",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "backend_retries",
@@ -598,7 +614,8 @@
     "no_data": "neutral_dash",
     "category": "backends",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "backend_queue",
@@ -686,7 +703,8 @@
     "no_data": "neutral_dash",
     "category": "performance",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "extra_request_error_rate",
@@ -697,7 +715,8 @@
     "no_data": "neutral_dash",
     "category": "performance",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "extra_cache_hit_rate",
@@ -785,7 +804,8 @@
     "no_data": "neutral_dash",
     "category": "performance",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "extra_active_exchanges",
@@ -829,7 +849,8 @@
     "no_data": "neutral_dash",
     "category": "performance",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "extra_backend_active",
@@ -851,7 +872,8 @@
     "no_data": "neutral_dash",
     "category": "panels",
     "default_hidden": true,
-    "display_type": "chart"
+    "display_type": "chart",
+    "bars": true
   },
   {
     "id": "wide_cpu",
@@ -884,7 +906,8 @@
     "no_data": "neutral_dash",
     "category": "panels",
     "default_hidden": true,
-    "display_type": "chart"
+    "display_type": "chart",
+    "bars": true
   },
   {
     "id": "wide_connections",
@@ -928,7 +951,8 @@
     "no_data": "neutral_dash",
     "category": "panels",
     "default_hidden": false,
-    "display_type": "chart"
+    "display_type": "chart",
+    "bars": true
   },
   {
     "id": "wide_compression_activity",
@@ -939,7 +963,8 @@
     "no_data": "neutral_dash",
     "category": "panels",
     "default_hidden": false,
-    "display_type": "chart"
+    "display_type": "chart",
+    "bars": true
   },
   {
     "id": "traffic_chart",
@@ -950,7 +975,8 @@
     "no_data": "neutral_dash",
     "category": "panels",
     "default_hidden": false,
-    "display_type": "chart"
+    "display_type": "chart",
+    "bars": true
   },
   {
     "id": "system_chart",
@@ -983,7 +1009,8 @@
     "no_data": "neutral_dash",
     "category": "panels",
     "default_hidden": false,
-    "display_type": "panel"
+    "display_type": "panel",
+    "bars": true
   },
   {
     "id": "process_diagnostics",
@@ -1027,7 +1054,8 @@
     "no_data": "neutral_dash",
     "category": "panels",
     "default_hidden": false,
-    "display_type": "panel"
+    "display_type": "panel",
+    "bars": true
   },
   {
     "id": "backend_table",
@@ -1115,7 +1143,8 @@
     "no_data": "neutral_dash",
     "category": "web_server",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "www_requests",
@@ -1126,7 +1155,8 @@
     "no_data": "neutral_dash",
     "category": "web_server",
     "default_hidden": true,
-    "display_type": "chart"
+    "display_type": "chart",
+    "bars": true
   },
   {
     "id": "www_latency",
@@ -1148,7 +1178,8 @@
     "no_data": "neutral_dash",
     "category": "web_server",
     "default_hidden": true,
-    "display_type": "chart"
+    "display_type": "chart",
+    "bars": true
   },
   {
     "id": "www_traffic",
@@ -1159,7 +1190,8 @@
     "no_data": "neutral_dash",
     "category": "web_server",
     "default_hidden": true,
-    "display_type": "chart"
+    "display_type": "chart",
+    "bars": true
   },
   {
     "id": "www_top_services",
@@ -1181,7 +1213,8 @@
     "no_data": "neutral_dash",
     "category": "web_server",
     "default_hidden": true,
-    "display_type": "chart"
+    "display_type": "chart",
+    "bars": true
   },
   {
     "id": "extra_backends_healthy",
@@ -1214,7 +1247,8 @@
     "no_data": "neutral_dash",
     "category": "performance",
     "default_hidden": true,
-    "display_type": "value_chart"
+    "display_type": "value_chart",
+    "bars": true
   },
   {
     "id": "extra_cert_expiry",
