@@ -127,10 +127,17 @@ window.rustProxyLocalPanelHistory = (() => {
         return figure;
     }
     function renderPlots(area, plots, rangeSeconds) {
-        area.replaceChildren(...plots.map(plot => makePlot({
-            title: plot.title, fallback: plot.fallback, kind: plot.kind,
-            fields: plot.names.map(name => [null, null, name]),
-        }, plot.rows)));
+        area.replaceChildren(...plots.map(plot => {
+            const figure = makePlot({
+                title: plot.title, fallback: plot.fallback, kind: plot.kind,
+                fields: plot.names.map(name => [null, null, name]),
+            }, plot.rows);
+            for (const index of plot.dashed || []) {
+                figure.querySelectorAll(".local-panel-history-line")[index]?.classList.add("is-ghost");
+                figure.querySelectorAll(".local-panel-history-legend>span")[index]?.classList.add("is-ghost");
+            }
+            return figure;
+        }));
         for (const svg of area.querySelectorAll("svg.local-panel-history-svg")) {
             const plot = svg.historyPlot;
             window.rustProxyChartScale?.axes(svg, plot.peak, plot.unit, plot.rows.length, {

@@ -116,7 +116,7 @@ pub const STEPS: &[u32] = &[
     43200, 86400,
 ];
 
-fn snap_step(target: u32) -> u32 {
+pub(crate) fn snap_step(target: u32) -> u32 {
     STEPS
         .iter()
         .copied()
@@ -1134,6 +1134,26 @@ pub async fn entity_ids(
     ids
 }
 
+pub async fn entity_summaries(
+    data_dir: &Path,
+    kind: entities::Kind,
+    seconds: u32,
+    spark_step: u32,
+) -> Result<Vec<entities::Summary>> {
+    let Some(pool) = open_reader(data_dir).await? else {
+        return Ok(Vec::new());
+    };
+    let rows = entities::summaries(
+        &pool,
+        kind,
+        epoch_seconds() - i64::from(seconds),
+        spark_step,
+    )
+    .await;
+    pool.close().await;
+    rows
+}
+
 pub async fn entity_history(
     data_dir: &Path,
     request: EntityRequest<'_>,
@@ -1828,5 +1848,58 @@ mod tests {
             serde_json::json!({"entities": {"streams": true}})
         )
         .is_err());
+    }
+
+    #[tokio::test]
+    async fn entity_summary_measures_from_the_row_before_the_range() {
+        let dir = tempfile::tempdir().unwrap();
+        let pool = open_writer(&path(dir.path())).await.unwrap();
+        let kinds = entities::Kinds {
+            vhosts: true,
+            ..entities::Kinds::default()
+        };
+        let now = epoch_seconds();
+        let sample = |at: i64, requests: u64, active: u64| {
+            let status = serde_json::json!({"metrics": {"requests": 1},
+                "vhost_metrics": {"app": {"requests": requests, "errors": 1, "bytes_out": requests * 10, "active": active}}});
+            let mut sample = Sample::encode(at, &status).unwrap();
+            sample.entities = entities::extract(&status, kinds);
+            sample
+        };
+        let mut batch = vec![
+            sample(now - 7200, 100, 1),
+            sample(now - 1800, 160, 4),
+            sample(now - 600, 190, 2),
+            sample(now - 300, 20, 1),
+        ];
+        persist(&pool, &mut batch).await.unwrap();
+        let summary = entity_summaries(dir.path(), entities::Kind::Vhost, 3600, 300)
+            .await
+            .unwrap();
+        assert_eq!(summary.len(), 1);
+        let app = &summary[0];
+        assert_eq!(app.first_at, now - 7200);
+        assert_eq!(app.last_at, now - 300);
+        assert_eq!(app.counters[0], Some(110));
+        assert_eq!(app.counters[3], Some(1100));
+        assert_eq!(app.gauges[0], Some(4.0));
+        assert_eq!(app.spark.len(), 3);
+        let earlier = entity_summaries(dir.path(), entities::Kind::Vhost, 3600 * 3, 300)
+            .await
+            .unwrap();
+        assert_eq!(earlier[0].counters[0], Some(110));
+        let before_restart = {
+            let mut batch = vec![sample(now - 200, 25, 1)];
+            persist(&pool, &mut batch).await.unwrap();
+            entity_summaries(dir.path(), entities::Kind::Vhost, 400, 60)
+                .await
+                .unwrap()
+        };
+        assert_eq!(before_restart[0].counters[0], Some(25));
+        assert!(entity_summaries(dir.path(), entities::Kind::Web, 3600, 300)
+            .await
+            .unwrap()
+            .is_empty());
+        pool.close().await;
     }
 }

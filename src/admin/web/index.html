@@ -40,6 +40,8 @@
             <nav aria-label="Main navigation" class="main-navigation" id="main-navigation">
                 <button class="nav active" data-panel="overview"><span>01</span><b
                         data-i18n="overview">Overview</b></button>
+                <button class="nav" data-panel="metrics-history" hidden><span>02</span><b
+                        data-i18n="metrics-history">Metrics history</b></button>
                 <button class="nav" data-panel="vhosts"><span>02</span><b data-i18n="vhosts">Vhosts</b></button>
                 <button class="nav" data-panel="web-server"><span>03</span><b data-i18n="webServer">Web
                         Server</b></button>
@@ -888,19 +890,6 @@
                     </div>
                 </section>
                 <section class="panel" hidden="" id="panel-vhosts">
-                    <section class="card local-panel-history entity-history" id="vhosts-entity-history" hidden>
-                        <div class="local-panel-history-controls">
-                            <strong data-i18n="entityHistoryHeading">Stored history</strong>
-                            <label><span data-i18n="entityHistoryKindLabel">Data</span>
-                                <select id="vhosts-entity-history-kind"></select></label>
-                            <label><span data-i18n="entityHistoryObject">Object</span>
-                                <select id="vhosts-entity-history-object"></select></label>
-                            <label><span data-i18n="localMetricsWindow">History window</span>
-                                <select id="vhosts-entity-history-range"></select></label>
-                        </div>
-                        <div id="vhosts-entity-history-plots"></div>
-                        <p class="fine" role="status" aria-live="polite" id="vhosts-entity-history-status"></p>
-                    </section>
                     <div class="vhost-layout">
                         <article class="card">
                             <div class="card-heading">
@@ -921,8 +910,7 @@
                                     <button class="quiet backend-sort-direction" data-i18n-aria="backendSortAscending"
                                         id="vhost-sort-direction" type="button">↑</button>
                                     <button class="quiet" hidden id="vhosts-entity-history-button" type="button"
-                                        aria-expanded="false" aria-controls="vhosts-entity-history"
-                                        data-i18n="localHistoryLoadButton">History from database</button>
+ data-i18n="metricsHistoryOpenButton">Metrics history</button>
                                     <button class="outline" data-i18n="vhNew" id="vhost-new" type="button">New
                                         vhost</button>
                                 </div>
@@ -935,19 +923,6 @@
                 <section class="panel" hidden="" id="panel-web-server">
                     <p class="notice fine" data-i18n="webServerIntro">Create reusable local Web Services here, then
                         attach them to a vhost or Custom location.</p>
-                    <section class="card local-panel-history entity-history" id="web-entity-history" hidden>
-                        <div class="local-panel-history-controls">
-                            <strong data-i18n="entityHistoryHeading">Stored history</strong>
-                            <label><span data-i18n="entityHistoryKindLabel">Data</span>
-                                <select id="web-entity-history-kind"></select></label>
-                            <label><span data-i18n="entityHistoryObject">Object</span>
-                                <select id="web-entity-history-object"></select></label>
-                            <label><span data-i18n="localMetricsWindow">History window</span>
-                                <select id="web-entity-history-range"></select></label>
-                        </div>
-                        <div id="web-entity-history-plots"></div>
-                        <p class="fine" role="status" aria-live="polite" id="web-entity-history-status"></p>
-                    </section>
                     <div class="vhost-layout">
                         <article class="card">
                             <div class="card-heading">
@@ -961,8 +936,7 @@
                                     <button class="outline" data-i18n="phpProfileToolbar"
                                         id="web-service-php-profiles-open" type="button">FastCGI profiles</button>
                                     <button class="quiet" hidden id="web-entity-history-button" type="button"
-                                        aria-expanded="false" aria-controls="web-entity-history"
-                                        data-i18n="localHistoryLoadButton">History from database</button>
+ data-i18n="metricsHistoryOpenButton">Metrics history</button>
                                     <button class="outline" data-i18n="webServiceNew" id="web-service-new"
                                         type="button">New Web Service</button>
                                 </div>
@@ -1003,28 +977,14 @@
                                 data-i18n="dockerRefresh" id="docker-refresh" type="button">Refresh
                                 agents</button><button class="outline" data-i18n="dockerExpandAllMetrics"
                                 id="docker-metrics-toggle-all" type="button" aria-expanded="false" disabled>Expand all
-                                statistics</button><button class="quiet" hidden id="docker-entity-history-button"
-                                type="button" aria-expanded="false" aria-controls="docker-entity-history"
-                                data-i18n="localHistoryLoadButton">History from database</button><button class="quiet"
+                                statistics</button><button class="quiet" hidden id="docker-entity-history-button" type="button"
+ data-i18n="metricsHistoryOpenButton">Metrics history</button><button class="quiet"
                                 data-i18n="dockerAgentsSettings" id="docker-settings-open" type="button">Docker agents
                                 settings</button><button class="quiet" data-i18n="dockerHideDisabled"
                                 id="docker-hide-disabled" type="button" disabled>Hide disabled</button><button
                                 class="quiet" data-i18n="dockerShowHidden" id="docker-show-hidden" type="button">Show
                                 hidden</button></div>
                     </article>
-                    <section class="card local-panel-history entity-history" id="docker-entity-history" hidden>
-                        <div class="local-panel-history-controls">
-                            <strong data-i18n="entityHistoryHeading">Stored history</strong>
-                            <label><span data-i18n="entityHistoryKindLabel">Data</span>
-                                <select id="docker-entity-history-kind"></select></label>
-                            <label><span data-i18n="entityHistoryObject">Object</span>
-                                <select id="docker-entity-history-object"></select></label>
-                            <label><span data-i18n="localMetricsWindow">History window</span>
-                                <select id="docker-entity-history-range"></select></label>
-                        </div>
-                        <div id="docker-entity-history-plots"></div>
-                        <p class="fine" role="status" aria-live="polite" id="docker-entity-history-status"></p>
-                    </section>
                     <div class="docker-agent-observations" id="docker-discovery-list"></div>
                 </section>
 
@@ -1620,6 +1580,89 @@
                                 <h3 class="subheading" data-i18n="trafficVolume">Traffic volume</h3>
                                 <div class="traffic-bar-chart" id="traffic-chart-volume" role="img"></div>
                             </article>
+                        </div>
+                    </div>
+                </section>
+                <section class="panel" hidden="" id="panel-metrics-history">
+                    <div class="card mh-toolbar">
+                        <div class="mh-ranges" id="mh-ranges" role="group" data-i18n-aria="metricsHistoryRange"
+                            aria-label="Range"></div>
+                        <label class="check compact-check mh-compare-toggle" for="mh-compare-previous"><input
+                                class="switch" id="mh-compare-previous" type="checkbox" /><span
+                                data-i18n="metricsHistoryComparePrevious">Compare with the previous period</span></label>
+                        <span class="fine mono mh-status" id="mh-status" role="status" aria-live="polite"></span>
+                        <button class="quiet" data-i18n="refreshNow" id="mh-refresh" type="button">Refresh</button>
+                    </div>
+                    <div class="card mh-empty" id="mh-empty" hidden>
+                        <h2 data-i18n="metricsHistoryEmptyTitle">Nothing is being collected per object yet</h2>
+                        <p class="fine" data-i18n="metricsHistoryEmptyText">Turn on vhost, backend, Web Service or Docker
+                            history in Settings → Local metrics → Per-object history. Data is written only while an
+                            object changes.</p>
+                        <button class="primary" data-i18n="metricsHistoryEnable" id="mh-empty-settings"
+                            type="button">Enable in settings</button>
+                    </div>
+                    <div class="mh-layout" id="mh-layout">
+                        <aside class="card mh-explorer" aria-labelledby="mh-explorer-title">
+                            <h2 class="sr-only" id="mh-explorer-title" data-i18n="metricsHistoryObjects">Objects</h2>
+                            <label class="mh-search"><span class="sr-only" data-i18n="metricsHistorySearch">Search
+                                    objects</span><input autocomplete="off" id="mh-search" type="search"
+                                    data-i18n-placeholder="metricsHistorySearchPlaceholder"
+                                    placeholder="Domain, vhost, container…" /></label>
+                            <div class="mh-filters" id="mh-filters" role="group" data-i18n-aria="metricsHistoryFilters"
+                                aria-label="Filters"></div>
+                            <div class="mh-list" id="mh-list"></div>
+                            <p class="fine mh-disabled" id="mh-disabled" hidden></p>
+                        </aside>
+                        <div class="mh-detail">
+                            <div class="card mh-head">
+                                <div class="mh-head-text">
+                                    <div class="mh-head-title">
+                                        <h2 id="mh-title">Select an object</h2><span class="pill" id="mh-type"
+                                            hidden></span>
+                                    </div>
+                                    <small class="mono" id="mh-sub"></small>
+                                </div>
+                                <div class="mh-actions">
+                                    <button class="outline" data-i18n="metricsHistoryOpenTab" id="mh-open-tab"
+                                        type="button">Open in tab</button>
+                                    <button class="outline" data-i18n="metricsHistoryAddCompare" id="mh-add-compare"
+                                        type="button">+ Add to comparison</button>
+                                    <select class="mh-compare-pick" id="mh-compare-pick" hidden
+                                        data-i18n-aria="metricsHistoryAddCompare" aria-label="Add to comparison"></select>
+                                </div>
+                                <div class="mh-compare-chips" id="mh-compare-chips" hidden></div>
+                            </div>
+                            <div class="mh-kpis" id="mh-kpis"></div>
+                            <div class="mh-charts" id="mh-charts"></div>
+                            <div class="card mh-top">
+                                <div class="mh-top-head">
+                                    <h3 data-i18n="metricsHistoryTop">Most active in this range</h3>
+                                    <label><span data-i18n="metricsHistorySortBy">Sort by</span><select id="mh-top-sort">
+                                            <option value="requests" data-i18n="metricsHistoryRequests">Requests
+                                            </option>
+                                            <option value="errors" data-i18n="metricsHistoryErrors">Errors</option>
+                                            <option value="out" data-i18n="metricsHistoryOut">Traffic out</option>
+                                        </select></label>
+                                </div>
+                                <div class="table-scroll">
+                                    <table class="mh-top-table">
+                                        <thead>
+                                            <tr>
+                                                <th data-i18n="metricsHistoryObject">Object</th>
+                                                <th data-i18n="metricsHistoryType">Type</th>
+                                                <th class="mh-num" data-i18n="metricsHistoryRequests">Requests</th>
+                                                <th class="mh-num" data-i18n="metricsHistoryErrorRate">Errors</th>
+                                                <th class="mh-num" data-i18n="metricsHistoryOut">Traffic out</th>
+                                                <th class="mh-num" data-i18n="metricsHistoryActivePeak">Active peak</th>
+                                                <th data-i18n="metricsHistoryTrend">Trend</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="mh-top-body"></tbody>
+                                    </table>
+                                </div>
+                                <p class="fine" id="mh-top-empty" data-i18n="metricsHistoryNoObjects" hidden>No stored
+                                    activity in this range.</p>
+                            </div>
                         </div>
                     </div>
                 </section>

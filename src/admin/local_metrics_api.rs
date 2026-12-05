@@ -133,8 +133,13 @@ async fn local_metrics_entities(
         let ids = crate::local_metrics::entity_ids(dir, query.kind, seconds)
             .await
             .map_err(unavailable)?;
+        let catalog = match query.kind {
+            crate::local_metrics::entities::Kind::Vhost
+            | crate::local_metrics::entities::Kind::Backend => monitored_vhost_catalog(&state).1,
+            _ => Vec::new(),
+        };
         return Ok(Json(
-            json!({"kind": query.kind, "seconds": seconds, "ids": ids}),
+            json!({"kind": query.kind, "seconds": seconds, "ids": ids, "catalog": catalog}),
         ));
     };
     let step = settings
@@ -178,6 +183,85 @@ async fn local_metrics_entities(
         "complete_before": complete.then_some(complete_before),
         "columns": columns,
         "rows": rows,
+    })))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LocalMetricsSummaryQuery {
+    kind: crate::local_metrics::entities::Kind,
+    seconds: Option<u32>,
+}
+
+async fn local_metrics_entity_summary(
+    State(state): State<Arc<App>>,
+    Query(query): Query<LocalMetricsSummaryQuery>,
+) -> Result<Json<Value>, ApiError> {
+    use crate::local_metrics::entities::{Kind, COUNTERS, GAUGES};
+    let settings = state.config.load().envelope.config.local_metrics.clone();
+    if !settings.enabled {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "local metrics history is disabled".into(),
+        ));
+    }
+    let seconds = query.seconds.unwrap_or(86400);
+    if seconds < 60 || seconds > settings.retention_seconds() {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "requested range exceeds local metrics retention".into(),
+        ));
+    }
+    let dir = state.policy.data_dir.as_deref().ok_or_else(|| {
+        ApiError(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "metrics data directory unavailable".into(),
+        )
+    })?;
+    let spark_step = crate::local_metrics::snap_step(seconds.div_ceil(24));
+    let summaries = crate::local_metrics::entity_summaries(dir, query.kind, seconds, spark_step)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "cannot read local entity summary");
+            ApiError(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "local metrics history unavailable".into(),
+            )
+        })?;
+    let items = summaries
+        .into_iter()
+        .map(|summary| {
+            let mut item = serde_json::Map::new();
+            item.insert("id".into(), json!(summary.id));
+            item.insert("first_at".into(), json!(summary.first_at));
+            item.insert("last_at".into(), json!(summary.last_at));
+            for (name, value) in COUNTERS.iter().zip(summary.counters) {
+                item.insert((*name).into(), json!(value));
+            }
+            for (name, value) in GAUGES.iter().zip(summary.gauges) {
+                item.insert((*name).into(), json!(value));
+            }
+            item.insert("spark".into(), json!(summary.spark));
+            Value::Object(item)
+        })
+        .collect::<Vec<_>>();
+    let catalog = match query.kind {
+        Kind::Vhost | Kind::Backend => monitored_vhost_catalog(&state).1,
+        _ => Vec::new(),
+    };
+    let collecting = match query.kind {
+        Kind::Vhost => settings.entities.vhosts,
+        Kind::Backend => settings.entities.backends,
+        Kind::Web => settings.entities.web,
+        Kind::Docker => settings.entities.docker,
+    };
+    Ok(Json(json!({
+        "kind": query.kind,
+        "seconds": seconds,
+        "spark_step_seconds": spark_step,
+        "collecting": collecting,
+        "catalog": catalog,
+        "items": items,
     })))
 }
 

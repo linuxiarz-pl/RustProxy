@@ -107,7 +107,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/host404.js"),
             include_str!("web/traffic-panel.js"),
             include_str!("web/app/local-panel-history.js"),
-            include_str!("web/app/entity-history.js"),
+            include_str!("web/app/metrics-history.js"),
             include_str!("web/cache-panel.js"),
             include_str!("web/transform-panel.js"),
             include_str!("web/acme.js"),
@@ -171,6 +171,7 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/traffic", get(public::index))
         .route("/cache", get(public::index))
         .route("/transform", get(public::index))
+        .route("/metrics-history", get(public::index))
         .route("/logging", get(public::index))
         .route("/logs", get(public::index))
         .route("/settings", get(public::index))
@@ -196,6 +197,10 @@ pub fn router(state: Arc<App>) -> Router {
         .route(
             "/api/metrics/local/entities",
             get(local_metrics_entities).layer(CompressionLayer::new()),
+        )
+        .route(
+            "/api/metrics/local/entities/summary",
+            get(local_metrics_entity_summary).layer(CompressionLayer::new()),
         )
         .route("/api/metrics/local/storage", get(local_metrics_storage))
         .route("/api/acl/dns-status", get(dns_acl_status))
@@ -409,6 +414,7 @@ fn panel_document_path(path: &str) -> bool {
             | "/traffic"
             | "/cache"
             | "/transform"
+            | "/metrics-history"
             | "/logging"
             | "/settings"
     )

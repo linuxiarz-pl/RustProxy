@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.46.0",
+    "version": "0.46.1",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -10400,7 +10400,12 @@
           },
           "sampling_interval_seconds": {
             "type": "integer",
-            "enum": [1, 5, 10, 30],
+            "enum": [
+              1,
+              5,
+              10,
+              30
+            ],
             "default": 5,
             "description": "Independent disk sampling resolution in seconds. Every 1 s the collector updates an in-memory bucket; one snapshot with cumulative counters and min/max/avg/sum of supported gauges is persisted per selected interval. Live chart refresh and visual downsampling are independent."
           },
@@ -18563,7 +18568,13 @@
             "required": false,
             "schema": {
               "type": "string",
-              "enum": ["full", "overview", "cache", "transform", "system"],
+              "enum": [
+                "full",
+                "overview",
+                "cache",
+                "transform",
+                "system"
+              ],
               "default": "full"
             },
             "description": "Return full saved snapshots (default), compact Overview chart inputs, or only the counters and gauges needed by another selected panel."
@@ -18821,6 +18832,30 @@
                         "type": "string"
                       }
                     },
+                    "catalog": {
+                      "type": "array",
+                      "description": "Vhost and backend-pool listings only: display labels shared with the Cache vhost filter.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "hosts": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "docker": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
                     "columns": {
                       "type": "array",
                       "items": {
@@ -18836,6 +18871,224 @@
                         "items": {
                           "type": "number",
                           "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/metrics/local/entities/summary": {
+      "get": {
+        "operationId": "get_local_metrics_entity_summary",
+        "summary": "Summarize stored per-object history for a range",
+        "description": "Returns one entry per object with stored rows in the window, with counter totals, gauge maxima and a short sparkline. Used by the Metrics history page. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens.",
+        "tags": [
+          "Metrics"
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vhost",
+                "backend",
+                "web",
+                "docker"
+              ]
+            }
+          },
+          {
+            "name": "seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 2592000,
+              "default": 86400
+            },
+            "description": "Window duration, must be <= configured retention."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Per-object summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "seconds": {
+                      "type": "integer"
+                    },
+                    "spark_step_seconds": {
+                      "type": "integer"
+                    },
+                    "collecting": {
+                      "type": "boolean"
+                    },
+                    "catalog": {
+                      "type": "array",
+                      "description": "Vhost and backend-pool listings only: display labels shared with the Cache vhost filter.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "hosts": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "docker": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "first_at": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "last_at": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "requests": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Sum of positive counter increments in the range; a restart counts the post-restart value."
+                          },
+                          "errors": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Sum of positive counter increments in the range; a restart counts the post-restart value."
+                          },
+                          "bytes_in": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Sum of positive counter increments in the range; a restart counts the post-restart value."
+                          },
+                          "bytes_out": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Sum of positive counter increments in the range; a restart counts the post-restart value."
+                          },
+                          "duration_us": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Sum of positive counter increments in the range; a restart counts the post-restart value."
+                          },
+                          "active": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Maximum in the range."
+                          },
+                          "latency_ms": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Maximum in the range."
+                          },
+                          "cpu_percent": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Maximum in the range."
+                          },
+                          "memory_bytes": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Maximum in the range."
+                          },
+                          "rx_bytes_per_second": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Maximum in the range."
+                          },
+                          "tx_bytes_per_second": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "Maximum in the range."
+                          },
+                          "spark": {
+                            "type": "array",
+                            "description": "[at, requests, cpu_percent] per spark_step_seconds bucket (bucket maxima).",
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "nullable": true
+                              }
+                            }
+                          }
                         }
                       }
                     }

@@ -2,6 +2,17 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.46.1 — Metrics history page
+
+- **Metrics history:** new menu item under Overview, shown only while local metrics are enabled. One page lists every object with stored history (vhosts, Docker services, Web Services, backend pools, Docker hosts) with type filters, search, sparklines and range totals.
+- **Detail view:** totals and peaks, charts per object type, comparison of up to four objects of the same type and an optional dashed overlay of the previous period of equal length.
+- **Ranking:** *Most active in this range* table sorted by requests, errors or outgoing traffic.
+- **Tabs:** Vhosts, Web Server and Docker keep their live view and open the page filtered to their objects; *Open in tab* returns with the object prefilled in the tab search. The per-tab history panels were removed.
+- **Readable names:** vhost and backend-pool objects use the same labels as the Cache vhost filter (domains, Docker services with their agent).
+- **Accurate totals:** range totals sum positive counter increments, so a restart inside the range no longer drops the traffic counted before it.
+- **API:** `GET /api/metrics/local/entities/summary` returns per-object totals, maxima and sparklines for a range; the entity listing also returns `catalog` labels for vhosts and backends.
+- **Fixes:** direct links to `/web-server` and `/metrics-history` survive the login page; button, select and search heights follow the button-size setting across the dashboard.
+
 ## 0.46.0 — Optional per-object history
 
 - **Settings → Local metrics → Per-object history:** four independent options, all off by default: **Vhost traffic**, **Backend pools**, **Web Services (www)** and **Docker hosts** (`local_metrics.entities.vhosts|backends|web|docker`). Existing configurations keep working without the new section.

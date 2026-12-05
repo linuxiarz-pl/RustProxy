@@ -6,7 +6,7 @@ function renderSettings() {
     window.rustProxyOverviewSamples?.configure?.(localMetrics);
     window.rustProxyLocalHistory?.configure?.(localMetrics);
     window.rustProxyLocalPanelHistory?.sync?.();
-    window.rustProxyEntityHistory?.sync?.();
+    window.rustProxyMetricsHistory?.sync?.();
     if (!settingsDirty.has("local-metrics-form")) {
         $("local-metrics-enabled").checked = localMetrics.enabled === true;
         $("local-metrics-retention").value = String(localMetrics.retention_hours ?? 24);

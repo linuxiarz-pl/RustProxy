@@ -179,6 +179,8 @@ mod tests {
             "/api/metrics/local/entities?kind=stream",
             "/api/metrics/local/entities?kind=vhost&id=",
             "/api/metrics/local/entities?kind=vhost&seconds=10",
+            "/api/metrics/local/entities/summary?kind=stream",
+            "/api/metrics/local/entities/summary?kind=vhost&seconds=10",
         ] {
             let response = router
                 .clone()
@@ -195,6 +197,7 @@ mod tests {
         for (path, key) in [
             ("/api/metrics/local/entities?kind=vhost", "ids"),
             ("/api/metrics/local/entities?kind=docker&id=d1&complete=true", "rows"),
+            ("/api/metrics/local/entities/summary?kind=web&seconds=3600", "items"),
         ] {
             let response = router
                 .clone()
@@ -207,7 +210,11 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(response.status(), StatusCode::OK, "{path}");
-            assert_eq!(json_body(response).await[key], json!([]), "{path}");
+            let body = json_body(response).await;
+            assert_eq!(body[key], json!([]), "{path}");
+            if key == "ids" {
+                assert!(body["catalog"].is_array(), "{path}");
+            }
         }
         for view in ["full", "overview", "cache", "transform", "system"] {
             let response = router
@@ -1427,6 +1434,7 @@ mod tests {
             "/traffic",
             "/cache",
             "/transform",
+            "/metrics-history",
             "/logging",
             "/logs",
             "/settings",
@@ -2851,6 +2859,7 @@ mod tests {
             "/api/metrics/json",
             "/api/metrics/local/history",
             "/api/metrics/local/entities",
+            "/api/metrics/local/entities/summary",
             "/metrics",
             "/docs/openapi.json",
             "/docs/content.json",
