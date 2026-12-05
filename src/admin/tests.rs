@@ -2210,6 +2210,93 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn metric_views_can_be_created_edited_and_deleted() {
+        let (router, store, _dir, secret, csrf) = fixture().await;
+        let cookie = format!("{}={secret}", auth::COOKIE_NAME);
+        let call = |method: &str, path: &str, body: Option<Value>, token: bool| {
+            let mut builder = request(path)
+                .method(method)
+                .header("cookie", &cookie)
+                .header("origin", "http://127.0.0.1:9090")
+                .header("x-rustproxy-request", "1")
+                .header("content-type", "application/json");
+            if token {
+                builder = builder.header("x-csrf-token", &csrf);
+            }
+            let router = router.clone();
+            let request = builder
+                .body(body.map_or_else(Body::empty, |body| Body::from(body.to_string())))
+                .unwrap();
+            async move { router.oneshot(request).await.unwrap() }
+        };
+        let view = json!({"name": "Ruch", "metrics": [{"path": "/metrics/requests", "rate": true}], "range": 86400});
+        let anonymous = router
+            .clone()
+            .oneshot(request("/api/metric-views").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            call("POST", "/api/metric-views", Some(view.clone()), false).await.status(),
+            StatusCode::FORBIDDEN
+        );
+        let created = call("POST", "/api/metric-views", Some(view.clone()), true).await;
+        assert_eq!(created.status(), StatusCode::CREATED);
+        let id = json_body(created).await["id"].as_str().unwrap().to_owned();
+        assert_eq!(id.len(), 8);
+        assert_eq!(
+            call("POST", "/api/metric-views", Some(view.clone()), true).await.status(),
+            StatusCode::CONFLICT
+        );
+        let invalid = json!({"name": "Bad", "metrics": [{"path": "metrics"}]});
+        assert_eq!(
+            call("POST", "/api/metric-views", Some(invalid), true).await.status(),
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        let second = call(
+            "POST",
+            "/api/metric-views",
+            Some(json!({"name": "CPU", "metrics": [{"path": "/live_system/cpu_percent"}]})),
+            true,
+        )
+        .await;
+        assert_eq!(second.status(), StatusCode::CREATED);
+        let edited = json!({"name": "Ruch i błędy", "combined": true,
+            "metrics": [{"path": "/metrics/requests", "rate": true}, {"path": "/metrics/errors", "rate": true}]});
+        assert_eq!(
+            call("PUT", &format!("/api/metric-views/{id}"), Some(edited), true).await.status(),
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(
+            call("PUT", &format!("/api/metric-views/{id}"), Some(json!({"name": "CPU", "metrics": [{"path": "/metrics/requests"}]})), true)
+                .await
+                .status(),
+            StatusCode::CONFLICT
+        );
+        let listing = json_body(call("GET", "/api/metric-views", None, false).await).await;
+        assert_eq!(listing.as_array().unwrap().len(), 2);
+        let first = listing.as_array().unwrap().iter().find(|entry| entry["id"] == id.as_str()).unwrap();
+        assert_eq!(first["name"], "Ruch i błędy");
+        assert_eq!(first["combined"], true);
+        assert_eq!(first["metrics"][1]["path"], "/metrics/errors");
+        assert_eq!(first["range"], Value::Null);
+        assert_eq!(
+            call("DELETE", &format!("/api/metric-views/{id}"), None, true).await.status(),
+            StatusCode::NO_CONTENT
+        );
+        assert_eq!(
+            call("DELETE", &format!("/api/metric-views/{id}"), None, true).await.status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            call("PUT", "/api/metric-views/../x", Some(view), true).await.status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(store.list_metric_views("owner").await.unwrap().len(), 1);
+        store.close().await;
+    }
+
+    #[tokio::test]
     async fn named_dashboard_presets_are_private_validated_and_persistent() {
         let (router, store, _dir, secret, csrf) = fixture().await;
         let cookie = format!("{}={secret}", auth::COOKIE_NAME);
@@ -2873,6 +2960,7 @@ mod tests {
             "/api/metrics/local/entities/summary",
             "/api/metrics/local/catalog",
             "/api/metrics/local/series",
+            "/api/metric-views",
             "/metrics",
             "/docs/openapi.json",
             "/docs/content.json",

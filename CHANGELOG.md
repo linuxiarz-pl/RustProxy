@@ -9,11 +9,13 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Proxy:** the whole instance in sections that can be shown or hidden — traffic, connections, cache and transformations — each with its own totals, peaks and charts.
 - **Servers:** the RustProxy host (CPU, load, memory, swap, RSS and heap, network, files and threads) and each Docker node (CPU, load, memory, disk, network, containers, published-service requests), with a node comparison.
 - **Explorer:** a searchable tree of every numeric value in the stored samples (including each backend member and vhost); up to 8 metrics as values or per-second rates, separately or on one chart.
+- **Saved Explorer views:** a selection of metrics (with value/per-second mode, combined chart and range) can be saved under a name, edited, renamed, saved as a copy and deleted; each view has a short link (`/metrics-history?v=…`) that survives the sign-in page.
+- **Longer retention:** local metrics retention can be set in hours or days, from 1 hour up to 365 days; data older than 30 days is kept at one sample per hour. Range buttons add 90 and 365 days.
 - **Enlarged charts:** every stored-history chart opens in a large window, reloaded at the finest step for the range; dragging across it zooms into a time window read again at a finer step.
 - **Tabs:** Vhosts, Web Server and Docker keep their live view; their *Metrics* button opens the page filtered to their objects. Cache and Transform replace their database-history panels with a *Metrics* button that opens their Proxy section. *Open in tab* returns with the object prefilled in the tab search (Docker services by domain).
 - **Readable names:** vhost and backend-pool objects use the same labels as the Cache vhost filter (domains, Docker services with their agent).
 - **Accurate totals:** range totals sum positive counter increments, so a restart inside the range no longer drops the traffic counted before it.
-- **API:** new `GET /api/metrics/local/entities/summary`, `GET /api/metrics/local/catalog` and `GET /api/metrics/local/series`; history endpoints accept `until` and `view=proxy`; the entity listing also returns `catalog` labels.
+- **API:** new `GET /api/metrics/local/entities/summary`, `GET /api/metrics/local/catalog`, `GET /api/metrics/local/series` and `/api/metric-views` (list, create, update, delete); history endpoints accept `until` and `view=proxy`; the entity listing also returns `catalog` labels.
 - **Fixes:** direct links to `/web-server` and `/metrics-history` survive the login page; button, select and search heights follow the button-size setting across the dashboard.
 
 ## 0.46.0 — Optional per-object history

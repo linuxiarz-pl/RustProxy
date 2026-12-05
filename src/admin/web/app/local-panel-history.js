@@ -1,6 +1,6 @@
 window.rustProxyLocalPanelHistory = (() => {
     "use strict";
-    const ranges = [3600, 21600, 86400, 172800, 604800, 2592000];
+    const ranges = [3600, 21600, 86400, 172800, 604800, 2592000, 7776000, 31536000];
     const settings = () => typeof envelope !== "undefined" ? envelope?.config?.local_metrics : null;
     const enabled = () => settings()?.enabled === true;
     const tr = (key, fallback) => typeof t === "function" ? t(key) : fallback;
@@ -126,7 +126,12 @@ window.rustProxyLocalPanelHistory = (() => {
         const button = document.createElement("button");
         const label = tr("historyChartOpen", "Enlarge chart");
         button.type = "button"; button.className = "rp-info-icon local-panel-history-expand";
-        button.title = label; button.setAttribute("aria-label", label); button.textContent = "⤢";
+        button.title = label; button.setAttribute("aria-label", label); button.dataset.uiIconName = "none";
+        const icon = document.createElementNS(svgNS, "svg");
+        icon.setAttribute("viewBox", "0 0 24 24"); icon.setAttribute("aria-hidden", "true");
+        const path = document.createElementNS(svgNS, "path");
+        path.setAttribute("d", "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7");
+        icon.append(path); button.append(icon);
         button.addEventListener("click", () => openChart(spec));
         caption.replaceChildren(title, button);
         return figure;
@@ -279,7 +284,7 @@ window.rustProxyLocalPanelHistory = (() => {
             if (!allowed && state[id].shown) clear(id);
             const select = byId(`${definition.target}-db-history-range`);
             if (select && enabled()) {
-                const retention = Math.min(2592000, (Number(settings().retention_hours) || 24) * 3600);
+                const retention = Math.min(31536000, (Number(settings().retention_hours) || 24) * 3600);
                 const options = [...new Set([...ranges.filter(value => value <= retention), retention])].sort((a, b) => a - b);
                 const key = options.join(",");
                 if (select.dataset.optionsKey !== key) {

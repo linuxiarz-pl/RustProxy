@@ -4,6 +4,7 @@ include!("api_token_access.rs");
 include!("session.rs");
 include!("preferences.rs");
 include!("dashboard_presets.rs");
+include!("metric_views.rs");
 include!("status.rs");
 include!("local_metrics_api.rs");
 include!("config_sections.rs");

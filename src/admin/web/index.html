@@ -1587,15 +1587,15 @@
                     <nav aria-label="Metrics history views" class="settings-tabs mh-tabs" data-i18n-aria="metricsHistoryViews"
                         id="mh-tabs" role="tablist">
                         <button aria-controls="mh-layout" aria-selected="true" data-i18n="metricsHistoryTabObjects"
-                            data-mh-tab="objects" id="mh-tab-objects" role="tab" tabindex="0"
+                            data-mh-tab="objects" data-ui-icon-name="list" id="mh-tab-objects" role="tab" tabindex="0"
                             type="button">Objects</button>
                         <button aria-controls="mh-series" aria-selected="false" data-i18n="metricsHistoryTabProxy"
-                            data-mh-tab="proxy" id="mh-tab-proxy" role="tab" tabindex="-1" type="button">Proxy</button>
+                            data-mh-tab="proxy" data-ui-icon-name="activity" id="mh-tab-proxy" role="tab" tabindex="-1" type="button">Proxy</button>
                         <button aria-controls="mh-series" aria-selected="false" data-i18n="metricsHistoryTabServers"
-                            data-mh-tab="servers" id="mh-tab-servers" role="tab" tabindex="-1"
+                            data-mh-tab="servers" data-ui-icon-name="cpu" id="mh-tab-servers" role="tab" tabindex="-1"
                             type="button">Servers</button>
                         <button aria-controls="mh-explorer" aria-selected="false" data-i18n="metricsHistoryTabExplorer"
-                            data-mh-tab="explorer" id="mh-tab-explorer" role="tab" tabindex="-1"
+                            data-mh-tab="explorer" data-ui-icon-name="search" id="mh-tab-explorer" role="tab" tabindex="-1"
                             type="button">Explorer</button>
                     </nav>
                     <div class="card mh-toolbar">
@@ -1649,10 +1649,27 @@
                                     <label class="check compact-check" for="mh-explorer-combined"><input class="switch"
                                             id="mh-explorer-combined" type="checkbox" /><span
                                             data-i18n="metricsHistoryCombined">One combined chart</span></label>
-                                    <button class="outline" data-i18n="metricsHistoryClear" id="mh-explorer-clear"
+                                    <button class="outline" data-i18n="metricsHistoryClear" data-ui-icon-name="eraser" id="mh-explorer-clear"
                                         type="button">Clear</button>
                                 </div>
                                 <div class="mh-compare-chips" id="mh-explorer-chips"></div>
+                                <div class="mh-views" id="mh-views">
+                                    <label class="mh-view-pick"><span data-i18n="metricsHistoryViewsSaved">Saved
+                                            views</span><select id="mh-view-select"></select></label>
+                                    <input autocomplete="off" data-i18n-aria="metricsHistoryViewName"
+                                        data-i18n-placeholder="metricsHistoryViewName" id="mh-view-name" maxlength="64"
+                                        aria-label="View name" placeholder="View name" type="text" />
+                                    <button class="outline" data-i18n="metricsHistoryViewSave" data-ui-icon-name="save" id="mh-view-save"
+                                        type="button">Save view</button>
+                                    <button class="quiet" data-i18n="metricsHistoryViewSaveNew" hidden data-ui-icon-name="plus" id="mh-view-new"
+                                        type="button">Save as new</button>
+                                    <button class="quiet" data-i18n="metricsHistoryViewLink" disabled data-ui-icon-name="copy" id="mh-view-link"
+                                        type="button">Copy link</button>
+                                    <button class="quiet" data-i18n="metricsHistoryViewDelete" disabled
+                                        data-ui-icon-name="trash" id="mh-view-delete" type="button">Delete</button>
+                                    <span class="fine mh-view-status" id="mh-view-status" role="status"
+                                        aria-live="polite"></span>
+                                </div>
                             </div>
                             <div class="mh-kpis" hidden id="mh-explorer-kpis"></div>
                             <div class="mh-proxy-groups" id="mh-explorer-charts"></div>
@@ -1688,9 +1705,9 @@
                                     <small class="mono" id="mh-sub"></small>
                                 </div>
                                 <div class="mh-actions">
-                                    <button class="outline" data-i18n="metricsHistoryOpenTab" id="mh-open-tab"
+                                    <button class="outline" data-i18n="metricsHistoryOpenTab" data-ui-icon-name="external" id="mh-open-tab"
                                         type="button">Open in tab</button>
-                                    <button class="outline" data-i18n="metricsHistoryAddCompare" id="mh-add-compare"
+                                    <button class="outline" data-i18n="metricsHistoryAddCompare" data-ui-icon-name="compare" id="mh-add-compare"
                                         type="button">+ Add to comparison</button>
                                     <select class="mh-compare-pick" id="mh-compare-pick" hidden
                                         data-i18n-aria="metricsHistoryAddCompare" aria-label="Add to comparison"></select>
@@ -3481,11 +3498,15 @@
                                             <label class="local-metrics-control" for="local-metrics-retention">
                                                 <span data-i18n="localMetricsRetentionShort">Retention</span>
                                                 <span class="local-metrics-retention-input"><input
-                                                        id="local-metrics-retention" type="number" min="1" max="720"
-                                                        step="1" value="24" required /><span
-                                                        data-i18n="localMetricsHours">hours</span></span>
-                                                <small data-i18n="localMetricsRetentionNote">1 hour – 30 days; default
-                                                    24 hours</small>
+                                                        id="local-metrics-retention" type="number" min="1" max="8760"
+                                                        step="1" value="24" required /><select
+                                                        aria-label="Retention unit" data-i18n-aria="localMetricsRetentionUnit"
+                                                        id="local-metrics-retention-unit">
+                                                        <option data-i18n="localMetricsHours" value="hours">hours</option>
+                                                        <option data-i18n="localMetricsDays" value="days">days</option>
+                                                    </select></span>
+                                                <small data-i18n="localMetricsRetentionNote">1 hour to 365 days ·
+                                                    24-hour default</small>
                                             </label>
                                             <label class="local-metrics-control" for="local-metrics-sampling">
                                                 <span data-i18n="localMetricsSampling">Disk sampling interval</span>
@@ -5183,8 +5204,8 @@ curl -sS -D - -o /dev/null \
                 <h2 id="history-chart-title"></h2>
             </div>
             <div class="window-tools"><span class="fine" id="history-chart-status"></span><button class="quiet"
-                    data-i18n="historyChartBack" hidden id="history-chart-back" type="button">Zoom out</button><button
-                    class="quiet" data-i18n="historyChartReset" hidden id="history-chart-reset" type="button">Full
+                    data-i18n="historyChartBack" hidden data-ui-icon-name="undo" id="history-chart-back" type="button">Zoom out</button><button
+                    class="quiet" data-i18n="historyChartReset" hidden data-ui-icon-name="expand" id="history-chart-reset" type="button">Full
                     range</button><button class="outline" data-i18n="close" id="history-chart-close"
                     type="button">Close</button></div>
         </div>

@@ -1,6 +1,6 @@
 window.rustProxyMetricsHistory = (() => {
     "use strict";
-    const ranges = [3600, 21600, 86400, 604800, 2592000];
+    const ranges = [3600, 21600, 86400, 604800, 2592000, 7776000, 31536000];
     const kinds = ["vhost", "backend", "web"];
     const tabs = ["objects", "proxy", "servers", "explorer"];
     const seriesTabs = ["proxy", "servers", "explorer"];
@@ -45,7 +45,7 @@ window.rustProxyMetricsHistory = (() => {
         } catch { }
     };
     const duration = value => window.rustProxyLocalPanelHistory?.duration?.(value) || `${value} s`;
-    const retention = () => Math.min(2592000, (Number(settings()?.retention_hours) || 24) * 3600);
+    const retention = () => Math.min(31536000, (Number(settings()?.retention_hours) || 24) * 3600);
     const availableRanges = () => {
         const limit = retention();
         return [...new Set([...ranges.filter(value => value <= limit), limit])].sort((a, b) => a - b);
@@ -248,7 +248,7 @@ window.rustProxyMetricsHistory = (() => {
         const options = availableRanges();
         if (!options.includes(state.range)) state.range = options.filter(value => value <= state.range).at(-1) || options[0];
         target.replaceChildren(...options.map(value => {
-            const button = el("button", duration(value), "mh-range"); button.type = "button";
+            const button = el("button", duration(value), "mh-range"); button.type = "button"; button.dataset.uiIconName = "none";
             button.setAttribute("aria-pressed", String(value === state.range));
             button.addEventListener("click", () => { if (state.range === value) return; state.range = value; save(); void reload(); });
             return button;
@@ -262,7 +262,7 @@ window.rustProxyMetricsHistory = (() => {
         const available = filters.filter(filter => filter.id === "all" || collecting(filter.kind));
         if (!available.some(filter => filter.id === state.filter)) state.filter = "all";
         target.replaceChildren(...available.map(filter => {
-            const button = el("button", undefined, "mh-filter"); button.type = "button";
+            const button = el("button", undefined, "mh-filter"); button.type = "button"; button.dataset.uiIconName = "none";
             button.setAttribute("aria-pressed", String(filter.id === state.filter));
             button.append(document.createTextNode(tr(...filter.label)), el("b", String(objects.filter(object => matchesFilter(object, filter.id)).length)));
             button.addEventListener("click", () => { state.filter = filter.id; save(); renderExplorer(); renderTop(); });
@@ -283,7 +283,7 @@ window.rustProxyMetricsHistory = (() => {
         for (const [group, items] of groups) {
             nodes.push(el("div", group, "mh-group small-label"));
             for (const object of items.sort((a, b) => (b.item.requests ?? 0) - (a.item.requests ?? 0) || a.label.localeCompare(b.label))) {
-                const button = el("button", undefined, "mh-object"); button.type = "button";
+                const button = el("button", undefined, "mh-object"); button.type = "button"; button.dataset.uiIconName = "none";
                 button.setAttribute("aria-pressed", String(object.key === state.selected));
                 const text = el("span", undefined, "mh-object-text");
                 text.append(el("b", object.label), el("small", object.id));
@@ -316,7 +316,7 @@ window.rustProxyMetricsHistory = (() => {
         body.replaceChildren(...rows.map(object => {
             const row = el("tr"); row.tabIndex = 0;
             if (object.key === state.selected) row.classList.add("is-selected");
-            const nameCell = el("td"); const name = el("button", object.label, "mh-top-name"); name.type = "button";
+            const nameCell = el("td"); const name = el("button", object.label, "mh-top-name"); name.type = "button"; name.dataset.uiIconName = "none";
             name.addEventListener("click", () => select(object.key)); nameCell.append(name);
             const errors = object.item.requests > 0 && object.item.errors !== null ? object.item.errors / object.item.requests * 100 : null;
             const trend = el("td"); trend.append(sparkSvg(object.spark, "mh-spark-accent"));
@@ -508,6 +508,7 @@ window.rustProxyMetricsHistory = (() => {
         void window.rustProxyRefresh?.manual?.("metrics-history");
     }
     function init() {
+        if (location.pathname === "/metrics-history" && /^[a-hjkmnp-z2-9]{8}$/.test(new URLSearchParams(location.search).get("v") || "")) state.tab = "explorer";
         byId("mh-search")?.addEventListener("input", event => { state.search = event.target.value; renderExplorer(); });
         byId("mh-compare-previous")?.addEventListener("change", event => {
             state.comparePrevious = event.target.checked; save();
@@ -560,6 +561,12 @@ window.rustProxyMetricsHistory = (() => {
         })),
         change: (a, b) => a === null || b === null || a === undefined || b === undefined ? null : b === 0 ? (a === 0 ? "0 %" : null) : `${(a - b) / b >= 0 ? "+" : "−"}${fmt(Math.abs((a - b) / b * 100), 1)} %`,
         stamp: () => new Date().toLocaleTimeString(typeof locale === "function" ? locale() : undefined, { hour: "2-digit", minute: "2-digit" }),
-        save, collecting };
+        save, collecting, range: () => state.range,
+        setRange: seconds => {
+            const options = availableRanges();
+            const next = options.includes(seconds) ? seconds : options.filter(value => value <= seconds).at(-1) || options[0];
+            if (next === state.range) return false;
+            state.range = next; save(); renderRanges(); return true;
+        } };
     return { sync, open, openTab, reload, helpers };
 })();

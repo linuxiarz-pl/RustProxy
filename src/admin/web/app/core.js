@@ -616,6 +616,8 @@ function authReturnDestination() {
     if (location.pathname === "/logging") return "/settings?tab=logging";
     const allowed = new Set([...Object.values(PANEL_PATHS), "/configuration"]);
     const path = allowed.has(location.pathname) ? location.pathname : "/";
+    const view = new URLSearchParams(location.search).get("v") || "";
+    if (path === "/metrics-history" && /^[a-hjkmnp-z2-9]{8}$/.test(view)) return `${path}?v=${view}`;
     if (path !== "/settings") return path;
     const tab = window.rustProxySettings?.current?.() || new URLSearchParams(location.search).get("tab");
     return tab ? `/settings?tab=${encodeURIComponent(tab)}` : "/settings";

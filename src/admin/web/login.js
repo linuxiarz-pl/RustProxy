@@ -17,6 +17,7 @@
         if (params.get("next") === "docs") return "/docs";
         if (!panelPaths.has(location.pathname)) return "/";
         if (location.pathname === "/logging") return "/settings?tab=logging";
+        if (location.pathname === "/metrics-history" && /^[a-hjkmnp-z2-9]{8}$/.test(params.get("v") || "")) return `/metrics-history?v=${params.get("v")}`;
         if (location.pathname === "/settings") {
             const tab = params.get("tab");
             if (settingsTabs.has(tab)) return `/settings?tab=${encodeURIComponent(tab)}`;

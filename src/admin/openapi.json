@@ -10394,9 +10394,9 @@
           "retention_hours": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 720,
+            "maximum": 8760,
             "default": 24,
-            "description": "1 hour to 30 days."
+            "description": "1 hour to 365 days."
           },
           "sampling_interval_seconds": {
             "type": "integer",
@@ -18534,7 +18534,7 @@
             "schema": {
               "type": "integer",
               "minimum": 60,
-              "maximum": 2592000,
+              "maximum": 31536000,
               "default": 600
             },
             "description": "Window duration, must be <= configured retention."
@@ -18773,7 +18773,7 @@
             "schema": {
               "type": "integer",
               "minimum": 60,
-              "maximum": 2592000,
+              "maximum": 31536000,
               "default": 3600
             },
             "description": "Window duration, must be <= configured retention."
@@ -18992,7 +18992,7 @@
             "schema": {
               "type": "integer",
               "minimum": 60,
-              "maximum": 2592000,
+              "maximum": 31536000,
               "default": 86400
             },
             "description": "Window duration, must be <= configured retention."
@@ -19196,7 +19196,7 @@
             "schema": {
               "type": "integer",
               "minimum": 60,
-              "maximum": 2592000,
+              "maximum": 31536000,
               "default": 86400
             },
             "description": "Window duration, must be <= configured retention."
@@ -19322,7 +19322,7 @@
             "schema": {
               "type": "integer",
               "minimum": 60,
-              "maximum": 2592000,
+              "maximum": 31536000,
               "default": 3600
             },
             "description": "Window duration, must be <= configured retention."
@@ -19424,6 +19424,429 @@
           },
           "503": {
             "description": "Request rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/metric-views": {
+      "get": {
+        "operationId": "list_metric_views",
+        "summary": "List saved Metrics history Explorer views",
+        "tags": [
+          "Metrics"
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved views ordered by name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 32,
+                  "items": {
+                    "allOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-hjkmnp-z2-9]{8}$"
+                          },
+                          "updated_at": {
+                            "type": "integer",
+                            "format": "int64"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "metrics"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "metrics": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 8,
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "path"
+                              ],
+                              "properties": {
+                                "path": {
+                                  "type": "string",
+                                  "maxLength": 512,
+                                  "description": "Metric path from /api/metrics/local/catalog."
+                                },
+                                "rate": {
+                                  "type": "boolean",
+                                  "default": false,
+                                  "description": "Show the change per second instead of the stored value."
+                                }
+                              }
+                            }
+                          },
+                          "combined": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "range": {
+                            "type": "integer",
+                            "nullable": true,
+                            "minimum": 60,
+                            "maximum": 31536000,
+                            "description": "Range in seconds applied when the view is opened."
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_metric_view",
+        "summary": "Save a new Explorer view",
+        "description": "At most 32 views; names are unique. The returned id forms the short link /metrics-history?v={id}.",
+        "tags": [
+          "Metrics"
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "metrics"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "metrics": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "path"
+                      ],
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "maxLength": 512,
+                          "description": "Metric path from /api/metrics/local/catalog."
+                        },
+                        "rate": {
+                          "type": "boolean",
+                          "default": false,
+                          "description": "Show the change per second instead of the stored value."
+                        }
+                      }
+                    }
+                  },
+                  "combined": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "range": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 60,
+                    "maximum": 31536000,
+                    "description": "Range in seconds applied when the view is opened."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name in use or limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/metric-views/{id}": {
+      "put": {
+        "operationId": "update_metric_view",
+        "summary": "Edit or rename a saved Explorer view",
+        "tags": [
+          "Metrics"
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-hjkmnp-z2-9]{8}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "metrics"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "metrics": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "path"
+                      ],
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "maxLength": 512,
+                          "description": "Metric path from /api/metrics/local/catalog."
+                        },
+                        "rate": {
+                          "type": "boolean",
+                          "default": false,
+                          "description": "Show the change per second instead of the stored value."
+                        }
+                      }
+                    }
+                  },
+                  "combined": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "range": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 60,
+                    "maximum": 31536000,
+                    "description": "Range in seconds applied when the view is opened."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved."
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Name in use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_metric_view",
+        "summary": "Delete a saved Explorer view",
+        "tags": [
+          "Metrics"
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-hjkmnp-z2-9]{8}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing CSRF token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {

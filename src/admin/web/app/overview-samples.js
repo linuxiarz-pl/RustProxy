@@ -39,7 +39,7 @@ window.rustProxyOverviewSamples = (() => {
     };
     const defaultOptions = [60, 120, 300, 600];
     const ranges = [60, 120, 300, 600, 900, 1800, 3600, 10800, 21600, 43200,
-        86400, 172800, 259200, 604800, 1209600, 2592000];
+        86400, 172800, 259200, 604800, 1209600, 2592000, 7776000, 15552000, 31536000];
     function sync() {
         const select = document.getElementById("overview-live-samples");
         if (!select) return;
@@ -90,7 +90,7 @@ window.rustProxyOverviewSamples = (() => {
     }
     function configure(settings = {}) {
         const enabled = settings.enabled === true;
-        const max = Math.min(2592000, Math.max(3600, (Number(settings.retention_hours) || 24) * 3600));
+        const max = Math.min(31536000, Math.max(3600, (Number(settings.retention_hours) || 24) * 3600));
         const changed = enabled !== historyEnabled || max !== retention;
         historyEnabled = enabled;
         retention = max;

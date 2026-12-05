@@ -9,7 +9,7 @@ function renderSettings() {
     window.rustProxyMetricsHistory?.sync?.();
     if (!settingsDirty.has("local-metrics-form")) {
         $("local-metrics-enabled").checked = localMetrics.enabled === true;
-        $("local-metrics-retention").value = String(localMetrics.retention_hours ?? 24);
+        setLocalMetricsRetention(localMetrics.retention_hours ?? 24);
         $("local-metrics-sampling").value = String(localMetrics.sampling_interval_seconds ?? 5);
         $("local-metrics-fixed-step").checked = localMetrics.downsampling === "manual";
         $("local-metrics-step").value = String(localMetrics.manual_step_seconds ?? 60);
@@ -399,7 +399,7 @@ const localMetricsPlan = (() => {
     const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800,
         14400, 21600, 28800, 43200, 86400];
     const detailPoints = { low: 120, standard: 240, high: 480 };
-    const tiers = [[900, 10], [21600, 60], [259200, 300]];
+    const tiers = [[900, 10], [21600, 60], [259200, 300], [2592000, 3600]];
     const snap = target => steps.find(step => step >= target) ?? 86400;
     const span = seconds => seconds >= 86400 && seconds % 86400 === 0 ? `${seconds / 86400} d`
         : seconds >= 3600 && seconds % 3600 === 0 ? `${seconds / 3600} h`
@@ -410,7 +410,7 @@ const localMetricsPlan = (() => {
     }
     function values() {
         return {
-            retention: Number($("local-metrics-retention")?.value),
+            retention: localMetricsRetentionHours(),
             sampling: Number($("local-metrics-sampling")?.value) || 5,
             detail: document.querySelector('input[name="local-metrics-detail"]:checked')?.value || "standard",
             fixed: $("local-metrics-fixed-step")?.checked === true,
@@ -426,7 +426,7 @@ const localMetricsPlan = (() => {
         const tierBody = $("local-metrics-plan-tiers"), rangeBody = $("local-metrics-plan-ranges"), rows = $("local-metrics-plan-rows");
         if (!tierBody || !rangeBody) return;
         const options = values();
-        const hours = Number.isInteger(options.retention) && options.retention >= 1 && options.retention <= 720 ? options.retention : 24;
+        const hours = Number.isInteger(options.retention) && options.retention >= 1 && options.retention <= 8760 ? options.retention : 24;
         const retention = hours * 3600;
         const bands = [[0, options.sampling], ...tiers.map(([age, spacing]) => [age, Math.max(spacing, options.sampling)])];
         let stored = 0;
@@ -438,7 +438,7 @@ const localMetricsPlan = (() => {
             tierRows.push(row([`${start ? span(start) : "0"} – ${span(end)}`, span(every)]));
         });
         tierBody.replaceChildren(...tierRows);
-        const ranges = [...new Set([3600, 21600, 86400, 604800, 2592000].filter(value => value <= retention).concat(retention))]
+        const ranges = [...new Set([3600, 21600, 86400, 604800, 2592000, 7776000, 31536000].filter(value => value <= retention).concat(retention))]
             .sort((a, b) => a - b);
         rangeBody.replaceChildren(...ranges.map(range => {
             const chosen = step(range, options);
@@ -448,6 +448,26 @@ const localMetricsPlan = (() => {
     }
     return { render };
 })();
+function localMetricsRetentionHours() {
+    const value = Number($("local-metrics-retention")?.value);
+    return $("local-metrics-retention-unit")?.value === "days" ? value * 24 : value;
+}
+function setLocalMetricsRetention(hours) {
+    const days = hours >= 24 && hours % 24 === 0;
+    $("local-metrics-retention-unit").value = days ? "days" : "hours";
+    $("local-metrics-retention").value = String(days ? hours / 24 : hours);
+    syncLocalMetricsRetentionLimits();
+}
+function syncLocalMetricsRetentionLimits() {
+    const input = $("local-metrics-retention"); if (!input) return;
+    input.max = $("local-metrics-retention-unit")?.value === "days" ? "365" : "8760";
+}
+$("local-metrics-retention-unit")?.addEventListener("change", event => {
+    const input = $("local-metrics-retention"), value = Number(input.value);
+    if (Number.isFinite(value) && value > 0) input.value = String(event.target.value === "days" ? Math.max(1, Math.round(value / 24)) : value * 24);
+    syncLocalMetricsRetentionLimits();
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+});
 function syncLocalMetricsMode() {
     const manual = $("local-metrics-fixed-step").checked;
     $("local-metrics-step-field").hidden = !manual;
@@ -457,8 +477,8 @@ function syncLocalMetricsMode() {
 $("local-metrics-form")?.addEventListener("input", syncLocalMetricsMode);
 $("local-metrics-form")?.addEventListener("change", syncLocalMetricsMode);
 bindSettingsForm("local-metrics-form", next => {
-    const retention = Number($("local-metrics-retention").value);
-    if (!Number.isInteger(retention) || retention < 1 || retention > 720)
+    const retention = localMetricsRetentionHours();
+    if (!Number.isInteger(retention) || retention < 1 || retention > 8760)
         throw fieldError($("local-metrics-retention"), t("localMetricsRetentionInvalid"));
     next.local_metrics = {
         enabled: $("local-metrics-enabled").checked,

@@ -55,13 +55,13 @@ window.rustProxyLocalMetricsStorage = (() => {
     function forecast(data) {
         const target = node("forecast"), detail = node("forecastDetail");
         if (!target || !detail) return;
-        const hours = Number(document.getElementById("local-metrics-retention")?.value);
+        const hours = typeof localMetricsRetentionHours === "function" ? localMetricsRetentionHours() : Number(document.getElementById("local-metrics-retention")?.value);
         const enabled = envelope?.config?.local_metrics?.enabled === true;
         const note = (key, fallback) => typeof t === "function" ? t(key) : fallback;
         target.textContent = "—";
         if (!enabled) { detail.textContent = note("localMetricsForecastDisabled", "Enable history collection to estimate database growth."); return; }
-        if (!Number.isInteger(hours) || hours < 1 || hours > 720) {
-            detail.textContent = note("localMetricsRetentionInvalid", "Select a retention period from 1 to 720 hours."); return;
+        if (!Number.isInteger(hours) || hours < 1 || hours > 8760) {
+            detail.textContent = note("localMetricsRetentionInvalid", "Select a retention period from 1 hour to 365 days."); return;
         }
         const now = Math.floor(Date.now() / 1000);
         const total = Number(data?.total_bytes), oldest = Number(data?.oldest_sample_at);
@@ -127,7 +127,7 @@ window.rustProxyLocalMetricsStorage = (() => {
     }
     const refresh = () => window.rustProxyRefresh?.manual?.("local-metrics-storage");
     document.getElementById("local-metrics-storage-refresh")?.addEventListener("click", () => { void refresh(); });
-    document.getElementById("local-metrics-retention")?.addEventListener("input", () => { if (cached) forecast(cached); });
+    for (const id of ["local-metrics-retention", "local-metrics-retention-unit"]) document.getElementById(id)?.addEventListener("input", () => { if (cached) forecast(cached); });
     window.rustProxyRefresh?.register?.("local-metrics-storage", {
         interval: () => 30,
         active: () => currentPanel === "settings" && window.rustProxySettings?.current?.() === "local-metrics",

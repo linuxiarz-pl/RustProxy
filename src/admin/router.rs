@@ -352,6 +352,18 @@ pub fn router(state: Arc<App>) -> Router {
                 .delete(delete_dashboard_preset)
                 .layer(DefaultBodyLimit::max(10240)),
         )
+        .route(
+            "/api/metric-views",
+            get(metric_views)
+                .post(create_metric_view)
+                .layer(DefaultBodyLimit::max(20480)),
+        )
+        .route(
+            "/api/metric-views/{id}",
+            put(update_metric_view)
+                .delete(delete_metric_view)
+                .layer(DefaultBodyLimit::max(20480)),
+        )
         .route("/api/audit", get(audit))
         .route("/api/events", get(events))
         .route("/metrics", get(metrics))

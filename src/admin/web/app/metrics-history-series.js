@@ -6,7 +6,13 @@ window.rustProxyMetricsSeries = (() => {
     const finite = value => typeof value === "number" && Number.isFinite(value) ? value : null;
     const maxPaths = 128, maxSelected = 8;
     const storageKey = "rustproxy.metricsSeries";
-    const state = { node: null, selected: [], combined: false, hidden: {}, open: new Set(), search: "", focus: null };
+    const state = { node: null, selected: [], combined: false, hidden: {}, open: new Set(), search: "", focus: null, view: null, views: null };
+    const linkParameter = (() => {
+        if (typeof location === "undefined" || location.pathname !== "/metrics-history") return null;
+        const value = new URLSearchParams(location.search).get("v") || "";
+        return /^[a-hjkmnp-z2-9]{8}$/.test(value) ? value : null;
+    })();
+    let pendingLink = linkParameter;
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
         if (typeof saved.node === "string") state.node = saved.node;
@@ -14,10 +20,11 @@ window.rustProxyMetricsSeries = (() => {
             .filter(item => typeof item?.path === "string" && item.path.startsWith("/")).slice(0, maxSelected)
             .map(item => ({ path: item.path, rate: item.rate === true }));
         state.combined = saved.combined === true;
+        if (typeof saved.view === "string") state.view = saved.view;
         if (saved.hidden && typeof saved.hidden === "object") for (const [key, value] of Object.entries(saved.hidden)) if (Array.isArray(value)) state.hidden[key] = value.filter(item => typeof item === "string");
     } catch { }
     const save = () => {
-        try { localStorage.setItem(storageKey, JSON.stringify({ node: state.node, selected: state.selected, combined: state.combined, hidden: state.hidden })); } catch { }
+        try { localStorage.setItem(storageKey, JSON.stringify({ node: state.node, selected: state.selected, combined: state.combined, hidden: state.hidden, view: state.view })); } catch { }
     };
     const segment = value => value.replace(/~/g, "~0").replace(/\//g, "~1");
     const unescape = value => value.replace(/^~2/, "").replace(/~1/g, "/").replace(/~0/g, "~");
@@ -357,7 +364,7 @@ window.rustProxyMetricsSeries = (() => {
         if (nodes.filter(item => item.docker).length > 1) options.push(["*", tr("metricsHistoryCompareNodes", "Compare Docker nodes")]);
         holder.hidden = options.length < 2;
         holder.replaceChildren(...(options.length < 2 ? [] : options.map(([id, name]) => {
-            const button = el("button", name, "mh-range"); button.type = "button";
+            const button = el("button", name, "mh-range"); button.type = "button"; button.dataset.uiIconName = "none";
             button.setAttribute("aria-pressed", String(choice === id));
             button.addEventListener("click", () => { state.node = id; save(); rerender(); });
             return button;
@@ -372,7 +379,7 @@ window.rustProxyMetricsSeries = (() => {
         const hidden = new Set(state.hidden[tab] || []);
         holder.hidden = definition.groups.length < 2;
         holder.replaceChildren(...(definition.groups.length < 2 ? [] : definition.groups.map(group => {
-            const button = el("button", label(group.title), "mh-filter"); button.type = "button";
+            const button = el("button", label(group.title), "mh-filter"); button.type = "button"; button.dataset.uiIconName = "none";
             button.setAttribute("aria-pressed", String(!hidden.has(group.id)));
             button.addEventListener("click", () => {
                 const next = new Set(state.hidden[tab] || []);
@@ -538,7 +545,7 @@ window.rustProxyMetricsSeries = (() => {
         byId("mh-explorer-clear").disabled = !state.selected.length;
         holder.replaceChildren(...state.selected.map((item, index) => {
             const chip = el("span", undefined, `mh-chip local-panel-history-series-${index}`);
-            const mode = el("button", item.rate ? tr("metricsHistoryPerSecond", "per second") : tr("metricsHistoryValue", "value"), "quiet mh-chip-mode"); mode.type = "button";
+            const mode = el("button", item.rate ? tr("metricsHistoryPerSecond", "per second") : tr("metricsHistoryValue", "value"), "quiet mh-chip-mode"); mode.type = "button"; mode.dataset.uiIconName = "none";
             mode.title = tr("metricsHistoryModeHint", "Switch between the stored value and its change per second");
             mode.addEventListener("click", () => { item.rate = !item.rate; save(); rerender(); });
             const remove = el("button", "×", "quiet"); remove.type = "button";
@@ -550,7 +557,94 @@ window.rustProxyMetricsSeries = (() => {
         }));
         byId("mh-explorer-hint").hidden = state.selected.length > 0;
     }
+    async function loadViews(signal) {
+        const list = await api("/api/metric-views", { signal });
+        state.views = Array.isArray(list) ? list : [];
+        if (state.view && !state.views.some(view => view.id === state.view)) state.view = null;
+        return state.views;
+    }
+    const currentView = () => state.views?.find(view => view.id === state.view) || null;
+    const sameMetrics = view => view && view.combined === state.combined && view.metrics.length === state.selected.length
+        && view.metrics.every((item, index) => item.path === state.selected[index]?.path && (item.rate === true) === state.selected[index]?.rate);
+    function viewLink(id) { return `${location.origin}/metrics-history?v=${id}`; }
+    function applyView(view) {
+        state.view = view.id;
+        state.selected = view.metrics.slice(0, maxSelected).map(item => ({ path: item.path, rate: item.rate === true }));
+        state.combined = view.combined === true;
+        save();
+        const name = byId("mh-view-name"); if (name) name.value = view.name;
+        return Number.isInteger(view.range) ? help().setRange(view.range) : false;
+    }
+    function renderViews(context) {
+        const select = byId("mh-view-select"), name = byId("mh-view-name"), view = currentView();
+        if (!select) return;
+        select.replaceChildren(el("option", state.views?.length ? tr("metricsHistoryViewPick", "Choose a saved view…") : tr("metricsHistoryViewNone", "No saved views"), ""),
+            ...(state.views || []).map(item => { const option = el("option", item.name); option.value = item.id; return option; }));
+        select.firstChild.value = "";
+        select.value = view?.id || "";
+        if (view && document.activeElement !== name && !name.dataset.edited) name.value = view.name;
+        if (!view && !name.dataset.edited) name.value = "";
+        const changed = view && (!sameMetrics(view) || (view.range ?? null) !== context.range || name.value.trim() !== view.name);
+        byId("mh-view-save").textContent = view ? tr("metricsHistoryViewUpdate", "Save changes") : tr("metricsHistoryViewSave", "Save view");
+        byId("mh-view-save").disabled = !state.selected.length || !name.value.trim() || (view && !changed);
+        byId("mh-view-new").hidden = !view;
+        byId("mh-view-new").disabled = !state.selected.length || !name.value.trim() || name.value.trim() === view?.name;
+        byId("mh-view-link").disabled = !view;
+        byId("mh-view-delete").disabled = !view;
+        byId("mh-view-status").textContent = view ? changed ? tr("metricsHistoryViewChanged", "Unsaved changes") : viewLink(view.id) : "";
+    }
+    async function saveView(asNew) {
+        const name = byId("mh-view-name").value.trim();
+        const view = asNew ? null : currentView();
+        const body = JSON.stringify({ name, metrics: state.selected, combined: state.combined, range: help().range() });
+        try {
+            if (view) await api(`/api/metric-views/${view.id}`, { method: "PUT", body });
+            else { const result = await api("/api/metric-views", { method: "POST", body }); state.view = result.id; }
+            save();
+            delete byId("mh-view-name").dataset.edited;
+            await loadViews();
+            toast(tr("metricsHistoryViewSaved", "View saved"));
+        } catch (error) {
+            toast(error.message, true);
+            if (error.status === 401 && typeof lock === "function") lock();
+        }
+        void window.rustProxyRefresh?.manual?.("metrics-history");
+    }
+    async function deleteView() {
+        const view = currentView(); if (!view) return;
+        const confirmed = await appConfirm(`${tr("metricsHistoryViewDeleteConfirm", "Delete the saved view")} „${view.name}”?`,
+            { danger: true, confirmLabel: tr("metricsHistoryViewDelete", "Delete") });
+        if (!confirmed) return;
+        try {
+            await api(`/api/metric-views/${view.id}`, { method: "DELETE" });
+            state.view = null; save();
+            delete byId("mh-view-name").dataset.edited;
+            await loadViews();
+            toast(tr("metricsHistoryViewDeleted", "View deleted"));
+        } catch (error) { toast(error.message, true); }
+        void window.rustProxyRefresh?.manual?.("metrics-history");
+    }
+    async function copyLink() {
+        const view = currentView(); if (!view) return;
+        const link = viewLink(view.id);
+        try { await navigator.clipboard.writeText(link); toast(tr("metricsHistoryViewCopied", "Link copied")); }
+        catch {
+            const range = document.createRange(); range.selectNodeContents(byId("mh-view-status"));
+            const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
+            toast(tr("metricsHistoryViewCopyManual", "Copy the selected link"));
+        }
+    }
     async function renderExplorer(context) {
+        if (!state.views) await loadViews(context.signal).catch(() => { state.views = []; });
+        if (!context.current()) return;
+        if (pendingLink) {
+            const view = state.views.find(item => item.id === pendingLink);
+            pendingLink = null;
+            if (typeof history !== "undefined" && location.search) history.replaceState(history.state, "", "/metrics-history");
+            if (!view) toast(tr("metricsHistoryViewMissing", "This saved view no longer exists"), true);
+            else if (applyView(view)) { void window.rustProxyRefresh?.manual?.("metrics-history"); return; }
+        }
+        renderViews(context);
         const data = await catalog(context.range, context.signal);
         if (!context.current()) return;
         const map = names(data);
@@ -585,6 +679,23 @@ window.rustProxyMetricsSeries = (() => {
         });
         byId("mh-explorer-combined")?.addEventListener("change", event => { state.combined = event.target.checked; save(); rerender(); });
         byId("mh-explorer-clear")?.addEventListener("click", () => { state.selected = []; save(); rerender(); });
+        byId("mh-view-select")?.addEventListener("change", event => {
+            const view = state.views?.find(item => item.id === event.target.value);
+            delete byId("mh-view-name").dataset.edited;
+            if (view) applyView(view); else { state.view = null; save(); }
+            rerender();
+        });
+        byId("mh-view-name")?.addEventListener("input", event => {
+            event.target.dataset.edited = "1";
+            const view = currentView(), name = event.target.value.trim();
+            byId("mh-view-save").disabled = !state.selected.length || !name || (view && name === view.name && sameMetrics(view) && (view.range ?? null) === help().range());
+            byId("mh-view-new").disabled = !state.selected.length || !name || name === view?.name;
+        });
+        byId("mh-view-name")?.addEventListener("keydown", event => { if (event.key === "Enter" && !byId("mh-view-save").disabled) { event.preventDefault(); void saveView(false); } });
+        byId("mh-view-save")?.addEventListener("click", () => void saveView(false));
+        byId("mh-view-new")?.addEventListener("click", () => void saveView(true));
+        byId("mh-view-link")?.addEventListener("click", () => void copyLink());
+        byId("mh-view-delete")?.addEventListener("click", () => void deleteView());
     }
     async function render(tab, context) {
         wire();

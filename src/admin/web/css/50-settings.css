@@ -5247,17 +5247,13 @@ button.cert-summary-tile:hover {
   border-end-end-radius: 0;
 }
 
-#settings-page-local-metrics .local-metrics-retention-input>span {
-  display: flex;
-  align-items: center;
-  padding: 0 10px;
-  border: 1px solid var(--field-line);
-  border-left: none;
-  border-start-end-radius: var(--rp-radius-control, 3px);
-  border-end-end-radius: var(--rp-radius-control, 3px);
-  white-space: nowrap;
-  font: 11px var(--mono);
-  color: var(--muted);
+#settings-page-local-metrics .local-metrics-retention-input>select {
+  width: auto;
+  min-width: 0;
+  flex: 0 0 auto;
+  margin-inline-start: -1px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
 
 #settings-page-local-metrics .local-metrics-storage-status {
@@ -6215,9 +6211,14 @@ html[data-button-style=compact] .file-log-tab {
   white-space: nowrap;
 }
 
-.local-panel-history-expand {
-  font-size: 12px;
-  font-weight: 400;
+.local-panel-history-expand svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .history-chart-dialog {
@@ -6373,4 +6374,31 @@ html[data-button-style=compact] .file-log-tab {
 
 .mh-proxy-group>h3 {
   margin: 4px 0 0;
+}
+
+.mh-views {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-basis: 100%;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.mh-view-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mh-views input[type=text] {
+  width: 220px;
+  max-width: 100%;
+}
+
+.mh-view-status {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
 }

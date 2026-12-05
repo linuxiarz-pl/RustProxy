@@ -19,7 +19,7 @@ use tokio_util::sync::CancellationToken;
 pub mod entities;
 pub mod series;
 
-pub const MAX_RETENTION_HOURS: u32 = 720;
+pub const MAX_RETENTION_HOURS: u32 = 8760;
 pub const MAX_HISTORY_POINTS: u32 = 600;
 const MAX_SAMPLE_BYTES: usize = 512 * 1024;
 const BATCH_SIZE: usize = 8;
@@ -82,7 +82,7 @@ impl Default for Settings {
 impl Settings {
     pub fn validate(&self) -> Result<()> {
         if !(1..=MAX_RETENTION_HOURS).contains(&self.retention_hours) {
-            bail!("local_metrics.retention_hours must be 1..=720");
+            bail!("local_metrics.retention_hours must be 1..=8760");
         }
         if !DISK_SAMPLE_INTERVALS.contains(&self.sampling_interval_seconds) {
             bail!("local_metrics.sampling_interval_seconds must be 1, 5, 10 or 30");
@@ -129,7 +129,12 @@ fn auto_step(span: u32, points: u32) -> u32 {
     snap_step(span.div_ceil(points.clamp(2, MAX_HISTORY_POINTS)))
 }
 
-pub const STORAGE_TIERS: &[(i64, i64)] = &[(900, 10), (6 * 3600, 60), (3 * 86400, 300)];
+pub const STORAGE_TIERS: &[(i64, i64)] = &[
+    (900, 10),
+    (6 * 3600, 60),
+    (3 * 86400, 300),
+    (30 * 86400, 3600),
+];
 const SCHEMA_VERSION: i64 = 2;
 const PEAK_COLUMNS: &[(&str, &str, &str)] = &[
     ("peak_cpu", "live_system", "cpu_percent"),
@@ -1405,10 +1410,15 @@ mod tests {
             settings.sampling_interval_seconds = valid;
             assert!(settings.validate().is_ok());
         }
-        for invalid in [0, 721] {
+        for invalid in [0, 8761] {
             settings.retention_hours = invalid;
             assert!(settings.validate().is_err());
         }
+        for valid in [1, 720, 8760] {
+            settings.retention_hours = valid;
+            assert!(settings.validate().is_ok());
+        }
+        assert_eq!(settings.effective_step(31_536_000, None).unwrap(), 86400);
     }
     #[test]
     fn steps_are_bounded_and_manual_cannot_explode_results() {

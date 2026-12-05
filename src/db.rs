@@ -3,9 +3,11 @@ mod api_tokens;
 mod certificate_api;
 mod dashboard_presets;
 mod history;
+mod metric_views;
 use anyhow::{ensure, Context, Result};
 pub use api_tokens::{ApiTokenGrant, ApiTokenMetadata, API_TOKEN_CAPACITY};
 pub use history::{ConfigurationHistoryDetail, ConfigurationRevision};
+pub use metric_views::{MetricViewWrite, StoredMetricView, MAX_METRIC_VIEWS};
 use serde::Serialize;
 use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous},
@@ -42,6 +44,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
         12,
         include_str!("../migrations/0012_admin_preferences_size.sql"),
     ),
+    (13, include_str!("../migrations/0013_metric_views.sql")),
 ];
 
 #[derive(Clone)]
