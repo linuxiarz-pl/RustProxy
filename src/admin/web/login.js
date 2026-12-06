@@ -38,8 +38,7 @@
         node("setup-fields").hidden = !setupRequired; node("confirm-field").hidden = !setupRequired;
         node("setup-token").required = setupRequired; node("password-confirm").required = setupRequired;
         node("password").minLength = setupRequired ? 12 : 1; node("password").autocomplete = setupRequired ? "new-password" : "current-password";
-        node("auth-title").textContent = t(setupRequired ? "setupTitle" : "signIn"); node("login-submit").textContent = t(setupRequired ? "createAndSignIn" : "signIn");
-        node("auth-badge").textContent = setupRequired ? "SETUP" : "LOCAL";
+        node("auth-title").textContent = t(setupRequired ? "setupTitle" : "signIn"); node("login-submit").textContent = t(setupRequired ? "createAndSignIn" : "signIn"); node("auth-badge").hidden = !setupRequired;
     }
     function selectLanguage(bundle) {
         if (!Array.isArray(bundle.languages) || !bundle.languages.length) throw new Error("auth.unavailable");
