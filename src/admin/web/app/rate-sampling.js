@@ -16,7 +16,8 @@ const rustProxyRateSampling = (() => {
     function stamp(at) { return { at, generation }; }
     function continuous(previous, at, intervalSeconds = 3) {
         const seconds = Number.isFinite(intervalSeconds) && intervalSeconds > 0 ? intervalSeconds : 3;
-        return Boolean(previous && !document.hidden && previous.generation === generation &&
+        const live = historyAt === null;
+        return Boolean(previous && (!live || (!document.hidden && previous.generation === generation)) &&
             Number.isFinite(at) && Number.isFinite(previous.at) && at > previous.at &&
             at - previous.at <= Math.max(10000, seconds * 3000));
     }

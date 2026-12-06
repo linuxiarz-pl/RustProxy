@@ -130,7 +130,7 @@ window.rustProxyLocalHistory = (() => {
         if (!isHistory()) { recordFlag = true; timestamps = []; return; }
         if (replaying) return;
         recordFlag = false;
-        if (!signed() || !onOverview() || activeRequest || scheduled) return;
+        if (!signed() || !onOverview() || document.hidden || activeRequest || scheduled) return;
         if (!loaded || Date.now() >= nextDueAt) scheduleReload();
     }
     const recordNow = () => recordFlag;

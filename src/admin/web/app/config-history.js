@@ -137,7 +137,9 @@ function renderConfigHistory() {
             const node = el(entries.length ? "button" : "span", String(day), `config-history-day${entries.length ? " has-revisions" : ""}`);
             if (entries.length) {
                 node.type = "button"; node.dataset.day = dayKey;
-                node.append(el("small", `${entries.length} ${t("configHistoryEntries")}`, "config-history-day-count"));
+                const label = `${entries.length} ${t("configHistoryEntries")}`;
+                node.title = label; node.setAttribute("aria-label", `${day}: ${label}`);
+                node.append(el("small", String(entries.length), "config-history-day-count"));
                 node.addEventListener("click", () => selectConfigHistoryDay(dayKey, entries));
             }
             days.append(node);

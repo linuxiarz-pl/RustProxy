@@ -1259,12 +1259,24 @@ dialog::backdrop {
   backdrop-filter: blur(2px) !important;
 }
 
-dialog .card,
-dialog .window-heading,
-dialog .vh-form,
 .acl-profile-layout>.card,
 .logging-grid>.card {
   border-radius: 0;
+}
+
+dialog .card,
+dialog .window-heading,
+dialog .vh-form {
+  border-radius: var(--rp-radius-nested, 0px);
+}
+
+dialog :is(.form-actions, .overview-layout-footer, .cache-guide-current, .cache-guide-card, .about-license, .logging-builder-layout>section, pre) {
+  border-radius: var(--rp-radius-nested, 0px);
+}
+
+dialog .about-meta {
+  overflow: hidden;
+  border-radius: var(--rp-radius-nested, 0px);
 }
 
 #location-help-dialog {

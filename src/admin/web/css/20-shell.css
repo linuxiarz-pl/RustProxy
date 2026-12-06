@@ -307,6 +307,7 @@ nav {
   align-items: start;
   padding: 9px 10px;
   border: 1px solid var(--line);
+  border-radius: var(--rp-radius-nested, 0px);
   background: var(--neutral-soft);
 }
 

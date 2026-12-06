@@ -405,32 +405,80 @@
   const countryHelp = $("acl-profile-country-help"), countryLabel = $("acl-profile-country-label"), ipHelp = $("acl-profile-ip-help");
   const i18n = (tag, key, cls) => { const node = el(tag, t(key), cls); node.dataset.i18n = key; return node; };
   const dnsHint = i18n("p", "aclDnsHelp", "fine"); ipHelp?.after(dnsHint);
-  const dnsStatus = $("acl-dns-status"), dnsStatusList = $("acl-dns-status-list");
+  const dnsDialog = $("acl-dns-dialog"), dnsStatusList = $("acl-dns-status-list"), dnsSummary = $("acl-dns-summary");
+  const dnsStates = ["resolved", "pending", "expired", "failed"];
+  const dnsLabels = { pending: "aclDnsPending", resolved: "aclDnsResolved", failed: "aclDnsFailed", expired: "aclDnsExpired" };
+  let dnsTimer = null, dnsLoading = false;
+  const seconds = value => `${Math.max(0, Math.round(value))} s`;
+  function dnsHost(item, refresh, now) {
+    const state = dnsStates.includes(item.state) ? item.state : "pending";
+    const card = el("section", undefined, `acl-dns-host is-${state}`);
+    const head = el("div", undefined, "acl-dns-host-head");
+    const name = el("strong", item.hostname, "acl-dns-name");
+    head.append(el("i", undefined, "acl-dns-dot"), name, el("span", t(dnsLabels[state]), "acl-dns-state"));
+    const flow = el("div", undefined, "acl-dns-flow");
+    const source = el("div", undefined, "acl-dns-node");
+    source.append(el("small", "DNS"), el("code", item.hostname));
+    const records = el("div", undefined, "acl-dns-node acl-dns-records");
+    records.append(el("small", "A / AAAA"));
+    const chips = el("div", undefined, "acl-dns-ips");
+    const addresses = item.addresses || [];
+    chips.append(...(addresses.length ? addresses.map(ip => el("code", ip, "acl-dns-ip")) : [el("span", "-", "acl-dns-empty")]));
+    records.append(chips);
+    const allowed = state === "resolved" && addresses.length > 0;
+    const result = el("div", undefined, `acl-dns-node acl-dns-result ${allowed ? "is-allowed" : "is-denied"}`);
+    result.append(el("small", "ACL"), el("b", t(allowed ? "aclDnsAllowed" : state === "pending" ? "aclDnsPending" : "aclDnsDenied")));
+    flow.append(source, el("span", "→", "acl-dns-arrow"), records, el("span", "→", "acl-dns-arrow"), result);
+    const timing = el("div", undefined, "acl-dns-timing");
+    const age = item.last_checked_unix_ms ? (now - item.last_checked_unix_ms) / 1000 : null;
+    const meter = el("div", undefined, "acl-dns-meter");
+    const fill = el("i");
+    fill.style.width = `${age === null ? 0 : Math.min(100, age / refresh * 100)}%`;
+    meter.append(fill);
+    const checked = item.last_checked_unix_ms ? formatDateTime(item.last_checked_unix_ms) : "-";
+    const details = [`${t("aclDnsChecked")}: ${checked}`];
+    if (age !== null) details.push(t("aclDnsNextQuery").replace("{seconds}", seconds(refresh - age)));
+    if (Number.isFinite(item.valid_for_seconds)) details.push(t("aclDnsValidFor").replace("{seconds}", seconds(item.valid_for_seconds)));
+    timing.append(meter, el("span", details.join(" · "), "fine"));
+    card.append(head, flow, timing);
+    if (item.error) card.append(el("p", `${t("aclDnsError")}: ${item.error}`, "acl-dns-error"));
+    return card;
+  }
+  function dnsOverview(names, refresh) {
+    const counts = Object.fromEntries(dnsStates.map(state => [state, names.filter(item => (dnsStates.includes(item.state) ? item.state : "pending") === state).length]));
+    const bar = el("div", undefined, "acl-dns-bar");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", dnsStates.map(state => `${t(dnsLabels[state])}: ${counts[state]}`).join(", "));
+    for (const state of dnsStates) if (counts[state]) { const part = el("i", undefined, `is-${state}`); part.style.flexGrow = String(counts[state]); bar.append(part); }
+    const legend = el("div", undefined, "acl-dns-legend");
+    for (const state of dnsStates) { const item = el("span", undefined, `is-${state}`); item.append(el("i"), document.createTextNode(`${t(dnsLabels[state])} `), el("b", String(counts[state]))); legend.append(item); }
+    legend.append(el("span", t("aclDnsRefreshEvery").replace("{seconds}", seconds(refresh)), "fine"));
+    return [bar, legend];
+  }
   async function refreshDnsStatus() {
+    if (dnsLoading) return;
     const button = $("acl-dns-status-refresh");
-    button.disabled = true;
+    dnsLoading = true; button.disabled = true;
     try {
       const snapshot = await api("/api/acl/dns-status");
-      const names = snapshot.hostnames || [];
-      const labels = { pending: "aclDnsPending", resolved: "aclDnsResolved", failed: "aclDnsFailed", expired: "aclDnsExpired" };
-      const rows = names.map(item => {
-        const card = el("div", undefined, "entity");
-        const title = el("div", undefined, "entity-top");
-        title.append(el("strong", item.hostname), el("span", t(labels[item.state] || "aclDnsPending")));
-        card.append(title);
-        const addresses = (item.addresses || []).join(", ");
-        card.append(el("p", `${t("aclDnsAddresses")}: ${addresses || "-"}`, "entity-details"));
-        const checked = item.last_checked_unix_ms ? new Date(item.last_checked_unix_ms).toLocaleString() : "-";
-        card.append(el("p", `${t("aclDnsChecked")}: ${checked} · TTL: ${item.valid_for_seconds ?? "-"} s`, "fine"));
-        if (item.error) card.append(el("p", `${t("aclDnsError")}: ${item.error}`, "fine"));
-        return card;
-      });
-      dnsStatusList.replaceChildren(...(rows.length ? rows : [el("p", t("aclDnsNoNames"), "fine")]));
+      if (!dnsDialog.open) return;
+      const names = snapshot.hostnames || [], refresh = Number(snapshot.refresh_seconds) || 60, now = Date.now();
+      dnsSummary.replaceChildren(...(names.length ? dnsOverview(names, refresh) : []));
+      dnsStatusList.replaceChildren(...(names.length ? names.map(item => dnsHost(item, refresh, now)) : [el("p", t("aclDnsNoNames"), "empty")]));
     } catch (error) {
-      dnsStatusList.replaceChildren(el("p", error.message, "fine"));
-    } finally { button.disabled = false; }
+      dnsSummary.replaceChildren();
+      dnsStatusList.replaceChildren(el("p", error.message, "acl-dns-error"));
+    } finally { dnsLoading = false; button.disabled = false; }
   }
-  dnsStatus.addEventListener("toggle", () => { if (dnsStatus.open) void refreshDnsStatus(); });
+  const stopDnsRefresh = () => { if (dnsTimer) clearInterval(dnsTimer); dnsTimer = null; };
+  $("acl-dns-open").addEventListener("click", () => {
+    dnsSummary.replaceChildren(); dnsStatusList.replaceChildren();
+    if (!dnsDialog.open) dnsDialog.showModal();
+    void refreshDnsStatus();
+    stopDnsRefresh(); dnsTimer = setInterval(() => { if (!document.hidden) void refreshDnsStatus(); }, 5000);
+  });
+  $("acl-dns-close").addEventListener("click", () => dnsDialog.close());
+  dnsDialog.addEventListener("close", stopDnsRefresh);
   $("acl-dns-status-refresh").addEventListener("click", () => void refreshDnsStatus());
   const modeInputs = [...form.querySelectorAll('input[name="acl-profile-mode"]')];
   const selectedMode = () => modeInputs.find(node => node.checked)?.value || "allow_exceptions";

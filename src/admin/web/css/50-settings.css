@@ -6815,3 +6815,10 @@ html[data-button-style=compact] .file-log-tab {
   color: var(--text-subtle);
   font-size: 10px;
 }
+
+.switch-grid.tls-version-switches {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 2px;
+}

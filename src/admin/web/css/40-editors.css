@@ -651,6 +651,7 @@
   top: -14px;
   z-index: 3;
   background: var(--panel);
+  border-radius: var(--rp-radius-nested, 0px) var(--rp-radius-nested, 0px) 0 0;
   padding: 9px 0;
 }
 
@@ -694,6 +695,7 @@
   background: var(--panel);
   padding: 10px 0;
   border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--rp-radius-nested, 0px) var(--rp-radius-nested, 0px);
   z-index: 2;
 }
 
@@ -3158,4 +3160,245 @@ h2+.fine {
 
 .acl-profile-dialog #acl-profile-form>.card-heading>h2 {
   margin: 0 auto 0 0;
+}
+
+.tunnel-controls {
+  margin-bottom: 14px;
+}
+
+.stream-backend-row .redirect-rule-actions {
+  margin-top: 10px;
+}
+
+.acl-dns-dialog {
+  width: calc((min(860px, calc(100vw - 24px))) / var(--ui-scale, 1));
+}
+
+.acl-dns-summary {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+
+.acl-dns-summary:empty {
+  display: none;
+}
+
+.acl-dns-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--rp-progress-radius, 0px);
+  background: var(--line);
+}
+
+.acl-dns-bar i {
+  flex: 1 1 0;
+  min-width: 4px;
+}
+
+:is(.acl-dns-bar, .acl-dns-legend) .is-resolved i,
+.acl-dns-bar i.is-resolved,
+.acl-dns-host.is-resolved .acl-dns-dot {
+  background: var(--green);
+}
+
+:is(.acl-dns-bar, .acl-dns-legend) .is-pending i,
+.acl-dns-bar i.is-pending,
+.acl-dns-host.is-pending .acl-dns-dot {
+  background: var(--muted);
+}
+
+:is(.acl-dns-bar, .acl-dns-legend) .is-expired i,
+.acl-dns-bar i.is-expired,
+.acl-dns-host.is-expired .acl-dns-dot {
+  background: var(--notice-text);
+}
+
+:is(.acl-dns-bar, .acl-dns-legend) .is-failed i,
+.acl-dns-bar i.is-failed,
+.acl-dns-host.is-failed .acl-dns-dot {
+  background: var(--red);
+}
+
+.acl-dns-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.acl-dns-legend>span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.acl-dns-legend>span>i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.acl-dns-legend b {
+  color: var(--text);
+  font-family: var(--mono);
+}
+
+.acl-dns-legend>.fine {
+  margin: 0 0 0 auto;
+}
+
+.acl-dns-list {
+  display: grid;
+  gap: 10px;
+}
+
+.acl-dns-host {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-nested, 0px);
+  background: var(--panel2);
+}
+
+.acl-dns-host.is-failed {
+  border-color: var(--danger-line);
+}
+
+.acl-dns-host-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.acl-dns-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.acl-dns-name {
+  min-width: 0;
+  overflow: hidden;
+  font: 600 13px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acl-dns-state {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.acl-dns-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr) auto minmax(0, .8fr);
+  align-items: stretch;
+  gap: 8px;
+}
+
+.acl-dns-node {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-control, 0px);
+  background: var(--panel);
+}
+
+.acl-dns-node>small {
+  color: var(--muted);
+  font: 9px var(--mono);
+  letter-spacing: 1px;
+}
+
+.acl-dns-node>code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acl-dns-arrow {
+  align-self: center;
+  color: var(--text-subtle);
+}
+
+.acl-dns-ips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.acl-dns-ip {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-control, 0px);
+  background: var(--bg);
+  font-size: 11px;
+}
+
+.acl-dns-empty {
+  color: var(--muted);
+}
+
+.acl-dns-result.is-allowed {
+  border-color: var(--pill-live-line);
+}
+
+.acl-dns-result.is-allowed b {
+  color: var(--green);
+}
+
+.acl-dns-result.is-denied b {
+  color: var(--red);
+}
+
+.acl-dns-timing {
+  display: grid;
+  gap: 4px;
+}
+
+.acl-dns-timing .fine {
+  margin: 0;
+}
+
+.acl-dns-meter {
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--rp-progress-radius, 0px);
+  background: var(--line);
+}
+
+.acl-dns-meter i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.acl-dns-error {
+  margin: 0;
+  color: var(--red);
+  font-size: 12px;
+}
+
+@media (max-width: 700px) {
+  .acl-dns-flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .acl-dns-arrow {
+    transform: rotate(90deg);
+    justify-self: center;
+  }
 }
