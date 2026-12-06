@@ -914,6 +914,16 @@ mod tests {
         assert!(compile(c, 0, &policy()).is_err());
     }
     #[test]
+    fn invalid_section_is_named_in_the_error_and_non_ascii_server_header_loads() {
+        let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        config.server_header.value = "RustProxy 🍆 zażółć".into();
+        assert!(compile(config.clone(), 1, &policy()).is_ok());
+        config.server_header.value = "bad\r\nx: y".into();
+        let error = format!("{:#}", compile(config, 1, &policy()).unwrap_err());
+        assert!(error.starts_with("server_header: "), "{error}");
+    }
+
+    #[test]
     fn tls12_only_vhost_override_is_valid_without_http3_listener() {
         let mut c = demo_config("127.0.0.1:9000".parse().unwrap());
         c.vhosts[0].tls_policy = Some(crate::tls::ProtocolPolicy {

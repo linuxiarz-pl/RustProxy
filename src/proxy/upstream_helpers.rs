@@ -251,7 +251,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         traffic: state.traffic.clone(),
         _permit: permit,
     });
-    if let Ok(value) = HeaderValue::from_str(&request_id) {
+    if let Ok(value) = crate::headers::header_value(&request_id) {
         request.headers_mut().insert("x-request-id", value);
     }
     request.extensions_mut().insert(exchange.clone());
@@ -623,7 +623,7 @@ fn effective_host(request: &Request, tls: bool) -> Result<HeaderValue, ()> {
                 return Err(());
             }
         }
-        HeaderValue::from_str(authority.as_str()).map_err(|_| ())
+        crate::headers::header_value(authority.as_str()).map_err(|_| ())
     } else {
         if request.uri().scheme().is_some() || request.uri().authority().is_some() || count != 1 {
             return Err(());

@@ -135,7 +135,7 @@ impl Hit {
             *self.response.status_mut() = StatusCode::RANGE_NOT_SATISFIABLE;
             *self.response.body_mut() = Body::empty();
             self.response.headers_mut().insert(::http::header::CONTENT_RANGE,
-                HeaderValue::from_str(&format!("bytes */{full_len}")).expect("generated range"),
+                crate::headers::header_value(&format!("bytes */{full_len}")).expect("generated range"),
             );
             self.response
                 .headers_mut()
@@ -146,11 +146,11 @@ impl Hit {
         *self.response.status_mut() = StatusCode::PARTIAL_CONTENT;
         *self.response.body_mut() = Body::from(slice.clone());
         self.response.headers_mut().insert(::http::header::CONTENT_RANGE,
-            HeaderValue::from_str(&format!("bytes {start}-{end}/{full_len}"))
+            crate::headers::header_value(&format!("bytes {start}-{end}/{full_len}"))
                 .expect("generated range"),
         );
         self.response.headers_mut().insert(::http::header::CONTENT_LENGTH,
-            HeaderValue::from_str(&slice.len().to_string()).expect("generated length"),
+            crate::headers::header_value(&slice.len().to_string()).expect("generated length"),
         );
         self.body = slice;
         self

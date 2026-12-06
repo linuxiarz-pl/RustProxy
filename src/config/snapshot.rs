@@ -416,7 +416,7 @@ impl CompiledRoute {
             }
         }
         Ok(Some(
-            http::HeaderValue::from_str(target.as_str())
+            crate::headers::header_value(target.as_str())
                 .context("invalid redirect Location header")?,
         ))
     }

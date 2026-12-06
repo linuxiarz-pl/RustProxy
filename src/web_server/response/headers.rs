@@ -60,7 +60,7 @@ pub(super) fn builtin_error_response(status: StatusCode, method: &Method) -> Res
         CONTENT_TYPE,
         HeaderValue::from_static("text/html; charset=utf-8"),
     );
-    if let Ok(value) = HeaderValue::from_str(&length.to_string()) {
+    if let Ok(value) = crate::headers::header_value(&length.to_string()) {
         response.headers_mut().insert(CONTENT_LENGTH, value);
     }
     response
@@ -241,7 +241,7 @@ fn add_download_header(response: &mut Response, service: &CompiledService, path:
         "attachment; filename*=UTF-8''{}",
         percent_encode_segment(filename)
     );
-    if let Ok(value) = HeaderValue::from_str(&value) {
+    if let Ok(value) = crate::headers::header_value(&value) {
         response.headers_mut().insert(CONTENT_DISPOSITION, value);
     }
 }
@@ -396,11 +396,11 @@ fn if_range_allows(headers: &HeaderMap, etag: Option<&str>, modified: Option<Sys
 }
 
 fn add_validators(response: &mut Response, etag: Option<&str>, modified: Option<SystemTime>) {
-    if let Some(etag) = etag.and_then(|value| HeaderValue::from_str(value).ok()) {
+    if let Some(etag) = etag.and_then(|value| crate::headers::header_value(value).ok()) {
         response.headers_mut().insert(ETAG, etag);
     }
     if let Some(modified) = modified {
-        if let Ok(value) = HeaderValue::from_str(&httpdate::fmt_http_date(modified)) {
+        if let Ok(value) = crate::headers::header_value(&httpdate::fmt_http_date(modified)) {
             response.headers_mut().insert(LAST_MODIFIED, value);
         }
     }

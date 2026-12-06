@@ -175,7 +175,7 @@ impl Settings {
                 .ascii_serialization()
         };
         let public_host: Uri = issuer.as_str().parse()?;
-        let host_header = HeaderValue::from_str(
+        let host_header = crate::headers::header_value(
             public_host
                 .authority()
                 .context("OIDC issuer authority missing")?

@@ -8,7 +8,7 @@ fn force_ssl_location(host: &str, uri: &Uri, port: u16) -> Option<HeaderValue> {
     } else {
         format!("https://{host}:{port}{path}")
     };
-    HeaderValue::from_str(&location).ok()
+    crate::headers::header_value(&location).ok()
 }
 
 fn canonical_host_redirect(
@@ -42,7 +42,7 @@ fn canonical_host_redirect(
     let mut response = StatusCode::PERMANENT_REDIRECT.into_response();
     response.headers_mut().insert(
         http::header::LOCATION,
-        HeaderValue::from_str(&location).ok()?,
+        crate::headers::header_value(&location).ok()?,
     );
     response
         .headers_mut()

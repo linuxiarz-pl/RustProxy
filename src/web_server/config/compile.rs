@@ -163,7 +163,7 @@ impl Service {
                 !value.is_empty() && value.len() <= MAX_MIME_VALUE_BYTES,
                 "Web Service MIME value must be 1..256 bytes"
             );
-            HeaderValue::from_str(&value).context("invalid Web Service MIME header value")?;
+            crate::headers::header_value(&value).context("invalid Web Service MIME header value")?;
             ensure!(
                 normalized_mime_types.insert(extension, value).is_none(),
                 "duplicate Web Service MIME extension"
@@ -176,7 +176,7 @@ impl Service {
                 && self.default_mime_type.len() <= MAX_MIME_VALUE_BYTES,
             "Web Service default MIME type must be 1..256 bytes"
         );
-        HeaderValue::from_str(&self.default_mime_type)
+        crate::headers::header_value(&self.default_mime_type)
             .context("invalid Web Service default MIME header value")?;
         self.cache_control = self
             .cache_control
@@ -188,7 +188,7 @@ impl Service {
                 cache_control.len() <= MAX_CACHE_CONTROL_BYTES,
                 "Web Service Cache-Control must be at most 1024 bytes"
             );
-            HeaderValue::from_str(cache_control)
+            crate::headers::header_value(cache_control)
                 .context("invalid Web Service Cache-Control header value")?;
         }
 
@@ -217,7 +217,7 @@ impl Service {
                     && rule.cache_control.len() <= MAX_CACHE_CONTROL_BYTES,
                 "Web Service cache rule value must be 1..1024 bytes"
             );
-            HeaderValue::from_str(&rule.cache_control)
+            crate::headers::header_value(&rule.cache_control)
                 .context("invalid Web Service cache rule header value")?;
         }
 
@@ -243,7 +243,7 @@ impl Service {
                 value.len() <= MAX_HEADER_VALUE_BYTES,
                 "Web Service response header value must be at most 8192 bytes"
             );
-            HeaderValue::from_str(&value).context("invalid Web Service response header value")?;
+            crate::headers::header_value(&value).context("invalid Web Service response header value")?;
             ensure!(
                 normalized_headers.insert(name, value).is_none(),
                 "duplicate Web Service response header"
@@ -391,7 +391,7 @@ impl Service {
             .response_headers
             .iter()
             .map(|(name, value)| {
-                Ok::<_, anyhow::Error>((HeaderName::from_str(name)?, HeaderValue::from_str(value)?))
+                Ok::<_, anyhow::Error>((HeaderName::from_str(name)?, crate::headers::header_value(value)?))
             })
             .collect::<std::result::Result<Vec<_>, anyhow::Error>>()?;
         let cache_rules = self
@@ -407,7 +407,7 @@ impl Service {
                 };
                 Ok(CompiledCacheRule {
                     matcher,
-                    cache_control: HeaderValue::from_str(&rule.cache_control)?,
+                    cache_control: crate::headers::header_value(&rule.cache_control)?,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
@@ -475,10 +475,10 @@ impl Service {
             mime_types: self
                 .mime_types
                 .iter()
-                .map(|(extension, value)| Ok((extension.clone(), HeaderValue::from_str(value)?)))
+                .map(|(extension, value)| Ok((extension.clone(), crate::headers::header_value(value)?)))
                 .collect::<std::result::Result<BTreeMap<_, _>, http::header::InvalidHeaderValue>>(
                 )?,
-            default_mime_type: HeaderValue::from_str(&self.default_mime_type)?,
+            default_mime_type: crate::headers::header_value(&self.default_mime_type)?,
             cache_control: self
                 .cache_control
                 .as_deref()

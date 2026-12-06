@@ -97,7 +97,7 @@ impl MethodPolicy {
     }
     pub fn allow_header(&self) -> Option<http::HeaderValue> {
         (self.mode == MethodPolicyMode::Allow)
-            .then(|| self.methods.join(", ").parse::<http::HeaderValue>().ok())
+            .then(|| crate::headers::header_value(&self.methods.join(", ")).ok())
             .flatten()
     }
 }

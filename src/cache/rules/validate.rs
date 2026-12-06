@@ -360,7 +360,7 @@ fn validate_action(action: &RuleAction) -> Result<()> {
         RuleAction::SetRequestHeader { name, value } => {
             request_rule_header_name(name)?;
             ensure!(
-                value.len() <= 1024 && HeaderValue::from_str(value).is_ok(),
+                value.len() <= 1024 && crate::headers::header_value(value).is_ok(),
                 "invalid request header value"
             );
         }
@@ -418,7 +418,7 @@ fn validate_action(action: &RuleAction) -> Result<()> {
                 "header {header} cannot be changed by cache rules"
             );
             ensure!(
-                value.len() <= 1024 && HeaderValue::from_str(value).is_ok(),
+                value.len() <= 1024 && crate::headers::header_value(value).is_ok(),
                 "invalid header value"
             );
         }

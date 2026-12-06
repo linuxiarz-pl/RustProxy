@@ -95,7 +95,7 @@ fn policy_test_headers(input: Vec<PolicyTestHeader>) -> Result<http::HeaderMap, 
     for item in input {
         let name = http::HeaderName::from_bytes(item.name.as_bytes())
             .map_err(|_| policy_test_error("invalid test header name"))?;
-        let value = http::HeaderValue::from_str(&item.value)
+        let value = crate::headers::header_value(&item.value)
             .map_err(|_| policy_test_error("invalid test header value"))?;
         headers.append(name, value);
     }

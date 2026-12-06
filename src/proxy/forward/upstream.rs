@@ -23,7 +23,7 @@ if let Some(handshake) = &handshake {
             request.headers_mut().remove(::http::header::SEC_WEBSOCKET_KEY);
             request.headers_mut().remove(::http::header::SEC_WEBSOCKET_ACCEPT);
             if let Some(key) = handshake.upstream_key() {
-                if let Ok(key) = HeaderValue::from_str(key) {
+                if let Ok(key) = crate::headers::header_value(key) {
                     request.headers_mut().insert(::http::header::SEC_WEBSOCKET_KEY, key);
                 } else {
                     return error(

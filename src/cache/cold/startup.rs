@@ -125,11 +125,11 @@ impl Cache {
                 let origin_etag = file
                     .origin_etag
                     .as_deref()
-                    .and_then(|v| HeaderValue::from_str(v).ok());
+                    .and_then(|v| crate::headers::header_value(v).ok());
                 let origin_last_modified = file
                     .origin_last_modified
                     .as_deref()
-                    .and_then(|v| HeaderValue::from_str(v).ok());
+                    .and_then(|v| crate::headers::header_value(v).ok());
                 let stored_at = system_time_ms(file.stored_at_ms);
                 let current_age = file
                     .age_at_store_seconds

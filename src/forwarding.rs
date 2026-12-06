@@ -272,7 +272,7 @@ impl Compiled {
                 let peer_header = if let Some(cached) = cached {
                     cached.peer_header.clone()
                 } else {
-                    HeaderValue::from_str(peer_text.as_deref().unwrap_or(""))?
+                    crate::headers::header_value(peer_text.as_deref().unwrap_or(""))?
                 };
                 let by_text = cached.is_none().then(|| node(canonical(local.ip())));
                 let peer_node = cached.map_or_else(

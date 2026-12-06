@@ -338,7 +338,7 @@ pub async fn encode(
             .map(str::to_owned)
         {
             if !value.starts_with("W/") {
-                if let Ok(weak) = HeaderValue::from_str(&format!("W/{value}")) {
+                if let Ok(weak) = crate::headers::header_value(&format!("W/{value}")) {
                     response.headers_mut().insert(::http::header::ETAG, weak);
                 } else {
                     response.headers_mut().remove(::http::header::ETAG);

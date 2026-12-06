@@ -13,9 +13,12 @@ pub fn compile_with_active(
     active: &[crate::vhost::Listener],
 ) -> Result<Snapshot> {
     config.migrate_legacy_user_agent_blocking()?;
-    config.administration.validate(&config.tls)?;
-    config.logging.validate()?;
-    config.error_log.validate()?;
+    config
+        .administration
+        .validate(&config.tls)
+        .context("administration")?;
+    config.logging.validate().context("logging")?;
+    config.error_log.validate().context("error_log")?;
     let desired_admin = config.administration.resolved_listen(policy.admin_addr);
     ensure!(
         config.administration.listen.is_none()
@@ -25,10 +28,16 @@ pub fn compile_with_active(
     );
     let mut desired_policy = policy.clone();
     desired_policy.admin_addr = desired_admin;
-    config.listeners.validate(&desired_policy)?;
-    config.http2.validate()?;
-    config.docker_agents.validate(&config.listeners)?;
-    config.alerts.validate()?;
+    config
+        .listeners
+        .validate(&desired_policy)
+        .context("listeners")?;
+    config.http2.validate().context("http2")?;
+    config
+        .docker_agents
+        .validate(&config.listeners)
+        .context("docker_agents")?;
+    config.alerts.validate().context("alerts")?;
     let certificate_ids: HashSet<_> = config
         .tls
         .certificates
@@ -45,15 +54,15 @@ pub fn compile_with_active(
             );
         }
     }
-    config.prometheus.validate()?;
-    config.local_metrics.validate()?;
-    config.geoip_updates.validate()?;
-    config.cache.validate()?;
-    config.transform.validate()?;
-    config.pages.validate()?;
-    config.compression.validate()?;
-    config.server_header.validate()?;
-    let forwarding = config.forwarding.compile()?;
+    config.prometheus.validate().context("prometheus")?;
+    config.local_metrics.validate().context("local_metrics")?;
+    config.geoip_updates.validate().context("geoip_updates")?;
+    config.cache.validate().context("cache")?;
+    config.transform.validate().context("transform")?;
+    config.pages.validate().context("pages")?;
+    config.compression.validate().context("compression")?;
+    config.server_header.validate().context("server_header")?;
+    let forwarding = config.forwarding.compile().context("forwarding")?;
     ensure!(
         config.php_fpm_profiles.len() <= 128,
         "too many PHP-FPM profiles (max 128)"
@@ -189,8 +198,9 @@ pub fn compile_with_active(
         &config.vhosts,
         &config.redirects,
         &config.not_found_hosts,
-    )?;
-    let tls = crate::tls::compile(&effective_tls, policy.cert_dir.as_deref())?;
+    )
+    .context("tls")?;
+    let tls = crate::tls::compile(&effective_tls, policy.cert_dir.as_deref()).context("tls")?;
     let tls_http1 = tls
         .as_ref()
         .map(|base| crate::tls::variant(base, &effective_tls.policy, false))
@@ -222,7 +232,7 @@ pub fn compile_with_active(
         config_bytes <= MAX_CONFIG_BYTES,
         "configuration too large ({config_bytes} bytes, maximum {MAX_CONFIG_BYTES} bytes)"
     );
-    let listeners = crate::vhost::listener_plan(&config, &desired_policy)?;
+    let listeners = crate::vhost::listener_plan(&config, &desired_policy).context("listeners")?;
     crate::stream::validate(
         &mut config.streams,
         &listeners,
@@ -231,7 +241,8 @@ pub fn compile_with_active(
             .prometheus
             .enabled
             .then_some(config.prometheus.listen),
-    )?;
+    )
+    .context("streams")?;
     if config.prometheus.enabled {
         ensure!(
             !crate::vhost::socket_overlap(config.prometheus.listen, desired_policy.admin_addr)
@@ -264,9 +275,9 @@ pub fn compile_with_active(
     }
     guarded_bindings.sort();
     guarded_bindings.dedup();
-    let global_headers = config.headers.compile()?;
-    let global_policy = Arc::new(config.policy.compile()?);
-    let global_security = config.global_security.compile()?;
+    let global_headers = config.headers.compile().context("headers")?;
+    let global_policy = Arc::new(config.policy.compile().context("policy")?);
+    let global_security = config.global_security.compile().context("global_security")?;
     ensure!(
         config.host_policies.len() <= 256,
         "too many host ACL policies"
@@ -534,7 +545,7 @@ fn validate_location_response(response: Option<&crate::vhost::LocationResponse>)
     ensure!(
         !response.content_type.is_empty()
             && response.content_type.len() <= 256
-            && http::HeaderValue::from_str(&response.content_type).is_ok(),
+            && crate::headers::header_value(&response.content_type).is_ok(),
         "invalid location response content type"
     );
     Ok(())

@@ -63,7 +63,7 @@ impl ResponseOverrides {
                 BackendHeaderEdit::Set { name, value } => {
                     if let (Ok(header), Ok(value)) = (
                         http::HeaderName::from_bytes(name.as_bytes()),
-                        HeaderValue::from_str(value),
+                        crate::headers::header_value(value),
                     ) {
                         headers.insert(header, value);
                     }
@@ -216,7 +216,7 @@ impl CompiledRules {
                             header_owners.insert(key.clone(), rule.origin);
                             let header = http::HeaderName::from_bytes(key.as_bytes())
                                 .expect("validated request header");
-                            let value_header = HeaderValue::from_str(value)
+                            let value_header = crate::headers::header_value(value)
                                 .expect("validated request header value");
                             current.headers.insert(header, value_header);
                             outcome.header_edits.push(BackendHeaderEdit::Set {
@@ -345,7 +345,7 @@ impl CompiledRules {
                         header_owners.insert(key.clone(), rule.origin);
                         if let (Ok(header), Ok(value_header)) = (
                             http::HeaderName::from_bytes(key.as_bytes()),
-                            HeaderValue::from_str(value),
+                            crate::headers::header_value(value),
                         ) {
                             current.insert(header, value_header);
                             outcome.overrides.header_edits.push(BackendHeaderEdit::Set {
@@ -419,14 +419,14 @@ impl CompiledRules {
                         outcome.set.push((name.clone(), value.to_owned()));
                         current.insert(
                             http::HeaderName::from_bytes(name.as_bytes()).expect("validated name"),
-                            HeaderValue::from_str(value).expect("validated value"),
+                            crate::headers::header_value(value).expect("validated value"),
                         );
                     }
                     2 => {
                         outcome.defaults.push((name.clone(), value.to_owned()));
                         current.insert(
                             http::HeaderName::from_bytes(name.as_bytes()).expect("validated name"),
-                            HeaderValue::from_str(value).expect("validated value"),
+                            crate::headers::header_value(value).expect("validated value"),
                         );
                     }
                     _ => {
@@ -451,7 +451,7 @@ impl RequestRuleOutcome {
                 BackendHeaderEdit::Set { name, value } => {
                     if let (Ok(name), Ok(value)) = (
                         http::HeaderName::from_bytes(name.as_bytes()),
-                        HeaderValue::from_str(value),
+                        crate::headers::header_value(value),
                     ) {
                         headers.insert(name, value);
                     }
@@ -479,7 +479,7 @@ impl RequestRuleOutcome {
                 .collect();
             headers.remove(http::header::COOKIE);
             if !kept.is_empty() {
-                if let Ok(value) = HeaderValue::from_str(&kept.join("; ")) {
+                if let Ok(value) = crate::headers::header_value(&kept.join("; ")) {
                     headers.insert(http::header::COOKIE, value);
                 }
             }
@@ -519,7 +519,7 @@ impl RequestRuleOutcome {
         let replacement = if kept.is_empty() {
             None
         } else {
-            match HeaderValue::from_str(&kept.join("; ")) {
+            match crate::headers::header_value(&kept.join("; ")) {
                 Ok(value) => Some(value),
                 Err(_) => return,
             }
@@ -570,13 +570,13 @@ impl DeliverRuleOutcome {
             };
             match kind {
                 1 => {
-                    if let Ok(value) = HeaderValue::from_str(value) {
+                    if let Ok(value) = crate::headers::header_value(value) {
                         headers.insert(header, value);
                     }
                 }
                 2 => {
                     if !headers.contains_key(&header) {
-                        if let Ok(value) = HeaderValue::from_str(value) {
+                        if let Ok(value) = crate::headers::header_value(value) {
                             headers.insert(header, value);
                         }
                     }

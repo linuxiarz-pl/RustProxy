@@ -5,7 +5,7 @@ use super::{
 };
 use anyhow::{ensure, Result};
 use axum::{body::Body, response::Response};
-use http::{header::LOCATION, HeaderMap, HeaderValue, StatusCode};
+use http::{header::LOCATION, HeaderMap, StatusCode};
 use std::io;
 
 pub(super) async fn open_components(
@@ -69,7 +69,7 @@ pub(super) fn apply_rewrites(
             *response.status_mut() = status;
             response
                 .headers_mut()
-                .insert(LOCATION, HeaderValue::from_str(&target)?);
+                .insert(LOCATION, crate::headers::header_value(&target)?);
             return Ok(RewriteOutcome::Redirect(response));
         }
         path = next_path;

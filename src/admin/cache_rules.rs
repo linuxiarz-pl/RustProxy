@@ -53,7 +53,7 @@ fn cache_rule_headers(pairs: &[(String, String)]) -> Result<http::HeaderMap, Api
                 format!("invalid header name {name:?}"),
             )
         })?;
-        let value = http::HeaderValue::from_str(value.trim()).map_err(|_| {
+        let value = crate::headers::header_value(value.trim()).map_err(|_| {
             ApiError(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 format!("invalid value for header {name}"),

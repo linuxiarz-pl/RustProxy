@@ -74,6 +74,17 @@ mod tests {
         .is_err());
     }
     #[test]
+    fn stored_non_ascii_header_values_keep_loading() {
+        let custom = ServerHeader {
+            mode: ServerMode::Custom,
+            value: "RustProxy – zażółć 🍆".into(),
+        };
+        custom.validate().unwrap();
+        let mut headers = HeaderMap::new();
+        custom.apply(&mut headers);
+        assert_eq!(headers["server"].as_bytes(), "RustProxy – zażółć 🍆".as_bytes());
+    }
+    #[test]
     fn explicit_startup_binds_are_injected_and_cannot_be_removed() {
         let locks = StartupLocks {
             http: Some("127.0.0.1:18080".parse().unwrap()),

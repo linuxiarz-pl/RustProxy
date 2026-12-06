@@ -221,7 +221,7 @@ impl Page {
             }),
         );
         if !bodyless {
-            if let Ok(value) = HeaderValue::from_str(&length.to_string()) {
+            if let Ok(value) = crate::headers::header_value(&length.to_string()) {
                 headers.insert(::http::header::CONTENT_LENGTH, value);
             }
         }

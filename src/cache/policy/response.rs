@@ -97,7 +97,7 @@ pub fn normalize_static_cookie_vary(
     let mut candidate = headers.clone();
     candidate.remove(::http::header::VARY);
     if !retained.is_empty() {
-        let Ok(value) = HeaderValue::from_str(&retained.join(", ")) else {
+        let Ok(value) = crate::headers::header_value(&retained.join(", ")) else {
             return false;
         };
         candidate.insert(::http::header::VARY, value);

@@ -224,7 +224,7 @@ pub fn advertise(
     }
     if let Some(settings) = settings {
         let value = format!("h3=\":{}\"; ma={}", local.port(), settings.alt_svc_max_age);
-        if let Ok(value) = HeaderValue::from_str(&value) {
+        if let Ok(value) = crate::headers::header_value(&value) {
             headers.insert(::http::header::ALT_SVC, value);
         }
     }

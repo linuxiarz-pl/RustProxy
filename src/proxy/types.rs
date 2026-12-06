@@ -172,7 +172,7 @@ fn legacy_websocket_origin(
     if authority.is_empty() {
         return None;
     }
-    HeaderValue::from_str(&format!("{scheme}://{authority}")).ok()
+    crate::headers::header_value(&format!("{scheme}://{authority}")).ok()
 }
 
 fn upstream_request_target(

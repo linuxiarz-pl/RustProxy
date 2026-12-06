@@ -118,7 +118,7 @@ fn policy_terminal(terminal: crate::policy::TerminalResponse) -> Response {
     let mut response = (status, terminal.body).into_response();
     if let Some(location) = terminal
         .location
-        .and_then(|value| HeaderValue::from_str(&value).ok())
+        .and_then(|value| crate::headers::header_value(&value).ok())
     {
         response
             .headers_mut()

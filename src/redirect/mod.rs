@@ -389,7 +389,7 @@ impl CompiledRule {
         let cache = if self.cache_seconds == 0 {
             HeaderValue::from_static("no-store")
         } else {
-            HeaderValue::from_str(&format!("public, max-age={}", self.cache_seconds)).ok()?
+            crate::headers::header_value(&format!("public, max-age={}", self.cache_seconds)).ok()?
         };
         response
             .headers_mut()
@@ -462,7 +462,7 @@ impl CompiledRule {
             value.push('#');
             value.push_str(&fragment);
         }
-        HeaderValue::from_str(&value).ok()
+        crate::headers::header_value(&value).ok()
     }
 }
 

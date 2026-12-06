@@ -218,7 +218,7 @@ fn drop_vary_accept_encoding(headers: &mut HeaderMap) {
     }
     headers.remove(::http::header::VARY);
     if !retained.is_empty() {
-        if let Ok(value) = HeaderValue::from_str(&retained.join(", ")) {
+        if let Ok(value) = crate::headers::header_value(&retained.join(", ")) {
             headers.insert(::http::header::VARY, value);
         }
     }
@@ -233,7 +233,7 @@ fn transformed_etag(body: &[u8]) -> HeaderValue {
         let _ = write!(&mut value, "{byte:02x}");
     }
     value.push('"');
-    HeaderValue::from_str(&value).expect("sha256 validator is always a valid header")
+    crate::headers::header_value(&value).expect("sha256 validator is always a valid header")
 }
 
 fn transform_memory_required_bytes(

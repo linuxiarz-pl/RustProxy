@@ -613,5 +613,5 @@ pub fn timing_allow_origin_value(origins: &[String]) -> Result<Option<http::Head
             "Timing-Allow-Origin {origin:?} must be an origin such as https://app.example.com"
         );
     }
-    Ok(Some(http::HeaderValue::from_str(&origins.join(", "))?))
+    Ok(Some(crate::headers::header_value(&origins.join(", "))?))
 }

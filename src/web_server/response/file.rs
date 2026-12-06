@@ -60,7 +60,7 @@ async fn file_response_inner(
                 *response.status_mut() = StatusCode::RANGE_NOT_SATISFIABLE;
                 response.headers_mut().insert(
                     CONTENT_RANGE,
-                    HeaderValue::from_str(&format!("bytes */{length}")).unwrap(),
+                    crate::headers::header_value(&format!("bytes */{length}")).unwrap(),
                 );
                 response
                     .headers_mut()
@@ -105,7 +105,7 @@ async fn file_response_inner(
     let response_length = if let Some(boundary) = &boundary {
         response.headers_mut().insert(
             CONTENT_TYPE,
-            HeaderValue::from_str(&format!("multipart/byteranges; boundary={boundary}")).unwrap(),
+            crate::headers::header_value(&format!("multipart/byteranges; boundary={boundary}")).unwrap(),
         );
         let mime_text = mime.to_str().unwrap_or("application/octet-stream");
         let mut total = 0u64;
@@ -122,14 +122,14 @@ async fn file_response_inner(
         total = total.saturating_add(format!("--{boundary}--\r\n").len() as u64);
         response.headers_mut().insert(
             CONTENT_LENGTH,
-            HeaderValue::from_str(&total.to_string()).unwrap(),
+            crate::headers::header_value(&total.to_string()).unwrap(),
         );
         total
     } else {
         response.headers_mut().insert(CONTENT_TYPE, mime.clone());
         response.headers_mut().insert(
             CONTENT_LENGTH,
-            HeaderValue::from_str(&body_length.to_string()).unwrap(),
+            crate::headers::header_value(&body_length.to_string()).unwrap(),
         );
         body_length
     };
@@ -140,7 +140,7 @@ async fn file_response_inner(
     if let Some(range) = single_range {
         response.headers_mut().insert(
             CONTENT_RANGE,
-            HeaderValue::from_str(&format!("bytes {}-{}/{length}", range.start, range.end))
+            crate::headers::header_value(&format!("bytes {}-{}/{length}", range.start, range.end))
                 .unwrap(),
         );
     }
@@ -328,7 +328,7 @@ pub(super) fn directory_redirect(uri: &Uri, method: &Method) -> Response {
     } else {
         StatusCode::PERMANENT_REDIRECT
     };
-    if let Ok(value) = HeaderValue::from_str(&target) {
+    if let Ok(value) = crate::headers::header_value(&target) {
         response.headers_mut().insert(LOCATION, value);
     }
     response

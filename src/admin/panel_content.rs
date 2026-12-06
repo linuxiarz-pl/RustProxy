@@ -63,7 +63,7 @@ impl PanelContent {
             .insert(header::CONTENT_TYPE, HeaderValue::from_static(mime));
         response.headers_mut().insert(
             header::CONTENT_LENGTH,
-            HeaderValue::from_str(&body.len().to_string()).expect("valid length"),
+            crate::headers::header_value(&body.len().to_string()).expect("valid length"),
         );
         if let Some(name) = name {
             response

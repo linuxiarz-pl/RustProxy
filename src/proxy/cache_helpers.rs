@@ -162,7 +162,7 @@ fn local_location_response(spec: &crate::vhost::LocationResponse, method: &Metho
             Body::empty()
         })
         .unwrap_or_else(|_| (StatusCode::INTERNAL_SERVER_ERROR, Body::empty()).into_response());
-    if let Ok(value) = HeaderValue::from_str(&spec.content_type) {
+    if let Ok(value) = crate::headers::header_value(&spec.content_type) {
         response
             .headers_mut()
             .insert(::http::header::CONTENT_TYPE, value);
@@ -374,7 +374,7 @@ fn apply_timing_headers(
             .map(|origin| origin.0),
         server_timing_cache_desc(status, reason),
     );
-    if let Ok(value) = HeaderValue::from_str(&value) {
+    if let Ok(value) = crate::headers::header_value(&value) {
         response.headers_mut().append("server-timing", value);
     }
     if let Some(value) = &frontend.timing_allow_origin {
@@ -425,7 +425,7 @@ fn apply_backend_diagnostic_values(
     }
     if backend_header {
         if let Some(origin) = response.extensions().get::<OriginBackend>() {
-            if let Ok(value) = HeaderValue::from_str(&backend_diagnostic_label(&origin.0)) {
+            if let Ok(value) = crate::headers::header_value(&backend_diagnostic_label(&origin.0)) {
                 response.headers_mut().insert(LEGACY_BACKEND, value);
             }
         }
@@ -433,7 +433,7 @@ fn apply_backend_diagnostic_values(
     if backend_timing_header {
         if let Some(origin) = response.extensions().get::<OriginTiming>() {
             let value = format!("{:.2}ms", origin.0.as_secs_f64() * 1000.0);
-            if let Ok(value) = HeaderValue::from_str(&value) {
+            if let Ok(value) = crate::headers::header_value(&value) {
                 response.headers_mut().insert(BACKEND_TIME, value);
             }
         }

@@ -324,7 +324,7 @@ async fn forward_request(
                 StatusCode::TOO_MANY_REQUESTS,
                 "RustProxy: global request rate limit exceeded\n",
             );
-            if let Ok(value) = HeaderValue::from_str(&limited.retry_after_seconds.to_string()) {
+            if let Ok(value) = crate::headers::header_value(&limited.retry_after_seconds.to_string()) {
                 response
                     .headers_mut()
                     .insert(::http::header::RETRY_AFTER, value);
@@ -378,7 +378,7 @@ async fn forward_request(
                     StatusCode::TOO_MANY_REQUESTS,
                     "RustProxy: request rate limit exceeded\n",
                 );
-                if let Ok(value) = HeaderValue::from_str(&limited.retry_after_seconds.to_string()) {
+                if let Ok(value) = crate::headers::header_value(&limited.retry_after_seconds.to_string()) {
                     response
                         .headers_mut()
                         .insert(::http::header::RETRY_AFTER, value);

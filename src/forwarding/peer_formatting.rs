@@ -23,14 +23,14 @@ impl PeerFormatting {
             peer,
             local,
             peer_ip,
-            peer_header: HeaderValue::from_str(&peer_text).expect("IP text is a valid header"),
+            peer_header: crate::headers::header_value(&peer_text).expect("IP text is a valid header"),
             peer_node: if peer_ip.is_ipv4() {
                 peer_text
             } else {
                 node(peer_ip)
             },
             by_node: node(canonical(local.ip())),
-            port_header: HeaderValue::from_str(&local.port().to_string())
+            port_header: crate::headers::header_value(&local.port().to_string())
                 .expect("TCP port is a valid header"),
             untrusted_headers: std::sync::Mutex::new(None),
         }

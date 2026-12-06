@@ -53,11 +53,11 @@ async fn read_cold_metadata(storage_key: &Key, entry: &ColdEntry) -> Option<Cold
     let origin_etag = file
         .origin_etag
         .as_deref()
-        .and_then(|value| HeaderValue::from_str(value).ok());
+        .and_then(|value| crate::headers::header_value(value).ok());
     let origin_last_modified = file
         .origin_last_modified
         .as_deref()
-        .and_then(|value| HeaderValue::from_str(value).ok());
+        .and_then(|value| crate::headers::header_value(value).ok());
     if entry.has_validator != (origin_etag.is_some() || origin_last_modified.is_some()) {
         return None;
     }

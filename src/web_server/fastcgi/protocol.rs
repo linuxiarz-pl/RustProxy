@@ -347,7 +347,7 @@ pub(super) fn parse_cgi_headers(value: &[u8]) -> Result<(StatusCode, HeaderMap)>
         ) {
             continue;
         }
-        let value = HeaderValue::from_str(value.trim())?;
+        let value = crate::headers::header_value(value.trim())?;
         headers.append(name, value);
     }
     Ok((status, headers))

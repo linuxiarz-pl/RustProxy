@@ -155,7 +155,7 @@ impl Settings {
                 !value.is_empty()
                     && value.len() <= 256
                     && value.bytes().all(|byte| byte >= 0x20 && byte != 0x7f)
-                    && value.parse::<HeaderValue>().is_ok(),
+                    && crate::headers::header_value(value).is_ok(),
                 "cache.via_header must be a valid 1..256 byte HTTP header value"
             );
         }

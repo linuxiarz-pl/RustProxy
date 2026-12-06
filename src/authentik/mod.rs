@@ -74,7 +74,7 @@ impl forward_auth::Adapter for Adapter {
             let mut response = forward_auth::fail(StatusCode::FOUND);
             response.headers_mut().insert(
                 header::LOCATION,
-                HeaderValue::from_str(location.as_str()).map_err(|_| {
+                crate::headers::header_value(location.as_str()).map_err(|_| {
                     forward_auth::invalid("authentik", "invalid authentik redirect")
                 })?,
             );
@@ -176,7 +176,7 @@ impl Compiled {
         if host.is_empty() {
             return forward_auth::fail(StatusCode::BAD_REQUEST);
         }
-        if let Ok(host) = host.parse::<HeaderValue>() {
+        if let Ok(host) = crate::headers::header_value(&host) {
             outbound.headers_mut().insert(header::HOST, host);
         } else {
             return forward_auth::fail(StatusCode::BAD_REQUEST);

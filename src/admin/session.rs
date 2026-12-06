@@ -396,7 +396,7 @@ async fn guard(State(state): State<Arc<App>>, mut request: Request, next: Next) 
         if let (Some(secret), Some(session)) = (secret.as_deref(), session.as_ref()) {
             let remaining = session.expires_at.saturating_sub(auth::now());
             if remaining > 0 {
-                if let Ok(cookie) = HeaderValue::from_str(&auth::session_cookie(
+                if let Ok(cookie) = crate::headers::header_value(&auth::session_cookie(
                     secret,
                     admin_origin.secure,
                     remaining,
@@ -509,7 +509,7 @@ fn logged_out(secure_cookie: bool) -> Response {
     let mut response = Json(json!({"logged_out":true})).into_response();
     response.headers_mut().insert(
         SET_COOKIE,
-        HeaderValue::from_str(&auth::expired_cookie(secure_cookie))
+        crate::headers::header_value(&auth::expired_cookie(secure_cookie))
             .expect("static cookie attributes"),
     );
     response

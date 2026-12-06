@@ -223,7 +223,7 @@ fn pairs_to_headers(values: &[(String, String)]) -> Option<HeaderMap> {
     let mut headers = HeaderMap::new();
     for (name, value) in values {
         let name = name.parse::<http::HeaderName>().ok()?;
-        let value = HeaderValue::from_str(value).ok()?;
+        let value = crate::headers::header_value(value).ok()?;
         headers.append(name, value);
     }
     Some(headers)

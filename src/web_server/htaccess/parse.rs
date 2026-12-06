@@ -29,7 +29,7 @@ fn redirect_rule(parts: &[String], regex: bool) -> Result<SimpleRedirect> {
             "Redirect target must be a local absolute path or an explicit http(s) URL");
         ensure!(!replacement.contains('\\') && !replacement.contains('\r') && !replacement.contains('\n'),
             "Redirect target contains unsafe characters");
-        HeaderValue::from_str(replacement).context("invalid Redirect target")?;
+        crate::headers::header_value(replacement).context("invalid Redirect target")?;
         Some(replacement.to_owned())
     };
     let matcher = if regex {
@@ -244,7 +244,7 @@ fn parse_file(path: &Path, components: Vec<String>, config: &Config) -> Result<(
             }
             "addtype" => {
                 ensure!(parts.len() >= 3, "{}:{line_no}: AddType expects media/type and extension(s)", path.display());
-                let mime = HeaderValue::from_str(&parts[1]).context("invalid AddType media type")?;
+                let mime = crate::headers::header_value(&parts[1]).context("invalid AddType media type")?;
                 for extension in &parts[2..] {
                     ensure!(scope.mime_types.len() < MAX_HTACCESS_MIME_TYPES, "too many AddType extensions in .htaccess");
                     scope.mime_types.insert(normalize_extension(extension)?, mime.clone());
@@ -271,7 +271,7 @@ fn parse_file(path: &Path, components: Vec<String>, config: &Config) -> Result<(
                     "unset" => scope.headers.push(HeaderOp::Unset(name)),
                     "set" | "add" => {
                         ensure!(parts.len() > action_index + 2, "{}:{line_no}: Header {action} needs a value", path.display());
-                        let value = HeaderValue::from_str(&parts[action_index + 2..].join(" ")).context("invalid Header value")?;
+                        let value = crate::headers::header_value(&parts[action_index + 2..].join(" ")).context("invalid Header value")?;
                         if action == "set" { scope.headers.push(HeaderOp::Set(name, value)); } else { scope.headers.push(HeaderOp::Add(name, value)); }
                     }
                     _ => unsupported(&mut state, config, path, line_no, format!("unsupported Header action {action}"))?,
@@ -474,8 +474,8 @@ pub fn apply_response(compiled: Option<&Compiled>, response: &mut Response, path
     }
     if let Some(duration) = expiry {
         let seconds = duration.as_secs();
-        if let Ok(value) = HeaderValue::from_str(&format!("public, max-age={seconds}")) { response.headers_mut().insert(CACHE_CONTROL, value); }
-        if let Ok(value) = HeaderValue::from_str(&httpdate::fmt_http_date(SystemTime::now() + duration)) { response.headers_mut().insert(EXPIRES, value); }
+        if let Ok(value) = crate::headers::header_value(&format!("public, max-age={seconds}")) { response.headers_mut().insert(CACHE_CONTROL, value); }
+        if let Ok(value) = crate::headers::header_value(&httpdate::fmt_http_date(SystemTime::now() + duration)) { response.headers_mut().insert(EXPIRES, value); }
     }
 }
 
@@ -597,6 +597,6 @@ fn scoped_target(scope: &Scope, replacement: &str) -> String {
 fn redirect_response(status: StatusCode, location: &str) -> Result<Response> {
     let mut response = Response::new(Body::empty());
     *response.status_mut() = status;
-    response.headers_mut().insert(LOCATION, HeaderValue::from_str(location).context("invalid .htaccess redirect location")?);
+    response.headers_mut().insert(LOCATION, crate::headers::header_value(location).context("invalid .htaccess redirect location")?);
     Ok(response)
 }

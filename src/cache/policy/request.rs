@@ -81,7 +81,7 @@ fn compatible_freshness_headers<'a>(
                 .filter(|token| !token.eq_ignore_ascii_case("no-cache"))
                 .collect::<Vec<_>>();
             if !retained.is_empty() {
-                let Ok(value) = HeaderValue::from_str(&retained.join(", ")) else {
+                let Ok(value) = crate::headers::header_value(&retained.join(", ")) else {
                     return std::borrow::Cow::Borrowed(headers);
                 };
                 freshness.append(::http::header::PRAGMA, value);
@@ -111,7 +111,7 @@ fn compatible_freshness_headers<'a>(
                 })
                 .collect::<Vec<_>>();
             if !retained.is_empty() {
-                let Ok(value) = HeaderValue::from_str(&retained.join(", ")) else {
+                let Ok(value) = crate::headers::header_value(&retained.join(", ")) else {
                     return std::borrow::Cow::Borrowed(headers);
                 };
                 retained_values.push(value);

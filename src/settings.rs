@@ -443,7 +443,8 @@ impl ServerHeader {
                 !self.value.trim().is_empty(),
                 "custom Server header cannot be empty"
             );
-            self.value.parse::<HeaderValue>()?;
+            crate::headers::header_value(&self.value)
+                .context("invalid custom Server header value")?;
         }
         Ok(())
     }

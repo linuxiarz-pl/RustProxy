@@ -2,6 +2,10 @@ use anyhow::{bail, ensure, Context, Result};
 use http::{HeaderMap, HeaderName, HeaderValue};
 use serde::{Deserialize, Serialize};
 
+pub fn header_value(text: &str) -> Result<HeaderValue, http::header::InvalidHeaderValue> {
+    HeaderValue::from_bytes(text.as_bytes())
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Operation {
@@ -132,7 +136,7 @@ impl Template {
                 Segment::Var(var) => out.push_str(vars.get(*var).unwrap_or("-")),
             }
         }
-        HeaderValue::from_str(&out).ok()
+        crate::headers::header_value(&out).ok()
     }
 }
 #[derive(Debug, Default, Clone)]

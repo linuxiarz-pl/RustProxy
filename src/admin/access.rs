@@ -77,7 +77,7 @@ fn admin_request_authority(request: &Request, tls: bool) -> Result<String, ()> {
         if authority.contains('@') {
             return Err(());
         }
-        HeaderValue::from_str(authority).map_err(|_| ())?;
+        crate::headers::header_value(authority).map_err(|_| ())?;
         return Ok(authority.to_owned());
     }
 
@@ -88,7 +88,7 @@ fn admin_request_authority(request: &Request, tls: bool) -> Result<String, ()> {
     if authority.contains('@') {
         return Err(());
     }
-    HeaderValue::from_str(authority).map_err(|_| ())?;
+    crate::headers::header_value(authority).map_err(|_| ())?;
     Ok(authority.to_owned())
 }
 
@@ -311,7 +311,7 @@ pub fn https_redirect_router() -> Router {
             .map(|value| value.as_str())
             .unwrap_or("/");
         let location = format!("https://{raw_host}{path}");
-        match HeaderValue::from_str(&location) {
+        match crate::headers::header_value(&location) {
             Ok(location) => {
                 let mut response = StatusCode::PERMANENT_REDIRECT.into_response();
                 response

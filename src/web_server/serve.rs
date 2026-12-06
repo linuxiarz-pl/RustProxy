@@ -418,7 +418,7 @@ async fn serve_inner(
     );
     response.headers_mut().insert(
         CONTENT_LENGTH,
-        HeaderValue::from_str(&listing_bytes.to_string()).unwrap(),
+        crate::headers::header_value(&listing_bytes.to_string()).unwrap(),
     );
     response
         .headers_mut()

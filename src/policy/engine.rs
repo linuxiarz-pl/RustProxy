@@ -3,7 +3,7 @@ use super::{
     expression::MAX_VALUE,
     *,
 };
-use http::{HeaderMap, HeaderName, HeaderValue};
+use http::{HeaderMap, HeaderName};
 
 impl CompiledPolicy {
     pub fn apply(&self, stage: Stage, context: &mut Context, trace: bool) -> Outcome {
@@ -124,8 +124,10 @@ fn apply_action_inner(
                     if matches!(op, HeaderOp::Default) && headers.contains_key(name) {
                         return Ok(());
                     }
-                    let value = HeaderValue::from_str(text.as_deref().unwrap_or_default())
-                        .map_err(|_| "invalid rendered HTTP header; action skipped".to_owned())?;
+                    let value = crate::headers::header_value(text.as_deref().unwrap_or_default())
+                        .map_err(|_| {
+                        "invalid rendered HTTP header; action skipped".to_owned()
+                    })?;
                     if matches!(op, HeaderOp::Append) {
                         headers.append(name.clone(), value);
                     } else {
@@ -173,7 +175,7 @@ fn apply_action_inner(
                     return Err("replacement exceeded header limit; action skipped".into());
                 }
                 values.push(
-                    HeaderValue::from_str(&replaced)
+                    crate::headers::header_value(&replaced)
                         .map_err(|_| "invalid replacement header; action skipped".to_owned())?,
                 );
             }
@@ -240,7 +242,7 @@ fn apply_action_inner(
                 .unwrap_or_default();
             let location = location.as_ref().map(|t| render(t, context)).transpose()?;
             if let Some(location) = &location {
-                if location.is_empty() || HeaderValue::from_str(location).is_err() {
+                if location.is_empty() || crate::headers::header_value(location).is_err() {
                     return Err("invalid redirect Location; action skipped".into());
                 }
                 let local = location.starts_with('/')
@@ -333,7 +335,7 @@ fn normalize(
     if text.len() > MAX_VALUE {
         return Err("normalized header exceeds limit; action skipped".into());
     }
-    let value = HeaderValue::from_str(&text)
+    let value = crate::headers::header_value(&text)
         .map_err(|_| "invalid normalized header; action skipped".to_owned())?;
     headers.insert(name.clone(), value);
     Ok(())

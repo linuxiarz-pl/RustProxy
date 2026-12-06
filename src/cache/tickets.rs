@@ -342,7 +342,7 @@ impl Cache {
         }
         let hits = cached.hits.saturating_add(1);
         let mut headers = cached.headers.clone();
-        headers.insert(::http::header::AGE, HeaderValue::from_str(&cached.age.to_string()).ok()?);
+        headers.insert(::http::header::AGE, crate::headers::header_value(&cached.age.to_string()).ok()?);
         headers.append(::http::header::WARNING,
             HeaderValue::from_static("110 RustProxy \"Response is stale\""),
         );
