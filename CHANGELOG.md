@@ -2,6 +2,11 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.46.5 - TLS policy profiles
+
+- **TLS policy:** saving the *256-bit only* profile no longer fails with HTTP/3 enabled (QUIC keeps `TLS13_AES_128_GCM_SHA256` available as it requires, preferring the selected suites); each enabled TLS version must keep at least one of its suites; new *ECDSA certificates* and *RSA certificates* profiles; TLS 1.3 and 1.2 are switched in the table's group rows; the table shows certificate key types and warns about ECDSA P-384 certificates. Post-quantum key exchange is no longer labelled experimental.
+- **No TLS 1.1 or older:** RustProxy uses rustls, which does not implement SSL 3, TLS 1.0, TLS 1.1, RC4, MAC-then-encrypt (CBC) suites or suites without forward secrecy, so these cannot be enabled globally or per Vhost. Clients that need them require a separate TLS terminator in front of RustProxy. See the rustls documentation: https://docs.rs/rustls/latest/rustls/manual/_04_features/index.html#non-features
+
 ## 0.46.4 - TLS 0-RTT and dependency updates
 
 - **TLS 1.3 early data (0-RTT):** optional switch in Settings → TLS policy (off by default) for TLS and HTTP/3. Early `GET`, `HEAD` and `OPTIONS` requests are forwarded with `Early-Data: 1`; other early requests receive `425 Too Early` (RFC 8470). Per-Vhost overrides can disable it.

@@ -461,7 +461,7 @@ async fn certificate_inventory(State(state): State<Arc<App>>) -> Json<Value> {
             "issuer":cert.issuer,"certificate_issuer":metadata.and_then(|value| value.issuer.clone()),
             "not_before":metadata.and_then(|value| value.not_before.clone()),"not_after":metadata.and_then(|value| value.not_after.clone()),
             "not_before_unix":metadata.and_then(|value| value.not_before_unix),"not_after_unix":metadata.and_then(|value| value.not_after_unix),
-            "days_remaining":metadata.and_then(|value| value.days_remaining),"expiry_status":metadata.map(|value| value.expiry_status).unwrap_or("unknown"),
+            "days_remaining":metadata.and_then(|value| value.days_remaining),"key_algorithm":metadata.and_then(|value| value.key_algorithm.clone()),"expiry_status":metadata.map(|value| value.expiry_status).unwrap_or("unknown"),
             "renewal":renewal,"renewal_status":renewal.map(|value| value.status.as_str()),
             "last_renewal_attempt":renewal.map(|value| value.last_checked).filter(|value| *value > 0),
             "last_renewal_error":renewal.filter(|value| value.status == "failed").map(|value| value.message.as_str()),

@@ -516,6 +516,9 @@
   bindSettingsForm("tls-policy-form", next => {
     if (!$("tls-policy-12").checked && !$("tls-policy-13").checked) throw fieldError($("tls-policy-12"), t("tlsPolicyVersionRequired"));
     if ($("tls-policy-pqc").checked && !$("tls-policy-13").checked) throw fieldError($("tls-policy-13"), t("tlsPqcTls13Required"));
+    const chosenSuites = $("tls-policy-ciphers").value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean);
+    if (chosenSuites.length && $("tls-policy-13").checked && !chosenSuites.some(name => name.startsWith("TLS13_"))) throw fieldError($("tls-policy-13"), t("tlsSuitesTls13Required"));
+    if (chosenSuites.length && $("tls-policy-12").checked && !chosenSuites.some(name => !name.startsWith("TLS13_"))) throw fieldError($("tls-policy-12"), t("tlsSuitesTls12Required"));
     if ($("tls-policy-early").checked && !$("tls-policy-13").checked) throw fieldError($("tls-policy-13"), t("tlsEarlyTls13Required"));
     next.tls ||= {}; next.tls.policy = { tls12: $("tls-policy-12").checked, tls13: $("tls-policy-13").checked, cipher_suites: $("tls-policy-ciphers").value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean), post_quantum: $("tls-policy-pqc").checked, early_data: $("tls-policy-early").checked };
   }, "tls");

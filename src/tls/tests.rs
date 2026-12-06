@@ -350,6 +350,57 @@ mod tests {
     }
 
     #[test]
+    fn strong_only_suites_build_quic_without_aes128() {
+        let dir = private_tempdir();
+        initialize_default(dir.path()).unwrap();
+        let mut settings = Settings::default();
+        settings.policy.cipher_suites = [
+            "TLS13_AES_256_GCM_SHA384",
+            "TLS13_CHACHA20_POLY1305_SHA256",
+            "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
+            "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384",
+        ]
+        .map(String::from)
+        .to_vec();
+        let tls = compile(&settings, Some(dir.path())).unwrap().unwrap();
+        assert!(crate::http3::crypto(&tls, &settings.policy).is_ok());
+        settings.policy.post_quantum = true;
+        assert!(crate::http3::crypto(&tls, &settings.policy).is_ok());
+    }
+
+    #[test]
+    fn certificate_metadata_reports_the_public_key_algorithm() {
+        for (algorithm, expected) in [
+            (&rcgen::PKCS_ECDSA_P256_SHA256, "ECDSA P-256"),
+            (&rcgen::PKCS_ECDSA_P384_SHA384, "ECDSA P-384"),
+            (&rcgen::PKCS_ED25519, "Ed25519"),
+        ] {
+            let key = rcgen::KeyPair::generate_for(algorithm).unwrap();
+            let cert = rcgen::CertificateParams::new(vec!["key.example".into()])
+                .unwrap()
+                .self_signed(&key)
+                .unwrap();
+            let metadata = certificate_public_metadata(cert.pem().as_bytes()).unwrap();
+            assert_eq!(metadata.key_algorithm.as_deref(), Some(expected));
+        }
+    }
+
+    #[test]
+    fn each_enabled_version_needs_its_own_cipher_suite() {
+        let mut policy = ProtocolPolicy {
+            cipher_suites: vec!["TLS13_AES_256_GCM_SHA384".into()],
+            ..ProtocolPolicy::default()
+        };
+        let error = policy.validate().unwrap_err().to_string();
+        assert!(error.contains("TLS 1.2"), "{error}");
+        policy.tls12 = false;
+        policy.validate().unwrap();
+        policy.cipher_suites = vec!["TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384".into()];
+        let error = policy.validate().unwrap_err().to_string();
+        assert!(error.contains("TLS 1.3"), "{error}");
+    }
+
+    #[test]
     fn administration_tls_supports_default_and_selected_certificate() {
         let dir = private_tempdir();
         initialize_default(dir.path()).unwrap();

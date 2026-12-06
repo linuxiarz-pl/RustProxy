@@ -23,6 +23,8 @@ window.rustProxyTlsConfigurator = (() => {
     modern: { tls12: false, tls13: true, suites: [] },
     recommended: { tls12: true, tls13: true, suites: [] },
     strong: { tls12: true, tls13: true, suites: names => names.filter(name => /AES_256|CHACHA20/.test(name)) },
+    ecdsa: { tls12: true, tls13: true, suites: names => names.filter(name => name.startsWith("TLS13_") || name.includes("_ECDSA_")) },
+    rsa: { tls12: true, tls13: true, suites: names => names.filter(name => name.startsWith("TLS13_") || name.includes("_RSA_")) },
   };
   function meta(name) {
     const tls13 = name.startsWith("TLS13_");
@@ -36,6 +38,7 @@ window.rustProxyTlsConfigurator = (() => {
     if (!textarea || textarea.dataset.tlsConfigurator) return null;
     textarea.dataset.tlsConfigurator = "1";
     for (const id of ["tls-policy-effective", "tls-policy-available"]) { const node = $(id); if (node) node.hidden = true; }
+    const versionSwitches = box12.closest(".tls-version-switches"); if (versionSwitches) versionSwitches.hidden = true;
     const holder = textarea.closest("label"); if (holder) holder.hidden = true; else textarea.hidden = true;
     const root = el("div", undefined, "tls-configurator");
     (holder || textarea).after(root);
@@ -66,9 +69,12 @@ window.rustProxyTlsConfigurator = (() => {
       head.append(headRow); table.append(head);
       const body = el("tbody");
       for (const [label, version, enabled] of [["TLS 1.3", true, box13.checked], ["TLS 1.2", false, box12.checked]]) {
-        const group = el("tr", undefined, "tls-config-group"), cell = el("td"); cell.colSpan = 6;
-        cell.append(el("strong", label), el("span", enabled ? t("tlsVersionOn") : t("tlsVersionOff"), `pill ${enabled ? "live" : ""}`.trim()));
-        group.append(cell); body.append(group);
+        const group = el("tr", undefined, "tls-config-group"), toggleCell = el("td"), cell = el("td"); cell.colSpan = 5;
+        const toggle = el("input", undefined, "switch"); toggle.type = "checkbox"; toggle.checked = enabled; toggle.dataset.version = version ? "13" : "12";
+        toggle.setAttribute("aria-label", label);
+        toggleCell.append(toggle);
+        cell.append(el("strong", label), el("span", enabled ? t("tlsVersionOn") : t("tlsVersionOff"), `pill tls-config-state ${enabled ? "live" : ""}`.trim()));
+        group.append(toggleCell, cell); body.append(group);
         for (const name of names.filter(item => meta(item).tls13 === version)) {
           const info = meta(name), row = el("tr"), check = el("input", undefined, "switch"); check.type = "checkbox"; check.checked = active.has(name); check.disabled = !enabled; check.dataset.suite = name;
           check.setAttribute("aria-label", name);
@@ -83,6 +89,13 @@ window.rustProxyTlsConfigurator = (() => {
       }
       table.append(body);
       table.addEventListener("change", event => {
+        if (event.target.matches("input[data-version]")) {
+          const box = event.target.dataset.version === "13" ? box13 : box12;
+          box.checked = event.target.checked;
+          if (!box13.checked) pqc.checked = false;
+          box.dispatchEvent(new Event("change", { bubbles: true }));
+          return;
+        }
         if (!event.target.matches("input[data-suite]")) return;
         const chosen = [...table.querySelectorAll("input[data-suite]:checked")].map(input => input.dataset.suite);
         const off = [...table.querySelectorAll("input[data-suite]:disabled")].filter(input => active.has(input.dataset.suite)).map(input => input.dataset.suite);
@@ -132,7 +145,26 @@ window.rustProxyTlsConfigurator = (() => {
         list.append(li);
       }
       compat.append(list);
-      return [card, compat, checks, el("p", t("tlsGradeNote"), "fine")];
+      const quicNote = box13.checked && !suites.includes("TLS13_AES_128_GCM_SHA256") ? i18n(el("p", t("tlsQuicAes128Note"), "fine tls-config-cert-warning"), "tlsQuicAes128Note") : null;
+      return [card, compat, checks, certificateKeys(), quicNote, el("p", t("tlsGradeNote"), "fine")].filter(Boolean);
+    }
+    function certificateKeys() {
+      const certs = [...(typeof certificateInventory !== "undefined" ? certificateInventory.values() : [])].filter(cert => cert.key_algorithm);
+      if (!certs.length) return null;
+      const box = el("div", undefined, "tls-config-certs");
+      box.append(i18n(el("span", t("tlsCertificateKeys"), "small-label"), "tlsCertificateKeys"));
+      const counts = new Map();
+      for (const cert of certs) counts.set(cert.key_algorithm, [...(counts.get(cert.key_algorithm) || []), cert.id]);
+      const chips = el("div", undefined, "tls-config-cert-chips");
+      for (const [algorithm, ids] of counts) { const chip = el("span", `${algorithm} · ${ids.length}`, "pill"); chip.title = ids.join(", "); chips.append(chip); }
+      box.append(chips);
+      const p384 = counts.get("ECDSA P-384") || [];
+      if (p384.length) box.append(el("p", t("tlsCertificateP384").replace("{certificates}", p384.join(", ")), "fine tls-config-cert-warning"));
+      const ecdsa = [...counts.keys()].some(name => name.startsWith("ECDSA")), rsa = [...counts.keys()].some(name => name.startsWith("RSA"));
+      const tls12 = effective().filter(name => !meta(name).tls13);
+      if (box12.checked && ecdsa && !tls12.some(name => meta(name).auth === "ECDSA")) box.append(el("p", t("tlsCertificateNoEcdsaSuites"), "fine tls-config-cert-warning"));
+      if (box12.checked && rsa && !tls12.some(name => meta(name).auth === "RSA")) box.append(el("p", t("tlsCertificateNoRsaSuites"), "fine tls-config-cert-warning"));
+      return box;
     }
     function syncPresetState() {
       const chosen = selected(), names = available();

@@ -81,7 +81,46 @@ pub struct CertificateMetadata {
     pub not_after_unix: Option<i64>,
     pub days_remaining: Option<i64>,
     pub issuer: Option<String>,
+    pub key_algorithm: Option<String>,
     pub expiry_status: &'static str,
+}
+
+fn public_key_algorithm(spki: &[u8]) -> Option<String> {
+    let mut offset = 0;
+    let (tag, algorithm) = der_tlv(spki, &mut offset).ok()?;
+    if tag != 0x30 {
+        return None;
+    }
+    let (_, key) = der_tlv(spki, &mut offset).ok()?;
+    let mut algorithm_offset = 0;
+    let (oid_tag, oid) = der_tlv(algorithm, &mut algorithm_offset).ok()?;
+    if oid_tag != 0x06 {
+        return None;
+    }
+    match oid {
+        [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01] => {
+            let mut key_offset = 0;
+            let (_, sequence) = der_tlv(key.get(1..)?, &mut key_offset).ok()?;
+            let mut sequence_offset = 0;
+            let (_, modulus) = der_tlv(sequence, &mut sequence_offset).ok()?;
+            let significant = modulus.iter().skip_while(|byte| **byte == 0).count();
+            Some(format!("RSA {}", significant * 8))
+        }
+        [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01] => {
+            let (_, curve) = der_tlv(algorithm, &mut algorithm_offset).ok()?;
+            Some(
+                match curve {
+                    [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07] => "ECDSA P-256",
+                    [0x2b, 0x81, 0x04, 0x00, 0x22] => "ECDSA P-384",
+                    [0x2b, 0x81, 0x04, 0x00, 0x23] => "ECDSA P-521",
+                    _ => "ECDSA",
+                }
+                .to_owned(),
+            )
+        }
+        [0x2b, 0x65, 0x70] => Some("Ed25519".to_owned()),
+        _ => None,
+    }
 }
 
 fn der_text(tag: u8, raw: &[u8]) -> Option<String> {
@@ -273,6 +312,10 @@ fn certificate_public_metadata(certificate: &[u8]) -> Result<CertificateMetadata
     let mut validity_offset = 0;
     let (not_before_tag, not_before_raw) = der_tlv(validity, &mut validity_offset)?;
     let (not_after_tag, not_after_raw) = der_tlv(validity, &mut validity_offset)?;
+    let _subject = der_tlv(tbs, &mut tbs_offset)?;
+    let key_algorithm = der_tlv(tbs, &mut tbs_offset)
+        .ok()
+        .and_then(|(tag, spki)| (tag == 0x30).then(|| public_key_algorithm(spki)).flatten());
     let not_before = x509_time(not_before_tag, not_before_raw);
     let not_after = x509_time(not_after_tag, not_after_raw);
     let now = std::time::SystemTime::now()
@@ -301,6 +344,7 @@ fn certificate_public_metadata(certificate: &[u8]) -> Result<CertificateMetadata
         not_after_unix: not_after.map(|(_, value)| value),
         days_remaining,
         issuer: certificate_issuer_name(issuer),
+        key_algorithm,
         expiry_status,
     })
 }

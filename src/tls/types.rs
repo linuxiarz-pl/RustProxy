@@ -95,11 +95,12 @@ impl ProtocolPolicy {
             self.cipher_suites.clone()
         };
         ensure!(
-            effective.iter().any(|suite| {
-                (self.tls13 && suite.starts_with("TLS13_"))
-                    || (self.tls12 && !suite.starts_with("TLS13_"))
-            }),
-            "selected TLS cipher suites do not match the enabled protocol versions"
+            !self.tls13 || effective.iter().any(|suite| suite.starts_with("TLS13_")),
+            "TLS 1.3 is enabled but no TLS 1.3 cipher suite is selected"
+        );
+        ensure!(
+            !self.tls12 || effective.iter().any(|suite| !suite.starts_with("TLS13_")),
+            "TLS 1.2 is enabled but no TLS 1.2 cipher suite is selected"
         );
         Ok(())
     }
@@ -176,6 +177,13 @@ fn base_provider(post_quantum: bool) -> rustls::crypto::CryptoProvider {
         .retain(|group| group.name() != hybrid.name());
     provider.kx_groups.insert(0, hybrid);
     provider
+}
+
+pub(crate) fn quic_initial_suite(post_quantum: bool) -> Option<rustls::SupportedCipherSuite> {
+    base_provider(post_quantum)
+        .cipher_suites
+        .into_iter()
+        .find(|suite| suite.suite() == rustls::CipherSuite::TLS13_AES_128_GCM_SHA256)
 }
 
 pub fn cipher_suite_names() -> Vec<String> {

@@ -34,13 +34,24 @@ pub fn crypto(
         policy.allows_http3(),
         "HTTP/3 requires TLS 1.3 and a TLS 1.3 cipher suite"
     );
-    let provider = crate::tls::provider_for(policy)?;
+    let mut provider = crate::tls::provider_for(policy)?;
+    let required = !provider
+        .cipher_suites
+        .iter()
+        .any(|suite| suite.suite() == rustls::CipherSuite::TLS13_AES_128_GCM_SHA256);
+    if required {
+        provider.cipher_suites.push(
+            crate::tls::quic_initial_suite(policy.post_quantum)
+                .ok_or_else(|| anyhow::anyhow!("QUIC requires TLS13_AES_128_GCM_SHA256"))?,
+        );
+    }
     let mut quic = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
         .with_protocol_versions(&[&rustls::version::TLS13])?
         .with_no_client_auth()
         .with_cert_resolver(tls.cert_resolver.clone());
     quic.alpn_protocols = vec![b"h3".to_vec()];
     quic.max_early_data_size = if policy.early_data { u32::MAX } else { 0 };
+    quic.ignore_client_order = required;
     Ok(Arc::new(quinn::crypto::rustls::QuicServerConfig::try_from(
         quic,
     )?))
