@@ -351,7 +351,7 @@ fn build_raw_client(factory: &ClientFactory) -> Result<RawProxyClient> {
     } else {
         backend.protocol
     };
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(crate::tls::ring_provider());
     let trust_roots = if backend.tls_verify {
         roots(backend)?
     } else {

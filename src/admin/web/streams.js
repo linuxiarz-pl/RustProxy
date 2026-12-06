@@ -138,9 +138,9 @@
   function syncBackendRow(row) {
     const s = row._summary; if (!s) return;
     const id = get(row, "backend-id").value.trim(), name = get(row, "backend-name").value.trim(), enabled = get(row, "backend-enabled").checked, drain = get(row, "backend-drain").checked;
-    s.sumId.textContent = name && name !== id ? `${name} (${id || "—"})` : (id || "—"); s.healthTitle.textContent = id || "—";
+    s.sumId.textContent = name && name !== id ? `${name} (${id || "-"})` : (id || "-"); s.healthTitle.textContent = id || "-";
     s.sumWeight.textContent = `${t("streamWeightShort")} ${get(row, "backend-weight").value || 1}`;
-    s.sumAddress.textContent = get(row, "backend-address").value.trim() || "—";
+    s.sumAddress.textContent = get(row, "backend-address").value.trim() || "-";
     row.classList.toggle("is-disabled", !enabled); s.sumState.setAttribute("aria-label", t(enabled ? "enabled" : "vhDisabled"));
     const chips = [];
     if (drain) chips.push(t("streamChipDrain"));

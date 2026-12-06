@@ -47,7 +47,7 @@ Go 1.22+ is required only for the manual build, not for a DEB/RPM installation. 
 1. Allow port `9876` **only from the RustProxy server** in the Docker-host firewall. The default example listens on `0.0.0.0:9876`.
 2. On the Docker host run `sudo rustproxy-docker-agent provision-code` (agent 0.37.0+). It prints one `RPDA1-…` code with the HTTPS endpoint, the Bearer token and the certificate SHA-256 fingerprint. The code **contains the secret token**; paste it only into the panel. Use `--endpoint-host` to put a different host/IP in the code.
 3. In **Settings → Docker agents** press **Paste provisioning code** (or open **Provisioning code** in an existing agent to update a rotated token) and paste it. The panel fills in the name, the agent ID (generated from the name like Vhost IDs, editable until saved), endpoint, token and fingerprint. Older agents: enter endpoint, token and fingerprint manually. Each agent is a collapsible row (state, name and ID, endpoint, transport security, connection status, Enabled); expanded it holds the provisioning code, diagnostics and the sections **Connection**, **Authentication & TLS**, **Domains & certificates** and **Default publishing**, plus **Test connection** and **Remove**.
-4. Assign **Domains** (at least one; the first, marked ★, is the master domain for new Docker vhosts — click ★ on another domain to make it the master), choose **Certificates** (*Automatic* or a list of certificates), the listener IDs and optional ACL profiles and **Default backend IP**, then save.
+4. Assign **Domains** (at least one; the first, marked ★, is the master domain for new Docker vhosts. Click ★ on another domain to make it the master), choose **Certificates** (*Automatic* or a list of certificates), the listener IDs and optional ACL profiles and **Default backend IP**, then save.
 5. Use **Docker vhosts → Refresh agents** and check that discovery succeeds before publishing.
 
 ### Domains
@@ -58,10 +58,10 @@ The same domain may be assigned to **several agents** (for example two Docker ho
 
 ### Certificates
 
-- **Automatic** (no certificate selected, the default): generated vhosts behave like a Vhost left on *Global SNI / default certificate* — every requested name gets the stored certificate whose SNI/SAN names cover it.
+- **Automatic** (no certificate selected, the default): generated vhosts behave like a Vhost left on *Global SNI / default certificate*. Every requested name gets the stored certificate whose SNI/SAN names cover it.
 - **Selected certificates**: each generated vhost uses the selected certificate covering **all** its names (exact names beat wildcards, then the narrowest certificate). If none covers them, it falls back to the generic SNI/default certificate, so each name can still be served by the matching stored certificate. The per-service editor shows which certificate will be used. *Accept certificate/domain mismatch* forces the first selected certificate when none covers the names.
 
-In the certificate list every name is labelled with what it covers — *main domain*, *www*, *wildcard* or *subdomain* — for example `example.com (main domain), *.example.com (wildcard)`. Wildcard certificates suggested as agent domains show the certificate ID and *(wildcard)*.
+In the certificate list every name is labelled with what it covers, *main domain*, *www*, *wildcard* or *subdomain*, for example `example.com (main domain), *.example.com (wildcard)`. Wildcard certificates suggested as agent domains show the certificate ID and *(wildcard)*.
 
 A previously selected single `certificate_id` is migrated to `certificate_ids: [certificate_id]`.
 
@@ -69,7 +69,7 @@ A previously selected single `certificate_id` is migrated to `certificate_ids: [
 
 The agent default backend IP is chosen from the **addresses the agent detected** or entered as **Custom address…**. The list is grouped into *Recommended* (primary route, public address or `RUSTPROXY_DOCKER_ADVERTISE_IP` override, the primary one marked ★), *Other host interfaces* and, from agent 0.37.1, *Container bridges* (`docker0`, `br-*`, `podman*`, `cni-*`, `virbr*`), which are reachable only when RustProxy runs on the same host. *Automatic* keeps the per-service choice (bind address, primary IP, detected addresses). The list fills after the first successful poll.
 
-Agent 0.37.2 lists every active host interface again on systemd installations: the unit now allows `AF_NETLINK`, which the interface enumeration needs, and when netlink is still blocked (older unit, hardened container) the agent falls back to `/proc/net/if_inet6`, `/proc/net/fib_trie` and `/proc/net/route`. After upgrading, reinstall the unit (`install -m 0644 rustproxy-docker-agent.service /etc/systemd/system/`, `systemctl daemon-reload`, restart) so all addresses — not only the routed and public ones — appear. The agent default IP option is no longer listed a second time under the detected addresses, because *Auto / agent default* already shows it.
+Agent 0.37.2 lists every active host interface again on systemd installations: the unit now allows `AF_NETLINK`, which the interface enumeration needs, and when netlink is still blocked (older unit, hardened container) the agent falls back to `/proc/net/if_inet6`, `/proc/net/fib_trie` and `/proc/net/route`. After upgrading, reinstall the unit (`install -m 0644 rustproxy-docker-agent.service /etc/systemd/system/`, `systemctl daemon-reload`, restart) so all addresses, not only the routed and public ones, appear. The agent default IP option is no longer listed a second time under the detected addresses, because *Auto / agent default* already shows it.
 
 ### Host diagnostics
 
@@ -108,7 +108,7 @@ Also supported: `rustproxy.websockets`, `rustproxy.cache`, `rustproxy.compressio
 
 ### Container state and history
 
-Agents 0.37.0+ report per published container its state and health check, CPU usage, memory (without page cache) with its limit and restart count; the service row shows them as separate chips — state with uptime (green when running), health check, CPU and RAM with a fill bar against the memory limit (amber from 75 %, red from 90 %) and restarts (amber above zero) — and Prometheus exports `rust_proxy_docker_container_*`. Containers whose image defines no `HEALTHCHECK` are shown as *no health check* (`health: "none"`) and are judged only by their state (running is fine; restarting, exited or dead raise an alert). The small CPU, memory, load and network charts in **Agent details** are sampled in the browser from the agent polls while the page is open, like the other panel charts; RustProxy does not store history.
+Agents 0.37.0+ report per published container its state and health check, CPU usage, memory (without page cache) with its limit and restart count; the service row shows them as separate chips, state with uptime (green when running), health check, CPU and RAM with a fill bar against the memory limit (amber from 75 %, red from 90 %) and restarts (amber above zero), and Prometheus exports `rust_proxy_docker_container_*`. Containers whose image defines no `HEALTHCHECK` are shown as *no health check* (`health: "none"`) and are judged only by their state (running is fine; restarting, exited or dead raise an alert). The small CPU, memory, load and network charts in **Agent details** are sampled in the browser from the agent polls while the page is open, like the other panel charts; RustProxy does not store history.
 
 ### Test connection and one-time codes
 
@@ -116,7 +116,7 @@ Agents 0.37.0+ report per published container its state and health check, CPU us
 
 ### Overview cards
 
-Six optional Overview cards (hidden by default; enable them in the Overview layout editor or **Settings → Appearance → Dashboard layout**): **Docker agents** (connected/enabled), **Docker apps** (published vhosts with a healthy backend, down, checking, missing and discovered services), **Docker app requests** (request rate across all Docker vhosts with a chart), **Docker hosts network** (combined host RX/TX rate with a chart), **Docker hosts load** (CPU/memory bars and load per host) and **Containers** (running/total, images, Docker/Podman host count). They read the compact `docker` object in `/api/status` and the live view. Every card type can be added up to four times, so you can place the same card once per agent next to each other. The hidden-cards lists (layout editors and **Settings → Appearance**) show each type once: with two or more agents choose **All agents** or one agent next to it and add it; the next free copy is used. A visible card keeps its agent selector, and its title shows the selected agent instead of *#2–#4*. The choice is stored per administrator (`docker_widget_agents` in `/api/preferences`); a card whose agent was removed falls back to all agents.
+Six optional Overview cards (hidden by default; enable them in the Overview layout editor or **Settings → Appearance → Dashboard layout**): **Docker agents** (connected/enabled), **Docker apps** (published vhosts with a healthy backend, down, checking, missing and discovered services), **Docker app requests** (request rate across all Docker vhosts with a chart), **Docker hosts network** (combined host RX/TX rate with a chart), **Docker hosts load** (CPU/memory bars and load per host) and **Containers** (running/total, images, Docker/Podman host count). They read the compact `docker` object in `/api/status` and the live view. Every card type can be added up to four times, so you can place the same card once per agent next to each other. The hidden-cards lists (layout editors and **Settings → Appearance**) show each type once: with two or more agents choose **All agents** or one agent next to it and add it; the next free copy is used. A visible card keeps its agent selector, and its title shows the selected agent instead of *#2-#4*. The choice is stored per administrator (`docker_widget_agents` in `/api/preferences`); a card whose agent was removed falls back to all agents.
 
 The self-signed certificate is persistent. RustProxy pins its exact fingerprint; if replaced, update the pin. A trusted CA-issued certificate can use normal CA and hostname verification instead. Plain HTTP is available only by explicit opt-out and exposes the token in transit.
 
@@ -142,7 +142,7 @@ Agent inventory polling is separate from the panel's live status refresh. Since 
 
 ## Publish a discovered application
 
-Endpoints that belong together are **grouped**: every published port of one Docker Compose / Podman Compose project (all its services and replicas), or of one plain container with several ports, appears under a collapsible group header showing the project or container name, the number of endpoints, how many are published and their hostnames. Single endpoints stay ungrouped. Sorting and search work inside groups; the collapsed state is remembered in the browser. Grouping is display only — each port is still published and configured on its own.
+Endpoints that belong together are **grouped**: every published port of one Docker Compose / Podman Compose project (all its services and replicas), or of one plain container with several ports, appears under a collapsible group header showing the project or container name, the number of endpoints, how many are published and their hostnames. Single endpoints stay ungrouped. Sorting and search work inside groups; the collapsed state is remembered in the browser. Grouping is display only: each port is still published and configured on its own.
 
 In **Docker vhosts**, select the service and set:
 
@@ -186,7 +186,7 @@ These are **HTTP requests processed by RustProxy**, not the application's Docker
 
 ### Cache and Traffic scopes for generated Docker Vhosts
 
-The **Cache** and **Traffic** pages list **all effectively compiled reverse-proxy vhosts**, including active Docker publications; they do not limit the selector to Vhosts saved in the ordinary-Vhosts configuration. Selectors display **container name — hostname (Docker: agent name)** when observed, and retain the stable generated Vhost ID as the underlying API value and tooltip. A temporarily missing container falls back to its saved hostname; it is not shown as an opaque Docker hash in the normal selector. Cache scope counters, per-service effective cache settings, object lists, purge and invalidation use the same generated ID. The full API responses include `vhosts[].label`, `vhosts[].docker` and `catalog_version`; the last changes when Docker publication inventory changes even if the persisted configuration `revision` does not. Polling clients use `catalog_version` to reload the full scope list. If a label-only publication disappears while selected, the Cache/Traffic panel resets the invalid scope to **All Vhosts** instead of repeatedly polling a now-unknown ID.
+The **Cache** and **Traffic** pages list **all effectively compiled reverse-proxy vhosts**, including active Docker publications; they do not limit the selector to Vhosts saved in the ordinary-Vhosts configuration. Selectors display **container name: hostname (Docker: agent name)** when observed, and retain the stable generated Vhost ID as the underlying API value and tooltip. A temporarily missing container falls back to its saved hostname; it is not shown as an opaque Docker hash in the normal selector. Cache scope counters, per-service effective cache settings, object lists, purge and invalidation use the same generated ID. The full API responses include `vhosts[].label`, `vhosts[].docker` and `catalog_version`; the last changes when Docker publication inventory changes even if the persisted configuration `revision` does not. Polling clients use `catalog_version` to reload the full scope list. If a label-only publication disappears while selected, the Cache/Traffic panel resets the invalid scope to **All Vhosts** instead of repeatedly polling a now-unknown ID.
 
 ### If a Docker container temporarily disappears
 
@@ -211,7 +211,7 @@ The Docker request-rate chart uses the **same adaptive Y range as ordinary Vhost
 - **Agent error:** verify firewall, TLS fingerprint/CA, bearer token, service state, advertised host and TCP route.
 - **503 generated Vhost:** verify running container, published TCP port, selected IP/bind address, backend protocol and health check.
 - **Wrong application hostname:** check the master domain, alias expansion, DNS and conflicting ordinary Vhosts.
-- **Invalid provisioning code:** copy the whole `RPDA1-…` line; codes from agents older than 0.37.0 do not exist — enter the values manually.
+- **Invalid provisioning code:** copy the whole `RPDA1-…` line; codes from agents older than 0.37.0 do not exist. Enter the values manually.
 - **No host diagnostics:** the agent is older than 0.37.0, `RUSTPROXY_DOCKER_SYSTEM_INFO=false` is set, or the value cannot be read on that host.
 - **Docker service not listed:** agent reports only eligible running containers with published non-loopback TCP bindings.
 

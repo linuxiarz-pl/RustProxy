@@ -1,3 +1,4 @@
+pub mod early;
 include!("tls/types.rs");
 include!("tls/external_paths.rs");
 include!("tls/server_config.rs");

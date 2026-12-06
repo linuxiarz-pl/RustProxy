@@ -90,7 +90,7 @@
             const file = group.files.find(item => item.id === id);
             if (file) return (Number(file.rotation) || 0) === 0 ? groupLabel(group) : `${groupLabel(group)} · .${file.rotation}`;
         }
-        return id || "—";
+        return id || "-";
     }
     async function loadInventory() {
         const value = await api("/api/file-logs");
@@ -110,7 +110,7 @@
     function entryTime(entry) {
         if (entry.time_ms) return formatDateTime(Number(entry.time_ms));
         if (entry.timestamp) return String(entry.timestamp);
-        return "—";
+        return "-";
     }
     function entrySummary(entry) {
         if (entry.reason || entry.protocol_error) return entry.reason || entry.protocol_error;
@@ -118,7 +118,7 @@
         if (entry.error || entry.error_detail) return entry.error || entry.error_detail;
         if (entry.message) return entry.message;
         if (entry.raw) return entry.raw;
-        return entry.outcome || "—";
+        return entry.outcome || "-";
     }
     function nestedValue(entry, path) {
         let value = entry;
@@ -129,7 +129,7 @@
         return value;
     }
     function displayValue(value) {
-        if (value === undefined || value === null || value === "") return "—";
+        if (value === undefined || value === null || value === "") return "-";
         if (typeof value === "object") return JSON.stringify(value);
         return String(value);
     }

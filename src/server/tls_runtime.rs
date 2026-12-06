@@ -39,7 +39,7 @@ async fn serve_inner(
                 if let Some(m) = &metrics {
                     m.connections.fetch_add(1, Ordering::Relaxed); m.active_connections.fetch_add(1, Ordering::Relaxed);
                 }
-                let lease = Arc::new(ConnectionLease { _permit: permit, metrics: metrics.clone() });
+                let lease = Arc::new(ConnectionLease { _permit: permit, metrics: metrics.clone(), early: Default::default() });
                 let router = router.clone(); let stop = shutdown.clone(); let tls = tls.clone(); let metrics = metrics.clone();
                 let frontend_state = frontend_state.clone();
                 tasks.spawn(async move {
@@ -105,6 +105,33 @@ async fn serve_inner(
                                 );
                                 return;
                             };
+                            if config.max_early_data_size > 0 {
+                                let early = lease.early.clone();
+                                let tokio_rustls::StartHandshake { accepted, io, .. } = start;
+                                let accepted = match accepted.into_connection(config) {
+                                    Ok(conn) => {
+                                        let accept = crate::tls::early::EarlyStream::accept(io, conn, early);
+                                        tokio::select! {
+                                            _ = stop.cancelled() => return,
+                                            accepted = tokio::time::timeout_at(deadline, accept) => accepted,
+                                        }
+                                    }
+                                    Err((error, _)) => Ok(Err(std::io::Error::new(std::io::ErrorKind::InvalidData, error))),
+                                };
+                                match accepted {
+                                    Ok(Ok(stream)) => {
+                                        let h2 = stream.connection().alpn_protocol() == Some(b"h2".as_slice());
+                                        frontend_tls_connection(
+                                            stream, h2, &state, router, peer, local, host, lease, stop, grace,
+                                            http2_settings,
+                                        )
+                                        .await;
+                                    }
+                                    Ok(Err(error)) => frontend_tls_failure(&state, "tls_handshake_error", error, peer, local, host),
+                                    Err(_) => frontend_tls_failure(&state, "tls_handshake_timeout", "TLS handshake timeout", peer, local, host),
+                                }
+                                return;
+                            }
                             let accepted = tokio::select! {
                                 _ = stop.cancelled() => return,
                                 accepted = tokio::time::timeout_at(deadline, start.into_stream(config)) => accepted,
@@ -112,42 +139,14 @@ async fn serve_inner(
                             match accepted {
                                 Ok(Ok(stream)) => {
                                     let h2 = stream.get_ref().1.alpn_protocol() == Some(b"h2".as_slice());
-                                    state.metrics.tls_connections.fetch_add(1, Ordering::Relaxed);
-                                    if h2 { state.metrics.http2_connections.fetch_add(1, Ordering::Relaxed); }
-                                    let extended_connect = h2 && state.config.load().websocket_rfc8441_on(local, true);
-                                    connection(
-                                        stream,
-                                        router,
-                                        peer,
-                                        local,
-                                        Transport { tls: true },
-                                        host.clone(),
-                                        h2,
-                                        extended_connect,
-                                        false,
-                                        Some(state.clone()),
-                                        lease,
-                                        stop,
-                                        grace,
+                                    frontend_tls_connection(
+                                        stream, h2, &state, router, peer, local, host, lease, stop, grace,
                                         http2_settings,
-                                        Default::default(),
                                     )
                                     .await;
                                 },
-                                Ok(Err(error)) => {
-                                    state.metrics.tls_handshake_errors.fetch_add(1, Ordering::Relaxed);
-                                    log_protocol_error(
-                                        Some(&state), "tls_handshake_error", error, peer, local,
-                                        "tls", "", 0, host.clone(),
-                                    );
-                                },
-                                Err(_) => {
-                                    state.metrics.tls_handshake_errors.fetch_add(1, Ordering::Relaxed);
-                                    log_protocol_error(
-                                        Some(&state), "tls_handshake_timeout", "TLS handshake timeout",
-                                        peer, local, "tls", "", 0, host.clone(),
-                                    );
-                                },
+                                Ok(Err(error)) => frontend_tls_failure(&state, "tls_handshake_error", error, peer, local, host),
+                                Err(_) => frontend_tls_failure(&state, "tls_handshake_timeout", "TLS handshake timeout", peer, local, host),
                             }
                         }
                         Some(TlsMode::Fixed(config, plaintext_router)) => {
@@ -286,6 +285,59 @@ async fn serve_inner(
     while tasks.join_next().await.is_some() {}
     Ok(())
 }
+#[allow(clippy::too_many_arguments)]
+async fn frontend_tls_connection<I>(
+    stream: I,
+    h2: bool,
+    state: &Arc<App>,
+    router: Router,
+    peer: SocketAddr,
+    local: SocketAddr,
+    host: Option<String>,
+    lease: Arc<ConnectionLease>,
+    stop: CancellationToken,
+    grace: Duration,
+    http2_settings: Http2Connections,
+) where
+    I: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    state.metrics.tls_connections.fetch_add(1, Ordering::Relaxed);
+    if h2 {
+        state.metrics.http2_connections.fetch_add(1, Ordering::Relaxed);
+    }
+    let extended_connect = h2 && state.config.load().websocket_rfc8441_on(local, true);
+    connection(
+        stream,
+        router,
+        peer,
+        local,
+        Transport { tls: true },
+        host,
+        h2,
+        extended_connect,
+        false,
+        Some(state.clone()),
+        lease,
+        stop,
+        grace,
+        http2_settings,
+        Default::default(),
+    )
+    .await;
+}
+
+fn frontend_tls_failure(
+    state: &Arc<App>,
+    kind: &'static str,
+    error: impl std::fmt::Display,
+    peer: SocketAddr,
+    local: SocketAddr,
+    host: Option<String>,
+) {
+    state.metrics.tls_handshake_errors.fetch_add(1, Ordering::Relaxed);
+    log_protocol_error(Some(state), kind, error, peer, local, "tls", "", 0, host);
+}
+
 #[derive(Clone, Copy, Debug)]
 enum H2ShutdownCause {
     Idle,

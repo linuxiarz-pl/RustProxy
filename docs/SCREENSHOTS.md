@@ -36,7 +36,7 @@ Reusable Web Services for static sites and PHP applications, with presets, deliv
 
 ## Certificates
 
-Certificate inventory with summary tiles, search and filters (all, expiring, assigned, unassigned), days left and usage per certificate. An expanded certificate shows where it is used — Vhosts, redirects, 404 hosts, Docker vhosts and Docker agents, with hostname coverage — together with its details, renewal status and files.
+Certificate inventory with summary tiles, search and filters (all, expiring, assigned, unassigned), days left and usage per certificate. An expanded certificate shows where it is used, Vhosts, redirects, 404 hosts, Docker vhosts and Docker agents, with hostname coverage, together with its details, renewal status and files.
 
 ![Certificates](images/certificates.png)
 

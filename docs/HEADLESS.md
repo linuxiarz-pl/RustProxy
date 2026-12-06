@@ -18,7 +18,7 @@ Available since 0.38.0.
 | ACME issuance and auto-renewal | panel and renewal pipeline | `headless.acme` / `--acme-domains`, `--acme-auto` (since 0.40.0); state in `<data-dir>/certs/headless-acme.json` |
 | Certificate files | import in the panel | `headless.tls` / `--tls-cert-file`, `--tls-cert-dir` (since 0.40.0) |
 | Configuration file | optional | required, unless `--route` is used (since 0.40.0) |
-| Automatic reload on file change | — | `"watch": true` / `--watch` (since 0.40.0) |
+| Automatic reload on file change | - | `"watch": true` / `--watch` (since 0.40.0) |
 | Forced certificate renewal | **Force renewal now** in Automatic renewal, `POST /api/acme/renew` with `force`, `rust-proxy tls renew --id ID --force` | `rust-proxy --headless tls renew [--force] [--id NAME]` (since 0.40.1) |
 | Software update check | on | off |
 | Health endpoint | optional `--health-listen` | optional `--health-listen` |
@@ -314,7 +314,7 @@ How it works:
 
 ### Forcing a new certificate (`tls renew --force`)
 
-Since 0.40.1 the running service can be asked to request a certificate **now**, even if it is not due yet — for example after a key compromise, after switching from `staging` to production, or after a CA revocation:
+Since 0.40.1 the running service can be asked to request a certificate **now**, even if it is not due yet. For example after a key compromise, after switching from `staging` to production, or after a CA revocation:
 
 ```bash
 # re-issue every headless ACME certificate (explicit and acme.auto)
@@ -363,7 +363,7 @@ rust-proxy --headless --data-dir /var/lib/rustproxy serve \
 
 - Each `--route` (environment `RUST_PROXY_ROUTES`, routes separated by `;`) becomes a vhost with WebSockets and `X-Forwarded-For`, balanced over the listed backends (up to 32) with the same defaults as a vhost in the file (default algorithm, TCP health checks every 5 s, so a backend takes traffic a few seconds after start once it passes them); retries, HTTP health checks and other balancing options are set in a file vhost. Private and loopback backends are allowed because the operator listed them. `*` as the host answers every name no other vhost claims.
 - `--force-https` (`RUST_PROXY_FORCE_HTTPS=1`) redirects plain HTTP to HTTPS (308) for these vhosts; ACME HTTP-01 challenges are still answered.
-- Routes can be combined with `--config`: they are added to the file's vhosts (a vhost id that already exists in the file is an error). Anything beyond this — cache, ACL, authentication, routes per path — belongs in the file.
+- Routes can be combined with `--config`: they are added to the file's vhosts (a vhost id that already exists in the file is an error). Anything beyond this, cache, ACL, authentication, routes per path, belongs in the file.
 - `systemctl reload` / `SIGHUP` works without a file too; it re-reads certificate files and the ACME state.
 
 ### Automatic reload (`--watch`)
@@ -372,7 +372,7 @@ Like Traefik's file provider with `watch`: with `"watch": true` (or `--watch`, `
 
 ### Certificate status (`/certificates`)
 
-With `--health-listen`, `GET /certificates` returns every active certificate — id, source (`configuration`, `file`, `acme`, `acme-auto`), default flag, bound hosts, names from the certificate, issuer, `not_after`, `days_remaining`, `expiry_status` — and the state of each headless ACME request (`valid`, `issuing`, `waiting`, `failed` with the last error, failures and next check). It contains only public certificate data; keep the listener on loopback or a private network like `/healthz`.
+With `--health-listen`, `GET /certificates` returns every active certificate, id, source (`configuration`, `file`, `acme`, `acme-auto`), default flag, bound hosts, names from the certificate, issuer, `not_after`, `days_remaining`, `expiry_status`, and the state of each headless ACME request (`valid`, `issuing`, `waiting`, `failed` with the last error, failures and next check). It contains only public certificate data; keep the listener on loopback or a private network like `/healthz`.
 
 ```bash
 curl -s http://127.0.0.1:9091/certificates | jq '.certificates[] | {id, source, covered_hosts, days_remaining}'

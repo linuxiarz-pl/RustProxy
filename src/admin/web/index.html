@@ -3683,19 +3683,19 @@
                                                 data-i18n="localMetricsRefresh">Refresh</button>
                                         </div>
                                         <div class="local-metrics-storage-total"><strong
-                                                id="local-metrics-storage-total">—</strong>
+                                                id="local-metrics-storage-total">-</strong>
                                             <span data-i18n="localMetricsStorageTotalNote">SQLite database + WAL +
                                                 SHM</span>
                                         </div>
                                         <div class="local-metrics-storage-changes">
                                             <div><span data-i18n="localMetricsGrowth1h">Change · 1 h</span><strong
-                                                    id="local-metrics-growth-1h">—</strong></div>
+                                                    id="local-metrics-growth-1h">-</strong></div>
                                             <div><span data-i18n="localMetricsGrowth24h">Change · 24 h</span><strong
-                                                    id="local-metrics-growth-24h">—</strong></div>
+                                                    id="local-metrics-growth-24h">-</strong></div>
                                         </div>
                                         <p class="notice local-metrics-forecast" aria-live="polite">
                                             <span><span data-i18n="localMetricsForecastTitle">Estimated size at selected
-                                                    retention</span>: <b id="local-metrics-storage-forecast">—</b>
+                                                    retention</span>: <b id="local-metrics-storage-forecast">-</b>
                                                 <small id="local-metrics-storage-forecast-detail"
                                                     data-i18n="localMetricsForecastWaiting">Needs at least 15 minutes of
                                                     growth measurements.</small></span>
@@ -3718,15 +3718,15 @@
                                         <dl class="local-metrics-storage-parts">
                                             <div>
                                                 <dt data-i18n="localMetricsDatabasePart">Database</dt>
-                                                <dd id="local-metrics-database-size">—</dd>
+                                                <dd id="local-metrics-database-size">-</dd>
                                             </div>
                                             <div>
                                                 <dt>WAL</dt>
-                                                <dd id="local-metrics-wal-size">—</dd>
+                                                <dd id="local-metrics-wal-size">-</dd>
                                             </div>
                                             <div>
                                                 <dt>SHM</dt>
-                                                <dd id="local-metrics-shm-size">—</dd>
+                                                <dd id="local-metrics-shm-size">-</dd>
                                             </div>
                                         </dl>
                                         <div class="local-metrics-storage-path"><span
@@ -4153,7 +4153,7 @@
                                         (days)</span><input id="admin-session-days" min="7" max="30" step="1"
                                         type="number" required="" /></label>
                                 <p class="fine" data-i18n="administrationSessionDaysHelp">Browser sessions use an
-                                    absolute 7–30 day lifetime.</p>
+                                    absolute 7-30 day lifetime.</p>
                                 <h3 class="subheading" data-i18n="panelCompressionTitle">Panel content compression</h3>
                                 <div class="switch-grid">
                                     <label class="check"><input class="switch" id="admin-compression-zstd"
@@ -4549,6 +4549,15 @@
                                     <a href="/docs#doc=docs%2FTRANSPORT.md" target="_blank" rel="noopener noreferrer"
                                         data-i18n="tlsPqcDocs">Learn about PQC, compatibility
                                         and testing (documentation)</a>
+                                </div>
+                                <div class="tls-pqc-control">
+                                    <label class="check"><input class="switch" id="tls-policy-early" type="checkbox" />
+                                        <span data-i18n="tlsEarlyLabel">TLS 1.3 early data (0-RTT)</span>
+                                    </label>
+                                    <p class="fine" data-i18n="tlsEarlyHelp">Resumed TLS 1.3 and HTTP/3 connections
+                                        can send the first request without waiting for the handshake. Only GET, HEAD
+                                        and OPTIONS run early (backends receive Early-Data: 1); other requests get 425
+                                        Too Early and are retried by the client. Disabled by default.</p>
                                 </div>
                                 <p class="fine" id="tls-policy-key-exchange"></p>
                                 <p class="fine tls-policy-effective" id="tls-policy-effective"></p>
@@ -5613,15 +5622,15 @@ curl -sS -D - -o /dev/null \
                         <div class="vh-grid">
                             <label><span data-i18n="webServicePhpConnectTimeout">Connect timeout (ms)</span><input
                                     id="web-service-php-connect-timeout" min="50" max="60000" step="1"
-                                    type="number" /><small class="fine" data-i18n="phpHintConnectTimeout">FastCGI socket connection timeout in milliseconds: 1000 = 1 second. Range: 50–60000.</small></label>
+                                    type="number" /><small class="fine" data-i18n="phpHintConnectTimeout">FastCGI socket connection timeout in milliseconds: 1000 = 1 second. Range: 50-60000.</small></label>
                             <label><span data-i18n="webServicePhpRequestTimeout">Total FastCGI request timeout
                                     (ms)</span><input id="web-service-php-request-timeout" min="100" max="3600000"
                                     step="1" type="number" /><small class="fine" data-i18n="phpHintRequestTimeout">Time
                                     for the complete FastCGI exchange; e.g.
-                                    30000 = 30 s (100–3600000).</small></label>
+                                    30000 = 30 s (100-3600000).</small></label>
                             <label><span data-i18n="webServicePhpConcurrency">Max concurrent FastCGI requests</span><input
                                     id="web-service-php-concurrency" min="1" max="4096" step="1" type="number" /><small
-                                    class="fine" data-i18n="phpHintConcurrency">Maximum concurrent FastCGI requests (PHP, CGI) per service: e.g. 64. Exhaustion returns 503. Range: 1–4096.</small></label>
+                                    class="fine" data-i18n="phpHintConcurrency">Maximum concurrent FastCGI requests (PHP, CGI) per service: e.g. 64. Exhaustion returns 503. Range: 1-4096.</small></label>
                             <label><span data-i18n="webServicePhpBodyLimit">FastCGI request body limit (bytes, 0 =
                                     unlimited)</span><input id="web-service-php-body-limit" min="0" max="8589934592"
                                     step="1" type="number" /><small class="fine" data-i18n="phpHintBodyLimit">Bytes, not
@@ -5631,7 +5640,7 @@ curl -sS -D - -o /dev/null \
                                     bytes</span><input id="web-service-php-header-limit" min="4096" max="1048576"
                                     step="1" type="number" /><small class="fine" data-i18n="phpHintHeaderLimit">Max PHP
                                     response-header size in bytes; default
-                                    65536 = 64 KiB (4096–1048576).</small></label>
+                                    65536 = 64 KiB (4096-1048576).</small></label>
                             <label><span data-i18n="webServicePhpStderrLimit">Max FastCGI stderr log bytes</span><input
                                     id="web-service-php-stderr-limit" min="0" max="65536" step="1"
                                     type="number" /><small class="fine" data-i18n="phpHintStderrLimit">Maximum FastCGI STDERR bytes logged per request: e.g. 4096. 0 disables stderr capture (max 65536).</small></label>
@@ -5806,7 +5815,7 @@ TENANT = main</code></pre>
                 line; names start with A-Z and then contain A-Z, 0-9 or underscore (max 64 characters). Values are
                 static, up to 8192 bytes each; no placeholders are expanded. Do not use SCRIPT_FILENAME, HTTP_* or
                 PHP_VALUE/PHP_ADMIN_VALUE here.</p>
-            <h3 data-i18n="webServicePhpDocsValuesTitle">PHP_VALUE — regular php.ini overrides</h3>
+            <h3 data-i18n="webServicePhpDocsValuesTitle">PHP_VALUE: regular php.ini overrides</h3>
             <pre><code>memory_limit = 256M
 upload_max_filesize = 64M
 post_max_size = 64M
@@ -5819,7 +5828,7 @@ date.timezone = Europe/Warsaw</code></pre>
                 Use one directive = value per line (php.ini notation, no [section] headers or PHP tags). Exact support
                 depends on which directives PHP-FPM permits to change. Common sizes use M/G, booleans On/Off and times
                 seconds. Do not duplicate a directive in PHP_ADMIN_VALUE.</p>
-            <h3 data-i18n="phpDocsAdminTitle">PHP_ADMIN_VALUE — administrator-only overrides</h3>
+            <h3 data-i18n="phpDocsAdminTitle">PHP_ADMIN_VALUE: administrator-only overrides</h3>
             <pre><code>open_basedir = /var/www/webmail/:/tmp/:/usr/lib/php/
 display_errors = Off
 log_errors = On</code></pre>
@@ -5975,7 +5984,7 @@ log_errors = On</code></pre>
                 <div class="acl-profile-rule-rows" id="acl-profile-rule-rows"></div>
                 <details class="acl-profile-bulk" id="acl-profile-bulk">
                     <summary data-i18n="aclProfileBulkRules">Paste / import rules</summary>
-                    <label><span data-i18n="aclProfileRules">IP rules — one “allow|deny CIDR” per
+                    <label><span data-i18n="aclProfileRules">IP rules: one “allow|deny CIDR” per
                             line</span><textarea id="acl-profile-rules" rows="6" spellcheck="false"
                             placeholder="allow 10.0.0.0/8&#10;allow 203.0.113.5/32"></textarea></label>
                     <p class="fine" data-i18n="aclProfileBulkHelp">Whitespace and invisible Unicode

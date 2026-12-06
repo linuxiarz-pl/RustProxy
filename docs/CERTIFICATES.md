@@ -58,9 +58,9 @@ Managed certificates have configurable automatic renewal. RustProxy runs the sch
 
 Each managed certificate in **Certificates → Automatic renewal** has three actions:
 
-- **Check now** — runs `certbot renew` for that profile; Certbot decides whether the certificate is due (result `acme.not_due` otherwise).
-- **Force renewal now** (since 0.40.1) — runs `certbot renew --force-renewal`, so a new certificate is requested from the CA even if the current one is far from expiry. Use it after a key compromise, a CA revocation, or when the names or chain must change immediately. The action asks for confirmation because every forced certificate counts against the CA rate limits (Let's Encrypt: 5 certificates for the same names per week). The current certificate stays active until the new pair is validated and deployed; the audit log records `acme.renew_forced`.
-- **Validate renewal (dry run)** — tests the challenge against the staging CA and deploys nothing.
+- **Check now**: runs `certbot renew` for that profile; Certbot decides whether the certificate is due (result `acme.not_due` otherwise).
+- **Force renewal now** (since 0.40.1): runs `certbot renew --force-renewal`, so a new certificate is requested from the CA even if the current one is far from expiry. Use it after a key compromise, a CA revocation, or when the names or chain must change immediately. The action asks for confirmation because every forced certificate counts against the CA rate limits (Let's Encrypt: 5 certificates for the same names per week). The current certificate stays active until the new pair is validated and deployed; the audit log records `acme.renew_forced`.
+- **Validate renewal (dry run)**: tests the challenge against the staging CA and deploys nothing.
 
 The same is available through the API and the local CLI:
 
@@ -116,7 +116,7 @@ Create an appropriately scoped credential in **Settings → Certificate API**. I
 
 The tab lists the existing keys first: permission badge (*reload only* or *deploy + reload*), the allowed certificates as chips (a dashed chip is an ID that is not stored yet), creation and last-use time, and the actions **Edit**, **Regenerate token** and **Revoke token**.
 
-- **New key** opens the editor: Key ID, comment, the permission as two choices — **Reload only** for Certbot/acme.sh hooks that write the PEM files themselves, **Deploy and reload** for automation that uploads certificate and key (for example the [OPNsense ACME client integration](../integrations/opnsense-acme/README.md)) — and **Allowed certificates**, chosen in the same searchable picker as elsewhere in the panel (it shows the host names of every stored certificate).
+- **New key** opens the editor: Key ID, comment, the permission as two choices, **Reload only** for Certbot/acme.sh hooks that write the PEM files themselves, **Deploy and reload** for automation that uploads certificate and key (for example the [OPNsense ACME client integration](../integrations/opnsense-acme/README.md)), and **Allowed certificates**, chosen in the same searchable picker as elsewhere in the panel (it shows the host names of every stored certificate).
 - For deploy keys, type a new ID in the picker and press Enter: the first deploy creates that certificate. Certificates managed by RustProxy ACME are marked *reload only*; a deploy to them is refused (409).
 - A custom token is optional (*Custom token*); otherwise a strong token is generated. The token appears once in a highlighted box with **Copy**. **Edit** never changes the token.
 - `*` (all certificates) can no longer be saved. Keys migrated from versions before 0.28.2 may still carry `*`; they keep working, are marked in the list, and the editor asks for explicit certificates when the key is edited. Saving an empty list, more than 32 IDs, `*` or an ID with characters other than letters, digits, `-` and `_` is rejected with *Certificate API keys need 1-32 explicit certificate IDs*.

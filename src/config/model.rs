@@ -337,6 +337,7 @@ pub struct Snapshot {
     pub vhost_metrics: std::collections::BTreeMap<String, Arc<crate::metrics::VhostMetrics>>,
     pub forwarding: crate::forwarding::Compiled,
     pub quic_tls: Option<Arc<quinn::crypto::rustls::QuicServerConfig>>,
+    pub quic_early_data: bool,
     pub listeners: Vec<crate::vhost::Listener>,
     pub pools: Vec<Arc<crate::balance::Pool>>,
     pub tls_http1: Option<Arc<rustls::ServerConfig>>,

@@ -20,9 +20,9 @@ Overview allows account-specific card layout and history controls; see [Dashboar
 
 ### Alerts
 
-The application status (the health indicator in the sidebar, *Application status*) has an **Alerts** entry next to API, listeners, backends, Docker and logging. It lists, with a link to the right page: certificates that have expired or expire within 14 days (error below 3 days), failed ACME renewals, an ACME environment that is not ready while ACME certificates exist, file descriptors at 80% of the limit or more, country rules without a loaded GeoIP database, a Prometheus exporter listening beyond localhost without a token or address restriction, and an available update (information only). New warnings and errors also appear as a notification. Alerts are computed from the current state at most every 30 seconds — no history is kept — and are available as `alerts` in `/api/status` and from `GET /api/alerts` (which also repeats the Docker alerts).
+The application status (the health indicator in the sidebar, *Application status*) has an **Alerts** entry next to API, listeners, backends, Docker and logging. It lists, with a link to the right page: certificates that have expired or expire within 14 days (error below 3 days), failed ACME renewals, an ACME environment that is not ready while ACME certificates exist, file descriptors at 80% of the limit or more, country rules without a loaded GeoIP database, a Prometheus exporter listening beyond localhost without a token or address restriction, and an available update (information only). New warnings and errors also appear as a notification. Alerts are computed from the current state at most every 30 seconds, no history is kept, and are available as `alerts` in `/api/status` and from `GET /api/alerts` (which also repeats the Docker alerts).
 
-**Settings → Alerts** configures them: a main switch, notifications for new alerts, and each kind on its own — certificate expiry with the warning and error thresholds in days (default 14 and 3), failed ACME renewals, ACME environment, file descriptors with warning and error percentages (default 80 and 95), GeoIP, Prometheus and updates. Stored as `alerts` in the configuration (omitted while everything is at the defaults); saving applies immediately. Docker alerts keep their own settings under **Settings → Docker agents**. API tokens with read access can read `GET /api/alerts`.
+**Settings → Alerts** configures them: a main switch, notifications for new alerts, and each kind on its own. Certificate expiry with the warning and error thresholds in days (default 14 and 3), failed ACME renewals, ACME environment, file descriptors with warning and error percentages (default 80 and 95), GeoIP, Prometheus and updates. Stored as `alerts` in the configuration (omitted while everything is at the defaults); saving applies immediately. Docker alerts keep their own settings under **Settings → Docker agents**. API tokens with read access can read `GET /api/alerts`.
 
 ### System information
 
@@ -45,18 +45,18 @@ Since 0.44.0, **Settings → Local metrics** can enable a separate compressed SQ
 
 ## Prometheus exporter
 
-The exporter is **disabled by default** and uses a separate HTTP listener, normally `127.0.0.1:9191`, at `/metrics`. It is not protected by the admin browser cookie; it has its **own** client-network and bearer-token policy. **Settings → Prometheus** is split into **Endpoint** (enable switch, bind address and path — both marked *RESTART* —, metrics path and **allowed scraper addresses** entered as IP/CIDR chips), **Prometheus bearer token** (status badge, generate/rotate, revoke, one-time token box with **Copy**, token-free trusted networks) and **Metric groups**; the generated `scrape_configs` example is collapsible. Fields without the RESTART badge apply immediately. Configure:
+The exporter is **disabled by default** and uses a separate HTTP listener, normally `127.0.0.1:9191`, at `/metrics`. It is not protected by the admin browser cookie; it has its **own** client-network and bearer-token policy. **Settings → Prometheus** is split into **Endpoint** (enable switch, bind address and path. Both marked *RESTART* -, metrics path and **allowed scraper addresses** entered as IP/CIDR chips), **Prometheus bearer token** (status badge, generate/rotate, revoke, one-time token box with **Copy**, token-free trusted networks) and **Metric groups**; the generated `scrape_configs` example is collapsible. Fields without the RESTART badge apply immediately. Configure:
 
 Use the separate **Prometheus token** controls in Settings to generate, rotate or revoke a 32+ character Bearer credential. Its clear value appears only once; copy it directly into your monitoring secrets store. The database keeps only its hash, and rotation/revocation takes effect without reprinting the previous secret. The older environment-variable credential remains supported as a fallback *only until* a generated credential or explicit revocation entry exists. Setting a new token does not reconfigure the exporter listener or its enable switch.
 
 
 - `listen`, `path`, `allowed_cidrs` and an optional environment-variable **name** `bearer_token_env` (the secret value is supplied separately to the service).
 - `allow_trusted_network_without_token` only for a deliberately restricted monitoring subnet. `/0` CIDRs are not accepted in this mode.
-- Collector switches for process/system, Vhosts, traffic, backends, Docker, cache domains, Streams and logging. The *Domains and effectiveness* group also exports `rust_proxy_cache_rule_matches_total{origin,vhost,rule}` — matches of [cache rules](CACHE.md#cache-rules-vcl-style) since process start.
+- Collector switches for process/system, Vhosts, traffic, backends, Docker, cache domains, Streams and logging. The *Domains and effectiveness* group also exports `rust_proxy_cache_rule_matches_total{origin,vhost,rule}`. Matches of [cache rules](CACHE.md#cache-rules-vcl-style) since process start.
 
 A non-loopback exporter requires a valid generated or environment Bearer token at scrape time, or an explicit token-free trusted-network exception; otherwise requests return 401. The exporter uses plain HTTP; keep it on loopback, trusted network or a protected TLS tunnel. `Forwarded`/`X-Forwarded-For` headers cannot grant exporter access because network restrictions apply to the transport peer.
 
-For legacy environment-token authentication, provide a 32–4096-character printable non-whitespace ASCII token in a **service environment variable** and set `bearer_token_env` to its name, e.g. `RUST_PROXY_METRICS_TOKEN`. The generated-token workflow above avoids this environment variable. Changing exporter activation/bind/token-variable usually needs restart; some collector/CIDR settings apply live. The exact allowed GET path must not have a query string.
+For legacy environment-token authentication, provide a 32-4096-character printable non-whitespace ASCII token in a **service environment variable** and set `bearer_token_env` to its name, e.g. `RUST_PROXY_METRICS_TOKEN`. The generated-token workflow above avoids this environment variable. Changing exporter activation/bind/token-variable usually needs restart; some collector/CIDR settings apply live. The exact allowed GET path must not have a query string.
 
 Example scrape configuration, after choosing the correct private target:
 
@@ -81,7 +81,7 @@ When using a bearer token, configure Prometheus `authorization` or `bearer_token
 
 RustProxy also offers a **plain, read-only JSON snapshot**. It does not use SSE,
 WebSockets or persistent subscriptions: clients poll using ordinary `GET` (for
-example, every 2–5 seconds).
+example, every 2-5 seconds).
 
 | Endpoint | Where | Authentication |
 |---|---|---|
@@ -139,7 +139,7 @@ curl -fsS -H "Authorization: Bearer $RUSTPROXY_API_TOKEN" \
   maximum 30 s between usable samples). An initial poll, restart, counter reset
   or gap longer than 30 s yields `null` until a second valid poll. Very rapid
   simultaneous polls reuse the latest completed interval. These are not
-  guaranteed exact one-second rolling averages; poll every **2–5 seconds**.
+  guaranteed exact one-second rolling averages; poll every **2-5 seconds**.
   `requests_per_second_average` is a separate **uptime average**.
 - `traffic.error_percent` is lifetime errors divided by completed requests;
   `cache.hit_percent` is the lifetime technical HOT/COLD hit ratio from cache metrics. The panel and Grafana request-outcome charts use separate final HTTP request counters: `rust_proxy_cache_request_hits_total`, `rust_proxy_cache_request_misses_total`, `rust_proxy_cache_request_bypasses_total`, and `rust_proxy_cache_request_other_total`. A request is classified once at response headers (or OTHER on pre-header cancellation/rejection); ongoing requests are excluded. Internal lookups and repeated fill attempts remain in the existing technical counters. Background 304 refreshes are maintenance and no longer increment HIT. `rust_proxy_requests_completed_success_total` complements `rust_proxy_errors_total` for the error share of completed admitted exchanges. HTTP/1.x counters include both 1.0 and 1.1.

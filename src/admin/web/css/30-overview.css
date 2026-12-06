@@ -4167,6 +4167,7 @@ svg.is-bar-chart>:is(polyline, path):not(.chart-grid, .overview-bar) {
 
 .page-intro-lead-row>.overview-history-stat {
   display: flex;
+  margin-top: 6px;
   margin-left: auto;
 }
 

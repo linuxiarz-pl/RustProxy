@@ -29,11 +29,11 @@ pub fn compile_admin(
             Some(self.0.clone())
         }
     }
-    Ok(Some(server_config(
-        Arc::new(Fixed(key)),
-        &settings.policy,
-        true,
-    )?))
+    let policy = ProtocolPolicy {
+        early_data: false,
+        ..settings.policy.clone()
+    };
+    Ok(Some(server_config(Arc::new(Fixed(key)), &policy, true)?))
 }
 fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     let mut options = OpenOptions::new();

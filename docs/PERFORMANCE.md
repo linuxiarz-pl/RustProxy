@@ -54,7 +54,7 @@ Release builds use the operating system's allocator (glibc on most Linux distrib
 cargo build --release --features mimalloc
 ```
 
-It is off by default because of how it behaves with a large HOT cache. Measured on the test machine with a 300 MiB HOT cache under constant turnover (random objects of 1–260 KiB, continuous evictions):
+It is off by default because of how it behaves with a large HOT cache. Measured on the test machine with a 300 MiB HOT cache under constant turnover (random objects of 1-260 KiB, continuous evictions):
 
 | Build | Process memory (RSS) | Throughput under cache turnover |
 |---|---:|---:|
@@ -62,7 +62,7 @@ It is off by default because of how it behaves with a large HOT cache. Measured 
 | mimalloc | 760 MiB (+24%) | 20,300 req/s (3.5×) |
 | mimalloc with `MIMALLOC_PURGE_DELAY=0` | 720 MiB (+17%) | 18,600 req/s |
 
-In the standard scenarios from the results table (proxy, cache hits, static files) the two allocators performed within measurement noise. On a production server with a 600 MiB HOT cache the same difference showed as about 800 MiB versus 1.1–1.2 GiB of process memory.
+In the standard scenarios from the results table (proxy, cache hits, static files) the two allocators performed within measurement noise. On a production server with a 600 MiB HOT cache the same difference showed as about 800 MiB versus 1.1-1.2 GiB of process memory.
 
 Choose mimalloc only when all of these apply:
 

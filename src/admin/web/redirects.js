@@ -83,7 +83,7 @@
     if (targetLabel.dataset.i18n !== labelKey) { targetLabel.dataset.i18n = labelKey; targetLabel.textContent = t(labelKey); }
     for (const choice of box.querySelectorAll(".vh-www-choice")) choice.classList.toggle("is-selected", choice.querySelector("input").checked);
     const rule = readRule(box), s = box._summary;
-    s.sumId.textContent = rule.id || "—"; s.sumMatch.textContent = t(rule.match_type === "exact" ? "redirectMatchExact" : "redirectMatchPrefix").toLowerCase(); s.sumPath.textContent = rule.path_prefix || "/";
+    s.sumId.textContent = rule.id || "-"; s.sumMatch.textContent = t(rule.match_type === "exact" ? "redirectMatchExact" : "redirectMatchPrefix").toLowerCase(); s.sumPath.textContent = rule.path_prefix || "/";
     s.sumAction.textContent = `${rule.status_code} → ${describeTarget(rule)}`;
     s.sumState.classList.toggle("is-off", !rule.enabled); box.classList.toggle("is-disabled", !rule.enabled); s.sumState.setAttribute("aria-label", t(rule.enabled ? "enabled" : "vhDisabled"));
     s.sumChips.replaceChildren(...ruleChips(rule).map(label => el("span", label, "loc-chip")));
@@ -93,7 +93,7 @@
     updateRuleCount(); runTester();
   }
   function describeTarget(rule) {
-    const target = rule.target || "—";
+    const target = rule.target || "-";
     if (rule.target_type === "host") return `${rule.target_scheme === "preserve" ? "" : `${rule.target_scheme}://`}${target}`;
     return target;
   }
@@ -201,7 +201,7 @@
     if (!winner) { out.append(text("span", "redirectTestNoRule", "rt-no")); return; }
     const location = ruleLocation(winner.rule, url.href);
     out.classList.add("is-match");
-    out.append(el("strong", `${t("redirectRule")} ${winner.index + 1} · ${winner.rule.id}`), el("span", ` → ${winner.rule.status_code} `), el("code", location || "—"), el("span", ` · ${winner.rule.cache_seconds > 0 ? `max-age=${winner.rule.cache_seconds}` : "no-store"}`, "fine"));
+    out.append(el("strong", `${t("redirectRule")} ${winner.index + 1} · ${winner.rule.id}`), el("span", ` → ${winner.rule.status_code} `), el("code", location || "-"), el("span", ` · ${winner.rule.cache_seconds > 0 ? `max-age=${winner.rule.cache_seconds}` : "no-store"}`, "fine"));
   }
 
   function changed() { dirty = true; }

@@ -162,7 +162,7 @@ window.rustProxyMetricsSeries = (() => {
     const lastValue = (points, pick) => { for (let i = (points?.length || 0) - 1; i >= 0; i--) { const value = pick(points[i]); if (value !== null) return value; } return null; };
     const ratio = (a, b) => a === null || b === null || b <= 0 ? null : a / b * 100;
     const minus = (a, b) => a === null || b === null ? null : Math.max(0, a - b);
-    const ms = value => value === null ? "—" : `${fmt(value, value < 10 ? 2 : 1)} ms`;
+    const ms = value => value === null ? "-" : `${fmt(value, value < 10 ? 2 : 1)} ms`;
 
     const totalOf = (points, path) => sum(points, p => p.inc(path));
     const perSecond = (points, path) => { const total = totalOf(points, path), seconds = sum(points, p => p.inc(path) !== null ? p.elapsed : null); return total === null || !seconds ? null : total / seconds; };
@@ -175,7 +175,7 @@ window.rustProxyMetricsSeries = (() => {
         const { count, size, percent, rate } = help();
         const tiles = (now, before, items) => items.map(([name, pick, format]) => [name, format(pick(now)), before ? help().change(pick(now), pick(before)) : null]);
         return {
-            title: ["metricsHistoryProxyTitle", "RustProxy — whole server"],
+            title: ["metricsHistoryProxyTitle", "RustProxy: whole server"],
             subtitle: ["metricsHistoryProxySub", "Traffic, connections, cache and transformations from the stored Overview samples"],
             paths: [
                 ...["requests", "errors", "bytes_in", "bytes_out", "active", "websocket_active", "http1_requests", "http2_requests", "http3_requests", "connections", "tls_connections",
@@ -270,7 +270,7 @@ window.rustProxyMetricsSeries = (() => {
         const nic = (id, field) => `/live_system/network_interfaces/@${id}/${field}`;
         const { size, percent, count } = help();
         const tiles = (now, before, items) => items.map(([name, pick, format]) => [name, format(pick(now)), before ? help().change(pick(now), pick(before)) : null]);
-        const number = value => value === null ? "—" : fmt(value, 2);
+        const number = value => value === null ? "-" : fmt(value, 2);
         return {
             title: ["metricsHistoryThisHost", "RustProxy host"], subtitle: ["metricsHistoryHostSub", "Host and RustProxy process resources from the stored Overview samples"],
             paths: [...["cpu_percent", "process_cpu_percent", "process_rss_bytes", "network_rx_bytes_per_second", "network_tx_bytes_per_second", "open_fds", "process_threads"].flatMap(name => [l(name), s(name)]),
@@ -300,8 +300,8 @@ window.rustProxyMetricsSeries = (() => {
                     ] },
                 { id: "network", title: ["metricsHistoryGroupNetwork", "Network and process"],
                     kpis: (now, before) => tiles(now, before, [
-                        [tr("metricsHistoryRx", "RX peak"), points => peak(points, either("network_rx_bytes_per_second")), value => value === null ? "—" : `${size(value)}/s`],
-                        [tr("metricsHistoryTx", "TX peak"), points => peak(points, either("network_tx_bytes_per_second")), value => value === null ? "—" : `${size(value)}/s`],
+                        [tr("metricsHistoryRx", "RX peak"), points => peak(points, either("network_rx_bytes_per_second")), value => value === null ? "-" : `${size(value)}/s`],
+                        [tr("metricsHistoryTx", "TX peak"), points => peak(points, either("network_tx_bytes_per_second")), value => value === null ? "-" : `${size(value)}/s`],
                         [tr("metricsHistoryFilesPeak", "Open files peak"), points => peak(points, either("open_fds")), count],
                     ]),
                     charts: [
@@ -329,7 +329,7 @@ window.rustProxyMetricsSeries = (() => {
             };
         };
         const { size, percent, count } = help();
-        const number = value => value === null ? "—" : fmt(value, 2);
+        const number = value => value === null ? "-" : fmt(value, 2);
         const tiles = (now, before, items) => items.map(([name, pick, format]) => [name, format(pick(now)), before ? help().change(pick(now), pick(before)) : null]);
         const paths = (compare ? dockerNodes : [node]).flatMap(item => fields.map(field => base(item.id) + field));
         if (compare) {
@@ -380,8 +380,8 @@ window.rustProxyMetricsSeries = (() => {
                     kpis: (now, before) => tiles(now, before, [
                         [tr("metricsHistoryMemory", "Memory peak"), points => peak(points, m.memory), value => `${size(value)}${lastValue(now, m.memoryTotal) ? ` · ${percent(ratio(value, lastValue(now, m.memoryTotal)))}` : ""}`],
                         [tr("metricsHistoryDiskUsed", "Disk used"), points => lastValue(points, m.disk), value => `${size(value)}${lastValue(now, m.diskTotal) ? ` · ${percent(ratio(value, lastValue(now, m.diskTotal)))}` : ""}`],
-                        [tr("metricsHistoryRx", "RX peak"), points => peak(points, m.rx), value => value === null ? "—" : `${size(value)}/s`],
-                        [tr("metricsHistoryTx", "TX peak"), points => peak(points, m.tx), value => value === null ? "—" : `${size(value)}/s`],
+                        [tr("metricsHistoryRx", "RX peak"), points => peak(points, m.rx), value => value === null ? "-" : `${size(value)}/s`],
+                        [tr("metricsHistoryTx", "TX peak"), points => peak(points, m.tx), value => value === null ? "-" : `${size(value)}/s`],
                     ]),
                     charts: [
                         { title: ["metricsHistoryDockerMemory", "Memory used"], kind: "bytes", values: [[["metricsHistoryUsed", "Used"], m.memory], [["metricsHistoryTotal", "Total"], m.memoryTotal]] },

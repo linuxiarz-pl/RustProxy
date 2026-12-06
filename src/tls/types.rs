@@ -44,6 +44,8 @@ pub struct ProtocolPolicy {
     pub cipher_suites: Vec<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub post_quantum: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub early_data: bool,
 }
 
 fn is_false(enabled: &bool) -> bool {
@@ -56,6 +58,7 @@ impl Default for ProtocolPolicy {
             tls13: true,
             cipher_suites: Vec::new(),
             post_quantum: false,
+            early_data: false,
         }
     }
 }
@@ -68,6 +71,10 @@ impl ProtocolPolicy {
         ensure!(
             !self.post_quantum || self.tls13,
             "post-quantum key exchange requires TLS 1.3"
+        );
+        ensure!(
+            !self.early_data || self.tls13,
+            "TLS 1.3 early data (0-RTT) requires TLS 1.3"
         );
         ensure!(
             self.cipher_suites.len() <= 16,
@@ -126,6 +133,10 @@ impl ProtocolPolicy {
             "per-vhost post-quantum key exchange must be enabled globally"
         );
         ensure!(
+            !self.early_data || global.early_data,
+            "per-vhost TLS early data (0-RTT) must be enabled globally"
+        );
+        ensure!(
             !self.tls12 || global.tls12,
             "per-vhost TLS policy cannot enable TLS 1.2 when it is disabled globally"
         );
@@ -149,9 +160,14 @@ impl ProtocolPolicy {
     }
 }
 
+#[allow(deprecated)]
+pub fn ring_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 fn base_provider(post_quantum: bool) -> rustls::crypto::CryptoProvider {
     if !post_quantum {
-        return rustls::crypto::ring::default_provider();
+        return ring_provider();
     }
     let mut provider = rustls::crypto::aws_lc_rs::default_provider();
     let hybrid = rustls::crypto::aws_lc_rs::kx_group::X25519MLKEM768;
@@ -237,7 +253,12 @@ fn server_config(
     } else {
         vec![b"http/1.1".to_vec()]
     };
-    config.max_early_data_size = 0;
+    if policy.early_data && policy.tls13 {
+        config.max_early_data_size = early::MAX_EARLY_DATA;
+        config.send_half_rtt_data = true;
+    } else {
+        config.max_early_data_size = 0;
+    }
     Ok(Arc::new(config))
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]

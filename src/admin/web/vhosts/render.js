@@ -973,7 +973,7 @@ function renderStatus(status) {
     svg?.querySelector("polyline")?.setAttribute("points", plot.points);
     window.rustProxyChartScale.axes(svg, plot.scale, "rate", displayPoints.length,
       { top: 6 / 54, bottom: 50 / 54, clipped: plot.clipped });
-    const scaleHint = `${t("vhChartAdaptiveScale")}: 0–${plot.scale.toFixed(1)} ${t("vhReqPerSecond")}${plot.clipped ? ` · ${t("vhChartClippedPeak")}` : ""}`;
+    const scaleHint = `${t("vhChartAdaptiveScale")}: 0-${plot.scale.toFixed(1)} ${t("vhReqPerSecond")}${plot.clipped ? ` · ${t("vhChartClippedPeak")}` : ""}`;
     svg?.setAttribute("aria-label", `${t("vhLifetimeChart")} · ${scaleHint}`);
     const label = document.querySelector(`[data-chart-value-for="${CSS.escape(id)}"]`);
     if (label) {

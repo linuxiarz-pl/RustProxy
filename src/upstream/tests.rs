@@ -10,7 +10,7 @@ mod tests {
 
     #[test]
     fn disabled_backend_certificate_verification_does_not_parse_certificate() {
-        let provider = rustls::crypto::ring::default_provider();
+        let provider = crate::tls::ring_provider();
         let verifier = BackendCertificateVerificationDisabled {
             supported_schemes: provider
                 .signature_verification_algorithms

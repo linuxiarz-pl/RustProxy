@@ -2,7 +2,14 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
-## 0.46.3 — Interface cleanup
+## 0.46.4 - TLS 0-RTT and dependency updates
+
+- **TLS 1.3 early data (0-RTT):** optional switch in Settings → TLS policy (off by default) for TLS and HTTP/3. Early `GET`, `HEAD` and `OPTIONS` requests are forwarded with `Early-Data: 1`; other early requests receive `425 Too Early` (RFC 8470). Per-Vhost overrides can disable it.
+- **HTTP/3 address validation:** returning clients receive QUIC address-validation tokens, so their next connection skips the Retry round trip.
+- **Dependency updates:** compatible updates, including `rustls 0.23.48` (TLS 1.3 early-data fix), `hyper 1.13.0`, `http 1.6.0`, `h2 0.4.21`, `rcgen 0.14.11`, `sha2 0.11.3`, `brotli 9.1.5`, `zstd 0.14.5` and `sysinfo 0.40.5`.
+- **Internal:** the ring crypto provider is created in one place (`tls::ring_provider`), since rustls 0.23.48 marks `ring::default_provider` as deprecated; TLS behaviour is unchanged.
+
+## 0.46.3 - Interface cleanup
 
 - **Chart legends:** clicking a series in a stored-history legend hides it until clicked again (the scale follows the visible series); the state is shared between the chart and its enlarged view, and the last visible series cannot be hidden.
 - **Save buttons:** every configuration form uses a single *Save* label instead of mixed *Validate, save and apply* / *Apply …* / *Save …* labels.
@@ -24,11 +31,11 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Chart legends:** legend tables use a smaller font and shorten long series names (full name on hover), so values stay inside narrow charts.
 - **Local metrics database:** schema version 3; an existing metrics history (samples and object rows) is discarded once on upgrade and collection starts again.
 
-## 0.46.2 — Metrics history page
+## 0.46.2 - Metrics history page
 
 - **Metrics history:** new menu item under Overview, shown only while local metrics are enabled, with four sub-tabs sharing the range and previous-period controls.
 - **Objects:** every object with stored history (vhosts, Docker services, Web Services, backend pools) with type filters, search, sparklines, range totals, comparison of up to four objects, previous-period overlay and a *Most active in this range* ranking.
-- **Proxy:** the whole instance in sections that can be shown or hidden — traffic, connections, cache and transformations — each with its own totals, peaks and charts.
+- **Proxy:** the whole instance in sections that can be shown or hidden - traffic, connections, cache and transformations - each with its own totals, peaks and charts.
 - **Servers:** the RustProxy host (CPU, load, memory, swap, RSS and heap, network, files and threads) and each Docker node (CPU, load, memory, disk, network, containers, published-service requests), with a node comparison.
 - **Explorer:** a searchable tree of every numeric value in the stored samples (including each backend member and vhost); up to 8 metrics as values or per-second rates, separately or on one chart.
 - **Saved Explorer views:** a selection of metrics (with value/per-second mode, combined chart and range) can be saved under a name, edited, renamed, saved as a copy and deleted; each view has a short link (`/metrics-history?v=…`) that survives the sign-in page.
@@ -40,12 +47,12 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Web Server handlers:** responses from fcgiwrap and generic FastCGI handlers are counted as *FastCGI/CGI* instead of PHP (`fastcgi_requests`, Prometheus `kind="fastcgi"`); the Overview tile is now *Static / PHP / FastCGI* with a fourth segment. Capacity, requests/s, latency, traffic and failure widgets that aggregate every FastCGI handler are labelled *FastCGI* instead of *PHP*, as are the shared FastCGI fields of a Web Service and the Prometheus help texts (metric names unchanged).
 - **Fixes:** direct links to `/metrics-history` (including saved-view links) survive the login page.
 
-## 0.46.1 — Control sizes and readable object names
+## 0.46.1 - Control sizes and readable object names
 
 - **Readable names:** vhost and backend-pool objects use the same labels as the Cache vhost filter (domains, Docker services with their agent).
 - **Fixes:** direct links to `/web-server` survive the login page; button, select and search heights follow the button-size setting across the dashboard.
 
-## 0.46.0 — Optional per-object history
+## 0.46.0 - Optional per-object history
 
 - **Settings → Local metrics → Per-object history:** four independent options, all off by default: **Vhost traffic**, **Backend pools**, **Web Services (www)** and **Docker hosts** (`local_metrics.entities.vhosts|backends|web|docker`). Existing configurations keep working without the new section.
 - **Collection:** the existing background sampler derives one compact numeric row per object from the snapshot it already takes; nothing is added to the proxy request path. A row is stored only while an object's counters or active requests change; gauge-only changes (probe latency, host CPU) are stored at most every 5 minutes. Rows share the retention and thinning tiers of the Overview history and keep gauge maxima when thinned.
@@ -56,7 +63,7 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Consistent control sizes:** buttons, selects and single-line inputs share one height that follows **Appearance → Button style** and the UI scale (31 px normal, 23 px compact). Selects no longer grow taller than the buttons next to them, toolbar buttons are no longer stretched to the tallest item, search fields line up with their labels, and the Backends filter chips, sort-direction buttons, certificate filters, Overview history controls and Traffic capture actions follow the compact style. Settings, certificate, Traffic and log tab bars are smaller in the compact style; the normal style is unchanged.
 - **Fix:** Settings → Local metrics per-object options rendered with full-width checkboxes when switch controls were turned off.
 
-## 0.45.0 — Fast local metrics history for every range
+## 0.45.0 - Fast local metrics history for every range
 
 - **Constant chart detail:** automatic downsampling now targets the same number of points for every range, set in **Settings → Local metrics → Chart detail**: Light (≈ 120), Standard (≈ 240, default) or Detailed (≈ 480). New `local_metrics.detail` setting (optional; existing configurations keep working and get `standard`). Supported steps add 3 h and 6 h, and a step is never finer than the disk sampling interval.
 - **Append-only Overview refreshes:** `GET /api/metrics/local/history?complete=true` returns only closed time buckets. The Overview polls right after the next bucket closes and transfers only newer buckets; the window slides instead of reloading and repainting the whole history on every refresh (previously almost every refresh replayed all points because the open bucket kept changing).
@@ -67,7 +74,7 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Settings → Local metrics** redesign: chart detail cards, an optional fixed step (replaces the Automatic/Manual select) and a live **Storage and chart plan** showing how densely each age band is stored, which step and how many points each Overview range uses, and the approximate number of stored samples.
 - **Responses:** the history API reports `sampling_interval_seconds`, `detail_points`, `complete` and `complete_before`; `view=full` forwards stored JSON without re-serialization. The Overview keeps `view=overview` and negotiated response compression; `view=full` remains the API default.
 
-## 0.44.1 — Consistent metrics history, on-demand panels and storage forecast
+## 0.44.1 - Consistent metrics history, on-demand panels and storage forecast
 
 - **Database history transfer:** Overview fetches only samples newer than the last received timestamp after its first bounded load, merges updates to the active time bucket and skips redraws when nothing changed. Cache, Transform and System information request narrow history projections instead of entire snapshots. No database migration or sampling change is required.
 - **Shared chart interactions:** on-demand Cache, Transform and System information history plots use the live-chart axis and hover preferences. Their X axes show actual sample times, and enabled tooltips expose the exact timestamp and recorded values, including counter gaps.
@@ -75,7 +82,7 @@ Release history focused on **features, settings, default behavior, compatibility
 - **On-demand database history:** Cache and Transform show global HIT/MISS/BYPASS or transformation trends and stored size gauges; Settings → System information shows CPU, memory and network trends. The buttons appear only when local metrics are enabled. Per-Vhost history cannot be reconstructed from snapshots containing global Cache/Transform counters and is deliberately unavailable in scoped views.
 - **Retention-size forecast:** Settings → Local metrics estimates the database + WAL + SHM footprint for the retention entered in the form, based on disk growth measurements and the age of retained samples. Shorter proposed retention is estimated separately from the already stored size. The storage API exposes `oldest_sample_at` for this calculation. Unstable trends are not projected as reliable growth. The forecast now uses the panel's existing notice styling without dedicated framing, and the Cache/Transform database-history actions sit in their top toolbars.
 
-## 0.44.0 — Optional local Overview metrics history
+## 0.44.0 - Optional local Overview metrics history
 
 - **Independent disk sampling:** configurable 1/5/10/30-second collection interval (5 s default). Intermediate one-second observations are aggregated in RAM; only completed buckets enter the compressed SQLite writer. Per-bucket cumulative counters and gauge min/max/avg/sum are retained. The older-data compactor and historical queries select by real time buckets, independent of timestamp alignment.
 - **Historical time labels:** Overview charts show local sample timestamps on the X axis and full date/time in enabled hover tooltips. Browser-only live chart behavior and visual downsampling remain independent of disk sampling.
@@ -88,7 +95,7 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Disk usage:** current SQLite + WAL + SHM bytes, 1-hour/24-hour signed growth and a persistent 24-hour chart, with 5-minute background measurements in a bounded SQLite table, a 30-second settings-only UI refresh and authenticated `GET /api/metrics/local/storage`.
 - Authenticated `GET /api/metrics/local/history` (up to 600 points), OpenAPI schema, Polish/English translations and documentation. Includes Rust tests for retention validation and persistence; throughput and browser end-to-end tests still require a built runtime.
 
-## 0.43.1 — Panel redesign: Settings, redirects, 404 hosts, streams, default responses, security
+## 0.43.1 - Panel redesign: Settings, redirects, 404 hosts, streams, default responses, security
 
 - **Appearance corner style everywhere:** 37 more bordered elements now follow Settings → Appearance → corners (previously always square): ACL policy cards, builder and preview with their condition/step tags, listener cards and active-listener summary, chip editors (hostnames, Prometheus CIDRs, stream sockets) and their chips, Vhost card charts, detail strips and live metrics, the "www" panel and the enable switch row, load-balancing simulator and HAProxy equivalent, route tester, header cards, previews and empty states, HTTP policy empty state, Docker service rows and agent summary, Settings shortcuts and the chart palette swatches. With the default corner style the panel looks exactly as before.
 - **Language switch without reload:** TLS policy presets and help, the backend details toggle, the Docker "Live view" tooltip, the traffic chart legend ("Total"), and the Settings / Rules & headers tab labels for screen readers now follow a language change immediately. Polish: corrected missing diacritics in the diagnostic headers help, translated the OVH key fields, the ACME terms-of-service error and "Cold cache".
@@ -100,12 +107,12 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Corner style:** location rows and their headers, header rows, policy builders, www domain pairs, Docker label help, agent security notes, HTTP listener rows, sparklines (clipped to the box) and the new editors follow the Appearance corner setting; the audit with all Vhost/Docker/Settings/Certificate tabs and sections expanded finds no bordered or filled element left out.
 - Saving unchanged redirects, 404 hosts and streams produces the same configuration in 0.42.4 and 0.43.1; scripted edit sequences produce exactly the expected configuration.
 - **Settings redesign:** search and the Security / Vhosts shortcuts share one toolbar; the tab list is grouped (Panel, Network & input, Traffic & responses, Observability, Administration, TLS & certificates) with the active tab marked like the other editors, and the search also hides empty groups. Sub-tabs inside settings pages and the certificate views (Installed / Renewal / Generate) use the underlined tabs of the Vhost editor. Documentation links are styled as links.
-- **Docker agents (Settings):** each agent is a row (state, name and ID, endpoint, transport security, connection status, Enabled); expanded, it shows the provisioning code, diagnostics and four sections — Connection, Authentication & TLS, Domains & certificates, Default publishing (listeners, default backend IP, ACL profiles, Docker label publishing) — with Test connection and Remove. Every field and action of 0.42.4 remains; expanded rows stay open across live refreshes, and a validation error opens the row that holds the field. Help texts use the regular help style; the Agent ID field is aligned with the name.
+- **Docker agents (Settings):** each agent is a row (state, name and ID, endpoint, transport security, connection status, Enabled); expanded, it shows the provisioning code, diagnostics and four sections - Connection, Authentication & TLS, Domains & certificates, Default publishing (listeners, default backend IP, ACL profiles, Docker label publishing) - with Test connection and Remove. Every field and action of 0.42.4 remains; expanded rows stay open across live refreshes, and a validation error opens the row that holds the field. Help texts use the regular help style; the Agent ID field is aligned with the name.
 - **Listeners (Settings):** an expanded listener is split into Identity & addresses and Protocols (with the HTTP/2 and HTTP/3 settings links). A validation error in a collapsed listener or any closed section now opens it before focusing the field.
 - Saving every Settings form without changes produces the same configuration in 0.42.4 and 0.43.1; Docker agent and listener edit sequences produce exactly the expected configuration.
 - **Default responses (Settings and Vhost → Pages):** every slot (direct IP, unknown host, static/maintenance host, unmatched path, each error code) is one compact row with when it is used and its current response; the selected row opens its response-type chips, Cloudflare variant, status and custom HTML. One shared, sandboxed preview shows the selected row (built-in pages are rendered live; custom HTML is shown in its saved version). Custom error pages show how many codes are set. All previous options and the "Switch all to Cloudflare style" switch are unchanged.
 - **Admin API:** `GET /api/pages/preview` also accepts `slot` (`direct_ip`, `unknown_host`, `response`, `fallback`, `error-<code>`) and optional `vhost` to preview saved custom HTML of global and Vhost default responses; the response stays sandboxed (`Content-Security-Policy: sandbox`) and same-origin framable only.
-- **Cache settings:** a request flow (Client → Rules → HOT → COLD → Backend) built from the current form values — rules and bypass prefixes, memory and entry limits, cold cache, grace and stale-if-error — with HIT/MISS/BYPASS legend; each step opens its tab. The Resilience tab starts with a freshness timeline (stored → proactive refresh → TTL expired/grace → backend failing). No statistics are shown there.
+- **Cache settings:** a request flow (Client → Rules → HOT → COLD → Backend) built from the current form values - rules and bypass prefixes, memory and entry limits, cold cache, grace and stale-if-error - with HIT/MISS/BYPASS legend; each step opens its tab. The Resilience tab starts with a freshness timeline (stored → proactive refresh → TTL expired/grace → backend failing). No statistics are shown there.
 - **Response transformation settings:** a flow (Backend → Decompress → Transform → Cache → Compress → Client) with the enabled operations and size limit, and a before/after example per type (CSS, JSON, HTML, SVG, JS) that shows what the built-in minifiers really produce. Each operation switch describes what it changes.
 - **Security settings:** summary tiles (administrator and session, API tokens RO/RW, host access policies) that jump to their sections; the account section comes first. The host policy default decision is chosen with two cards, and a simulator tests client IPs against the policy being edited with the same rules as the proxy (deny wins, then allow, otherwise default; IPv4-mapped IPv6 as IPv4; hostname rules are not simulated).
 - **Corner style, nested blocks:** a block inside a dialog, card, Settings page or floating panel (drafts dock, menus, popovers) uses a smaller radius than its container (subtle 3 px, rounded 6 px, extra 8 px) instead of the full surface radius, and a dialog body is no longer drawn as a second framed block inside the dialog. Draft rows in the drafts dock are flat list rows. Square style is unchanged.
@@ -123,8 +130,8 @@ Release history focused on **features, settings, default behavior, compatibility
   - **Overview:** five tiles (requests, errors with share, response/request bytes, mean latency, dropped samples) and a strip with the collected dimensions and a link to the logging settings. Methods, status classes and cache outcomes are 100 % stacked bars with counts and shares instead of donuts. Top paths and top client IPs come with shares and an "other" row.
   - **Clients / Requests / Delivery:** the same lists as before (countries, User-Agents, client IPs, paths, routes, methods, statuses, cache, volume) as ranked lists with shares. Clicking a value still copies it.
   - **Missing data:** when country collection is off or GeoIP is missing, the panel shows one sentence with a settings link instead of an empty chart.
-- **Certificates — Docker vhosts:** "Where it is used" also lists Docker vhosts that use the certificate (agent · service, hostnames, coverage, a mismatch warning when the agent allows it) and **Open** goes to Docker vhosts with the service found. Docker vhosts of agents in *Automatic* certificate mode (or whose selected certificates do not cover the hostnames) are listed under the certificate SNI really serves for their hostnames, marked **SNI auto**; the names are read from the certificate file when the configuration does not store them, like the TLS listener does. They are read-only here because a Docker vhost takes its certificate from its agent's settings. The usage count, the "Assigned" details line, the Assignments tile (now "· N Docker") and the search include them, and Delete stays blocked while a Docker vhost uses the certificate. `/api/docker` routes now report `certificate_id` and `certificate_mismatch`, chosen by the same rule as the generated Docker vhost, and `sni_certificate_ids` for routes without a selected certificate. "Docker agents allowing it" → **Open** now goes straight to Settings → Docker agents.
-- **Certificates — filters:** new **Assigned** filter; clicking the Assignments tile selects it (it used to select **Unassigned**).
+- **Certificates - Docker vhosts:** "Where it is used" also lists Docker vhosts that use the certificate (agent · service, hostnames, coverage, a mismatch warning when the agent allows it) and **Open** goes to Docker vhosts with the service found. Docker vhosts of agents in *Automatic* certificate mode (or whose selected certificates do not cover the hostnames) are listed under the certificate SNI really serves for their hostnames, marked **SNI auto**; the names are read from the certificate file when the configuration does not store them, like the TLS listener does. They are read-only here because a Docker vhost takes its certificate from its agent's settings. The usage count, the "Assigned" details line, the Assignments tile (now "· N Docker") and the search include them, and Delete stays blocked while a Docker vhost uses the certificate. `/api/docker` routes now report `certificate_id` and `certificate_mismatch`, chosen by the same rule as the generated Docker vhost, and `sni_certificate_ids` for routes without a selected certificate. "Docker agents allowing it" → **Open** now goes straight to Settings → Docker agents.
+- **Certificates - filters:** new **Assigned** filter; clicking the Assignments tile selects it (it used to select **Unassigned**).
 - **Changing IDs everywhere:** redirects, 404 hosts, streams, Web Services, FastCGI profiles, ACL profiles, listeners, Docker agents and certificates show the ID like Vhosts do (value with **Change**). An existing ID can be renamed while nothing references it; when it is used (for example a Web Service by a vhost, a FastCGI profile by a Web Service, an ACL profile by a vhost or Docker agent, a listener by a vhost/redirect/404 host, a certificate by a vhost, the default certificate or a Docker agent) the field is locked and the panel lists where it is used. Renaming checks for duplicates; renaming a certificate keeps its files. FastCGI profiles, Web Services and ACL profiles could not be renamed before even when unused.
 - **ACL profiles:** the tab opens with the profile list (search, New profile) instead of an empty editor; a profile opens in a dialog like redirects and 404 hosts, with a prompt before closing unsaved changes. Each profile is a card with its mode, where it is attached, default action, IP/DNS rules and country policy. The "attached to" information now also counts vhosts that use the profile through their security settings (they were shown as unused before, while Delete was still refused by the configuration).
 - **Default responses:** "Unmatched path" reads "Unmatched path (404 response)".
@@ -138,20 +145,20 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Admin panel internals:** vhosts, redirects and 404 hosts expose `edit(id)` so other views (Certificates → Where it is used) can open their editors.
 - **Debian 13 install/update script:** the build user's home (Cargo registry and Rust toolchain) moved from `/var/tmp/rustproxy-build` to `/var/lib/rustproxy-build`. systemd-tmpfiles removes files older than 30 days from `/var/tmp`, which left the Cargo registry incomplete and broke updates from source with errors such as "can't find `example` bin at `src/bin/example.rs`" (alloc-stdlib). Existing installations are moved automatically, and the extracted registry sources are refreshed before each build.
 
-## 0.43.0 — Unified info tooltips, Docker Headers section, FastCGI I/O buffering
+## 0.43.0 - Unified info tooltips, Docker Headers section, FastCGI I/O buffering
 
 - **Information icons and bubbles:** every "i" information icon in the panel (Overview widgets, Cache settings, FastCGI profiles) and the Docker label help "?" button now share one look that follows Settings → Appearance (corner style, theme colors, UI scale). The "?" button still opens the label help dialog. Information bubbles open next to their icon, stay inside the visible area (horizontal shift, open upwards near the bottom), close on Escape or a click elsewhere, and only one is open at a time. Long help text inside a bubble is no longer collapsed to two lines in Settings.
 - **Docker Vhosts:** **HTTP policies** is an ordinary service section with the same row style as Security, Cache or Proxy timeouts (previously a separately styled box). Its summary shows the number of rules; the Diagnostic headers summary shows which headers are on. Stored assignment fields (`timing_headers`, `backend_header`, `backend_timing_header`, `policy`) are unchanged.
-- **Custom locations redesign:** the location list is now a routing table — collapsed rows show order, state, ID, match, path/conditions, action and chips for settings that differ from the Vhost (access, headers, cache, balancing, HTTP policies, error fallback). An expanded location is split into **When** (match), **What** (action; only the fields of the selected action are shown) and **Options** tabs (Access, Headers, Cache, Errors, Backends & balancing, HTTP policies) with per-tab state. **Add location** offers starting points (backend path, Web Service, redirect, fixed response, internal `error_page` location, whole-host rule, empty). Existing locations open collapsed; a validation error opens the location and the tab that holds the field. No field, setting or behavior was removed: an unchanged save produces the same JSON as 0.42.4, and the same edit sequence (internal fallback location proxied to a dedicated backend, backend change, cache/method/rewrite changes, reordering, deletion) produced identical configuration and identical proxy responses in 0.42.4 and 0.43.0.
+- **Custom locations redesign:** the location list is now a routing table - collapsed rows show order, state, ID, match, path/conditions, action and chips for settings that differ from the Vhost (access, headers, cache, balancing, HTTP policies, error fallback). An expanded location is split into **When** (match), **What** (action; only the fields of the selected action are shown) and **Options** tabs (Access, Headers, Cache, Errors, Backends & balancing, HTTP policies) with per-tab state. **Add location** offers starting points (backend path, Web Service, redirect, fixed response, internal `error_page` location, whole-host rule, empty). Existing locations open collapsed; a validation error opens the location and the tab that holds the field. No field, setting or behavior was removed: an unchanged save produces the same JSON as 0.42.4, and the same edit sequence (internal fallback location proxied to a dedicated backend, backend change, cache/method/rewrite changes, reordering, deletion) produced identical configuration and identical proxy responses in 0.42.4 and 0.43.0.
 - **Vhost editor layout:** the heading, status line and tabs stay at the top, only the fields area scrolls, and the save bar is a fixed footer of the dialog instead of a sticky element inside the scrolled content (expanded Custom Locations could leave the bar floating over the form). Switching tabs starts the new tab at the top. Verified in Chromium and Firefox.
-- **Web Server panel redesign:** service cards follow the Vhost card layout — usage and backend labels (Static files, PHP-FPM, PHP-FPM: profile), ID and document root, Edit/**Copy**/Delete, and one detail strip per area (FastCGI backend, index/try_files, .htaccess with warning count, delivery, Cache-Control, hardening, used by). The editor opens with a **service type** choice (static files, SPA, PHP application with the existing WordPress/Drupal/Laravel/Symfony/Joomla/PrestaShop/generic presets, downloads, custom) that drives the existing presets, a General settings section, and the FastCGI / PHP tab moved next to Routing. The FastCGI tab chooses between **a shared FastCGI profile** (read-only summary, Edit profile, Manage profiles) and **settings of this service** (the local fields, shown only in that mode). **FastCGI profiles** show handler, usage and endpoint in the collapsed row, group the fields into Profile and connection / Timeouts and capacity / Custom parameters / PHP-FPM options, and can be copied. All controls follow the Appearance corner style, switch and interface-icon settings. Saving an unchanged service or profile, and the same edit sequence in 0.42.4 and 0.43.0, produce identical configuration.
+- **Web Server panel redesign:** service cards follow the Vhost card layout - usage and backend labels (Static files, PHP-FPM, PHP-FPM: profile), ID and document root, Edit/**Copy**/Delete, and one detail strip per area (FastCGI backend, index/try_files, .htaccess with warning count, delivery, Cache-Control, hardening, used by). The editor opens with a **service type** choice (static files, SPA, PHP application with the existing WordPress/Drupal/Laravel/Symfony/Joomla/PrestaShop/generic presets, downloads, custom) that drives the existing presets, a General settings section, and the FastCGI / PHP tab moved next to Routing. The FastCGI tab chooses between **a shared FastCGI profile** (read-only summary, Edit profile, Manage profiles) and **settings of this service** (the local fields, shown only in that mode). **FastCGI profiles** show handler, usage and endpoint in the collapsed row, group the fields into Profile and connection / Timeouts and capacity / Custom parameters / PHP-FPM options, and can be copied. All controls follow the Appearance corner style, switch and interface-icon settings. Saving an unchanged service or profile, and the same edit sequence in 0.42.4 and 0.43.0, produce identical configuration.
 - **Translations:** ACL default/rule actions use "Deny / Zablokuj" instead of the X-Frame-Options value "DENY"; translated remaining English labels in Polish (proxy timeouts, active health checks, sticky sessions, document root).
 - **Vhost / Custom location error fallback:** "Intercepted status codes" is replaced by a status picker (403, 404, 500, 502, 503, 504) labelled "Run the fallback for these upstream statuses", with clearer help that explains `error_page` semantics and scope (main route vs. one location). The target field suggests the IDs of enabled internal locations. Saved `error_fallback` JSON is unchanged; at least one status always stays selected, and statuses are inactive until a target is set.
 - **FastCGI / PHP-FPM:** TCP connections to the responder use `TCP_NODELAY`; request records are buffered (one write for requests without a body), responses are read through a buffer, and already-received `STDOUT` records are merged into larger body chunks without delaying streamed output. Measured on a local PHP-FPM 8.3 pool: about 5 instead of 15 read/write system calls per small PHP request and 13 instead of 27 for a 200 KB page; throughput on the 2-core test machine stayed within measurement noise. Timeouts, limits, error handling and truncation behavior are unchanged; new regression tests cover many small records with interleaved stderr and a 200 KB upload, prompt delivery of flushed output, and a truncated stream.
 - **Panel stylesheet cleanup:** removed rules for classes that no element uses (`cache-reason`, `runtime-information-grid`, `overview-layout-hidden-item`), 20 declarations that a later rule with the same selector always overrides, an empty rule, and two references to undefined custom properties (replaced by their effective fallback). Removed `app/dashboard-layout-editor.js`, which has not been part of the panel bundle since 0.33.7 and targeted elements that no longer exist. Rendering is unchanged.
 - Fixed the label of the selected-backend diagnostic header: it is `X-RustProxy-Backend`.
 
-## 0.42.4 — Vhost/global error pages for generated Web Server and Basic Auth failures
+## 0.42.4 - Vhost/global error pages for generated Web Server and Basic Auth failures
 
 - **Web Server:** distinguish RustProxy-generated static and filesystem errors from PHP/FastCGI output and `.htaccess ErrorDocument` responses. Generated errors now use the configured Vhost error page, falling back to the global error page and then the Web Server built-in HTML. Application-provided error bodies remain unchanged unless explicitly selected in Vhost `intercept_statuses`.
 - **Basic Auth:** 401, 403, 429 and 503 denials can use Vhost/global error HTML without bypassing security checks. Preserve `WWW-Authenticate`, `Retry-After` and private no-store caching. External authentication provider responses and redirects still bypass custom error pages.
@@ -160,7 +167,7 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Backends table:** keep filter buttons and unchanged table rows in the DOM during live updates to preserve keyboard focus and avoid scroll jumps. Expansion state, sorting, search, columns and saved preferences behave as before.
 - **Admin panel focus/scroll fixes:** apply preference changes only to relevant views instead of rebuilding Vhosts, Docker Vhosts, redirects, 404 hosts, streams, or dashboard controls after every save. Keep chart-palette swatches, live/stored log column checkboxes, and stored log sorting headers mounted while updating their state. Preserve keyboard focus and scroll when expanding stored log entries. Add an optional Chromium/Playwright regression check (`python3 scripts/verify_admin_focus.py`) using mocked administration API responses; no database changes.
 
-## 0.42.3 — Offline Cloudflare-style status pages
+## 0.42.3 - Offline Cloudflare-style status pages
 
 - **Page design and success-status hotfix:** show a single status code, label 200 as `HTTP 200` instead of an error, preserve bodyless HTTP 204 when enabling the bulk style, replace the RP mark with the official RustProxy SVG logo, and remove the decorative frame around the bulk switch. Add independent offline welcome/congratulations and placeholder choices in Settings, Vhosts and 404 hosts (existing status restrictions unchanged). The API accepts `cloudflare_welcome` and `cloudflare_placeholder`; old values and existing configurations remain compatible. Added regression tests and updated the generator and guides. Source-only patch; rebuild and run Rust tests before deployment.
 
@@ -171,7 +178,7 @@ Release history focused on **features, settings, default behavior, compatibility
 - Added 13 pre-generated self-contained static HTML/CSS files under `src/admin/web/cf_page/` for HTTP 200, 400, 401, 403, 404, 408, 410, 413, 429, 500, 502, 503 and 504. Pages are selected with the same compile-time `include_str!` mechanism as RustProxy's current built-in error pages; no new file serving, template engine, runtime disk access, remote CSS/JS, Cloudflare calls or additional executable is required.
 - Status-specific messages, safer RustProxy-branded gateway labels, per-page no-store/nosniff headers and existing auth-challenge header handling. Existing error-interception boundaries and status codes are preserved. Updated settings/UI, API schema, docs and tests.
 
-## 0.42.2 — Generic FastCGI/CGI hosting and Apache compatibility
+## 0.42.2 - Generic FastCGI/CGI hosting and Apache compatibility
 
 - **Basic Auth parallel asset fix:** concurrent authenticated requests now wait briefly for one of the two global Argon2 verification slots instead of returning HTTP 503 as soon as both are occupied. Waiting is limited to 64 requests per compiled Vhost with a 3-second maximum; overflow or timeout still fails closed with `Retry-After: 1` and a warning in the application log. Added regression tests for parallel authorized requests and queue exhaustion.
 
@@ -179,7 +186,7 @@ Release history focused on **features, settings, default behavior, compatibility
 
 - **FastCGI profile editor UI:** wrapped dialog text and responsive profile forms; backend badge and dedicated PHP-FPM-only section. Switching to fcgiwrap/general FastCGI hides php.ini inputs and excludes them from the saved handler configuration. Local Web Service editor follows the selected handler/profile as well; generic labels are used for common limits. The FastCGI guide includes a real Nagios Core migration example without hard-coding application-specific paths.
 
-- **Web Server `.htaccess` routing fix:** `AcceptPathInfo On/Off/Default` now controls safe FastCGI script suffix dispatch instead of being silently skipped; the original suffix (including final slash) becomes `PATH_INFO`, with `SCRIPT_FILENAME` still constrained to the real script. `RewriteBase` is parsed and applied to relative targets. Default PHP-capable Web Services try `index.php` after the static index names unless an explicit index list was set. Local `ErrorDocument` URL targets (HTTP 400–599) are rendered once for GET/HEAD with the original status preserved; other handlers and unsafe targets remain unsupported. Misconfigured `.php` front-controller rewrites produce a Web Service warning when there is no enabled `.php` FastCGI handler. Regression tests cover a realistic PHP front-controller `.htaccess`, static assets, root indexes, disabled PATH_INFO, local errors and nested base paths. `Options MultiViews`/`FollowSymlinks` continue as explicitly warned unsupported options rather than being falsely reported as supported.
+- **Web Server `.htaccess` routing fix:** `AcceptPathInfo On/Off/Default` now controls safe FastCGI script suffix dispatch instead of being silently skipped; the original suffix (including final slash) becomes `PATH_INFO`, with `SCRIPT_FILENAME` still constrained to the real script. `RewriteBase` is parsed and applied to relative targets. Default PHP-capable Web Services try `index.php` after the static index names unless an explicit index list was set. Local `ErrorDocument` URL targets (HTTP 400-599) are rendered once for GET/HEAD with the original status preserved; other handlers and unsafe targets remain unsupported. Misconfigured `.php` front-controller rewrites produce a Web Service warning when there is no enabled `.php` FastCGI handler. Regression tests cover a realistic PHP front-controller `.htaccess`, static assets, root indexes, disabled PATH_INFO, local errors and nested base paths. `Options MultiViews`/`FollowSymlinks` continue as explicitly warned unsupported options rather than being falsely reported as supported.
 
 - **Maintenance: status-only Apache redirects:** accept `RedirectMatch 404 /\.` and other bounded 404/410 status-only Redirect/RedirectMatch forms without a target URL. Return the requested status with no `Location` header; keep path hardening and redirect validation. Add a regression fixture with a typical PHP front-controller `.htaccess` file, including unsupported non-security directives in non-strict mode.
 - **Maintenance: observable DNS/DDNS ACLs:** keep the exact system DNS error or timeout rather than a generic failed-lookup warning. Failed refreshes emit structured warnings with hostname and reason; successful initial/change resolutions emit informational events. Add an authenticated read-only `/api/acl/dns-status` view and ACL profile panel diagnostics (active IPs, lookup time, remaining validity, error). DNS errors and expired addresses still fail closed. No change to ACL configuration or permission semantics. Source changes require a full Rust compile/test and deployment smoke test.
@@ -189,7 +196,7 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Popular `.htaccess` migration rules:** add `Redirect`, `RedirectMatch`, and bounded `<Files>` / `<FilesMatch>` access-control blocks. Access control is enforced on direct script paths and index files rather than skipped. Unsafe/unknown authentication or execution rules remain fail-closed.
 - **Docs and compatibility:** add a generic [FastCGI / CGI guide](docs/FASTCGI.md) with PHP + CGI + static routing examples and an Angie/Nginx-to-RustProxy mapping; update the panel, EN/PL labels, Reader, OpenAPI and regression tests. Existing `php` JSON and profile IDs remain valid. These source changes still require Cargo compilation and real PHP-FPM/fcgiwrap integration tests before production deployment.
 
-## 0.42.1 — HTTP policy scenarios and editor improvements
+## 0.42.1 - HTTP policy scenarios and editor improvements
 
 - **Scenario presets:** the shared HTTP policy editor replaces the two standalone Vary preset buttons with a searchable, grouped catalog of 40 practical scenarios built from 54 rules. Recipes cover header cleanup, CORS, browser security, private/signed/preview requests, cache TTL/grace and revalidation, event streams, access filters, redirects, path rewrites, maintenance, backend selection and transaction diagnostics. Descriptions, setup notes and rule previews show each recipe's effect; configurable or sensitive additions start disabled. Location scope offers 39 scenarios because `pre_route` rewriting precedes location selection. Adding a scenario appends uniquely identified draft rules; saving the containing form activates enabled rules.
 - **Condition builder:** added conditions have a readable list/count with advanced JSON available separately. The builder starts with a path comparison, checks missing and numeric values and condition limits, preserves nested AND/OR groups, and limits case-insensitive matching to suitable operators. Invalid JSON remains protected when switching views or rebuilding the editor. Available actions follow the selected policy stage.
@@ -197,7 +204,7 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Panel layout:** aligned monitoring refresh buttons with their filters, listener switches, logging-format actions, Web Service preset controls and profile ID/name fields. Mobile live-log filters and actions keep readable widths; cache scenario and rule toolbars wrap cleanly, and cache pagination separates its counter from the navigation buttons. Redirect rule actions occupy their own row, while only the main editor footer stays sticky.
 - **Vhost editor organization:** removed the separate Advanced tab. Locations JSON, Inline ACL JSON and Header rules JSON now sit beside the matching visual editors under Custom locations, Security and Headers. The drawers provide Apply JSON to draft, Format JSON and Reload from form, show unapplied changes, block saving invalid or pending JSON and reject overwriting a section changed concurrently in the visual form. Applying JSON updates the draft; Save Vhost remains the activation step. Existing `routes`, `acl` and `headers` fields are retained.
 
-## 0.42.0 — HTTP policy rules with VCL cooperation
+## 0.42.0 - HTTP policy rules with VCL cooperation
 
 - **Source cleanup:** the preflight script now only checks the four core project files and never modifies the source tree. Removed legacy repair logic and commands/references to absent development tools. VCL test type aliases fix strict Clippy `type_complexity` diagnostics without suppressing warnings.
 - **VCL branch fixes:** imported `if`/`elsif`/`else` chains retain the selected branch when an action changes or removes a guard header. Nested and remaining actions still execute; independent later conditions read the updated headers. Canonical control-flow groups are validated and preserved by the editor. Existing flat conversions retain their old semantics and must be replaced by a fresh import of the original VCL to gain the fix; native graphical rules keep their existing behavior.
@@ -209,73 +216,73 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Configuration and panel:** a strict HAProxy **subset** importer rejects unsupported source instead of activating partial rules. JSON remains the saved representation. Draft policy testing exposes matches and applied actions; global policies have a revisioned configuration section. Existing Headers, Cache/VCL and location settings remain available.
 - **Documentation and verification:** embedded [HTTP policy guide](docs/POLICY.md), configuration examples, Rust regression tests and DOM editor tests cover policy/VCL cooperation and configuration handling.
 
-## 0.41.4 — Responsive backend charts and table layout fix
+## 0.41.4 - Responsive backend charts and table layout fix
 
 - **Backends table:** optional **Columns → Responsive charts** expands and shrinks the Requests, Latency and Traffic mini charts with the available width and UI scale. Defaults to off; saved per administrator. Error causes now retain native table-cell layout, removing the misaligned internal row border. No change to metrics or proxy behavior. Rebuild and run regression tests before deployment.
 
-## 0.41.3 — Practical dashboard presets and stored-log domains
+## 0.41.3 - Practical dashboard presets and stored-log domains
 
 - **Hotfix:** cache outcome charts and domain counters count each client request once at its final response, including collapsed fills, stale fallback and revalidation; background refresh does not count as a client HIT. Cache operations retain their own counters. Error share uses completed exchanges, protocol shares use protocol totals, and HTTP/1.0 is included in H1. Additive status/Cache API and Prometheus metrics; no configuration or storage migration. Source-level hotfix; rebuild and run Rust regression tests before deployment.
 
 - **Dashboard presets:** six additional built-in layouts: Daily operations (compact), Latency and incident triage, Memory pressure and limits, Delivery efficiency, Docker two-host comparison and Phone quick diagnostics. Compact layouts combine traffic, memory breakdown, cache, backend health and diagnostics; selected charts have a larger minimum height. All 12 previous presets, the factory layout and existing administrator presets remain unchanged. Docker agent selections remain independent of the layout.
 - **Stored Logs:** per-site source names and the Source column show configured domains and aliases in parentheses, including manually configured Docker assignments, currently discovered label publications, redirect hosts and local 404 hosts. Rotations share the same domain metadata; shared, unmatched and historical sources without a current mapping keep their existing names. The inventory and query API add `domains` without changing source IDs or filesystem scan rules.
 
-## 0.41.2 — QUIC keep-alive for long HTTP/3 requests
+## 0.41.2 - QUIC keep-alive for long HTTP/3 requests
 
-- **HTTP/3 keep-alive:** the HTTP/3 settings of a TLS listener gain `keep_alive_interval` (seconds between QUIC PING frames, `0` = off, default) and `keep_alive_mode`. Without keep-alive a request that sends nothing for longer than the QUIC idle timeout (default 10 s) — long polling, ActiveSync `Ping`, SSE, a slow upstream before its headers — was cut off together with its connection (`http3_accept_error: Timeout`), which mobile NATs make worse. In `active_requests` mode (default) PINGs keep connections alive and RustProxy closes a connection with GOAWAY once it had no request in progress for `max_idle_timeout`, so idle browser connections are still reclaimed; `always` keeps every connection until the client closes it. The interval must be shorter than the idle timeout (unless that is `0`). Applies to new QUIC connections without a restart. See [QUIC keep-alive](docs/TRANSPORT.md#quic-keep-alive-long-requests-over-http3).
+- **HTTP/3 keep-alive:** the HTTP/3 settings of a TLS listener gain `keep_alive_interval` (seconds between QUIC PING frames, `0` = off, default) and `keep_alive_mode`. Without keep-alive a request that sends nothing for longer than the QUIC idle timeout (default 10 s) - long polling, ActiveSync `Ping`, SSE, a slow upstream before its headers - was cut off together with its connection (`http3_accept_error: Timeout`), which mobile NATs make worse. In `active_requests` mode (default) PINGs keep connections alive and RustProxy closes a connection with GOAWAY once it had no request in progress for `max_idle_timeout`, so idle browser connections are still reclaimed; `always` keeps every connection until the client closes it. The interval must be shorter than the idle timeout (unless that is `0`). Applies to new QUIC connections without a restart. See [QUIC keep-alive](docs/TRANSPORT.md#quic-keep-alive-long-requests-over-http3).
 - **Panel:** **Settings → HTTP/3** shows *QUIC keep-alive* and *QUIC keep-alive mode*; English and Polish texts added. API schema updated.
 
-## 0.41.1 — Stored logs: rotation fix, per-host log files and rebuilt explorer
+## 0.41.1 - Stored logs: rotation fix, per-host log files and rebuilt explorer
 
-- **Logging — rotation fix:** access logs (shared and per-Vhost) and the error log now notice external rotation (logrotate `create`, `mv`, `rm`) about once per second and reopen the configured path. Up to 0.41.0 RustProxy kept writing into the renamed file until a restart, so after `compress` those records were lost and the stored-log reader showed an old rotation (e.g. `.10.gz`) as the newest data. No `postrotate` or `copytruncate` is needed; a sample logrotate policy is in [Logs](docs/LOGS.md#per-site-files-and-rotation).
-- **Logging — redirect and 404 hosts:** with per-Vhost access logs, requests answered by a redirect host go to `<id>.redirect.jsonl` and requests answered by a local 404 host to `<id>.host404.jsonl` instead of `_unmatched.jsonl`; their records carry `redirect_host` / `local_host` (omitted otherwise, also available as custom format fields). They are not counted as Vhost traffic.
-- **Stored logs — rebuilt explorer:** sources are grouped per log (Vhosts, Redirect hosts, 404 hosts, Other traffic, shared access log, error log) with a separate **File** picker (current file, `.1`, `.2.gz`, …). Rotations are ordered by number instead of modification time and uncompressed rotations (`.1`) are included; a log is read newest-first so the newest records are always complete, and the status line shows the time range, the files read and how to reach older ones. New **Period** filter (`since_ms`, stops before older rotations), status/protocol-error chips, **← Newer / Older →** paging, an inline search-syntax panel with tap-to-use examples (the old popover opened off-screen on phones), source names instead of file ids, status-coloured cards on phones. API: `/api/file-logs` sources gain `rotation`, `scope` and `site`; queries accept `since_ms` and return `files`, `files_skipped`, `stopped_at_period`, `newest_ms` and `oldest_ms`; `consolidate_vhosts` now merges any log's rotations.
+- **Logging - rotation fix:** access logs (shared and per-Vhost) and the error log now notice external rotation (logrotate `create`, `mv`, `rm`) about once per second and reopen the configured path. Up to 0.41.0 RustProxy kept writing into the renamed file until a restart, so after `compress` those records were lost and the stored-log reader showed an old rotation (e.g. `.10.gz`) as the newest data. No `postrotate` or `copytruncate` is needed; a sample logrotate policy is in [Logs](docs/LOGS.md#per-site-files-and-rotation).
+- **Logging - redirect and 404 hosts:** with per-Vhost access logs, requests answered by a redirect host go to `<id>.redirect.jsonl` and requests answered by a local 404 host to `<id>.host404.jsonl` instead of `_unmatched.jsonl`; their records carry `redirect_host` / `local_host` (omitted otherwise, also available as custom format fields). They are not counted as Vhost traffic.
+- **Stored logs - rebuilt explorer:** sources are grouped per log (Vhosts, Redirect hosts, 404 hosts, Other traffic, shared access log, error log) with a separate **File** picker (current file, `.1`, `.2.gz`, …). Rotations are ordered by number instead of modification time and uncompressed rotations (`.1`) are included; a log is read newest-first so the newest records are always complete, and the status line shows the time range, the files read and how to reach older ones. New **Period** filter (`since_ms`, stops before older rotations), status/protocol-error chips, **← Newer / Older →** paging, an inline search-syntax panel with tap-to-use examples (the old popover opened off-screen on phones), source names instead of file ids, status-coloured cards on phones. API: `/api/file-logs` sources gain `rotation`, `scope` and `site`; queries accept `since_ms` and return `files`, `files_skipped`, `stopped_at_period`, `newest_ms` and `oldest_ms`; `consolidate_vhosts` now merges any log's rotations.
 
-## 0.41.0 — Conditional routing: request conditions and whole-host rules
+## 0.41.0 - Conditional routing: request conditions and whole-host rules
 
-- **Location conditions (HAProxy `use_backend … if <acl>` style):** a custom location accepts `conditions` — up to 16 tests on `header`, `cookie`, `query` (parameter), `method`, `ip` (client address after trusted forwarding/Cloudflare, `cidr` with IPs or networks), `host` or `country` (GeoIP/Cloudflare), with the operators `equals`, `exists`, `prefix`, `suffix`, `contains`, `regex` and `cidr`, `negate` and `ignore_case`. All conditions must hold (AND); a condition matches when any of its values matches (OR). A location whose conditions fail is skipped and the next candidate is used, so `/api/` + `X-Beta: 1` → beta backends can sit next to a plain `/api/`. For exact paths and prefixes of equal length the conditional location wins; regular expressions are tried in list order, and a conditional regex placed after an identical unconditional one is rejected as unreachable. See [Request conditions](docs/CUSTOM_LOCATIONS.md#request-conditions-routing-by-header-cookie-ip).
-- **Rules for the whole host:** the new match type `any` (requires at least one condition) applies to every path of the Vhost and ranks like a regular expression — e.g. office network + staff cookie → `office` backends for the whole site. Combined with the 0.40.2 backend groups and per-location balancing this covers frontend-level and path-level `use_backend` rules.
+- **Location conditions (HAProxy `use_backend … if <acl>` style):** a custom location accepts `conditions` - up to 16 tests on `header`, `cookie`, `query` (parameter), `method`, `ip` (client address after trusted forwarding/Cloudflare, `cidr` with IPs or networks), `host` or `country` (GeoIP/Cloudflare), with the operators `equals`, `exists`, `prefix`, `suffix`, `contains`, `regex` and `cidr`, `negate` and `ignore_case`. All conditions must hold (AND); a condition matches when any of its values matches (OR). A location whose conditions fail is skipped and the next candidate is used, so `/api/` + `X-Beta: 1` → beta backends can sit next to a plain `/api/`. For exact paths and prefixes of equal length the conditional location wins; regular expressions are tried in list order, and a conditional regex placed after an identical unconditional one is rejected as unreachable. See [Request conditions](docs/CUSTOM_LOCATIONS.md#request-conditions-routing-by-header-cookie-ip).
+- **Rules for the whole host:** the new match type `any` (requires at least one condition) applies to every path of the Vhost and ranks like a regular expression - e.g. office network + staff cookie → `office` backends for the whole site. Combined with the 0.40.2 backend groups and per-location balancing this covers frontend-level and path-level `use_backend` rules.
 - **Correctness and caching:** conditional locations are selected after the final client address and (when a condition needs it) the country are known; earlier stages and proactive cache refreshes only consider unconditional locations, and the response layer uses the finally selected location. Responses of conditional locations are never cached (`cache` must be inherit/off), so a cached unconditional response is never served to a request that matches a conditional location.
 - **Panel:** each location has a **Conditions** section (source, name, operator, values one per line, NOT, ignore case), an **Add rule for the whole host** button, **↑ / ↓** buttons to order locations, condition counts in the summary and a **Test routing** panel that evaluates the unsaved draft: method, URL, client IP, country and headers → winning location, path ✓/✗ and every condition ✓/✗ for all locations, the target backend (including the consistent-hash member) and the cache bypass. English and Polish texts added.
-- **Variables in header values (diagnostic headers, HAProxy `set-header X-S %[srv_id]` style):** `set`/`append` values in global, Vhost and location header rules may contain `%[srv_id]`, `%[srv_url]`, `%[location]`, `%[vhost]`, `%[lb_algorithm]`, `%[hash_key]`, `%[client_ip]`, `%[country]`, `%[req_id]`, `%[method]`, `%[host]`, `%[path]` and, in response rules, `%[cache_status]` and `%[backend_time]`. Rules with variables are rendered per request and applied last: request rules after backend selection (so the origin can receive e.g. `X-Shard: mp3_2`), response rules at final delivery after cache handling — they are never stored in cached objects. Missing values render as `-`; a rendered value that is not a valid header value skips the header. Unknown variables, unterminated `%[` and response-only variables in request rules are rejected. Header-rule editors show clickable variable chips, and **Headers → Backend diagnostics** gains one-click presets (`X-Served-By`, `X-Location`, `X-LB`, `X-Debug`, `X-Shard` to the backend). Rules without `%[` behave exactly as before. See [Variables in header values](docs/RESPONSE_DELIVERY.md#variables-in-header-values-diagnostic-headers).
-- **Vhost editor — new Headers tab:** *Backend diagnostics* (moved from Backends), *Response identity and diagnostics* and the custom request/response header rules (both moved from Security) now share a **Headers** tab; Security keeps traffic policy, HSTS/security headers and User-Agent blocking. The tab opens with a **live header preview** of the unsaved draft — what RustProxy adds, changes or removes towards the backend and towards the client, with the source of each header (global, vhost, location, diagnostics), example values for `%[variables]` and selectable example backend, location and cache result (a `HIT` shows that no request reaches a backend). Diagnostic switches are cards that show the exact header they produce (the backend header is correctly labelled `X-Rust-Proxy-Backend`), diagnostic presets that already exist are greyed out, and header rules are compact one-line rows with a live example of the rendered value or an inline error for unknown, unterminated or response-only variables. Only the layout changed; configuration keys are the same.
+- **Variables in header values (diagnostic headers, HAProxy `set-header X-S %[srv_id]` style):** `set`/`append` values in global, Vhost and location header rules may contain `%[srv_id]`, `%[srv_url]`, `%[location]`, `%[vhost]`, `%[lb_algorithm]`, `%[hash_key]`, `%[client_ip]`, `%[country]`, `%[req_id]`, `%[method]`, `%[host]`, `%[path]` and, in response rules, `%[cache_status]` and `%[backend_time]`. Rules with variables are rendered per request and applied last: request rules after backend selection (so the origin can receive e.g. `X-Shard: mp3_2`), response rules at final delivery after cache handling - they are never stored in cached objects. Missing values render as `-`; a rendered value that is not a valid header value skips the header. Unknown variables, unterminated `%[` and response-only variables in request rules are rejected. Header-rule editors show clickable variable chips, and **Headers → Backend diagnostics** gains one-click presets (`X-Served-By`, `X-Location`, `X-LB`, `X-Debug`, `X-Shard` to the backend). Rules without `%[` behave exactly as before. See [Variables in header values](docs/RESPONSE_DELIVERY.md#variables-in-header-values-diagnostic-headers).
+- **Vhost editor - new Headers tab:** *Backend diagnostics* (moved from Backends), *Response identity and diagnostics* and the custom request/response header rules (both moved from Security) now share a **Headers** tab; Security keeps traffic policy, HSTS/security headers and User-Agent blocking. The tab opens with a **live header preview** of the unsaved draft - what RustProxy adds, changes or removes towards the backend and towards the client, with the source of each header (global, vhost, location, diagnostics), example values for `%[variables]` and selectable example backend, location and cache result (a `HIT` shows that no request reaches a backend). Diagnostic switches are cards that show the exact header they produce (the backend header is correctly labelled `X-Rust-Proxy-Backend`), diagnostic presets that already exist are greyed out, and header rules are compact one-line rows with a live example of the rendered value or an inline error for unknown, unterminated or response-only variables. Only the layout changed; configuration keys are the same.
 
-## 0.40.2 — Consistent-hash balancing and per-location backend groups
+## 0.40.2 - Consistent-hash balancing and per-location backend groups
 
-- **New algorithms:** `hash` — consistent (weighted rendezvous) hash of a request key — and `random` (power of two random choices). The `hash` key is set in `load_balancing.hash`: `source` = `path` (default, path as received, before location rewrites), `uri` (path + query), `host`, `header`, `cookie`, `query` (one parameter) or `ip`; `name` for header/cookie/query; `path_depth` (hash only the first N directories); `ignore_case`; `balance_factor` (bounded load, 101–1000 %, like HAProxy `hash-balance-factor`); `fallback` algorithm for requests without the key (default `round_robin`). Hashing is always consistent: a failed, drained or removed member only moves its own keys, which return when it recovers; weights scale each member's share of keys. See [Load balancing](docs/LOAD_BALANCING.md).
-- **Location backend groups (HAProxy `use_backend` style):** a Proxy location accepts `backend_ids` (a group of Vhost backends, up to 64) and `load_balancing` (`algorithm`, `hash`, `sticky`) to balance its requests differently from the rest of the Vhost — for example `\.mp3$` → `mp3_1..3` hashed by path while `/` stays on least connections. Members are shared with the Vhost pool (health, passive ejection, drain, concurrency limits, statistics), retries stay inside the group, and backends with `pool_eligible: false` serve only the locations that list them. A location affinity cookie is named `<vhost cookie>__<location>`; the Vhost and its locations strip each other's affinity cookies before forwarding.
-- **Panel:** the Vhost **Balancing** section and a new **Backends & balancing** section per location offer the new algorithms with a one-line explanation each, *Quick setup* buttons (files by path, session cookie, tenant header, query parameter, client IP, even load), the equivalent HAProxy lines, a backend-group picker and **Test distribution** — an in-browser simulator on the unsaved draft that shows the hash key and backend per sample, the share per backend and which keys move when a backend is marked as failed. It ranks backends with the same SHA-256 rendezvous scoring as the proxy (checked against the Rust reference vectors in `tests/fixtures/balance_rendezvous_vectors.txt`). English and Polish texts added.
+- **New algorithms:** `hash` - consistent (weighted rendezvous) hash of a request key - and `random` (power of two random choices). The `hash` key is set in `load_balancing.hash`: `source` = `path` (default, path as received, before location rewrites), `uri` (path + query), `host`, `header`, `cookie`, `query` (one parameter) or `ip`; `name` for header/cookie/query; `path_depth` (hash only the first N directories); `ignore_case`; `balance_factor` (bounded load, 101-1000 %, like HAProxy `hash-balance-factor`); `fallback` algorithm for requests without the key (default `round_robin`). Hashing is always consistent: a failed, drained or removed member only moves its own keys, which return when it recovers; weights scale each member's share of keys. See [Load balancing](docs/LOAD_BALANCING.md).
+- **Location backend groups (HAProxy `use_backend` style):** a Proxy location accepts `backend_ids` (a group of Vhost backends, up to 64) and `load_balancing` (`algorithm`, `hash`, `sticky`) to balance its requests differently from the rest of the Vhost - for example `\.mp3$` → `mp3_1..3` hashed by path while `/` stays on least connections. Members are shared with the Vhost pool (health, passive ejection, drain, concurrency limits, statistics), retries stay inside the group, and backends with `pool_eligible: false` serve only the locations that list them. A location affinity cookie is named `<vhost cookie>__<location>`; the Vhost and its locations strip each other's affinity cookies before forwarding.
+- **Panel:** the Vhost **Balancing** section and a new **Backends & balancing** section per location offer the new algorithms with a one-line explanation each, *Quick setup* buttons (files by path, session cookie, tenant header, query parameter, client IP, even load), the equivalent HAProxy lines, a backend-group picker and **Test distribution** - an in-browser simulator on the unsaved draft that shows the hash key and backend per sample, the share per backend and which keys move when a backend is marked as failed. It ranks backends with the same SHA-256 rendezvous scoring as the proxy (checked against the Rust reference vectors in `tests/fixtures/balance_rendezvous_vectors.txt`). English and Polish texts added.
 
-## 0.40.1 — Forced certificate renewal (panel and headless)
+## 0.40.1 - Forced certificate renewal (panel and headless)
 
-- **Panel — Force renewal now:** each managed ACME certificate in **Certificates → Automatic renewal** has a new action next to *Check now* and *Validate renewal (dry run)*. It runs `certbot renew --force-renewal` for that profile, so a new certificate is requested even if the current one is not due (key compromise, CA revocation, chain change). A confirmation explains the CA rate limits; the current certificate stays active until the new pair is validated and deployed. The job kind is `renewal-forced`, the audit action `acme.renew_forced`; if Certbot returns the installed pair unchanged the result is `acme.force_unchanged`.
+- **Panel - Force renewal now:** each managed ACME certificate in **Certificates → Automatic renewal** has a new action next to *Check now* and *Validate renewal (dry run)*. It runs `certbot renew --force-renewal` for that profile, so a new certificate is requested even if the current one is not due (key compromise, CA revocation, chain change). A confirmation explains the CA rate limits; the current certificate stays active until the new pair is validated and deployed. The job kind is `renewal-forced`, the audit action `acme.renew_forced`; if Certbot returns the installed pair unchanged the result is `acme.force_unchanged`.
 - **API:** `POST /api/acme/renew` accepts `"force": true` (default `false`). It cannot be combined with `dry_run` (`400 acme.force_invalid`); the automatic scheduler never forces. OpenAPI updated.
 - **CLI (panel mode):** new `rust-proxy tls renew --id ID [--force | --dry-run]`, using the local administration listener like `tls reload`.
-- **Headless — `rust-proxy --headless tls renew [--force] [--id NAME|ID ...]`:** asks the running service to check its ACME certificates now (only due ones, ignoring the failure back-off) or, with `--force`, to request new ones regardless of expiry — all explicit and `acme.auto` certificates, or only those whose id or domain matches `--id`. The command writes `<data-dir>/headless-acme-renew.json` (`0600`, owned by the data directory owner) and sends `SIGUSR1`; the ACME task consumes the request once, after any request in progress. Requests older than 10 minutes are discarded; unknown targets are logged. On Linux the command refuses to signal a service that does not handle `SIGUSR1` (older than 0.40.1) instead of terminating it. `--dry-run` is rejected in headless mode (use `staging`).
+- **Headless - `rust-proxy --headless tls renew [--force] [--id NAME|ID ...]`:** asks the running service to check its ACME certificates now (only due ones, ignoring the failure back-off) or, with `--force`, to request new ones regardless of expiry - all explicit and `acme.auto` certificates, or only those whose id or domain matches `--id`. The command writes `<data-dir>/headless-acme-renew.json` (`0600`, owned by the data directory owner) and sends `SIGUSR1`; the ACME task consumes the request once, after any request in progress. Requests older than 10 minutes are discarded; unknown targets are logged. On Linux the command refuses to signal a service that does not handle `SIGUSR1` (older than 0.40.1) instead of terminating it. `--dry-run` is rejected in headless mode (use `staging`).
 
-## 0.40.0 — Headless HTTPS, automatic certificates, routes without a file and watch
+## 0.40.0 - Headless HTTPS, automatic certificates, routes without a file and watch
 
 All additions are headless-only and optional; without them headless and panel mode behave as in 0.39.2. See [Headless mode](docs/HEADLESS.md#https-certificate-files-and-automatic-certificates).
 
 - **`"headless"` section in the JSON file:** a top-level object with `tls`, `acme` and `watch`, read only in headless mode and removed before the rest of the file is parsed, so the configuration format itself is unchanged. Relative paths are relative to the file. Every setting also exists as a command-line option and `RUST_PROXY_*` environment variable; lists are joined, single values from the command line win, switches are on if either place enables them. Changes apply with the next reload (`watch` at start). New examples: `examples/headless-https-files.json`, `examples/headless-acme.json`, `examples/headless-acme-wildcard-dns.json`, `examples/headless.environment`.
 - **Certificate files:** `headless.tls.certificates` / `--tls-cert-file` + `--tls-key-file` and `headless.tls.directories` / `--tls-cert-dir`. A directory is scanned on every start and reload: one lineage (`fullchain.pem` + `privkey.pem`), Certbot `live/<name>/`, acme.sh `<name>/fullchain.cer` + `<name>/<name>.key`, or flat `<name>.crt|pem|cer` + `<name>.key`. Certificates get stable ids `hl-file-…`; SNI selection uses the certificate SAN, so no `certificate_id` is needed. An id that also appears in the file is rejected instead of overridden.
 - **Automatic DV certificates:** `headless.acme` / `--acme-domains`, `--acme-email`, `--acme-agree-tos` (required consent), `--acme-staging`, `--acme-provider http01|cloudflare|ovh|rfc2136`, `--acme-dns-credentials` (Certbot plugin INI, mode `0600`, read per request), `--acme-propagation-seconds`, `--acme-renew-days` (default 30). A background task issues missing or changed certificates a few seconds after start and after every reload, checks every 12 hours and renews before expiry, one request at a time, through the existing Certbot worker (managed runtime, HTTP-01 responder before vhost routing, per-certificate Certbot profile). Results are recorded in `<data-dir>/certs/headless-acme.json` and activated by an internal reload without dropping connections or the cache; the previous generation is removed. Wildcards require DNS-01. Failures are logged with the Certbot log path and retried with back-off (10 min … 12 h). Default CA: Let's Encrypt production.
-- **`acme.auto` / `--acme-auto` (Traefik certificate resolver):** one certificate per vhost for every host of enabled vhosts and redirects that no other certificate covers (`*`, IPs, single labels and — with HTTP-01 — wildcards are skipped; at most 64 automatic certificates). When hosts change, the replacement is issued first and the old certificate removed only after its served names are covered; certificates of removed hosts are deleted.
+- **`acme.auto` / `--acme-auto` (Traefik certificate resolver):** one certificate per vhost for every host of enabled vhosts and redirects that no other certificate covers (`*`, IPs, single labels and - with HTTP-01 - wildcards are skipped; at most 64 automatic certificates). When hosts change, the replacement is issued first and the old certificate removed only after its served names are covered; certificates of removed hosts are deleted.
 - **`--route HOSTS=URLS` (quick start):** a vhost per option (environment `RUST_PROXY_ROUTES`, `;` between routes) with WebSockets, `X-Forwarded-For` and up to 32 backends (same defaults as a vhost in the file); `--force-https` redirects these vhosts to HTTPS (308). With routes, `--config` becomes optional; `reload` works without a file. Routes are added to the file's vhosts when both are given.
 - **`watch` / `--watch` (Traefik file provider):** polls the configuration file, certificate files and certificate directories (following Certbot links) every 2 s and reloads after a change has been stable for one more check. Invalid files are rejected and logged; the running configuration stays active.
 - **`/certificates` on `--health-listen` (Envoy admin style):** read-only list of active certificates with source (`configuration`, `file`, `acme`, `acme-auto`), names, issuer and expiry, plus the state of each headless ACME request (`valid`, `issuing`, `waiting`, `failed`, last error, next check).
 - **Startup checks:** the new options are refused in panel mode; unpaired certificate/key files, invalid routes, wildcards with HTTP-01, a missing e-mail, consent or DNS credentials and group/world-readable credential files fail at start (or reject a reload). Warnings are logged when certificates are configured without an HTTPS listener or HTTP-01 is used without a plain HTTP listener. `rust-proxy --headless config validate` accepts the same options and reports routes, certificates, ACME and watch.
-- **Docs:** headless guide rewritten for HTTPS with JSON and command-line variants side by side and a Traefik/Envoy → RustProxy mapping (most Envoy traffic features — weights, backup/drain, passive health/outlier ejection, retries, `max_concurrent_requests` + queue as circuit breaker, slow start, sticky — already existed).
+- **Docs:** headless guide rewritten for HTTPS with JSON and command-line variants side by side and a Traefik/Envoy → RustProxy mapping (most Envoy traffic features - weights, backup/drain, passive health/outlier ejection, retries, `max_concurrent_requests` + queue as circuit breaker, slow start, sticky - already existed).
 
-## 0.39.2 — Central cache decision and public static assets for logged-in users
+## 0.39.2 - Central cache decision and public static assets for logged-in users
 
-- **Static assets for logged-in users:** fixed public CSS/JS/images/fonts getting `BYPASS / cache_rule` as soon as a browser carried a session cookie. Root cause: a request-stage `pass` from a session/Cookie rule disabled the cache in `route_cache.rs` before the static-cookie options (`static_ignore_cookies`, `static_ignore_vary_cookie`) were consulted. Added a central decision (`cache::request_gate`, `static_cookie_guard_relaxation`, `shared_static_response_reason`) with fixed precedence: security, configuration, explicit VCL `pass`, VCL Cookie guard, default request policy, backend response. New request action `cookie_pass` (VCL `return(cookie_pass)`, RustProxy extension) marks Cookie/session guards; it is relaxed only for GET/HEAD static-extension requests without `Authorization` when no other rule would bypass the request with guards removed or without cookies. Explicit `pass` is never relaxed and existing configurations are not rewritten; the rules editor offers **Convert to Cookie guard** for Cookie-only `pass` rules. Session, framework and CDN remaining-cookie templates now insert `cookie_pass` (WordPress/WooCommerce split into a path `pass` and a Cookie guard). A static fill whose Cookie is ignored in the key is stored only if the original backend reply is 200, explicitly public (`public`, `s-maxage`, `max-age>0` or future `Expires`), not HTML/XHTML and has no `Set-Cookie`, `private`, `no-store`, `Vary: *` or `Vary: Authorization` — evaluated before response rules, so `strip_set_cookie`/`ignore_cache_control` cannot share a private reply; such fills are refreshed proactively without the client Cookie. New reason codes `cache_rule_cookie`, `cache_miss_static_cookie`, `response_static_not_public`, `response_static_dynamic`; header names and formats are unchanged. **Test a request** uses the same decision and reports `reason_class`, `static_cookie_relaxed` and `shared_static_check`. Downgrading to 0.39.1 or older requires converting `cookie_pass` rules back to `pass`. Unit and proxy integration tests cover the regression matrix (anonymous/session CSS, Drupal 6 JS with query, fonts, `Vary: Cookie` + `Accept-Encoding` variants, HTML, private routes, Authorization, private/Set-Cookie/HTML/unproven statics, explicit pass, GET/HEAD, options off).
+- **Static assets for logged-in users:** fixed public CSS/JS/images/fonts getting `BYPASS / cache_rule` as soon as a browser carried a session cookie. Root cause: a request-stage `pass` from a session/Cookie rule disabled the cache in `route_cache.rs` before the static-cookie options (`static_ignore_cookies`, `static_ignore_vary_cookie`) were consulted. Added a central decision (`cache::request_gate`, `static_cookie_guard_relaxation`, `shared_static_response_reason`) with fixed precedence: security, configuration, explicit VCL `pass`, VCL Cookie guard, default request policy, backend response. New request action `cookie_pass` (VCL `return(cookie_pass)`, RustProxy extension) marks Cookie/session guards; it is relaxed only for GET/HEAD static-extension requests without `Authorization` when no other rule would bypass the request with guards removed or without cookies. Explicit `pass` is never relaxed and existing configurations are not rewritten; the rules editor offers **Convert to Cookie guard** for Cookie-only `pass` rules. Session, framework and CDN remaining-cookie templates now insert `cookie_pass` (WordPress/WooCommerce split into a path `pass` and a Cookie guard). A static fill whose Cookie is ignored in the key is stored only if the original backend reply is 200, explicitly public (`public`, `s-maxage`, `max-age>0` or future `Expires`), not HTML/XHTML and has no `Set-Cookie`, `private`, `no-store`, `Vary: *` or `Vary: Authorization` - evaluated before response rules, so `strip_set_cookie`/`ignore_cache_control` cannot share a private reply; such fills are refreshed proactively without the client Cookie. New reason codes `cache_rule_cookie`, `cache_miss_static_cookie`, `response_static_not_public`, `response_static_dynamic`; header names and formats are unchanged. **Test a request** uses the same decision and reports `reason_class`, `static_cookie_relaxed` and `shared_static_check`. Downgrading to 0.39.1 or older requires converting `cookie_pass` rules back to `pass`. Unit and proxy integration tests cover the regression matrix (anonymous/session CSS, Drupal 6 JS with query, fonts, `Vary: Cookie` + `Accept-Encoding` variants, HTML, private routes, Authorization, private/Set-Cookie/HTML/unproven statics, explicit pass, GET/HEAD, options off).
 - **Configuration compatibility:** configurations without `cookie_pass` are unchanged and load in both directions. A configuration that uses `cookie_pass` is rejected by 0.39.1 and older.
 - **Edge-case smoke test:** added `tools/dev/cache_edge_smoke.py`, a dependency-free black-box test of the real binary. `local` starts a mock origin and a headless proxy and runs 67 cache/VCL edge cases with cross-user leak detection (split and non-UTF-8 Cookie fields, `%2E`/path-parameter paths, HEAD/Range/304, compression and `Vary` variants, request coalescing with concurrent users); `remote` runs read-only checks against a deployed vhost with diagnostic headers enabled.
 - **Fewer full cache purges:** saving global cache *tuning* (memory/entry/object limits, HOT auto-trim, COLD demotion/GC/limits, request coalescing, stale-if-error triggers, proactive refresh) no longer invalidates HOT/COLD for every domain; COLD objects also survive a restart after such changes. Representation and privacy settings (cache on/off, compatibility mode, TTL/grace, static Cookie policy, rules, COLD on/path, transformations, headers) still purge as before. See [Cache](docs/CACHE.md#clear-or-invalidate-content).
 - **Maintenance:** `cargo fmt --check` and `cargo clippy` are clean again (`cache_plan` formatting, `is_multiple_of` in the VCL importer).
 
-## 0.39.1 — HEAD cache-fill and public Vhost cookie template (source-only changes)
+## 0.39.1 - HEAD cache-fill and public Vhost cookie template (source-only changes)
 
 - **Selective Drupal 6 parent-session cleanup (0.39.1, no version bump):** the existing `remove_req_cookies(...)` / `remove_named_cookies` action now supports one case-sensitive trailing wildcard (for example `SESS*` or `SSESS*`), while exact-name matching and all separate CDN templates remain intact. Empty, shorter-than-3-character and embedded wildcard patterns are rejected. Added an opt-in VCL example that preserves local `session` cookies and explicit `BYPASS`, Rust regression cases and PL/EN UI hints. Verify cookie ownership before enabling and test logged-in sessions against a real origin.
 
@@ -286,13 +293,13 @@ All additions are headless-only and optional; without them headless and panel mo
 - **HEAD on a cold cache:** when HEAD is forwarded as GET for a cache-eligible response, keep consuming the upstream body asynchronously so HOT/COLD can publish the object. Return an empty HEAD body immediately; limit detached reads by the cache object size and a 30-second deadline. Non-cacheable HEAD requests are not drained. This fixes an incomplete cache fill on HEAD without weakening request privacy, Cookie, or Vary safeguards.
 - **Regression coverage and diagnostics:** added tests for HEAD filling vs non-cacheable HEAD bodies, and documented why browser requests with Cookie, reload directives or distinct `Vary` dimensions differ from anonymous curl GETs. Rust binary and real-origin verification are still required before production use.
 
-## 0.39.0 — Docker Cache/Traffic and CDN VCL patch (source-only changes)
+## 0.39.0 - Docker Cache/Traffic and CDN VCL patch (source-only changes)
 
 - **Cache and Traffic Docker scopes:** added Docker-generated Vhosts to both selectors, with readable container/hostname/agent labels. Added a Docker-inventory `catalog_version` so refreshes update the list even when the persisted configuration revision is unchanged. Cache purge and invalidation accept these IDs.
 - **CDN technical-cookie rules:** optional VCL example and graphical template for Cloudflare/Akamai cookies. Only a complete Cookie-header allowlist is stripped; other cookies, Authorization, sensitive paths and non-GET/HEAD methods bypass cache. Matching now checks multiple physical Cookie header lines as one logical condition, preventing accidental session-cookie removal.
 - **VCL implementation reference:** new exhaustive support/limitation matrix and operational guidance for Docker configuration persistence and safe `Vary` handling. Added a source-reviewed **VCL traffic cookbook** with 11 ready-to-import examples, a request/response behavior matrix, operational `curl` checks and troubleshooting. The guide is included in the embedded Reader, and standalone VCL examples are under `examples/vcl/`. No general-purpose `Ignore Vary` override was introduced.
 
-## 0.39.0 — Dependency security refresh and compatibility fixes (source release)
+## 0.39.0 - Dependency security refresh and compatibility fixes (source release)
 
 ### Changed
 
@@ -316,7 +323,7 @@ All additions are headless-only and optional; without them headless and panel mo
 - Fixed VCL import diagnostics to report unsupported `client.ip` conditions alongside unsupported actions, without accepting unsupported rules.
 - Added regression coverage for SHA-256 encoding and VCL import warnings.
 
-## 0.38.10 — Cache/VCL guide and targeted rule compatibility fixes (source release)
+## 0.38.10 - Cache/VCL guide and targeted rule compatibility fixes (source release)
 
 - **Cache settings help modal:** a single in-app guide opens from Settings → Cache (header and Rules subtab). It provides concrete `Cookie`, `return(hash)`, `Vary`, `beresp`/`resp` header and TTL examples, with buttons that paste safe starting points into the *unsaved* graphical VCL importer; stage order, global/per-vhost precedence, unsupported VCL features and diagnostics. Its status line reads the current form values (including unsaved changes) and warns when storage is off, the TTL is zero or RFC mode is selected.
 - **Corrected built-in help:** the compatibility-mode fallback for origin `no-cache` no longer claims to require `public`; strict RFC and the separate static-file `Vary: Cookie` requirements remain explicit. Updated both Polish and English text, the documentation and styles.
@@ -328,13 +335,13 @@ All additions are headless-only and optional; without them headless and panel mo
 - **Import race hardening:** closing the VCL importer or editing its source now invalidates in-flight parse results (including edits reverted to the same text); cancelled imports cannot silently add rules after the HTTP response arrives.
 - **Unified tester UI and VCL help (same version):** replaced the oversized seven-field request tester layout with compact, responsive request/backend-response sections in global Cache Rules, ordinary Vhosts and Docker vhosts. A shared guide button in both local editors opens the global Cache & VCL modal but inserts examples **only into the initiating editor**. Local path tests automatically send the draft hostname as `Host` when not given; global and local tests preserve their respective draft-rule scopes, existing global/per-vhost precedence and Ignore global rules. The panel and guides clearly distinguish rule simulation from live HTTP/HIT testing and warn about unsaved cache settings. No changes to proxy routing, API schema or stored configuration.
 
-## 0.38.9 — VCL compatibility documentation (source release)
+## 0.38.9 - VCL compatibility documentation (source release)
 
 - **Detailed VCL reference:** documented the importer's supported conditions, stages, returns, header operations, unsupported syntax and limits, including practical global/per-vhost examples and testing guidance. Added the guide to the embedded documentation Reader.
 - **`Vary` semantics and header safety:** clarified how `set/unset beresp.http.Vary` changes stored variants versus `set/unset resp.http.Vary` changing only the outgoing response; explained Cookie/Authorization safety dimensions, static-asset exceptions, header protection, `Cache-Control` rewriting and removal of `Set-Cookie`.
 - **Documentation-only release:** no runtime/API behavior or cache format changes. Rust compilation/runtime tests were not run in this environment.
 
-## 0.38.8 — Varnish-compatible cache policy and VCL rule fidelity (source release)
+## 0.38.8 - Varnish-compatible cache policy and VCL rule fidelity (source release)
 
 - **Backend `no-cache` without `public`:** with `varnish_compatible=true`, positive configured fallback TTL now explicitly overrides `no-cache` for otherwise shareable responses, also without a validator. Strict mode (`false`) retains RFC revalidation semantics. With fallback TTL zero, existing ETag/Last-Modified validation remains in place. The override is a RustProxy configuration choice, **not** built-in Varnish behavior.
 - **VCL Cookie `return(hash)`:** explicit lookup can override default Cookie bypass in compatible mode; earlier session-cookie `return(pass)` is terminal. Preserved request cookies partition the cache key and are added to downstream `Vary`, with unsafe proactive refresh disabled for credential-partitioned entries. Authorization, request `no-store`, backend `private`/`no-store`/`Set-Cookie` retain their guards.
@@ -342,7 +349,7 @@ All additions are headless-only and optional; without them headless and panel mo
 - **Backend-response override semantics:** `set/unset beresp.http.<header>` for validated non-protected headers, such as `Cache-Control`, is applied before policy and to delivered responses, including cache-bypassed traffic. Header writes within one stage are ordered; local vhost edits override conflicting global rules. Cached delivery header rules now retain operation order and allow subsequent rules to inspect changed headers.
 - **Panel/API:** added backend header actions to the cache-rule editor and OpenAPI; preserve imported `hash_stage` on save/export and document terminal zero-action rules. New regression tests cover cache-policy compatibility, cookie hash behavior, branch precedence, response and deliver header rewriting.
 
-## 0.38.7 — static Vary cookie option and panel consistency
+## 0.38.7 - static Vary cookie option and panel consistency
 
 - **Static `Vary: Cookie` safety (fix):** preserve the origin's `Vary: Cookie` when a public response has zero remaining freshness or requires revalidation. An otherwise storable zero-TTL response must not trigger the static-cookie override; a positive configured fallback TTL still permits it. No configuration or API change.
 - **Docker backend diagnostic header (formatting fix):** shorten the opt-in `X-Rust-Proxy-Backend` value for Docker publications from `docker-<agent>-<service hash>/docker` to `<agent>/<service hash>` while preserving the agent and 12-character service hash. Internal backend IDs, routing, logs, monitoring, ordinary Vhosts and the header name remain unchanged. No new configuration or version bump.
@@ -355,7 +362,7 @@ All additions are headless-only and optional; without them headless and panel mo
 - **Docker-agent memory and connection safety:** reuse pooled Docker API connections (bounded idle and active connections), cap concurrent inventory requests at two (HTTP 503 with `Retry-After: 1`), fetch container details with eight workers and cache them for 15 seconds. Every published port of one container now receives the same CPU, RAM and restart details.
 - **Safer enrollment and polling:** global constant-memory rate limit for one-time enrollment (burst of six attempts, one refill per second; HTTP 429 with `Retry-After: 1`), shorter collector locks during Docker API/public IP calls, and bounded HTTP read/write timeouts.
 
-## 0.38.6 — chart crosshair and editor layout
+## 0.38.6 - chart crosshair and editor layout
 
 Panel-only release: no configuration, API or proxy behavior changes.
 
@@ -366,25 +373,25 @@ Panel-only release: no configuration, API or proxy behavior changes.
 - **Server-Timing metric names:** the option for the pre-0.38.2 names is now labelled **Legacy (proxy, origin, cache)**; the stored value `legacy` is unchanged.
 - **Risk settings as switches:** **Force an incompatible certificate**, **Allow private origin IP** (backends and authentication providers) and **Allow local RustProxy listener as backend** are switches like the other settings, also in the Docker app editor. One-off confirmations before an action (ACME terms, production issuance, cache cleanup option) stay checkboxes.
 
-## 0.38.5 — instant panel
+## 0.38.5 - instant panel
 
-Panel-only release: no configuration, API or proxy behavior changes. Measured on a replay of a production installation with 50 Docker apps (same data before and after): page elements 116 000 → 20 000, tab switches typically 110–310 ms → 12–50 ms, opening **Docker vhosts** about 1.6 s of blocked page → under 100 ms, work per live update 50–135 ms → 10–45 ms.
+Panel-only release: no configuration, API or proxy behavior changes. Measured on a replay of a production installation with 50 Docker apps (same data before and after): page elements 116 000 → 20 000, tab switches typically 110-310 ms → 12-50 ms, opening **Docker vhosts** about 1.6 s of blocked page → under 100 ms, work per live update 50-135 ms → 10-45 ms.
 
 - **Docker vhosts render only what you look at:** a service's **Configure vhost** editor is built when it is first opened (or right before a change is saved), not for every service on every refresh; its summary line, search and quick actions use the stored settings until then. Service cards outside the viewport are not laid out, and traffic statistics are redrawn only for open sections on screen.
 - **Hidden panels stay idle:** live updates no longer rebuild the Overview backend tables, Overview history charts or the Settings forms while another panel is shown; they are brought up to date once when you return. The Overview layout is not re-measured while it is hidden.
 - **Faster formatting:** numbers, times, dates, chart axis labels and sorted lists reuse cached `Intl` formatters and collators instead of creating new ones for every value.
 - **Fix:** rebuilding the backend overview table no longer forces a page layout on every live update.
 
-## 0.38.4 — on/off switches in the panel
+## 0.38.4 - on/off switches in the panel
 
 - **Switches for on/off settings:** a setting that turns a feature or a whole section on or off is now a switch instead of a checkbox, with the same rule in every editor: **Enabled** of vhosts, backends, locations, streams, listeners, redirect and 404 hosts, cache rules and PHP profiles; per-host features (WebSockets, Force HTTPS, www redirect, HTTP/2, HTTP/3, keep-alive, client IP forwarding, Cloudflare client IP, diagnostic headers, passive health checks, Content-Type denylist, rate limit, HSTS, User-Agent blocking, cache, transformations, compression, PQC key exchange) in the vhost and Docker app editors alike; the "custom"/"inherit" overrides; and global features (ACL countries, cache and its subsystems, Varnish-compatible policy, Via header, transformations, logging outputs and captured fields, GeoIP, Prometheus, alerts, trusted X-Forwarded-Proto, admin TLS, Web Server directory listing, .htaccess, precompressed files, PHP and hardening, default certificate), plus live refresh, appearance and layout preferences.
 - **Option sets too:** TLS versions and cipher suites, compression algorithms (proxy and panel), precompressed formats, cache headers, stale-if-error and COLD triggers, passive health error types, Prometheus metric groups, alert types (including Docker alerts), transformation types, listener selection of vhosts and Docker agents, cache-rule stop/keep-only and every other standalone on/off setting are switches. Checkboxes remain only for column pickers, selecting items for a bulk action (certificate assignment, log fields, ACL profiles), the cache-rule condition negation and risk confirmations (terms of service, production issuance, private or local destinations, certificate mismatch, cache cleanup).
 - **Appearance preference:** **Settings → Appearance → Interface → Show on/off settings as switches** (on by default) brings back ordinary checkboxes everywhere when turned off. Preferences API: additive `switch_controls` boolean (default `true`) in `/api/preferences`; no migration is required.
 - The Docker **Publish** switch uses the same shared style; switches follow the selected corner style, show a keyboard focus ring and respect reduced motion. Saved configuration and the API are unchanged.
-- **Faster panel with many Docker apps:** switching tabs and opening **Docker vhosts** no longer stall the browser. Country and other long choice lists are built only when opened (before, every Docker app carried its full country list, about 85% of the page's elements with 50 apps), country names are resolved once per language, list sorting reuses one collator, and the Overview backend tables are rebuilt only while Overview is shown (and once per live update instead of twice). Measured on a replay of a 50-app installation: tab switches about 2–3× faster, opening Docker vhosts blocks the page about 60% less.
+- **Faster panel with many Docker apps:** switching tabs and opening **Docker vhosts** no longer stall the browser. Country and other long choice lists are built only when opened (before, every Docker app carried its full country list, about 85% of the page's elements with 50 apps), country names are resolved once per language, list sorting reuses one collator, and the Overview backend tables are rebuilt only while Overview is shown (and once per live update instead of twice). Measured on a replay of a 50-app installation: tab switches about 2-3× faster, opening Docker vhosts blocks the page about 60% less.
 - **Fix:** below 760 px the **Configure vhost** and **Traffic statistics** headers of Docker apps put the arrow on its own line and could leave large empty gaps; the arrow and title now share a line with the route hint below.
 
-## 0.38.3 — Docker vhosts ready for production
+## 0.38.3 - Docker vhosts ready for production
 
 - **Security and access for Docker apps:** the per-service editor has a new **Security and access** section with HTTP method policy, per-client IP rate limit, country access, security headers (HSTS, nosniff, X-Frame-Options, Referrer-Policy) and the verified Cloudflare client IP, the same engine as ordinary vhosts. Unused options are not stored, existing assignments are unchanged.
 - **HTTP Basic Auth for Docker apps:** **Require login (HTTP Basic Auth)** protects a Docker app with its own users (realm, require HTTPS, credential forwarding, up to 64 users), like on ordinary vhosts; passwords are stored only as Argon2id hashes.
@@ -393,14 +400,14 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Collapse services per agent:** each agent heading has **Collapse services**; the state is remembered in the browser and search still finds collapsed services.
 - **Fix:** the HTTP method and country pickers inside the vhost editor had no gap between the search field and the first option.
 
-## 0.38.2 — Server-Timing, STALE and REVALIDATED
+## 0.38.2 - Server-Timing, STALE and REVALIDATED
 
 - **Server-Timing is appended, not replaced:** on a MISS or BYPASS the origin's own `Server-Timing` metrics (`db;dur=…`, `app;dur=…`) now reach the client, with RustProxy's field after them; before, RustProxy removed them. Several RustProxy hops each append their own field. On a response served from the cache the stored origin metrics are removed, also when timing headers are off, because they described the request that filled the cache.
 - **Metric names for a reverse proxy:** `proxy;dur`, `upstream;dur` and `proxy-cache;desc` (before: `proxy`, `origin`, `cache`). They no longer collide with a CDN in front of RustProxy (`origin` there means RustProxy) or with an application's own `cache` metric. The vhost option `timing_header_names` (panel: **Server-Timing metric names**) also offers `cdn` (`edge`, `origin`, `cdn-cache`, the Akamai mPulse names, for RustProxy as the outermost layer) and `legacy` (the previous names).
 - **Timing-Allow-Origin:** new vhost option `timing_allow_origin` (origins or `*`) lets scripts on other origins, such as a RUM collector or an assets domain, read Server-Timing.
 - **STALE and REVALIDATED:** responses served from cache past freshness (grace, stale-while-revalidate, max-stale, stale-if-error, collapse timeout) and cached objects confirmed by the origin with 304 are now told apart from plain hits. The Server-Timing cache metric and the access-log `cache` field (log filter, `rust-proxy logs`, `/api/logs?cache=`) report `STALE` / `REVALIDATED` instead of `HIT`. `X-Cache` does so with the new option **X-Cache shows STALE and REVALIDATED instead of HIT** (`cache.expose_detailed_status`, global and per vhost, off by default). The Cache dashboard counts them as HIT for the hit ratio and shows them on the request line; `/api/cache` has `stale` and `revalidated` per domain. See [Cache](docs/CACHE.md#detailed-cache-status-stale-and-revalidated).
 
-## 0.38.1 — built-in dashboard presets and matching fixes
+## 0.38.1 - built-in dashboard presets and matching fixes
 
 - **Path prefixes with a trailing slash:** a cache bypass prefix or forced-cache target written as `/api/` now also matches the paths below it (`/api/health`); before, it matched only the exact path `/api/`, so such responses were cached when their headers allowed it. `/api` (without the slash) already covered `/api` and `/api/…` and still does not match `/apix`.
 - **Cache rule extensions:** an `extension` condition value written with a leading dot or spaces (`.css`, `.JS`) now matches like `css`; before, it never matched.
@@ -408,7 +415,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Built-in dashboard presets:** **Dashboard presets** now offers twelve ready-made Overview layouts next to your own: ten for a Full HD screen (Operations/NOC, Traffic and protocols, Cache and compression, Backends and load balancing, Resources and process, Errors and security, Docker, Web Server and PHP, TCP/UDP streams, Wall display) and two for phones (status, on call). They set card order, widths, visibility, density and history length, cannot be deleted and do not count towards the 16 saved presets; see [Dashboard](docs/DASHBOARD.md).
 - **Docs:** the headless production example uses `/api`, `/admin`, `/login` as cache bypass prefixes.
 
-## 0.38.0 — headless mode and catch-all host
+## 0.38.0 - headless mode and catch-all host
 
 - **Headless mode:** `rust-proxy --headless --config /etc/rustproxy/config.json serve …` (or `RUST_PROXY_HEADLESS=1` with `RUST_PROXY_CONFIG` in `/etc/rustproxy/environment`, which the packaged unit already reads) runs RustProxy as a plain reverse proxy and load balancer configured only from a JSON file. No administration listener, API or administrator account; RustProxy never writes the file. Everything that serves traffic works as in panel mode. See [Headless mode](docs/HEADLESS.md).
 - **Short configuration files:** in headless mode a file without `listeners` gets the `--proxy-listen` / `--tls-listen` addresses as listeners `http` / `https`, a vhost without `frontend.listener_ids` is bound to every enabled listener, and GeoIP downloads stay off unless `geoip_updates` is set. A working load balancer is a single vhost with its backends.
@@ -419,14 +426,14 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Catch-all host:** a vhost host of just `*` answers every hostname and IP address on its listeners that no exact or wildcard host claims, so a server without a domain can be published (HTTPS uses the default certificate). Works in panel mode too.
 - **Not available in headless mode:** the panel and live logs, the configuration API and cache invalidation API, ACME issuance and auto-renewal (certificates with `issuer.auto_renew` are refused; renew externally and reference the files), the software update check and the ACME runtime preparation.
 
-## 0.37.3 — lower memory and CPU use with Docker agents
+## 0.37.3 - lower memory and CPU use with Docker agents
 
-- **Docker discovery no longer rebuilds the configuration on every poll:** each agent poll (default every 5 s) used to recompile the whole runtime configuration — re-reading every certificate file, building new TLS server configurations for every vhost, re-resolving dynamic ACL names and allocating and discarding the full compiled configuration — even when nothing had changed. RustProxy now compares the generated configuration (and the size, modification time and inode of the configured certificate files) with the last applied one and only recompiles when something actually changed: a container address, port, label publication, assignment, configuration save, certificate reload or a certificate file replaced on disk. On the test machine (51 vhosts, two agents, 5 s poll) idle CPU use dropped by about 45% and process memory under 500 keep-alive TLS connections by about 12%; the effect grows with the number of vhosts, certificates and backends.
+- **Docker discovery no longer rebuilds the configuration on every poll:** each agent poll (default every 5 s) used to recompile the whole runtime configuration - re-reading every certificate file, building new TLS server configurations for every vhost, re-resolving dynamic ACL names and allocating and discarding the full compiled configuration - even when nothing had changed. RustProxy now compares the generated configuration (and the size, modification time and inode of the configured certificate files) with the last applied one and only recompiles when something actually changed: a container address, port, label publication, assignment, configuration save, certificate reload or a certificate file replaced on disk. On the test machine (51 vhosts, two agents, 5 s poll) idle CPU use dropped by about 45% and process memory under 500 keep-alive TLS connections by about 12%; the effect grows with the number of vhosts, certificates and backends.
 - **Shared TLS configurations:** vhosts with the same TLS policy now share one TLS server configuration (and its session cache) instead of two per vhost, and a certificate is kept in memory once instead of once per host name it serves.
 - **Upstream clients:** unchanged backends keep their upstream client and connection pool across configuration changes without building a replacement first.
 - **Docker polling:** the poll loop no longer copies the full configuration and all agent inventories several times per poll.
 
-## 0.37.2 — Docker vhost ACL and cache, compact pickers, manual dashboard layout
+## 0.37.2 - Docker vhost ACL and cache, compact pickers, manual dashboard layout
 
 - **Docker vhosts, access control:** the agent default ACL profiles are now shown pre-selected in the service's *Access control* section (*Agent default in use: …*) and can be unchecked or changed for that service only. New **Public vhost (no agent default ACL)** publishes a service without the agent default profiles (`inherit_acl_profiles: false`); global block/allow rules still apply. The section summary shows the effective state. See [docs](docs/DOCKER_DISCOVERY.md#publish-a-discovered-application).
 - **Docker vhosts, cache:** with *Cache* enabled, **Cache for this vhost** sets a default TTL and cache rules (templates, VCL import/preview, tester, *Ignore global cache rules*) per service (`cache_default_ttl_seconds`, `cache_rules`, `cache_ignore_global_rules`). Global cache rules can now be limited to Docker vhosts, and the tester can simulate them; new `GET /api/cache/rules/targets`. See [docs](docs/CACHE.md#cache-rules-vcl-style).
@@ -437,7 +444,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Certificate API (fix):** while editing a key, the certificate list no longer jumps back to the top when the panel refreshes in the background.
 - **Overview, Arrange manually:** a new switch in the unlocked layout gives blocks fixed grid positions: drag a block to any cell (a dashed frame shows where it snaps), resizing never pulls other blocks into the freed space, and the positions are saved with the layout. *Fit to screen* and *Fill gaps* are off in this mode. See [docs](docs/DASHBOARD.md).
 - **Alerts:** *Application status* gets an **Alerts** entry with links: expired or soon-expiring certificates (14 days), failed ACME renewals, ACME environment not ready, file descriptors ≥ 80%, country rules without a GeoIP database, Prometheus exporter open without token or address limit, available update. New warnings show a notification. Computed from the current state (no history, recomputed at most every 30 s); `alerts` in `/api/status` and new `GET /api/alerts`. Configured in the new **Settings → Alerts** tab: main switch, notifications, each alert kind on its own and thresholds for certificate expiry (days) and file descriptors (%); stored as `alerts`. See [docs](docs/MONITORING.md#alerts).
-- **TLS policy, cipher configurator:** cipher suites as a table (certificate type, encryption, bits, rating), presets *Modern*, *Recommended (maximum compatibility)* and *256-bit only*, an SSL Labs–style grade with checks and a client compatibility simulation. Clearly marks clients that rustls cannot serve (TLS 1.0/1.1, CBC). See [docs](docs/TRANSPORT.md#cipher-configurator).
+- **TLS policy, cipher configurator:** cipher suites as a table (certificate type, encryption, bits, rating), presets *Modern*, *Recommended (maximum compatibility)* and *256-bit only*, an SSL Labs-style grade with checks and a client compatibility simulation. Clearly marks clients that rustls cannot serve (TLS 1.0/1.1, CBC). See [docs](docs/TRANSPORT.md#cipher-configurator).
 - **HTTP methods picker:** global policy, Vhost → Security and custom locations pick methods from a described list (GET … PURGE, WebDAV) instead of a text field; custom methods can still be typed. See [docs](docs/ACCESS.md#http-methods-and-rate-limits).
 - **Cache rules for the whole application:** deliver rules (response headers) now apply to every response of the vhost, also when caching is off or bypassed, so they can override `Cache-Control` or add headers application-wide. New action *Set header if missing* (`default_header`) and templates for browser caching of static files, no browser cache for HTML/admin and default security headers. See [docs](docs/CACHE.md#cache-rules-vcl-style).
 - **Docker vhosts:** *Use additional per-app ACL* now starts its own row, directly above its settings.
@@ -445,14 +452,14 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Firefox scroll (fix):** live refreshes no longer move the page up when scrolled to the bottom of long lists in browsers with native scroll anchoring.
 - **Language packs:** the per-pack size limit is 512 KiB (was 256 KiB).
 
-## 0.37.1 — Precise SNI certificate selection, OPNsense deploy script, Docker panel polish
+## 0.37.1 - Precise SNI certificate selection, OPNsense deploy script, Docker panel polish
 
 - **Cache rules (VCL-style):** new **Settings → Cache → Rules** tab and **Cache rules for this vhost** in the vhost editor. Rules are built graphically (*If … Then …*) for three stages: request (bypass, remove cookies, remove query parameters such as `utm_*`, add a header or cookie to the cache key), backend response (TTL, grace, do not store, ignore backend Cache-Control, remove Set-Cookie) and deliver (set or remove response headers), with conditions on host, URL, path, extension, method, query parameter, header, cookie, client IP, status, Content-Type and response header. Vhost rules run before global rules; the editors show when a vhost rule overrides a global one, and a vhost can ignore global rules. Includes templates (WordPress, static files, tracking parameters, API, language variants, 404, X-Powered-By), drag-and-drop ordering, a request tester (`POST /api/cache/rules/test`, also for unsaved edits), VCL import of a common subset with warnings for the rest (`POST /api/cache/rules/import-vcl`), a read-only VCL preview, in-memory match counters (`GET /api/cache/rules/stats`) and Prometheus `rust_proxy_cache_rule_matches_total`. Configuration: `cache.rules`, vhost `cache.rules` and `cache.ignore_global_rules`. Existing safeguards (Authorization, Basic Auth, login providers, sticky sessions, Set-Cookie) stay in force. See [docs](docs/CACHE.md#cache-rules-vcl-style).
 - **TLS certificate selection (fix):** a name such as `app.apps.example.com` no longer gets a `*.example.com` certificate. Wildcards now match exactly one label, and when no SNI name of a stored certificate matches, RustProxy checks the DNS SAN names each certificate really covers (the certificate with the fewest names wins) before falling back to the default certificate. This affects vhosts and Docker vhosts in *Automatic* / *Global SNI* certificate mode. See [docs](docs/CERTIFICATES.md#one-vhost-several-certificates-sni-selection).
 - **Docker certificate hint:** in *Automatic* mode the service editor shows which stored certificate SNI will pick, or warns which names no stored certificate covers. See [docs](docs/DOCKER_DISCOVERY.md#certificates).
 - **OPNsense ACME deploy script:** `integrations/opnsense-acme/opnsense-rustproxy-cert-deploy.sh` rewritten for the current certificate API and the os-acme-client automation (*System or Plugin Command* → **Deploy certificates to RustProxy**, runs after every issue/renewal). Certificates are found by name (`--list` shows them; os-acme-client stores them under an internal id the GUI does not show) and mapped to RustProxy ids with `RUSTPROXY_CERTIFICATES='*.apps.example.com=apps-wildcard …'`; explicit `CERT_FILE`/`KEY_FILE` still work. Supports `https://` and loopback `http://` panels, `RUSTPROXY_TLS_VERIFY=no` for a self-signed or not yet valid panel certificate, `RUSTPROXY_PINNED_PUBKEY`, `RUSTPROXY_CACERT`, `RUSTPROXY_RESOLVE`, `--check` and `--config`. On failure it logs the RustProxy error code with a hint (for example `certificate_api.deploy_forbidden`: the key is reload-only, enable *Also allow deploy*). See [docs](integrations/opnsense-acme/README.md).
 - **Docker agent addresses:** agent 0.37.1 also reports container bridge addresses (`docker0`, `br-*`, `podman*`, `cni-*`, `virbr*`, source `bridge`). **Default backend IP** groups the detected addresses into *Recommended*, *Other host interfaces* and *Container bridges* and marks the primary address with ★. See [docs](docs/DOCKER_DISCOVERY.md#default-backend-ip).
-- **Docker Overview cards:** the layout editors and the dashboard settings list show each Docker card type once instead of four times; the agent is chosen in the list when adding the card, and further copies of the same type can be added until four are visible. Visible copies show the selected agent name instead of *#2–#4*. See [docs](docs/DOCKER_DISCOVERY.md#overview-cards).
+- **Docker Overview cards:** the layout editors and the dashboard settings list show each Docker card type once instead of four times; the agent is chosen in the list when adding the card, and further copies of the same type can be added until four are visible. Visible copies show the selected agent name instead of *#2-#4*. See [docs](docs/DOCKER_DISCOVERY.md#overview-cards).
 - **Docker vhosts:** container state, health, uptime, CPU, RAM (with a fill bar against the memory limit) and restarts are shown as separate coloured chips; the page description under the title was removed; the alias domain list no longer repeats the master domain. See [docs](docs/DOCKER_DISCOVERY.md#container-state-and-history).
 - **Settings → Docker agents:** *Test connection* sits next to *Remove* and shows its result in a bubble; *Publish from container labels* has a **?** button with the label reference and a `docker compose` example. See [docs](docs/DOCKER_DISCOVERY.md#test-connection-and-one-time-codes).
 - **Settings → Certificate API redesigned:** keys are listed first (permission badge, certificate chips, created / last used) with *Edit*, *Regenerate token* and *Revoke token*; **New key** and *Edit* open an editor (inline under the edited key) with *Reload only* / *Deploy and reload* as two clear choices and the certificates chosen in the same searchable picker as elsewhere in the panel, showing each certificate's host names; a new ID can be typed for a certificate that the first deploy will create, and RustProxy ACME certificates are marked reload-only. The custom token is an optional advanced field, the one-time token appears in a highlighted box with a copy button, and the curl example is collapsible. Keys migrated from older versions with access to all certificates (`*`) are marked and the editor explains that certificates must now be chosen; previously saving such a key failed with *Certificate API tokens require 1-32 valid certificate IDs*. See [docs](docs/CERTIFICATES.md#restricted-certificate-api).
@@ -468,10 +475,10 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Corner style:** new and updated controls (keys, tokens, chips, status badges, container meters, listener cards, rule status bar) follow the *Corner style* appearance setting instead of fixed rounding. See [docs](docs/DASHBOARD.md#corner-style).
 - **Panel icons:** the ★ *make master domain* button in domain pickers is no longer replaced by a shield icon.
 
-## 0.37.0 — Docker domains, certificate lists, agent provisioning and host diagnostics
+## 0.37.0 - Docker domains, certificate lists, agent provisioning and host diagnostics
 
 - **Backends table, ultra-compact density:** the backend name line is hidden in *Ultra compact* table density, so hovering the vhost name (dotted underline) or the identity cell now shows a tooltip with both the vhost and backend names.
-- **Docker agent domains:** *Base domain* is replaced by **Domains** — a list of up to 16 DNS suffixes per agent (for example `app.example.com`, `example.com`, `random.example.net`), chosen in the same searchable multi-select as ACL profiles; type a domain and press Enter to add it. The first domain (★) is the master domain for new Docker vhosts; click ★ on another domain to make it the master.
+- **Docker agent domains:** *Base domain* is replaced by **Domains** - a list of up to 16 DNS suffixes per agent (for example `app.example.com`, `example.com`, `random.example.net`), chosen in the same searchable multi-select as ACL profiles; type a domain and press Enter to add it. The first domain (★) is the master domain for new Docker vhosts; click ★ on another domain to make it the master.
 - **Master domain per Docker vhost:** every published service picks its master domain from the agent domains (default: the first), so it works under `<container-name>.<master domain>` right after publishing. Aliases can be short labels (under the master domain or another agent domain chosen next to the alias input) or full names, which the panel accepts only inside the agent domains.
 - **Docker certificates:** the single certificate selector is replaced by **Automatic** (global SNI / default certificate, the default) or **Selected certificates** (up to 32, same picker style as ACL profiles). Each generated vhost uses the selected certificate that covers all its names (exact names win, then the narrowest); otherwise it falls back to the generic SNI/default certificate. The service editor shows which certificate will be used. *Accept certificate/domain mismatch* forces the first selected certificate when none matches.
 - **Provisioning code:** Docker agent 0.37.0 adds `rustproxy-docker-agent provision-code`, which prints one `RPDA1-…` code (base64url JSON with the HTTPS endpoint, Bearer token and certificate SHA-256). **Settings → Docker agents → Paste provisioning code** (or *Provisioning code* inside an existing agent, for rotated tokens) fills in the name, endpoint, token and pin at once. `info --show-token` and the manual installer also print the code. The code contains the secret token.
@@ -487,7 +494,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Container state:** each service row shows the container state and health check (healthy, unhealthy, starting, or *no health check* for images without `HEALTHCHECK`), CPU, memory with its limit and restart count (agent 0.37.0, Docker and Podman).
 - **Test connection:** a button in each agent checks endpoint, token and certificate pin before saving (`POST /api/docker/test`).
 - **One-time provisioning codes:** `provision-code` now prints a one-time `RPDA1` code (format v2) that contains the endpoint, the certificate pin and a single-use enrollment secret valid for 15 minutes (`--ttl`), but not the token. Pasting it makes RustProxy redeem it at the agent over the pinned HTTPS connection (`POST /api/docker/enroll` → agent `POST /v1/enroll`) and fill in the permanent token; a used or expired code is rejected. `--static` prints the previous reusable code with the token. One-time codes require HTTPS.
-- **More Docker cards:** every Docker Overview card exists four times (`docker_host_load`, `docker_host_load_2` … `_4`, likewise for the others), shown as *#2–#4*, so the same card can be placed per agent next to each other.
+- **More Docker cards:** every Docker Overview card exists four times (`docker_host_load`, `docker_host_load_2` … `_4`, likewise for the others), shown as *#2-#4*, so the same card can be placed per agent next to each other.
 - **Agent version:** the Docker agent carries the RustProxy version (0.37.0 here, as set by the package builder), so the agent version shown in the panel matches the release it ships with.
 - **Agent packages:** the DEB/RPM postinstall also handles Podman-only hosts: it creates a `docker` group when Podman is installed and no such group exists, adds a `podman.socket` drop-in (`SocketGroup=docker`, `SocketMode=0660`) when there is no Docker socket, and starts the agent when `/var/run/docker.sock` or `/run/podman/podman.sock` exists; the drop-in is removed with the package.
 - **Podman support in the agent:** `RUSTPROXY_DOCKER_SOCKET=auto` (new default) uses `/var/run/docker.sock`, then `/run/podman/podman.sock`, then the rootless `$XDG_RUNTIME_DIR/podman/podman.sock`; `unix://` URLs are accepted. `podman-compose` labels (`io.podman.compose.*`) group services like Docker Compose. The systemd unit no longer *requires* `docker.service`, and the manual installer accepts Podman hosts.
@@ -495,43 +502,43 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Configuration/API:** Docker agents add `domains` and `certificate_ids`; assignments add `domain` (master domain). Legacy `base_domain` and `certificate_id` are still accepted and migrated on save (`domains: [base_domain]`, `certificate_ids: [certificate_id]`) and are no longer written. The Docker inventory accepts unknown fields from newer agents.
 - **Upgrade notes:** no database migration. Existing Docker agents keep their behavior: the old base domain becomes the only domain and a selected certificate becomes the only selected certificate (a certificate that does not cover a service's names now falls back to the generic SNI/default certificate instead of being rejected, unless the mismatch override is enabled). Saving the configuration writes the new fields, so downgrading to 0.36.x afterwards requires restoring a previous configuration. Update agents to 0.37.0 for provisioning codes, host diagnostics and Podman.
 
-## 0.36.13 — panel-style origin rejection page
+## 0.36.13 - panel-style origin rejection page
 
 - **Administration access error:** the generic inline "Could not open the panel" response is now a dedicated HTML template that uses the same RustProxy brand, login-card layout, typography, buttons and status styling as the administration panel.
 - **Rejected-origin assets:** the shared panel stylesheet and favicon remain available for this static forbidden page even when the request origin itself is rejected, so proxy/public-URL mistakes still render a complete branded error screen without weakening access to panel data or scripts.
 - **Upgrade notes:** interface-only release; no configuration or database migration is required.
 
-## 0.36.12 — stable dialogs and consistent tab navigation
+## 0.36.12 - stable dialogs and consistent tab navigation
 
 - **Stable dialog position:** new **Settings → Appearance → Interface → Keep dialogs at a stable top position** preference keeps primary panel dialogs anchored near the top of the viewport, so switching between tabs with different content heights no longer makes the modal jump vertically. The account-scoped `stable_dialog_position` preference is **on by default**, including for existing preference documents that omit the field; disabling it restores the previous vertically centered behavior.
 - **Preferences API:** additive `stable_dialog_position` boolean (default `true`) in `/api/preferences`; no proxy configuration or database migration is required.
 - **Keyboard tab navigation:** Vhost editor, Web Server editor, Traffic and Stored logs tab bars now match Settings: Arrow keys move between tabs, while Home/End jump to the first/last tab. Keyboard focus on metric info controls is now visibly outlined instead of relying only on a border colour change.
 - **Upgrade notes:** no configuration or database migration is required. The stable dialog position is enabled by default; it can be disabled per administrator under Appearance.
 
-## 0.36.11 — more Backends metrics
+## 0.36.11 - more Backends metrics
 
-- **Backends overview — new columns:** seven more metrics, each sortable and switchable under **Columns**, fill the empty space of wide screens. **HTTP codes** (on by default) shows the 2xx share, any 4xx/5xx shares and a stacked 2xx/3xx/4xx/5xx bar. **Cache** (on by default) shows a HIT-ratio ring, the response bytes served from the vhost's cache (CACHE) and the response bytes this backend delivered (ORIGIN); the tooltip lists HIT/MISS/BYPASS counts. **Req/s** shows the current request rate of the backend. **p95 / p99** shows latency percentiles, read from the latency histogram (shown as the bucket's upper bound; above 5 s is shown as ">5 s"). **Probe** shows the last active health-check latency and how long ago it ran. **Error causes** shows up to three most frequent failure counters (5xx, timeout, connect, TLS, DNS, I/O, queue, limit, retry). **Protocol** shows the last observed upstream protocol (H1/H2) and the HTTP/2 share. HTTP codes, Cache and p95 / p99 are counted per vhost, so all backends of one vhost show the same value. The vhosts panel backend table offers the same columns as text.
-- **Status API:** each `vhost_metrics` entry in `GET /api/status` (full and `view=live`) adds `status_classes` (1xx–5xx counters), `p95_latency_ms` and `p99_latency_ms` (`null` without traffic). A new top-level `vhost_cache_totals` object (vhost ID → `hits`, `misses`, `bypasses`, `saved_body_bytes`) sums the cache domain statistics per vhost.
+- **Backends overview - new columns:** seven more metrics, each sortable and switchable under **Columns**, fill the empty space of wide screens. **HTTP codes** (on by default) shows the 2xx share, any 4xx/5xx shares and a stacked 2xx/3xx/4xx/5xx bar. **Cache** (on by default) shows a HIT-ratio ring, the response bytes served from the vhost's cache (CACHE) and the response bytes this backend delivered (ORIGIN); the tooltip lists HIT/MISS/BYPASS counts. **Req/s** shows the current request rate of the backend. **p95 / p99** shows latency percentiles, read from the latency histogram (shown as the bucket's upper bound; above 5 s is shown as ">5 s"). **Probe** shows the last active health-check latency and how long ago it ran. **Error causes** shows up to three most frequent failure counters (5xx, timeout, connect, TLS, DNS, I/O, queue, limit, retry). **Protocol** shows the last observed upstream protocol (H1/H2) and the HTTP/2 share. HTTP codes, Cache and p95 / p99 are counted per vhost, so all backends of one vhost show the same value. The vhosts panel backend table offers the same columns as text.
+- **Status API:** each `vhost_metrics` entry in `GET /api/status` (full and `view=live`) adds `status_classes` (1xx-5xx counters), `p95_latency_ms` and `p99_latency_ms` (`null` without traffic). A new top-level `vhost_cache_totals` object (vhost ID → `hits`, `misses`, `bypasses`, `saved_body_bytes`) sums the cache domain statistics per vhost.
 - **Preferences API:** `backend_table_columns` and `backend_table_sort` accept `rate`, `statuses`, `p95`, `cache`, `probe`, `causes` and `protocol`. The default column set adds `statuses` and `cache`; the other new columns are opt-in.
 - **Info popovers:** the "i" explanations (for example next to Response time history) were drawn as one long line running past the card when they sat in a single-line chart header; they now wrap inside the popover.
 - **Documentation:** refreshed screenshots (dark theme, 90% scale, interface icons, collapsed menu, colour-blind safe charts) and a new Backends card screenshot in the screenshot tour.
 - **Upgrade notes:** no configuration or database migration is required. An account that has already saved its own column choice keeps it, so enable the new columns under **Columns** in the Backends card.
 
-## 0.36.10 — Fit to screen, collapsible menu and smoother startup
+## 0.36.10 - Fit to screen, collapsible menu and smoother startup
 
 - **Fit to screen (auto-arrange):** a **Fit to screen** switch in the unlocked layout toolbar (account preference `dashboard_auto_fit`, **on by default**) re-arranges a custom Overview for the current screen width, so the layout designed on a wide screen stays tidy on laptops and tablets. Each card keeps its saved width (but at least a readable minimum for its type), cards are placed in saved order into the first free spot from the top, stat tiles that start on one row get one height, a card whose side neighbour ends slightly lower is extended to that edge (only while the dashboard grows by at most two stat tiles), remaining holes are filled by widening a neighbouring card sideways or growing it into free space above or below. When a card is placed, a free strip beside it that is narrower than every card still to be placed is taken by that card at once, and at the end of the grid a chart or panel reaches the last row instead of leaving an empty area. The saved widths, heights and order are never changed; switch it off to see the layout exactly as saved. While a block is dragged the normal flow is shown so the drop placeholder stays accurate.
 - **No layout jump on reload:** the Overview grid stays invisible until the account's layout from the server has been applied and the first live data has been rendered, then appears already arranged; meanwhile the panel's startup screen (logo, spinner, "Loading RustProxy…") is shown in its place. Nothing about the layout is stored in the browser (an older cached layout key is removed).
 - **Collapsible left menu:** a **Collapse menu** button at the bottom of the left menu turns it into a narrow rail (logo, section numbers or icons with the section name as a tooltip, status dot). On screens wider than 1300 px the choice is stored in the account preference `sidebar_collapsed` (off by default); between 851 and 1300 px the menu is always a rail and the button opens the full menu temporarily as an overlay that closes after choosing a section, clicking outside or pressing Esc. The mobile menu (850 px and below) is unchanged. The startup screen now stays until the account preferences are applied, so the panel never appears first with default settings.
 - **Preferences API:** additive `dashboard_auto_fit` (boolean, default `true`) and `sidebar_collapsed` (boolean, default `false`) in `/api/preferences`; documents without them keep the defaults.
 
-## 0.36.9 — memory breakdown card and row-based Overview layout
+## 0.36.9 - memory breakdown card and row-based Overview layout
 
 - **Memory breakdown (Overview card, hidden by default):** a new optional `memory_breakdown` dashboard card splits the process RSS into cache data (object bodies), cache bookkeeping (index, keys, headers), cache buffers (fills, COLD queue/IO), free memory held by the allocator (fragmentation, an upper bound), code and mapped files, and the rest of the process. Chips show RSS / cache ratio, cache overhead per object, HOT object count and heap fragmentation; an allocator section lists heap, in-use, free-held and large mmap blocks. An "Outside cache" chart tracks RSS minus accounted cache and, after 10 minutes of samples, labels the trend as stable, rising or falling (with the slope in MiB/h) to tell a leak apart from flat overhead. Enable it in the layout editor.
 - **Status API:** `GET /api/status` (full and `view=live`) adds an additive `memory_allocator` object with glibc `mallinfo2` statistics (`heap_bytes`, `in_use_bytes`, `free_bytes`, `releasable_bytes`, `mmap_bytes`, `mmap_blocks`), sampled at most every 2 seconds; it is `null` on musl, non-Linux and the optional mimalloc build.
-- **Overview layout with row heights:** in a custom (unlocked/saved) layout, card heights now snap to a shared row unit — half the height of the tallest compact stat card, so stat tiles always span two rows and line up — instead of every card in a row stretching to the tallest one. A tall panel (Process, RAM cache, Network…) can sit beside several rows of small cards or charts with aligned edges. Each card automatically gets the rows its content needs; in the layout editor, the new **↕ − / +** control next to the width makes a card taller (`A` marks automatic height, lowering it to the content height returns to automatic). Charts (also with chart scales enabled), chart stacks and tables grow into the extra height, and a card is stretched over the empty cells below it down to the next card or the end of the grid, so rows end on straight edges. **Fill gaps** packs blocks with their real heights. Small content changes (for example a growing table) cannot make the grid jump: a card grows at once but shrinks only after the smaller size is seen several times. Below a 700 px wide dashboard, cards stack by content height as before.
-- **Preferences API:** additive optional `dashboard_widget_heights` (widget ID → 1–32 rows) in `/api/preferences` and dashboard presets. Older documents and presets without it keep automatic heights.
+- **Overview layout with row heights:** in a custom (unlocked/saved) layout, card heights now snap to a shared row unit - half the height of the tallest compact stat card, so stat tiles always span two rows and line up - instead of every card in a row stretching to the tallest one. A tall panel (Process, RAM cache, Network…) can sit beside several rows of small cards or charts with aligned edges. Each card automatically gets the rows its content needs; in the layout editor, the new **↕ − / +** control next to the width makes a card taller (`A` marks automatic height, lowering it to the content height returns to automatic). Charts (also with chart scales enabled), chart stacks and tables grow into the extra height, and a card is stretched over the empty cells below it down to the next card or the end of the grid, so rows end on straight edges. **Fill gaps** packs blocks with their real heights. Small content changes (for example a growing table) cannot make the grid jump: a card grows at once but shrinks only after the smaller size is seen several times. Below a 700 px wide dashboard, cards stack by content height as before.
+- **Preferences API:** additive optional `dashboard_widget_heights` (widget ID → 1-32 rows) in `/api/preferences` and dashboard presets. Older documents and presets without it keep automatic heights.
 
-## 0.36.8 — editor forms, toasts and CSP fixes
+## 0.36.8 - editor forms, toasts and CSP fixes
 
 - **Editor forms:** the `pattern` attribute of generated ID fields (vhost, location, member, listener, stream ID, error fallback target, affinity cookie name) escaped the hyphen incorrectly for browsers that compile patterns with the `v` flag, which logged "Pattern attribute value ... is not a valid regular expression". The hyphen is now escaped.
 - **Toasts:** the toast element could be removed together with a rebuilt dialog, after which every save/validation message threw `Cannot set properties of null (setting 'textContent')` and the form could not be saved. The toast is now recreated on demand.
@@ -541,7 +548,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Backends overview:** with a row expanded, the periodic refresh no longer scrolls the table back to the focused row (focus is restored without scrolling and the scroll position is kept).
 - **CSP:** the cache outcomes bar no longer uses inline `style="width:0%"` attributes (blocked by `style-src 'self'`); the initial width comes from the stylesheet.
 
-## 0.36.7 — Docker vhosts and cache panel polish
+## 0.36.7 - Docker vhosts and cache panel polish
 
 - **Backends table redesigned:** a richer replacement for the 14-column table. It takes over the existing `backend_table` slot (saved layouts keep its position, size and visibility); the previous compact table remains available as the optional **Tiny backends** (`backend_tiny`, hidden by default). Status badges with a coloured row edge, vhost and backend in one cell, error count with a share bar, latency with a short trend line, traffic per second and a "last event" column; filter chips (All / Up / Down / Other) with counts, search, sorting, column selection and "Manage vhosts" work as before and share the same saved sort, direction and column preferences. Client generation, generation requests/age, rotations and the last failure/recovery open under a chevron and stay open across refreshes. It follows the table density (normal, compact, ultra) and corner-style settings. The original table is still available as **Tiny backends**; the new card is visible in the factory layout (Tiny backends is hidden there), while existing saved layouts keep their current cards and can enable the new one in the layout editor.
 - **Process card redesigned:** chips for platform, threads, start and uptime, Load rows with usage meters (CPU, RSS, file descriptors, cgroup), a Memory section with an anonymous/file-backed split bar, and a 2×2 grid of history charts (CPU, RSS, file descriptors, OS threads); cache memory is no longer shown there (see RAM cache). It takes over the existing `process_diagnostics` slot, so saved layouts keep its position, size and visibility. The previous card is still available as the optional **Process simple** (`process_simple`, hidden by default).
@@ -550,7 +557,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Cache panel:** the pager follows the corner-style setting (outer corners only) and stays on one row (the heading wraps instead) with the arrow after "Next"; the "transformed" badge stays visible next to long object URLs (the URL is shortened instead). Decision counters show a thin share bar under each counter (relative to the largest) and a compact "+N" toggle; the pager no longer shows doubled arrows; the folded Decision counters ("+N") keep their open/closed state across automatic refreshes.
 - **Dashboard cache outcomes:** the legend under the bar shows only the request counts; percentages are shown once, inside the bar and in the headline (tooltips give both).
 
-## 0.36.6 — redirect priority, copy and SNI documentation
+## 0.36.6 - redirect priority, copy and SNI documentation
 
 - **Deploy script:** `update.sh` / `install.sh` retry the GeoIP download (transient 502/503/504, timeouts) up to four times and, if it still fails, warn and continue with the installed GeoIP data instead of aborting the update with `HTTP Error 504`.
 - **Redirect priority fix:** the most specific host name now wins between vhosts, redirects and 404 hosts. A wildcard redirect such as `*.gru.one.pl` (or `gru.one.pl`) no longer shadows an exact vhost like `autodiscover.gru.one.pl` on the same listener; the same applies to wildcard 404 hosts.
@@ -561,24 +568,24 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Build without GitHub:** the official Swagger UI 5.33.1 files (`swagger-ui-dist`, Apache-2.0) are vendored in `third_party/swagger-ui-5.33.1/` and verified against `SHA256SUMS` on every build, so `bash dev.sh release` needs no network for Swagger UI. Setting `SWAGGER_UI_DOWNLOAD_URL` or `SWAGGER_UI_ARCHIVE_SHA256` still selects an explicit archive.
 - **Build:** the pinned Swagger UI archive is now reused from a previous build directory (or `target/swagger-ui-cache`, or `SWAGGER_UI_CACHE_DIR`) instead of being downloaded again on every version bump, and a download is retried up to four times. A flaky GitHub connection no longer fails `bash dev.sh release` right after a version change.
 
-## 0.36.5 — automatic certificate choice and clearer host conflicts
+## 0.36.5 - automatic certificate choice and clearer host conflicts
 
 - **Certificate auto-selection:** when creating a vhost, redirect or 404 host, RustProxy picks the stored certificate that covers every host name you enter (an exact name beats a wildcard, the narrowest certificate wins). A hint names the chosen certificate and the selector still lets you pick another one or the global default. Existing entries are never changed.
 - **Clearer host conflicts:** the "overlapping frontend bindings for hostname …" error now names the entry that already uses the host (`vhost`, `redirect` or `404 host` plus its ID) and the conflicting listener address.
 - **Clearer validation errors:** duplicate or invalid IDs, repeated hostnames, missing hostnames or listeners, invalid location IDs, regular expressions, exact paths and duplicate location matchers now say which value or location is wrong and how to fix it.
 
-## 0.36.4 — cache readability and editor UX polish
+## 0.36.4 - cache readability and editor UX polish
 
 - **Cache → Domains and effectiveness:** decision counters are one compact line (`name count`, top three, the rest in a `+N` tooltip) instead of a wall of chips; the rest of the table keeps its 0.36.3 look.
 - **Cache → Static response transformation:** the "Transformations by type" and "Vhost effectiveness" tables use the same presentation as Domains and effectiveness (right-aligned tabular numbers, emphasised vhost name, non-zero errors in red, reduction meter) and the skip reasons are compact `name count` lines.
 - **Cache → Stored objects:** the tier is a badge in the same style as the other badges (follows the corner-radius setting), numeric columns are right-aligned, long targets and cache keys are truncated (full text on hover, click still copies), rows highlight on hover, and the Previous / range / Next pager is a single segmented control.
 - **Docker vhosts:** the per-service link is now **Open** (same wording as in Vhosts); the expandable per-application forms and their protocol, ACL, timeout and health sections have a chevron, keyboard focus outline and a framed panel when open.
-- **Automatic IDs:** when creating a vhost, web service, stream, redirect, 404 host or ACL profile, the ID is generated from the name (for vhosts, from the first host name) as a unique slug; the ID field comes after the name (after the hosts for vhosts) and is shown as a plain value with a **Change** link — the input only appears when you ask for it (or when validation needs it) — `example.com` becomes `example-com`, Polish and other accented letters are folded to ASCII, and `-2`, `-3`… is appended when the ID is taken. Typing in the ID field switches to a manual ID; a "Generate automatically" button (or clearing the field) restores it. Existing IDs are never changed.
+- **Automatic IDs:** when creating a vhost, web service, stream, redirect, 404 host or ACL profile, the ID is generated from the name (for vhosts, from the first host name) as a unique slug; the ID field comes after the name (after the hosts for vhosts) and is shown as a plain value with a **Change** link - the input only appears when you ask for it (or when validation needs it) - `example.com` becomes `example-com`, Polish and other accented letters are folded to ASCII, and `-2`, `-3`… is appended when the ID is taken. Typing in the ID field switches to a manual ID; a "Generate automatically" button (or clearing the field) restores it. Existing IDs are never changed.
 - **Vhost, Web service, Stream, Redirect and ACL forms:** section tabs wrap onto a second line instead of scrolling horizontally, and use a readable 12 px underlined tab style with a clear active state and hover; form action bars are aligned consistently.
 
-## 0.36.3 — settings, cache and dashboard layout polish
+## 0.36.3 - settings, cache and dashboard layout polish
 
-- **More chart styles:** Settings → Appearance → Chart style now offers eight additional presets: **Sunset**, **Aurora**, **Ocean**, **Forest**, **Pastel**, **Terminal** (green phosphor, square lines), **Blueprint** (thin technical lines on a blue tint) and **Colorblind safe** (Okabe–Ito palette with dashed grid). The `chart_style` preference accepts the new values (`sunset`, `aurora`, `ocean`, `forest`, `pastel`, `terminal`, `blueprint`, `colorblind`); existing values and the default are unchanged.
+- **More chart styles:** Settings → Appearance → Chart style now offers eight additional presets: **Sunset**, **Aurora**, **Ocean**, **Forest**, **Pastel**, **Terminal** (green phosphor, square lines), **Blueprint** (thin technical lines on a blue tint) and **Colorblind safe** (Okabe-Ito palette with dashed grid). The `chart_style` preference accepts the new values (`sunset`, `aurora`, `ocean`, `forest`, `pastel`, `terminal`, `blueprint`, `colorblind`); existing values and the default are unchanged.
 - **Cache → Domains and effectiveness:** numeric columns are right-aligned with tabular digits, HIT / MISS / BYPASS counts use the same colours as the Dashboard cache bar, the hit ratio has a small meter, domain names are emphasised and decision-counter chips are quieter.
 - **Docker vhosts:** collapsed service rows are compact on desktop (publish switch, name with image/ports, and health with actions in one row instead of a stacked column).
 - **Cache and Static response transformation pages:** the Cache → General tab is split into *Behavior* and *Memory and limits* groups (the fallback TTL and bypass options moved up next to the other behavior switches), switch descriptions sit directly under their checkbox, the memory/transform preset cards have a compact header, and numeric fields use a responsive grid (up to four per row) instead of two fixed columns.
@@ -587,7 +594,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **WebSocket tunnels card:** the *Established* count moved from its own text line to the right of the main value (it wraps below only when the card is too narrow), so the card is one line shorter.
 - **Cache outcomes bar:** the HIT / MISS / BYPASS / OTHER segments of the Dashboard cache bar now show their percentage inside the bar (bar height 12 → 20 px with tighter margins, so the card keeps its height). A label that does not fit a narrow segment is hidden automatically and re-evaluated on resize; the legend below keeps the exact count and percentage.
 
-## 0.36.2 — icon semantics review and optional logo animation
+## 0.36.2 - icon semantics review and optional logo animation
 
 - **SVG icon review:** every panel control was re-checked against its function. Fixes include **Unlock layout** (was the sign-out icon, now an open padlock), **Save and lock** (padlock), **Dashboard presets** (layers instead of edit), **Docker agents settings** (was a pin because "docker" matched "dock"), cache/transform memory presets (were the undo icon because "preset" matched "reset"), **Previous/Next** in Cache and Stored logs (chevrons instead of database/list), **Close** in the health and history dialogs (close instead of activity/history), revision history **Reload/Restore/Compare** (refresh/undo/compare), **Sign in** (sign-in instead of check), **Sign out all sessions** (sign-out instead of trash), **Run operation** (play), **Purge / Ban** and **Active BANs** (ban), **Clean cold cache** and **Clear** (eraser), **Download now** (download), token generation/rotation (key), **Repeated values / Count repeats** (hash), **Open Logs** (list), **Configure fields** (sliders), **About** (info), automatic renewal enable/disable (toggles) and Live logs **Pause/Resume** (pause/play). Expand/collapse toggles now follow their current state.
 - **Distinct section icons:** Streams (transfer arrows), Listeners (plug), GeoIP updates (map pin) and Administration (users) no longer share icons with Vhosts, HTTP connections and Settings. The settings cog, pin, undo and sign-in/sign-out glyphs were redrawn to be more recognizable.
@@ -598,7 +605,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Mobile layout:** the mobile **Menu** button no longer shows two hamburger icons, and **System uptime** wraps inside the System load card instead of overflowing its right edge.
 - **Logo animation:** new **Settings → Appearance → Interface → Animate logo** option (account-scoped `logo_animation`, **off by default**) plays short, subtle random effects on the sidebar logo; it pauses in hidden tabs and respects reduced-motion preferences.
 
-## 0.36.1 — interface icon polish and on-demand live logs
+## 0.36.1 - interface icon polish and on-demand live logs
 
 - **SVG icon polish:** HTTP/2 and HTTP/3 tabs now use the same protocol icon; listener HTTP/2/HTTP/3 limit links use the settings cog; **Apply preset** uses a preset/wand icon; the top **Logs** menu receives its missing icon. Compact Overview layout controls keep their native `+ / − / ← / → / ×` glyphs instead of receiving duplicate SVGs, and UI icon sizing is protected from chart SVG rules.
 - **WebSocket tunnels:** **Active tunnels** is now a compact clickable badge without an SVG icon.
@@ -608,7 +615,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **OPNsense certificate deploy:** the source release now includes the previously referenced `rustproxy-acme.conf.example` and `actions_rustproxy_cert.conf`; the integration guide explicitly requires certificate scope plus `allow_deploy` for the deployment credential.
 - **Preference persistence fix:** expanded the per-administrator UI preference document limit from 4 KiB to 64 KiB. Customized Overview layouts can exceed the old limit once widget widths are stored; affected saves previously surfaced as `auth.unavailable` even though authentication was healthy.
 
-## 0.36.0 — leaner administration polling
+## 0.36.0 - leaner administration polling
 
 - **Experimental interface icons:** **Settings → Appearance → Interface → Show SVG interface icons** adds semantic inline SVG icons to navigation, action buttons, tabs and dialogs. The account-scoped option is **off by default**, keeps text labels as the accessible source of meaning, follows the current theme via `currentColor`, and can be disabled without changing the original control layout or behavior.
 - **Polling API:** `GET /api/cache`, `GET /api/transform` and `GET /api/traffic` now accept `view=live` for lightweight periodic refreshes. The default response remains the complete backward-compatible payload. Live responses carry the configuration `revision`, and the panel automatically reloads static data when that revision changes.
@@ -617,13 +624,13 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **API contract:** OpenAPI documents the polling views and revision fields; regression tests cover compatibility, invalid views and the panel refresh contract.
 - **Upgrade notes:** no configuration or database changes are required. Existing API clients that do not send `view=live` retain their previous response shapes, with the additive `revision` field on Cache, Transform and Traffic observations.
 
-## 0.35.5 — Overview polish and cache build fix
+## 0.35.5 - Overview polish and cache build fix
 
 - **Overview charts:** the cache-results heading now matches the other chart headings and its HIT/MISS/BYPASS legend stays on one line; system uptime is shown in the System load header; the backend count is aligned with Open connections; the redundant Requests per second footer was removed from the PHP requests tile.
 - **PL/EN status labels:** the sidebar healthy-state label is now **SYSTEM OK**, and the application self-check uses the shorter **API** label.
 **Upgrade notes:** no configuration or database changes are required.
 
-## 0.35.4 — Dashboard status and control cleanup
+## 0.35.4 - Dashboard status and control cleanup
 
 - **Overview samples:** the history sample selector is right-aligned on desktop and mobile and now saves immediately in the browser; the separate Remember choice button is removed.
 - **Application self-check:** the old runtime/control-plane sidebar block is replaced by a color-coded application status indicator. Clicking it shows checks for the control API, listener restart state, backend readiness and logging pipeline issues.
@@ -635,15 +642,15 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Cache hot path:** popular objects no longer re-link the LRU list on every hit, HOT/COLD index lookups use the already-uniform cache digest instead of a second SipHash pass, and the request-collapsing bypass marker for uncacheable URLs keeps working when its table is full.
 - **Per-response work:** configured `Server` and cache `Via` values are parsed once per worker instead of on every response, and cache diagnostic headers avoid temporary allocations.
 
-## 0.35.3 — Overview layout fixes
+## 0.35.3 - Overview layout fixes
 
 - **Standard Overview layout restored:** the quick-health tiles added in 0.35.2 (healthy backends, error share, requests rejected by limits, nearest certificate expiry) are now hidden by default and placed at the end of the Overview, so they no longer shift the standard block layout. Enable them in the layout editor when needed.
 - **Fixed:** the "Saved default" status next to the history sample count was always visible and looked like a fresh save notification. It now appears only for an unsaved temporary choice or briefly after **Remember choice**.
 - **Upgrade notes:** no configuration changes are required. If 0.35.2 already changed your Overview, use **Unlock layout → Reset layout** to restore the default arrangement, or hide the tiles in the layout editor.
 
-## 0.35.2 — memory fix, health check options and Overview tiles
+## 0.35.2 - memory fix, health check options and Overview tiles
 
-- **Memory use restored:** with a large HOT cache, 0.35.1 used about 25% more memory than 0.35.0 (for example 1.1–1.2 GiB instead of about 800 MiB with a 600 MiB cache). The default build is back to the 0.35.0 memory profile. The faster alternative allocator is available as an optional build feature for servers with spare RAM; the Performance guide explains the trade-off with measurements.
+- **Memory use restored:** with a large HOT cache, 0.35.1 used about 25% more memory than 0.35.0 (for example 1.1-1.2 GiB instead of about 800 MiB with a 600 MiB cache). The default build is back to the 0.35.0 memory profile. The faster alternative allocator is available as an optional build feature for servers with spare RAM; the Performance guide explains the trade-off with measurements.
 - **Health check port:** active TCP and HTTP health checks can probe a different port than the one receiving traffic, for example a status port 8079 for a backend serving on port 80. It can be set for a whole Vhost or per backend; host, TLS and address restrictions stay the same.
 - **Expected response text:** HTTP health checks can require a text fragment in the response body, so a status page that answers 200 while reporting a degraded state marks the backend as down.
 - **New Overview tiles:** healthy backends (with the names of failing ones), error share, requests rejected by limits and the nearest certificate expiry.
@@ -651,24 +658,24 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Safari:** the Overview no longer jumps when you scroll near the Backends table while live values refresh.
 - **Fixed:** network interface traffic below 1 KiB/s is shown as a whole number of bytes instead of a long decimal.
 
-## 0.35.1 — performance, licensing and documentation
+## 0.35.1 - performance, licensing and documentation
 
 - **Faster Web Server:** static files are read directly by the request instead of being handed to a background thread pool. Small and large files are served up to 1.8× faster with lower latency and CPU use.
-- **Faster reverse proxy and cache:** lighter request processing, header handling and traffic statistics collection. Proxied requests are about 3–7% faster and cache hits about 11% faster on the same hardware.
+- **Faster reverse proxy and cache:** lighter request processing, header handling and traffic statistics collection. Proxied requests are about 3-7% faster and cache hits about 11% faster on the same hardware.
 - **Vhost charts:** the per-Vhost request-rate chart no longer shows a false spike right after the page opens or when two refreshes arrive at the same moment.
 - **Performance guide:** new documentation page with the benchmark method, a comparison with a similarly configured Nginx and production tuning advice.
 - **About window:** redesigned with the project description, copyright, a GNU AGPL v3.0-or-later license summary and links to the project website, source code, built-in documentation and the full license text.
 - **License:** RustProxy is published under the GNU Affero General Public License v3.0 or later. The license text is included in the built-in documentation.
 - **Documentation:** rewritten project overview with a complete feature list, panel screenshots and links to [repo.linuxiarz.pl](https://repo.linuxiarz.pl/). Container, API access, post-quantum TLS and integration notes were merged into the related guides. The built-in Reader now displays tables and bold text.
 
-## 0.35.0 — encoded-slash proxy compatibility and release cleanup
+## 0.35.0 - encoded-slash proxy compatibility and release cleanup
 
 - **Encoded slash compatibility:** `%2F` and `%2f` are accepted in request paths. RustProxy decodes them to `/` only for routing/security decisions and applies the same duplicate-slash normalization as literal `/`.
 - **Preserve-mode forwarding:** when a location does not rewrite the path, the original encoded request target is retained for the upstream, including query strings. Applications that use encoded slashes inside path parameters therefore receive the same target the client sent.
 - **Path hardening retained:** encoded `..` traversal after slash normalization, encoded backslash, `%`, `?`, `#`, `;`, controls, malformed percent escapes and invalid UTF-8 remain rejected.
 - **Release gate cleanup:** source/tests are adjusted for the current Rust/Clippy gate without weakening runtime security checks.
 
-## 0.34.16 — optional OIDC central login
+## 0.34.16 - optional OIDC central login
 
 - **Configuration size fix:** increased the total serialized configuration limit from 256 KiB to 2 MiB. The administration request limit, configuration file import, SQLite/history loading and NPM migration utility use the same expanded bound; the existing limits on Vhosts, backends and locations remain unchanged.
 - **Vhost → Authentication:** separates **Identity provider** (Tinyauth, Authelia, authentik, Pocket ID, custom OIDC, HTTP Basic) from **Integration method** (Forward Auth, OIDC, HTTP Basic). Pocket ID/custom support OIDC; Tinyauth/Authelia/authentik support Forward Auth or OIDC. Only one method can be active per Vhost. An optional `{ "authentication": { "provider": "authelia", "method": "oidc" } }` selector is validated against the existing provider settings. Omitted selectors retain legacy `*.enabled` behavior, including OIDC without an explicitly named vendor. Existing passwords, application callbacks, sessions and stored secrets retain their original keys and behavior.
@@ -677,7 +684,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Session policy:** HTTPS-only, HttpOnly, SameSite=Lax cookies; an independent random session secret per Vhost; one-hour default lifetime; callback at `/_rustproxy/oidc/callback` and local logout at `/_rustproxy/oidc/logout`. Invalid logins, expired cookies and unavailable issuer responses never authorize upstream access.
 - **Administration:** new OIDC fields in the Vhost panel, matching OpenAPI schema and English/Polish labels. All OIDC values are disabled by default. Source candidate: the Rust build and live OIDC compatibility checks have not been performed in the packaging environment.
 
-## 0.34.15 — optional Authelia and authentik forward auth
+## 0.34.15 - optional Authelia and authentik forward auth
 
 - **Provider-neutral refactor:** Extracted `auth_provider::Provider` with unified selected-provider dispatch, verified identity/cookie handling and one `error_auth_provider.html` template. Removed three Tinyauth-only HTML template files; 502/504 titles still identify Tinyauth, Authelia or authentik and failure category. Shared `forward_auth` transport continues to be reused without embedding vendor-specific branching in the request pipeline.
 - **Vhost → Authentication:** two additional, independently configurable choices: Authelia (`/api/authz/forward-auth`) and authentik (`/outpost.goauthentik.io/auth/nginx`), alongside unchanged Tinyauth and HTTP Basic Auth. Exactly one method can be active per Vhost; both new methods default off, with old configurations remaining compatible. Settings can be edited through the panel and vhosts configuration API.
@@ -685,13 +692,13 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **authentik:** supports forward auth (single application) with each protected host's reserved `/outpost.goauthentik.io` route automatically proxied to the configured outpost. The protected URL is passed to the outpost for SSO login; request cookies, identity headers and session-refresh `Set-Cookie` values are propagated with limits. Different parent domains can use one central authentik instance with distinct per-app proxy providers.
 - **Fail closed:** verifier transport/invalid-response errors return 502; timeout returns 504; unauthenticated/denied requests never reach application origins. Provider identity is never accepted from incoming client headers. Cache sharing is disabled for protected requests; fail-closed auth responses are kept out of custom-error interception.
 
-## 0.34.14 — Tinyauth gateway error pages
+## 0.34.14 - Tinyauth gateway error pages
 
 - **Tinyauth outage:** when RustProxy cannot reach the Tinyauth verifier (connect, DNS, TLS or transport error), it returns a built-in **502 Tinyauth connection error** HTML page rather than plain `502 Bad Gateway`. The page is local and self-contained; no failed authentication is bypassed and no backend address, certificate detail or transport error is revealed to the caller.
 - **Tinyauth compatibility patch:** the Nginx verifier now receives one consistent auth-request header set. RustProxy removes ForwardAuth module markers (`X-Forwarded-Host`, `X-Forwarded-URI`) while preserving the verified client IP and original request URL. This resolves the `conflicting auth module headers` rejection introduced in Tinyauth 5.2.0 without disabling anti-spoofing checks. Added regression tests for conflicting module headers and forged client identity. Use the internal `/api/auth/nginx` endpoint.
 - **Tinyauth timeout:** a verifier request that exceeds the configured deadline returns a distinct **504 Tinyauth timeout** page. Invalid verifier responses, unexpected HTTP statuses and oversized identity/response data return **502 Tinyauth verification error**. All retain no-store and the authenticated-request isolation marker, so Vhost/global error-page overrides do not mask Tinyauth's diagnostic category.
 
-## 0.34.13 — Global security, section-based configuration API and panel UX
+## 0.34.13 - Global security, section-based configuration API and panel UX
 
 - **GeoIP:** on-demand data refresh moved from the isolated `POST /api/geoip/update` to `POST /api/config/geoip/update`, colocated with the revisioned GeoIP settings. This action does not change the config revision; the UI and RO/RW token allowlist use the new URL. Section paths now consistently use kebab-case, including `not-found-hosts` (the JSON property remains `not_found_hosts`). Old action/section paths are removed.
 - **API:** all 23 supported configuration sections now have `GET /api/config/{section}` returning `{revision, section, value}` and `PUT /api/config/{section}` accepting `{expected_revision, value}`. PUT still returns the updated full `{revision, config}` envelope so clients can refresh all sections. Both methods use the same section registry. Unknown/removed sections are 404; stale writes return 409. Writes remain full section replacements, validated and committed atomically; there are no partial PATCH semantics.
@@ -703,7 +710,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Config/API:** additive `global_security` configuration object, backwards-compatible defaults, atomic `PUT /api/config/global-security` payload containing the complete nested `global_security` object (including `user_agent_blocking`). Country detection uses trusted client IP/GeoIP; global DNS ACL rules use the existing safe background resolver. English and Polish panel strings, OpenAPI and guides updated.
 - **Panel layout:** separated static cookie-cache advice from response-header toggles, added space between transform numeric controls and minification checkboxes, and moved certificate access-permission guidance next to the generated command preview. The **Copy commands** button remains hidden until commands are generated.
 
-## 0.34.12 — cache diagnostics and optional chart axes
+## 0.34.12 - cache diagnostics and optional chart axes
 
 - Origin-provided `Cache-Status`, `X-Cache`, `X-Cache-Hits`, `X-Cache-Reason`, `X-Cache-Resident-Age` and `X-Cache-Status` are retained on forwarded and cached responses; the HOT/COLD cache and conditional `304` refresh no longer erase these values from stored metadata. Cache-disabled and HIT-only display modes leave origin headers untouched.
 - `Cache-Status` follows RFC 9211's ordered member model: preserve upstream members and append the RustProxy member if enabled. RustProxy reports `hit; ttl=...` for a local cache hit, `fwd=miss`/`fwd=bypass` for forwarded requests, and `fwd=stale; fwd-status=304` when revalidation used a `304`. The existing fixed reason goes into `detail="..."`; transformation metadata applies to RustProxy's member only. No non-standard `backend=` parameter is generated.
@@ -713,12 +720,12 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - The new preference is included in API/Reader docs and both interface languages. Existing accounts retain their chart style and the new switch stays off until explicitly enabled.
 - Source-only candidate: the target Rust toolchain and proxy integration suite must pass native compilation/tests before deployment.
 
-## 0.34.11 — adaptive Vhost request-rate scaling
+## 0.34.11 - adaptive Vhost request-rate scaling
 
 - **Vhosts and Docker Vhosts:** both live **Lifetime request rate** sparklines now use one adaptive Y-axis calculation. The scale follows the 85th percentile of the last 24 displayed rate samples, with 25% headroom and a minimum of 1 req/s, instead of using the maximum across the entire session history. This prevents one or a few exceptional spikes from flattening normal traffic. It expands for sustained higher rates and shrinks as traffic returns to normal.
 - **Peak visibility:** readings above the dynamic range are clipped only in the SVG plot; the numeric peak still shows the real maximum of the retained browser-side history. Hovering the rate value and the chart's accessible description expose the current Y range and clipping notice. Rate sampling, Docker agent protocol, stored counters, API and other Overview chart scaling are unchanged.
 
-## 0.34.10 — path permission helpers and automatic certificate SNI
+## 0.34.10 - path permission helpers and automatic certificate SNI
 
 - **Permission helper appearance:** keep the original compact ACL code-block styling for both certificate paths and Web Server roots, with a quiet copy action. Account selection and extended guidance are collapsed under **Options and help**; generated commands remain below the path fields.
 - **External certificate files:** replace the fixed example ACL block with commands generated from the entered certificate/key paths, placed below both path fields. The helper resolves symlink targets, removes unsafe write/world-read file permissions, grants directory traversal and adds read access for the `rustproxy` service account. Commands remain operator-run; external-path ownership and private-key checks remain enforced.
@@ -726,7 +733,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Web Server:** generate document-root permission commands directly below its path, updating them for input, edits, resets and presets. Include parent traversal, read access to the served tree and default ACLs for new content without granting RustProxy write access. The permission walk does not follow child symlinks. PHP-FPM and systemd/MAC policies remain separately managed.
 - **API and documentation:** add a session-authenticated, CSRF-protected certificate inspection endpoint with matching OpenAPI/access regressions; update English/Polish panel text and filesystem guidance. General administration tokens and certificate-only tokens cannot use the inspection endpoint. Package and lockfile are aligned to **0.34.10**; native Cargo and protocol acceptance are still required for this source candidate.
 
-## 0.34.9 — experimental TLS post-quantum key exchange
+## 0.34.9 - experimental TLS post-quantum key exchange
 
 - **Dashboard source maintenance:** panel styles are organized into eight modules with consolidated responsive conditions and a deterministic build step. Login and the dashboard continue to load one fingerprinted stylesheet; rebuilding the binary applies changes. Source checks and browser regression tooling cover the module order and UI cascade. Native Rust validation remains required for this source candidate.
 - **CSS build preflight fix:** ship local `scripts`/`build` package markers so unrelated installed Python packages cannot hide `build.panel_css` or the application scripts. This fixes `dev.sh` startup/repair, the CSS audit and packaging imports on affected environments; generated styles remain unchanged.
@@ -742,14 +749,13 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 
 ## 0.34.7
 
-- Docker discovery: default hostname now uses the Docker container name, without the image or port suffix. Previously generated hostnames are updated on discovery; manually configured hosts and aliases are retained.
- — Varnish-compatible cache lookup (source candidate)
+- Docker discovery: default hostname now uses the Docker container name, without the image or port suffix. Previously generated hostnames are updated on discovery; manually configured hosts and aliases are retained. - Varnish-compatible cache lookup (source candidate)
 
 - **Settings → Cache → Varnish-compatible cache policy (`varnish_compatible`)** stays **ON by default**, including upgraded configurations without the field. An adjacent **i** popover (PL/EN) explains its effects, limitations and safety controls. OFF retains strict client hard-reload behavior. The live toggle invalidates existing entries across HOT/COLD.
 - Only client hard-reload `Cache-Control: no-cache`, `max-age=0` and `Pragma: no-cache` are ignored when considering a **fresh HIT**, retaining `Age` and hit counters. Kept the original `Cache-Control: no-store` bypass, `only-if-cached` 504 on cache MISS and no background origin refresh on HIT, and `min-fresh`/`max-stale`/positive `max-age` freshness constraints (including explicit `max-stale=0` during grace). Original request headers, Vary, access/privacy rules and Web Server handling remain intact.
 - Source-level regression cases cover hard reload, fallback TTL, validator revalidation, no-store/private/Surrogate protections, zero-TTL stale-if-error, min-fresh/max-stale, and `only-if-cached` for proxy and Web Server. Native Rust compilation and runtime acceptance are required before a production release claim. This remains a Varnish-inspired policy subset, not a VCL clone.
 
-## 0.34.6 — Docker live logs, neutral Publish switch and Vhost Content-Type rules
+## 0.34.6 - Docker live logs, neutral Publish switch and Vhost Content-Type rules
 
 - **Security / ordinary Vhosts:** optional per-vhost list of up to 64 blocked request media types (`multipart/form-data`, `application/json`, `image/*`). Matches case-insensitively, ignores MIME parameters, returns 403 before any proxy, Web Server/PHP-FPM, Custom location or cache response. Missing `Content-Type` is permitted; malformed/ambiguous headers are refused while filtering is enabled. Docker editor is unchanged. Default off for existing and new Vhosts.
 - **Interface:** Vhosts → Security has a dedicated Content-Type subgroup with enable checkbox and multiline patterns. The Docker Publish toggle is smaller, unboxed and neutral with standard theme colors; instant save, rollback and live logs remain.
@@ -758,7 +764,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Open app URL:** use the selected listener's actual `binding.tls` and `binding.address` so HTTPS and nonstandard public ports are reflected in generated app links.
 - **Release:** Cargo package and lockfile, embedded OpenAPI version, Polish/English UI hints and documentation aligned to 0.34.6. This is a source-only release candidate requiring native compilation and integration testing before deployment. Blocking `Content-Type` does not replace security updates for PHP or the application.
 
-## 0.34.5 — Administration UX improvements
+## 0.34.5 - Administration UX improvements
 
 - **Docker vhosts traffic view:** added the ordinary Vhost status, cumulative requests/active/errors, EWMA latency, traffic/s and lifetime-rate chart in a collapsed-by-default disclosure below each published Docker vhost's configuration editor. One toolbar button expands/collapses all active publications; individual disclosure state survives live refreshes. Values use generated Vhost counters from the existing status stream. The browser chart begins collecting when the vhost is observed and resets on sign-out; backend/configuration behavior is unchanged.
 
@@ -781,7 +787,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - **Corner-style consistency:** additional Vhost dependent-field groups, cache/legend and metric-info controls, selected admin cards and the self-contained authenticated documentation page follow the saved Square/Subtle/Rounded/Extra corner preference. Circular status indicators/spinners remain circular by design; Original retains its legacy styling.
 - Updated English and Polish labels, documentation and UI regression checks. This is a UI-only release; it does not change backend execution or configuration semantics. Native Rust builds and target-system acceptance remain required.
 
-## 0.34.4 — Multi-profile ACLs, certificate override and mobile Docker details
+## 0.34.4 - Multi-profile ACLs, certificate override and mobile Docker details
 
 - ACL profile picker corners (dropdown, counter, rule cards, policy badges, selected chips and remove buttons) follow the dashboard corner-style setting (Square, Subtle, Rounded, Extra rounded); Original keeps its prior shape. ACL selection and rule evaluation are unchanged.
 - Docker agent details now wrap certificate SHA-256 fingerprints on narrow screens.
@@ -791,7 +797,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Docker publication editor shows the certificate/domain mismatch consent immediately below **Backend host IP**, with a small vertical gap.
 - The source release needs native Rust compilation and target-system acceptance tests before production use.
 
-## 0.34.3 — QUIC socket buffering, live HTTP/3 settings and cache outcome mix
+## 0.34.3 - QUIC socket buffering, live HTTP/3 settings and cache outcome mix
 
 - QUIC now opens the UDP listener socket with per-listener receive/send buffer targets (4 MiB each by default; `udp_receive_buffer_bytes`, `udp_send_buffer_bytes`; `0` uses OS defaults). Reports the effective buffer sizes and warns if kernel limits clamp them. Linux `SO_RCVBUF` / `SO_SNDBUF` accounting is accommodated, so observed `ss` values correspond to the configured effective target when permitted. UDP buffer modifications require restart, not silent hot application. Existing configs without these fields load the new defaults.
 - HTTP/3 `Alt-Svc` follows newly saved listener lifetime immediately on H1/H2 TLS responses for an already-bound H3 socket; disabling H3 publishes `Alt-Svc: clear`. New QUIC handshakes use saved stream/idle limits and reduced connection caps. Listener binding/TLS/H1-H2 changes, a new/disabled UDP listener or expanding startup capacity still need restart; UI restart indicator reflects this.
@@ -799,7 +805,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Overview includes a **cumulative HTTP cache outcomes** 100% stacked bar with HIT, MISS, BYPASS and OTHER (requests without a cache decision), using totals since service start instead of sampled deltas. Hotfix: each category now shows counts and percentages, including before a second browser poll; the lifetime HTTP request count sits compactly in the upper-right corner with the full label available as a tooltip and accessibility text. Invalid/inconsistent totals are not normalized into misleading percentages. The widget remains **hidden by default** and opt-in via the layout editor. Saved layout visibility, the lifetime HIT/MISS donut and the separate recent cache trend chart are preserved. Both UI languages are supported.
 - Delivered as source for compilation and protocol acceptance on supported targets; no compiled Rust binary or measured post-patch benchmark is included in this candidate.
 
-## 0.34.2 — configuration storage visibility and public HTTP error responses
+## 0.34.2 - configuration storage visibility and public HTTP error responses
 
 - Added poll-based `GET /api/metrics/json` to the authenticated admin API and a `.json` sibling route on the optional standalone Prometheus exporter. JSON contains Overview-style monitoring snapshots and every numeric sample from the Prometheus collector (including labelled histograms). Added `summary` projection in the full payload and compact `GET /api/metrics/summary` / exporter `.summary.json` routes: calculated static and Docker backend/vhost readiness, request/error rates, overall byte totals, rolling transfer rates, memory/cache percentages and Web Server/Stream totals. Reuses the respective API or exporter Bearer/CIDR security policies, without SSE/WebSockets. Rolling rates are `null` until a usable second pull and after sampling gaps/resets.
 - **Settings → Manual config** now reports whether SQLite or an explicit JSON file is the authoritative configuration source, shows its resolved path and distinguishes the SQLite history/audit database from the file-backed active configuration. The authenticated `GET /api/config` response supplies this read-only `storage` metadata without changing the editable JSON schema or write responses; no extra endpoint is needed.
@@ -807,7 +813,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Web Server-generated errors now reuse the bundled application-style HTML pages (400/403/404/500 and other available templates), with the same styled fallback for statuses such as 405. Proxy-generated non-template errors continue to use ordinary HTTP status text; no implementation diagnostics are exposed publicly. Preserved HTTP statuses, `HEAD` behavior, `Allow`/`Retry-After`, existing custom pages, backend-origin responses and authentication behavior.
 - Removed an unused forwarding accessor (`peer_header`) to avoid a Rust `dead_code` warning without changing forwarded header behavior.
 
-## 0.34.1 — explicit configuration, hot reload and API tokens
+## 0.34.1 - explicit configuration, hot reload and API tokens
 
 - `--config /absolute/file.json` / `RUST_PROXY_CONFIG`: an existing JSON file becomes the authoritative configuration source. Panel edits and restored revisions are written atomically to that file, with revision history in SQLite. Manual edits are imported by an explicit reload. Fingerprints reject unexpected external changes.
 - `rust-proxy reload` and `rust-proxy config reload` run through the authenticated local admin control plane. The example systemd unit provides `ExecReload` for `systemctl reload rustproxy`; frontends requiring new binds/ALPN still require a service restart.
@@ -816,7 +822,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Settings supports generate/rotate/revoke for a standalone Prometheus scrape Bearer token. Only its hash is stored. An explicit revocation record overrides legacy environment credentials.
 - Moved RO/RW API token management from **Settings → Administration** to **Settings → Security**; Administration now links directly to the token card.
 
-## 0.34.0 — cache consistency, static delivery and proxy optimization
+## 0.34.0 - cache consistency, static delivery and proxy optimization
 
 ### Cache
 
@@ -840,7 +846,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Preserved protected `X-Request-ID` formatting as **64 lowercase hexadecimal characters**; request IDs now use cryptographically secure 256-bit randomness combined with the process sequence.
 - Preserved response-compression settings, cache exclusions, existing configuration formats and database compatibility. No new mandatory migration or load-balancer control was introduced for these optimizations.
 
-## 0.33.8 — safer file responses and request handling
+## 0.33.8 - safer file responses and request handling
 
 - Reduced work for requests where caching cannot apply, while retaining independently configured security checks, response transformations and monitoring.
 - Improved Web Server file streaming and file-read behavior, preserving filesystem root and symlink protections.
@@ -849,7 +855,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Fixed Host/port validation, extended `Expires` parsing, cache inventory reporting, diagnostic-header spoof protection and redaction of sensitive values in escaped JSON logs.
 - Corrected certificate API token authorization checks; added HTTP compatibility and performance test scenarios for future releases.
 
-## 0.33.7 — saved dashboards and Vhost backend details
+## 0.33.7 - saved dashboards and Vhost backend details
 
 - Added **Dashboard Presets**: up to **16 named Overview layouts per administrator**, with save, load, overwrite, rename, delete and factory reset.
 - Presets retain card order, visibility, widths, density and chart history length. Existing account preferences and proxy settings remain compatible.
@@ -857,45 +863,45 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Changed HTTP/1.1 and HTTP/2 backend badges from basic tooltips into interactive details panels with current observations and response counts.
 - Standardized Overview card titles, chart captions, legend typography and popover appearance; styles follow the selected dashboard theme and corner-rounding preset.
 
-## 0.33.6 — consistent chart scales
+## 0.33.6 - consistent chart scales
 
 - Fixed Overview and Web Server chart heights to prevent stretched or uneven plots at different screen sizes.
-- Kept CPU and other percentage-based charts on consistent **0–100%** scales, with actual values still shown in legends.
+- Kept CPU and other percentage-based charts on consistent **0-100%** scales, with actual values still shown in legends.
 - Made rate, count, latency and memory charts start from zero instead of exaggerating low traffic.
 - Unified Cache and Transform rate-chart dimensions, preserving the real values, history and refresh intervals.
 
-## 0.33.5 — CPU monitoring and chart headings
+## 0.33.5 - CPU monitoring and chart headings
 
 - Corrected System and process CPU charts so low utilization no longer appears as a full-height spike; legends continue to show actual percentages.
 - Stabilized CPU chart dimensions across layout sizes and dashboard densities.
 - Moved the maximum requests-per-second reading next to the Requests per second heading and simplified live chart labels.
 
-## 0.33.4 — Web Service live metrics
+## 0.33.4 - Web Service live metrics
 
 - Made Web Service live metrics always visible in the service view, with **six responsive metric tiles** matching the Vhost dashboard.
 - Added a full-width Web Service request-rate history chart and improved metric refresh during service-list updates.
 - Preserved existing PHP concurrency metrics, request sampling and monitoring APIs.
 
-## 0.33.3 — flexible Overview layout
+## 0.33.3 - flexible Overview layout
 
 - Added card-width choices of **2, 3, 4, 6 or 12 columns** and improved drag-and-drop ordering between different widget groups.
 - Updated the layout editor to remain usable on small screens; saved widths, hidden widgets and factory layout settings are preserved.
 - Fixed charts that did not fill resized widgets and false gaps or zero readings after returning to a suspended browser tab.
 - Made the sidebar's selected/hover colors follow the interface theme rather than the independent chart palette.
 
-## 0.33.2 — theme consistency
+## 0.33.2 - theme consistency
 
 - Made Cache, Web Server, Traffic and Overview progress indicators follow the selected chart colors and corner-rounding style.
 - Unified RAM utilization meters and matching progress bars across dashboard panels, including light/dark theme switching.
 - Monitoring values, polling frequency and saved preferences remain unchanged.
 
-## 0.33.1 — reliable layout editing
+## 0.33.1 - reliable layout editing
 
 - Fixed hidden/shown Overview widgets unexpectedly reverting while editing the layout; Save and Cancel now respect the unfinished changes.
 - Added a consistent factory Overview layout and an explicit reset/preview workflow for card order, visibility, compact density and initial chart history.
 - Preserved history and rate baselines while widgets are temporarily hidden, and clarified lifetime versus recent cache HIT ratios.
 
-## 0.33.0 — Web Server monitoring
+## 0.33.0 - Web Server monitoring
 
 - Added richer Web Server and PHP-FPM statistics, including request types, HTTP status counts, methods, response-header timing, compression and PHP concurrency.
 - Expanded Prometheus/Grafana reporting with per-service Web Server and PHP activity, errors and performance metrics.
@@ -903,21 +909,21 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Improved Overview history selection and corrected a dashboard initialization issue that could stop the panel loading.
 - Kept the existing configuration format, API compatibility and saved dashboard preferences.
 
-## 0.32.8 — resource and compression charts
+## 0.32.8 - resource and compression charts
 
 - Added capacity indicators for HOT RAM cache, COLD queue/disk, file descriptors, HTTP protocol share and backend usage.
 - Added compact cache HIT/MISS donut charts with counts and percentages.
 - Added detailed Transform and Compression activity graphs with separate series for transformation results and gzip/Brotli/Zstd/deflate.
 - Improved Overview action-button layout on narrow screens without changing stored settings or metrics.
 
-## 0.32.7 — HTTP/2 lifecycle and dashboard fixes
+## 0.32.7 - HTTP/2 lifecycle and dashboard fixes
 
 - Improved handling of an upstream HTTP/2 connection shutting down gracefully, including a limited retry for eligible empty, safe requests on the same backend.
 - Prevented normal HTTP/2 shutdown events from incorrectly counting as backend health failures; unrelated connection errors still count.
 - Improved backend recovery after passive health ejection, including bounded recovery when active health probes are disabled.
 - Reduced duplicate shutdown diagnostics and improved Overview button sizing and density presentation.
 
-## 0.32.6 — appearance and backend protocol visibility
+## 0.32.6 - appearance and backend protocol visibility
 
 - Improved Appearance layout controls, dashboard card density, responsive mobile metrics and corner-rounding consistency.
 - Expanded live Process and Network charts using available CPU, memory and network-interface measurements.
@@ -925,19 +931,19 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Added the **observed** backend HTTP/1.1/HTTP/2 mode next to the configured mode; unknown or stale observations display `?` instead of a guessed result.
 - Preserved existing refresh settings, polling behavior and administrator preferences.
 
-## 0.32.5 — DNS/DDNS access rules
+## 0.32.5 - DNS/DDNS access rules
 
 - Added DNS/DDNS hostnames as **allow-only** entries in reusable client ACLs, Vhosts, Custom locations and Docker ACL assignments.
 - Hostname A/AAAA records are periodically refreshed (**60-second** interval); unresolved or failed lookups deny access rather than allowing unknown clients.
 - Added DNS/IP selection and guidance to the ACL editor. Existing IP/CIDR rules and stored policy formats remain compatible.
 
-## 0.32.4 — Preserve Host with HTTP/2
+## 0.32.4 - Preserve Host with HTTP/2
 
 - Expanded **Preserve Host** support across HTTP/1.1, automatic HTTPS H2/H1, compatible HTTP/2 and strict H2/H2C upstream modes.
 - Forwarded the public hostname as HTTP/2 authority while continuing to use the configured origin for destination routing and TLS identity checks.
 - Removed unnecessary UI restrictions when using Preserve Host with different backend protocols, while retaining warnings for potentially invalid HTTPS certificate names.
 
-## 0.32.3 — protocol selection and customizable Overview
+## 0.32.3 - protocol selection and customizable Overview
 
 - Added strict **`h2`** upstream mode; existing `http2` remains compatible with HTTPS H2/H1 negotiation and plaintext H2C. `http1` and `auto` keep their previous behavior.
 - Expanded the Vhost Origin protocol selector with clearer choices for HTTP/1.1, Auto, compatible HTTP/2 and H2-only.
@@ -946,20 +952,20 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Added **Ultra dark** and **Warm cream** panel themes and account-level corner-rounding presets (Original, Square, Subtle, Rounded and Extra rounded).
 - Improved the default Overview grid and customized card arrangement across desktop, mobile and browser zoom. Existing saved layouts remain compatible.
 
-## 0.32.2 — correct local cache revalidation
+## 0.32.2 - correct local cache revalidation
 
 - Fixed Web Server cache revalidation with `ETag` and `Last-Modified`, including requests using `no-cache` or `max-age=0`.
 - A valid origin `304 Not Modified` can refresh the existing cached body; changed or no-longer-cacheable content is not incorrectly reused.
 - Preserved client-side HEAD, conditional and Range behavior as well as transformed-response headers.
 - No database, cache-format, API or Web Server setting changes.
 
-## 0.32.1 — dashboard readability
+## 0.32.1 - dashboard readability
 
 - Restored the earlier Overview layout proportions and consistent spacing between dashboard cards.
 - Improved compact font sizes and responsive layout at reduced UI zoom, without forcing large empty chart areas.
 - Simplified Stream card help text and retained the existing visibility and saved Appearance settings.
 
-## 0.32.0 — multi-backend TCP/UDP Streams
+## 0.32.0 - multi-backend TCP/UDP Streams
 
 - Added Stream backend pools of up to **32 members**, with weights, enable/disable, draining, session caps and compatible single-upstream fallback.
 - Added weighted Round Robin and Least Connections/Sessions balancing for Stream backends, with connections remaining associated with their selected backend.
@@ -968,21 +974,21 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Added four optional Stream cards to Overview and improved their no-data and enabled/disabled presentation.
 - Preserved the six-column desktop Overview and previous Stream configurations.
 
-## 0.31.9 — Certificate API credentials
+## 0.31.9 - Certificate API credentials
 
 - Added **View settings**, **Edit settings** and **Regenerate token** for individual Certificate API credentials.
 - Administrators can update certificate grants, comments and deployment permissions without rotating an existing token.
 - Token regeneration invalidates the old secret immediately; the new token is shown only when generated, not returned by later settings reads.
 - Added matching authenticated API operations while retaining certificate-scoped authorization and existing session security.
 
-## 0.31.8 — Docker status and log explorer
+## 0.31.8 - Docker status and log explorer
 
 - Changed an unobserved Docker agent startup state to **WAITING** rather than incorrectly reporting a failed connection; actual failures are shown after a check.
 - Added server-side sorting in Stored Logs, including numeric and nested fields, before paginating matching results.
 - Added consistent built-in HTML error/status pages for more response codes; custom error pages keep priority.
 - Improved cache and GeoIP resource handling without changing saved configuration formats.
 
-## 0.31.7 — rate limits and configuration history
+## 0.31.7 - rate limits and configuration history
 
 - Added a **Settings → Rules & headers** workspace for the global User-Agent blocklist, custom headers and client-response rules.
 - Added per-Vhost User-Agent request limits: up to **64 patterns**, each with its own rate, window and burst. Rules are optional; unmatched clients use existing limits.
@@ -990,13 +996,13 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Fixed managed-update cleanup and documented retention of two installed releases plus three private stopped-service rollback backups.
 - Improved preservation of eligible HOT cache entries to COLD storage during managed updates when COLD is enabled.
 
-## 0.31.6 — HTTP/3 forwarding diagnostics
+## 0.31.6 - HTTP/3 forwarding diagnostics
 
 - Improved empty HTTP/3 GET/HEAD forwarding to HTTP/1.1 backends and handling of graceful HTTP/3 connection shutdown.
 - Distinguished cancelled HTTP/3 requests from genuine HTTP 400 errors in stored diagnostics.
 - Expanded interrupted-response diagnostics with phase, response status, transferred bytes and redacted failure context.
 
-## 0.31.5 — Stored Logs and request filtering
+## 0.31.5 - Stored Logs and request filtering
 
 - Improved Stored Logs on mobile with readable expandable records, configurable columns and repeated-value analysis for User-Agent, client IP and other parsed fields.
 - Added consolidated viewing of a Vhost's active JSONL logs together with compressed rotations, while preserving each file's identity.
@@ -1004,28 +1010,28 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Improved HTTP/3 cancellation reporting and preserved HOT/COLD cache contents when only frontend HTTP/2 or HTTP/3 enablement changes.
 - Improved panel asset-cache versioning and trusted-public-origin guidance for administrators using a reverse proxy.
 
-## 0.31.4 — administration behind HTTPS proxies
+## 0.31.4 - administration behind HTTPS proxies
 
 - Added an explicit **administration public HTTPS origin** option for panels published behind a trusted reverse proxy.
 - Corrected forwarded-protocol validation and automatically included the configured public hostname in the effective administration Host allowlist.
 - Preserved strict Origin, Host, CSRF and trusted-proxy checks; the setting does not make untrusted forwarded headers acceptable.
 
-## 0.31.3 — session and browser restoration
+## 0.31.3 - session and browser restoration
 
 - Fixed duplicate panel session checks and repeated reload attempts after tab suspension or browser back/forward restoration.
 - Added a recoverable startup/retry state and clearer invalid-Origin navigation errors while keeping cross-origin API requests blocked.
 
-## 0.31.2 — updated runtime baseline
+## 0.31.2 - updated runtime baseline
 
 - Updated runtime, TLS, database, Swagger and monitoring dependencies.
 - Raised the minimum Rust toolchain requirement to **1.99** for source builds, while preserving configuration and data-format compatibility.
 
-## 0.31.1 — panel loading reliability
+## 0.31.1 - panel loading reliability
 
 - Improved dashboard startup after mobile reloads and navigation through reverse proxies.
 - Added versioned dashboard JavaScript/CSS assets to reduce problems caused by mixed browser/intermediary caches.
 
-## 0.31.0 — selective cache purge and live monitoring
+## 0.31.0 - selective cache purge and live monitoring
 
 - Added optional, IP/CIDR-restricted public HTTP **`PURGE`** (exact URL) and **`BAN`** (URL prefix) controls. An empty allowlist keeps the feature off; requests remain subject to relevant validation and audit rules.
 - Tightened Vhost/scheme isolation for cache invalidation and bounded background cache-maintenance work.
@@ -1033,18 +1039,18 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Added per-administrator live-refresh controls for Overview, Traffic/Cache and System information, including the option to stop certain automatic refreshes.
 - Improved panel startup and separated compact live status updates from more expensive system information requests, preserving full status API compatibility.
 
-## 0.30.1 — dashboard diagnostics
+## 0.30.1 - dashboard diagnostics
 
 - Corrected HTTP/WebSocket protocol legend colors so charts follow the selected palette.
 - Moved Python/Certbot and system diagnostics into **Settings → System information** with live OS/runtime details.
 
-## 0.30.0 — backend health configuration
+## 0.30.0 - backend health configuration
 
 - Moved per-backend health-check editing into the Vhost **Health** tab with a selector for monitored backends.
 - Kept independent backend health overrides when switching between members or temporarily disabling checks.
 - Improved historical log processing and resource usage without changing saved Vhost, database or COLD cache formats.
 
-## 0.29.7 — PHP-FPM safety, health checks and custom errors
+## 0.29.7 - PHP-FPM safety, health checks and custom errors
 
 - Added independent per-backend health-check enable switches and optional probe overrides, including the ability to disable active/passive checks for a selected backend.
 - Added optional **HIT-only cache diagnostic headers** (`expose_only_hits`) at global or Vhost scope; non-HIT outcomes can remain unadvertised.
@@ -1052,42 +1058,42 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Expanded PHP-FPM profile help, `PATH_INFO` guidance and examples for applications such as WordPress and Roundcube.
 - Added configurable application-error interception (`pages.intercept_statuses`) to serve internal, Vhost or global error pages while retaining the appropriate status code. Disabled for existing configurations unless enabled.
 
-## 0.29.6 — compressed PHP responses
+## 0.29.6 - compressed PHP responses
 
 - Fixed truncated PHP-FPM responses when serving gzip, Brotli, Zstd or deflate content in Web Server mode.
 - Improved error-file routing for PHP-FPM diagnostic output and service warnings, with fallback to console logs when writing fails.
 
-## 0.29.5 — PHP PATH_INFO and Roundcube
+## 0.29.5 - PHP PATH_INFO and Roundcube
 
 - Fixed Roundcube `static.php/...` routes being incorrectly sent through the front-controller fallback, which could return HTML instead of CSS or JavaScript.
 - Applied Web Server security and `.htaccess` restrictions to the resolved PHP script path, including when optional `PATH_INFO` is used.
 
-## 0.29.4 — reusable PHP-FPM profiles
+## 0.29.4 - reusable PHP-FPM profiles
 
 - Added named shared PHP-FPM profiles, manageable from the Web Server toolbar or a Web Service editor; services can attach/detach a profile without losing their local configuration.
 - Extended Vhost cache, transformation and response policies to appropriate local Web Server file/PHP responses.
 - Corrected FastCGI `HTTP_HOST` forwarding for valid HTTP/2 and HTTP/3 requests, supporting applications such as WordPress.
 
-## 0.29.3 — internal error fallback
+## 0.29.3 - internal error fallback
 
 - Corrected internal error fallback for empty HTTP/2 and HTTP/3 GET/HEAD requests.
 - Preserved the final status and response body of an internal fallback location, even when it returns its own error page.
 - Improved warnings for missing internal fallback destinations.
 
-## 0.29.2 — managed logs and PHP monitoring
+## 0.29.2 - managed logs and PHP monitoring
 
 - Added managed log rotation for Debian installation/update, including daily rotation and compressed history.
 - Fixed Web Server routes incorrectly returning 503 when backend availability flags were unrelated to local file/PHP serving.
 - Added validated `PHP_ADMIN_VALUE` support for trusted PHP-FPM use, and expanded Web Service Prometheus status, latency and concurrency measurements.
 
-## 0.29.1 — internal locations, range delivery and PHP scripts
+## 0.29.1 - internal locations, range delivery and PHP scripts
 
 - Added internal-only named Custom locations for controlled error fallback, with selectable interception of common 4xx/5xx statuses and validation against routing loops.
 - Added multipart HTTP `Range` delivery for up to **16 byte ranges** per request.
 - Added optional PHP-FPM `PATH_INFO`, securely separating an existing script from its trailing request path.
 - Preserved existing configuration and persistent cache compatibility.
 
-## 0.29.0 — canonical hostnames and redirect rules
+## 0.29.0 - canonical hostnames and redirect rules
 
 - Added easier management of domain aliases and **www/non-www canonical redirects**, including one-click permanent canonicalization and retention of the original request target.
 - Added a Custom location **Redirect** action supporting permanent/temporary responses, full HTTP(S) destinations, optional capture-based rewriting and query preservation.
@@ -1095,7 +1101,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 - Added narrowly scoped **force-cache targets** for configured URLs while continuing to respect response-side privacy exclusions such as `private`, `no-store` and `Set-Cookie`.
 - Expanded Stored Logs to search permitted compressed log rotations, and improved maintenance/error-page and nested URL handling.
 
-## 0.28.x — external certificates and GeoIP
+## 0.28.x - external certificates and GeoIP
 
 | Version | Technical changes |
 | --- | --- |
@@ -1103,7 +1109,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.28.1** | Support externally managed absolute certificate/key paths and hot reload after Certbot renewal; keep external key files outside RustProxy backups. |
 | **0.28.0** | Add manual GeoIP downloads, flexible CSV/MMDB source URLs and checksum validation; improve active listener/protocol display and cache Via controls. |
 
-## 0.27.x — compression and managed deployment
+## 0.27.x - compression and managed deployment
 
 | Version | Technical changes |
 | --- | --- |
@@ -1112,7 +1118,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.27.1** | Add application-managed Python/Certbot installation with system fallback and clearer runtime errors; extend sortable host lists and first-admin help. |
 | **0.27.0** | Enable eligible response compression with zstd, Brotli and gzip by default, with scoped Vhost/Web Service controls; preserve published Docker routes during temporary discovery failures. |
 
-## 0.26.x — cache, logs and interface operations
+## 0.26.x - cache, logs and interface operations
 
 | Version | Technical changes |
 | --- | --- |
@@ -1125,7 +1131,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.26.1** | Extend persisted protocol error records with the affected Vhost when it can be identified safely. |
 | **0.26.0** | Record malformed HTTP, TLS, H2/H3 and connection/protocol failures separately from normal HTTP responses; expand error-log inspection. |
 
-## 0.25.x — Web Server and recovery
+## 0.25.x - Web Server and recovery
 
 | Version | Technical changes |
 | --- | --- |
@@ -1138,7 +1144,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.25.1** | Reorganize Traffic into focused Overview, Clients, Requests and Delivery views; improve saved analytics. |
 | **0.25.0** | Introduce reusable static Web Services with document roots, indexes and optional directory listing, integrated with Vhosts. |
 
-## 0.24.x — monitoring, security and transport
+## 0.24.x - monitoring, security and transport
 
 | Version | Technical changes |
 | --- | --- |
@@ -1154,7 +1160,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.24.1** | Improve portable network/system metrics, runtime metadata and BSD-compatible CLI data-path discovery. |
 | **0.24.0** | Add graceful downstream HTTP/2 connection retirement and separate lifetime/idle/drain controls; broaden BSD system statistics. |
 
-## 0.23.x — certificates and dashboard diagnostics
+## 0.23.x - certificates and dashboard diagnostics
 
 | Version | Technical changes |
 | --- | --- |
@@ -1163,7 +1169,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.23.1** | Add live Cache and Transform activity charts with per-scope request and outcome rates. |
 | **0.23.0** | Introduce restricted external certificate API keys with token hashing, certificate-specific permissions, revocation and authenticated deploy/reload; limit inactive H2 connections. |
 
-## 0.22.x — cache controls and protocol handling
+## 0.22.x - cache controls and protocol handling
 
 | Version | Technical changes |
 | --- | --- |
@@ -1172,7 +1178,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.22.1** | Simplify WebSocket transport selection and add focused active-tunnel, protocol and selective cache-invalidation controls. |
 | **0.22.0** | Add request collapsing, supported cached range responses, safer stale-if-error rules, proactive refresh and selective cache PURGE/BAN. |
 
-## 0.21.x–0.19.x — transformations and certificate workflows
+## 0.21.x-0.19.x - transformations and certificate workflows
 
 | Version | Technical changes |
 | --- | --- |
@@ -1184,7 +1190,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.19.1** | Separate HTTP and HTTPS cache identities to prevent accidental cross-scheme reuse. |
 | **0.19.0** | Store Live Logs column preferences per administrator without rewriting proxy configuration. |
 
-## 0.18.x — Docker discovery and UI
+## 0.18.x - Docker discovery and UI
 
 | Version | Technical changes |
 | --- | --- |
@@ -1198,7 +1204,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.18.1** | Support multiple Docker host addresses, selected published IPs, multiple agents and custom service aliases. |
 | **0.18.0** | Introduce a separate authenticated Docker discovery agent, automatic service observations and optional generated Docker Vhosts. |
 
-## 0.17.x–0.13.x — platform and routing improvements
+## 0.17.x-0.13.x - platform and routing improvements
 
 | Version | Technical changes |
 | --- | --- |
@@ -1209,10 +1215,10 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.15.0** | Add Nginx-style path matching/rewrite options, visual header configuration and Nagios/Icinga check scripts. |
 | **0.14.0** | Correct administration Host/Origin checks behind trusted HTTPS proxies and add HTTP/3 WebSocket transport support. |
 | **0.13.2** | Fix signed-in dashboard refresh; improve managed-update cache handoff and retention of certificate renewal status. |
-| **0.13.1** | Add configurable 7–30 day administrator sessions and explicit risk approval for backends pointing to local listeners. |
+| **0.13.1** | Add configurable 7-30 day administrator sessions and explicit risk approval for backends pointing to local listeners. |
 | **0.13.0** | Add first-class Redirect hosts and local redirects; establish the omitted backend `tls_verify: false` compatibility default. |
 
-## 0.12.x–0.10.x — API, Streams and disk cache
+## 0.12.x-0.10.x - API, Streams and disk cache
 
 | Version | Technical changes |
 | --- | --- |
@@ -1226,7 +1232,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.11.0** | Add reusable ACL profiles, wildcard domains and cumulative access enforcement. |
 | **0.10.0** | Introduce optional persistent COLD cache, HOT/COLD metrics, capacity controls and structured-log output presets. |
 
-## 0.9.x–0.7.x — administration and access
+## 0.9.x-0.7.x - administration and access
 
 | Version | Technical changes |
 | --- | --- |
@@ -1238,7 +1244,7 @@ Panel-only release: no configuration, API or proxy behavior changes. Measured on
 | **0.7.1** | Protect sign-in and administration routes more strictly; add authenticated `/docs`, Swagger and visual location header editing. |
 | **0.7.0** | Add automated ACME renewal, safe Linux install/update rollback, Basic Auth, graphical ACLs and Custom locations. |
 
-## 0.6.x–0.0.x — initial proxy platform
+## 0.6.x-0.0.x - initial proxy platform
 
 | Version | Technical changes |
 | --- | --- |

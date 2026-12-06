@@ -40,7 +40,7 @@ pub fn crypto(
         .with_no_client_auth()
         .with_cert_resolver(tls.cert_resolver.clone());
     quic.alpn_protocols = vec![b"h3".to_vec()];
-    quic.max_early_data_size = 0;
+    quic.max_early_data_size = if policy.early_data { u32::MAX } else { 0 };
     Ok(Arc::new(quinn::crypto::rustls::QuicServerConfig::try_from(
         quic,
     )?))
@@ -295,10 +295,26 @@ pub async fn serve(bound: Bound, router: Router, state: Arc<App>, grace: Duratio
                 let router=router.clone();let state=state.clone();let address=bound.address;
                 let limit=settings.max_concurrent_bidistream as usize;
                 let idle_close=settings.idle_close_without_requests();
+                let early_data=state.config.load().quic_early_data;
                 tasks.spawn(async move {
+                    let early=crate::tls::early::EarlyData::default();
+                    let handshake=async {
+                        if !early_data { return connecting.await; }
+                        let mut connecting=connecting;
+                        connecting.handshake_data().await?;
+                        match connecting.into_0rtt() {
+                            Ok((connection,confirmed))=>{
+                                early.set_pending(true);
+                                let early=early.clone();
+                                tokio::spawn(async move { confirmed.await; early.set_pending(false); });
+                                Ok(connection)
+                            },
+                            Err(connecting)=>connecting.await,
+                        }
+                    };
                     let connection=tokio::select! {
                         _=state.shutdown.cancelled()=>return,
-                        result=tokio::time::timeout(Duration::from_secs(10),connecting)=>match result {
+                        result=tokio::time::timeout(Duration::from_secs(10),handshake)=>match result {
                             Ok(Ok(connection))=>connection,
                             Ok(Err(error))=>{
                                 state.metrics.tls_handshake_errors.fetch_add(1,Ordering::Relaxed);
@@ -329,7 +345,7 @@ pub async fn serve(bound: Bound, router: Router, state: Arc<App>, grace: Duratio
                     state.metrics.http3_active_connections.fetch_add(1,Ordering::Relaxed);
                     state.metrics.tls_connections.fetch_add(1,Ordering::Relaxed);
                     let _lease=Lease {_permit:permit,metrics:state.metrics.clone()};
-                    if let Err(error)=connection_loop(connection,local,router,state.clone(),limit,grace,tls_sni.clone(),idle_close).await {
+                    if let Err(error)=connection_loop(connection,local,router,state.clone(),limit,grace,tls_sni.clone(),idle_close,early).await {
                         log_protocol_error(
                             &state, "http3_connection_error", &error, peer, local, 0, None, None, tls_sni,
                         );
@@ -355,6 +371,7 @@ async fn connection_loop(
     grace: Duration,
     tls_sni: Option<String>,
     idle_close: Option<Duration>,
+    early: crate::tls::early::EarlyData,
 ) -> Result<()> {
     let mut builder = h3::server::builder();
     builder.max_field_section_size(32 * 1024);
@@ -396,7 +413,7 @@ async fn connection_loop(
                         );
                         drop(resolver);continue;
                     }
-                    let router=router.clone();let state=state.clone();let peer=connection.remote_address();let tls_sni=tls_sni.clone();
+                    let router=router.clone();let state=state.clone();let peer=connection.remote_address();let tls_sni=tls_sni.clone();let early=early.clone();
                     let quic_diagnostics = connection.clone();
                     requests.spawn(async move {
                         let resolved=tokio::time::timeout(state.header_timeout,resolver.resolve_request()).await;
@@ -428,6 +445,7 @@ async fn connection_loop(
                         let protocol=request.extensions().get::<h3::ext::Protocol>().map(|protocol|protocol.as_str().to_owned());
                         let extended_connect=request.method()==Method::CONNECT && protocol.is_some();
                         let websocket=extended_connect && protocol.as_deref()==Some("websocket");
+                        let zero_rtt=stream.is_0rtt();
                         let (mut send,receive)=stream.split();
                         let stream_id=format!("{:?}",send.send_id());
                         let diagnostic_method=request.method().as_str().to_owned();
@@ -463,8 +481,12 @@ async fn connection_loop(
                         };
                         request.extensions_mut().insert(PeerAddr(peer));request.extensions_mut().insert(LocalAddr(local));
                         request.extensions_mut().insert(Transport {tls:true});
+                        if zero_rtt { request.extensions_mut().insert(early); }
                         request.extensions_mut().insert(ServerShutdown(state.shutdown.clone()));
-                        let response=match router.oneshot(request).await {Ok(response)=>response,Err(never)=>match never {}};
+                        let response=match crate::server::early_data_guard(&mut request) {
+                            Some(response)=>response,
+                            None=>match router.oneshot(request).await {Ok(response)=>response,Err(never)=>match never {}},
+                        };
                         let (mut parts,mut body)=response.into_parts();
                         let tunnel=parts.extensions.remove::<crate::proxy::websocket::H3Tunnel>();
                         crate::proxy::headers::strip_hop_by_hop(&mut parts.headers);

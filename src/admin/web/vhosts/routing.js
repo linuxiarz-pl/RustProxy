@@ -180,7 +180,7 @@ function routingTester(parent, readRoutes) {
       const mark = ok => el("span", ok ? "✓" : "✗", ok ? "rt-ok" : "rt-no");
       const conditionsCell = el("td");
       if (item.error) conditionsCell.append(el("span", `${t("rtBrowserRegex")}: ${item.error}`, "rt-no"));
-      else if (!item.conditional) conditionsCell.append(el("span", "—", "fine"));
+      else if (!item.conditional) conditionsCell.append(el("span", "-", "fine"));
       else item.conditions.forEach((ok, i) => { const c = item.route.conditions[i]; conditionsCell.append(mark(ok), el("span", ` ${c.negate ? "!" : ""}${c.source}${c.name ? `(${c.name})` : ""} ${c.operator || "equals"} `, "rt-cond")); });
       const pathCell = el("td"); pathCell.append(mark(item.pathMatch)); if (item.route.enabled === false || item.route.internal) pathCell.append(el("span", ` ${t(item.route.internal ? "locationInternal" : "vhOff")}`, "fine"));
       tr.append(el("td", item.route.id), el("td", t(`locationMatch_${item.type}`)), pathCell, conditionsCell); table.append(tr);

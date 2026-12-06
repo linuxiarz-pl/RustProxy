@@ -43,7 +43,7 @@ With **per-Vhost access logs** enabled, every site has its own file in the confi
 
 Before 0.41.1 redirect and 404 hosts were logged to `_unmatched.jsonl` (or the shared file). The extra fields are omitted for other records, so existing parsers are unaffected.
 
-RustProxy now notices external rotation: about once per second it checks whether the configured path still names the open file and reopens it after `logrotate` (`create` mode), `mv` or deletion. A standard policy is enough — no `postrotate` signal and no `copytruncate` is needed:
+RustProxy now notices external rotation: about once per second it checks whether the configured path still names the open file and reopens it after `logrotate` (`create` mode), `mv` or deletion. A standard policy is enough: no `postrotate` signal and no `copytruncate` is needed:
 
 ```text
 /var/log/rustproxy/*.jsonl /var/log/rustproxy/vhosts/*.jsonl /var/log/rustproxy/error.log {

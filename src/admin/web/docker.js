@@ -684,7 +684,7 @@
       view.line.setAttribute("points", plot.points);
       window.rustProxyChartScale.axes(view.line, plot.scale, "rate", data.length,
         { top: 6 / 54, bottom: 50 / 54, clipped: plot.clipped });
-      const scaleHint = `${t("vhChartAdaptiveScale")}: 0–${plot.scale.toFixed(1)} ${t("vhReqPerSecond")}${plot.clipped ? ` · ${t("vhChartClippedPeak")}` : ""}`;
+      const scaleHint = `${t("vhChartAdaptiveScale")}: 0-${plot.scale.toFixed(1)} ${t("vhReqPerSecond")}${plot.clipped ? ` · ${t("vhChartClippedPeak")}` : ""}`;
       view.line.parentNode?.setAttribute("aria-label", `${t("vhLifetimeChart")} · ${scaleHint}`);
       view.chartValue.textContent = `${history.paused ? "-" : history.rate.toFixed(1)} ${t("vhReqPerSecond")} · ${t("vhPeak")} ${plot.peak.toFixed(1)}`;
       view.chartValue.title = scaleHint;

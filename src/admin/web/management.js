@@ -535,13 +535,13 @@
     if (custom) {
       const modeValue = countryMode.value, items = [];
       items.push(conditionChip("aclProfilePreviewIpRules", String(ipRules.length), "neutral"));
-      if (modeValue !== "off") items.push(conditionChip(modeValue === "allow" ? "aclProfilePreviewAllowedCountries" : "aclProfilePreviewBlockedCountries", countries.join(", ") || "—", modeValue === "allow" ? "allow" : "deny"));
+      if (modeValue !== "off") items.push(conditionChip(modeValue === "allow" ? "aclProfilePreviewAllowedCountries" : "aclProfilePreviewBlockedCountries", countries.join(", ") || "-", modeValue === "allow" ? "allow" : "deny"));
       previewFlow.replaceChildren(...items);
       previewNote.textContent = t("aclProfilePreviewCustomNote");
       return;
     }
     const allowMode = mode === "allow_exceptions", items = [];
-    if (countryEnabled.checked) items.push(conditionChip(allowMode ? "aclProfilePreviewAllowedCountries" : "aclProfilePreviewBlockedCountries", countries.join(", ") || "—", allowMode ? "allow" : "deny"));
+    if (countryEnabled.checked) items.push(conditionChip(allowMode ? "aclProfilePreviewAllowedCountries" : "aclProfilePreviewBlockedCountries", countries.join(", ") || "-", allowMode ? "allow" : "deny"));
     if (ipRules.length) items.push(conditionChip(allowMode ? "aclProfilePreviewAllowedIps" : "aclProfilePreviewBlockedIps", ipRules.map(rule => rule.network).join(", "), allowMode ? "allow" : "deny"));
     if (!items.length) items.push(el("span", t("aclProfilePreviewNoExceptions"), "acl-policy-condition neutral"));
     const flow = [];

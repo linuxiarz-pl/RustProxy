@@ -59,6 +59,9 @@ async fn connection<I>(
                 extensions.insert(slots);
             }
             extensions.insert(ServerShutdown(request_stop.clone()));
+            if let Some(response) = early_data_guard(&mut request) {
+                return Ok::<_, Infallible>(response);
+            }
 
             if h2c_attempt(&request) {
                 if !h2c_upgrade {

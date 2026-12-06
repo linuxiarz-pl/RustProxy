@@ -224,7 +224,7 @@ window.rustProxyLocalPanelHistory = (() => {
             if (group.styles?.[index]) row.classList.add(`is-stat-${group.styles[index]}`);
             const values = valid.map(item => item.values[index]).filter(value => value !== null);
             const kind = group.kinds?.[index] || group.kind;
-            const show = value => value === null || value === undefined ? "—" : format(kind, value);
+            const show = value => value === null || value === undefined ? "-" : format(kind, value);
             const name = document.createElement("td"); name.className = "is-name";
             const entry = document.createElement(toggle ? "button" : "span");
             const text = document.createElement("span"); text.textContent = field[2]; text.title = field[2];
@@ -329,7 +329,7 @@ window.rustProxyLocalPanelHistory = (() => {
         figure.append(svg);
         const footer = document.createElement("div"); footer.className = "local-panel-history-footer";
         const dates = document.createElement("small");
-        dates.textContent = `${new Date(start * 1000).toLocaleString()} — ${new Date(end * 1000).toLocaleString()}`;
+        dates.textContent = `${new Date(start * 1000).toLocaleString()} → ${new Date(end * 1000).toLocaleString()}`;
         footer.append(dates, legendTable(group, valid, hidden, shown));
         figure.append(footer);
         return figure;

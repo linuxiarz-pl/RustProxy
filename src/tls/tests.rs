@@ -224,6 +224,7 @@ mod tests {
                 tls13: false,
                 cipher_suites: Vec::new(),
                 post_quantum: false,
+                early_data: false,
             },
             ..Settings::default()
         };
@@ -238,6 +239,7 @@ mod tests {
             tls13: false,
             cipher_suites: vec![],
             post_quantum: false,
+            early_data: false,
         }
         .validate()
         .is_err());
@@ -254,6 +256,7 @@ mod tests {
                 tls13: false,
                 cipher_suites: vec![tls13.clone()],
                 post_quantum: false,
+                early_data: false,
             }
             .validate()
             .is_err());
@@ -264,6 +267,7 @@ mod tests {
                 tls13: true,
                 cipher_suites: vec![tls12.clone()],
                 post_quantum: false,
+                early_data: false,
             }
             .validate()
             .is_err());
@@ -273,12 +277,14 @@ mod tests {
             tls13: false,
             cipher_suites: vec![],
             post_quantum: false,
+            early_data: false,
         };
         assert!(ProtocolPolicy {
             tls12: true,
             tls13: false,
             cipher_suites: vec![],
             post_quantum: false,
+            early_data: false,
         }
         .validate_narrower_than(&global)
         .is_ok());

@@ -921,8 +921,28 @@ mod tests {
             tls13: false,
             cipher_suites: vec![],
             post_quantum: false,
+            early_data: false,
         });
         assert!(compile(c, 1, &policy()).is_ok());
+    }
+
+    #[test]
+    fn early_data_vhost_override_requires_global_opt_in_and_reaches_server_configs() {
+        let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        config.vhosts[0].tls_policy = Some(crate::tls::ProtocolPolicy {
+            early_data: true,
+            ..crate::tls::ProtocolPolicy::default()
+        });
+        assert!(compile(config.clone(), 1, &policy()).is_err());
+        config.tls.policy.early_data = true;
+        let snapshot = compile(config.clone(), 1, &policy()).unwrap();
+        if let Some(tls) = &snapshot.tls {
+            assert_eq!(tls.max_early_data_size, crate::tls::early::MAX_EARLY_DATA);
+            assert!(tls.send_half_rtt_data);
+        }
+        config.tls.policy.tls13 = false;
+        config.tls.policy.tls12 = true;
+        assert!(config.tls.policy.validate().is_err());
     }
 
     #[test]

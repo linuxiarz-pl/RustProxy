@@ -93,6 +93,7 @@ mod h2c_tests {
             let lease = Arc::new(ConnectionLease {
                 _permit: permit,
                 metrics: None,
+                early: Default::default(),
             });
             http2_connection(
                 stream,

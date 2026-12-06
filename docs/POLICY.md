@@ -70,7 +70,7 @@ redirect. They still require saving the containing form to become active.
 | Authorization bypass | Bypass shared caching when an `Authorization` header is present and send private/no-store response headers. |
 | Cookie bypass | Bypass shared caching when a `Cookie` header is present and send private/no-store response headers. This also excludes anonymous requests with tracking cookies. |
 | Responses with `Set-Cookie` | Prevent storage of matching origin responses without deleting the cookie; send `Cache-Control: private, no-store`. |
-| Error responses | Prevent storage of origin responses with status `400`–`599`; send `Cache-Control: no-store` on final error responses. |
+| Error responses | Prevent storage of origin responses with status `400`-`599`; send `Cache-Control: no-store` on final error responses. |
 | Health endpoints | Keep common health/readiness paths out of shared caching and mark their responses no-store. Adjust the paths to match your service. |
 | Server-sent events | Bypass shared cache for `Accept: text/event-stream`; prevent storage and disable RustProxy compression for event-stream responses. This does not remove origin compression. |
 | Block unwanted methods | Return `403` for `TRACE` and `CONNECT`; review them against protocols used by the service. |
@@ -402,7 +402,7 @@ counts. The tester does not increment live counters. Counts reset when the
 configuration recompiles; they are not a persistent traffic history.
 
 Bounds per scope include 128 rules, 128 named ACLs, 16 maps, 1,024 total map
-entries, 128 regex patterns and 256 KiB of serialized policy. A rule has 1–16
+entries, 128 regex patterns and 256 KiB of serialized policy. A rule has 1-16
 actions; condition groups have at most 32 children and nesting is bounded at 16.
 Expression/regex expansion and transaction storage have additional limits.
 The complete configuration still has its existing 2 MiB bound.

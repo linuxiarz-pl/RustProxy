@@ -6,8 +6,8 @@ Custom locations add exceptions to a Vhost's normal source. They are **not** req
 
 The list works as a routing table: each collapsed row shows its order, on/off state, ID, match type, path or conditions, the action (proxy target, Web Service, redirect or fixed response) and what it sets differently from the Vhost (access, headers, cache, own balancing, HTTP policies, error fallback). Click a row to edit it:
 
-1. **When — match:** ID, match type, path or regular expression, *Internal named location* and optional request conditions.
-2. **What — action:** proxy to a backend (one backend, the Vhost pool or a group), a Web Service, a redirect or a fixed response, plus the backend path rewrite. Only the fields of the chosen action are shown.
+1. **When (match):** ID, match type, path or regular expression, *Internal named location* and optional request conditions.
+2. **What (action):** proxy to a backend (one backend, the Vhost pool or a group), a Web Service, a redirect or a fixed response, plus the backend path rewrite. Only the fields of the chosen action are shown.
 3. **Options:** tabs for Access (ACL profile, HTTP methods, countries, inline IP rules), Headers, Cache, Errors (error fallback), Backends & balancing and HTTP policies. A tab shows a short state when the location sets something there; empty tabs inherit the Vhost settings.
 
 **Add location** offers starting points (path to another backend, files/PHP from a Web Service, redirect, fixed response, internal location for `error_page`, whole-host rule, empty location). They only pre-fill ordinary fields; everything stays editable. The effective behavior preview and the Up/Down/Delete actions remain at the bottom of each location. Saved JSON is identical to earlier releases.
@@ -20,7 +20,7 @@ The list works as a routing table: each collapsed row shows its order, on/off st
 | `prefix_priority` | Longest prefix that suppresses regex evaluation | Ahead of regex when matched |
 | `regex` / `regex_insensitive` | Case-sensitive or insensitive regular expression | Tested in configured order after priority-prefix rules |
 | `prefix` | Ordinary longest matching path prefix | Fallback among matching rules |
-| `any` | Every path — a rule for the whole host, selected only by its conditions | Same as regex: configured order, after priority-prefix rules |
+| `any` | Every path: a rule for the whole host, selected only by its conditions | Same as regex: configured order, after priority-prefix rules |
 
 Glob wildcards (`*.mp3`) are not supported; use a regular expression such as `\.mp3$`. Regular expressions use the Rust `regex` syntax (no look-around or back-references).
 
@@ -35,29 +35,29 @@ rejected; use a global or Vhost `pre_route` policy when the request must change
 before selection. Location policies run after global and Vhost policy at the
 same stage, without changing existing VCL precedence.
 
-A location can require extra **conditions** besides its path — the RustProxy equivalent of HAProxy ACLs in `use_backend <backend> if <acl> <acl>`. Each condition tests one request attribute:
+A location can require extra **conditions** besides its path. The RustProxy equivalent of HAProxy ACLs in `use_backend <backend> if <acl> <acl>`. Each condition tests one request attribute:
 
 | `source` | `name` | Operators | Notes |
 |---|---|---|---|
 | `header` | header name | `equals`, `exists`, `prefix`, `suffix`, `contains`, `regex` | Repeated header lines are tested one by one. |
 | `cookie` | cookie name | same as header | |
 | `query` | parameter name | same as header | Raw (not URL-decoded) value. |
-| `method` | — | `equals` | `GET`, `POST`… (case-insensitive). |
-| `ip` | — | `cidr` | Client address after trusted forwarding / Cloudflare handling; values are IPs or networks (`10.0.0.0/8`, `2001:db8::/32`). |
-| `host` | — | `equals`, `prefix`, `suffix`, `contains`, `regex` | Host name without port, lower-case; useful with wildcard Vhosts. |
-| `country` | — | `equals` | ISO codes from the GeoIP database or Cloudflare (`PL`, `DE`). |
+| `method` | - | `equals` | `GET`, `POST`… (case-insensitive). |
+| `ip` | - | `cidr` | Client address after trusted forwarding / Cloudflare handling; values are IPs or networks (`10.0.0.0/8`, `2001:db8::/32`). |
+| `host` | - | `equals`, `prefix`, `suffix`, `contains`, `regex` | Host name without port, lower-case; useful with wildcard Vhosts. |
+| `country` | - | `equals` | ISO codes from the GeoIP database or Cloudflare (`PL`, `DE`). |
 
 Rules: **all conditions of a location must hold (AND)**; a condition matches when **any of its `values`** matches (OR); `negate` inverts one condition; `ignore_case` makes header, cookie and query comparisons case-insensitive. For an OR between whole rules add several locations. Up to 16 conditions per location and 64 values per condition.
 
 Selection with conditions:
 
-1. A location whose conditions fail is **skipped** and the next candidate is tried — so `/api/` with `X-Beta: 1` and a plain `/api/` can coexist, and the request falls through to the plain one without the header.
+1. A location whose conditions fail is **skipped** and the next candidate is tried. So `/api/` with `X-Beta: 1` and a plain `/api/` can coexist, and the request falls through to the plain one without the header.
 2. For exact paths and for prefixes of equal length a location with conditions is preferred over one without; regular expressions and `any` rules are tried **in list order** (move rules with **↑ / ↓** in the panel). A conditional regex placed after an identical unconditional one would never match and is rejected.
 3. **Rule for the whole host:** match type `any` (panel: *Add rule for the whole host*) applies to every path, like a frontend-level `use_backend … if …`. It needs at least one condition and ranks like a regular expression: exact paths and priority prefixes still win, ordinary prefixes lose.
 4. Responses of locations with conditions are **never cached** (their content depends on request attributes outside the cache key), and `cache` must be inherit or off. Unconditional locations and the main source cache as before.
 5. Internal (error-fallback) locations cannot have conditions.
 
-Example — beta testers by header, office network with a staff cookie for the whole host, `.mp3` files for EU visitors:
+Example: beta testers by header, office network with a staff cookie for the whole host, `.mp3` files for EU visitors:
 
 ```json
 "routes": [
@@ -80,9 +80,9 @@ Example — beta testers by header, office network with a staff cookie for the w
 
 ## Actions
 
-- **Proxy:** use the Vhost backend pool, a **backend group** (`backend_ids`) or one specific backend. The pool or group can use its own algorithm, hash key and affinity (`load_balancing`), for example a consistent hash of the path for `.mp3` files only — see [Load balancing](LOAD_BALANCING.md#location-backend-groups). A location can have an explicit cache override.
+- **Proxy:** use the Vhost backend pool, a **backend group** (`backend_ids`) or one specific backend. The pool or group can use its own algorithm, hash key and affinity (`load_balancing`), for example a consistent hash of the path for `.mp3` files only. See [Load balancing](LOAD_BALANCING.md#location-backend-groups). A location can have an explicit cache override.
 - **Web Server:** reference an existing Web Service with its saved document root and PHP/static settings.
-- **Local response:** return a chosen `200–599` status, content type and body without connecting to an origin. `HEAD`, `204` and `304` do not return a body.
+- **Local response:** return a chosen `200-599` status, content type and body without connecting to an origin. `HEAD`, `204` and `304` do not return a body.
 - **Redirect:** issue `301`, `302`, `303`, `307` or `308` to a valid absolute HTTP(S) target. Query preservation is configurable. Redirect rewrite expressions may reference regex captures.
 
 **Web Service Vhosts do not need a Reverse Proxy backend** just to use a Redirect or Local response location. Only the main Reverse Proxy source or an enabled Proxy location requires a backend pool. To redirect only `/` to an application prefix, choose **Exact** match for `/` (not Prefix `/`, which also matches application subpaths), **Redirect**, and a code such as **302** with an absolute destination URL.
@@ -95,7 +95,7 @@ Example — beta testers by header, office network with a staff cookie for the w
 
 ## Headers, access and method rules
 
-Each location can add request/response header operations (`set`, `append`, `remove`; values may use variables such as `%[srv_id]` — see [Variables in header values](RESPONSE_DELIVERY.md#variables-in-header-values-diagnostic-headers)), reusable ACL profiles, inline IP/CIDR rules, country access and HTTP-method allow/block lists. Every applicable host and Vhost policy must still pass; a location cannot remove a higher-level denial. Transport/forwarded-identity headers are protected from unsafe overrides. Authentication, rate limits, WebSocket policy and other Vhost settings continue to apply.
+Each location can add request/response header operations (`set`, `append`, `remove`; values may use variables such as `%[srv_id]`. See [Variables in header values](RESPONSE_DELIVERY.md#variables-in-header-values-diagnostic-headers)), reusable ACL profiles, inline IP/CIDR rules, country access and HTTP-method allow/block lists. Every applicable host and Vhost policy must still pass; a location cannot remove a higher-level denial. Transport/forwarded-identity headers are protected from unsafe overrides. Authentication, rate limits, WebSocket policy and other Vhost settings continue to apply.
 
 ## Internal error fallback
 

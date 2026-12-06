@@ -176,6 +176,41 @@ enum TlsMode {
 pub struct ConnectionLease {
     _permit: OwnedSemaphorePermit,
     metrics: Option<Arc<Metrics>>,
+    early: crate::tls::early::EarlyData,
+}
+impl ConnectionLease {
+    pub fn early_data_pending(&self) -> bool {
+        self.early.pending()
+    }
+}
+pub fn early_data_guard<B>(request: &mut http::Request<B>) -> Option<Response<Body>> {
+    if !early_data_pending(request) {
+        return None;
+    }
+    if crate::tls::early::safe_request(request.method(), request.headers()) {
+        request.headers_mut().insert(
+            http::HeaderName::from_static("early-data"),
+            http::HeaderValue::from_static("1"),
+        );
+        return None;
+    }
+    Some(
+        Response::builder()
+            .status(http::StatusCode::TOO_EARLY)
+            .header(http::header::CACHE_CONTROL, "no-store")
+            .body(Body::from("425 Too Early\n"))
+            .expect("static too early response"),
+    )
+}
+pub fn early_data_pending<B>(request: &http::Request<B>) -> bool {
+    request
+        .extensions()
+        .get::<crate::tls::early::EarlyData>()
+        .is_some_and(crate::tls::early::EarlyData::pending)
+        || request
+            .extensions()
+            .get::<Arc<ConnectionLease>>()
+            .is_some_and(|lease| lease.early_data_pending())
 }
 impl Drop for ConnectionLease {
     fn drop(&mut self) {

@@ -343,7 +343,7 @@ window.rustProxyPolicy = (() => {
     const host = input(testGrid, "policyHost", "example.com", { maxLength: 255 }), path = input(testGrid, "policyPath", "/", { maxLength: 8192 }), query = input(testGrid, "policyQuery", "", { maxLength: 8192 });
     const ip = input(testGrid, "policyClientIp", "203.0.113.10", { maxLength: 64 }), country = input(testGrid, "policyCountry", "PL", { maxLength: 2 }), tls = input(testGrid, "policyTls", true, { type: "checkbox" });
     const status = input(testGrid, "policyStatus", 200, { type: "number", min: 100, max: 599 });
-    const cache = input(testGrid, "policyCacheStatus", "MISS", { values: [["", "—"], ...["HIT", "MISS", "BYPASS"].map(value => [value, value])] }), backend = input(testGrid, "policyBackend", "", { maxLength: 128 });
+    const cache = input(testGrid, "policyCacheStatus", "MISS", { values: [["", "-"], ...["HIT", "MISS", "BYPASS"].map(value => [value, value])] }), backend = input(testGrid, "policyBackend", "", { maxLength: 128 });
     const requestHeaders = input(testGrid, "policyRequestHeaders", "Accept-Encoding: gzip\nAccept: text/html", { type: "textarea", rows: 4, maxLength: 65536, wide: true });
     const responseHeaders = input(testGrid, "policyResponseHeaders", "Vary: Accept-Encoding\nVary: Accept,Accept-Encoding", { type: "textarea", rows: 4, maxLength: 65536, wide: true });
     const variables = input(testGrid, "policyVariables", "{}", { type: "textarea", rows: 2, maxLength: 8192, wide: true });
@@ -365,7 +365,7 @@ window.rustProxyPolicy = (() => {
           row.append(el("td", entry.rule), el("td", label("policyStage", entry.stage)), el("td", t(entry.matched ? "policyYes" : "policyNo")), el("td", [...(entry.actions || []), ...(entry.warnings || [])].join("\n"))); body.append(row);
         }
         if (body.children.length) resultBox.append(table); else resultBox.append(text("p", "policyNoStageRules", "fine"));
-        const printHeaders = (key, values) => { resultBox.append(text("h4", key), el("pre", (values || []).map(item => `${item.name}: ${item.value}`).join("\n") || "—", "policy-result")); };
+        const printHeaders = (key, values) => { resultBox.append(text("h4", key), el("pre", (values || []).map(item => `${item.name}: ${item.value}`).join("\n") || "-", "policy-result")); };
         printHeaders("policyRequestResult", result.request?.headers); printHeaders("policyResponseResult", result.response?.headers);
         const details = el("details"); details.append(text("summary", "policyFullResult"), el("pre", JSON.stringify(result, null, 2), "policy-result")); resultBox.append(details);
       } catch (error) { fail(error); } finally { testButton.disabled = false; }

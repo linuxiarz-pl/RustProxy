@@ -25,7 +25,7 @@ function backendHealthEditor(parent, members) {
     selection.replaceChildren(...eligible.map((row, index) => {
       const id = str("member-id", row) || t("backend");
       const address = str("member-url", row);
-      const option = el("option", address ? `${id} — ${address}` : id);
+      const option = el("option", address ? `${id}: ${address}` : id);
       option.value = String(index); return option;
     }));
     selection.value = active ? String(eligible.indexOf(active)) : "";

@@ -49,7 +49,7 @@ Create **three reusable Web Services** (one safe default, one PHP/static applica
 
 | Service ID | Document root | Handler | Extensions | Public `SCRIPT_NAME` prefix |
 | --- | --- | --- | --- | --- |
-| `empty-default` | `/srv/www/empty` (empty directory) | Disabled | — | — |
+| `empty-default` | `/srv/www/empty` (empty directory) | Disabled | - | - |
 | `console-web` | `/srv/apps/console/public` | `php_fpm`, endpoint `unix:/run/php/console.sock` | `php` | `/console` |
 | `console-cgi` | `/srv/apps/console/cgi-bin` | `fcgiwrap`, endpoint `unix:/run/fcgiwrap.socket` | `cgi` | `/console/cgi-bin` |
 
@@ -90,9 +90,9 @@ The following is a **site-specific example** of the generic three-service arrang
 
    | Match | Pattern | Action / target | Path rewrite |
    | --- | --- | --- | --- |
-   | `exact` | `/` | `302` to `https://n.linuxiarz.pl/nagios/` | — |
-   | `exact` | `/nagios` | `301` to `https://n.linuxiarz.pl/nagios/` | — |
-   | `regex` | `^/nagios/(?:[^/]+/)*\.[^/]+(?:/ | $)` | Local response `403`, no content | — |
+   | `exact` | `/` | `302` to `https://n.linuxiarz.pl/nagios/` | - |
+   | `exact` | `/nagios` | `301` to `https://n.linuxiarz.pl/nagios/` | - |
+   | `regex` | `^/nagios/(?:[^/]+/)*\.[^/]+(?:/ | $)` | Local response `403`, no content | - |
    | `regex` | `^/nagios/cgi-bin/(.*\.cgi)$` | Web Service `nagios-cgi-scripts` | `regex` → `/$1` |
    | `prefix` | `/nagios/` | Web Service `nagios-web` | `strip_prefix` |
 

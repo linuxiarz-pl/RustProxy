@@ -192,7 +192,7 @@ window.rustProxyChartScale = (() => {
             const head = document.createElement("b");
             head.textContent = values.timestamp != null
                 ? `${formatTimestamp(values.timestamp, true)} · ${t("chartAxisSample")} ${values.sample}/${values.count}`
-                : values.count ? `${t("chartAxisSample")} ${values.sample}/${values.count}` : "–";
+                : values.count ? `${t("chartAxisSample")} ${values.sample}/${values.count}` : "-";
             if (values.historicPeak) {
                 head.textContent += " · max";
                 head.title = typeof t === "function" ? t("chartAxisHistoricPeak") : "Peak during saved sampling interval";
@@ -262,7 +262,7 @@ window.rustProxyChartScale = (() => {
         const perSeries = host.querySelector(".rp-chart-axis-series");
         perSeries.hidden = !multi;
         if (multi) {
-            const values = seriesScales.map(([name, value]) => `${name}: 0–${axisValue(value, unit)}`);
+            const values = seriesScales.map(([name, value]) => `${name}: 0-${axisValue(value, unit)}`);
             if (perSeries.dataset.values !== values.join("|")) {
                 perSeries.replaceChildren(...values.map(value => {
                     const label = document.createElement("span");
@@ -279,13 +279,13 @@ window.rustProxyChartScale = (() => {
         setAxisText(host.querySelector(".rp-chart-axis-bottom"), "0");
         setAxisText(host.querySelector(".rp-chart-axis-start"), timeAxis
             ? timeLabel(0)
-            : compact && !multi ? `Y 0–${axisValue(maximum, unit)}` : count ? "1" : "–");
+            : compact && !multi ? `Y 0-${axisValue(maximum, unit)}` : count ? "1" : "-");
         setAxisText(host.querySelector(".rp-chart-axis-caption"), timeAxis
             ? (typeof t === "function" ? t("chartAxisTime") : "sample times")
             : `X · ${typeof t === "function" ? t("chartAxisSamples") : "samples"}`);
         setAxisText(host.querySelector(".rp-chart-axis-end"), timeAxis
             ? timeLabel(count - 1)
-            : count ? (compact ? `1–${count}` : String(count)) : "–");
+            : count ? (compact ? `1-${count}` : String(count)) : "-");
         host.querySelector(".rp-chart-axis-x").title = timeAxis
             ? (typeof t === "function" ? t("chartAxisTimeHint") : "Actual sample timestamps")
             : (typeof t === "function" ? t("chartAxisSamplesHint") : "Sample indices, not elapsed time");

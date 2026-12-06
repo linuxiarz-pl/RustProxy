@@ -158,7 +158,7 @@ impl LocalAdminClient {
             "CLI administration requires a loopback address"
         );
         let scheme = detect_local_admin_scheme(addr).await?;
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rust_proxy::tls::ring_provider());
         let mut config = ClientConfig::builder_with_provider(provider.clone())
             .with_safe_default_protocol_versions()?
             .with_root_certificates(local_admin_public_roots())

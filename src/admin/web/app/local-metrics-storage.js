@@ -15,7 +15,7 @@ window.rustProxyLocalMetricsStorage = (() => {
     };
     const node = key => document.getElementById(ids[key]);
     const size = n => typeof bytes === "function" ? bytes(n) : `${n} B`;
-    const formatDelta = n => n == null ? "—" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${size(Math.abs(n))}`;
+    const formatDelta = n => n == null ? "-" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${size(Math.abs(n))}`;
     const samplesFrom = items => (Array.isArray(items) ? items : [])
         .map(row => ({ at: Number(row.at), bytes: Number(row.bytes) }))
         .filter(row => Number.isSafeInteger(row.at) && Number.isSafeInteger(row.bytes) && row.bytes >= 0)
@@ -58,7 +58,7 @@ window.rustProxyLocalMetricsStorage = (() => {
         const hours = typeof localMetricsRetentionHours === "function" ? localMetricsRetentionHours() : Number(document.getElementById("local-metrics-retention")?.value);
         const enabled = envelope?.config?.local_metrics?.enabled === true;
         const note = (key, fallback) => typeof t === "function" ? t(key) : fallback;
-        target.textContent = "—";
+        target.textContent = "-";
         if (!enabled) { detail.textContent = note("localMetricsForecastDisabled", "Enable history collection to estimate database growth."); return; }
         if (!Number.isInteger(hours) || hours < 1 || hours > 8760) {
             detail.textContent = note("localMetricsRetentionInvalid", "Select a retention period from 1 hour to 365 days."); return;

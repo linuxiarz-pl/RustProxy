@@ -1334,7 +1334,7 @@ p,
 }
 
 .acl-profile-rule-rows:empty:before {
-  content: "—";
+  content: "-";
   display: block;
   color: var(--muted);
   padding: 8px 0;

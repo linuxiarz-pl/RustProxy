@@ -28,8 +28,12 @@ async fn http2_connection<I>(
         request
             .extensions_mut()
             .insert(ServerShutdown(request_stop.clone()));
+        let early = early_data_guard(&mut request);
         let router = router.clone();
         async move {
+            if let Some(response) = early {
+                return Ok(response.map(|body| Body::new(H2TrackedBody::new(body, stream_lease))));
+            }
             router
                 .oneshot(request.map(Body::new))
                 .await

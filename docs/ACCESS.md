@@ -43,7 +43,7 @@ Ordinary Vhosts can reject selected MIME types under **Vhosts → Security → R
 
 ## HTTP methods and rate limits
 
-HTTP methods (global policy, Vhost → Security and custom locations) are chosen from a list of known methods with a short description each — GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, CONNECT, TRACE, TRACK, PURGE, BAN and the WebDAV/CalDAV methods; type another method name and press Enter to add a custom one. The stored format is unchanged (`method_policy.methods`).
+HTTP methods (global policy, Vhost → Security and custom locations) are chosen from a list of known methods with a short description each. GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, CONNECT, TRACE, TRACK, PURGE, BAN and the WebDAV/CalDAV methods; type another method name and press Enter to add a custom one. The stored format is unchanged (`method_policy.methods`).
 
 Method policies allow, block or leave methods unrestricted. A denied method returns `405`, while typical ACL/country denials return `403`. Per-client rate limits can configure request count, window and burst with optional country overrides; exceeding the limit returns `429` with `Retry-After`. Limits are application controls, not a replacement for upstream DDoS protection.
 

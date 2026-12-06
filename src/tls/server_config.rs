@@ -325,7 +325,7 @@ fn parse_pair(certificate: &[u8], key: &[u8]) -> Result<CertifiedKey> {
     let mut key_reader = key;
     let key = rustls_pemfile::private_key(&mut key_reader)?
         .context("no supported PEM private key found")?;
-    let certified = CertifiedKey::from_der(certs, key, &rustls::crypto::ring::default_provider())?;
+    let certified = CertifiedKey::from_der(certs, key, &ring_provider())?;
     certified
         .keys_match()
         .context("certificate and private key do not match")?;

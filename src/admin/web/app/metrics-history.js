@@ -63,10 +63,10 @@ window.rustProxyMetricsHistory = (() => {
         const limit = retention();
         return [...new Set([...ranges.filter(value => value <= limit), limit])].sort((a, b) => a - b);
     };
-    const rate = value => value === null ? "—" : `${fmt(value, value < 10 ? 2 : 1)}/s`;
-    const count = value => value === null ? "—" : value >= 1e6 ? `${fmt(value / 1e6, 2)} M` : value >= 1e4 ? `${fmt(value / 1e3, 1)} k` : fmt(value);
-    const size = value => value === null ? "—" : bytes(value);
-    const percent = value => value === null ? "—" : `${fmt(value, 1)} %`;
+    const rate = value => value === null ? "-" : `${fmt(value, value < 10 ? 2 : 1)}/s`;
+    const count = value => value === null ? "-" : value >= 1e6 ? `${fmt(value / 1e6, 2)} M` : value >= 1e4 ? `${fmt(value / 1e3, 1)} k` : fmt(value);
+    const size = value => value === null ? "-" : bytes(value);
+    const percent = value => value === null ? "-" : `${fmt(value, 1)} %`;
 
     function objectsFrom(kind, data) {
         const config = typeof envelope !== "undefined" ? envelope?.config : null;
@@ -252,7 +252,7 @@ window.rustProxyMetricsHistory = (() => {
             [tr("metricsHistoryErrorRate", "Errors"), percent(errorRate(current)), delta(errorRate(current), errorRate(p), "points")],
             [type === "web" ? tr("metricsHistoryBody", "Body bytes") : tr("metricsHistoryOut", "Traffic out"), size(current.out), delta(current.out, p.out)],
             [type === "backend" ? tr("metricsHistoryProbe", "Probe latency peak") : type === "web" ? tr("metricsHistoryHeaders", "Time to headers peak") : tr("metricsHistoryP95", "p95 peak"),
-                current.latency === null ? "—" : `${fmt(current.latency, current.latency < 10 ? 1 : 0)} ms`, delta(current.latency, p.latency)],
+                current.latency === null ? "-" : `${fmt(current.latency, current.latency < 10 ? 1 : 0)} ms`, delta(current.latency, p.latency)],
         ];
     }
 
@@ -335,7 +335,7 @@ window.rustProxyMetricsHistory = (() => {
             const trend = el("td"); trend.append(sparkSvg(object.spark, "mh-spark-accent"));
             row.append(nameCell, el("td", tr(...typeLabel[object.type]), "mh-muted"), el("td", count(object.item.requests ?? null), "mh-num"),
                 el("td", percent(errors), "mh-num"), el("td", size(object.item.bytes_out ?? null), "mh-num"),
-                el("td", high(object.item.active) === null ? "—" : fmt(high(object.item.active)), "mh-num"), trend);
+                el("td", high(object.item.active) === null ? "-" : fmt(high(object.item.active)), "mh-num"), trend);
             return row;
         }));
         byId("mh-top-empty").hidden = rows.length > 0;

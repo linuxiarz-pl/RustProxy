@@ -24,9 +24,9 @@ Under **Settings → Transform**, the engine is disabled by default. Even when e
 
 The available resource controls include:
 
-- `max_body_bytes` — 2 MiB default per eligible response (1 KiB–32 MiB accepted).
-- `memory_budget_bytes` — 128 MiB default process-wide budget (1 MiB–2 GiB accepted).
-- `max_inflight` — 32 default concurrent transformation slots (1–1024 accepted).
+- `max_body_bytes`: 2 MiB default per eligible response (1 KiB-32 MiB accepted).
+- `memory_budget_bytes`: 128 MiB default process-wide budget (1 MiB-2 GiB accepted).
+- `max_inflight`: 32 default concurrent transformation slots (1-1024 accepted).
 - Presets in the panel can set suggested limits; the stored numeric settings determine actual limits.
 
 Transformation is a bounded operation for eligible, supported representations, **not a general rewrite engine**. Unsupported MIME types, larger or unknown-size bodies, non-transformable responses and resource-saturated periods are skipped or handled without changing the original body. Transforming JS/CSS/HTML can break applications that rely on specific syntax or content, so test before enabling site-wide.
@@ -68,10 +68,10 @@ Since 0.41.0 a `set`/`append` value can contain variables written as `%[name]`, 
 | `%[country]` | client country when GeoIP or Cloudflare provides it |
 | `%[req_id]` | request ID |
 | `%[method]`, `%[host]`, `%[path]` | request method, host name and routing path |
-| `%[cache_status]` | `HIT`, `MISS` or `BYPASS` — response rules only |
-| `%[backend_time]` | backend response time, e.g. `12.40ms` — response rules only |
+| `%[cache_status]` | `HIT`, `MISS` or `BYPASS`. Response rules only |
+| `%[backend_time]` | backend response time, e.g. `12.40ms`: response rules only |
 
-Example — show the shard in the response and tell the backend which shard it is:
+Example: show the shard in the response and tell the backend which shard it is:
 
 ```json
 "headers": {
@@ -86,7 +86,7 @@ Rules:
 - Rules with variables are evaluated **per request and applied last** in their direction: request rules after the backend is selected (on a failover retry the request keeps the first backend's value; the response shows the final backend), response rules at final delivery after cache handling. They are **never stored in the cache**, so a cached object never carries another client's values. Static rules behave as before.
 - A variable without a value for the request renders as `-`. If the rendered value is not a valid header value the header is skipped (CR/LF can never be injected).
 - Unknown variables, an unterminated `%[` and `%[cache_status]` / `%[backend_time]` in request rules are rejected when saving. Protected header names stay protected.
-- Values such as `%[path]`, `%[host]` and `%[hash_key]` echo client input, and `%[srv_id]` / `%[srv_url]` reveal internal names — use diagnostic headers for testing or restrict them to trusted locations.
+- Values such as `%[path]`, `%[host]` and `%[hash_key]` echo client input, and `%[srv_id]` / `%[srv_url]` reveal internal names. Use diagnostic headers for testing or restrict them to trusted locations.
 
 In the panel the header-rule editors show clickable variable chips, and **Vhost → Headers → Backend diagnostics** has one-click presets (`X-Served-By`, `X-Location`, `X-LB`, `X-Debug`, `X-Shard` to the backend) that add the corresponding rules to the Vhost's header rules. The existing switch *Expose selected backend* (`X-Rust-Proxy-Backend`) is unchanged.
 

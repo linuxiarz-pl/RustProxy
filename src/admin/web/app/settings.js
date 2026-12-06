@@ -435,7 +435,7 @@ const localMetricsPlan = (() => {
             const end = Math.min(bands[index + 1]?.[0] ?? Infinity, retention);
             if (end <= start) return;
             stored += (end - start) / every;
-            tierRows.push(row([`${start ? span(start) : "0"} – ${span(end)}`, span(every)]));
+            tierRows.push(row([`${start ? span(start) : "0"} - ${span(end)}`, span(every)]));
         });
         tierBody.replaceChildren(...tierRows);
         const ranges = [...new Set([3600, 21600, 86400, 604800, 2592000, 7776000, 31536000].filter(value => value <= retention).concat(retention))]

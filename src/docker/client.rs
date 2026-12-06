@@ -300,7 +300,7 @@ impl ServerCertVerifier for PinnedCertificateVerifier {
 }
 
 fn client(agent: &Agent) -> Result<Client<hyper_rustls::HttpsConnector<HttpConnector>, Body>> {
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(crate::tls::ring_provider());
     let roots = public_roots();
     let mut config = ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()?

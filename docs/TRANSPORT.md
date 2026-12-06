@@ -23,14 +23,13 @@ Transport settings attach to **named listeners**, and a Vhost must select the ap
 ### QUIC keep-alive (long requests over HTTP/3)
 
 A QUIC connection is closed when no packet crosses it for `max_idle_timeout` (default 10 s; the effective
-value is the lower of the client's and the server's). A request that is legitimately silent for longer —
-long polling, ActiveSync `Ping`, Server-Sent Events, a slow upstream before its response headers — is then
+value is the lower of the client's and the server's). A request that is legitimately silent for longer, long polling, ActiveSync `Ping`, Server-Sent Events, a slow upstream before its response headers, is then
 cut off together with the connection, and mobile NATs drop idle UDP mappings even sooner. HTTP/2 over TCP
 does not have this problem.
 
 | Parameter | Default | Accepted values | Meaning |
 |---|---:|---|---|
-| `keep_alive_interval` | `0` (off) | 0–3600 s, shorter than `max_idle_timeout` unless that is `0` | Seconds between QUIC PING frames sent by RustProxy |
+| `keep_alive_interval` | `0` (off) | 0-3600 s, shorter than `max_idle_timeout` unless that is `0` | Seconds between QUIC PING frames sent by RustProxy |
 | `keep_alive_mode` | `active_requests` | `active_requests`, `always` | When the PINGs keep a connection open |
 
 - `active_requests` (recommended): PINGs keep every connection alive at the transport level, and RustProxy
@@ -50,10 +49,10 @@ The HTTP/3 settings of each TLS listener include:
 
 | Parameter | Default | Accepted values | Takes effect |
 |---|---:|---|---|
-| `udp_receive_buffer_bytes` | 4194304 (4 MiB) | `0` (OS default) or 65536–16777216 | On listener restart |
-| `udp_send_buffer_bytes` | 4194304 (4 MiB) | `0` (OS default) or 65536–16777216 | On listener restart |
+| `udp_receive_buffer_bytes` | 4194304 (4 MiB) | `0` (OS default) or 65536-16777216 | On listener restart |
+| `udp_send_buffer_bytes` | 4194304 (4 MiB) | `0` (OS default) or 65536-16777216 | On listener restart |
 
-Use **Settings → HTTP/3** to edit these as whole MiB values (0–16); the JSON API stores bytes. No global `net.core.*_default` adjustment is necessary: RustProxy explicitly sets its own socket options. An OS limit may still clamp the request. Linux doubles `setsockopt(SO_RCVBUF / SO_SNDBUF)` values for bookkeeping; RustProxy targets the final effective size shown as `rb`/`tb` in `ss`.
+Use **Settings → HTTP/3** to edit these as whole MiB values (0-16); the JSON API stores bytes. No global `net.core.*_default` adjustment is necessary: RustProxy explicitly sets its own socket options. An OS limit may still clamp the request. Linux doubles `setsockopt(SO_RCVBUF / SO_SNDBUF)` values for bookkeeping; RustProxy targets the final effective size shown as `rb`/`tb` in `ss`.
 
 For a 4 MiB target on Debian/Linux, if the default `net.core.rmem_max` or `net.core.wmem_max` prevents reaching the target, set adequate socket *maxima* after reviewing host memory constraints, for example:
 
@@ -83,11 +82,11 @@ Public HTTPS requires a correct certificate with hostname coverage. Administrati
 
 ### Cipher configurator
 
-**Settings → TLS policy** shows the cipher suites as a table grouped by TLS 1.3 and TLS 1.2, with the certificate type each suite needs (RSA, ECDSA or either), the encryption, key size and a rating. Presets set versions and suites in one click: **Modern** (TLS 1.3 only), **Recommended** (TLS 1.2 and 1.3 with every suite rustls offers — the widest compatibility RustProxy can give) and **256-bit only**; any other combination shows *Custom*. Ticking every suite stores an empty list (rustls defaults).
+**Settings → TLS policy** shows the cipher suites as a table grouped by TLS 1.3 and TLS 1.2, with the certificate type each suite needs (RSA, ECDSA or either), the encryption, key size and a rating. Presets set versions and suites in one click: **Modern** (TLS 1.3 only), **Recommended** (TLS 1.2 and 1.3 with every suite rustls offers. The widest compatibility RustProxy can give) and **256-bit only**; any other combination shows *Custom*. Ticking every suite stores an empty list (rustls defaults).
 
-Next to the table an **SSL Labs–style estimate** grades protocols, key exchange and cipher strength (A, or A+ when HSTS is on in the global security headers) and lists the checks — forward secrecy, AEAD-only ciphers, TLS 1.3, post-quantum key exchange and HSTS. **Client compatibility** simulates common clients for the selection: current browsers, Safari 9–12, Android 4.4–9, Java 8/11, OpenSSL 1.0.2/1.1.1 and IE 11 (Windows 7/8.1 only with an ECDSA certificate). It is a simplified simulation, not a handshake test.
+Next to the table an **SSL Labs-style estimate** grades protocols, key exchange and cipher strength (A, or A+ when HSTS is on in the global security headers) and lists the checks. Forward secrecy, AEAD-only ciphers, TLS 1.3, post-quantum key exchange and HSTS. **Client compatibility** simulates common clients for the selection: current browsers, Safari 9-12, Android 4.4-9, Java 8/11, OpenSSL 1.0.2/1.1.1 and IE 11 (Windows 7/8.1 only with an ECDSA certificate). It is a simplified simulation, not a handshake test.
 
-For "older systems" there is a hard limit: rustls implements only AEAD suites with forward secrecy, so TLS 1.0/1.1, CBC, RC4, 3DES and static RSA key exchange cannot be enabled. Windows XP, IE 6–10, Android 4.3 and older and Java 6/7 cannot connect to RustProxy whatever the selection; the list marks them accordingly. The server applies its own suite order. Stored as before: `tls.policy.tls12`, `tls13`, `cipher_suites`.
+For "older systems" there is a hard limit: rustls implements only AEAD suites with forward secrecy, so TLS 1.0/1.1, CBC, RC4, 3DES and static RSA key exchange cannot be enabled. Windows XP, IE 6-10, Android 4.3 and older and Java 6/7 cannot connect to RustProxy whatever the selection; the list marks them accordingly. The server applies its own suite order. Stored as before: `tls.policy.tls12`, `tls13`, `cipher_suites`.
 
 ## Post-quantum TLS key exchange (optional)
 
@@ -110,6 +109,25 @@ Verify the negotiated group with OpenSSL 3.5 or newer, directly against the Rust
 openssl s_client -connect example.com:443 -servername example.com \
   -tls1_3 -groups X25519MLKEM768 -brief
 ```
+
+## TLS 1.3 early data / 0-RTT (optional)
+
+**Settings → TLS policy → TLS 1.3 early data (0-RTT)** lets a client resuming a TLS 1.3 session send its first request together with the ClientHello, saving one round trip. It applies to TLS over TCP and to HTTP/3. The setting is off by default, requires TLS 1.3 and is stored as `tls.policy.early_data`:
+
+```json
+{"tls": {"policy": {"tls12": true, "tls13": true, "cipher_suites": [], "early_data": true}}}
+```
+
+Early data can be replayed by an attacker, so RustProxy follows RFC 8470:
+
+- Only `GET`, `HEAD` and `OPTIONS` without an `Upgrade` header run before the handshake completes. They reach the backend with `Early-Data: 1`; a backend that does not want to process such a request can answer `425 Too Early` and the client retries it after the handshake.
+- Any other request received in early data gets `425 Too Early` from RustProxy and the client sends it again once the handshake is complete.
+- Requests received after the handshake completes are processed normally, without the header.
+- Session tickets are single-use and kept in memory, so a restart ends 0-RTT for existing sessions. The first connection is always a full handshake.
+- Over HTTP/3, RustProxy gives clients address-validation tokens, so a returning client skips the QUIC Retry round trip. Without a token the Retry discards 0-RTT packets and the request is sent after the handshake instead.
+- A per-Vhost `tls_policy` override can disable 0-RTT but cannot enable it when the global switch is off. HTTP/3 Vhosts follow the global policy.
+
+Turn it on only if backends treat `GET` and `HEAD` as safe to repeat. Verify with OpenSSL (`-sess_out` on the first connection, `-sess_in` and `-early_data` on the second) or `curl --tls-earlydata` with a build that supports it.
 
 ## Timeouts, request bodies and streaming
 

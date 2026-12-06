@@ -373,6 +373,7 @@ pub fn compile_with_active(
         web_php_services: web_services,
         vhost_metrics,
         forwarding,
+        quic_early_data: quic_tls.is_some() && effective_tls.policy.early_data,
         quic_tls,
         listeners,
         pools,
