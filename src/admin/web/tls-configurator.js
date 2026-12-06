@@ -33,15 +33,9 @@ window.rustProxyTlsConfigurator = (() => {
     const bits = cipher === "AES-128-GCM" ? 128 : 256;
     return { name, tls13, auth, cipher, bits, gcm: cipher.includes("GCM"), hash: (name.match(/SHA(\d+)$/) || [])[1] ? `SHA-${name.match(/SHA(\d+)$/)[1]}` : "" };
   }
-  function attach() {
-    const textarea = $("tls-policy-ciphers"), box12 = $("tls-policy-12"), box13 = $("tls-policy-13"), pqc = $("tls-policy-pqc");
-    if (!textarea || textarea.dataset.tlsConfigurator) return null;
-    textarea.dataset.tlsConfigurator = "1";
-    for (const id of ["tls-policy-effective", "tls-policy-available"]) { const node = $(id); if (node) node.hidden = true; }
-    const versionSwitches = box12.closest(".tls-version-switches"); if (versionSwitches) versionSwitches.hidden = true;
-    const holder = textarea.closest("label"); if (holder) holder.hidden = true; else textarea.hidden = true;
+  function build({ textarea, box12, box13, pqc, after, global = null, certificates = null, active = () => true, onChange = () => { }, quic = true }) {
     const root = el("div", undefined, "tls-configurator");
-    (holder || textarea).after(root);
+    after.after(root);
     const presets = el("div", undefined, "tls-config-presets");
     const i18n = (node, key) => { node.dataset.i18n = key; return node; };
     const presetButtons = Object.keys(PRESETS).map(id => { const key = `tlsPreset${id[0].toUpperCase()}${id.slice(1)}`, button = i18n(el("button", t(key), "outline"), key); button.type = "button"; button.dataset.preset = id; button.title = t(`${key}Help`); button.dataset.i18nTitle = `${key}Help`; return button; });
@@ -51,18 +45,23 @@ window.rustProxyTlsConfigurator = (() => {
     const tableWrap = el("div", undefined, "tls-config-suites"), side = el("div", undefined, "tls-config-side");
     layout.append(tableWrap, side);
     root.append(presets, layout, i18n(el("p", t("tlsConfiguratorHelp"), "fine"), "tlsConfiguratorHelp"));
-    const available = () => { const list = latestStatus?.tls?.cipher_suites; return Array.isArray(list) && list.length ? list : FALLBACK; };
+    const supported = () => { const list = latestStatus?.tls?.cipher_suites; return Array.isArray(list) && list.length ? list : FALLBACK; };
+    const limits = () => global?.() || null;
+    const available = () => { const limit = limits(), names = supported(); return limit?.cipher_suites?.length ? names.filter(name => limit.cipher_suites.includes(name)) : names; };
+    const versionAllowed = version => { const limit = limits(); return !limit || (version ? limit.tls13 !== false : limit.tls12 !== false); };
+    const storeAll = () => !limits()?.cipher_suites?.length;
     const selected = () => String(textarea.value || "").split(/[\n,]+/).map(value => value.trim()).filter(Boolean);
     const effective = () => { const names = available(), chosen = selected(); return (chosen.length ? chosen : names).filter(name => names.includes(name)); };
     const write = suites => {
-      const names = available(), all = names.every(name => suites.includes(name));
+      const names = available(), all = storeAll() && names.every(name => suites.includes(name));
       const value = all ? "" : names.filter(name => suites.includes(name)).join("\n");
       if (value === textarea.value) return;
       textarea.value = value;
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      onChange();
     };
     function suiteTable() {
-      const names = available(), active = new Set(effective());
+      const names = available(), chosen = new Set(effective());
       const table = el("table", undefined, "tls-config-table");
       const head = el("thead"), headRow = el("tr");
       for (const key of ["", "tlsSuite", "tlsSuiteAuth", "tlsSuiteCipher", "tlsSuiteBits", "tlsSuiteRating"]) headRow.append(el("th", key ? t(key) : ""));
@@ -71,12 +70,13 @@ window.rustProxyTlsConfigurator = (() => {
       for (const [label, version, enabled] of [["TLS 1.3", true, box13.checked], ["TLS 1.2", false, box12.checked]]) {
         const group = el("tr", undefined, "tls-config-group"), toggleCell = el("td"), cell = el("td"); cell.colSpan = 5;
         const toggle = el("input", undefined, "switch"); toggle.type = "checkbox"; toggle.checked = enabled; toggle.dataset.version = version ? "13" : "12";
+        toggle.disabled = !active() || (!enabled && !versionAllowed(version));
         toggle.setAttribute("aria-label", label);
         toggleCell.append(toggle);
         cell.append(el("strong", label), el("span", enabled ? t("tlsVersionOn") : t("tlsVersionOff"), `pill tls-config-state ${enabled ? "live" : ""}`.trim()));
         group.append(toggleCell, cell); body.append(group);
         for (const name of names.filter(item => meta(item).tls13 === version)) {
-          const info = meta(name), row = el("tr"), check = el("input", undefined, "switch"); check.type = "checkbox"; check.checked = active.has(name); check.disabled = !enabled; check.dataset.suite = name;
+          const info = meta(name), row = el("tr"), check = el("input", undefined, "switch"); check.type = "checkbox"; check.checked = chosen.has(name); check.disabled = !enabled || !active(); check.dataset.suite = name;
           check.setAttribute("aria-label", name);
           const first = el("td"); first.append(check);
           const nameCell = el("td"); nameCell.append(el("code", name));
@@ -94,12 +94,13 @@ window.rustProxyTlsConfigurator = (() => {
           box.checked = event.target.checked;
           if (!box13.checked) pqc.checked = false;
           box.dispatchEvent(new Event("change", { bubbles: true }));
+          onChange();
           return;
         }
         if (!event.target.matches("input[data-suite]")) return;
-        const chosen = [...table.querySelectorAll("input[data-suite]:checked")].map(input => input.dataset.suite);
-        const off = [...table.querySelectorAll("input[data-suite]:disabled")].filter(input => active.has(input.dataset.suite)).map(input => input.dataset.suite);
-        write([...new Set([...chosen, ...off])]);
+        const checked = [...table.querySelectorAll("input[data-suite]:checked")].map(input => input.dataset.suite);
+        const off = [...table.querySelectorAll("input[data-suite]:disabled")].filter(input => input.checked).map(input => input.dataset.suite);
+        write([...new Set([...checked, ...off])]);
         render();
       });
       return table;
@@ -145,11 +146,11 @@ window.rustProxyTlsConfigurator = (() => {
         list.append(li);
       }
       compat.append(list);
-      const quicNote = box13.checked && !suites.includes("TLS13_AES_128_GCM_SHA256") ? i18n(el("p", t("tlsQuicAes128Note"), "fine tls-config-cert-warning"), "tlsQuicAes128Note") : null;
+      const quicNote = quic && box13.checked && !suites.includes("TLS13_AES_128_GCM_SHA256") ? i18n(el("p", t("tlsQuicAes128Note"), "fine tls-config-cert-warning"), "tlsQuicAes128Note") : null;
       return [card, compat, checks, certificateKeys(), quicNote, el("p", t("tlsGradeNote"), "fine")].filter(Boolean);
     }
     function certificateKeys() {
-      const certs = [...(typeof certificateInventory !== "undefined" ? certificateInventory.values() : [])].filter(cert => cert.key_algorithm);
+      const certs = (certificates ? certificates() : [...(typeof certificateInventory !== "undefined" ? certificateInventory.values() : [])]).filter(cert => cert?.key_algorithm);
       if (!certs.length) return null;
       const box = el("div", undefined, "tls-config-certs");
       box.append(i18n(el("span", t("tlsCertificateKeys"), "small-label"), "tlsCertificateKeys"));
@@ -170,11 +171,15 @@ window.rustProxyTlsConfigurator = (() => {
       const chosen = selected(), names = available();
       let match = "";
       for (const [id, preset] of Object.entries(PRESETS)) {
-        const suites = typeof preset.suites === "function" ? preset.suites(names) : preset.suites;
+        const suites = typeof preset.suites === "function" ? preset.suites(names) : (storeAll() ? preset.suites : names);
         const sameSuites = suites.length ? suites.length === chosen.length && suites.every(name => chosen.includes(name)) : !chosen.length;
         if (sameSuites && preset.tls12 === box12.checked && preset.tls13 === box13.checked) match = id;
       }
-      for (const button of presetButtons) { const on = button.dataset.preset === match; button.classList.toggle("primary", on); button.classList.toggle("outline", !on); button.setAttribute("aria-pressed", String(on)); }
+      for (const button of presetButtons) {
+        const on = button.dataset.preset === match, preset = PRESETS[button.dataset.preset];
+        button.classList.toggle("primary", on); button.classList.toggle("outline", !on); button.setAttribute("aria-pressed", String(on));
+        button.disabled = !active() || (preset.tls12 && !versionAllowed(false)) || (preset.tls13 && !versionAllowed(true));
+      }
       custom.hidden = !!match;
     }
     function render() {
@@ -186,15 +191,29 @@ window.rustProxyTlsConfigurator = (() => {
       const preset = PRESETS[button.dataset.preset], names = available();
       box12.checked = preset.tls12; box13.checked = preset.tls13;
       if (!preset.tls13) pqc.checked = false;
-      const suites = typeof preset.suites === "function" ? preset.suites(names) : preset.suites;
+      const suites = typeof preset.suites === "function" ? preset.suites(names) : (storeAll() ? preset.suites : names);
       textarea.value = suites.length ? suites.join("\n") : "";
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      onChange();
       render();
     });
     for (const box of [box12, box13, pqc]) box.addEventListener("change", render);
     render();
-    return { refresh: render };
+    return { root, refresh: render };
+  }
+  function attach() {
+    const textarea = $("tls-policy-ciphers"), box12 = $("tls-policy-12"), box13 = $("tls-policy-13"), pqc = $("tls-policy-pqc");
+    if (!textarea || textarea.dataset.tlsConfigurator) return null;
+    textarea.dataset.tlsConfigurator = "1";
+    for (const id of ["tls-policy-effective", "tls-policy-available"]) { const node = $(id); if (node) node.hidden = true; }
+    const versionSwitches = box12.closest(".tls-version-switches"); if (versionSwitches) versionSwitches.hidden = true;
+    const holder = textarea.closest("label"); if (holder) holder.hidden = true; else textarea.hidden = true;
+    return build({ textarea, box12, box13, pqc, after: holder || textarea });
+  }
+  function mount(options) {
+    for (const input of [options.textarea, options.box12, options.box13]) { const label = input.closest("label"); if (label) label.hidden = true; else input.hidden = true; }
+    return build({ quic: false, ...options, after: options.textarea.closest("label") || options.textarea });
   }
   let instance = null;
-  return { refresh() { if (!instance) instance = attach(); else instance.refresh(); }, meta };
+  return { refresh() { if (!instance) instance = attach(); else instance.refresh(); }, mount, meta };
 })();

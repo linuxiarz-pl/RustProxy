@@ -252,7 +252,7 @@ window.rustProxyLocalHistory = (() => {
             }
             const limit = Math.min(600, Math.max(2, Math.ceil(seconds / step) + 1));
             window.rustProxyOverviewSamples.setHistoryLimit?.(limit);
-            const prime = full ? null : loaded.last;
+            const prime = full ? (entries.length > 1 ? entries.shift() : null) : loaded.last;
             if (full) {
                 timestamps = [];
                 window.rustProxyDashboardHistory?.reset();
@@ -279,7 +279,16 @@ window.rustProxyLocalHistory = (() => {
     }
     function forceReload() { loaded = null; scheduleReload(); }
     const publicReload = (options = {}) => options?.skipIfFresh ? scheduleReload() : forceReload();
+    let resumeStale = false;
+    function onVisibility() {
+        if (document.hidden) { if (isHistory()) resumeStale = true; return; }
+        if (!resumeStale) return;
+        resumeStale = false;
+        if (isHistory()) forceReload();
+    }
     function init() {
+        document.addEventListener("visibilitychange", onVisibility);
+        window.addEventListener("pageshow", event => { if (event.persisted) { resumeStale = true; onVisibility(); } });
         document.getElementById("overview-history-downsampling")?.addEventListener("click", () => {
             manualOverride = !manual();
             try { localStorage.setItem(modeKey, manualOverride ? "manual" : "auto"); } catch { }

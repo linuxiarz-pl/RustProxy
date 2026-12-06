@@ -392,7 +392,15 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const tlsCiphers = field(g, "tls-policy-ciphers", "tlsCiphers", (tlsPolicy.cipher_suites || []).join("\n"), "textarea", { rows: 7, maxLength: 8192 });
   const tlsPqc = field(g, "tls-policy-pqc", "tlsPqcLabel", tlsPolicy.post_quantum === true, "checkbox", { switch: true });
   const tlsEarly = field(g, "tls-policy-early", "tlsEarlyLabel", tlsPolicy.early_data === true, "checkbox", { switch: true });
-  const syncTlsPolicy = () => { for (const input of [tls12, tls13, tlsCiphers, tlsPqc, tlsEarly]) input.disabled = !customTlsPolicy.checked; };
+  const tlsConfigurator = window.rustProxyTlsConfigurator?.mount({
+    textarea: tlsCiphers, box12: tls12, box13: tls13, pqc: tlsPqc,
+    global: () => envelope?.config.tls?.policy || null,
+    certificates: () => { const id = selector.value || envelope?.config.tls?.default_certificate; const cert = id ? certificateInventory.get(id) : null; return cert ? [cert] : []; },
+    active: () => customTlsPolicy.checked,
+  });
+  tlsConfigurator?.root.classList.add("vh-wide");
+  selector.addEventListener("change", () => tlsConfigurator?.refresh());
+  const syncTlsPolicy = () => { for (const input of [tls12, tls13, tlsCiphers, tlsPqc, tlsEarly]) input.disabled = !customTlsPolicy.checked; tlsConfigurator?.refresh(); };
   customTlsPolicy.addEventListener("change", syncTlsPolicy); syncTlsPolicy(); note(g, "vhTlsOverrideHelp"); note(g, "tlsPqcVhostHelp"); note(g, "tlsEarlyVhostHelp");
   g = group("vhTinyauth"); const auth = value.tinyauth || {};
   const initialAuth = inferredAuthentication(value);
@@ -641,6 +649,8 @@ function collect() {
   }
   if (yes("tls-policy-custom") && !yes("tls-policy-12") && !yes("tls-policy-13")) throw new Error(t("tlsPolicyVersionRequired"));
   if (yes("tls-policy-custom") && yes("tls-policy-pqc") && !yes("tls-policy-13")) throw new Error(t("tlsPqcTls13Required"));
+  if (yes("tls-policy-custom") && lines(str("tls-policy-ciphers")).length && yes("tls-policy-13") && !lines(str("tls-policy-ciphers")).some(name => name.startsWith("TLS13_"))) throw new Error(t("tlsSuitesTls13Required"));
+  if (yes("tls-policy-custom") && lines(str("tls-policy-ciphers")).length && yes("tls-policy-12") && !lines(str("tls-policy-ciphers")).some(name => !name.startsWith("TLS13_"))) throw new Error(t("tlsSuitesTls12Required"));
   if (yes("tls-policy-custom") && yes("tls-policy-pqc") && envelope?.config.tls?.policy?.post_quantum !== true) throw new Error(t("tlsPqcGlobalRequired"));
   if (yes("tls-policy-custom") && yes("tls-policy-early") && !yes("tls-policy-13")) throw new Error(t("tlsEarlyTls13Required"));
   if (yes("tls-policy-custom") && yes("tls-policy-early") && envelope?.config.tls?.policy?.early_data !== true) throw new Error(t("tlsEarlyGlobalRequired"));

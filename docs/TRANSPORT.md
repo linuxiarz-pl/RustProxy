@@ -86,6 +86,8 @@ Public HTTPS requires a correct certificate with hostname coverage. Administrati
 
 HTTP/3 (QUIC) always keeps `TLS13_AES_128_GCM_SHA256` available, because QUIC uses it for its Initial packets. When the selection excludes it, RustProxy orders the selected suites first and uses AES-128 only for clients that support nothing else.
 
+A per-Vhost TLS override (Vhost editor → SSL settings) uses the same table, limited to the versions and suites the global policy allows.
+
 The table also lists the key types of the configured certificates. The handshake signature follows the certificate key, not the cipher selection: an ECDSA P-384 certificate always signs with `ecdsa_secp384r1_sha384`, which some clients and TLS libraries reject or flag as weak. For the widest support use an ECDSA P-256 or RSA 2048 certificate.
 
 Next to the table an **SSL Labs-style estimate** grades protocols, key exchange and cipher strength (A, or A+ when HSTS is on in the global security headers) and lists the checks. Forward secrecy, AEAD-only ciphers, TLS 1.3, post-quantum key exchange and HSTS. **Client compatibility** simulates common clients for the selection: current browsers, Safari 9-12, Android 4.4-9, Java 8/11, OpenSSL 1.0.2/1.1.1 and IE 11 (Windows 7/8.1 only with an ECDSA certificate). It is a simplified simulation, not a handshake test.

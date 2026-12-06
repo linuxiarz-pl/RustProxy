@@ -474,8 +474,8 @@ function replayOverviewSample(s, record = true) {
     const change = rustProxyRateSampling.difference(previous, values, rustProxyRateSampling.now(),
         rustProxyRateSampling.cadence("overview_seconds"));
     previous = change.next;
-    if (record && change.deltas) {
-        const rates = change.deltas.map(value => value / change.seconds);
+    if (record) {
+        const rates = change.deltas ? change.deltas.map(value => value / change.seconds) : values.map(() => 0);
         samples.push(rates[0]); transformSamples.push(rates[4]);
         for (const [i, key] of ["h1", "h2", "h3"].entries()) protocolSamples[key].push(rates[i + 1]);
         window.rustProxyOverviewSamples.trim(samples);
