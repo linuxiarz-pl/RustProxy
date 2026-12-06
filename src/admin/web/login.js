@@ -1,9 +1,11 @@
 "use strict";
 (() => {
     const node = id => document.getElementById(id);
-    const themes = new Set(["dark", "ultra_dark", "light", "cream"]);
+    const themes = new Set(["dark", "ultra_dark", "graphite", "espresso", "ink", "oxide", "pine", "concrete", "phosphor", "light", "cream", "mist", "paper"]);
+    const fonts = new Set(["theme", "system", "geist", "plex", "manrope", "atkinson", "jetbrains"]);
     const corners = new Set(["default", "square", "subtle", "rounded", "extra"]);
     try { const cached = localStorage.getItem("rp-theme"); document.documentElement.dataset.theme = themes.has(cached) ? cached : "dark"; } catch { document.documentElement.dataset.theme = "dark"; }
+    try { const font = localStorage.getItem("rp-font"); document.documentElement.dataset.font = fonts.has(font) ? font : "theme"; } catch { document.documentElement.dataset.font = "theme"; }
     try { const style = localStorage.getItem("rp-corner-style"); document.documentElement.dataset.cornerStyle = corners.has(style) ? style : "default"; } catch { document.documentElement.dataset.cornerStyle = "default"; }
     const panelPaths = new Set(["/overview", "/metrics-history", "/vhosts", "/web-server", "/docker-vhosts", "/redirects", "/404-hosts", "/streams", "/acl-profiles", "/configuration", "/tls", "/traffic", "/cache", "/transform", "/logging", "/logs", "/settings"]);
     const settingsTabs = new Set(["appearance", "listeners", "connections", "docker-agents", "response", "cache", "transform", "headers", "forwarding", "pages", "logging", "geoip", "prometheus", "administration", "tls-policy", "manual-config", "security"]);

@@ -101,6 +101,51 @@ static ASSETS: LazyLock<HashMap<&'static str, Asset>> = LazyLock::new(|| {
         .collect()
 });
 
+const FONTS: [(&str, &[u8]); 12] = [
+    ("geist-latin.woff2", include_bytes!("web/fonts/geist-latin.woff2")),
+    ("geist-latin-ext.woff2", include_bytes!("web/fonts/geist-latin-ext.woff2")),
+    ("geist-mono-latin.woff2", include_bytes!("web/fonts/geist-mono-latin.woff2")),
+    ("geist-mono-latin-ext.woff2", include_bytes!("web/fonts/geist-mono-latin-ext.woff2")),
+    ("ibm-plex-sans-latin.woff2", include_bytes!("web/fonts/ibm-plex-sans-latin.woff2")),
+    ("ibm-plex-sans-latin-ext.woff2", include_bytes!("web/fonts/ibm-plex-sans-latin-ext.woff2")),
+    ("manrope-latin.woff2", include_bytes!("web/fonts/manrope-latin.woff2")),
+    ("manrope-latin-ext.woff2", include_bytes!("web/fonts/manrope-latin-ext.woff2")),
+    (
+        "atkinson-hyperlegible-next-latin.woff2",
+        include_bytes!("web/fonts/atkinson-hyperlegible-next-latin.woff2"),
+    ),
+    (
+        "atkinson-hyperlegible-next-latin-ext.woff2",
+        include_bytes!("web/fonts/atkinson-hyperlegible-next-latin-ext.woff2"),
+    ),
+    ("jetbrains-mono-latin.woff2", include_bytes!("web/fonts/jetbrains-mono-latin.woff2")),
+    (
+        "jetbrains-mono-latin-ext.woff2",
+        include_bytes!("web/fonts/jetbrains-mono-latin-ext.woff2"),
+    ),
+];
+
+pub(super) fn font_path(path: &str) -> bool {
+    path.strip_prefix("/assets/fonts/")
+        .is_some_and(|name| FONTS.iter().any(|(file, _)| *file == name))
+}
+
+pub(super) async fn serve_font(
+    axum::extract::Path(name): axum::extract::Path<String>,
+) -> Response {
+    let Some((_, bytes)) = FONTS.iter().find(|(file, _)| *file == name) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    (
+        [
+            (http::header::CONTENT_TYPE, "font/woff2"),
+            (http::header::CONTENT_LENGTH, &bytes.len().to_string()),
+        ],
+        *bytes,
+    )
+        .into_response()
+}
+
 pub(super) async fn serve(State(state): State<Arc<App>>, request: Request) -> Response {
     let resolved = super::fingerprinted_path(request.uri().path(), "/assets/");
     let path = match resolved.as_deref() {

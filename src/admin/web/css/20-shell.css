@@ -47,7 +47,7 @@ html.app-startup-failed .app-startup-spinner,
 }
 
 .app-startup-brand {
-  font: 700 29px var(--mono, monospace);
+  font: 700 29px var(--system-mono);
   letter-spacing: -2px;
   margin-bottom: 24px;
 }
@@ -116,6 +116,7 @@ html.app-startup-failed .app-startup-recovery {
 .brand {
   display: flex;
   align-items: center;
+  font-family: var(--system-sans);
   font-weight: 780;
   line-height: 1.1;
   letter-spacing: -.6px;
@@ -124,7 +125,7 @@ html.app-startup-failed .app-startup-recovery {
 }
 
 .brand-mark {
-  font: 700 33px var(--mono);
+  font: 700 33px var(--system-mono);
   border: 1px solid var(--logo-accent, var(--accent));
   color: var(--logo-accent, var(--accent));
   place-content: center;
@@ -150,7 +151,7 @@ html.app-startup-failed .app-startup-recovery {
 }
 
 .edition {
-  font: 9px/1.6 var(--mono);
+  font: 9px/1.6 var(--system-mono);
   color: var(--muted);
   letter-spacing: 1px;
   margin: 17px 0 28px;

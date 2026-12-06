@@ -2299,17 +2299,20 @@
                                             data-appearance-reset="interface" data-i18n="resetSection"
                                             type="button">Reset section</button>
                                     </div>
+                                    <div class="theme-picker" id="theme-picker" role="group" aria-label="Theme"
+                                        data-i18n-aria="theme"></div>
                                     <div class="appearance-settings-grid">
-                                        <label><span data-i18n="theme">Theme</span><select id="ui-theme">
-                                                <option data-i18n="themeDark" value="dark">Dark</option>
-                                                <option data-i18n="themeUltraDark" value="ultra_dark">Ultra dark ·
-                                                    near-black</option>
-                                                <option data-i18n="themeGraphite" value="graphite">Graphite · cool dark</option>
-                                                <option data-i18n="themeEspresso" value="espresso">Espresso · warm dark</option>
-                                                <option data-i18n="themeLight" value="light">Light</option>
-                                                <option data-i18n="themeCream" value="cream">Warm cream</option>
-                                                <option data-i18n="themeMist" value="mist">Mist · soft cool light</option>
-                                            </select></label>
+                                        <label><span data-i18n="font">Font</span><select id="ui-font">
+                                                <option value="theme">Theme default</option>
+                                                <option data-i18n="fontSystem" value="system">System</option>
+                                                <option value="geist">Geist</option>
+                                                <option value="plex">IBM Plex Sans</option>
+                                                <option value="manrope">Manrope</option>
+                                                <option value="atkinson">Atkinson Hyperlegible Next</option>
+                                                <option value="jetbrains">JetBrains Mono</option>
+                                            </select><small class="fine" data-i18n="fontHelp">Theme default uses the
+                                                font paired with the selected theme. Fonts are bundled with
+                                                RustProxy and load from this server.</small></label>
                                         <label><span data-i18n="language">Language</span><select aria-label="Language"
                                                 data-i18n-aria="language" id="language"></select></label>
                                         <label class="appearance-scale-control"><span><span

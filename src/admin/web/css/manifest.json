@@ -1,5 +1,6 @@
 {
   "files": [
+    "05-fonts.css",
     "00-tokens.css",
     "10-base.css",
     "20-shell.css",

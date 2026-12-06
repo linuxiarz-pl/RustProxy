@@ -178,6 +178,7 @@ pub fn router(state: Arc<App>) -> Router {
         .route("/logs", get(public::index))
         .route("/settings", get(public::index))
         .route("/assets/{fingerprinted}", get(panel_assets::serve))
+        .route("/assets/fonts/{font}", get(panel_assets::serve_font))
         .route("/assets/login-langs.json", get(panel_assets::serve))
         .route("/docs", get(documentation::index))
         .route("/docs/", get(documentation::index))
@@ -447,6 +448,7 @@ fn anonymous_allowed(method: &Method, path: &str) -> bool {
             || fingerprinted_path(path, "/assets/").is_some_and(|base| {
                 matches!(base.as_str(), "/assets/login.js" | "/assets/style.css")
             })
+            || panel_assets::font_path(path)
             || matches!(
                 path,
                 "/assets/login-langs.json" | "/favicon.svg" | "/healthz" | "/api/auth/status"

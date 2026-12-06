@@ -4286,12 +4286,32 @@
               "ultra_dark",
               "graphite",
               "espresso",
+              "ink",
+              "oxide",
+              "pine",
+              "concrete",
+              "phosphor",
               "light",
               "cream",
-              "mist"
+              "mist",
+              "paper"
             ],
             "default": "dark",
-            "description": "Account-scoped administration interface theme (dark, ultra_dark, light or cream). Existing accounts and omitted values continue to default to dark."
+            "description": "Account-scoped administration interface theme. Omitted values default to dark."
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "theme",
+              "system",
+              "geist",
+              "plex",
+              "manrope",
+              "atkinson",
+              "jetbrains"
+            ],
+            "default": "theme",
+            "description": "Account-scoped interface font. theme uses the font paired with the selected theme; system uses the operating system font; the others use fonts bundled with RustProxy."
           },
           "language": {
             "type": "string",

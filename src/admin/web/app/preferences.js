@@ -1,4 +1,11 @@
-const ADMIN_THEMES = new Set(["dark", "ultra_dark", "graphite", "espresso", "light", "cream", "mist"]);
+const ADMIN_THEME_LIST = Object.freeze([
+    ["dark", "dark", "system"], ["ultra_dark", "dark", "system"], ["graphite", "dark", "system"], ["espresso", "dark", "system"],
+    ["ink", "dark", "plex"], ["oxide", "dark", "geist"], ["pine", "dark", "manrope"], ["concrete", "dark", "atkinson"], ["phosphor", "dark", "jetbrains"],
+    ["light", "light", "system"], ["cream", "light", "system"], ["mist", "light", "system"], ["paper", "light", "plex"],
+]);
+const ADMIN_THEMES = new Set(ADMIN_THEME_LIST.map(([id]) => id));
+const ADMIN_FONTS = new Set(["theme", "system", "geist", "plex", "manrope", "atkinson", "jetbrains"]);
+const ADMIN_FONT_NAMES = Object.freeze({ system: null, geist: "Geist", plex: "IBM Plex Sans", manrope: "Manrope", atkinson: "Atkinson Hyperlegible Next", jetbrains: "JetBrains Mono" });
 const ADMIN_TIME_FORMATS = new Set(["24h", "12h"]);
 const ADMIN_CHART_STYLES = new Set(["default", "soft", "technical", "high_contrast", "neon", "monochrome", "warm", "cool", "sunset", "aurora", "ocean", "forest", "pastel", "terminal", "blueprint", "colorblind", "olive", "mint", "sage", "cream", "graphite", "espresso", "mist"]);
 const ADMIN_DENSITIES = new Set(["normal", "compact", "ultra"]);
@@ -12,7 +19,7 @@ const ADMIN_DEFAULT_HIDDEN_WIDGETS = Object.freeze([...new Set([
     ...ADMIN_DASHBOARD_WIDGET_REGISTRY.filter(widget => widget.default_hidden && !ADMIN_PRESET_ORDER.includes(widget.id)).map(widget => widget.id),
 ])]);
 const ADMIN_APPEARANCE_DEFAULTS = Object.freeze({
-    theme: "dark", language: "auto", ui_scale: 100, time_format: "24h", chart_style: "default",
+    theme: "dark", font: "theme", language: "auto", ui_scale: 100, time_format: "24h", chart_style: "default",
     chart_axes: false, chart_tooltips: false, interface_icons: false, logo_animation: false, stable_dialog_position: true, switch_controls: true,
     button_style: "normal", corner_style: "default", table_density: "normal", dashboard_density: ADMIN_DASHBOARD_DEFAULTS.dashboard_density, dashboard_widgets: [...ADMIN_DASHBOARD_WIDGETS], dashboard_hidden_widgets: [...ADMIN_DEFAULT_HIDDEN_WIDGETS], dashboard_widget_sizes: null, dashboard_widget_heights: null, dashboard_widget_positions: null, dashboard_auto_fit: true, sidebar_collapsed: false,
 });
@@ -20,6 +27,7 @@ const CHART_STYLE_KEYS = Object.freeze({ default: "chartStyleDefault", soft: "ch
 let adminPreferences = null, adminPreferencesLoading = null, adminPreferencesWrite = Promise.resolve(), adminPreferencesUnavailable = false;
 
 function normalizeAdminTheme(value) { return ADMIN_THEMES.has(value) ? value : "dark"; }
+function normalizeAdminFont(value) { return ADMIN_FONTS.has(value) ? value : "theme"; }
 function normalizeAdminLanguage(value) { return value === "auto" || /^[A-Za-z0-9_-]{1,64}$/.test(value || "") ? value : "auto"; }
 function normalizeAdminUiScale(value) { const numeric = Number(value); return Number.isInteger(numeric) ? Math.min(125, Math.max(70, numeric)) : 100; }
 function normalizeAdminTimeFormat(value) { return ADMIN_TIME_FORMATS.has(value) ? value : "24h"; }
@@ -107,9 +115,63 @@ function browserLanguage() {
 }
 function applyAdminTheme(value, cache = true) {
     const theme = normalizeAdminTheme(value); document.documentElement.dataset.theme = theme;
-    const select = $("ui-theme"); if (select) select.value = theme;
+    refreshThemePicker(theme);
     if (cache) { try { localStorage.setItem("rp-theme", theme); } catch { } }
     return theme;
+}
+function applyAdminFont(value, cache = true) {
+    const font = normalizeAdminFont(value); document.documentElement.dataset.font = font;
+    const select = $("ui-font"); if (select) select.value = font;
+    if (cache) { try { localStorage.setItem("rp-font", font); } catch { } }
+    return font;
+}
+function themeFontLabel(font) { return ADMIN_FONT_NAMES[font] || t("fontSystem"); }
+function refreshThemePicker(active = document.documentElement.dataset.theme || "dark") {
+    const target = $("theme-picker"); if (!target || !languagePacks.size) return;
+    if (!target.childElementCount) {
+        for (const group of ["dark", "light"]) {
+            const heading = el("span", undefined, "theme-picker-group"); heading.dataset.themeGroup = group;
+            const grid = el("div", undefined, "theme-picker-grid");
+            for (const [id, kind, font] of ADMIN_THEME_LIST.filter(([, kind]) => kind === group)) {
+                const button = el("button", undefined, "theme-choice"); button.type = "button"; button.dataset.themePreview = id; button.dataset.themeFont = font;
+                const preview = el("span", undefined, "theme-choice-preview"); preview.setAttribute("aria-hidden", "true");
+                const side = el("span", undefined, "tp-side"); for (let i = 0; i < 4; i++) side.append(el("i"));
+                const main = el("span", undefined, "tp-main");
+                const head = el("span", undefined, "tp-head"); head.append(el("i", undefined, "tp-title"), el("i", undefined, "tp-button"));
+                const card = el("span", undefined, "tp-card");
+                const ns = "http://www.w3.org/2000/svg", chart = document.createElementNS(ns, "svg");
+                chart.setAttribute("viewBox", "0 0 100 34"); chart.setAttribute("preserveAspectRatio", "none");
+                for (const [tag, cls, attr, value] of [["path", "tp-grid", "d", "M0 11H100M0 22H100"], ["polyline", "tp-line-1", "points", "0,26 14,20 28,23 42,12 56,16 70,7 84,12 100,5"], ["polyline", "tp-line-2", "points", "0,30 14,28 28,19 42,22 56,13 70,18 84,10 100,14"]]) {
+                    const shape = document.createElementNS(ns, tag); shape.setAttribute("class", cls); shape.setAttribute(attr, value); chart.append(shape);
+                }
+                card.append(chart);
+                const stats = el("span", undefined, "tp-stats"); for (const tone of ["ok", "warn", "err"]) stats.append(el("i", undefined, `tp-${tone}`));
+                main.append(head, card, stats); preview.append(side, main);
+                const meta = el("span", undefined, "theme-choice-meta");
+                meta.append(el("b"), el("small"), el("span", undefined, "theme-choice-font"));
+                button.append(preview, meta);
+                button.addEventListener("click", () => selectAdminTheme(id, button));
+                grid.append(button);
+            }
+            target.append(heading, grid);
+        }
+    }
+    for (const heading of target.querySelectorAll(".theme-picker-group")) heading.textContent = t(heading.dataset.themeGroup === "dark" ? "themeGroupDark" : "themeGroupLight");
+    for (const button of target.querySelectorAll(".theme-choice")) {
+        const id = button.dataset.themePreview, key = `theme_${id}`;
+        button.classList.toggle("active", id === active); button.setAttribute("aria-pressed", String(id === active));
+        const [name, description, font] = button.lastElementChild.children;
+        name.textContent = t(`${key}Name`); description.textContent = t(`${key}Description`);
+        font.textContent = `Aa · ${themeFontLabel(button.dataset.themeFont)}`;
+    }
+    const themeOption = $("ui-font")?.querySelector('option[value="theme"]');
+    const pairing = ADMIN_THEME_LIST.find(([id]) => id === active)?.[2] || "system";
+    if (themeOption) themeOption.textContent = `${t("fontTheme")} · ${themeFontLabel(pairing)}`;
+}
+function selectAdminTheme(next, control) {
+    const previous = adminPreferences?.theme || "dark";
+    if (next === previous) return;
+    applyAdminTheme(next); void saveAppearancePreference({ theme: next }, control, () => applyAdminTheme(previous));
 }
 function applyAdminLanguage(value, cache = true, rerender = true) {
     const preference = normalizeAdminLanguage(value); languagePreference = preference;
@@ -332,6 +394,7 @@ function refreshChartStylePalette(active = adminPreferences?.chart_style || "def
     }
 }
 function refreshAppearanceUi({ palette = true, widgets = true, refresh = true, presets = true, search = true } = {}) {
+    refreshThemePicker();
     if (palette) refreshChartStylePalette();
     if (widgets) renderDashboardWidgetSettings();
     if (refresh) renderRefreshPreferences(adminPreferences?.refresh);
@@ -367,7 +430,7 @@ function applyAdminPreferences(value, cache = true) {
     const normalized = {
         ...value,
         refresh: normalizeRefreshPreferences(value.refresh),
-        theme: applyAdminTheme(value.theme, cache), language: applyAdminLanguage(value.language, cache, false), ui_scale: applyAdminUiScale(value.ui_scale, cache),
+        theme: applyAdminTheme(value.theme, cache), font: applyAdminFont(value.font, cache), language: applyAdminLanguage(value.language, cache, false), ui_scale: applyAdminUiScale(value.ui_scale, cache),
         time_format: applyAdminTimeFormat(value.time_format), chart_style: applyAdminChartStyle(value.chart_style), chart_axes: applyAdminChartAxes(value.chart_axes), chart_tooltips: applyAdminChartTooltips(value.chart_tooltips), interface_icons: applyAdminInterfaceIcons(value.interface_icons), logo_animation: applyAdminLogoAnimation(value.logo_animation), stable_dialog_position: applyAdminStableDialogPosition(value.stable_dialog_position), switch_controls: applyAdminSwitchControls(value.switch_controls), button_style: applyAdminButtonStyle(value.button_style), corner_style: applyAdminCornerStyle(value.corner_style, cache), table_density: applyAdminTableDensity(value.table_density),
         dashboard_density: applyAdminDashboardDensity(value.dashboard_density), dashboard_widgets: savedOrder, dashboard_hidden_widgets: savedHidden, dashboard_widget_sizes: savedSizes, dashboard_widget_heights: savedHeights, dashboard_widget_positions: savedPositions, dashboard_auto_fit: savedAutoFit,
     };
@@ -398,6 +461,7 @@ function applyAdminPreferences(value, cache = true) {
     return normalized;
 }
 try { applyAdminTheme(localStorage.getItem("rp-theme") || "dark", false); } catch { applyAdminTheme("dark", false); }
+try { applyAdminFont(localStorage.getItem("rp-font") || "theme", false); } catch { applyAdminFont("theme", false); }
 try { applyAdminUiScale(localStorage.getItem("rp-ui-scale") || 100, false); } catch { applyAdminUiScale(100, false); }
 try { applyAdminCornerStyle(localStorage.getItem("rp-corner-style") || "default", false); } catch { applyAdminCornerStyle("default", false); }
 try { localStorage.removeItem("rp-dashboard-layout"); } catch { }
@@ -431,7 +495,7 @@ function updateAdminPreferences(patch) {
         if (!current || !authenticated || epoch !== authEpoch) throw new Error(t("auth.required"));
         const next = { ...current, ...patch };
         next.refresh = normalizeRefreshPreferences(next.refresh);
-        next.theme = normalizeAdminTheme(next.theme); next.language = normalizeAdminLanguage(next.language); next.ui_scale = normalizeAdminUiScale(next.ui_scale);
+        next.theme = normalizeAdminTheme(next.theme); next.font = normalizeAdminFont(next.font); next.language = normalizeAdminLanguage(next.language); next.ui_scale = normalizeAdminUiScale(next.ui_scale);
         next.time_format = normalizeAdminTimeFormat(next.time_format); next.chart_style = normalizeAdminChartStyle(next.chart_style); next.chart_axes = next.chart_axes === true; next.chart_tooltips = next.chart_tooltips === true; next.interface_icons = next.interface_icons === true; next.logo_animation = next.logo_animation === true; next.stable_dialog_position = next.stable_dialog_position !== false; next.switch_controls = next.switch_controls !== false; next.button_style = normalizeAdminButtonStyle(next.button_style); next.corner_style = normalizeAdminCornerStyle(next.corner_style); next.table_density = normalizeAdminDensity(next.table_density);
         next.dashboard_density = normalizeAdminDensity(next.dashboard_density, "compact"); next.dashboard_widgets = normalizeDashboardWidgets(next.dashboard_widgets); next.dashboard_hidden_widgets = normalizeHiddenDashboardWidgets(next.dashboard_hidden_widgets); next.dashboard_widget_sizes = normalizeDashboardWidgetSizes(next.dashboard_widget_sizes); next.dashboard_widget_heights = normalizeDashboardWidgetHeights(next.dashboard_widget_heights); next.dashboard_widget_positions = normalizeDashboardWidgetPositions(next.dashboard_widget_positions); next.dashboard_auto_fit = next.dashboard_auto_fit !== false; next.sidebar_collapsed = next.sidebar_collapsed === true;
         const saved = await api("/api/preferences", { method: "PUT", body: JSON.stringify(next) });
@@ -490,9 +554,9 @@ $("language")?.addEventListener("change", () => {
     const control = $("language"), previous = adminPreferences?.language || "auto", next = normalizeAdminLanguage(control.value);
     applyAdminLanguage(next); void saveAppearancePreference({ language: next }, control, () => applyAdminLanguage(previous));
 });
-$("ui-theme")?.addEventListener("change", () => {
-    const control = $("ui-theme"), previous = adminPreferences?.theme || "dark", next = normalizeAdminTheme(control.value);
-    applyAdminTheme(next); void saveAppearancePreference({ theme: next }, control, () => applyAdminTheme(previous));
+$("ui-font")?.addEventListener("change", () => {
+    const control = $("ui-font"), previous = adminPreferences?.font || "theme", next = normalizeAdminFont(control.value);
+    applyAdminFont(next); void saveAppearancePreference({ font: next }, control, () => applyAdminFont(previous));
 });
 $("ui-scale")?.addEventListener("input", () => applyAdminUiScale($("ui-scale").value));
 $("ui-scale")?.addEventListener("change", () => {
@@ -587,7 +651,7 @@ async function resetAppearancePatch(patch, control, messageKey = "appearanceSect
 }
 document.querySelectorAll("[data-appearance-reset]").forEach(control => control.addEventListener("click", () => {
     const patches = {
-        interface: { theme: "dark", language: "auto", ui_scale: 100, time_format: "24h", interface_icons: false, logo_animation: false, stable_dialog_position: true, switch_controls: true, button_style: "normal", corner_style: "default" }, charts: { chart_style: "default", chart_axes: false, chart_tooltips: false }, tables: { table_density: "normal" },
+        interface: { theme: "dark", font: "theme", language: "auto", ui_scale: 100, time_format: "24h", interface_icons: false, logo_animation: false, stable_dialog_position: true, switch_controls: true, button_style: "normal", corner_style: "default" }, charts: { chart_style: "default", chart_axes: false, chart_tooltips: false }, tables: { table_density: "normal" },
         dashboard: { dashboard_density: ADMIN_DASHBOARD_DEFAULTS.dashboard_density, dashboard_widgets: [...ADMIN_DASHBOARD_WIDGETS], dashboard_hidden_widgets: [...ADMIN_APPEARANCE_DEFAULTS.dashboard_hidden_widgets], dashboard_widget_sizes: null, dashboard_widget_heights: null, dashboard_auto_fit: true, dashboard_bar_widgets: [] },
     };
     void resetAppearancePatch(patches[control.dataset.appearanceReset] || {}, control);

@@ -3,6 +3,9 @@ include!("preferences_columns.rs");
 fn default_admin_theme() -> String {
     "dark".to_owned()
 }
+fn default_admin_font() -> String {
+    "theme".to_owned()
+}
 fn default_admin_language() -> String {
     "auto".to_owned()
 }
@@ -147,6 +150,8 @@ struct AdminPreferences {
     live_log_columns: Vec<String>,
     #[serde(default = "default_admin_theme")]
     theme: String,
+    #[serde(default = "default_admin_font")]
+    font: String,
     #[serde(default = "default_admin_language")]
     language: String,
     #[serde(default = "default_admin_ui_scale")]
@@ -238,6 +243,7 @@ impl Default for AdminPreferences {
                 .map(|value| (*value).to_owned())
                 .collect(),
             theme: default_admin_theme(),
+            font: default_admin_font(),
             language: default_admin_language(),
             ui_scale: default_admin_ui_scale(),
             time_format: default_admin_time_format(),
@@ -330,11 +336,32 @@ fn validate_admin_preferences(preferences: &AdminPreferences) -> Result<(), ApiE
     }
     if !matches!(
         preferences.theme.as_str(),
-        "dark" | "ultra_dark" | "graphite" | "espresso" | "light" | "cream" | "mist"
+        "dark"
+            | "ultra_dark"
+            | "graphite"
+            | "espresso"
+            | "ink"
+            | "oxide"
+            | "pine"
+            | "concrete"
+            | "phosphor"
+            | "light"
+            | "cream"
+            | "mist"
+            | "paper"
     ) {
         return Err(ApiError(
             StatusCode::UNPROCESSABLE_ENTITY,
             "invalid administration theme preference".into(),
+        ));
+    }
+    if !matches!(
+        preferences.font.as_str(),
+        "theme" | "system" | "geist" | "plex" | "manrope" | "atkinson" | "jetbrains"
+    ) {
+        return Err(ApiError(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid administration font preference".into(),
         ));
     }
     if preferences.language != "auto"

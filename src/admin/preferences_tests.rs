@@ -141,14 +141,34 @@ fn interface_themes_include_optional_black_and_cream_without_changing_default() 
         "ultra_dark",
         "graphite",
         "espresso",
+        "ink",
+        "oxide",
+        "pine",
+        "concrete",
+        "phosphor",
         "light",
         "cream",
         "mist",
+        "paper",
     ] {
         preferences.theme = theme.to_owned();
         assert!(validate_admin_preferences(&preferences).is_ok(), "{theme}");
     }
     preferences.theme = "sepia".to_owned();
+    assert!(validate_admin_preferences(&preferences).is_err());
+}
+
+#[test]
+fn interface_font_defaults_to_theme_and_rejects_unknown_fonts() {
+    let mut preferences = AdminPreferences::default();
+    assert_eq!(preferences.font, "theme");
+    for font in [
+        "theme", "system", "geist", "plex", "manrope", "atkinson", "jetbrains",
+    ] {
+        preferences.font = font.to_owned();
+        assert!(validate_admin_preferences(&preferences).is_ok(), "{font}");
+    }
+    preferences.font = "comic".to_owned();
     assert!(validate_admin_preferences(&preferences).is_err());
 }
 

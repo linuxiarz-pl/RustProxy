@@ -124,7 +124,8 @@ async fn guard(State(state): State<Arc<App>>, mut request: Request, next: Next) 
     let path = request.uri().path();
     let presentation_asset = (request.method() == Method::GET || request.method() == Method::HEAD)
         && (path == "/favicon.svg"
-            || fingerprinted_path(path, "/assets/").as_deref() == Some("/assets/style.css"));
+            || fingerprinted_path(path, "/assets/").as_deref() == Some("/assets/style.css")
+            || panel_assets::font_path(path));
     if presentation_asset {
         return secure(next.run(request).await);
     }

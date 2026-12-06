@@ -7,6 +7,7 @@ Release history focused on **features, settings, default behavior, compatibility
 - **TLS 1.3 early data (0-RTT):** optional switch in Settings → TLS policy (off by default) for TLS and HTTP/3. Early `GET`, `HEAD` and `OPTIONS` requests are forwarded with `Early-Data: 1`; other early requests receive `425 Too Early` (RFC 8470). Per-Vhost overrides can disable it.
 - **HTTP/3 address validation:** returning clients receive QUIC address-validation tokens, so their next connection skips the Retry round trip.
 - **Dependency updates:** compatible updates, including `rustls 0.23.48` (TLS 1.3 early-data fix), `hyper 1.13.0`, `http 1.6.0`, `h2 0.4.21`, `rcgen 0.14.11`, `sha2 0.11.3`, `brotli 9.1.5`, `zstd 0.14.5` and `sysinfo 0.40.5`.
+- **Themes and fonts:** five new dark themes (Ink, Oxide, Pine, Concrete, Phosphor) and one light theme (Paper). The theme list in Settings → Appearance is now a picker with a small preview of each theme. A new Font setting offers the theme's paired font, the system font or one of the bundled fonts (Geist, IBM Plex Sans, Manrope, Atkinson Hyperlegible Next, JetBrains Mono; SIL Open Font License).
 - **Startup diagnostics:** when the stored configuration cannot be loaded, the error names the section that failed (for example `server_header`).
 - **Internal:** the ring crypto provider is created in one place (`tls::ring_provider`), since rustls 0.23.48 marks `ring::default_provider` as deprecated; TLS behaviour is unchanged.
 
