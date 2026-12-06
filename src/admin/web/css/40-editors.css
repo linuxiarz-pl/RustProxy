@@ -616,7 +616,6 @@
 .vh-backend-endpoint,
 .acl-policy-condition span,
 .listener-active-address,
-.acl-profile-attached p,
 .docker-agent-security .fine,
 .docker-runtime .fine,
 #panel-tls .certificate-operation-heading strong,
@@ -1911,16 +1910,6 @@ html[data-dashboard-density=ultra] #panel-overview .dashboard-overview-grid>.car
   flex-wrap: wrap;
   align-items: center;
   margin-block: 10px;
-}
-
-.acl-profile-attached {
-  margin-block: 6px;
-}
-
-.acl-profile-attached summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .vh-enable-control.vh-enable-no-hint {

@@ -394,13 +394,6 @@ td:first-child,
   padding-bottom: 0;
 }
 
-.entity-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
 .entity-title {
   font-weight: 650;
   font-size: 13px;

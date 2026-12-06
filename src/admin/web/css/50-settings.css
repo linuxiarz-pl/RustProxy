@@ -5081,10 +5081,6 @@ button.cert-summary-tile:hover {
 }
 
 /* Optional local Overview history: compact controls and disk accounting. */
-#settings-page-local-metrics .local-metrics-editor {
-  max-width: none;
-}
-
 #settings-page-local-metrics .local-metrics-intro {
   margin: 4px 0 15px;
   max-width: 930px;
@@ -5100,7 +5096,8 @@ button.cert-summary-tile:hover {
 #settings-page-local-metrics :is(.local-metrics-options, .local-metrics-storage) {
   min-width: 0;
   border: 1px solid var(--line);
-  background: var(--field-bg);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel2);
   padding: 15px;
 }
 
@@ -5253,6 +5250,8 @@ button.cert-summary-tile:hover {
   display: grid;
   gap: 4px;
   border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--panel);
   padding: 8px 10px;
 }
 
@@ -5275,7 +5274,6 @@ button.cert-summary-tile:hover {
   color: var(--green);
 }
 
-/* Keep the forecast notice clear of the change tiles above and the chart below. */
 #settings-page-local-metrics .local-metrics-forecast {
   margin: 12px 0 0;
 }
@@ -5305,7 +5303,7 @@ button.cert-summary-tile:hover {
   align-items: center;
   justify-content: center;
   text-align: center;
-  background: var(--field-bg);
+  background: var(--panel2);
   padding: 12px;
   color: var(--muted);
 }
@@ -5538,7 +5536,7 @@ button.cert-summary-tile:hover {
   }
 }
 
-#settings-page-local-metrics>.local-metrics-editor>.form-actions {
+#settings-page-local-metrics #local-metrics-form>.form-actions {
   justify-content: flex-start;
   margin-top: 16px;
 }

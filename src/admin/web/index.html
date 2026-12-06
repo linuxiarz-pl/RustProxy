@@ -177,15 +177,16 @@
                         </div>
                         <div class="page-intro-lead-row">
                             <p class="lead" id="page-description"></p>
-                            <div class="local-panel-history-stats overview-history-stat" id="overview-history-stat" role="group" hidden
-                                aria-label="Statistic per step" data-i18n-aria="historyStatLabel"
+                            <div class="local-panel-history-stats overview-history-stat" id="overview-history-stat"
+                                role="group" hidden aria-label="Statistic per step" data-i18n-aria="historyStatLabel"
                                 title="Value shown for each step: mean, highest or lowest reading"
                                 data-i18n-title="historyStatHint">
-                                <button type="button" data-stat="avg" data-ui-icon-name="none" data-i18n="historyStatMean"
-                                aria-pressed="true">Mean</button><button type="button" data-stat="max"
-                                data-ui-icon-name="none" data-i18n="historyStatMax" aria-pressed="false">Max</button><button
-                                type="button" data-stat="min" data-ui-icon-name="none" data-i18n="historyStatMin"
-                                aria-pressed="false">Min</button>
+                                <button type="button" data-stat="avg" data-ui-icon-name="none"
+                                    data-i18n="historyStatMean" aria-pressed="true">Mean</button><button type="button"
+                                    data-stat="max" data-ui-icon-name="none" data-i18n="historyStatMax"
+                                    aria-pressed="false">Max</button><button type="button" data-stat="min"
+                                    data-ui-icon-name="none" data-i18n="historyStatMin"
+                                    aria-pressed="false">Min</button>
                             </div>
                         </div>
                     </div>
@@ -922,7 +923,7 @@
                                     <button class="quiet backend-sort-direction" data-i18n-aria="backendSortAscending"
                                         id="vhost-sort-direction" type="button">↑</button>
                                     <button class="quiet" hidden id="vhosts-entity-history-button" type="button"
- data-i18n="metricsHistoryOpenButton">Metrics</button>
+                                        data-i18n="metricsHistoryOpenButton">Metrics</button>
                                     <button class="outline" data-i18n="vhNew" id="vhost-new" type="button">New
                                         vhost</button>
                                 </div>
@@ -946,7 +947,7 @@
                                     <button class="outline" data-i18n="phpProfileToolbar"
                                         id="web-service-php-profiles-open" type="button">FastCGI profiles</button>
                                     <button class="quiet" hidden id="web-entity-history-button" type="button"
- data-i18n="metricsHistoryOpenButton">Metrics</button>
+                                        data-i18n="metricsHistoryOpenButton">Metrics</button>
                                     <button class="outline" data-i18n="webServiceNew" id="web-service-new"
                                         type="button">New Web Service</button>
                                 </div>
@@ -987,8 +988,8 @@
                                 data-i18n="dockerRefresh" id="docker-refresh" type="button">Refresh
                                 agents</button><button class="outline" data-i18n="dockerExpandAllMetrics"
                                 id="docker-metrics-toggle-all" type="button" aria-expanded="false" disabled>Expand all
-                                statistics</button><button class="quiet" hidden id="docker-entity-history-button" type="button"
- data-i18n="metricsHistoryOpenButton">Metrics</button><button class="quiet"
+                                statistics</button><button class="quiet" hidden id="docker-entity-history-button"
+                                type="button" data-i18n="metricsHistoryOpenButton">Metrics</button><button class="quiet"
                                 data-i18n="dockerAgentsSettings" id="docker-settings-open" type="button">Docker agents
                                 settings</button><button class="quiet" data-i18n="dockerHideDisabled"
                                 id="docker-hide-disabled" type="button" disabled>Hide disabled</button><button
@@ -1131,9 +1132,9 @@
                                     <input autocomplete="off" data-i18n-aria="aclProfileSearch"
                                         data-i18n-placeholder="aclProfileSearchPlaceholder" id="acl-profile-search"
                                         type="search" /><button class="quiet" data-i18n="aclDnsStatusOpen"
-                                        id="acl-dns-open" type="button">DNS/DDNS status</button><button
-                                        class="outline" data-i18n="aclProfileNew" id="acl-profile-new"
-                                        type="button">New profile</button>
+                                        id="acl-dns-open" type="button">DNS/DDNS status</button><button class="outline"
+                                        data-i18n="aclProfileNew" id="acl-profile-new" type="button">New
+                                        profile</button>
                                 </div>
                             </div>
                             <div class="entity-list" id="acl-profile-list"></div>
@@ -1210,7 +1211,8 @@
                                         data-i18n="certificateColumnUsage">Usage</span><span></span></div>
                                 <div id="certificate-list"></div>
                                 <details class="certificate-library-footer certificate-api-example">
-                                    <summary data-i18n="certificateSourcesTitle">Certificate sources and external renewal</summary>
+                                    <summary data-i18n="certificateSourcesTitle">Certificate sources and external
+                                        renewal</summary>
                                     <p class="fine" data-i18n="certificateHelp"></p>
                                     <code class="command" data-i18n="certificateHint"></code>
                                 </details>
@@ -1588,26 +1590,28 @@
                     </div>
                 </section>
                 <section class="panel" hidden="" id="panel-metrics-history">
-                    <nav aria-label="Metrics history views" class="settings-tabs mh-tabs" data-i18n-aria="metricsHistoryViews"
-                        id="mh-tabs" role="tablist">
+                    <nav aria-label="Metrics history views" class="settings-tabs mh-tabs"
+                        data-i18n-aria="metricsHistoryViews" id="mh-tabs" role="tablist">
                         <button aria-controls="mh-layout" aria-selected="true" data-i18n="metricsHistoryTabObjects"
                             data-mh-tab="objects" data-ui-icon-name="list" id="mh-tab-objects" role="tab" tabindex="0"
                             type="button">Objects</button>
                         <button aria-controls="mh-series" aria-selected="false" data-i18n="metricsHistoryTabProxy"
-                            data-mh-tab="proxy" data-ui-icon-name="activity" id="mh-tab-proxy" role="tab" tabindex="-1" type="button">Proxy</button>
+                            data-mh-tab="proxy" data-ui-icon-name="activity" id="mh-tab-proxy" role="tab" tabindex="-1"
+                            type="button">Proxy</button>
                         <button aria-controls="mh-series" aria-selected="false" data-i18n="metricsHistoryTabServers"
                             data-mh-tab="servers" data-ui-icon-name="cpu" id="mh-tab-servers" role="tab" tabindex="-1"
                             type="button">Servers</button>
                         <button aria-controls="mh-explorer" aria-selected="false" data-i18n="metricsHistoryTabExplorer"
-                            data-mh-tab="explorer" data-ui-icon-name="search" id="mh-tab-explorer" role="tab" tabindex="-1"
-                            type="button">Explorer</button>
+                            data-mh-tab="explorer" data-ui-icon-name="search" id="mh-tab-explorer" role="tab"
+                            tabindex="-1" type="button">Explorer</button>
                     </nav>
                     <div class="card mh-toolbar">
                         <div class="mh-ranges" id="mh-ranges" role="group" data-i18n-aria="metricsHistoryRange"
                             aria-label="Range"></div>
                         <label class="check compact-check mh-compare-toggle" for="mh-compare-previous"><input
                                 class="switch" id="mh-compare-previous" type="checkbox" /><span
-                                data-i18n="metricsHistoryComparePrevious">Compare with the previous period</span></label>
+                                data-i18n="metricsHistoryComparePrevious">Compare with the previous
+                                period</span></label>
                         <span class="fine mono mh-status" id="mh-status" role="status" aria-live="polite"></span>
                         <button class="quiet" data-i18n="refreshNow" id="mh-refresh" type="button">Refresh</button>
                     </div>
@@ -1631,7 +1635,8 @@
                         <aside class="card mh-explorer" aria-labelledby="mh-explorer-tree-title">
                             <h2 class="sr-only" id="mh-explorer-tree-title" data-i18n="metricsHistoryMetrics">Metrics
                             </h2>
-                            <label class="mh-search"><span class="sr-only" data-i18n="metricsHistorySearchMetrics">Search
+                            <label class="mh-search"><span class="sr-only"
+                                    data-i18n="metricsHistorySearchMetrics">Search
                                     metrics</span><input autocomplete="off" id="mh-explorer-search" type="search"
                                     data-i18n-placeholder="metricsHistorySearchMetricsPlaceholder"
                                     placeholder="Metric, vhost, backend, node…" /></label>
@@ -1650,12 +1655,13 @@
                                         second.</small>
                                 </div>
                                 <div class="mh-actions">
-                                    <button class="outline" data-i18n="metricsHistoryOneChart" data-ui-icon-name="none" id="mh-explorer-one-chart"
-                                        type="button">All on one chart</button>
-                                    <button class="outline" data-i18n="metricsHistorySeparateCharts" data-ui-icon-name="none" id="mh-explorer-separate"
-                                        type="button">Each on its own chart</button>
-                                    <button class="outline" data-i18n="metricsHistoryClear" data-ui-icon-name="eraser" id="mh-explorer-clear"
-                                        type="button">Clear</button>
+                                    <button class="outline" data-i18n="metricsHistoryOneChart" data-ui-icon-name="none"
+                                        id="mh-explorer-one-chart" type="button">All on one chart</button>
+                                    <button class="outline" data-i18n="metricsHistorySeparateCharts"
+                                        data-ui-icon-name="none" id="mh-explorer-separate" type="button">Each on its own
+                                        chart</button>
+                                    <button class="outline" data-i18n="metricsHistoryClear" data-ui-icon-name="eraser"
+                                        id="mh-explorer-clear" type="button">Clear</button>
                                 </div>
                                 <div class="mh-compare-chips" id="mh-explorer-chips"></div>
                                 <div class="mh-views" id="mh-views">
@@ -1664,12 +1670,12 @@
                                     <input autocomplete="off" data-i18n-aria="metricsHistoryViewName"
                                         data-i18n-placeholder="metricsHistoryViewName" id="mh-view-name" maxlength="64"
                                         aria-label="View name" placeholder="View name" type="text" />
-                                    <button class="outline" data-i18n="metricsHistoryViewSave" data-ui-icon-name="save" id="mh-view-save"
-                                        type="button">Save view</button>
-                                    <button class="quiet" data-i18n="metricsHistoryViewSaveNew" hidden data-ui-icon-name="plus" id="mh-view-new"
-                                        type="button">Save as new</button>
-                                    <button class="quiet" data-i18n="metricsHistoryViewLink" disabled data-ui-icon-name="copy" id="mh-view-link"
-                                        type="button">Copy link</button>
+                                    <button class="outline" data-i18n="metricsHistoryViewSave" data-ui-icon-name="save"
+                                        id="mh-view-save" type="button">Save view</button>
+                                    <button class="quiet" data-i18n="metricsHistoryViewSaveNew" hidden
+                                        data-ui-icon-name="plus" id="mh-view-new" type="button">Save as new</button>
+                                    <button class="quiet" data-i18n="metricsHistoryViewLink" disabled
+                                        data-ui-icon-name="copy" id="mh-view-link" type="button">Copy link</button>
                                     <button class="quiet" data-i18n="metricsHistoryViewDelete" disabled
                                         data-ui-icon-name="trash" id="mh-view-delete" type="button">Delete</button>
                                     <span class="fine mh-view-status" id="mh-view-status" role="status"
@@ -1682,7 +1688,8 @@
                     </div>
                     <div class="card mh-empty" id="mh-empty" hidden>
                         <h2 data-i18n="metricsHistoryEmptyTitle">Nothing is being collected per object yet</h2>
-                        <p class="fine" data-i18n="metricsHistoryEmptyText">Turn on vhost, backend, Web Service or Docker
+                        <p class="fine" data-i18n="metricsHistoryEmptyText">Turn on vhost, backend, Web Service or
+                            Docker
                             history in Settings → Local metrics → Per-object history. Data is written only while an
                             object changes.</p>
                         <button class="primary" data-i18n="metricsHistoryEnable" id="mh-empty-settings"
@@ -1710,12 +1717,14 @@
                                     <small class="mono" id="mh-sub"></small>
                                 </div>
                                 <div class="mh-actions">
-                                    <button class="outline" data-i18n="metricsHistoryOpenTab" data-ui-icon-name="external" id="mh-open-tab"
-                                        type="button">Open in tab</button>
-                                    <button class="outline" data-i18n="metricsHistoryAddCompare" data-ui-icon-name="compare" id="mh-add-compare"
-                                        type="button">+ Add to comparison</button>
+                                    <button class="outline" data-i18n="metricsHistoryOpenTab"
+                                        data-ui-icon-name="external" id="mh-open-tab" type="button">Open in tab</button>
+                                    <button class="outline" data-i18n="metricsHistoryAddCompare"
+                                        data-ui-icon-name="compare" id="mh-add-compare" type="button">+ Add to
+                                        comparison</button>
                                     <select class="mh-compare-pick" id="mh-compare-pick" hidden
-                                        data-i18n-aria="metricsHistoryAddCompare" aria-label="Add to comparison"></select>
+                                        data-i18n-aria="metricsHistoryAddCompare"
+                                        aria-label="Add to comparison"></select>
                                 </div>
                                 <div class="mh-compare-chips" id="mh-compare-chips" hidden></div>
                             </div>
@@ -1724,7 +1733,8 @@
                             <div class="card mh-top">
                                 <div class="mh-top-head">
                                     <h3 data-i18n="metricsHistoryTop">Most active in this range</h3>
-                                    <label><span data-i18n="metricsHistorySortBy">Sort by</span><select id="mh-top-sort">
+                                    <label><span data-i18n="metricsHistorySortBy">Sort by</span><select
+                                            id="mh-top-sort">
                                             <option value="requests" data-i18n="metricsHistoryRequests">Requests
                                             </option>
                                             <option value="errors" data-i18n="metricsHistoryErrors">Errors</option>
@@ -1759,10 +1769,10 @@
                                 <option data-i18n="logAllVhosts" value="*">All vhosts</option>
                             </select></label><button class="quiet" data-i18n="cacheRefresh" id="cache-refresh"
                             type="button">Refresh</button><button class="quiet" data-i18n="settings"
-                            id="cache-panel-settings" type="button">Settings</button><button
-                            class="quiet" data-i18n="metricsHistoryOpenButton" hidden id="cache-metrics-button"
-                            type="button">Metrics</button><button class="quiet" data-i18n="cacheColdCleanup" id="cache-panel-cleanup"
-                            type="button">Clean cold
+                            id="cache-panel-settings" type="button">Settings</button><button class="quiet"
+                            data-i18n="metricsHistoryOpenButton" hidden id="cache-metrics-button"
+                            type="button">Metrics</button><button class="quiet" data-i18n="cacheColdCleanup"
+                            id="cache-panel-cleanup" type="button">Clean cold
                             cache</button><button class="outline" data-i18n="cachePurgeScope" id="cache-panel-purge"
                             type="button">Purge selected scope</button><button class="outline"
                             data-i18n="cacheInvalidationOpen" id="cache-invalidation-open" type="button">Purge /
@@ -1925,8 +1935,8 @@
                                 <option data-i18n="logAllVhosts" value="*">All vhosts</option>
                             </select></label><button class="quiet" data-i18n="cacheRefresh" id="transform-refresh"
                             type="button">Refresh</button><button class="quiet" data-i18n="settings"
-                            id="transform-panel-settings" type="button">Settings</button><button
-                            class="quiet" data-i18n="metricsHistoryOpenButton" hidden id="transform-metrics-button"
+                            id="transform-panel-settings" type="button">Settings</button><button class="quiet"
+                            data-i18n="metricsHistoryOpenButton" hidden id="transform-metrics-button"
                             type="button">Metrics</button>
                         <div class="cache-toolbar-status"><span class="fine" id="transform-panel-state"
                                 role="status"></span><label class="check cache-live-toggle"><input class="switch"
@@ -2378,7 +2388,8 @@
                                     <div class="appearance-settings-grid appearance-chart-settings">
                                         <label><span data-i18n="chartStyle">Chart style</span><select
                                                 id="ui-chart-style">
-                                                <option data-i18n="chartStyleDefault" value="default">Default · follows theme</option>
+                                                <option data-i18n="chartStyleDefault" value="default">Default · follows
+                                                    theme</option>
                                                 <option data-i18n="chartStyleSoft" value="soft">Soft</option>
                                                 <option data-i18n="chartStyleTechnical" value="technical">Technical
                                                 </option>
@@ -2400,13 +2411,20 @@
                                                 </option>
                                                 <option data-i18n="chartStyleColorblind" value="colorblind">Colorblind
                                                     safe</option>
-                                                <option data-i18n="chartStyleOlive" value="olive">Olive · Dark theme</option>
-                                                <option data-i18n="chartStyleMint" value="mint">Mint · Ultra dark theme</option>
-                                                <option data-i18n="chartStyleSage" value="sage">Sage · Light theme</option>
-                                                <option data-i18n="chartStyleCream" value="cream">Cream · Warm cream theme</option>
-                                                <option data-i18n="chartStyleGraphite" value="graphite">Graphite · Graphite theme</option>
-                                                <option data-i18n="chartStyleEspresso" value="espresso">Espresso · Espresso theme</option>
-                                                <option data-i18n="chartStyleMist" value="mist">Mist · Mist theme</option>
+                                                <option data-i18n="chartStyleOlive" value="olive">Olive · Dark theme
+                                                </option>
+                                                <option data-i18n="chartStyleMint" value="mint">Mint · Ultra dark theme
+                                                </option>
+                                                <option data-i18n="chartStyleSage" value="sage">Sage · Light theme
+                                                </option>
+                                                <option data-i18n="chartStyleCream" value="cream">Cream · Warm cream
+                                                    theme</option>
+                                                <option data-i18n="chartStyleGraphite" value="graphite">Graphite ·
+                                                    Graphite theme</option>
+                                                <option data-i18n="chartStyleEspresso" value="espresso">Espresso ·
+                                                    Espresso theme</option>
+                                                <option data-i18n="chartStyleMist" value="mist">Mist · Mist theme
+                                                </option>
                                             </select></label>
                                         <label class="check appearance-chart-axes-setting"><input class="switch"
                                                 id="ui-chart-axes" type="checkbox" /><span><b data-i18n="chartAxes">Show
@@ -3359,8 +3377,8 @@
                                         wire-only and do not change cache freshness.</p>
                                 </div>
                                 <div class="form-actions"><button class="primary" data-i18n="saveCache"
-                                        type="submit">Save</button><button class="outline"
-                                        data-i18n="purgeCache" id="purge-cache" type="button">Purge all cache</button>
+                                        type="submit">Save</button><button class="outline" data-i18n="purgeCache"
+                                        id="purge-cache" type="button">Purge all cache</button>
                                 </div>
                             </form>
                         </div>
@@ -3477,7 +3495,7 @@
                         </div>
                         <div aria-labelledby="settings-tab-local-metrics" class="settings-page"
                             data-settings-page="local-metrics" hidden id="settings-page-local-metrics" role="tabpanel">
-                            <form class="card edit-form local-metrics-editor" id="local-metrics-form">
+                            <form class="card edit-form" id="local-metrics-form">
                                 <div class="card-heading">
                                     <div><span class="small-label" data-i18n="localMetricsSubtitle">LOCAL
                                             OBSERVABILITY</span>
@@ -3511,9 +3529,11 @@
                                                 <span class="local-metrics-retention-input"><input
                                                         id="local-metrics-retention" type="number" min="1" max="8760"
                                                         step="1" value="24" required /><select
-                                                        aria-label="Retention unit" data-i18n-aria="localMetricsRetentionUnit"
+                                                        aria-label="Retention unit"
+                                                        data-i18n-aria="localMetricsRetentionUnit"
                                                         id="local-metrics-retention-unit">
-                                                        <option data-i18n="localMetricsHours" value="hours">hours</option>
+                                                        <option data-i18n="localMetricsHours" value="hours">hours
+                                                        </option>
                                                         <option data-i18n="localMetricsDays" value="days">days</option>
                                                     </select></span>
                                                 <small data-i18n="localMetricsRetentionNote">1 hour to 365 days ·
@@ -4528,9 +4548,10 @@
                                 </div>
                                 <p class="fine" data-i18n="tlsPolicyHelp">Global defaults for TLS frontends. Per-vhost
                                     overrides can narrow versions/ciphers. HTTP/3 requires TLS 1.3.</p>
-                                <div class="switch-grid tls-version-switches"><label class="check"><input class="switch" id="tls-policy-12"
-                                            type="checkbox" /><span>TLS 1.2</span></label><label class="check"><input
-                                            class="switch" id="tls-policy-13" type="checkbox" /><span>TLS
+                                <div class="switch-grid tls-version-switches"><label class="check"><input class="switch"
+                                            id="tls-policy-12" type="checkbox" /><span>TLS 1.2</span></label><label
+                                        class="check"><input class="switch" id="tls-policy-13"
+                                            type="checkbox" /><span>TLS
                                             1.3</span></label></div>
                                 <label><span data-i18n="tlsCiphers">Cipher suites (one per line; empty = rustls
                                         defaults)</span><textarea id="tls-policy-ciphers" rows="8"
@@ -4589,8 +4610,8 @@
                                 <label class="sr-only" for="config-editor">JSON</label><textarea id="config-editor"
                                     rows="24" spellcheck="false"></textarea>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
-                                        id="save-json">Save</button><span class="fine"
-                                        data-i18n="noRestart">Listener changes require restart; other settings apply
+                                        id="save-json">Save</button><span class="fine" data-i18n="noRestart">Listener
+                                        changes require restart; other settings apply
                                         live.</span></div>
                             </article>
                         </div>
@@ -5093,9 +5114,9 @@ curl -sS -D - -o /dev/null \
             <div><span class="small-label">ACL / DNS</span>
                 <h2 data-i18n="aclDnsStatusTitle" id="acl-dns-title">DNS/DDNS ACL resolver status</h2>
             </div>
-            <div class="window-tools"><button class="quiet" data-i18n="aclDnsStatusRefresh"
-                    id="acl-dns-status-refresh" type="button">Refresh DNS status</button><button class="outline"
-                    data-i18n="close" id="acl-dns-close" type="button">Close</button></div>
+            <div class="window-tools"><button class="quiet" data-i18n="aclDnsStatusRefresh" id="acl-dns-status-refresh"
+                    type="button">Refresh DNS status</button><button class="outline" data-i18n="close"
+                    id="acl-dns-close" type="button">Close</button></div>
         </div>
         <article class="card audit-dialog-card">
             <p class="fine" data-i18n="aclDnsStatusHelp">Shows the addresses currently permitted by DNS ACL rules,
@@ -5230,8 +5251,9 @@ curl -sS -D - -o /dev/null \
                 <h2 id="history-chart-title"></h2>
             </div>
             <div class="window-tools"><span class="fine" id="history-chart-status"></span><button class="quiet"
-                    data-i18n="historyChartBack" hidden data-ui-icon-name="undo" id="history-chart-back" type="button">Zoom out</button><button
-                    class="quiet" data-i18n="historyChartReset" hidden data-ui-icon-name="expand" id="history-chart-reset" type="button">Full
+                    data-i18n="historyChartBack" hidden data-ui-icon-name="undo" id="history-chart-back"
+                    type="button">Zoom out</button><button class="quiet" data-i18n="historyChartReset" hidden
+                    data-ui-icon-name="expand" id="history-chart-reset" type="button">Full
                     range</button><button class="outline" data-i18n="close" id="history-chart-close"
                     type="button">Close</button></div>
         </div>
@@ -5591,9 +5613,9 @@ curl -sS -D - -o /dev/null \
                                     data-i18n="webServicePhpEndpointHelp">Unix: unix:/run/php/php-fpm.sock. TCP:
                                     tcp:127.0.0.1:9000 or tcp:[::1]:9000. TCP is intentionally limited to loopback
                                     addresses.</small></label>
-                            <label><span data-i18n="webServicePhpExtensions">Script extensions</span><input id="web-service-php-extensions" maxlength="512"
-                                    placeholder="php, phtml" /><small class="fine"
-                                    data-i18n="phpHintExtensions">Comma-separated extensions without dots
+                            <label><span data-i18n="webServicePhpExtensions">Script extensions</span><input
+                                    id="web-service-php-extensions" maxlength="512" placeholder="php, phtml" /><small
+                                    class="fine" data-i18n="phpHintExtensions">Comma-separated extensions without dots
                                     (e.g.
                                     php, phtml). Only listed types are executed as PHP.</small></label>
                         </div>
@@ -5609,7 +5631,9 @@ curl -sS -D - -o /dev/null \
                                     <summary data-i18n-aria="phpHintPassAuthorization"
                                         aria-label="Authorization forwarding information">i</summary>
                                     <div class="metric-info-popover">
-                                        <p class="fine" data-i18n="phpHintPassAuthorization">Pass the incoming Authorization header as HTTP_AUTHORIZATION to the FastCGI application (API/Bearer/Basic authentication). Disable if not needed.</p>
+                                        <p class="fine" data-i18n="phpHintPassAuthorization">Pass the incoming
+                                            Authorization header as HTTP_AUTHORIZATION to the FastCGI application
+                                            (API/Bearer/Basic authentication). Disable if not needed.</p>
                                     </div>
                                 </details>
                             </div>
@@ -5635,15 +5659,19 @@ curl -sS -D - -o /dev/null \
                         <div class="vh-grid">
                             <label><span data-i18n="webServicePhpConnectTimeout">Connect timeout (ms)</span><input
                                     id="web-service-php-connect-timeout" min="50" max="60000" step="1"
-                                    type="number" /><small class="fine" data-i18n="phpHintConnectTimeout">FastCGI socket connection timeout in milliseconds: 1000 = 1 second. Range: 50-60000.</small></label>
+                                    type="number" /><small class="fine" data-i18n="phpHintConnectTimeout">FastCGI socket
+                                    connection timeout in milliseconds: 1000 = 1 second. Range:
+                                    50-60000.</small></label>
                             <label><span data-i18n="webServicePhpRequestTimeout">Total FastCGI request timeout
                                     (ms)</span><input id="web-service-php-request-timeout" min="100" max="3600000"
                                     step="1" type="number" /><small class="fine" data-i18n="phpHintRequestTimeout">Time
                                     for the complete FastCGI exchange; e.g.
                                     30000 = 30 s (100-3600000).</small></label>
-                            <label><span data-i18n="webServicePhpConcurrency">Max concurrent FastCGI requests</span><input
-                                    id="web-service-php-concurrency" min="1" max="4096" step="1" type="number" /><small
-                                    class="fine" data-i18n="phpHintConcurrency">Maximum concurrent FastCGI requests (PHP, CGI) per service: e.g. 64. Exhaustion returns 503. Range: 1-4096.</small></label>
+                            <label><span data-i18n="webServicePhpConcurrency">Max concurrent FastCGI
+                                    requests</span><input id="web-service-php-concurrency" min="1" max="4096" step="1"
+                                    type="number" /><small class="fine" data-i18n="phpHintConcurrency">Maximum
+                                    concurrent FastCGI requests (PHP, CGI) per service: e.g. 64. Exhaustion returns 503.
+                                    Range: 1-4096.</small></label>
                             <label><span data-i18n="webServicePhpBodyLimit">FastCGI request body limit (bytes, 0 =
                                     unlimited)</span><input id="web-service-php-body-limit" min="0" max="8589934592"
                                     step="1" type="number" /><small class="fine" data-i18n="phpHintBodyLimit">Bytes, not
@@ -5656,7 +5684,9 @@ curl -sS -D - -o /dev/null \
                                     65536 = 64 KiB (4096-1048576).</small></label>
                             <label><span data-i18n="webServicePhpStderrLimit">Max FastCGI stderr log bytes</span><input
                                     id="web-service-php-stderr-limit" min="0" max="65536" step="1"
-                                    type="number" /><small class="fine" data-i18n="phpHintStderrLimit">Maximum FastCGI STDERR bytes logged per request: e.g. 4096. 0 disables stderr capture (max 65536).</small></label>
+                                    type="number" /><small class="fine" data-i18n="phpHintStderrLimit">Maximum FastCGI
+                                    STDERR bytes logged per request: e.g. 4096. 0 disables stderr capture (max
+                                    65536).</small></label>
                         </div>
                     </section>
                     <section class="vh-wide vh-setting-section web-service-setting-section">
@@ -5806,7 +5836,8 @@ RewriteRule . /index.php [L]</code></pre>
             <p data-i18n="phpHintPathInfo">Allows /static.php/skins/file.css to run the existing static.php script with
                 PATH_INFO=/skins/file.css. Needed by Roundcube static.php routes; usually not required for WordPress.
                 Off by default.</p>
-            <p data-i18n="phpHintPassAuthorization">Pass the incoming Authorization header as HTTP_AUTHORIZATION to the FastCGI application (API/Bearer/Basic authentication). Disable if not needed.</p>
+            <p data-i18n="phpHintPassAuthorization">Pass the incoming Authorization header as HTTP_AUTHORIZATION to the
+                FastCGI application (API/Bearer/Basic authentication). Disable if not needed.</p>
             <h3 data-i18n="webServicePhpDocsEndpointTitle">Endpoint syntax</h3>
             <pre><code>unix:/run/php/php_wordpress.sock
 tcp:127.0.0.1:9000
@@ -5902,7 +5933,8 @@ log_errors = On</code></pre>
             <div class="vh-live-summary" id="vhost-health-live"></div>
             <nav aria-label="Vhost configuration" class="vh-tabs" id="vhost-tabs"></nav>
             <div id="vhost-fields"></div>
-            <div class="form-actions"><button class="primary" data-i18n="apply" id="vhost-save" type="submit">Save</button><button class="quiet" data-i18n="vhReset" id="vhost-reset"
+            <div class="form-actions"><button class="primary" data-i18n="apply" id="vhost-save"
+                    type="submit">Save</button><button class="quiet" data-i18n="vhReset" id="vhost-reset"
                     type="button">Discard changes</button><button class="quiet" data-editor-cancel="vhost"
                     data-i18n="vhCancel" type="button">Cancel</button></div>
             <p class="fine" data-i18n="vhSafetyHint">Private IP binding is not authentication. Keep firewall/ACL rules.
@@ -6015,8 +6047,8 @@ log_errors = On</code></pre>
             <p class="fine" data-i18n="aclProfileCombineHelp">Country and IP exceptions use OR inside
                 this profile. Explicit deny rules and blocked countries win; attached profile, vhost and
                 location policies must still all pass.</p>
-            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Save</button><button class="quiet" data-i18n="vhCancel" id="acl-profile-reset"
-                    type="button">Cancel</button></div>
+            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Save</button><button
+                    class="quiet" data-i18n="vhCancel" id="acl-profile-reset" type="button">Cancel</button></div>
         </form>
     </dialog>
     <dialog aria-labelledby="redirect-editor-title" class="vhost-dialog" id="redirect-dialog">
@@ -6085,7 +6117,8 @@ log_errors = On</code></pre>
                     </section>
                 </section>
             </div>
-            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Save</button><button class="quiet" data-i18n="vhReset" id="redirect-reset" type="button">Discard
+            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Save</button><button
+                    class="quiet" data-i18n="vhReset" id="redirect-reset" type="button">Discard
                     changes</button><button class="quiet" data-editor-cancel="redirect" data-i18n="vhCancel"
                     type="button">Cancel</button></div>
             <p class="fine" data-i18n="redirectSafetyHint">Redirect hosts do not contact a backend. Global host ACLs
@@ -6207,7 +6240,8 @@ log_errors = On</code></pre>
                         headers.</p>
                 </section>
             </div>
-            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Save</button><button class="quiet" data-i18n="vhReset" id="notfound-reset" type="button">Discard
+            <div class="form-actions"><button class="primary" data-i18n="apply" type="submit">Save</button><button
+                    class="quiet" data-i18n="vhReset" id="notfound-reset" type="button">Discard
                     changes</button><button class="quiet" data-editor-cancel="notfound" data-i18n="vhCancel"
                     type="button">Cancel</button></div>
         </form>
@@ -6223,7 +6257,8 @@ log_errors = On</code></pre>
             <div class="vh-live-summary" id="stream-live-summary"></div>
             <nav aria-label="Stream configuration" class="vh-tabs" id="stream-tabs"></nav>
             <div id="stream-fields"></div>
-            <div class="form-actions"><button class="primary" data-i18n="apply" id="stream-save" type="submit">Save</button><button class="quiet" data-i18n="vhReset" id="stream-reset"
+            <div class="form-actions"><button class="primary" data-i18n="apply" id="stream-save"
+                    type="submit">Save</button><button class="quiet" data-i18n="vhReset" id="stream-reset"
                     type="button">Discard changes</button><button class="quiet" data-editor-cancel="stream"
                     data-i18n="vhCancel" type="button">Cancel</button></div>
             <p class="fine" data-i18n="streamRestartHelp">Changing a stream listener requires a RustProxy restart.</p>
