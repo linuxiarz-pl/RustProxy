@@ -135,8 +135,7 @@ async fn local_metrics_history_validates_cursor_and_projection() {
 }
 #[tokio::test]
 async fn local_metrics_storage_is_session_only_and_available_when_disabled() {
-    let (router, store, dir, secret, _) =
-        fixture_with_metrics_dir(Config::default(), true).await;
+    let (router, store, dir, secret, _) = fixture_with_metrics_dir(Config::default(), true).await;
     let anon = router
         .clone()
         .oneshot(
@@ -227,7 +226,9 @@ async fn metric_views_can_be_created_edited_and_deleted() {
         .unwrap();
     assert_eq!(anonymous.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(
-        call("POST", "/api/metric-views", Some(view.clone()), false).await.status(),
+        call("POST", "/api/metric-views", Some(view.clone()), false)
+            .await
+            .status(),
         StatusCode::FORBIDDEN
     );
     let created = call("POST", "/api/metric-views", Some(view.clone()), true).await;
@@ -235,12 +236,16 @@ async fn metric_views_can_be_created_edited_and_deleted() {
     let id = json_body(created).await["id"].as_str().unwrap().to_owned();
     assert_eq!(id.len(), 8);
     assert_eq!(
-        call("POST", "/api/metric-views", Some(view.clone()), true).await.status(),
+        call("POST", "/api/metric-views", Some(view.clone()), true)
+            .await
+            .status(),
         StatusCode::CONFLICT
     );
     let invalid = json!({"name": "Bad", "metrics": [{"path": "metrics"}]});
     assert_eq!(
-        call("POST", "/api/metric-views", Some(invalid), true).await.status(),
+        call("POST", "/api/metric-views", Some(invalid), true)
+            .await
+            .status(),
         StatusCode::UNPROCESSABLE_ENTITY
     );
     let second = call(
@@ -254,32 +259,96 @@ async fn metric_views_can_be_created_edited_and_deleted() {
     let edited = json!({"name": "Ruch i błędy",
         "metrics": [{"path": "/metrics/requests", "rate": true, "chart": 1}, {"path": "/metrics/errors", "rate": true, "chart": 1}]});
     assert_eq!(
-        call("PUT", &format!("/api/metric-views/{id}"), Some(edited), true).await.status(),
+        call(
+            "PUT",
+            &format!("/api/metric-views/{id}"),
+            Some(edited),
+            true
+        )
+        .await
+        .status(),
         StatusCode::NO_CONTENT
     );
     assert_eq!(
-        call("PUT", &format!("/api/metric-views/{id}"), Some(json!({"name": "CPU", "metrics": [{"path": "/metrics/requests", "chart": 1}]})), true)
-            .await
-            .status(),
+        call(
+            "PUT",
+            &format!("/api/metric-views/{id}"),
+            Some(json!({"name": "CPU", "metrics": [{"path": "/metrics/requests", "chart": 1}]})),
+            true
+        )
+        .await
+        .status(),
         StatusCode::CONFLICT
     );
     let listing = json_body(call("GET", "/api/metric-views", None, false).await).await;
     assert_eq!(listing.as_array().unwrap().len(), 2);
-    let first = listing.as_array().unwrap().iter().find(|entry| entry["id"] == id.as_str()).unwrap();
+    let first = listing
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["id"] == id.as_str())
+        .unwrap();
     assert_eq!(first["name"], "Ruch i błędy");
     assert_eq!(first["metrics"][1]["chart"], 1);
     assert_eq!(first["metrics"][1]["path"], "/metrics/errors");
     assert_eq!(first["range"], Value::Null);
+
+    let sixty_four: Vec<_> = (0..64)
+        .map(|index| json!({"path": format!("/metrics/metric_{index}"), "rate": false, "chart": index + 1}))
+        .collect();
+    let full_view = json!({"name": "64 metryki", "metrics": sixty_four});
     assert_eq!(
-        call("DELETE", &format!("/api/metric-views/{id}"), None, true).await.status(),
+        call(
+            "PUT",
+            &format!("/api/metric-views/{id}"),
+            Some(full_view.clone()),
+            true
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    let saved = json_body(call("GET", "/api/metric-views", None, false).await).await;
+    let full = saved
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["id"] == id.as_str())
+        .unwrap();
+    assert_eq!(full["metrics"].as_array().unwrap().len(), 64);
+    assert_eq!(full["metrics"][63]["chart"], 64);
+    let mut sixty_five = full_view;
+    sixty_five["metrics"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"path": "/metrics/metric_64", "chart": 64}));
+    assert_eq!(
+        call(
+            "PUT",
+            &format!("/api/metric-views/{id}"),
+            Some(sixty_five),
+            true
+        )
+        .await
+        .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        call("DELETE", &format!("/api/metric-views/{id}"), None, true)
+            .await
+            .status(),
         StatusCode::NO_CONTENT
     );
     assert_eq!(
-        call("DELETE", &format!("/api/metric-views/{id}"), None, true).await.status(),
+        call("DELETE", &format!("/api/metric-views/{id}"), None, true)
+            .await
+            .status(),
         StatusCode::NOT_FOUND
     );
     assert_eq!(
-        call("PUT", "/api/metric-views/../x", Some(view), true).await.status(),
+        call("PUT", "/api/metric-views/../x", Some(view), true)
+            .await
+            .status(),
         StatusCode::NOT_FOUND
     );
     assert_eq!(store.list_metric_views("owner").await.unwrap().len(), 1);

@@ -14,12 +14,11 @@ html:is([data-theme=cream], [data-theme=mist], [data-theme=paper]) :is(.card, .s
 }
 
 .stats-grid.cache-stats {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 }
 
 .stats-grid.cache-stats>.stat {
-  flex: 1 1 190px;
   min-width: 0;
 }
 
@@ -2046,7 +2045,7 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   border-radius: var(--rp-radius-surface) !important;
 }
 
-html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(button:not(.nav):not(.file-log-tab):not(.vhost-backend-trigger):not(.location-tab):not(.draft-dock-open):not(.draft-dock-remove), input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea, .pill, .vhost-backend-protocol-badge, .overview-widget-type, .quiet, .outline, .primary, .code, .command, .dashboard-widget-toggle, .settings-tabs button, .overview-inline-restore),
+html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(button:not(.nav):not(.file-log-tab):not(.vhost-backend-trigger):not(.location-tab):not(.draft-dock-open):not(.draft-dock-remove):not(.local-panel-history-stats > button), input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea, .pill, .vhost-backend-protocol-badge, .overview-widget-type, .quiet, .outline, .primary, .code, .command, .dashboard-widget-toggle, .settings-tabs button, .overview-inline-restore),
 html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(.nav, .file-log-tab, .vhost-backend-trigger, .backend-column-options, .docker-service-quick-actions a, .docker-service-quick-actions button, .docker-view-toggle, .provider-picker, .renewal-meta-item) {
   border-radius: var(--rp-radius-control) !important;
 }
@@ -2202,7 +2201,6 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   min-width: 100px;
 }
 
-/* Dashboard mode is a temporary override, not another settings form. */
 .page-intro .overview-samples-toolbar #overview-history-downsampling {
   white-space: nowrap;
   min-width: 52px;
@@ -2211,7 +2209,6 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
 }
 
 .page-intro .overview-samples-toolbar #overview-history-step {
-  /* Global form selects use width: 100%; the history step must be compact. */
   flex: 0 0 84px;
   width: 84px;
   min-width: 84px;

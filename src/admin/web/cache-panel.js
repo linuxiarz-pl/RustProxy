@@ -288,6 +288,36 @@
     }
     function refresh() { return rustProxyRefresh.manual("cache"); }
 
+    const extraMetricsToggle = $("cache-extra-metrics");
+    const extraMetric = $("cache-extra-stat");
+    if (extraMetricsToggle && extraMetric) {
+        const grid = extraMetric.parentElement;
+        const firstMetric = grid.firstElementChild;
+        const ninthMetric = extraMetric.previousElementSibling;
+        let manuallyExpanded = false;
+        const syncExtraMetric = () => {
+            const width = grid.getBoundingClientRect().width;
+            if (!width) return;
+            const style = getComputedStyle(grid);
+            const gap = Number.parseFloat(style.columnGap) || 0;
+            const tileMin = Number.parseFloat(style.getPropertyValue("--cache-ten-tile-min")) || 190;
+            const tenFit = width >= 10 * tileMin + 9 * gap;
+            grid.classList.toggle("cache-ten-columns", tenFit);
+            const wrapped = Math.abs(ninthMetric.getBoundingClientRect().top - firstMetric.getBoundingClientRect().top) > 1;
+            const autoShow = tenFit || wrapped;
+            const expanded = autoShow || manuallyExpanded;
+            extraMetric.hidden = !expanded;
+            extraMetricsToggle.hidden = autoShow;
+            extraMetricsToggle.setAttribute("aria-expanded", String(expanded));
+        };
+        extraMetricsToggle.addEventListener("click", () => {
+            manuallyExpanded = !manuallyExpanded;
+            syncExtraMetric();
+        });
+        if (typeof ResizeObserver === "function") new ResizeObserver(syncExtraMetric).observe(grid);
+        else window.addEventListener("resize", syncExtraMetric);
+        syncExtraMetric();
+    }
     initializeLiveChartLimit();
     $("cache-live-samples")?.addEventListener("change", event => setLiveChartLimit(event.currentTarget.value));
     $("cache-scope").addEventListener("change", () => { offset = 0; resetLiveChart(); generation++; void refresh(); });

@@ -5788,6 +5788,7 @@ button.cert-summary-tile:hover {
   cursor: pointer;
 }
 
+
 .local-panel-history-stats>button+button {
   border-left: 1px solid var(--line);
 }
@@ -6076,6 +6077,56 @@ html[data-button-style=compact] .file-log-tab {
   align-items: center;
   gap: 10px 16px;
   padding: 12px 14px;
+}
+
+.mh-selected-panel {
+  padding: 0;
+}
+
+.mh-selected-panel>.mh-selected-summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+  padding: 12px 14px;
+}
+
+.mh-selected-panel>.mh-selected-summary::-webkit-details-marker {
+  display: none;
+}
+
+.mh-selected-panel>.mh-selected-summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-inline-start: auto;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform .12s ease;
+}
+
+.mh-selected-panel[open]>.mh-selected-summary::after {
+  transform: rotate(225deg);
+}
+
+.mh-selected-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 0 14px 12px;
+}
+
+.mh-selected-body>small {
+  flex: 1 1 100%;
+  color: var(--text-subtle);
+  font-size: 10px;
+}
+
+.mh-selected-body>.mh-actions {
+  flex-basis: 100%;
+  justify-content: flex-end;
 }
 
 .mh-head-text {
@@ -6577,6 +6628,344 @@ html[data-button-style=compact] .file-log-tab {
 .local-panel-history-series-7 {
   stroke: var(--chart-octonary);
   --history-series-color: var(--chart-octonary);
+}
+
+
+.local-panel-history-series-8 {
+  stroke: color-mix(in srgb, var(--chart-accent) 65%, var(--chart-tertiary));
+  --history-series-color: color-mix(in srgb, var(--chart-accent) 65%, var(--chart-tertiary));
+  stroke-dasharray: 6 3;
+}
+
+.local-panel-history-series-9 {
+  stroke: color-mix(in srgb, var(--chart-secondary) 65%, var(--chart-quaternary));
+  --history-series-color: color-mix(in srgb, var(--chart-secondary) 65%, var(--chart-quaternary));
+  stroke-dasharray: 6 3;
+}
+
+.local-panel-history-series-10 {
+  stroke: color-mix(in srgb, var(--chart-tertiary) 65%, var(--chart-quinary));
+  --history-series-color: color-mix(in srgb, var(--chart-tertiary) 65%, var(--chart-quinary));
+  stroke-dasharray: 6 3;
+}
+
+.local-panel-history-series-11 {
+  stroke: color-mix(in srgb, var(--chart-quaternary) 65%, var(--chart-senary));
+  --history-series-color: color-mix(in srgb, var(--chart-quaternary) 65%, var(--chart-senary));
+  stroke-dasharray: 6 3;
+}
+
+.local-panel-history-series-12 {
+  stroke: color-mix(in srgb, var(--chart-quinary) 65%, var(--chart-septenary));
+  --history-series-color: color-mix(in srgb, var(--chart-quinary) 65%, var(--chart-septenary));
+  stroke-dasharray: 6 3;
+}
+
+.local-panel-history-series-13 {
+  stroke: color-mix(in srgb, var(--chart-senary) 65%, var(--chart-octonary));
+  --history-series-color: color-mix(in srgb, var(--chart-senary) 65%, var(--chart-octonary));
+  stroke-dasharray: 6 3;
+}
+
+.local-panel-history-series-14 {
+  stroke: color-mix(in srgb, var(--chart-septenary) 65%, var(--chart-accent));
+  --history-series-color: color-mix(in srgb, var(--chart-septenary) 65%, var(--chart-accent));
+  stroke-dasharray: 6 3;
+}
+
+.local-panel-history-series-15 {
+  stroke: color-mix(in srgb, var(--chart-octonary) 65%, var(--chart-secondary));
+  --history-series-color: color-mix(in srgb, var(--chart-octonary) 65%, var(--chart-secondary));
+  stroke-dasharray: 6 3;
+}
+
+
+.local-panel-history-series-16 {
+  stroke: color-mix(in srgb, var(--chart-accent) 72%, var(--text-subtle));
+  --history-series-color: color-mix(in srgb, var(--chart-accent) 72%, var(--text-subtle));
+  stroke-dasharray: 3 3;
+}
+
+.local-panel-history-series-17 {
+  stroke: color-mix(in srgb, var(--chart-secondary) 72%, var(--text-subtle));
+  --history-series-color: color-mix(in srgb, var(--chart-secondary) 72%, var(--text-subtle));
+  stroke-dasharray: 3 3;
+}
+
+.local-panel-history-series-18 {
+  stroke: color-mix(in srgb, var(--chart-tertiary) 72%, var(--text-subtle));
+  --history-series-color: color-mix(in srgb, var(--chart-tertiary) 72%, var(--text-subtle));
+  stroke-dasharray: 3 3;
+}
+
+.local-panel-history-series-19 {
+  stroke: color-mix(in srgb, var(--chart-quaternary) 72%, var(--text-subtle));
+  --history-series-color: color-mix(in srgb, var(--chart-quaternary) 72%, var(--text-subtle));
+  stroke-dasharray: 3 3;
+}
+
+.local-panel-history-series-20 {
+  stroke: color-mix(in srgb, var(--chart-quinary) 72%, var(--text-subtle));
+  --history-series-color: color-mix(in srgb, var(--chart-quinary) 72%, var(--text-subtle));
+  stroke-dasharray: 3 3;
+}
+
+.local-panel-history-series-21 {
+  stroke: color-mix(in srgb, var(--chart-senary) 72%, var(--text-subtle));
+  --history-series-color: color-mix(in srgb, var(--chart-senary) 72%, var(--text-subtle));
+  stroke-dasharray: 3 3;
+}
+
+.local-panel-history-series-22 {
+  stroke: color-mix(in srgb, var(--chart-septenary) 72%, var(--text-subtle));
+  --history-series-color: color-mix(in srgb, var(--chart-septenary) 72%, var(--text-subtle));
+  stroke-dasharray: 3 3;
+}
+
+.local-panel-history-series-23 {
+  stroke: color-mix(in srgb, var(--chart-octonary) 72%, var(--text-subtle));
+  --history-series-color: color-mix(in srgb, var(--chart-octonary) 72%, var(--text-subtle));
+  stroke-dasharray: 3 3;
+}
+
+.local-panel-history-series-24 {
+  stroke: color-mix(in srgb, var(--chart-accent) 65%, var(--chart-quaternary));
+  --history-series-color: color-mix(in srgb, var(--chart-accent) 65%, var(--chart-quaternary));
+  stroke-dasharray: 8 3;
+}
+
+.local-panel-history-series-25 {
+  stroke: color-mix(in srgb, var(--chart-secondary) 65%, var(--chart-quinary));
+  --history-series-color: color-mix(in srgb, var(--chart-secondary) 65%, var(--chart-quinary));
+  stroke-dasharray: 8 3;
+}
+
+.local-panel-history-series-26 {
+  stroke: color-mix(in srgb, var(--chart-tertiary) 65%, var(--chart-senary));
+  --history-series-color: color-mix(in srgb, var(--chart-tertiary) 65%, var(--chart-senary));
+  stroke-dasharray: 8 3;
+}
+
+.local-panel-history-series-27 {
+  stroke: color-mix(in srgb, var(--chart-quaternary) 65%, var(--chart-septenary));
+  --history-series-color: color-mix(in srgb, var(--chart-quaternary) 65%, var(--chart-septenary));
+  stroke-dasharray: 8 3;
+}
+
+.local-panel-history-series-28 {
+  stroke: color-mix(in srgb, var(--chart-quinary) 65%, var(--chart-octonary));
+  --history-series-color: color-mix(in srgb, var(--chart-quinary) 65%, var(--chart-octonary));
+  stroke-dasharray: 8 3;
+}
+
+.local-panel-history-series-29 {
+  stroke: color-mix(in srgb, var(--chart-senary) 65%, var(--chart-accent));
+  --history-series-color: color-mix(in srgb, var(--chart-senary) 65%, var(--chart-accent));
+  stroke-dasharray: 8 3;
+}
+
+.local-panel-history-series-30 {
+  stroke: color-mix(in srgb, var(--chart-septenary) 65%, var(--chart-secondary));
+  --history-series-color: color-mix(in srgb, var(--chart-septenary) 65%, var(--chart-secondary));
+  stroke-dasharray: 8 3;
+}
+
+.local-panel-history-series-31 {
+  stroke: color-mix(in srgb, var(--chart-octonary) 65%, var(--chart-tertiary));
+  --history-series-color: color-mix(in srgb, var(--chart-octonary) 65%, var(--chart-tertiary));
+  stroke-dasharray: 8 3;
+}
+
+.local-panel-history-series-32 {
+  stroke: color-mix(in srgb, var(--chart-accent) 80%, var(--panel));
+  --history-series-color: color-mix(in srgb, var(--chart-accent) 80%, var(--panel));
+  stroke-dasharray: 1 4;
+}
+
+.local-panel-history-series-33 {
+  stroke: color-mix(in srgb, var(--chart-secondary) 80%, var(--panel));
+  --history-series-color: color-mix(in srgb, var(--chart-secondary) 80%, var(--panel));
+  stroke-dasharray: 1 4;
+}
+
+.local-panel-history-series-34 {
+  stroke: color-mix(in srgb, var(--chart-tertiary) 80%, var(--panel));
+  --history-series-color: color-mix(in srgb, var(--chart-tertiary) 80%, var(--panel));
+  stroke-dasharray: 1 4;
+}
+
+.local-panel-history-series-35 {
+  stroke: color-mix(in srgb, var(--chart-quaternary) 80%, var(--panel));
+  --history-series-color: color-mix(in srgb, var(--chart-quaternary) 80%, var(--panel));
+  stroke-dasharray: 1 4;
+}
+
+.local-panel-history-series-36 {
+  stroke: color-mix(in srgb, var(--chart-quinary) 80%, var(--panel));
+  --history-series-color: color-mix(in srgb, var(--chart-quinary) 80%, var(--panel));
+  stroke-dasharray: 1 4;
+}
+
+.local-panel-history-series-37 {
+  stroke: color-mix(in srgb, var(--chart-senary) 80%, var(--panel));
+  --history-series-color: color-mix(in srgb, var(--chart-senary) 80%, var(--panel));
+  stroke-dasharray: 1 4;
+}
+
+.local-panel-history-series-38 {
+  stroke: color-mix(in srgb, var(--chart-septenary) 80%, var(--panel));
+  --history-series-color: color-mix(in srgb, var(--chart-septenary) 80%, var(--panel));
+  stroke-dasharray: 1 4;
+}
+
+.local-panel-history-series-39 {
+  stroke: color-mix(in srgb, var(--chart-octonary) 80%, var(--panel));
+  --history-series-color: color-mix(in srgb, var(--chart-octonary) 80%, var(--panel));
+  stroke-dasharray: 1 4;
+}
+
+.local-panel-history-series-40 {
+  stroke: color-mix(in srgb, var(--chart-accent) 55%, var(--chart-senary));
+  --history-series-color: color-mix(in srgb, var(--chart-accent) 55%, var(--chart-senary));
+  stroke-dasharray: 9 3 2 3;
+}
+
+.local-panel-history-series-41 {
+  stroke: color-mix(in srgb, var(--chart-secondary) 55%, var(--chart-septenary));
+  --history-series-color: color-mix(in srgb, var(--chart-secondary) 55%, var(--chart-septenary));
+  stroke-dasharray: 9 3 2 3;
+}
+
+.local-panel-history-series-42 {
+  stroke: color-mix(in srgb, var(--chart-tertiary) 55%, var(--chart-octonary));
+  --history-series-color: color-mix(in srgb, var(--chart-tertiary) 55%, var(--chart-octonary));
+  stroke-dasharray: 9 3 2 3;
+}
+
+.local-panel-history-series-43 {
+  stroke: color-mix(in srgb, var(--chart-quaternary) 55%, var(--chart-accent));
+  --history-series-color: color-mix(in srgb, var(--chart-quaternary) 55%, var(--chart-accent));
+  stroke-dasharray: 9 3 2 3;
+}
+
+.local-panel-history-series-44 {
+  stroke: color-mix(in srgb, var(--chart-quinary) 55%, var(--chart-secondary));
+  --history-series-color: color-mix(in srgb, var(--chart-quinary) 55%, var(--chart-secondary));
+  stroke-dasharray: 9 3 2 3;
+}
+
+.local-panel-history-series-45 {
+  stroke: color-mix(in srgb, var(--chart-senary) 55%, var(--chart-tertiary));
+  --history-series-color: color-mix(in srgb, var(--chart-senary) 55%, var(--chart-tertiary));
+  stroke-dasharray: 9 3 2 3;
+}
+
+.local-panel-history-series-46 {
+  stroke: color-mix(in srgb, var(--chart-septenary) 55%, var(--chart-quaternary));
+  --history-series-color: color-mix(in srgb, var(--chart-septenary) 55%, var(--chart-quaternary));
+  stroke-dasharray: 9 3 2 3;
+}
+
+.local-panel-history-series-47 {
+  stroke: color-mix(in srgb, var(--chart-octonary) 55%, var(--chart-quinary));
+  --history-series-color: color-mix(in srgb, var(--chart-octonary) 55%, var(--chart-quinary));
+  stroke-dasharray: 9 3 2 3;
+}
+
+.local-panel-history-series-48 {
+  stroke: color-mix(in srgb, var(--chart-accent) 68%, var(--text));
+  --history-series-color: color-mix(in srgb, var(--chart-accent) 68%, var(--text));
+  stroke-dasharray: 5 4;
+}
+
+.local-panel-history-series-49 {
+  stroke: color-mix(in srgb, var(--chart-secondary) 68%, var(--text));
+  --history-series-color: color-mix(in srgb, var(--chart-secondary) 68%, var(--text));
+  stroke-dasharray: 5 4;
+}
+
+.local-panel-history-series-50 {
+  stroke: color-mix(in srgb, var(--chart-tertiary) 68%, var(--text));
+  --history-series-color: color-mix(in srgb, var(--chart-tertiary) 68%, var(--text));
+  stroke-dasharray: 5 4;
+}
+
+.local-panel-history-series-51 {
+  stroke: color-mix(in srgb, var(--chart-quaternary) 68%, var(--text));
+  --history-series-color: color-mix(in srgb, var(--chart-quaternary) 68%, var(--text));
+  stroke-dasharray: 5 4;
+}
+
+.local-panel-history-series-52 {
+  stroke: color-mix(in srgb, var(--chart-quinary) 68%, var(--text));
+  --history-series-color: color-mix(in srgb, var(--chart-quinary) 68%, var(--text));
+  stroke-dasharray: 5 4;
+}
+
+.local-panel-history-series-53 {
+  stroke: color-mix(in srgb, var(--chart-senary) 68%, var(--text));
+  --history-series-color: color-mix(in srgb, var(--chart-senary) 68%, var(--text));
+  stroke-dasharray: 5 4;
+}
+
+.local-panel-history-series-54 {
+  stroke: color-mix(in srgb, var(--chart-septenary) 68%, var(--text));
+  --history-series-color: color-mix(in srgb, var(--chart-septenary) 68%, var(--text));
+  stroke-dasharray: 5 4;
+}
+
+.local-panel-history-series-55 {
+  stroke: color-mix(in srgb, var(--chart-octonary) 68%, var(--text));
+  --history-series-color: color-mix(in srgb, var(--chart-octonary) 68%, var(--text));
+  stroke-dasharray: 5 4;
+}
+
+.local-panel-history-series-56 {
+  stroke: color-mix(in srgb, var(--chart-accent) 48%, var(--chart-septenary));
+  --history-series-color: color-mix(in srgb, var(--chart-accent) 48%, var(--chart-septenary));
+  stroke-dasharray: 10 5;
+}
+
+.local-panel-history-series-57 {
+  stroke: color-mix(in srgb, var(--chart-secondary) 48%, var(--chart-octonary));
+  --history-series-color: color-mix(in srgb, var(--chart-secondary) 48%, var(--chart-octonary));
+  stroke-dasharray: 10 5;
+}
+
+.local-panel-history-series-58 {
+  stroke: color-mix(in srgb, var(--chart-tertiary) 48%, var(--chart-accent));
+  --history-series-color: color-mix(in srgb, var(--chart-tertiary) 48%, var(--chart-accent));
+  stroke-dasharray: 10 5;
+}
+
+.local-panel-history-series-59 {
+  stroke: color-mix(in srgb, var(--chart-quaternary) 48%, var(--chart-secondary));
+  --history-series-color: color-mix(in srgb, var(--chart-quaternary) 48%, var(--chart-secondary));
+  stroke-dasharray: 10 5;
+}
+
+.local-panel-history-series-60 {
+  stroke: color-mix(in srgb, var(--chart-quinary) 48%, var(--chart-tertiary));
+  --history-series-color: color-mix(in srgb, var(--chart-quinary) 48%, var(--chart-tertiary));
+  stroke-dasharray: 10 5;
+}
+
+.local-panel-history-series-61 {
+  stroke: color-mix(in srgb, var(--chart-senary) 48%, var(--chart-quaternary));
+  --history-series-color: color-mix(in srgb, var(--chart-senary) 48%, var(--chart-quaternary));
+  stroke-dasharray: 10 5;
+}
+
+.local-panel-history-series-62 {
+  stroke: color-mix(in srgb, var(--chart-septenary) 48%, var(--chart-quinary));
+  --history-series-color: color-mix(in srgb, var(--chart-septenary) 48%, var(--chart-quinary));
+  stroke-dasharray: 10 5;
+}
+
+.local-panel-history-series-63 {
+  stroke: color-mix(in srgb, var(--chart-octonary) 48%, var(--chart-senary));
+  --history-series-color: color-mix(in srgb, var(--chart-octonary) 48%, var(--chart-senary));
+  stroke-dasharray: 10 5;
 }
 
 .mh-proxy-groups {

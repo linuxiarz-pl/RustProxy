@@ -169,6 +169,56 @@ async fn modular_panel_css_is_one_embedded_public_asset_with_existing_compressio
     }
     store.close().await;
 }
+#[test]
+fn cache_transform_and_explorer_keep_responsive_layout_controls() {
+    let html = include_str!("web/index.html");
+    let css = include_str!(concat!(env!("OUT_DIR"), "/panel-style.css"));
+    let explorer = include_str!("web/app/metrics-history-series.js");
+
+    let cache = html
+        .split_once("<div class=\"stats-grid cache-stats\">")
+        .unwrap()
+        .1
+        .split_once("</div>")
+        .unwrap()
+        .0;
+    assert_eq!(cache.matches("<article class=\"stat\"").count(), 10);
+    assert_eq!(cache.matches("<article class=\"stat\">").count(), 9);
+    assert!(cache.contains("id=\"cp-tier-moves\""));
+    assert!(cache.contains("id=\"cp-expired\""));
+    assert!(cache.contains("id=\"cache-extra-stat\" hidden"));
+    assert!(html.contains("id=\"cache-extra-metrics\" type=\"button\""));
+    assert!(html.contains("aria-controls=\"cache-extra-stat\" aria-expanded=\"false\""));
+    assert!(!html.contains("<details class=\"cache-extra-metrics\""));
+    let transform = html
+        .split_once("<div class=\"stats-grid cache-stats transform-stats\">")
+        .unwrap()
+        .1
+        .split_once("</div>")
+        .unwrap()
+        .0;
+    assert_eq!(transform.matches("<article class=\"stat\">").count(), 8);
+    assert!(html.contains("id=\"mh-selected-panel\""));
+    assert!(css.contains(".stats-grid.cache-stats{display: grid;grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));}"));
+    assert!(css.contains("#panel-cache > .stats-grid.cache-stats.cache-ten-columns{grid-template-columns: repeat(10, minmax(0, 1fr));}"));
+    assert!(css.contains("grid-template-columns: repeat(auto-fit, minmax(min(100%, max(160px, calc(11.1111% - var(--ui-gap)))), 1fr));"));
+    assert!(css.contains("#panel-cache > .stats-grid.cache-stats > .stat[hidden]{display: none;}"));
+    assert!(css.contains("#panel-cache > .cache-extra-toggle[hidden]{display: none;}"));
+    let cache_script = include_str!("web/cache-panel.js");
+    assert!(cache_script.contains("new ResizeObserver(syncExtraMetric).observe(grid)"));
+    assert!(cache_script.contains(
+        "ninthMetric.getBoundingClientRect().top - firstMetric.getBoundingClientRect().top"
+    ));
+    assert!(cache_script.contains("const tenFit = width >= 10 * tileMin + 9 * gap"));
+    assert!(cache_script.contains("grid.classList.toggle(\"cache-ten-columns\", tenFit)"));
+    assert!(cache_script.contains("const expanded = autoShow || manuallyExpanded"));
+    assert!(cache_script.contains("extraMetric.hidden = !expanded"));
+    assert!(cache_script.contains("extraMetricsToggle.hidden = autoShow"));
+    assert!(css.contains(".mh-selected-panel"));
+    assert!(explorer.contains("maxSelected = 64"));
+    assert!(explorer.contains("selectedOpen: state.selectedOpen"));
+}
+
 #[tokio::test]
 async fn public_document_and_discovery_contain_only_login_information() {
     let (router, store, _dir, _, _) = fixture().await;

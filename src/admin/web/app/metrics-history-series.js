@@ -4,9 +4,9 @@ window.rustProxyMetricsSeries = (() => {
     const help = () => window.rustProxyMetricsHistory.helpers;
     const tr = (key, fallback) => help().tr(key, fallback);
     const finite = value => typeof value === "number" && Number.isFinite(value) ? value : null;
-    const maxPaths = 128, maxSelected = 8;
+    const maxPaths = 128, maxSelected = 64, maxQueryChars = 6000;
     const storageKey = "rustproxy.metricsSeries";
-    const state = { node: null, selected: [], hidden: {}, open: new Set(), search: "", focus: null, view: null, views: null };
+    const state = { node: null, selected: [], selectedOpen: true, hidden: {}, open: new Set(), search: "", focus: null, view: null, views: null };
     const linkParameter = (() => {
         if (typeof location === "undefined" || location.pathname !== "/metrics-history") return null;
         const value = new URLSearchParams(location.search).get("v") || "";
@@ -31,10 +31,11 @@ window.rustProxyMetricsSeries = (() => {
             .map(item => ({ path: item.path, rate: item.rate === true, chart: item.chart }));
         normalizeCharts(state.selected);
         if (typeof saved.view === "string") state.view = saved.view;
+        if (saved.selectedOpen === false) state.selectedOpen = false;
         if (saved.hidden && typeof saved.hidden === "object") for (const [key, value] of Object.entries(saved.hidden)) if (Array.isArray(value)) state.hidden[key] = value.filter(item => typeof item === "string");
     } catch { }
     const save = () => {
-        try { localStorage.setItem(storageKey, JSON.stringify({ node: state.node, selected: state.selected, hidden: state.hidden, view: state.view })); } catch { }
+        try { localStorage.setItem(storageKey, JSON.stringify({ node: state.node, selected: state.selected, selectedOpen: state.selectedOpen, hidden: state.hidden, view: state.view })); } catch { }
     };
     const segment = value => value.replace(/~/g, "~0").replace(/\//g, "~1");
     const unescape = value => value.replace(/^~2/, "").replace(/~1/g, "/").replace(/~0/g, "~");
@@ -47,18 +48,28 @@ window.rustProxyMetricsSeries = (() => {
     }
     async function loadRows(paths, seconds, signal, step = 0, until = null) {
         const chunks = [];
-        for (let i = 0; i < paths.length; i += maxPaths) chunks.push(paths.slice(i, i + maxPaths));
-        const results = await Promise.all(chunks.map(chunk => {
+        // Bound both path count and encoded URL length, since object names may be long.
+        for (let index = 0; index < paths.length;) {
+            const offset = index, chunk = [];
+            while (index < paths.length && chunk.length < maxPaths) {
+                const candidate = [...chunk, paths[index]];
+                if (chunk.length && encodeURIComponent(JSON.stringify(candidate)).length > maxQueryChars) break;
+                chunk.push(paths[index++]);
+            }
+            chunks.push({ paths: chunk, offset });
+        }
+        const results = await Promise.all(chunks.map(({ paths: chunk }) => {
             const query = new URLSearchParams({ paths: JSON.stringify(chunk), seconds: String(Math.max(60, Math.round(seconds))), step: String(step) });
             if (until !== null) query.set("until", String(until));
             return api(`/api/metrics/local/series?${query}`, { signal });
         }));
         const merged = new Map();
-        results.forEach((result, chunk) => {
+        results.forEach((result, chunkIndex) => {
+            const offset = chunks[chunkIndex].offset;
             for (const row of result.rows || []) {
                 const target = merged.get(row[0]) || new Array(paths.length + 1).fill(null);
                 target[0] = row[0];
-                row.slice(1).forEach((value, index) => { target[chunk * maxPaths + index + 1] = value; });
+                row.slice(1).forEach((value, index) => { target[offset + index + 1] = value; });
                 merged.set(row[0], target);
             }
         });
@@ -740,6 +751,15 @@ window.rustProxyMetricsSeries = (() => {
     function wire() {
         if (wired) return; wired = true;
         const rerender = () => void window.rustProxyRefresh?.manual?.("metrics-history");
+        const selectedPanel = byId("mh-selected-panel");
+        if (selectedPanel) {
+            selectedPanel.open = state.selectedOpen;
+            selectedPanel.addEventListener("toggle", () => {
+                if (selectedPanel.open === state.selectedOpen) return;
+                state.selectedOpen = selectedPanel.open;
+                save();
+            });
+        }
         let timer = null;
         byId("mh-explorer-search")?.addEventListener("input", event => {
             state.search = event.target.value;

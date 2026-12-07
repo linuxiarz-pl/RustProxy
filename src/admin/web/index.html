@@ -1643,45 +1643,51 @@
                             <div class="mh-list mh-tree" id="mh-explorer-tree"></div>
                         </aside>
                         <div class="mh-detail">
-                            <div class="card mh-head">
-                                <div class="mh-head-text">
+                            <details class="card mh-selected-panel" id="mh-selected-panel" open>
+                                <summary class="mh-selected-summary">
                                     <div class="mh-head-title">
                                         <h2 data-i18n="metricsHistorySelected">Selected metrics</h2><span class="pill"
-                                            id="mh-explorer-count">0 / 8</span>
+                                            id="mh-explorer-count">0 / 64</span>
                                     </div>
+                                </summary>
+                                <div class="mh-selected-body">
                                     <small class="fine" data-i18n="metricsHistoryExplorerHint"
-                                        id="mh-explorer-hint">Pick up to 8 metrics from the list. Counters are shown per
+                                        id="mh-explorer-hint">Pick up to 64 metrics from the list. Counters are shown
+                                        per
                                         second by default; switch any metric between its stored value and its change per
                                         second.</small>
+                                    <div class="mh-actions">
+                                        <button class="outline" data-i18n="metricsHistoryOneChart"
+                                            data-ui-icon-name="none" id="mh-explorer-one-chart" type="button">All on one
+                                            chart</button>
+                                        <button class="outline" data-i18n="metricsHistorySeparateCharts"
+                                            data-ui-icon-name="none" id="mh-explorer-separate" type="button">Each on its
+                                            own
+                                            chart</button>
+                                        <button class="outline" data-i18n="metricsHistoryClear"
+                                            data-ui-icon-name="eraser" id="mh-explorer-clear"
+                                            type="button">Clear</button>
+                                    </div>
+                                    <div class="mh-compare-chips" id="mh-explorer-chips"></div>
+                                    <div class="mh-views" id="mh-views">
+                                        <label class="mh-view-pick"><span data-i18n="metricsHistoryViewsSaved">Saved
+                                                views</span><select id="mh-view-select"></select></label>
+                                        <input autocomplete="off" data-i18n-aria="metricsHistoryViewName"
+                                            data-i18n-placeholder="metricsHistoryViewName" id="mh-view-name"
+                                            maxlength="64" aria-label="View name" placeholder="View name" type="text" />
+                                        <button class="outline" data-i18n="metricsHistoryViewSave"
+                                            data-ui-icon-name="save" id="mh-view-save" type="button">Save view</button>
+                                        <button class="quiet" data-i18n="metricsHistoryViewSaveNew" hidden
+                                            data-ui-icon-name="plus" id="mh-view-new" type="button">Save as new</button>
+                                        <button class="quiet" data-i18n="metricsHistoryViewLink" disabled
+                                            data-ui-icon-name="copy" id="mh-view-link" type="button">Copy link</button>
+                                        <button class="quiet" data-i18n="metricsHistoryViewDelete" disabled
+                                            data-ui-icon-name="trash" id="mh-view-delete" type="button">Delete</button>
+                                        <span class="fine mh-view-status" id="mh-view-status" role="status"
+                                            aria-live="polite"></span>
+                                    </div>
                                 </div>
-                                <div class="mh-actions">
-                                    <button class="outline" data-i18n="metricsHistoryOneChart" data-ui-icon-name="none"
-                                        id="mh-explorer-one-chart" type="button">All on one chart</button>
-                                    <button class="outline" data-i18n="metricsHistorySeparateCharts"
-                                        data-ui-icon-name="none" id="mh-explorer-separate" type="button">Each on its own
-                                        chart</button>
-                                    <button class="outline" data-i18n="metricsHistoryClear" data-ui-icon-name="eraser"
-                                        id="mh-explorer-clear" type="button">Clear</button>
-                                </div>
-                                <div class="mh-compare-chips" id="mh-explorer-chips"></div>
-                                <div class="mh-views" id="mh-views">
-                                    <label class="mh-view-pick"><span data-i18n="metricsHistoryViewsSaved">Saved
-                                            views</span><select id="mh-view-select"></select></label>
-                                    <input autocomplete="off" data-i18n-aria="metricsHistoryViewName"
-                                        data-i18n-placeholder="metricsHistoryViewName" id="mh-view-name" maxlength="64"
-                                        aria-label="View name" placeholder="View name" type="text" />
-                                    <button class="outline" data-i18n="metricsHistoryViewSave" data-ui-icon-name="save"
-                                        id="mh-view-save" type="button">Save view</button>
-                                    <button class="quiet" data-i18n="metricsHistoryViewSaveNew" hidden
-                                        data-ui-icon-name="plus" id="mh-view-new" type="button">Save as new</button>
-                                    <button class="quiet" data-i18n="metricsHistoryViewLink" disabled
-                                        data-ui-icon-name="copy" id="mh-view-link" type="button">Copy link</button>
-                                    <button class="quiet" data-i18n="metricsHistoryViewDelete" disabled
-                                        data-ui-icon-name="trash" id="mh-view-delete" type="button">Delete</button>
-                                    <span class="fine mh-view-status" id="mh-view-status" role="status"
-                                        aria-live="polite"></span>
-                                </div>
-                            </div>
+                            </details>
                             <div class="mh-kpis" hidden id="mh-explorer-kpis"></div>
                             <div class="mh-proxy-groups" id="mh-explorer-charts"></div>
                         </div>
@@ -1853,9 +1859,13 @@
                                 config revision</small></article>
                         <article class="stat"><span data-i18n="cacheTierMoves">Tier moves</span><strong
                                 id="cp-tier-moves">-</strong><small id="cp-tier-errors">-</small></article>
-                        <article class="stat"><span data-i18n="cacheEvictions">Evicted / expired</span><strong
-                                id="cp-expired">-</strong><small id="cp-rejected">-</small></article>
+                        <article class="stat" id="cache-extra-stat" hidden><span data-i18n="cacheEvictions">Evicted /
+                                expired</span><strong id="cp-expired">-</strong><small id="cp-rejected">-</small>
+                        </article>
                     </div>
+                    <button class="cache-extra-toggle" id="cache-extra-metrics" type="button"
+                        aria-controls="cache-extra-stat" aria-expanded="false" data-i18n="cacheExtraCounters">Additional
+                        cache statistic</button>
                     <article class="card">
                         <div class="card-heading">
                             <h2 data-i18n="cacheDomains">Domains and effectiveness</h2>

@@ -33,9 +33,13 @@ struct MetricViewOutput {
 }
 
 const METRIC_VIEW_ID_ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
+const MAX_METRIC_VIEW_SERIES: usize = 64;
 
 fn valid_metric_view_id(value: &str) -> bool {
-    value.len() == 8 && value.bytes().all(|byte| METRIC_VIEW_ID_ALPHABET.contains(&byte))
+    value.len() == 8
+        && value
+            .bytes()
+            .all(|byte| METRIC_VIEW_ID_ALPHABET.contains(&byte))
 }
 
 fn new_metric_view_id() -> String {
@@ -55,14 +59,16 @@ fn validate_metric_view(input: &MetricViewInput) -> Result<(), ApiError> {
         return Err(invalid("invalid metric view name"));
     }
     let metrics = &input.document.metrics;
-    if metrics.is_empty() || metrics.len() > 8 {
-        return Err(invalid("a metric view needs 1 to 8 metrics"));
+    if metrics.is_empty() || metrics.len() > MAX_METRIC_VIEW_SERIES {
+        return Err(invalid(&format!(
+            "a metric view needs 1 to {MAX_METRIC_VIEW_SERIES} metrics"
+        )));
     }
     let mut seen = std::collections::BTreeSet::new();
     for metric in metrics {
         if crate::local_metrics::series::parse(&metric.path).is_err()
             || !seen.insert(metric.path.as_str())
-            || !(1..=8).contains(&metric.chart)
+            || !(1..=MAX_METRIC_VIEW_SERIES as u8).contains(&metric.chart)
         {
             return Err(invalid("invalid metric path"));
         }
@@ -86,7 +92,10 @@ fn metric_view_conflict(write: crate::db::MetricViewWrite) -> Result<(), ApiErro
         )),
         crate::db::MetricViewWrite::Limit => Err(ApiError(
             StatusCode::CONFLICT,
-            format!("metric view limit ({}) reached", crate::db::MAX_METRIC_VIEWS),
+            format!(
+                "metric view limit ({}) reached",
+                crate::db::MAX_METRIC_VIEWS
+            ),
         )),
         crate::db::MetricViewWrite::Missing => Err(ApiError(
             StatusCode::NOT_FOUND,
@@ -155,7 +164,10 @@ async fn update_metric_view(
     Json(input): Json<MetricViewInput>,
 ) -> Result<StatusCode, ApiError> {
     if !valid_metric_view_id(&id) {
-        return Err(ApiError(StatusCode::NOT_FOUND, "metric view not found".into()));
+        return Err(ApiError(
+            StatusCode::NOT_FOUND,
+            "metric view not found".into(),
+        ));
     }
     validate_metric_view(&input)?;
     let document = serde_json::to_string(&input.document).map_err(auth::internal)?;
@@ -181,7 +193,10 @@ async fn delete_metric_view(
             .await
             .map_err(auth::internal)?
     {
-        return Err(ApiError(StatusCode::NOT_FOUND, "metric view not found".into()));
+        return Err(ApiError(
+            StatusCode::NOT_FOUND,
+            "metric view not found".into(),
+        ));
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -225,12 +240,22 @@ mod metric_view_validation_tests {
             input("Ruch", &[], None),
             input("Ruch", &["metrics"], None),
             input("Ruch", &["/metrics/requests", "/metrics/requests"], None),
-            input("Ruch", &["/a"; 9], None),
             input("Ruch", &["/metrics/requests"], Some(10)),
         ] {
             assert!(validate_metric_view(&invalid).is_err());
         }
-        for chart in [0, 9] {
+        let sixty_four: Vec<_> = (0..64).map(|i| format!("/metrics/metric_{i}")).collect();
+        let paths: Vec<_> = sixty_four.iter().map(String::as_str).collect();
+        let mut valid = input("Ruch", &paths, None);
+        valid.document.metrics[63].chart = 64;
+        assert!(validate_metric_view(&valid).is_ok());
+        valid.document.metrics.push(MetricViewMetric {
+            path: "/metrics/metric_64".into(),
+            rate: false,
+            chart: 64,
+        });
+        assert!(validate_metric_view(&valid).is_err());
+        for chart in [0, 65] {
             let mut view = input("Ruch", &["/metrics/requests"], None);
             view.document.metrics[0].chart = chart;
             assert!(validate_metric_view(&view).is_err());

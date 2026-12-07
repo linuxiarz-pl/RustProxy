@@ -2,6 +2,18 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.46.7 - Consistent cache statistics and a compact 64-metric Explorer
+
+- **Cache and Transform:** Cache shows nine primary statistics in one row on Full HD, all ten when each fits at a readable width on a very wide panel, and all ten across rows when the first nine wrap. *Evicted / expired* stays hidden only in the intermediate nine-column layout (with manual reveal); it uses the same tile styling with no additional card. Transform tiles now keep equal-sized grid columns on partial rows instead of stretching a leftover card. System information was already grid-based. The layout follows actual panel width including sidebar and interface scaling. No monitoring data or sampling changed.
+- **Metrics history Explorer:** raise selection, per-chart numbering and saved-view validation to 64 metrics. The *Selected metrics* panel can be collapsed to keep the charts visible; its state is remembered in this browser. Lengthy metric paths are split across bounded query URLs while the 128-path-per-request API limit remains unchanged.
+- **Chart colours:** add theme-aware line colours and dash patterns for selections 17-64. More simultaneous series add client rendering and response-size cost, but do not alter background metrics collection.
+
+## 0.46.6 - Cache statistics and metrics Explorer
+
+- **Cache page:** the 10 statistics cards form two balanced rows of five on wide displays instead of leaving a single full-width card on the last row; smaller displays use two or one column. No counters are hidden or additional backend sampling introduced.
+- **Metrics history Explorer:** up to 16 metrics can now be selected, compared, grouped into charts and saved in a named view (previously 8). Saved-view API validation, OpenAPI limits and series colors match. The existing per-request API limit of 128 paths is unchanged; adding charts increases browser rendering work, not the sampling workload.
+- **History chart controls:** Mean, Max and Min buttons retain square internal boundaries even when the panel uses rounded corners; only the outside of the switch group is rounded.
+
 ## 0.46.5 - TLS policy profiles
 
 - **TLS policy:** saving the *256-bit only* profile no longer fails with HTTP/3 enabled (QUIC keeps `TLS13_AES_128_GCM_SHA256` available as it requires, preferring the selected suites); each enabled TLS version must keep at least one of its suites; new *ECDSA certificates* and *RSA certificates* profiles; TLS 1.3 and 1.2 are switched in the table's group rows; the table shows certificate key types and warns about ECDSA P-384 certificates. Post-quantum key exchange is no longer labelled experimental.
