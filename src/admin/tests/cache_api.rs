@@ -1,3 +1,5 @@
+use super::*;
+
 #[tokio::test]
 async fn login_bundle_is_public_but_cache_mutations_require_session_and_csrf() {
     let (router, store, _dir, secret, csrf) = fixture().await;
@@ -75,8 +77,8 @@ async fn login_bundle_is_public_but_cache_mutations_require_session_and_csrf() {
     store.close().await;
 }
 #[tokio::test]
-async fn selective_cache_invalidation_api_manages_bans_and_rejects_wide_rules_without_confirmation(
-) {
+async fn selective_cache_invalidation_api_manages_bans_and_rejects_wide_rules_without_confirmation()
+{
     let (router, store, _dir, secret, csrf) = fixture().await;
     let cookie = format!("{}={secret}", auth::COOKIE_NAME);
     let mutate = |path: &str, method: &str, body: Body| {

@@ -1,3 +1,5 @@
+use super::*;
+
 #[test]
 fn stored_log_inventory_keeps_existing_files_visible_when_writer_is_disabled() {
     use std::io::Write;
@@ -23,8 +25,7 @@ fn stored_log_domains_cover_configured_sites_docker_and_rotations() {
     let dir = tempfile::tempdir().unwrap();
     let mut config = config::demo_config("127.0.0.1:9000".parse().unwrap());
     config.vhosts[0].id = "app".into();
-    config.vhosts[0].frontend.hosts =
-        vec!["app.example.test".into(), "*.app.example.test".into()];
+    config.vhosts[0].frontend.hosts = vec!["app.example.test".into(), "*.app.example.test".into()];
     config.vhosts[0].enabled = false;
     config.redirects.push(
         serde_json::from_value(json!({

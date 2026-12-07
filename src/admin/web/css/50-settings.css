@@ -2243,21 +2243,141 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   margin-top: 5px;
 }
 
-/* The format selector and its per-output switch share the same control row.
-   Override the generic field-grid label row span only inside Logging. */
-#logging-settings-card .logging-format-scope-grid>label:first-child {
-  display: grid;
-  grid-row: auto;
-  grid-template-rows: auto auto;
-  gap: 5px;
-  margin: 0;
-  min-width: 0;
+/* Logging format overview is the output selector and an always-visible summary. */
+#logging-settings-card .logging-format-overview-label {
+  display: block;
+  margin: 16px 0 7px;
+  color: var(--muted);
 }
 
-#logging-settings-card .logging-format-scope-grid>#log-format-override-wrap {
-  align-self: end;
-  min-height: var(--ui-field-min-height);
+#logging-settings-card .logging-format-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+#logging-settings-card button.logging-format-summary {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+  padding: 11px 12px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-control, 4px);
+  background: var(--panel2);
+  color: var(--text);
+  white-space: normal;
+  box-shadow: none;
+}
+
+#logging-settings-card button.logging-format-summary:hover,
+#logging-settings-card .logging-sink-format-link:hover {
+  border-color: var(--accent);
+}
+
+#logging-settings-card button.logging-format-summary[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 2px var(--accent);
+  background: var(--panel);
+}
+
+#logging-settings-card .logging-format-summary-title {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+#logging-settings-card .logging-format-summary-status {
+  display: inline-block;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 650;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-control, 3px);
+  color: var(--muted);
+}
+
+#logging-settings-card button.logging-format-summary[data-mode="override"] .logging-format-summary-status,
+#logging-settings-card button.logging-format-summary[data-mode="invalid"] .logging-format-summary-status {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+#logging-settings-card .logging-format-summary-preset {
+  font-size: 11px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+#logging-settings-card .logging-format-summary-meta {
+  font-size: 10px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+#logging-settings-card .logging-format-editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--line);
+}
+
+#logging-settings-card .logging-format-current {
+  display: grid;
+  gap: 3px;
+  min-width: 180px;
+}
+
+#logging-settings-card .logging-format-current strong {
+  font-size: 12px;
+}
+
+#logging-settings-card .logging-format-current .fine {
+  margin: 0;
+  font-size: 11px;
+}
+
+#logging-settings-card #log-format-override-wrap {
   margin: 0 !important;
+}
+
+#logging-settings-card .logging-sink-format-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-control, 3px);
+  color: var(--muted);
+  background: var(--panel2);
+  font-size: 11px;
+}
+
+#logging-settings-card .logging-sink-format-link strong {
+  grid-column: 1 / -1;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+#logging-settings-card .logging-sink-format-link[data-mode="override"] strong {
+  color: var(--accent);
+}
+
+#logging-settings-card .logging-sink-format-detail {
+  grid-column: 1 / -1;
+  font-size: 10px;
+  overflow-wrap: anywhere;
 }
 
 #logging-settings-card .logging-format-actions {

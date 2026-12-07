@@ -1,3 +1,5 @@
+use super::*;
+
 #[tokio::test]
 async fn http_policy_endpoints_require_session_and_csrf_and_never_save_drafts() {
     let (router, store, _dir, secret, csrf) = fixture().await;
@@ -78,7 +80,7 @@ async fn http_policy_endpoints_require_session_and_csrf_and_never_save_drafts() 
 
 #[test]
 fn http_policy_openapi_matches_models_and_private_endpoints() {
-    let schema: Value = serde_json::from_str(include_str!("openapi.json")).unwrap();
+    let schema: Value = serde_json::from_str(include_str!("../openapi.json")).unwrap();
     for path in ["/api/policy/import-haproxy", "/api/policy/test"] {
         assert_eq!(
             schema["paths"][path]["post"]["security"],

@@ -3823,6 +3823,11 @@
                                         <div class="logging-grid">
                                             <article class="card">
                                                 <h3 class="subheading" data-i18n="loggingFile">JSON file</h3>
+                                                <button class="logging-sink-format-link" type="button" data-logging-format-open="file">
+                                                    <span data-i18n="loggingFormatShort">JSON format</span>
+                                                    <strong data-logging-output-status="file"></strong>
+                                                    <span class="logging-sink-format-detail" data-logging-output-detail="file"></span>
+                                                </button>
                                                 <label class="check"><input class="switch" id="log-file-enabled"
                                                         type="checkbox" /><span
                                                         data-i18n="enabled">Enabled</span></label>
@@ -3842,6 +3847,11 @@
                                             </article>
                                             <article class="card">
                                                 <h3 class="subheading">Logstash</h3>
+                                                <button class="logging-sink-format-link" type="button" data-logging-format-open="logstash">
+                                                    <span data-i18n="loggingFormatShort">JSON format</span>
+                                                    <strong data-logging-output-status="logstash"></strong>
+                                                    <span class="logging-sink-format-detail" data-logging-output-detail="logstash"></span>
+                                                </button>
                                                 <label class="check"><input class="switch" id="log-logstash-enabled"
                                                         type="checkbox" /><span
                                                         data-i18n="enabled">Enabled</span></label>
@@ -3851,6 +3861,11 @@
                                             </article>
                                             <article class="card">
                                                 <h3 class="subheading">Loki</h3>
+                                                <button class="logging-sink-format-link" type="button" data-logging-format-open="loki">
+                                                    <span data-i18n="loggingFormatShort">JSON format</span>
+                                                    <strong data-logging-output-status="loki"></strong>
+                                                    <span class="logging-sink-format-detail" data-logging-output-detail="loki"></span>
+                                                </button>
                                                 <label class="check"><input class="switch" id="log-loki-enabled"
                                                         type="checkbox" /><span
                                                         data-i18n="enabled">Enabled</span></label>
@@ -3880,21 +3895,42 @@
                                                 id="log-server-id" maxlength="64" placeholder="edge-waw-01" /></label>
                                         <p class="fine" data-i18n="loggingServerIdHelp">When set, server_id is added to
                                             the JSON logs and Loki labels. Use a unique stable ID for each proxy.</p>
-                                        <div class="field-grid logging-format-scope-grid">
-                                            <label><span data-i18n="loggingFormatTarget">Format for</span>
-                                                <select id="log-format-scope">
-                                                    <option value="shared" data-i18n="loggingFormatShared">Shared
-                                                        fallback</option>
-                                                    <option value="file" data-i18n="loggingFormatFile">JSONL file
-                                                    </option>
-                                                    <option value="logstash">Logstash</option>
-                                                    <option value="loki">Loki</option>
-                                                </select>
-                                            </label>
+                                        <p class="small-label logging-format-overview-label" data-i18n="loggingFormatOverview">Formats by destination</p>
+                                        <div class="logging-format-overview" id="logging-format-overview" role="group" data-i18n-aria="loggingFormatOverview">
+                                            <button class="logging-format-summary" type="button" data-logging-format-scope="shared" aria-pressed="true">
+                                                <span class="logging-format-summary-title" data-i18n="loggingFormatShared">Shared fallback</span>
+                                                <span class="logging-format-summary-status" data-logging-format-status="shared"></span>
+                                                <strong class="logging-format-summary-preset" data-logging-format-description="shared"></strong>
+                                                <span class="logging-format-summary-meta" data-logging-format-meta="shared"></span>
+                                            </button>
+                                            <button class="logging-format-summary" type="button" data-logging-format-scope="file" aria-pressed="false">
+                                                <span class="logging-format-summary-title" data-i18n="loggingFormatFile">JSONL file</span>
+                                                <span class="logging-format-summary-status" data-logging-format-status="file"></span>
+                                                <strong class="logging-format-summary-preset" data-logging-format-description="file"></strong>
+                                                <span class="logging-format-summary-meta" data-logging-format-meta="file"></span>
+                                            </button>
+                                            <button class="logging-format-summary" type="button" data-logging-format-scope="logstash" aria-pressed="false">
+                                                <span class="logging-format-summary-title">Logstash</span>
+                                                <span class="logging-format-summary-status" data-logging-format-status="logstash"></span>
+                                                <strong class="logging-format-summary-preset" data-logging-format-description="logstash"></strong>
+                                                <span class="logging-format-summary-meta" data-logging-format-meta="logstash"></span>
+                                            </button>
+                                            <button class="logging-format-summary" type="button" data-logging-format-scope="loki" aria-pressed="false">
+                                                <span class="logging-format-summary-title">Loki</span>
+                                                <span class="logging-format-summary-status" data-logging-format-status="loki"></span>
+                                                <strong class="logging-format-summary-preset" data-logging-format-description="loki"></strong>
+                                                <span class="logging-format-summary-meta" data-logging-format-meta="loki"></span>
+                                            </button>
+                                        </div>
+                                        <div class="logging-format-editor-heading">
+                                            <div class="logging-format-current">
+                                                <span class="small-label" data-i18n="loggingFormatEditing">Editing format</span>
+                                                <strong id="logging-format-current-name"></strong>
+                                                <span class="fine" id="logging-format-current-summary"></span>
+                                            </div>
                                             <label class="check" id="log-format-override-wrap" hidden>
                                                 <input class="switch" id="log-format-override" type="checkbox" />
-                                                <span data-i18n="loggingFormatOverride">Override shared format for this
-                                                    output</span>
+                                                <span data-i18n="loggingFormatOverride">Override shared format for this output</span>
                                             </label>
                                         </div>
                                         <p class="fine" data-i18n="loggingFormatInheritanceHelp">Each output inherits

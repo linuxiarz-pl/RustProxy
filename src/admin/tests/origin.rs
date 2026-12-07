@@ -1,3 +1,5 @@
+use super::*;
+
 #[test]
 fn administration_authority_uses_http2_pseudo_authority_without_legacy_host() {
     let request = Request::builder()
@@ -528,8 +530,11 @@ async fn pinned_panel_origin_rejects_untrusted_proxy_host_and_origin() {
             )
             .await
             .unwrap();
-        assert_eq!(result.status(), StatusCode::FORBIDDEN,
-            "must reject forwarded-host={xfh}, proto={xfp}, origin={origin}, fetch={fetch_site}");
+        assert_eq!(
+            result.status(),
+            StatusCode::FORBIDDEN,
+            "must reject forwarded-host={xfh}, proto={xfp}, origin={origin}, fetch={fetch_site}"
+        );
     }
     let automation = router
         .clone()

@@ -24,4 +24,4 @@ include!("certificates.rs");
 include!("tail.rs");
 
 #[cfg(test)]
-include!("tests.rs");
+mod tests;

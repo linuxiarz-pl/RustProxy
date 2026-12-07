@@ -1,3 +1,5 @@
+use super::*;
+
 #[tokio::test]
 async fn rejects_legacy_token_rebinding_and_cross_origin() {
     let (router, store, _dir, secret, _) = fixture().await;
@@ -609,5 +611,61 @@ async fn cache_system_events_and_static_private_assets_reject_anonymous_requests
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
+    store.close().await;
+}
+
+#[tokio::test]
+async fn public_document_and_discovery_contain_only_login_information() {
+    let (router, store, _dir, _, _) = fixture().await;
+    for (path, expected) in [
+        ("/healthz", json!({"status":"ok"})),
+        ("/api/auth/status", json!({"setup_required":false})),
+    ] {
+        let response = router
+            .clone()
+            .oneshot(request(path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(json_body(response).await, expected);
+    }
+    let response = router
+        .clone()
+        .oneshot(request("/").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let bytes = axum::body::to_bytes(response.into_body(), 100_000)
+        .await
+        .unwrap();
+    let text = std::str::from_utf8(&bytes).unwrap();
+    assert!(text.contains(&format!("/assets/login_{}.js", super::asset_build_id())));
+    for absent in [
+        "/assets/app.js",
+        "id=\"workspace\"",
+        "loginLead",
+        "config-editor",
+        "version",
+    ] {
+        assert!(!text.contains(absent), "unexpected public content {absent}");
+    }
+    let response = router
+        .clone()
+        .oneshot(
+            request("/assets/login-langs.json")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let bundle = json_body(response).await;
+    let keys: Vec<String> = serde_json::from_str(include_str!("../web/login-keys.json")).unwrap();
+    for language in bundle["languages"].as_array().unwrap() {
+        assert!(language["translations"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .all(|key| keys.contains(key)));
+        assert!(language["translations"].get("cacheTitle").is_none());
+    }
     store.close().await;
 }

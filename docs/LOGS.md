@@ -119,8 +119,14 @@ separate optional `X-Scope-OrgID` header, unrelated to `server_id`.
 
 In headless deployments, the shared JSON field map and per-output overrides
 are configurable by editing `--config` and reloading the service. In the panel,
-open **Settings → Logging → Format**, select the output, and enable its format
-override. An empty override (`"format": {}`) emits native JSON, whereas a
+open **Settings → Logging → Format**. The four format cards show whether
+JSONL, Logstash and Loki inherit the shared format or have their own override,
+including the selected preset and mapped/static field counts. Click a card to
+edit that format. The same format status is shown on each enabled or disabled
+output card in **Settings → Logging → Outputs**; click it to jump directly to
+that output's format. Switching cards does not save changes; use **Save** for
+the entire Logging configuration. Enable **Override shared format for this
+output** to configure an independent format. An empty override (`"format": {}`) emits native JSON, whereas a
 missing or null override inherits the shared mapping. `server_id` and required
 protocol-error diagnostic fields are still included with custom mappings.
 The Stored Logs explorer uses the file output's active mapping. Existing files

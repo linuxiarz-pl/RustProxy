@@ -1,3 +1,5 @@
+use super::*;
+
 #[test]
 fn config_section_registry_read_and_replace_are_symmetric() {
     let names = [

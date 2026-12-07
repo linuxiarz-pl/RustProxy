@@ -543,8 +543,54 @@ function loggingFormatDraft(format) {
 function resetLoggingFormatDrafts(formats) {
     loggingFormatDrafts = { shared: loggingFormatDraft(formats.shared) };
     for (const scope of ["file", "logstash", "loki"]) loggingFormatDrafts[scope] = formats[scope] == null ? null : loggingFormatDraft(formats[scope]);
-    loggingFormatActiveScope = "shared";
-    $("log-format-scope").value = "shared";
+    showLoggingFormatScope();
+}
+const LOGGING_FORMAT_SCOPES = ["shared", "file", "logstash", "loki"];
+const LOGGING_FORMAT_SCOPE_LABELS = { shared: "loggingFormatShared", file: "loggingFormatFile" };
+const LOGGING_FORMAT_PRESET_LABELS = { standard: "loggingPresetStandard", minimal: "loggingPresetMinimal", nginx: "loggingPresetNginx", ecs: "loggingPresetEcs", custom: "loggingPresetCustom" };
+function loggingFormatSummary(scope) {
+    const inherited = scope !== "shared" && loggingFormatDrafts[scope] === null;
+    const draft = inherited ? loggingFormatDrafts.shared : loggingFormatDrafts[scope];
+    const mode = scope === "shared" ? "shared" : inherited ? "inherited" : "override";
+    const label = t({ shared: "loggingFormatModeShared", inherited: "loggingFormatModeInherited", override: "loggingFormatModeOwn" }[mode]);
+    try {
+        const fields = parseJsonObjectValue(draft.fields), fixed = parseJsonObjectValue(draft.static_fields);
+        const mappedCount = Object.keys(fields).length, fixedCount = Object.keys(fixed).length;
+        const preset = t(LOGGING_FORMAT_PRESET_LABELS[detectLoggingPreset(fields)]);
+        const details = [mappedCount ? `${mappedCount} ${t("loggingFormatMappedCount")}` : t("loggingFormatAllFields")];
+        if (fixedCount) details.push(`${fixedCount} ${t("loggingFormatStaticCount")}`);
+        if (scope !== "shared" && !$("log-" + scope + "-enabled").checked) details.push(t("loggingFormatOutputOff"));
+        return { mode, label, preset, details: details.join(" · ") };
+    } catch {
+        return { mode: "invalid", label, preset: t("loggingFormatInvalid"), details: t("loggingFormatInvalidHelp") };
+    }
+}
+function loggingFormatScopeName(scope) {
+    return LOGGING_FORMAT_SCOPE_LABELS[scope] ? t(LOGGING_FORMAT_SCOPE_LABELS[scope]) : scope === "logstash" ? "Logstash" : "Loki";
+}
+function renderLoggingFormatOverview() {
+    for (const scope of LOGGING_FORMAT_SCOPES) {
+        const summary = loggingFormatSummary(scope);
+        const button = document.querySelector(`[data-logging-format-scope="${scope}"]`);
+        button.dataset.mode = summary.mode;
+        button.setAttribute("aria-pressed", String(scope === loggingFormatActiveScope));
+        button.querySelector(`[data-logging-format-status="${scope}"]`).textContent = summary.label;
+        button.querySelector(`[data-logging-format-description="${scope}"]`).textContent = summary.preset;
+        button.querySelector(`[data-logging-format-meta="${scope}"]`).textContent = summary.details;
+        if (scope === "shared") continue;
+        const outputButton = document.querySelector(`[data-logging-format-open="${scope}"]`);
+        outputButton.dataset.mode = summary.mode;
+        outputButton.querySelector(`[data-logging-output-status="${scope}"]`).textContent = summary.label;
+        outputButton.querySelector(`[data-logging-output-detail="${scope}"]`).textContent = summary.preset;
+    }
+    const active = loggingFormatSummary(loggingFormatActiveScope);
+    $("logging-format-current-name").textContent = loggingFormatScopeName(loggingFormatActiveScope);
+    $("logging-format-current-summary").textContent = `${active.label} · ${active.preset} · ${active.details}`;
+}
+function selectLoggingFormatScope(scope) {
+    if (!LOGGING_FORMAT_SCOPES.includes(scope)) return;
+    stashLoggingFormatScope();
+    loggingFormatActiveScope = scope;
     showLoggingFormatScope();
 }
 function stashLoggingFormatScope() {
@@ -569,6 +615,7 @@ function showLoggingFormatScope() {
     let mapping = {};
     try { mapping = parseJsonObjectValue(draft.fields); } catch { }
     $("log-format-preset").value = detectLoggingPreset(mapping);
+    renderLoggingFormatOverview();
 }
 function collectLoggingFormats() {
     stashLoggingFormatScope();
@@ -633,6 +680,8 @@ function applyLoggingPreset(name) {
     if (name === "custom") return;
     $("log-format-fields").value = JSON.stringify(LOGGING_PRESETS[name], null, 2);
     setSettingsDirty("logging-form");
+    stashLoggingFormatScope();
+    renderLoggingFormatOverview();
 }
 const selectLoggingSection = next => ({ logging: next.logging, error_log: next.error_log });
 bindSettingsForm("logging-form", next => {
@@ -659,12 +708,30 @@ bindSettingsForm("error-log-form", next => {
 bindSettingsForm("forwarding-form", next => { next.forwarding = { trusted_proxies: $("trusted-proxies").value.split(/[\n,]/).map(s => s.trim()).filter(Boolean), trust_forwarded_proto: $("trusted-proto").checked }; }, "forwarding");
 bindSettingsForm("headers-form", next => { next.headers = { request: collectHeaderRules("request"), response: collectHeaderRules("response") }; }, "headers");
 bindSettingsForm("policy-form", next => { next.policy = globalPolicyEditor ? globalPolicyEditor.read() : (next.policy || {}); }, "policy");
-$("log-format-scope").addEventListener("change", event => {
-    stashLoggingFormatScope();
-    loggingFormatActiveScope = event.target.value;
-    showLoggingFormatScope();
-    event.stopPropagation(); // Selecting an editor is not a configuration change.
+document.querySelectorAll("[data-logging-format-scope]").forEach(button => {
+    button.addEventListener("click", () => selectLoggingFormatScope(button.dataset.loggingFormatScope));
 });
+document.querySelectorAll("[data-logging-format-open]").forEach(button => {
+    button.addEventListener("click", () => {
+        document.querySelector('[data-logging-settings-tab="format"]').click();
+        selectLoggingFormatScope(button.dataset.loggingFormatOpen);
+    });
+});
+// Keep the overview in sync with unsaved edits, including fields entered in the advanced editor.
+for (const id of ["log-format-fields", "log-format-static"]) {
+    $(id).addEventListener("input", () => {
+        stashLoggingFormatScope();
+        if (id === "log-format-fields") {
+            let mapping;
+            try { mapping = parseJsonObjectValue($(id).value); } catch { mapping = null; }
+            $("log-format-preset").value = mapping ? detectLoggingPreset(mapping) : "custom";
+        }
+        renderLoggingFormatOverview();
+    });
+}
+for (const id of ["log-file-enabled", "log-logstash-enabled", "log-loki-enabled"]) {
+    $(id).addEventListener("change", renderLoggingFormatOverview);
+}
 $("log-format-override").addEventListener("change", event => {
     const scope = loggingFormatActiveScope;
     if (scope === "shared") return;
@@ -680,7 +747,7 @@ $("error-log-enabled").addEventListener("change", syncErrorLogMode);
 $("log-format-open").addEventListener("click", openLoggingBuilder);
 $("logging-format-close").addEventListener("click", () => $("logging-format-dialog").close());
 $("logging-format-cancel").addEventListener("click", () => $("logging-format-dialog").close());
-$("logging-format-apply").addEventListener("click", () => { try { const mapping = selectedLoggingMapping(); $("log-format-fields").value = JSON.stringify(mapping, null, 2); $("log-format-preset").value = detectLoggingPreset(mapping); setSettingsDirty("logging-form"); $("logging-format-dialog").close(); } catch (error) { toast(error.message, true); } });
+$("logging-format-apply").addEventListener("click", () => { try { const mapping = selectedLoggingMapping(); $("log-format-fields").value = JSON.stringify(mapping, null, 2); $("log-format-preset").value = detectLoggingPreset(mapping); stashLoggingFormatScope(); renderLoggingFormatOverview(); setSettingsDirty("logging-form"); $("logging-format-dialog").close(); } catch (error) { toast(error.message, true); } });
 $("server-mode").addEventListener("change", syncServerMode);
 $("log-file-enabled").addEventListener("change", syncLoggingFileMode);
 $("log-file-per-vhost").addEventListener("change", syncLoggingFileMode);

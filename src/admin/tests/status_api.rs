@@ -1,3 +1,5 @@
+use super::*;
+
 #[tokio::test]
 async fn status_exposes_runtime_memory_accounting_and_cold_limits() {
     let (router, store, _dir, secret, _) = fixture().await;

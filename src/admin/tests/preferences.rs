@@ -1,3 +1,5 @@
+use super::*;
+
 #[test]
 fn overview_factory_preset_matches_registry_and_operator_visibility() {
     let order = default_admin_dashboard_widgets();
@@ -163,7 +165,13 @@ fn interface_font_defaults_to_theme_and_rejects_unknown_fonts() {
     let mut preferences = AdminPreferences::default();
     assert_eq!(preferences.font, "theme");
     for font in [
-        "theme", "system", "geist", "plex", "manrope", "atkinson", "jetbrains",
+        "theme",
+        "system",
+        "geist",
+        "plex",
+        "manrope",
+        "atkinson",
+        "jetbrains",
     ] {
         preferences.font = font.to_owned();
         assert!(validate_admin_preferences(&preferences).is_ok(), "{font}");
@@ -515,13 +523,13 @@ fn builtin_dashboard_presets_are_valid_layouts_with_translations() {
         dashboard_widget_heights: Option<std::collections::BTreeMap<String, u8>>,
     }
     let presets: Vec<BuiltinPreset> =
-        serde_json::from_str(include_str!("web/dashboard-builtin-presets.json")).unwrap();
+        serde_json::from_str(include_str!("../web/dashboard-builtin-presets.json")).unwrap();
     assert!(presets.len() >= 18);
     assert!(presets.iter().any(|preset| preset.form == "mobile"));
     let mut ids = std::collections::HashSet::new();
     let languages: Vec<serde_json::Value> = [
-        include_str!("../../langs/en_US.json"),
-        include_str!("../../langs/pl_pl.json"),
+        include_str!("../../../langs/en_US.json"),
+        include_str!("../../../langs/pl_pl.json"),
     ]
     .into_iter()
     .map(|pack| serde_json::from_str(pack).unwrap())
@@ -542,7 +550,11 @@ fn builtin_dashboard_presets_are_valid_layouts_with_translations() {
         let unique: std::collections::HashSet<&String> = visible.iter().collect();
         assert_eq!(unique.len(), visible.len(), "{}", preset.id);
         if let Some(heights) = &preset.dashboard_widget_heights {
-            assert!(heights.keys().all(|id| visible.contains(id)), "{}", preset.id);
+            assert!(
+                heights.keys().all(|id| visible.contains(id)),
+                "{}",
+                preset.id
+            );
         }
         let hidden: Vec<String> = DASHBOARD_WIDGETS
             .iter()
@@ -841,10 +853,9 @@ async fn admin_preferences_are_account_scoped_and_csrf_guarded() {
         "backend_table_descending":true,
         "backend_table_responsive_charts":true
     });
-    let normalized = serde_json::to_value(
-        serde_json::from_value::<AdminPreferences>(selected.clone()).unwrap(),
-    )
-    .unwrap();
+    let normalized =
+        serde_json::to_value(serde_json::from_value::<AdminPreferences>(selected.clone()).unwrap())
+            .unwrap();
     for (field, value) in selected.as_object().unwrap() {
         assert_eq!(&normalized[field], value, "selected field {field}");
     }
@@ -884,8 +895,7 @@ async fn admin_preferences_are_account_scoped_and_csrf_guarded() {
     assert_eq!(json_body(response).await, normalized);
 
     let saved: Value =
-        serde_json::from_str(&store.admin_preferences("owner").await.unwrap().unwrap())
-            .unwrap();
+        serde_json::from_str(&store.admin_preferences("owner").await.unwrap().unwrap()).unwrap();
     assert_eq!(saved, normalized);
     let persisted = router
         .clone()

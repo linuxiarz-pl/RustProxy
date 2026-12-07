@@ -1,3 +1,5 @@
+use super::*;
+
 #[tokio::test]
 async fn certificate_reload_keeps_configuration_revision_stable() {
     let (router, store, _dir, secret, csrf) = fixture().await;
@@ -389,14 +391,18 @@ async fn certificate_api_settings_read_edit_and_regenerate_without_exposing_exis
             .body(Body::from("{}"))
             .unwrap()
     };
-    let created = router.clone().oneshot(admin(
-        Method::PUT,
-        "/api/certificate-api",
-        json!({
-            "key_id": "certbot-prod", "token": existing_token,
-            "comment": "first comment", "certificate_ids": ["first-cert"], "allow_deploy": false
-        }),
-    )).await.unwrap();
+    let created = router
+        .clone()
+        .oneshot(admin(
+            Method::PUT,
+            "/api/certificate-api",
+            json!({
+                "key_id": "certbot-prod", "token": existing_token,
+                "comment": "first comment", "certificate_ids": ["first-cert"], "allow_deploy": false
+            }),
+        ))
+        .await
+        .unwrap();
     assert_eq!(created.status(), StatusCode::OK);
     let created = json_body(created).await;
     assert_eq!(created["token"], existing_token);

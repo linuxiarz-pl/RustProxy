@@ -1,3 +1,5 @@
+use super::*;
+
 #[tokio::test]
 async fn local_metrics_history_is_session_only_and_opt_in() {
     let (router, store, _dir, secret, _) = fixture().await;
