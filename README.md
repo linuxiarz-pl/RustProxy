@@ -20,7 +20,7 @@
 | Access | IP/CIDR, DNS/DDNS and country rules, ACL profiles, rate limits, method and Content-Type policies, Basic Auth, Tinyauth, Authelia, authentik, OIDC |
 | Delivery | Shared memory and disk cache, `Cache-Status`, purge/ban, gzip/Brotli/Zstandard compression, asset minification |
 | HTTP policies | Named ACLs, nested conditions, maps, transaction variables and staged header/routing/cache actions; HAProxy subset import and cooperation with existing VCL |
-| Monitoring | Live dashboard, optional compressed 30-day metrics history for Overview plus on-demand Cache/Transform/System Info graphs, 5-second default disk sampling and retention-size forecast, per-Vhost statistics, live and stored logs, Prometheus exporter, JSON metrics, Grafana and Nagios |
+| Monitoring | Live dashboard, optional compressed 30-day metrics history for Overview plus on-demand Cache/Transform/System Info graphs, 5-second default disk sampling and retention-size forecast, per-Vhost statistics, live and stored logs, per-sink JSON format mapping for file/Logstash/Loki, Prometheus exporter, JSON metrics, Grafana (Prometheus + Loki dashboards) and Nagios |
 | Operations | Configuration history and restore, encrypted backups, Docker discovery, Nginx Proxy Manager import, REST API with OpenAPI, offline Cloudflare-style status, welcome and placeholder templates |
 
 The complete list is in [Feature list](docs/FEATURES.md); a visual tour is in [Screenshots](docs/SCREENSHOTS.md).

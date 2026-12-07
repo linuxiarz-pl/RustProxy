@@ -1,7 +1,7 @@
 use anyhow::{ensure, Context, Result};
 use arc_swap::ArcSwap;
 use axum::body::Body;
-use http::{Request, Uri};
+use http::{Request, StatusCode, Uri};
 use http_body_util::{BodyExt, Limited};
 use hyper_rustls::HttpsConnectorBuilder;
 use hyper_util::{
@@ -36,6 +36,10 @@ pub const HISTORY_CAPACITY: usize = 4096;
 pub const LIVE_STREAM_CAPACITY: usize = 4096;
 const SINK_QUEUE: usize = 512;
 const SINK_TIMEOUT: Duration = Duration::from_secs(5);
+const LOKI_BATCH_EVENTS: usize = 64;
+const LOKI_BATCH_BYTES: usize = 128 * 1024;
+const LOKI_FLUSH_INTERVAL: Duration = Duration::from_millis(500);
+const LOKI_RETRY_DELAY: Duration = Duration::from_millis(250);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -46,6 +50,7 @@ pub struct FileSink {
     pub per_vhost: bool,
     #[serde(default = "default_vhost_log_directory")]
     pub directory: String,
+    pub format: Option<JsonFormat>,
 }
 fn default_vhost_log_directory() -> String {
     "/var/log/rustproxy/vhosts".into()
@@ -57,6 +62,7 @@ impl Default for FileSink {
             path: "/var/log/rustproxy/access.jsonl".into(),
             per_vhost: false,
             directory: default_vhost_log_directory(),
+            format: None,
         }
     }
 }
@@ -66,12 +72,14 @@ impl Default for FileSink {
 pub struct LogstashSink {
     pub enabled: bool,
     pub address: String,
+    pub format: Option<JsonFormat>,
 }
 impl Default for LogstashSink {
     fn default() -> Self {
         Self {
             enabled: false,
             address: "127.0.0.1:5044".into(),
+            format: None,
         }
     }
 }
@@ -82,7 +90,9 @@ pub struct LokiSink {
     pub enabled: bool,
     pub url: String,
     pub bearer_token_env: Option<String>,
+    pub tenant_id: Option<String>,
     pub labels: BTreeMap<String, String>,
+    pub format: Option<JsonFormat>,
 }
 impl Default for LokiSink {
     fn default() -> Self {
@@ -90,12 +100,14 @@ impl Default for LokiSink {
             enabled: false,
             url: "http://127.0.0.1:3100/loki/api/v1/push".into(),
             bearer_token_env: None,
+            tenant_id: None,
             labels: BTreeMap::from([("job".into(), "rustproxy".into())]),
+            format: None,
         }
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct JsonFormat {
     pub fields: BTreeMap<String, String>,
@@ -107,6 +119,7 @@ pub struct JsonFormat {
 pub struct Settings {
     pub capture_user_agent: bool,
     pub capture_country: bool,
+    pub server_id: Option<String>,
     pub file: FileSink,
     pub logstash: LogstashSink,
     pub loki: LokiSink,
@@ -117,6 +130,7 @@ impl Default for Settings {
         Self {
             capture_user_agent: true,
             capture_country: false,
+            server_id: None,
             file: FileSink::default(),
             logstash: LogstashSink::default(),
             loki: LokiSink::default(),
@@ -128,7 +142,33 @@ impl Settings {
     pub fn enabled(&self) -> bool {
         self.file.enabled || self.logstash.enabled || self.loki.enabled
     }
+    pub fn file_format(&self) -> &JsonFormat {
+        self.file.format.as_ref().unwrap_or(&self.format)
+    }
+    pub fn logstash_format(&self) -> &JsonFormat {
+        self.logstash.format.as_ref().unwrap_or(&self.format)
+    }
+    pub fn loki_format(&self) -> &JsonFormat {
+        self.loki.format.as_ref().unwrap_or(&self.format)
+    }
     pub fn validate(&self) -> Result<()> {
+        if let Some(id) = &self.server_id {
+            ensure!(
+                !id.is_empty()
+                    && id.len() <= 64
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')),
+                "logging.server_id must be 1..64 ASCII letters, numbers, '.', '-' or '_'"
+            );
+            ensure!(
+                self.loki
+                    .labels
+                    .get("server_id")
+                    .is_none_or(|value| value == id),
+                "logging.loki.labels.server_id conflicts with logging.server_id"
+            );
+        }
         if self.file.enabled {
             if self.file.per_vhost {
                 ensure!(
@@ -175,9 +215,21 @@ impl Settings {
                 "logging.loki.bearer_token_env must be a simple environment variable name"
             );
         }
+        if let Some(id) = &self.loki.tenant_id {
+            ensure!(
+                !id.is_empty()
+                    && id.len() <= 150
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')),
+                "logging.loki.tenant_id must be 1..150 ASCII letters, numbers, '.', '-' or '_'"
+            );
+        }
+        let additional_server_label =
+            usize::from(self.server_id.is_some() && !self.loki.labels.contains_key("server_id"));
         ensure!(
-            self.loki.labels.len() <= 32,
-            "at most 32 Loki labels are allowed"
+            self.loki.labels.len() + additional_server_label <= 32,
+            "at most 32 Loki labels are allowed (including optional server_id)"
         );
         for (key, value) in &self.loki.labels {
             ensure!(
@@ -191,26 +243,39 @@ impl Settings {
                 "Loki label values must be at most 256 bytes"
             );
         }
-        ensure!(
-            self.format.fields.len() <= 32 && self.format.static_fields.len() <= 32,
-            "structured log format allows at most 32 mapped and 32 static fields"
-        );
-        for (output, source) in &self.format.fields {
-            validate_json_key(output)?;
-            ensure!(
-                source_value_name(source),
-                "unknown structured log source field: {source}"
-            );
-        }
-        for (key, value) in &self.format.static_fields {
-            validate_json_key(key)?;
-            ensure!(
-                value.len() <= 1024,
-                "structured log static value is too long"
-            );
+        validate_json_format(&self.format).context("logging.format")?;
+        for (path, override_format) in [
+            ("logging.file.format", &self.file.format),
+            ("logging.logstash.format", &self.logstash.format),
+            ("logging.loki.format", &self.loki.format),
+        ] {
+            if let Some(format) = override_format {
+                validate_json_format(format).with_context(|| path.to_owned())?;
+            }
         }
         Ok(())
     }
+}
+fn validate_json_format(format: &JsonFormat) -> Result<()> {
+    ensure!(
+        format.fields.len() <= 32 && format.static_fields.len() <= 32,
+        "structured log format allows at most 32 mapped and 32 static fields"
+    );
+    for (output, source) in &format.fields {
+        validate_json_key(output)?;
+        ensure!(
+            source_value_name(source),
+            "unknown structured log source field: {source}"
+        );
+    }
+    for (key, value) in &format.static_fields {
+        validate_json_key(key)?;
+        ensure!(
+            value.len() <= 1024,
+            "structured log static value is too long"
+        );
+    }
+    Ok(())
 }
 fn validate_json_key(key: &str) -> Result<()> {
     ensure!(
@@ -223,6 +288,7 @@ fn source_value_name(name: &str) -> bool {
     matches!(
         name,
         "event"
+            | "server_id"
             | "protocol_error"
             | "reason"
             | "error_detail"

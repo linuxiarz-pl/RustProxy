@@ -1,0 +1,1747 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "01 / Przegląd ruchu",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Żądania w okresie",
+      "description": "Wszystkie wpisy access log zgodne z filtrami.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Żądania/s",
+      "description": "Średnia szybkość z automatycznego okna.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(rate({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__auto]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Błędy 4xx",
+      "description": "Procent wpisów HTTP 400–499 w wybranym okresie.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "(100 * sum(count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | status >= 400 | status < 500 [$__range]))) / sum(count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 2
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Błędy 5xx",
+      "description": "Procent wpisów HTTP 500–599 w wybranym okresie.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "(100 * sum(count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | status >= 500 [$__range]))) / sum(count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "p95 (najwolniejszy strumień)",
+      "description": "Maksimum z p95 poszczególnych strumieni Loki; nie globalny percentyl po scaleniu zdarzeń.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "max(quantile_over_time(0.95, {job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | label_format latency_ms=\"{{ if .request_time_ms }}{{ .request_time_ms }}{{ else }}{{ .duration_ms }}{{ end }}\" | unwrap latency_ms | __error__=\"\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Wysłane dane",
+      "description": "Suma bytes_sent/response_bytes dla logów w zakresie czasu.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | label_format payload_bytes=\"{{ if .bytes_sent }}{{ .bytes_sent }}{{ else }}{{ .response_bytes }}{{ end }}\" | unwrap payload_bytes | __error__=\"\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "02 / Trendy i wydajność",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Ruch HTTP / sekunda",
+      "description": "Łączna intensywność żądań w czasie.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(rate({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "barAlignment": 0,
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "hideFrom": {
+              "tooltip": false,
+              "viz": false,
+              "legend": false
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Ruch według klasy HTTP",
+      "description": "2xx / 3xx / 4xx / 5xx z parsowanych pól status.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(rate({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | status >= 200 | status < 300 [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "2xx",
+          "direction": "backward"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(rate({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | status >= 300 | status < 400 [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "3xx",
+          "direction": "backward"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(rate({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | status >= 400 | status < 500 [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "4xx",
+          "direction": "backward"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(rate({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | status >= 500 [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "5xx",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "barAlignment": 0,
+            "lineWidth": 2,
+            "fillOpacity": 38,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "hideFrom": {
+              "tooltip": false,
+              "viz": false,
+              "legend": false
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Opóźnienia p50 / p95 według instancji",
+      "description": "Percentyle liczone oddzielnie dla strumieni Loki (server_id i pozostałe etykiety).",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.50, {job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | label_format latency_ms=\"{{ if .request_time_ms }}{{ .request_time_ms }}{{ else }}{{ .duration_ms }}{{ end }}\" | unwrap latency_ms | __error__=\"\" [$__auto])",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "p50 · {{server_id}}",
+          "direction": "backward"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.95, {job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | label_format latency_ms=\"{{ if .request_time_ms }}{{ .request_time_ms }}{{ else }}{{ .duration_ms }}{{ end }}\" | unwrap latency_ms | __error__=\"\" [$__auto])",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "p95 · {{server_id}}",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "barAlignment": 0,
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "hideFrom": {
+              "tooltip": false,
+              "viz": false,
+              "legend": false
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Transfer do klientów / sekunda",
+      "description": "Suma bajtów na sekundę z pola bytes_sent lub response_bytes.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(rate({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | label_format payload_bytes=\"{{ if .bytes_sent }}{{ .bytes_sent }}{{ else }}{{ .response_bytes }}{{ end }}\" | unwrap payload_bytes | __error__=\"\" [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "barAlignment": 0,
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "hideFrom": {
+              "tooltip": false,
+              "viz": false,
+              "legend": false
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "03 / Struktura ruchu",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "piechart",
+      "title": "Kody statusu HTTP",
+      "description": "Udział kodów statusu w wybranym okresie.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (status) (count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{status}}",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "pieType": "donut",
+        "tooltip": {
+          "mode": "single",
+          "sort": "desc"
+        },
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ]
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "piechart",
+      "title": "Wynik cache",
+      "description": "HIT / MISS / BYPASS i inne stany cache.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 23,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (cache) (count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{cache}}",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "pieType": "donut",
+        "tooltip": {
+          "mode": "single",
+          "sort": "desc"
+        },
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ]
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "piechart",
+      "title": "Metody HTTP",
+      "description": "GET / POST / PUT i pozostałe metody.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (reqmethod) (count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{reqmethod}}",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "pieType": "donut",
+        "tooltip": {
+          "mode": "single",
+          "sort": "desc"
+        },
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ]
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "piechart",
+      "title": "Transport",
+      "description": "HTTP/1.1, H2 i H3 w polu transport.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 23,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (transport) (count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__range]))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{transport}}",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "pieType": "donut",
+        "tooltip": {
+          "mode": "single",
+          "sort": "desc"
+        },
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ]
+        }
+      }
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "04 / Top 10",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 19,
+      "type": "bargauge",
+      "title": "Najaktywniejsze hosty",
+      "description": "Najczęściej żądane domeny. Nie wymaga etykiety host w Loki.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(10, sum by (host) (count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{host}}",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 20,
+      "type": "bargauge",
+      "title": "Najczęściej żądane ścieżki",
+      "description": "Wysoka liczba różnych ścieżek/query stringów może być kosztowna dla Loki.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(10, sum by (uri) (count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{uri}}",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 21,
+      "type": "bargauge",
+      "title": "Najaktywniejsze upstreamy",
+      "description": "backend (format natywny) / upstream (format nginx).",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(10, sum by (origin) (count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | label_format origin=\"{{ if .upstream }}{{ .upstream }}{{ else }}{{ .backend }}{{ end }}\" [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{origin}}",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 22,
+      "type": "bargauge",
+      "title": "Najaktywniejsi klienci IP",
+      "description": "Dane osobowe: IP widoczne tylko użytkownikom Grafana z dostępem do dashboardu.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(10, sum by (remote_ip) (count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | label_format remote_ip=\"{{ if .remote_addr }}{{ .remote_addr }}{{ else }}{{ .client_ip }}{{ end }}\" [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{remote_ip}}",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 23,
+      "type": "bargauge",
+      "title": "Najaktywniejsze kraje",
+      "description": "Wymaga włączonego capture_country w RustProxy.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(10, sum by (country) (count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{country}}",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 24,
+      "type": "bargauge",
+      "title": "Wskazania błędów upstream",
+      "description": "Najczęściej raportowane błędy upstream, z pola upstream_error.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 46,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(10, sum by (upstream_error) (count_over_time({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | upstream_error != \"\" | upstream_error != \"null\" [$__range])))",
+          "queryType": "instant",
+          "editorMode": "code",
+          "legendFormat": "{{upstream_error}}",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 25,
+      "type": "row",
+      "title": "05 / Błędy i inspekcja logów",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Błędy 4xx i 5xx / sekunda",
+      "description": "Wykres błędów klienta i serwera.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(rate({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | status >= 400 | status < 500 [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "4xx",
+          "direction": "backward"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(rate({job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | status >= 500 [$__auto]))",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "5xx",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "barAlignment": 0,
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "hideFrom": {
+              "tooltip": false,
+              "viz": false,
+              "legend": false
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "logs",
+      "title": "Problemy z upstreamem",
+      "description": "Wpisy access log z niepustym upstream_error, pełne pola dostępne w szczegółach.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 54,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | upstream_error != \"\" | upstream_error != \"null\"",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": false,
+        "prettifyLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "id": 28,
+      "type": "logs",
+      "title": "Ostatnie odpowiedzi 4xx / 5xx",
+      "description": "Lista błędów z wybranego okresu, sortowana od najnowszych.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 62,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\" | status >= 400",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": false,
+        "prettifyLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "id": 29,
+      "type": "logs",
+      "title": "Pełne logi (JSON)",
+      "description": "Wszystkie logi po filtrach; kliknij zdarzenie, by podejrzeć wszystkie pola JSON.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{job=\"rustproxy\",server_id=~\"${server:regex}\"} | json | label_format uri=\"{{ if .request_uri }}{{ .request_uri }}{{ else }}{{ .path }}{{ end }}\", reqmethod=\"{{ if .request_method }}{{ .request_method }}{{ else }}{{ .method }}{{ end }}\" | host=~\"${host:raw}\" | uri=~\"${path:raw}\" | reqmethod=~\"${method:raw}\" | status=~\"${status:raw}\"",
+          "queryType": "range",
+          "editorMode": "code",
+          "legendFormat": "",
+          "direction": "backward"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": false,
+        "prettifyLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 40,
+  "tags": [
+    "RustProxy",
+    "Loki",
+    "access logs",
+    "HTTP",
+    "headless"
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "DS_LOKI",
+        "label": "Źródło Loki",
+        "type": "datasource",
+        "query": "loki",
+        "current": {},
+        "hide": 0,
+        "refresh": 1
+      },
+      {
+        "name": "server",
+        "label": "Instancja RustProxy",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "${DS_LOKI}"
+        },
+        "query": {
+          "type": 1,
+          "label": "server_id",
+          "stream": "{job=\"rustproxy\"}",
+          "refId": "LokiVariableQueryEditor-VariableQuery"
+        },
+        "definition": "label_values({job=\"rustproxy\"}, server_id)",
+        "current": {
+          "selected": false,
+          "text": "All",
+          "value": "$__all"
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "options": [],
+        "refresh": 2,
+        "sort": 1,
+        "hide": 0,
+        "regex": "",
+        "skipUrlSync": false
+      },
+      {
+        "name": "host",
+        "label": "Host (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": ".*",
+          "value": ".*"
+        },
+        "hide": 0,
+        "skipUrlSync": false,
+        "options": [
+          {
+            "selected": true,
+            "text": ".*",
+            "value": ".*"
+          }
+        ]
+      },
+      {
+        "name": "path",
+        "label": "URI (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": ".*",
+          "value": ".*"
+        },
+        "hide": 0,
+        "skipUrlSync": false,
+        "options": [
+          {
+            "selected": true,
+            "text": ".*",
+            "value": ".*"
+          }
+        ]
+      },
+      {
+        "name": "method",
+        "label": "Metoda (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": ".*",
+          "value": ".*"
+        },
+        "hide": 0,
+        "skipUrlSync": false,
+        "options": [
+          {
+            "selected": true,
+            "text": ".*",
+            "value": ".*"
+          }
+        ]
+      },
+      {
+        "name": "status",
+        "label": "Status (regex)",
+        "type": "textbox",
+        "query": ".*",
+        "current": {
+          "selected": true,
+          "text": ".*",
+          "value": ".*"
+        },
+        "hide": 0,
+        "skipUrlSync": false,
+        "options": [
+          {
+            "selected": true,
+            "text": ".*",
+            "value": ".*"
+          }
+        ]
+      }
+    ]
+  },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "RustProxy / Loki – Access Logs",
+  "uid": "rustproxy-loki-access",
+  "version": 1,
+  "weekStart": "",
+  "description": "Logi dostępu RustProxy z Loki. Obsługuje format RustProxy i Nginx-style JSON. Filtrowanie po instancji (server_id), domenie, URI, metodzie i kodzie HTTP. Przy braku server_id wybierz All."
+}

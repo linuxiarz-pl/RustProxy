@@ -78,6 +78,59 @@ RustProxy can persist warnings/errors and selected protocol failures separately 
 
 The installed Linux deployment may configure `logrotate` for durable logs; check the installed policy rather than assuming all platforms rotate automatically. Logging is bounded/asynchronous where practical, and some records can be dropped under saturation; inspect sink drop/error counters in monitoring.
 
+## External access-log sinks and instance IDs
+
+**Settings → Logging** (or `logging` in a headless JSON file) controls the
+asynchronous JSONL file, raw TCP Logstash and Loki HTTP push sinks. Each can use
+its own optional JSON mapping (`logging.file.format`, `logging.logstash.format`,
+`logging.loki.format`); if omitted, it inherits the shared `logging.format`.
+Enabling one does not require the others.
+A dedicated bounded Loki queue batches up to 64 events / 128 KiB and flushes
+after roughly 500 ms. Failed 429/5xx/network sends are retried once; counters
+show delivered, failed and dropped **entries**, not HTTP request counts.
+The Logging page reports separate File/Logstash and Loki sink counters and
+Loki's last error (when present). Sending POST to `/loki/api/v1/push` is
+expected; GET/HEAD checks can legitimately return HTTP 405.
+
+For several RustProxy instances sending to the same Loki:
+
+```json
+{
+  "logging": {
+    "server_id": "edge-waw-01",
+    "loki": {
+      "enabled": true,
+      "url": "http://127.0.0.1:3100/loki/api/v1/push",
+      "labels": { "job": "rustproxy" }
+    }
+  }
+}
+```
+
+This is a config fragment; include it in a complete configuration. The
+optional `logging.server_id` gets inserted into the emitted log JSON as
+`"server_id": "edge-waw-01"`, regardless of the selected JSON format, and
+also into Loki's indexed stream labels under `server_id` for efficient
+per-instance filtering. Leave it absent or null to retain the old format.
+Use a stable value for each instance, not a random ID per request. Do not
+promote client IP, URI, user agent or request ID to indexed Loki labels;
+these values have excessive cardinality. The Loki `tenant_id` setting is a
+separate optional `X-Scope-OrgID` header, unrelated to `server_id`.
+
+In headless deployments, the shared JSON field map and per-output overrides
+are configurable by editing `--config` and reloading the service. In the panel,
+open **Settings → Logging → Format**, select the output, and enable its format
+override. An empty override (`"format": {}`) emits native JSON, whereas a
+missing or null override inherits the shared mapping. `server_id` and required
+protocol-error diagnostic fields are still included with custom mappings.
+The Stored Logs explorer uses the file output's active mapping. Existing files
+with older mappings are not rewritten; changing the mapping may affect how
+historical rotated entries are normalized and filtered. See the [Loki-only
+example](../examples/headless-logging-loki.json), the [Loki + Logstash
+example](../examples/headless-logging-loki-logstash.json), the [headless
+guide](HEADLESS.md#logging-and-json-format-in-headless-mode) and the
+[Grafana Loki dashboard](../grafana/README.md#loki-access-log-dashboard).
+
 ## Privacy and investigation
 
 Logs can contain client IPs, URLs, application hostnames and timing metadata. Limit access and retention. RustProxy masks selected known credential fields, but avoid deliberately logging secrets or personal data in query parameters and custom headers. The administration API and stored-log search remain behind authentication.

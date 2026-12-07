@@ -257,8 +257,8 @@ function appHealthChecks(status) {
     const dockerCheck = window.rustProxyDockerDashboard?.healthCheck?.(status); if (dockerCheck) checks.push(dockerCheck);
     const alertsCheck = window.rustProxyAlerts?.check?.(status); if (alertsCheck) checks.push(alertsCheck);
     const sink = status.logging?.sinks || {}, errorFile = status.logging?.error_file || {};
-    const loggingDropped = (Number(sink.queue_dropped) || 0) + (Number(errorFile.queue_dropped) || 0);
-    const loggingErrors = (Number(sink.errors) || 0) + (Number(errorFile.errors) || 0);
+    const loggingDropped = (Number(sink.queue_dropped) || 0) + (Number(sink.loki_queue_dropped) || 0) + (Number(errorFile.queue_dropped) || 0);
+    const loggingErrors = (Number(sink.errors) || 0) + (Number(sink.loki_errors) || 0) + (Number(errorFile.errors) || 0);
     if (loggingDropped || loggingErrors) {
         checks.push({ level: "warning", label: t("appHealthLogging"), detail: t("appHealthLoggingWarning").replace("{dropped}", String(loggingDropped)).replace("{errors}", String(loggingErrors)) });
     } else {

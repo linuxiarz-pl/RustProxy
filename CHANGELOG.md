@@ -2,6 +2,13 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.46.8 - Loki, fleet logging and per-output JSON formats
+
+- **Loki:** a dedicated bounded queue with batched POSTs (64 events / 128 KiB / approximately 500 ms), one retry for transient failures, optional `X-Scope-OrgID` tenant header and separate sent/error/drop counters with the last transport or HTTP error. The original access-log JSON line is preserved inside the Loki push payload; file and Logstash delivery remain independent.
+- **Fleet logging:** optional `logging.server_id` in the panel or headless JSON, added to each emitted access-log JSON record and as a Loki stream label. Configurable JSON mappings and static fields continue to work; `server_id` is absent by default. Added an importable Grafana Loki dashboard and a complete headless logging example.
+- **Per-output JSON mapping:** optionally set `logging.file.format`, `logging.logstash.format` or `logging.loki.format` to separate field maps and static fields for each sink. Omitted/null overrides inherit `logging.format` unchanged; `{}` explicitly selects native RustProxy JSON. The panel's field editor now switches between shared and per-output formats; the Stored Logs explorer reads the file's effective mapping.
+- **Settings → Logging:** align nested card subheadings to the small spacing used elsewhere without changing the global heading rules. Align the per-output format switch with the format selector rather than its caption, including at narrower widths.
+
 ## 0.46.7 - Consistent cache statistics and a compact 64-metric Explorer
 
 - **Cache and Transform:** Cache shows nine primary statistics in one row on Full HD, all ten when each fits at a readable width on a very wide panel, and all ten across rows when the first nine wrap. *Evicted / expired* stays hidden only in the intermediate nine-column layout (with manual reveal); it uses the same tile styling with no additional card. Transform tiles now keep equal-sized grid columns on partial rows instead of stretching a leftover card. System information was already grid-based. The layout follows actual panel width including sidebar and interface scaling. No monitoring data or sampling changed.

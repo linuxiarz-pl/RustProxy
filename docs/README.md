@@ -52,7 +52,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 - [Dashboard](DASHBOARD.md): Overview cards, responsive backend mini charts, layouts, 18 built-in presets, saved layouts and configuration history.
 - [Monitoring](MONITORING.md): Prometheus exporter, JSON metrics, Grafana and Nagios.
 - [Local metrics history](LOCAL_METRICS.md): optional compressed SQLite Overview history, independent 1/5/10/30-second disk sampling, constant-detail Overview downsampling with bucket peaks, append-only refreshes, compact chart transfers, a 64-metric Explorer with saved views and a collapsible selection panel, and optional per-object history (vhosts, backend pools, Web Services, Docker hosts), 24-hour default, 30-day maximum, incremental refreshes and 24-hour disk-usage trend.
-- [Logs](LOGS.md): live, stored and error logs, per-site domain labels and rotation.
+- [Logs](LOGS.md): live, stored and error logs, independent file/Logstash/Loki JSON mappings, per-site domain labels and rotation.
 - [Backup and recovery](BACKUP.md): encrypted backups, restore and the Secret Store.
 - [Migration](MIGRATION.md): upgrades and Nginx Proxy Manager import.
 - [Docker discovery](DOCKER_DISCOVERY.md): Docker agent, generated Vhosts, agent resource limits and process diagnostics.

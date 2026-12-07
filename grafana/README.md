@@ -72,3 +72,60 @@ When the exporter is protected with a bearer token, configure Prometheus
 `authorization.credentials_file`. For a private monitoring VLAN, RustProxy can
 instead explicitly allow actual peers from configured trusted CIDRs to scrape
 without a token. Forwarded client-IP headers never satisfy that trust check.
+
+## Loki access log dashboard
+
+Import [rustproxy-loki.json](rustproxy-loki.json) in **Grafana → Dashboards → New → Import**
+and choose your **Loki datasource**. The ready-made panels show request volume,
+requests/s, 4xx/5xx percentages, p95 per Loki stream, bytes, HTTP status and cache
+breakdowns, methods, transport, busiest hosts/URIs/upstreams/clients/countries,
+upstream errors and original JSON logs. Default range: last hour; refresh 30 s.
+The dashboard is separate from the Prometheus overview above.
+
+**Requirements**: Logs need a Loki stream label `job="rustproxy"` (the default
+when RustProxy's `logging.loki.labels` is not overridden), and JSON with
+standard RustProxy access-log fields or the *Nginx-style JSON* preset. The
+query normalizes both `path`/`request_uri`, `method`/`request_method`,
+`duration_ms`/`request_time_ms`, `response_bytes`/`bytes_sent`,
+`backend`/`upstream` and `client_ip`/`remote_addr`. Keep `status`, `host`,
+`cache`, `upstream_error`, `transport` and similar fields in the log output.
+If you use an unrelated custom JSON mapping, update the queries accordingly.
+
+The **Instancja RustProxy** dropdown filters the optional indexed Loki
+`server_id` label. In each proxy, set a different stable `logging.server_id`
+through Settings → Logging → JSON format or in the headless configuration.
+If you have not configured it, select *All* to include older streams without
+an ID. Other filters (**Host**, **URI**, **Metoda**, **Status**) are textbox
+**regular expressions** applied to parsed JSON (default `.*`). These fields
+are *not* high-cardinality indexed Loki labels. The dashboard deliberately
+has a fixed `job="rustproxy"` selector to keep LogQL valid even with every
+filter set to All (`job=~".*"` and `server_id=~".*"` alone would match empty
+labels and be rejected by Loki).
+
+The example `examples/headless-logging-loki.json` provides a complete headless
+JSON setup with Nginx-style field names and `server_id`, with an address you
+should replace to point to your Loki instance. If Loki has multi-tenancy,
+set the optional `logging.loki.tenant_id` (for `X-Scope-OrgID`). If it needs a
+Bearer token, set `logging.loki.bearer_token_env` to the name of the environment
+variable that stores it; never put the token into labels or JSON settings.
+
+**Operational notes**: `p95 (najwolniejszy strumień)` is the highest p95
+among matching Loki streams, not a mathematically combined global percentile.
+The p50/p95 graphs show per-stream distributions. High-cardinality URI and
+client-IP *top 10* queries can be expensive on long time ranges; narrow the
+range or filters if Loki reports limits or slow queries. Never add raw paths,
+request IDs or IPs as Loki *indexed labels*. Limit access to Grafana because
+client IPs and URL paths may contain personal data.
+
+Verification in Grafana Explore, using the same datasource:
+
+```logql
+{job="rustproxy"} | json | status >= 500
+```
+
+```logql
+sum(rate({job="rustproxy"} | json [$__auto]))
+```
+
+If results are empty, check Loki labels, the selected datasource, time range,
+retained log fields, and the separated Loki sink status under **Settings → Logging**.

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.46.7",
+    "version": "0.46.8",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -1187,6 +1187,13 @@
             "type": "object",
             "additionalProperties": true,
             "properties": {
+              "server_id": {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9._-]+$",
+                "description": "Stable ID for a RustProxy instance; when set, emitted to every JSON access log line and added as the Loki server_id stream label, including headless mode.",
+                "nullable": true
+              },
               "file": {
                 "type": "object",
                 "additionalProperties": false,
@@ -1208,20 +1215,72 @@
                     "type": "string",
                     "default": "/var/log/rustproxy/vhosts",
                     "description": "Directory used when per_vhost is enabled."
+                  },
+                  "format": {
+                    "$ref": "#/components/schemas/LoggingJsonFormat",
+                    "description": "Optional per-sink mapping. Omit or set null to inherit logging.format; an explicit empty object selects native JSON."
                   }
                 }
               },
               "logstash": {
                 "type": "object",
-                "additionalProperties": true
+                "additionalProperties": false,
+                "properties": {
+                  "format": {
+                    "$ref": "#/components/schemas/LoggingJsonFormat",
+                    "description": "Optional per-sink mapping. Omit or set null to inherit logging.format; an explicit empty object selects native JSON."
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "address": {
+                    "type": "string",
+                    "default": "127.0.0.1:5044"
+                  }
+                }
               },
               "loki": {
                 "type": "object",
-                "additionalProperties": true
+                "description": "Async Loki HTTP push. Successful 2xx responses count as delivered entries; queued log lines are batched.",
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "url": {
+                    "type": "string",
+                    "default": "http://127.0.0.1:3100/loki/api/v1/push"
+                  },
+                  "bearer_token_env": {
+                    "type": "string",
+                    "description": "Optional name of environment variable holding the Bearer token.",
+                    "nullable": true
+                  },
+                  "tenant_id": {
+                    "type": "string",
+                    "description": "Optional Loki X-Scope-OrgID header; leave empty for single-tenant Loki.",
+                    "nullable": true
+                  },
+                  "labels": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "default": {
+                      "job": "rustproxy"
+                    }
+                  },
+                  "format": {
+                    "$ref": "#/components/schemas/LoggingJsonFormat",
+                    "description": "Optional per-sink mapping. Omit or set null to inherit logging.format; an explicit empty object selects native JSON."
+                  }
+                }
               },
               "format": {
-                "type": "object",
-                "additionalProperties": true
+                "$ref": "#/components/schemas/LoggingJsonFormat",
+                "description": "Shared fallback format (backwards compatible)."
               },
               "capture_user_agent": {
                 "type": "boolean",
@@ -10532,6 +10591,27 @@
           }
         },
         "additionalProperties": false
+      },
+      "LoggingJsonFormat": {
+        "type": "object",
+        "description": "Shared fallback mapping for file, Logstash and Loki. Each output may override it with its own format; an empty fields map emits native RustProxy JSON. server_id is always added when configured.",
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "type": "object",
+            "description": "Output key to RustProxy internal source-field name; empty means full native JSON.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "static_fields": {
+            "type": "object",
+            "description": "Additional constant string properties inserted in log JSON.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
       }
     }
   },

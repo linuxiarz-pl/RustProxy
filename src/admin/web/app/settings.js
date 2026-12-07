@@ -1,5 +1,7 @@
 let cacheRulesEditor = null, cacheRulesRendered = "";
 let globalPolicyEditor = null, globalPolicyRendered = "";
+let loggingFormatDrafts = { shared: { fields: "{}", static_fields: "{}" }, file: null, logstash: null, loki: null };
+let loggingFormatActiveScope = "shared";
 function renderSettings() {
     if (!envelope) return; const config = envelope.config; window.rustProxySettings?.render();
     const localMetrics = config.local_metrics || {};
@@ -88,11 +90,12 @@ function renderSettings() {
         const l = config.logging || {}, file = l.file || {}, logstash = l.logstash || {}, loki = l.loki || {}, format = l.format || {};
         $("log-capture-user-agent").checked = l.capture_user_agent !== false;
         $("log-capture-country").checked = l.capture_country === true;
+        $("log-server-id").value = l.server_id || "";
         $("log-file-enabled").checked = !!file.enabled; $("log-file-per-vhost").checked = !!file.per_vhost; $("log-file-path").value = file.path || "/var/log/rustproxy/access.jsonl"; $("log-file-directory").value = file.directory || "/var/log/rustproxy/vhosts"; syncLoggingFileMode();
         $("log-logstash-enabled").checked = !!logstash.enabled; $("log-logstash-address").value = logstash.address || "127.0.0.1:5044";
-        $("log-loki-enabled").checked = !!loki.enabled; $("log-loki-url").value = loki.url || "http://127.0.0.1:3100/loki/api/v1/push"; $("log-loki-token").value = loki.bearer_token_env || "";
-        $("log-loki-labels").value = JSON.stringify(loki.labels || { job: "rustproxy" }, null, 2); $("log-format-fields").value = JSON.stringify(format.fields || {}, null, 2); $("log-format-static").value = JSON.stringify(format.static_fields || {}, null, 2);
-        $("log-format-preset").value = detectLoggingPreset(format.fields || {});
+        $("log-loki-enabled").checked = !!loki.enabled; $("log-loki-url").value = loki.url || "http://127.0.0.1:3100/loki/api/v1/push"; $("log-loki-token").value = loki.bearer_token_env || ""; $("log-loki-tenant").value = loki.tenant_id || "";
+        $("log-loki-labels").value = JSON.stringify(loki.labels || { job: "rustproxy" }, null, 2);
+        resetLoggingFormatDrafts({ shared: format, file: file.format, logstash: logstash.format, loki: loki.format });
     }
     if (!settingsDirty.has("error-log-form")) {
         const errorLog = config.error_log || {};
@@ -102,7 +105,10 @@ function renderSettings() {
         syncErrorLogMode();
     }
     const sink = latestStatus?.logging?.sinks, errorSink = latestStatus?.logging?.error_file;
-    $("logging-status").textContent = sink ? `${t("loggingQueue")}: ${fmt(sink.queue_dropped)} ${t("loggingDropped")} / ${fmt(sink.sent)} ${t("loggingSent")} / ${fmt(sink.errors)} ${t("errors")} · ${t("loggingCapacity")}: ${fmt(sink.queue_capacity)}` : "";
+    $("logging-status").textContent = sink ? `${t("loggingFileLogstash")}: ${fmt(sink.queue_dropped)} ${t("loggingDropped")} / ${fmt(sink.sent)} ${t("loggingSent")} / ${fmt(sink.errors)} ${t("errors")} · ${t("loggingCapacity")}: ${fmt(sink.queue_capacity)}` : "";
+    $("logging-loki-status").textContent = sink && sink.loki_sent !== undefined
+        ? `${t("loggingLokiQueue")}: ${fmt(sink.loki_queue_dropped)} ${t("loggingDropped")} / ${fmt(sink.loki_sent)} ${t("loggingSent")} / ${fmt(sink.loki_errors)} ${t("errors")}${sink.loki_last_error ? ` · ${t("loggingLastError")}: ${sink.loki_last_error}` : ""}`
+        : "";
     $("error-log-status").textContent = errorSink ? `${t("loggingQueue")}: ${fmt(errorSink.queue_dropped)} ${t("loggingDropped")} / ${fmt(errorSink.written)} ${t("loggingSent")} / ${fmt(errorSink.errors)} ${t("errors")} · ${t("loggingCapacity")}: ${fmt(errorSink.queue_capacity)}` : "";
     if (!settingsDirty.has("forwarding-form")) { $("trusted-proxies").value = (config.forwarding?.trusted_proxies || []).join("\n"); $("trusted-proto").checked = !!config.forwarding?.trust_forwarded_proto; }
     if (!settingsDirty.has("headers-form")) { for (const direction of ["request", "response"]) renderHeaderRules(direction, config.headers?.[direction] || []); }
@@ -522,7 +528,7 @@ bindSettingsForm("transform-form", next => {
         max_inflight: Number($("transform-max-inflight").value)
     };
 }, "transform");
-const LOGGING_SOURCE_FIELDS = ["event", "protocol_error", "error_detail", "local_addr", "tls_sni", "vhost", "route", "cache_effective_enabled", "transform_effective_enabled", "backend", "id", "time_ms", "method", "host", "path", "http_version", "transport", "websocket_bootstrap", "websocket_phase", "websocket_error", "h3_reset_code", "upstream_status", "upstream_error", "client_ip", "user_agent", "country", "status", "duration_ms", "request_bytes", "response_bytes", "outcome", "cache", "cache_reason"];
+const LOGGING_SOURCE_FIELDS = ["event", "server_id", "protocol_error", "error_detail", "local_addr", "tls_sni", "vhost", "route", "cache_effective_enabled", "transform_effective_enabled", "backend", "id", "time_ms", "method", "host", "path", "http_version", "transport", "websocket_bootstrap", "websocket_phase", "websocket_error", "h3_reset_code", "upstream_status", "upstream_error", "client_ip", "user_agent", "country", "status", "duration_ms", "request_bytes", "response_bytes", "outcome", "cache", "cache_reason"];
 const LOGGING_PRESETS = {
     standard: {},
     minimal: { time_ms: "time_ms", method: "method", host: "host", path: "path", status: "status", duration_ms: "duration_ms" },
@@ -531,6 +537,53 @@ const LOGGING_PRESETS = {
 };
 const LOGGING_PREVIEW_VALUES = { event: "request", protocol_error: null, error_detail: null, local_addr: "192.0.2.1:443", tls_sni: "app.example", vhost: "app", route: "root", cache_effective_enabled: true, transform_effective_enabled: false, backend: "origin-1", id: 1842, time_ms: 1769328123456, method: "CONNECT", host: "app.example", path: "/socket.io/", http_version: "3", transport: "h3", websocket_bootstrap: "h3_extended_connect", websocket_phase: "tunnel_closed", websocket_error: null, h3_reset_code: null, upstream_status: 101, client_ip: "203.0.113.24", user_agent: "Mozilla/5.0 RustProxy-Test", country: "PL", status: 200, duration_ms: 12, request_bytes: 0, response_bytes: 4821, outcome: "websocket_closed", cache: "BYPASS", cache_reason: "request_upgrade" };
 function parseJsonObjectValue(value, target = null) { let parsed; try { parsed = JSON.parse(value || "{}"); } catch { throw fieldError(target, t("loggingJsonInvalid")); } if (!parsed || Array.isArray(parsed) || typeof parsed !== "object") throw fieldError(target, t("loggingJsonInvalid")); return parsed; }
+function loggingFormatDraft(format) {
+    return { fields: JSON.stringify(format?.fields || {}, null, 2), static_fields: JSON.stringify(format?.static_fields || {}, null, 2) };
+}
+function resetLoggingFormatDrafts(formats) {
+    loggingFormatDrafts = { shared: loggingFormatDraft(formats.shared) };
+    for (const scope of ["file", "logstash", "loki"]) loggingFormatDrafts[scope] = formats[scope] == null ? null : loggingFormatDraft(formats[scope]);
+    loggingFormatActiveScope = "shared";
+    $("log-format-scope").value = "shared";
+    showLoggingFormatScope();
+}
+function stashLoggingFormatScope() {
+    if (loggingFormatActiveScope === "shared" || $("log-format-override").checked) {
+        loggingFormatDrafts[loggingFormatActiveScope] = {
+            fields: $("log-format-fields").value,
+            static_fields: $("log-format-static").value
+        };
+    } else {
+        loggingFormatDrafts[loggingFormatActiveScope] = null;
+    }
+}
+function showLoggingFormatScope() {
+    const scope = loggingFormatActiveScope;
+    const overridden = scope === "shared" || loggingFormatDrafts[scope] !== null;
+    const draft = overridden ? loggingFormatDrafts[scope] : loggingFormatDrafts.shared;
+    $("log-format-override-wrap").hidden = scope === "shared";
+    $("log-format-override").checked = overridden;
+    $("log-format-fields").value = draft.fields;
+    $("log-format-static").value = draft.static_fields;
+    for (const id of ["log-format-fields", "log-format-static", "log-format-preset", "log-format-open"]) $(id).disabled = !overridden;
+    let mapping = {};
+    try { mapping = parseJsonObjectValue(draft.fields); } catch { }
+    $("log-format-preset").value = detectLoggingPreset(mapping);
+}
+function collectLoggingFormats() {
+    stashLoggingFormatScope();
+    const parseDraft = (scope, draft) => {
+        if (draft === null) return null;
+        try {
+            return { fields: parseJsonObjectValue(draft.fields), static_fields: parseJsonObjectValue(draft.static_fields) };
+        } catch (error) {
+            throw new Error(`${scope} JSON format: ${error.message}`);
+        }
+    };
+    const formats = {};
+    for (const scope of ["shared", "file", "logstash", "loki"]) formats[scope] = parseDraft(scope, loggingFormatDrafts[scope]);
+    return formats;
+}
 function loggingMappingKey(mapping) { return JSON.stringify(Object.entries(mapping || {}).sort(([a], [b]) => a.localeCompare(b))); }
 function detectLoggingPreset(mapping) { const key = loggingMappingKey(mapping); for (const [name, preset] of Object.entries(LOGGING_PRESETS)) if (loggingMappingKey(preset) === key) return name; return "custom"; }
 function selectedLoggingMapping() {
@@ -552,9 +605,11 @@ function renderLoggingPreview() {
     let mapping;
     try { mapping = selectedLoggingMapping(); } catch (error) { $("logging-format-preview").textContent = error.message; return; }
     let staticFields = {}; try { staticFields = parseJsonObjectValue($("log-format-static").value, $("log-format-static")); } catch { }
-    const source = Object.keys(mapping).length ? mapping : Object.fromEntries(LOGGING_SOURCE_FIELDS.map(name => [name, name]));
+    const serverId = $("log-server-id").value.trim();
+    const source = Object.keys(mapping).length ? mapping : Object.fromEntries(LOGGING_SOURCE_FIELDS.filter(name => name !== "server_id").map(name => [name, name]));
     const preview = { ...staticFields };
-    for (const [output, name] of Object.entries(source)) preview[output] = LOGGING_PREVIEW_VALUES[name];
+    for (const [output, name] of Object.entries(source)) preview[output] = name === "server_id" ? (serverId || null) : LOGGING_PREVIEW_VALUES[name];
+    if (serverId) preview.server_id = serverId;
     $("logging-format-preview").textContent = JSON.stringify(preview, null, 2);
 }
 function openLoggingBuilder() {
@@ -582,13 +637,16 @@ function applyLoggingPreset(name) {
 const selectLoggingSection = next => ({ logging: next.logging, error_log: next.error_log });
 bindSettingsForm("logging-form", next => {
     const parseObject = id => parseJsonObjectValue($(id).value, $(id));
+    const formats = collectLoggingFormats();
+    const override = scope => formats[scope] === null ? {} : { format: formats[scope] };
     next.logging = {
         capture_user_agent: $("log-capture-user-agent").checked,
         capture_country: $("log-capture-country").checked,
-        file: { enabled: $("log-file-enabled").checked, path: $("log-file-path").value.trim(), per_vhost: $("log-file-per-vhost").checked, directory: $("log-file-directory").value.trim() },
-        logstash: { enabled: $("log-logstash-enabled").checked, address: $("log-logstash-address").value.trim() },
-        loki: { enabled: $("log-loki-enabled").checked, url: $("log-loki-url").value.trim(), bearer_token_env: $("log-loki-token").value.trim() || null, labels: parseObject("log-loki-labels") },
-        format: { fields: parseObject("log-format-fields"), static_fields: parseObject("log-format-static") }
+        server_id: $("log-server-id").value.trim() || null,
+        file: { enabled: $("log-file-enabled").checked, path: $("log-file-path").value.trim(), per_vhost: $("log-file-per-vhost").checked, directory: $("log-file-directory").value.trim(), ...override("file") },
+        logstash: { enabled: $("log-logstash-enabled").checked, address: $("log-logstash-address").value.trim(), ...override("logstash") },
+        loki: { enabled: $("log-loki-enabled").checked, url: $("log-loki-url").value.trim(), bearer_token_env: $("log-loki-token").value.trim() || null, tenant_id: $("log-loki-tenant").value.trim() || null, labels: parseObject("log-loki-labels"), ...override("loki") },
+        format: formats.shared
     };
 }, "logging", selectLoggingSection);
 bindSettingsForm("error-log-form", next => {
@@ -601,6 +659,22 @@ bindSettingsForm("error-log-form", next => {
 bindSettingsForm("forwarding-form", next => { next.forwarding = { trusted_proxies: $("trusted-proxies").value.split(/[\n,]/).map(s => s.trim()).filter(Boolean), trust_forwarded_proto: $("trusted-proto").checked }; }, "forwarding");
 bindSettingsForm("headers-form", next => { next.headers = { request: collectHeaderRules("request"), response: collectHeaderRules("response") }; }, "headers");
 bindSettingsForm("policy-form", next => { next.policy = globalPolicyEditor ? globalPolicyEditor.read() : (next.policy || {}); }, "policy");
+$("log-format-scope").addEventListener("change", event => {
+    stashLoggingFormatScope();
+    loggingFormatActiveScope = event.target.value;
+    showLoggingFormatScope();
+    event.stopPropagation(); // Selecting an editor is not a configuration change.
+});
+$("log-format-override").addEventListener("change", event => {
+    const scope = loggingFormatActiveScope;
+    if (scope === "shared") return;
+    if (event.target.checked) {
+        loggingFormatDrafts[scope] = { fields: $("log-format-fields").value, static_fields: $("log-format-static").value };
+    } else {
+        loggingFormatDrafts[scope] = null;
+    }
+    showLoggingFormatScope();
+});
 $("log-format-preset").addEventListener("change", event => applyLoggingPreset(event.target.value));
 $("error-log-enabled").addEventListener("change", syncErrorLogMode);
 $("log-format-open").addEventListener("click", openLoggingBuilder);

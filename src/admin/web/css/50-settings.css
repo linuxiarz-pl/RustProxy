@@ -2237,6 +2237,29 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   align-items: center;
 }
 
+/* Nested Logging cards keep the small heading gap used in other settings
+   cards, without changing the shared .subheading style across the panel. */
+#logging-form [data-logging-settings-page="outputs"] .card .subheading {
+  margin-top: 5px;
+}
+
+/* The format selector and its per-output switch share the same control row.
+   Override the generic field-grid label row span only inside Logging. */
+#logging-settings-card .logging-format-scope-grid>label:first-child {
+  display: grid;
+  grid-row: auto;
+  grid-template-rows: auto auto;
+  gap: 5px;
+  margin: 0;
+  min-width: 0;
+}
+
+#logging-settings-card .logging-format-scope-grid>#log-format-override-wrap {
+  align-self: end;
+  min-height: var(--ui-field-min-height);
+  margin: 0 !important;
+}
+
 #logging-settings-card .logging-format-actions {
   --logging-action-height: max(var(--button-min-height), var(--ui-field-min-height));
   margin-block: 12px;

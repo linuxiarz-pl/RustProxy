@@ -69,7 +69,7 @@ mod tests {
             ..Default::default()
         };
         settings.validate().unwrap();
-        let value = format_entry(&entry(), &format);
+        let value = format_entry(&entry(), &format, None);
         assert_eq!(value["http_status"], 200);
         assert_eq!(value["site"], "app");
         assert_eq!(value["route"], "root");
@@ -102,6 +102,175 @@ mod tests {
     }
 
     #[test]
+    fn loki_batch_preserves_json_lines_timestamps_and_labels() {
+        let mut batch = vec![
+            (1_700_000_000_002, r#"{"status":200,"request_uri":"/new"}"#.to_owned()),
+            (1_700_000_000_001, r#"{"status":500,"request_uri":"/old"}"#.to_owned()),
+        ];
+        let payload = loki_request_body(&mut batch, &Settings::default());
+        let body: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+        assert!(batch.is_empty());
+        assert_eq!(body["streams"][0]["stream"]["job"], "rustproxy");
+        assert_eq!(body["streams"][0]["values"][0][0], "1700000000001000000");
+        assert_eq!(body["streams"][0]["values"][0][1], r#"{"status":500,"request_uri":"/old"}"#);
+        assert_eq!(body["streams"][0]["values"][1][1], r#"{"status":200,"request_uri":"/new"}"#);
+    }
+
+    #[test]
+    fn loki_tenant_validation_keeps_header_safe() {
+        let mut settings = Settings::default();
+        settings.loki.tenant_id = Some("tenant-1".into());
+        settings.validate().unwrap();
+        settings.loki.tenant_id = Some("tenant\nInjected: yes".into());
+        assert!(settings.validate().is_err());
+    }
+
+    #[test]
+    fn optional_server_id_is_in_every_sink_json_and_loki_labels() {
+        let mut settings: Settings = serde_json::from_value(json!({
+            "server_id": "edge-waw-01",
+            "loki": {"enabled": true, "labels": {"job": "rustproxy", "environment": "prod"}},
+            "format": {
+                "fields": {"request_method": "method", "status": "status"},
+                "static_fields": {"environment": "prod"}
+            }
+        })).unwrap();
+        settings.validate().unwrap();
+        let value = format_entry(&entry(), &settings.format, settings.server_id.as_deref());
+        assert_eq!(value["server_id"], "edge-waw-01");
+        assert_eq!(value["request_method"], "GET");
+        assert_eq!(value["environment"], "prod");
+        let mut jsonl = Vec::new();
+        append_jsonl(&entry(), &settings.format, settings.server_id.as_deref(), &mut jsonl);
+        let line: Value = serde_json::from_slice(&jsonl).unwrap();
+        assert_eq!(line["server_id"], "edge-waw-01");
+        let mut batch = vec![(entry().time_ms, String::from_utf8(jsonl).unwrap().trim().into())];
+        let payload: Value = serde_json::from_slice(&loki_request_body(&mut batch, &settings)).unwrap();
+        assert_eq!(payload["streams"][0]["stream"]["server_id"], "edge-waw-01");
+        assert_eq!(payload["streams"][0]["stream"]["environment"], "prod");
+        assert_eq!(payload["streams"][0]["values"][0][1].as_str().unwrap(), line.to_string());
+
+        let mut native = JsonFormat::default();
+        assert!(format_entry(&entry(), &native, None).get("server_id").is_none());
+        assert_eq!(format_entry(&entry(), &native, Some("edge-a"))["server_id"], "edge-a");
+        native.fields.insert("instance".into(), "server_id".into());
+        assert_eq!(format_entry(&entry(), &native, Some("edge-a"))["instance"], "edge-a");
+        assert_eq!(format_entry(&entry(), &native, Some("edge-a"))["server_id"], "edge-a");
+
+        settings.server_id = Some("bad/server".into());
+        assert!(settings.validate().is_err());
+        settings.server_id = Some("edge-waw-01".into());
+        settings.loki.labels.insert("server_id".into(), "other".into());
+        assert!(settings.validate().is_err());
+    }
+
+    #[test]
+    fn sink_specific_mapping_inherits_global_and_supports_explicit_native_json() {
+        let mut settings: Settings = serde_json::from_value(json!({
+            "server_id": "edge-01",
+            "format": {"fields": {"shared_status": "status"}},
+            "file": {"format": {"fields": {"file_path": "path"}}},
+            "logstash": {"format": {"fields": {"logstash_status": "status"}, "static_fields": {"pipeline": "edge"}}},
+            "loki": {"format": {}}
+        })).unwrap();
+        settings.validate().unwrap();
+        let server_id = settings.server_id.clone();
+        let output = |format: &JsonFormat| {
+            let mut line = Vec::new();
+            append_jsonl(&entry(), format, server_id.as_deref(), &mut line);
+            serde_json::from_slice::<Value>(&line).unwrap()
+        };
+        let file = output(settings.file_format());
+        assert_eq!(file["file_path"], "/health");
+        assert_eq!(file["server_id"], "edge-01");
+        assert!(file.get("shared_status").is_none());
+        let logstash = output(settings.logstash_format());
+        assert_eq!(logstash["logstash_status"], 200);
+        assert_eq!(logstash["pipeline"], "edge");
+        assert!(logstash.get("file_path").is_none());
+        let loki = output(settings.loki_format());
+        assert_eq!(loki["method"], "GET");
+        assert_eq!(loki["status"], 200);
+        assert!(loki.get("shared_status").is_none());
+        let mut batch = vec![(entry().time_ms, loki.to_string())];
+        let pushed: Value = serde_json::from_slice(&loki_request_body(&mut batch, &settings)).unwrap();
+        assert_eq!(pushed["streams"][0]["stream"]["server_id"], "edge-01");
+        assert_eq!(serde_json::from_str::<Value>(pushed["streams"][0]["values"][0][1].as_str().unwrap()).unwrap(), loki);
+
+        settings.file.format = None;
+        assert_eq!(output(settings.file_format())["shared_status"], 200);
+        settings.logstash.format = None;
+        assert_eq!(output(settings.logstash_format())["shared_status"], 200);
+        settings.loki.format = None;
+        assert_eq!(output(settings.loki_format())["shared_status"], 200);
+        let legacy: Settings = serde_json::from_value(json!({"format": {"fields": {"legacy": "method"}}})).unwrap();
+        assert_eq!(legacy.file_format(), &legacy.format);
+        assert_eq!(legacy.logstash_format(), &legacy.format);
+        assert_eq!(legacy.loki_format(), &legacy.format);
+    }
+
+    #[test]
+    fn sink_specific_mapping_rejects_invalid_fields_even_when_disabled() {
+        for sink in ["file", "logstash", "loki"] {
+            let mut value = json!({});
+            value[sink] = json!({"format": {"fields": {"bad_field": "missing_source"}}});
+            let settings: Settings = serde_json::from_value(value).unwrap();
+            let error = format!("{:#}", settings.validate().unwrap_err());
+            assert!(error.contains(&format!("logging.{sink}.format")), "{error}");
+            assert!(error.contains("missing_source"), "{error}");
+        }
+        let settings: Settings = serde_json::from_value(json!({"file": {"format": {"fields": {}}}, "logstash": {"format": null}})).unwrap();
+        assert!(settings.file.format.is_some());
+        assert!(settings.logstash.format.is_none());
+        settings.validate().unwrap();
+    }
+
+    #[tokio::test]
+    async fn file_and_logstash_deliver_independent_mappings() {
+        use tokio::io::AsyncBufReadExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("access.jsonl");
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut settings = Settings::default();
+        settings.server_id = Some("edge-01".into());
+        settings.file.enabled = true;
+        settings.file.path = path.to_string_lossy().into_owned();
+        settings.file.format = Some(JsonFormat { fields: BTreeMap::from([
+            ("file_path".into(), "path".into()),
+        ]), ..Default::default() });
+        settings.logstash.enabled = true;
+        settings.logstash.address = listener.local_addr().unwrap().to_string();
+        settings.logstash.format = Some(JsonFormat { fields: BTreeMap::from([
+            ("status_from_logstash".into(), "status".into()),
+        ]), ..Default::default() });
+        settings.validate().unwrap();
+        let shutdown = CancellationToken::new();
+        let logs = Logs::start(settings, shutdown.clone());
+        logs.push(entry());
+        let logstash: Value = tokio::time::timeout(Duration::from_secs(5), async {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut line = String::new();
+            tokio::io::BufReader::new(stream).read_line(&mut line).await.unwrap();
+            serde_json::from_str(&line).unwrap()
+        }).await.expect("logstash must receive an entry");
+        let file: Value = tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if let Ok(line) = tokio::fs::read_to_string(&path).await {
+                    if let Ok(value) = serde_json::from_str(&line) { break value; }
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }).await.expect("file must receive an entry");
+        shutdown.cancel();
+        assert_eq!(file["file_path"], "/health");
+        assert!(file.get("status_from_logstash").is_none());
+        assert_eq!(file["server_id"], "edge-01");
+        assert_eq!(logstash["status_from_logstash"], 200);
+        assert!(logstash.get("file_path").is_none());
+        assert_eq!(logstash["server_id"], "edge-01");
+    }
+
+    #[test]
     fn per_vhost_file_mode_has_safe_names_and_requires_directory() {
         assert_eq!(vhost_log_name(Some("app-1")), "app-1");
         assert_eq!(vhost_log_name(None), "_unmatched");
@@ -122,7 +291,7 @@ mod tests {
 
     #[test]
     fn default_json_format_keeps_standard_entry() {
-        let value = format_entry(&entry(), &JsonFormat::default());
+        let value = format_entry(&entry(), &JsonFormat::default(), None);
         assert_eq!(value["event"], "request");
         assert_eq!(value["method"], "GET");
         assert_eq!(value["cache"], "HIT");
@@ -146,7 +315,7 @@ mod tests {
         let mut format = JsonFormat::default();
         format.fields.insert("site".into(), "vhost".into());
         format.static_fields.insert("event".into(), "custom".into());
-        let value = format_entry(&item, &format);
+        let value = format_entry(&item, &format, None);
         assert_eq!(value["site"], "app");
         assert_eq!(value["event"], "protocol_error");
         assert_eq!(value["protocol_error"], "tls_handshake_error");
@@ -531,18 +700,11 @@ mod tests {
         let mut settings = Settings::default();
         settings.file.enabled = true;
         settings.file.path = path.to_string_lossy().into_owned();
-        settings
-            .format
-            .fields
-            .insert("request_number".into(), "id".into());
-        settings
-            .format
-            .fields
-            .insert("request_path".into(), "path".into());
-        settings
-            .format
-            .static_fields
-            .insert("service".into(), "rustproxy".into());
+        settings.format.fields.insert("ignored_global".into(), "status".into());
+        let file_format = settings.file.format.get_or_insert_with(JsonFormat::default);
+        file_format.fields.insert("request_number".into(), "id".into());
+        file_format.fields.insert("request_path".into(), "path".into());
+        file_format.static_fields.insert("service".into(), "rustproxy".into());
         let stop = CancellationToken::new();
         let logs = Logs::start(settings, stop.clone());
         const COUNT: usize = 180;
@@ -611,10 +773,10 @@ mod tests {
             (&token, &mapped),
             (&clean, &nested),
         ] {
-            let mut previous = format_entry(record, format);
+            let mut previous = format_entry(record, format, None);
             redact_value(&mut previous);
             let mut jsonl = Vec::new();
-            append_jsonl(record, format, &mut jsonl);
+            append_jsonl(record, format, None, &mut jsonl);
             assert_eq!(jsonl.last(), Some(&b'\n'));
             let got: Value = serde_json::from_slice(&jsonl[..jsonl.len() - 1]).unwrap();
             assert_eq!(got, previous);

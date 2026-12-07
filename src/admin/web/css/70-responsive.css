@@ -119,6 +119,7 @@
 
   .logging-builder-layout,
   .logging-format-actions,
+  #logging-settings-card .logging-format-scope-grid,
   .acl-policy-custom-controls,
   .acl-policy-modes,
   .acl-profile-layout {

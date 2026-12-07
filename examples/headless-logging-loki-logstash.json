@@ -1,0 +1,96 @@
+{
+  "vhosts": [
+    {
+      "id": "app",
+      "websockets": true,
+      "frontend": {
+        "hosts": [
+          "*"
+        ]
+      },
+      "backends": [
+        {
+          "id": "app-1",
+          "url": "http://127.0.0.1:3101",
+          "allow_private": true
+        },
+        {
+          "id": "app-2",
+          "url": "http://127.0.0.1:3102",
+          "allow_private": true
+        },
+        {
+          "id": "app-3",
+          "url": "http://127.0.0.1:3103",
+          "allow_private": true
+        }
+      ],
+      "load_balancing": {
+        "algorithm": "round_robin",
+        "health_check": {
+          "mode": "http",
+          "path": "/health",
+          "interval_ms": 5000,
+          "timeout_ms": 2000,
+          "fall": 2,
+          "rise": 1
+        }
+      },
+      "cache": {
+        "enabled": true
+      }
+    }
+  ],
+  "cache": {
+    "enabled": true,
+    "max_bytes": 268435456
+  },
+  "logging": {
+    "server_id": "edge-waw-01",
+    "capture_user_agent": true,
+    "capture_country": true,
+    "file": {
+      "enabled": false
+    },
+    "loki": {
+      "enabled": true,
+      "url": "http://127.0.0.1:3100/loki/api/v1/push",
+      "bearer_token_env": null,
+      "tenant_id": null,
+      "labels": {
+        "job": "rustproxy",
+        "environment": "production"
+      }
+    },
+    "format": {
+      "fields": {
+        "time_ms": "time_ms",
+        "request_method": "method",
+        "request_uri": "path",
+        "request_time_ms": "duration_ms",
+        "remote_addr": "client_ip",
+        "bytes_sent": "response_bytes",
+        "status": "status",
+        "host": "host",
+        "vhost": "vhost",
+        "route": "route",
+        "upstream": "backend",
+        "upstream_status": "upstream_status",
+        "upstream_error": "upstream_error",
+        "cache": "cache",
+        "cache_reason": "cache_reason",
+        "http_version": "http_version",
+        "transport": "transport",
+        "country": "country",
+        "outcome": "outcome"
+      },
+      "static_fields": {
+        "environment": "production"
+      }
+    },
+    "logstash": {
+      "enabled": true,
+      "address": "127.0.0.1:5050"
+    }
+  }
+}

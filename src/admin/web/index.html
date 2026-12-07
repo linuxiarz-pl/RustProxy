@@ -3857,6 +3857,9 @@
                                                 <label><span data-i18n="loggingPushUrl">Push URL</span><input
                                                         id="log-loki-url" maxlength="2048"
                                                         placeholder="http://127.0.0.1:3100/loki/api/v1/push" /></label>
+                                                <label><span data-i18n="loggingTenantId">Tenant ID
+                                                        (optional)</span><input id="log-loki-tenant" maxlength="150"
+                                                        placeholder="my-tenant" /></label>
                                                 <label><span data-i18n="loggingTokenEnv">Bearer token environment
                                                         variable</span><input id="log-loki-token" maxlength="128"
                                                         placeholder="LOKI_TOKEN" /></label>
@@ -3866,12 +3869,37 @@
                                             </article>
                                         </div>
                                         <p class="fine" id="logging-status" role="status"></p>
+                                        <p class="fine" id="logging-loki-status" role="status"></p>
                                     </div>
                                     <div data-logging-settings-page="format" hidden>
                                         <h3 class="subheading" data-i18n="loggingFormat">Configurable JSON format</h3>
                                         <p class="fine" data-i18n="loggingFormatHelp">Map output names to source fields.
                                             Leave
                                             mapping empty for the complete standard entry.</p>
+                                        <label><span data-i18n="loggingServerId">Server ID (optional)</span><input
+                                                id="log-server-id" maxlength="64" placeholder="edge-waw-01" /></label>
+                                        <p class="fine" data-i18n="loggingServerIdHelp">When set, server_id is added to
+                                            the JSON logs and Loki labels. Use a unique stable ID for each proxy.</p>
+                                        <div class="field-grid logging-format-scope-grid">
+                                            <label><span data-i18n="loggingFormatTarget">Format for</span>
+                                                <select id="log-format-scope">
+                                                    <option value="shared" data-i18n="loggingFormatShared">Shared
+                                                        fallback</option>
+                                                    <option value="file" data-i18n="loggingFormatFile">JSONL file
+                                                    </option>
+                                                    <option value="logstash">Logstash</option>
+                                                    <option value="loki">Loki</option>
+                                                </select>
+                                            </label>
+                                            <label class="check" id="log-format-override-wrap" hidden>
+                                                <input class="switch" id="log-format-override" type="checkbox" />
+                                                <span data-i18n="loggingFormatOverride">Override shared format for this
+                                                    output</span>
+                                            </label>
+                                        </div>
+                                        <p class="fine" data-i18n="loggingFormatInheritanceHelp">Each output inherits
+                                            the shared format unless you enable its own mapping. An empty override
+                                            outputs native RustProxy JSON.</p>
                                         <div class="logging-format-actions"><label><span
                                                     data-i18n="loggingPreset">Format
                                                     preset</span><select id="log-format-preset">

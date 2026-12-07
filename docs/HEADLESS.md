@@ -23,7 +23,7 @@ Available since 0.38.0.
 | Software update check | on | off |
 | Health endpoint | optional `--health-listen` | optional `--health-listen` |
 
-Everything that proxies traffic works the same: vhosts, backends and load balancing, health checks, WebSockets, HTTP/2 and HTTP/3, TLS with imported or external certificate files, cache, compression, ACLs, Basic/Forward Auth, OIDC, streams, Docker agents, Prometheus and file/Logstash logging. A SQLite database in the data directory still records each applied revision.
+Everything that proxies traffic works the same: vhosts, backends and load balancing, health checks, WebSockets, HTTP/2 and HTTP/3, TLS with imported or external certificate files, cache, compression, ACLs, Basic/Forward Auth, OIDC, streams, Docker agents, Prometheus and file/Logstash/Loki logging. A SQLite database in the data directory still records each applied revision.
 
 ## The configuration file
 
@@ -90,6 +90,89 @@ The smallest useful file is a single vhost ([`examples/headless-minimal.json`](.
 - `algorithm`: `round_robin`, `least_connections` (default), `least_traffic`, `adaptive`, `random`, `hash` (with a `hash` object: `source`, `name`, `path_depth`, `ignore_case`, `balance_factor`, `fallback`) or `ip_hash`; `sticky` sessions are configured as in [Vhosts](VHOSTS.md). Routes can set `backend_ids` and their own `load_balancing`; see [Load balancing](LOAD_BALANCING.md).
 - By default requests with cookies or `Authorization` and responses with `Set-Cookie` are not cached, so enabling the cache for an application with logins only stores public responses and static files.
 - With an HTTPS listener and the `*` host, clients that use an IP address or an unknown name receive the default certificate (self-signed unless `tls.default_certificate` points to your own).
+
+## Logging and JSON format in headless mode
+
+**Yes, headless can configure every access-log sink and the complete log format manually.**
+Use the top-level `logging` object in the same JSON file passed via `--config`.
+It is parsed and validated exactly like panel-mode logging settings. No panel or
+administration API is needed. Edit the file and reload the service (SIGHUP or
+`systemctl reload rustproxy`). Logging output settings and the JSON mapping are
+applied without changing the proxy listener bindings.
+
+Example fragment to insert into your full headless JSON:
+
+```json
+{
+  "logging": {
+    "server_id": "edge-waw-01",
+    "file": { "enabled": false },
+    "logstash": { "enabled": false },
+    "loki": {
+      "enabled": true,
+      "url": "http://127.0.0.1:3100/loki/api/v1/push",
+      "bearer_token_env": null,
+      "tenant_id": null,
+      "labels": { "job": "rustproxy", "environment": "production" }
+    },
+    "format": {
+      "fields": {
+        "time_ms": "time_ms",
+        "request_method": "method",
+        "request_uri": "path",
+        "request_time_ms": "duration_ms",
+        "bytes_sent": "response_bytes",
+        "remote_addr": "client_ip",
+        "status": "status",
+        "host": "host",
+        "cache": "cache"
+      },
+      "static_fields": { "environment": "production" }
+    }
+  }
+}
+```
+
+This is a **fragment**, not a whole runnable proxy configuration. The complete,
+valid example [headless-logging-loki.json](../examples/headless-logging-loki.json)
+includes a sample Vhost and the remaining recommended dashboard fields.
+The map keys are the JSON output names; values name RustProxy's internal source
+fields. With `format.fields: {}` and `format.static_fields: {}`, the full
+standard RustProxy JSON is emitted instead. `format.static_fields` allows
+operator-defined strings. The panel presets are not a separate configuration
+property: save their corresponding `format.fields` map manually in headless.
+
+**Independent output formats** are configured under `logging.file.format`,
+`logging.logstash.format` and `logging.loki.format`, using the same
+`fields` and `static_fields` structure. An omitted or `null` sink format
+inherits `logging.format`, for backward compatibility. A sink-local
+`"format": {}` explicitly chooses the full native RustProxy JSON, even when
+the shared format has been customized. This is a whole-format override, not
+a merge. Both field maps and static fields are validated independently,
+including when a sink is disabled. See the [complete per-sink headless example](../examples/headless-logging-per-sink.json), which uses native JSON for Loki,
+Nginx-style aliases for Logstash and a compact JSONL file mapping.
+
+`logging.server_id` is an optional stable identifier (`1..64` ASCII letters,
+numbers, `.`, `_` or `-`). When set, RustProxy inserts **`server_id`** into
+all access-log JSON outputs, even with custom mappings, and adds a low-cardinality
+**`server_id` Loki stream label**. Give each headless proxy its own value;
+it is absent when unset. Do not separately set a different
+`logging.loki.labels.server_id`, because conflicting IDs are rejected.
+`logging.server_id` is independent of Loki's optional `tenant_id` header.
+
+File and Logstash outputs can be switched on at the same time as Loki. A
+[complete Loki + Logstash example](../examples/headless-logging-loki-logstash.json)
+enables both sinks and shares the legacy mapping and `server_id`; the per-sink
+example above shows how to diverge without modifying `server_id`.
+The Logstash sink sends newline-delimited JSON over plain TCP (`logging.logstash.address`);
+it does **not** speak the Beats protocol. Configure a matching Logstash TCP input,
+for example `input { tcp { port => 5050 codec => json_lines } }` (and your own
+output pipeline). Do not point it at a Beats-only port. The
+optional Bearer token is read from the environment variable named in
+`bearer_token_env`; the token itself must not be stored in JSON. Set
+`tenant_id` only if Loki multi-tenancy requires `X-Scope-OrgID`.
+See [Logs](LOGS.md#external-access-log-sinks-and-instance-ids) and the
+[Grafana Loki dashboard](../grafana/README.md#loki-access-log-dashboard).
 
 ## Production example
 

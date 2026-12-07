@@ -1112,6 +1112,11 @@
         "loggingTokenEnv": "Zmienna środowiskowa z tokenem Bearer",
         "loggingLabels": "Etykiety (obiekt JSON)",
         "loggingFormat": "Konfigurowalny format JSON",
+        "loggingFormatTarget": "Format dla",
+        "loggingFormatShared": "Format wspólny (domyślny)",
+        "loggingFormatFile": "Plik JSONL",
+        "loggingFormatOverride": "Nadpisz format wspólny dla tego wyjścia",
+        "loggingFormatInheritanceHelp": "Każde wyjście dziedziczy wspólny format, chyba że włączysz własne mapowanie. Puste mapowanie wyjścia zapisuje natywny JSON RustProxy.",
         "loggingFormatHelp": "Mapuj nazwy pól wyjściowych na pola źródłowe. Puste mapowanie zapisuje pełny standardowy wpis.",
         "loggingFields": "Mapowanie pól (obiekt JSON)",
         "loggingStatic": "Pola stałe (obiekt JSON)",
@@ -5187,6 +5192,12 @@
         "chartStyleCream": "Krem · motyw Kremowy",
         "chartStyleGraphite": "Grafit · motyw Grafit",
         "chartStyleEspresso": "Espresso · motyw Espresso",
-        "chartStyleMist": "Mgła · motyw Mgła"
+        "chartStyleMist": "Mgła · motyw Mgła",
+        "loggingTenantId": "Identyfikator tenant (opcjonalny, X-Scope-OrgID)",
+        "loggingFileLogstash": "Kolejka pliku / Logstash",
+        "loggingLokiQueue": "Kolejka Loki",
+        "loggingLastError": "Ostatni błąd",
+        "loggingServerId": "ID serwera RustProxy (opcjonalne)",
+        "loggingServerIdHelp": "Stały identyfikator instancji. Gdy ustawiony, pole server_id trafia do logów JSON i etykiet Loki; każdy serwer powinien mieć własny ID."
     }
 }

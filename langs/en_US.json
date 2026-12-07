@@ -1112,6 +1112,11 @@
         "loggingTokenEnv": "Bearer token environment variable",
         "loggingLabels": "Labels (JSON object)",
         "loggingFormat": "Configurable JSON format",
+        "loggingFormatTarget": "Format for",
+        "loggingFormatShared": "Shared fallback",
+        "loggingFormatFile": "JSONL file",
+        "loggingFormatOverride": "Override shared format for this output",
+        "loggingFormatInheritanceHelp": "Each output inherits the shared format unless you enable its own mapping. An empty override emits native RustProxy JSON.",
         "loggingFormatHelp": "Map output names to source fields. Leave mapping empty for the complete standard entry.",
         "loggingFields": "Field mapping (JSON object)",
         "loggingStatic": "Static fields (JSON object)",
@@ -5187,6 +5192,12 @@
         "chartStyleCream": "Cream · Warm cream theme",
         "chartStyleGraphite": "Graphite · Graphite theme",
         "chartStyleEspresso": "Espresso · Espresso theme",
-        "chartStyleMist": "Mist · Mist theme"
+        "chartStyleMist": "Mist · Mist theme",
+        "loggingTenantId": "Tenant ID (optional, X-Scope-OrgID)",
+        "loggingFileLogstash": "File / Logstash queue",
+        "loggingLokiQueue": "Loki queue",
+        "loggingLastError": "Last error",
+        "loggingServerId": "RustProxy server ID (optional)",
+        "loggingServerIdHelp": "Stable ID of this proxy. When set, server_id is added to JSON logs and Loki labels; give each server a unique ID."
     }
 }

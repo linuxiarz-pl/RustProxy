@@ -200,10 +200,10 @@ fn cache_transform_and_explorer_keep_responsive_layout_controls() {
     assert_eq!(transform.matches("<article class=\"stat\">").count(), 8);
     assert!(html.contains("id=\"mh-selected-panel\""));
     assert!(css.contains(".stats-grid.cache-stats{display: grid;grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));}"));
-    assert!(css.contains("#panel-cache > .stats-grid.cache-stats.cache-ten-columns{grid-template-columns: repeat(10, minmax(0, 1fr));}"));
+    assert!(css.contains("#panel-cache>.stats-grid.cache-stats.cache-ten-columns{grid-template-columns: repeat(10, minmax(0, 1fr));}"));
     assert!(css.contains("grid-template-columns: repeat(auto-fit, minmax(min(100%, max(160px, calc(11.1111% - var(--ui-gap)))), 1fr));"));
-    assert!(css.contains("#panel-cache > .stats-grid.cache-stats > .stat[hidden]{display: none;}"));
-    assert!(css.contains("#panel-cache > .cache-extra-toggle[hidden]{display: none;}"));
+    assert!(css.contains("#panel-cache>.stats-grid.cache-stats>.stat[hidden]{display: none;}"));
+    assert!(css.contains("#panel-cache>.cache-extra-toggle[hidden]{display: none;}"));
     let cache_script = include_str!("web/cache-panel.js");
     assert!(cache_script.contains("new ResizeObserver(syncExtraMetric).observe(grid)"));
     assert!(cache_script.contains(
@@ -217,6 +217,21 @@ fn cache_transform_and_explorer_keep_responsive_layout_controls() {
     assert!(css.contains(".mh-selected-panel"));
     assert!(explorer.contains("maxSelected = 64"));
     assert!(explorer.contains("selectedOpen: state.selectedOpen"));
+}
+
+#[test]
+fn logging_format_scope_switch_aligns_with_the_select_control() {
+    let html = include_str!("web/index.html");
+    let css = include_str!(concat!(env!("OUT_DIR"), "/panel-style.css"));
+    assert!(html.contains("class=\"field-grid logging-format-scope-grid\""));
+    assert!(html.contains("id=\"log-format-override-wrap\" hidden"));
+    assert!(css.contains("#logging-settings-card .logging-format-scope-grid>label:first-child{"));
+    assert!(css.contains("grid-row: auto;"));
+    assert!(css.contains("#logging-settings-card .logging-format-scope-grid>#log-format-override-wrap{"));
+    assert!(css.contains("align-self: end;min-height: var(--ui-field-min-height);margin: 0 !important;"));
+    assert!(css.contains(
+        "#logging-settings-card .logging-format-scope-grid,\n  .acl-policy-custom-controls"
+    ));
 }
 
 #[tokio::test]

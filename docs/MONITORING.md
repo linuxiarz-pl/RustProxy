@@ -2,6 +2,19 @@
 
 RustProxy has operational views in the authenticated panel and an optional standalone Prometheus exporter. They measure different things: dashboard sampling, process-lifetime counters and stored logs are not interchangeable.
 
+## Grafana dashboards
+
+Two importable dashboards are supplied: [Prometheus overview](../grafana/rustproxy-overview.json)
+for operational metrics, and [Loki access logs](../grafana/rustproxy-loki.json)
+for request volume, status codes, latency, cache, request paths, upstreams,
+client IPs and error investigation. The Loki dashboard accepts either the
+standard RustProxy JSON or the Nginx-style mapping, and can filter a fleet
+by optional `logging.server_id`. When using per-output formats, only
+`logging.loki.format` (or its inherited `logging.format`) must retain the
+fields required by the dashboard; Logstash and file mappings are independent. Import through **Grafana → Dashboards → New → Import**,
+select the Loki datasource and use default `job: rustproxy` labels. Read
+[Grafana setup and limitations](../grafana/README.md#loki-access-log-dashboard).
+
 ## What to watch
 
 | View | Main information | Interpretation |

@@ -215,7 +215,7 @@ fn file_log_query_blocking(
     search: &[FileLogSearchClause],
 ) -> Result<Json<Value>, ApiError> {
     let mut sources = configured_file_log_sources(config, observed);
-    let log_format = config.logging.format.clone();
+    let log_format = config.logging.file_format().clone();
     let requested = query.source.as_deref().unwrap_or("all");
     let mut truncated = false;
     let mut files_skipped = 0usize;

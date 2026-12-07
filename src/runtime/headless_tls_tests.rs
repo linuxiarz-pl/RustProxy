@@ -110,7 +110,14 @@ mod headless_tls_tests {
         needless.dns_credentials = Some("/etc/rustproxy/dns.ini".into());
         assert!(needless.validate().is_err());
         let mut email = acme(&[&["example.com"]], "http01");
-        for bad in ["", "ops", "ops@", "@example.com", "ops@example", "o ps@example.com"] {
+        for bad in [
+            "",
+            "ops",
+            "ops@",
+            "@example.com",
+            "ops@example",
+            "o ps@example.com",
+        ] {
             email.email = bad.into();
             assert!(email.validate().is_err(), "{bad}");
         }
@@ -129,7 +136,11 @@ mod headless_tls_tests {
         let cert_dir = certs.path().join("certs");
         crate::tls::initialize_default(&cert_dir).unwrap();
         let external = private_dir();
-        pair(external.path(), "site", &["app.example.com", "www.app.example.com"]);
+        pair(
+            external.path(),
+            "site",
+            &["app.example.com", "www.app.example.com"],
+        );
         let tls = HeadlessTls {
             cert_files: vec![(
                 external.path().join("site.pem"),
@@ -138,7 +149,10 @@ mod headless_tls_tests {
             ..Default::default()
         };
         let mut config = minimal(&["app.example.com", "www.app.example.com"]);
-        assert_eq!(apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(), 1);
+        assert_eq!(
+            apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(),
+            1
+        );
         let certificate = &config.tls.certificates[0];
         assert!(certificate.id.starts_with("hl-file-site-"));
         assert!(certificate.hosts.is_empty());
@@ -149,7 +163,10 @@ mod headless_tls_tests {
         config::compile(config, 1, &policy(&cert_dir)).unwrap();
 
         let mut duplicate = minimal(&["app.example.com"]);
-        duplicate.tls.certificates.push(again.tls.certificates[0].clone());
+        duplicate
+            .tls
+            .certificates
+            .push(again.tls.certificates[0].clone());
         assert!(apply_headless_tls(&mut duplicate, &tls, Some(&cert_dir)).is_err());
 
         let relative = HeadlessTls {
@@ -174,7 +191,11 @@ mod headless_tls_tests {
         let acme_sh = live.join("b.example.com");
         std::fs::create_dir(&acme_sh).unwrap();
         std::fs::copy(scratch.path().join("b.pem"), acme_sh.join("fullchain.cer")).unwrap();
-        std::fs::copy(scratch.path().join("b.key"), acme_sh.join("b.example.com.key")).unwrap();
+        std::fs::copy(
+            scratch.path().join("b.key"),
+            acme_sh.join("b.example.com.key"),
+        )
+        .unwrap();
         pair(scratch.path(), "c", &["c.example.com"]);
         std::fs::copy(scratch.path().join("c.pem"), live.join("c.crt")).unwrap();
         std::fs::copy(scratch.path().join("c.key"), live.join("c.key")).unwrap();
@@ -219,7 +240,10 @@ mod headless_tls_tests {
             ..Default::default()
         };
         let mut config = minimal(&["a.example.com", "b.example.com", "c.example.com"]);
-        assert_eq!(apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(), 3);
+        assert_eq!(
+            apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(),
+            3
+        );
         config::compile(config, 1, &policy(&cert_dir)).unwrap();
     }
 
@@ -238,7 +262,10 @@ mod headless_tls_tests {
         };
 
         let mut config = minimal(&["example.com"]);
-        assert_eq!(apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(), 0);
+        assert_eq!(
+            apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(),
+            0
+        );
 
         let mut state = HeadlessAcmeState::new();
         state.insert(
@@ -266,7 +293,10 @@ mod headless_tls_tests {
         }
 
         let mut config = minimal(&["example.com", "www.example.com"]);
-        assert_eq!(apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(), 1);
+        assert_eq!(
+            apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(),
+            1
+        );
         assert_eq!(config.tls.certificates[0].id, id);
         assert_eq!(config.tls.certificates[0].cert_file, "acme-0123.pem");
         config::compile(config, 1, &policy(&cert_dir)).unwrap();
@@ -286,12 +316,18 @@ mod headless_tls_tests {
                 ..Default::default()
             };
             let mut config = minimal(&["example.com"]);
-            assert_eq!(apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(), 0);
+            assert_eq!(
+                apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(),
+                0
+            );
         }
 
         std::fs::remove_file(cert_dir.join("acme-0123.key")).unwrap();
         let mut config = minimal(&["example.com"]);
-        assert_eq!(apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(), 0);
+        assert_eq!(
+            apply_headless_tls(&mut config, &tls, Some(&cert_dir)).unwrap(),
+            0
+        );
 
         std::fs::write(
             cert_dir.join(HEADLESS_ACME_STATE),
@@ -315,7 +351,10 @@ mod headless_tls_tests {
             #[cfg(not(unix))]
             let _ = mode;
         };
-        write("# token\ndns_cloudflare_api_token = abcdefgh12345678\n", 0o600);
+        write(
+            "# token\ndns_cloudflare_api_token = abcdefgh12345678\n",
+            0o600,
+        );
         let fields = headless_dns_credential_fields("cloudflare", &path).unwrap();
         assert_eq!(fields["api_token"], "abcdefgh12345678");
 
@@ -391,7 +430,10 @@ mod headless_tls_tests {
         assert!(load.watch);
         assert_eq!(load.config.vhosts.len(), 1);
         assert_eq!(load.tls.cert_files[0].0, dir.path().join("certs/app.pem"));
-        assert_eq!(load.tls.cert_files[0].1, std::path::PathBuf::from("/etc/ssl/app.key"));
+        assert_eq!(
+            load.tls.cert_files[0].1,
+            std::path::PathBuf::from("/etc/ssl/app.key")
+        );
         assert_eq!(load.tls.cert_dirs, vec![dir.path().join("live")]);
         let acme = load.tls.acme.unwrap();
         assert_eq!(acme.environment, "staging");
@@ -401,7 +443,10 @@ mod headless_tls_tests {
         assert_eq!(
             acme.certificates,
             vec![
-                vec!["app.example.com".to_string(), "www.app.example.com".to_string()],
+                vec![
+                    "app.example.com".to_string(),
+                    "www.app.example.com".to_string()
+                ],
                 vec!["api.example.com".to_string()]
             ]
         );
@@ -469,12 +514,14 @@ mod headless_tls_tests {
             assert!(HeadlessRoute::parse(bad).is_err(), "{bad}");
         }
         let cli = HeadlessOptions {
-            routes: vec![route, HeadlessRoute::parse("*=http://127.0.0.1:4000").unwrap()],
+            routes: vec![
+                route,
+                HeadlessRoute::parse("*=http://127.0.0.1:4000").unwrap(),
+            ],
             force_https: true,
             ..Default::default()
         };
-        let load =
-            external_config::load_headless_with(None, &startup(), &cli, None).unwrap();
+        let load = external_config::load_headless_with(None, &startup(), &cli, None).unwrap();
         assert_eq!(load.config.vhosts.len(), 2);
         let vhost = &load.config.vhosts[0];
         assert!(vhost.force_ssl && vhost.websockets && vhost.forward_client_ip);
@@ -515,7 +562,10 @@ mod headless_tls_tests {
         let groups = headless_auto_acme_groups(&config, &options, &cert_dir);
         assert_eq!(
             groups,
-            vec![vec!["shop.example.com".to_string(), "www.shop.example.com".to_string()]]
+            vec![vec![
+                "shop.example.com".to_string(),
+                "www.shop.example.com".to_string()
+            ]]
         );
         let mut dns = acme(&[&["listed.example.com"]], "cloudflare");
         dns.auto = true;
@@ -528,17 +578,37 @@ mod headless_tls_tests {
     #[test]
     fn headless_examples_parse() {
         for (name, text) in [
-            ("headless-minimal", include_str!("../../examples/headless-minimal.json")),
-            ("headless-production", include_str!("../../examples/headless-production.json")),
-            ("headless-https-files", include_str!("../../examples/headless-https-files.json")),
-            ("headless-acme", include_str!("../../examples/headless-acme.json")),
-            ("headless-acme-wildcard-dns", include_str!("../../examples/headless-acme-wildcard-dns.json")),
+            (
+                "headless-minimal",
+                include_str!("../../examples/headless-minimal.json"),
+            ),
+            (
+                "headless-logging-loki",
+                include_str!("../../examples/headless-logging-loki.json"),
+            ),
+            (
+                "headless-production",
+                include_str!("../../examples/headless-production.json"),
+            ),
+            (
+                "headless-https-files",
+                include_str!("../../examples/headless-https-files.json"),
+            ),
+            (
+                "headless-acme",
+                include_str!("../../examples/headless-acme.json"),
+            ),
+            (
+                "headless-acme-wildcard-dns",
+                include_str!("../../examples/headless-acme-wildcard-dns.json"),
+            ),
         ] {
             let config = external_config::headless_config(text.as_bytes(), &startup());
             assert!(config.is_ok(), "{name}: {:?}", config.err());
             let value: serde_json::Value = serde_json::from_str(text).unwrap();
             if let Some(section) = value.get("headless") {
-                let settings: HeadlessFileSettings = serde_json::from_value(section.clone()).unwrap();
+                let settings: HeadlessFileSettings =
+                    serde_json::from_value(section.clone()).unwrap();
                 let tls = HeadlessOptions::default()
                     .resolve(&settings, std::path::Path::new("/etc/rustproxy"));
                 assert!(tls.is_ok(), "{name}: {:?}", tls.err());

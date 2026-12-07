@@ -98,7 +98,8 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Cache and Traffic scope selectors include Docker-generated Vhosts with readable container/domain/agent labels and a Docker-inventory fingerprint, even when the saved configuration revision is unchanged.
 - Lightweight revision-aware polling views for Cache, Traffic and Transform keep the administration panel responsive without repeatedly transferring static configuration.
 - Opt-in SQLite metrics history for Overview, on-demand global Cache and Transform graphs and host/process/network trends in System information with shared axes/hover tooltips and field-limited responses; Explorer with up to 64 selectable metrics, saved views and a collapsible selection panel; a retention-size projection based on measured database growth in Settings → Local metrics.
-- Grafana dashboard and Nagios checks included.
+- Grafana dashboards for both Prometheus metrics and Loki access logs (HTTP status, latency, cache, top hosts/paths, errors); Nagios checks included.
+- Optional stable `logging.server_id` in every access-log JSON line and in Loki stream labels, useful for multiple panel/headless RustProxy instances. The shared `logging.format` mapping can be overridden independently with `logging.file.format`, `logging.logstash.format` and `logging.loki.format` in both panel and headless JSON.
 
 ![Live logs](images/logs.png)
 

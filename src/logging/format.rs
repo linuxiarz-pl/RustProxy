@@ -51,6 +51,10 @@ pub struct SinkStats {
     pub queue_dropped: u64,
     pub sent: u64,
     pub errors: u64,
+    pub loki_sent: u64,
+    pub loki_errors: u64,
+    pub loki_queue_dropped: u64,
+    pub loki_last_error: Option<String>,
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -76,11 +80,18 @@ pub struct Logs {
     sink_dropped: Arc<AtomicU64>,
     sink_sent: Arc<AtomicU64>,
     sink_errors: Arc<AtomicU64>,
+    loki_sink: mpsc::Sender<Arc<LogEntry>>,
+    loki_dropped: Arc<AtomicU64>,
+    loki_sent: Arc<AtomicU64>,
+    loki_errors: Arc<AtomicU64>,
+    loki_last_error: Arc<Mutex<Option<String>>>,
 }
 impl Default for Logs {
     fn default() -> Self {
         let (sink, receiver) = mpsc::channel(SINK_QUEUE);
         drop(receiver);
+        let (loki_sink, loki_receiver) = mpsc::channel(SINK_QUEUE);
+        drop(loki_receiver);
         let (live, _) = broadcast::channel(LIVE_STREAM_CAPACITY);
         Self {
             entries: Mutex::new(VecDeque::new()),
@@ -91,6 +102,11 @@ impl Default for Logs {
             sink_dropped: Arc::new(AtomicU64::new(0)),
             sink_sent: Arc::new(AtomicU64::new(0)),
             sink_errors: Arc::new(AtomicU64::new(0)),
+            loki_sink,
+            loki_dropped: Arc::new(AtomicU64::new(0)),
+            loki_sent: Arc::new(AtomicU64::new(0)),
+            loki_errors: Arc::new(AtomicU64::new(0)),
+            loki_last_error: Arc::new(Mutex::new(None)),
         }
     }
 }
@@ -126,11 +142,16 @@ fn protocol_identity_field(value: Option<String>) -> Option<String> {
 impl Logs {
     pub fn start(settings: Settings, shutdown: CancellationToken) -> Arc<Self> {
         let (tx, rx) = mpsc::channel(SINK_QUEUE);
+        let (loki_tx, loki_rx) = mpsc::channel(SINK_QUEUE);
         let (live, _) = broadcast::channel(LIVE_STREAM_CAPACITY);
         let settings = Arc::new(ArcSwap::from_pointee(settings));
         let sink_dropped = Arc::new(AtomicU64::new(0));
         let sink_sent = Arc::new(AtomicU64::new(0));
         let sink_errors = Arc::new(AtomicU64::new(0));
+        let loki_dropped = Arc::new(AtomicU64::new(0));
+        let loki_sent = Arc::new(AtomicU64::new(0));
+        let loki_errors = Arc::new(AtomicU64::new(0));
+        let loki_last_error = Arc::new(Mutex::new(None));
         let logs = Arc::new(Self {
             entries: Mutex::new(VecDeque::new()),
             dropped: AtomicU64::new(0),
@@ -140,11 +161,35 @@ impl Logs {
             sink_dropped: sink_dropped.clone(),
             sink_sent: sink_sent.clone(),
             sink_errors: sink_errors.clone(),
+            loki_sink: loki_tx,
+            loki_dropped,
+            loki_sent: loki_sent.clone(),
+            loki_errors: loki_errors.clone(),
+            loki_last_error: loki_last_error.clone(),
         });
-        tokio::spawn(sink_loop(rx, settings, sink_sent, sink_errors, shutdown));
+        tokio::spawn(sink_loop(
+            rx,
+            settings.clone(),
+            sink_sent,
+            sink_errors,
+            shutdown.clone(),
+        ));
+        tokio::spawn(loki_loop(
+            loki_rx,
+            settings,
+            loki_sent,
+            loki_errors,
+            loki_last_error,
+            shutdown,
+        ));
         logs
     }
     pub fn configure(&self, settings: Settings) {
+        if !settings.loki.enabled {
+            if let Ok(mut error) = self.loki_last_error.lock() {
+                *error = None;
+            }
+        }
         self.settings.store(Arc::new(settings));
     }
     pub fn capture_user_agent(&self) -> bool {
@@ -170,7 +215,10 @@ impl Logs {
     }
     pub fn push(&self, entry: LogEntry) {
         let has_viewers = self.live.receiver_count() != 0;
-        let sink_permit = if self.settings.load().enabled() {
+        let config = self.settings.load();
+        let use_file_sink = config.file.enabled || config.logstash.enabled;
+        let use_loki = config.loki.enabled;
+        let sink_permit = if use_file_sink {
             match self.sink.try_reserve() {
                 Ok(permit) => Some(permit),
                 Err(_) => {
@@ -181,14 +229,30 @@ impl Logs {
         } else {
             None
         };
-        if let Some(permit) = sink_permit {
+        let loki_permit = if use_loki {
+            match self.loki_sink.try_reserve() {
+                Ok(permit) => Some(permit),
+                Err(_) => {
+                    self.loki_dropped.fetch_add(1, Ordering::Relaxed);
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        if sink_permit.is_some() || loki_permit.is_some() {
             let shared = Arc::new(entry);
             let live = has_viewers.then(|| shared.as_ref().clone());
             self.retain(HistoryEntry::Shared(shared.clone()));
             if let Some(live) = live {
                 let _ = self.live.send(live);
             }
-            permit.send(shared);
+            if let Some(permit) = sink_permit {
+                permit.send(shared.clone());
+            }
+            if let Some(permit) = loki_permit {
+                permit.send(shared);
+            }
         } else {
             let live = has_viewers.then(|| entry.clone());
             self.retain(HistoryEntry::Owned(entry));
@@ -198,11 +262,26 @@ impl Logs {
         }
     }
     fn push_sink(&self, entry: LogEntry) {
-        if self.settings.load().enabled() {
+        let config = self.settings.load();
+        let use_file_sink = config.file.enabled || config.logstash.enabled;
+        let use_loki = config.loki.enabled;
+        if !use_file_sink && !use_loki {
+            return;
+        }
+        let shared = Arc::new(entry);
+        if use_file_sink {
             match self.sink.try_reserve() {
-                Ok(permit) => permit.send(Arc::new(entry)),
+                Ok(permit) => permit.send(shared.clone()),
                 Err(_) => {
                     self.sink_dropped.fetch_add(1, Ordering::Relaxed);
+                }
+            }
+        }
+        if use_loki {
+            match self.loki_sink.try_reserve() {
+                Ok(permit) => permit.send(shared),
+                Err(_) => {
+                    self.loki_dropped.fetch_add(1, Ordering::Relaxed);
                 }
             }
         }
@@ -324,13 +403,22 @@ impl Logs {
             queue_dropped: self.sink_dropped.load(Ordering::Relaxed),
             sent: self.sink_sent.load(Ordering::Relaxed),
             errors: self.sink_errors.load(Ordering::Relaxed),
+            loki_sent: self.loki_sent.load(Ordering::Relaxed),
+            loki_errors: self.loki_errors.load(Ordering::Relaxed),
+            loki_queue_dropped: self.loki_dropped.load(Ordering::Relaxed),
+            loki_last_error: self
+                .loki_last_error
+                .lock()
+                .ok()
+                .and_then(|value| value.clone()),
         }
     }
 }
 
-fn value_for(entry: &LogEntry, name: &str) -> Value {
+fn value_for(entry: &LogEntry, name: &str, server_id: Option<&str>) -> Value {
     match name {
         "event" => json!(entry.event),
+        "server_id" => server_id.map(|id| json!(id)).unwrap_or(Value::Null),
         "protocol_error" => entry
             .protocol_error
             .map(|v| Value::String(v.into()))

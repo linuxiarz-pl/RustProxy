@@ -139,23 +139,44 @@ fn render_misc(app: &App, snapshot: &crate::config::Snapshot, f: &mut Families) 
         f.add(
             "rust_proxy_log_sink_queue_dropped_total",
             "counter",
-            "Structured log entries dropped because the sink queue was full.",
+            "JSONL/Logstash entries dropped because their sink queue was full.",
             "",
             stats.queue_dropped,
         );
         f.add(
             "rust_proxy_log_sink_sent_total",
             "counter",
-            "Structured log entries delivered to configured sinks.",
+            "Entries successfully delivered to JSONL/Logstash sinks.",
             "",
             stats.sent,
         );
         f.add(
             "rust_proxy_log_sink_errors_total",
             "counter",
-            "Structured log sink delivery errors.",
+            "JSONL/Logstash log sink delivery errors.",
             "",
             stats.errors,
+        );
+        f.add(
+            "rust_proxy_log_loki_sent_total",
+            "counter",
+            "Entries successfully sent to Loki.",
+            "",
+            stats.loki_sent,
+        );
+        f.add(
+            "rust_proxy_log_loki_errors_total",
+            "counter",
+            "Entries in batches rejected or not delivered to Loki.",
+            "",
+            stats.loki_errors,
+        );
+        f.add(
+            "rust_proxy_log_loki_queue_dropped_total",
+            "counter",
+            "Log entries dropped by Loki's dedicated bounded queue.",
+            "",
+            stats.loki_queue_dropped,
         );
     }
     if settings.include_cache_domains {
