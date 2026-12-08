@@ -253,7 +253,7 @@ struct HeadlessTlsArgs {
         value_parser = ["http01", "cloudflare", "ovh", "rfc2136"])]
     acme_provider: Option<String>,
     #[arg(long = "acme-certificate-key-type", env = "RUST_PROXY_ACME_CERTIFICATE_KEY_TYPE",
-        value_parser = ["ecdsa_p256", "ecdsa_p384"])]
+        value_parser = ["ecdsa_p256", "ecdsa_p384", "rsa_2048"])]
     acme_certificate_key_type: Option<String>,
     #[arg(
         long = "acme-dns-credentials",
@@ -338,6 +338,7 @@ impl HeadlessTlsArgs {
             certificate_key_type: self.acme_certificate_key_type.as_deref().map(
                 |value| match value {
                     "ecdsa_p384" => rust_proxy::tls::AcmeCertificateKeyType::EcdsaP384,
+                    "rsa_2048" => rust_proxy::tls::AcmeCertificateKeyType::Rsa2048,
                     _ => rust_proxy::tls::AcmeCertificateKeyType::EcdsaP256,
                 },
             ),

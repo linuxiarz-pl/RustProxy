@@ -25,7 +25,8 @@ DIRECTORIES = {
     "production": "https://acme-v02.api.letsencrypt.org/directory",
 }
 ALGORITHMS = {"HMAC-SHA256", "HMAC-SHA384", "HMAC-SHA512"}
-CERTIFICATE_KEY_TYPES = {"ecdsa_p256": "secp256r1", "ecdsa_p384": "secp384r1"}
+ECDSA_CURVES = {"ecdsa_p256": "secp256r1", "ecdsa_p384": "secp384r1"}
+CERTIFICATE_KEY_TYPES = {*ECDSA_CURVES, "rsa_2048"}
 MAX_INPUT = 16384
 MAX_PEM = 131072
 PROVIDERS = {"http01", "cloudflare", "ovh", "rfc2136"}
@@ -170,12 +171,18 @@ def certbot_prefix(executable: str | None = None) -> list[str]:
         return [discovered]
     raise AcmeError("acme.certbot_not_installed")
 
+def certbot_key_args(key_type: str) -> list[str]:
+    """Set key type and size explicitly on both issuance and managed renewal."""
+    if key_type == "rsa_2048":
+        return ["--key-type", "rsa", "--rsa-key-size", "2048"]
+    return ["--key-type", "ecdsa", "--elliptic-curve", ECDSA_CURVES[key_type]]
+
 def certbot_command(value: dict, work: Path, credential_file: Path,
                     command_prefix: list[str], replace_key: bool = False) -> list[str]:
     args = [*command_prefix, "certonly", "--non-interactive", "--agree-tos", "--no-eff-email",
             "--email", value["email"], "--server", DIRECTORIES[value["environment"]],
             "--cert-name", "rustproxy", "--force-renewal" if replace_key else "--keep-until-expiring",
-            "--key-type", "ecdsa", "--elliptic-curve", CERTIFICATE_KEY_TYPES[value["certificate_key_type"]],
+            *certbot_key_args(value["certificate_key_type"]),
             "--config-dir", str(work / "config"), "--work-dir", str(work / "work"),
             "--logs-dir", str(work / "logs")]
     if replace_key:
@@ -363,7 +370,7 @@ def renew_command(value: dict, work: Path, command_prefix: list[str]) -> list[st
             "--config-dir", str(work / "config"), "--work-dir", str(work / "work"),
             "--logs-dir", str(work / "logs")]
     if value.get("certificate_key_type"):
-        args += ["--key-type", "ecdsa", "--elliptic-curve", CERTIFICATE_KEY_TYPES[value["certificate_key_type"]]]
+        args += certbot_key_args(value["certificate_key_type"])
     if value["dry_run"]:
         args.append("--dry-run")
     elif value["force"]:

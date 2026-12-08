@@ -281,7 +281,7 @@ async fn deploy_renewal(
     .await
     .map_err(|_| "acme.validation_worker_failed".to_owned())?
     .map_err(|_| "acme.certificate_validation_failed".to_owned())?;
-    // Never deploy a key with a different curve, even if Certbot exited successfully.
+    // Never deploy an unexpected key algorithm or RSA key size, even if Certbot succeeded.
     let expected_key_type = change_key_type.or(original.issuer.as_ref().and_then(|i| i.certificate_key_type));
     if let Some(expected) = expected_key_type {
         let dir = state.policy.cert_dir.clone().ok_or("acme.no_certificate_directory")?;

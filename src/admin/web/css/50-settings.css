@@ -4925,6 +4925,11 @@ button.cert-summary-tile:hover {
   min-width: 0;
 }
 
+/* Legacy .certificate-details adds a top margin; inventory columns must align. */
+.certificate-row-side>.certificate-details {
+  margin-top: 0;
+}
+
 .certificate-section {
   display: grid;
   align-content: start;

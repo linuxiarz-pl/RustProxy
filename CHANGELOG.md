@@ -2,7 +2,12 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
-## 0.47.1 - Default redirects and Vhost page inheritance (source-only)
+## 0.47.2 - RSA ACME keys and certificate
+
+- **Certificates → Generate:** selectable RSA 2048-bit keys (SHA-256 compatible, `rsa_2048`) alongside ECDSA P-256/P-384; default remains ECDSA P-256. The private Certbot worker uses `--key-type rsa --rsa-key-size 2048` and verifies the returned public-key algorithm before importing. Available with HTTP-01, DNS-01 and headless ACME configuration/CLI.
+- **Certificates → Automatic renewal:** **Change algorithm and reissue** supports migration from ECDSA to RSA 2048 and back, issuing a new key with forced renewal, validating the result before activation, and persisting the selected type for future renewals. Manual and scheduled renewals preserve the installed algorithm; legacy profiles without a saved selection keep their existing Certbot behavior. The API accepts `rsa_2048`.
+
+## 0.47.1 - Default redirects and Vhost page inheritance
 
 - **Settings → Pages:** configured default response slots can emit redirects 301/302/308 to validated absolute HTTP(S) URLs, with an empty body, `Location` and no-store. Panel status selector and preview handle redirects without navigating automatically.
 - **Vhost → Pages:** global error-page override switch sits at the top of the tab (as in TLS) and visibly locks/unlocks the local status-code editor. Enabling application-error interception now automatically enables the Vhost error override for editing; either switch can subsequently be adjusted separately. Existing local pages and legacy precedence survive upgrade.
@@ -10,7 +15,7 @@ Release history focused on **features, settings, default behavior, compatibility
 - **Appearance:** certificate-source, metrics-period and statistics selectors remain connected, with square internal dividers and only the outside of each group rounded according to the selected corner style (as in the dashboard Min/Max/Mean switch).
  this release builds on 0.47.0 and preserves existing page configuration semantics for legacy Vhosts.
 
-## 0.47.0 - ACME certificate key algorithms and controlled reissuance (source-only)
+## 0.47.0 - ACME certificate key algorithms and controlled reissuance
 
 - **Live certificate management:** the Renewal tab now refreshes certificate metadata and configuration revisions alongside ACME job status. Completed replacements update the certificate list, expiry, key curve and renewal information without a browser reload; the next TLS save uses the new revision. The auto-renew toggle reads the latest revision before saving, avoiding accidental rollback of renewed paths. Renewal entry frames and inner status tiles follow the configured corner style.
 - **Docker agent alerts:** on/off switches share the same control baseline as the disk, memory and CPU inputs, even when alert labels wrap. TLS/connection status badges are centered alongside the enabled switch at every UI scale.

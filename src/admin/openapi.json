@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.47.1",
+    "version": "0.47.2",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -1613,8 +1613,8 @@
           },
           "certificate_key_type": {
             "type": "string",
-            "enum": ["ecdsa_p256", "ecdsa_p384"],
-            "description": "Change the private-key curve of an existing RustProxy-managed ACME certificate. Optional; if omitted, normal and forced renewals preserve the current curve. If supplied, force=true and dry_run=false are mandatory, the curve must differ from the installed key, and a new private key is generated. The replacement is activated only after certificate/curve validation. Distinct from the RFC 2136 TSIG key_algorithm."
+            "enum": ["ecdsa_p256", "ecdsa_p384", "rsa_2048"],
+            "description": "Change the private-key algorithm of an existing RustProxy-managed ACME certificate. RSA uses a 2048-bit key (SHA-256 compatible), not a 256-bit RSA key. Optional; if omitted, normal and forced renewals preserve the current algorithm. If supplied, force=true and dry_run=false are mandatory, the algorithm must differ from the installed key, and a new private key is generated. The replacement is activated only after certificate/key-algorithm validation. Distinct from the RFC 2136 TSIG key_algorithm."
           }
         },
         "additionalProperties": false,
@@ -1663,9 +1663,9 @@
           },
           "certificate_key_type": {
             "type": "string",
-            "enum": ["ecdsa_p256", "ecdsa_p384"],
+            "enum": ["ecdsa_p256", "ecdsa_p384", "rsa_2048"],
             "default": "ecdsa_p256",
-            "description": "TLS certificate ECDSA private-key curve (not the DNS-01 / RFC 2136 TSIG algorithm)."
+            "description": "TLS certificate private-key algorithm: ECDSA P-256 or P-384, or RSA with a 2048-bit key (SHA-256 compatible). Not the DNS-01 / RFC 2136 TSIG algorithm."
           },
           "api_token": {
             "type": "string",
@@ -12536,7 +12536,7 @@
             }
           }
         },
-        "description": "Maximum body 16 KiB. Staging by default. Production requires explicit consent. certificate_key_type selects ecdsa_p256 (default) or ecdsa_p384. Provider fields depend on the selected provider; see docs/CERTIFICATES.md. Poll GET /api/acme.",
+        "description": "Maximum body 16 KiB. Staging by default. Production requires explicit consent. certificate_key_type selects ecdsa_p256 (default), ecdsa_p384 or rsa_2048. Provider fields depend on the selected provider; see docs/CERTIFICATES.md. Poll GET /api/acme.",
         "parameters": [
           {
             "name": "Origin",
@@ -12579,7 +12579,7 @@
     },
     "/api/acme/renew": {
       "post": {
-        "summary": "Check, test, force renewal or change ECDSA key curve of a managed certificate",
+        "summary": "Check, test, force renewal or change the key algorithm of a managed certificate",
         "tags": [
           "Certificates"
         ],

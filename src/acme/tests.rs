@@ -6,37 +6,52 @@ mod renewal_regressions {
         config::{self, Config, ValidationPolicy},
         db::Store,
     };
-    fn fixture_pair(directory: &Path, source: &Path, name: &str, curve: AcmeCertificateKeyType) {
-        let signature = match curve {
-            AcmeCertificateKeyType::EcdsaP256 => &rcgen::PKCS_ECDSA_P256_SHA256,
-            AcmeCertificateKeyType::EcdsaP384 => &rcgen::PKCS_ECDSA_P384_SHA384,
-        };
-        let signing_key = rcgen::KeyPair::generate_for(signature).unwrap();
-        let certificate = rcgen::CertificateParams::new(vec!["example.org".into()])
-            .unwrap()
-            .self_signed(&signing_key)
-            .unwrap();
+    fn fixture_pair(directory: &Path, source: &Path, name: &str, algorithm: AcmeCertificateKeyType) {
         let input_cert = source.join(format!("fixture-{name}.pem"));
         let input_key = source.join(format!("fixture-{name}.key"));
-        std::fs::write(&input_cert, certificate.pem()).unwrap();
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
+        if algorithm == AcmeCertificateKeyType::Rsa2048 {
+            // Generate test material at runtime, never commit an RSA private key.
+            let result = std::process::Command::new("openssl")
+                .args(["req", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes",
+                    "-days", "7", "-subj", "/CN=example.org", "-addext",
+                    "subjectAltName=DNS:example.org", "-keyout"])
+                .arg(&input_key)
+                .arg("-out")
+                .arg(&input_cert)
+                .output()
+                .expect("OpenSSL is required by the RSA test fixture");
+            assert!(result.status.success(), "OpenSSL RSA fixture generation failed");
+        } else {
+            let signature = match algorithm {
+                AcmeCertificateKeyType::EcdsaP256 => &rcgen::PKCS_ECDSA_P256_SHA256,
+                AcmeCertificateKeyType::EcdsaP384 => &rcgen::PKCS_ECDSA_P384_SHA384,
+                AcmeCertificateKeyType::Rsa2048 => unreachable!(),
+            };
+            let signing_key = rcgen::KeyPair::generate_for(signature).unwrap();
+            let certificate = rcgen::CertificateParams::new(vec!["example.org".into()])
+                .unwrap()
+                .self_signed(&signing_key)
+                .unwrap();
+            std::fs::write(&input_cert, certificate.pem()).unwrap();
+            let mut options = std::fs::OpenOptions::new();
+            options.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
+            use std::io::Write;
+            options
+                .open(&input_key)
+                .unwrap()
+                .write_all(signing_key.serialize_pem().as_bytes())
+                .unwrap();
         }
-        use std::io::Write;
-        options
-            .open(&input_key)
-            .unwrap()
-            .write_all(signing_key.serialize_pem().as_bytes())
-            .unwrap();
         crate::tls::import(directory, name, input_cert, input_key).unwrap();
         let actual = crate::tls::certificate_metadata(directory, &format!("{name}.pem"))
             .unwrap()
             .key_algorithm;
-        assert_eq!(actual.as_deref(), Some(curve.public_key_algorithm()));
+        assert_eq!(actual.as_deref(), Some(algorithm.public_key_algorithm()));
     }
 
     pub(super) async fn configured_with_curves(
@@ -357,6 +372,44 @@ mod renewal_regressions {
     }
 
     #[tokio::test]
+    async fn changing_from_ecdsa_to_rsa_2048_persists_the_algorithm() {
+        let (app, directory, original, output) = configured_with_curves(
+            true,
+            AcmeCertificateKeyType::EcdsaP256,
+            AcmeCertificateKeyType::Rsa2048,
+        ).await;
+        deploy_renewal(&app, &original, &output, false, Some(AcmeCertificateKeyType::Rsa2048))
+            .await.unwrap();
+        let snapshot = app.config.load_full();
+        let installed = &snapshot.envelope.config.tls.certificates[0];
+        assert_eq!(snapshot.envelope.revision, 1);
+        assert_eq!(installed.issuer.as_ref().unwrap().certificate_key_type,
+                   Some(AcmeCertificateKeyType::Rsa2048));
+        assert_eq!(crate::tls::certificate_metadata(&directory.path().join("certs"), &installed.cert_file)
+            .unwrap().key_algorithm.as_deref(), Some("RSA 2048"));
+        assert_eq!(app.store.load().await.unwrap().config.tls.certificates[0]
+            .issuer.as_ref().unwrap().certificate_key_type, Some(AcmeCertificateKeyType::Rsa2048));
+        stop(app).await;
+    }
+
+    #[tokio::test]
+    async fn rsa_to_ecdsa_migration_validates_and_preserves_old_certificate_on_error() {
+        let (app, _directory, original, output) = configured_with_curves(
+            true, AcmeCertificateKeyType::Rsa2048, AcmeCertificateKeyType::EcdsaP256,
+        ).await;
+        assert_eq!(deploy_renewal(&app, &original, &output, false,
+                Some(AcmeCertificateKeyType::Rsa2048)).await.unwrap_err(),
+            "acme.certificate_key_mismatch");
+        assert_eq!(app.config.load().envelope.revision, 0);
+        deploy_renewal(&app, &original, &output, false, Some(AcmeCertificateKeyType::EcdsaP256))
+            .await.unwrap();
+        assert_eq!(app.config.load().envelope.config.tls.certificates[0]
+            .issuer.as_ref().unwrap().certificate_key_type,
+            Some(AcmeCertificateKeyType::EcdsaP256));
+        stop(app).await;
+    }
+
+    #[tokio::test]
     async fn renewal_rejects_a_curve_different_from_the_saved_choice() {
         let (app, _directory, mut original, output) = configured_with_curves(
             true,
@@ -386,6 +439,9 @@ mod renewal_regressions {
             serde_json::to_value(current).unwrap()["certificate_key_type"],
             "ecdsa_p384"
         );
+        let rsa: crate::tls::AcmeCertificateKeyType = serde_json::from_str("\"rsa_2048\"").unwrap();
+        assert_eq!(rsa.public_key_algorithm(), "RSA 2048");
+        assert_eq!(serde_json::to_value(rsa).unwrap(), "rsa_2048");
     }
 
     #[tokio::test]

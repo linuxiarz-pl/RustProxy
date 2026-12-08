@@ -1275,7 +1275,7 @@
                                                 <label class="auto-id-field"><span data-i18n="certificateId">Certificate ID</span><input
                                                         autocomplete="off" id="acme-name" maxlength="64"
                                                         pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
-                                                <label><span data-i18n="acmeEmail">ACME contact email</span><input
+                                                <label class="vh-wide"><span data-i18n="acmeEmail">ACME contact email</span><input
                                                         autocomplete="off" id="acme-email" maxlength="254" required=""
                                                         type="email" /></label>
                                                 <label class="vh-wide"><span data-i18n="acmeDomains">DNS
@@ -1293,6 +1293,7 @@
                                                             <select id="acme-certificate-key-type">
                                                                 <option data-i18n="certificateKeyP256" value="ecdsa_p256" selected>ECDSA P-256</option>
                                                                 <option data-i18n="certificateKeyP384" value="ecdsa_p384">ECDSA P-384</option>
+                                                                <option data-i18n="certificateKeyRsa2048" value="rsa_2048">RSA 2048 (SHA-256)</option>
                                                             </select>
                                                         </label>
                                                     </div>

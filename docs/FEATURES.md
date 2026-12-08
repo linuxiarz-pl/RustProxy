@@ -48,7 +48,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 ## Certificates
 
 - Self-signed certificates, PEM import and externally managed certificate paths (for example Certbot).
-- Managed ACME with HTTP-01 and DNS-01 (Cloudflare, OVH, RFC 2136), aligned ECDSA P-256/P-384 options on issuance, visible per-certificate key-algorithm migration (panel/API), automatic renewal preserving the chosen curve, on-demand check, force-renewal with a new private key (panel, API, `tls renew --force`) and job history.
+- Managed ACME with HTTP-01 and DNS-01 (Cloudflare, OVH, RFC 2136), ECDSA P-256/P-384 and RSA 2048 (SHA-256-compatible) options on issuance, per-certificate algorithm migration (panel/API), automatic renewal preserving the chosen key type, on-demand check, force-renewal with a new private key (panel, API, `tls renew --force`) and job history.
 - Certificate inventory with expiry, coverage check and bulk assignment to Vhosts; live, collision-free certificate ID suggestions for ACME issuance and PEM import, with manual ID override.
 - Restricted certificate API keys for deploy/reload from external systems such as OPNsense.
 - Prometheus metrics for the expiry date and remaining days of every installed certificate, ready for alerting.

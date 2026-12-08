@@ -5,8 +5,8 @@
     const keyAlgorithm = cert => {
         const actual = typeof certificateInventory !== "undefined" ? certificateInventory.get(cert.id)?.key_algorithm : null;
         const configured = cert.issuer?.certificate_key_type;
-        const choice = actual === "ECDSA P-256" ? "ecdsa_p256" : actual === "ECDSA P-384" ? "ecdsa_p384" : (!actual ? configured : null);
-        return { actual: actual || (configured === "ecdsa_p384" ? "ECDSA P-384" : configured === "ecdsa_p256" ? "ECDSA P-256" : t("certificateKeyUnknown")), choice };
+        const choice = actual === "ECDSA P-256" ? "ecdsa_p256" : actual === "ECDSA P-384" ? "ecdsa_p384" : actual === "RSA 2048" ? "rsa_2048" : (!actual ? configured : null);
+        return { actual: actual || (configured === "ecdsa_p384" ? "ECDSA P-384" : configured === "ecdsa_p256" ? "ECDSA P-256" : configured === "rsa_2048" ? "RSA 2048" : t("certificateKeyUnknown")), choice };
     };
     const picker = $("certificate-provider");
     // Suggest the certificate ID from the first requested SAN, but allow a
@@ -203,7 +203,7 @@
     function renderRenewals(values = {}, logs = {}) {
         renewalLogs = logs || {};
         const list = $("renewal-list");
-        // Poll every three seconds, but never destroy the native curve menu while
+        // Poll every three seconds, but never destroy the key-algorithm menu while
         // the administrator is choosing a replacement for an existing certificate.
         if (list.contains(document.activeElement) &&
             document.activeElement.tagName === "SELECT" &&
@@ -286,7 +286,7 @@
             const select = el("select"); select.setAttribute("aria-label", t("certificateKeyChoice"));
             const placeholder = el("option", t("certificateKeySelect")); placeholder.value = "";
             select.append(placeholder);
-            for (const [value, translation] of [["ecdsa_p256", "certificateKeyP256"], ["ecdsa_p384", "certificateKeyP384"]]) {
+            for (const [value, translation] of [["ecdsa_p256", "certificateKeyP256"], ["ecdsa_p384", "certificateKeyP384"], ["rsa_2048", "certificateKeyRsa2048"]]) {
                 const option = el("option", t(translation)); option.value = value; select.append(option);
             }
             const draft = keyChangeDrafts.get(cert.id);
@@ -305,7 +305,7 @@
             select.addEventListener("change", () => { keyChangeDrafts.set(cert.id, select.value); changeDisabled(); });
             changeButton.addEventListener("click", async () => {
                 if (changeButton.disabled) return;
-                const name = select.value === "ecdsa_p384" ? "ECDSA P-384" : "ECDSA P-256";
+                const name = select.value === "rsa_2048" ? "RSA 2048 (SHA-256)" : select.value === "ecdsa_p384" ? "ECDSA P-384" : "ECDSA P-256";
                 const confirmation = t("certificateKeyChangeConfirm").replace("{id}", cert.id).replace("{algorithm}", name);
                 if (!(await appConfirm(confirmation, { danger: true }))) return;
                 changeButton.disabled = true;
@@ -331,7 +331,7 @@
     async function syncLiveCertificates({ signal, isCurrent, epoch }) {
         if (!envelope || busy) return;
         // Unlike /api/acme, this endpoint includes the configuration revision
-        // and freshly inspected PEM metadata (expiry, key curve, renewal status).
+        // and freshly inspected PEM metadata (expiry, key algorithm, renewal status).
         let snapshot = await api("/api/certificates", { signal });
         const stillCurrent = () => isCurrent() && epoch === authEpoch && authenticated && !busy;
         if (!stillCurrent()) return;
@@ -371,8 +371,6 @@
             try {
                 await syncLiveCertificates({ signal, isCurrent, epoch });
             } catch (error) {
-                // A temporary certificate inventory error should not stop the
-                // ACME job/status display or produce a toast every three seconds.
                 if (error?.status === 401 || error?.name === "AbortError") throw error;
                 console.warn("Certificate live refresh failed:", error);
             }

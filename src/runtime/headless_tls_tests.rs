@@ -482,6 +482,9 @@ mod headless_tls_tests {
         };
         assert!(entry.matches(&p256, &entry.domains));
         assert!(!entry.matches(&p384, &entry.domains));
+        let mut rsa = p256.clone();
+        rsa.certificate_key_type = crate::tls::AcmeCertificateKeyType::Rsa2048;
+        assert!(!entry.matches(&rsa, &entry.domains));
         let parsed = options(
             r#"{"headless":{"acme":{"domains":["example.com"],"email":"ops@example.com","agree_tos":true,"certificate_key_type":"ecdsa_p384"}}}"#,
             HeadlessOptions::default(),
@@ -489,6 +492,14 @@ mod headless_tls_tests {
         assert_eq!(
             parsed.certificate_key_type,
             crate::tls::AcmeCertificateKeyType::EcdsaP384
+        );
+        let parsed_rsa = options(
+            r#"{"headless":{"acme":{"domains":["example.com"],"email":"ops@example.com","agree_tos":true,"certificate_key_type":"rsa_2048"}}}"#,
+            HeadlessOptions::default(),
+        ).unwrap().tls.acme.unwrap();
+        assert_eq!(
+            parsed_rsa.certificate_key_type,
+            crate::tls::AcmeCertificateKeyType::Rsa2048
         );
         assert!(options(
             r#"{"headless":{"acme":{"domains":["example.com"],"email":"ops@example.com","agree_tos":true,"certificate_key_type":"rsa"}}}"#,

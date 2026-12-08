@@ -50,16 +50,28 @@ class CertificateKeyTests(unittest.TestCase):
         self.assertIn("--new-key", command)
         self.assertNotIn("--keep-until-expiring", command)
 
+    def test_issue_rsa_2048_uses_rsa_flags_not_ecdsa_curve(self):
+        value = worker.validate(self.issue_request(certificate_key_type="rsa_2048"))
+        for force in (False, True):
+            with self.subTest(force=force):
+                command = worker.certbot_command(value, Path("/tmp/profile"), Path("/tmp/nothing"), ["certbot"], force)
+                self.assertEqual(command[command.index("--key-type") + 1], "rsa")
+                self.assertEqual(command[command.index("--rsa-key-size") + 1], "2048")
+                self.assertNotIn("--elliptic-curve", command)
+                self.assertEqual("--new-key" in command, force)
+
     def test_reject_bad_key_type_without_affecting_tsig_field(self):
-        for bad in ("rsa", "ECDSA P-384", "secp384r1", "ecdsa_p384;echo", None, True, 384, [], {}):
+        for bad in ("rsa", "rsa_256", "rsa_1024", "ECDSA P-384", "secp384r1", "ecdsa_p384;echo", None, True, 384, [], {}):
             with self.subTest(bad=bad), self.assertRaisesRegex(worker.AcmeError, "acme.invalid_certificate_key_type"):
                 worker.validate(self.issue_request(certificate_key_type=bad))
         self.assertEqual(worker.validate(self.issue_request(certificate_key_type="ecdsa_p384"))["certificate_key_type"],
                          "ecdsa_p384")
+        self.assertEqual(worker.validate(self.issue_request(certificate_key_type="rsa_2048"))["certificate_key_type"],
+                         "rsa_2048")
 
     def test_renewal_change_requires_force_and_no_dry_run(self):
-        for kwargs in ({"certificate_key_type": "ecdsa_p384", "change_key_type": True},
-                       {"certificate_key_type": "ecdsa_p384", "change_key_type": True, "force": True, "dry_run": True},
+        for kwargs in ({"certificate_key_type": "rsa_2048", "change_key_type": True},
+                       {"certificate_key_type": "rsa_2048", "change_key_type": True, "force": True, "dry_run": True},
                        {"change_key_type": True, "force": True}):
             with self.subTest(kwargs=kwargs), self.assertRaises(worker.AcmeError):
                 worker.renewal_request(self.renewal_request(**kwargs))
@@ -67,6 +79,15 @@ class CertificateKeyTests(unittest.TestCase):
             change_key_type=True, force=True, certificate_key_type="ecdsa_p384"))
         command = worker.renew_command(value, Path("/tmp/profile"), ["certbot"])
         self.assertEqual(command[command.index("--elliptic-curve") + 1], "secp384r1")
+        self.assertIn("--new-key", command)
+        self.assertIn("--force-renewal", command)
+
+    def test_switch_to_rsa_2048_forces_new_key_on_renewal(self):
+        request = self.renewal_request(change_key_type=True, force=True, certificate_key_type="rsa_2048")
+        command = worker.renew_command(worker.renewal_request(request), Path("/tmp/profile"), ["certbot"])
+        self.assertEqual(command[command.index("--key-type") + 1], "rsa")
+        self.assertEqual(command[command.index("--rsa-key-size") + 1], "2048")
+        self.assertNotIn("--elliptic-curve", command)
         self.assertIn("--new-key", command)
         self.assertIn("--force-renewal", command)
 
@@ -78,6 +99,15 @@ class CertificateKeyTests(unittest.TestCase):
         self.assertNotIn("--force-renewal", command)
         self.assertNotIn("--new-key", command)
 
+    def test_routine_rsa_2048_renewal_preserves_algorithm(self):
+        request = self.renewal_request(certificate_key_type="rsa_2048")
+        command = worker.renew_command(worker.renewal_request(request), Path("/tmp/profile"), ["certbot"])
+        self.assertEqual(command[command.index("--key-type") + 1], "rsa")
+        self.assertEqual(command[command.index("--rsa-key-size") + 1], "2048")
+        self.assertNotIn("--elliptic-curve", command)
+        self.assertNotIn("--force-renewal", command)
+        self.assertNotIn("--new-key", command)
+
     def test_legacy_profile_keeps_existing_curve_for_regular_renewal(self):
         value = worker.renewal_request(self.renewal_request())
         command = worker.renew_command(value, Path("/tmp/profile"), ["certbot"])
@@ -86,7 +116,8 @@ class CertificateKeyTests(unittest.TestCase):
         self.assertNotIn("--new-key", command)
 
     def test_forced_renewal_rotates_private_key_without_changing_curve(self):
-        for key_type, expected in [(None, None), ("ecdsa_p256", "secp256r1"), ("ecdsa_p384", "secp384r1")]:
+        for key_type, expected in [(None, None), ("ecdsa_p256", "secp256r1"),
+                                   ("ecdsa_p384", "secp384r1"), ("rsa_2048", None)]:
             kwargs = {"force": True}
             if key_type:
                 kwargs["certificate_key_type"] = key_type
@@ -97,6 +128,10 @@ class CertificateKeyTests(unittest.TestCase):
                 self.assertIn("--new-key", command)
                 if expected:
                     self.assertEqual(command[command.index("--elliptic-curve") + 1], expected)
+                elif key_type == "rsa_2048":
+                    self.assertEqual(command[command.index("--key-type") + 1], "rsa")
+                    self.assertEqual(command[command.index("--rsa-key-size") + 1], "2048")
+                    self.assertNotIn("--elliptic-curve", command)
                 else:
                     self.assertNotIn("--elliptic-curve", command)
 
@@ -127,6 +162,27 @@ class CertificateKeyTests(unittest.TestCase):
             saved = json.loads((profile_dir / "profile.json").read_text())
             self.assertEqual(saved["certificate_key_type"], "ecdsa_p384")
             self.assertNotIn("key_secret", saved)
+
+    def test_issue_profile_migrates_from_p256_to_rsa_and_persists_algorithm(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "certs"
+            profile_dir = root / "acme" / "production-site-http01"
+            root.mkdir(mode=0o700)
+            (root / "acme").mkdir(mode=0o700)
+            profile_dir.mkdir(mode=0o700)
+            worker.write_new(profile_dir / "profile.json", json.dumps(worker.validate(self.issue_request())).encode())
+            target = worker.validate(self.issue_request(certificate_key_type="rsa_2048"))
+            with patch.object(worker.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run, \
+                    patch.object(worker, "read_generated", side_effect=[b"-----BEGIN CERTIFICATE-----\nmock", b"-----BEGIN PRIVATE KEY-----\nmock"]):
+                output = worker.issue(target, root, "/usr/bin/certbot")
+            command = run.call_args.args[0]
+            self.assertIn("--force-renewal", command)
+            self.assertIn("--new-key", command)
+            self.assertEqual(command[command.index("--key-type") + 1], "rsa")
+            self.assertEqual(command[command.index("--rsa-key-size") + 1], "2048")
+            self.assertNotIn("--elliptic-curve", command)
+            self.assertEqual(output["certificate_key_type"], "rsa_2048")
+            self.assertEqual(json.loads((profile_dir / "profile.json").read_text())["certificate_key_type"], "rsa_2048")
 
     def test_failed_certbot_run_keeps_old_profile(self):
         with tempfile.TemporaryDirectory() as tmp:

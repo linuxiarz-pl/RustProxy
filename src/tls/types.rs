@@ -275,12 +275,15 @@ fn server_config(
 pub enum AcmeCertificateKeyType {
     EcdsaP256,
     EcdsaP384,
+    #[serde(rename = "rsa_2048")]
+    Rsa2048,
 }
 impl AcmeCertificateKeyType {
     pub fn public_key_algorithm(self) -> &'static str {
         match self {
             Self::EcdsaP256 => "ECDSA P-256",
             Self::EcdsaP384 => "ECDSA P-384",
+            Self::Rsa2048 => "RSA 2048",
         }
     }
 }
