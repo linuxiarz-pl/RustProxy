@@ -107,7 +107,6 @@
         $("traffic-latency").textContent = stats.mean_duration_ms == null ? "-" : `${fmt(stats.mean_duration_ms, 2)} ms`;
         $("traffic-dropped").textContent = number(analytics.queue_dropped);
         $("traffic-dropped-help").textContent = Number(analytics.queue_dropped) ? t("trafficDroppedSome") : t("trafficDroppedNone");
-        document.querySelector(".traffic-kpi-errors")?.classList.toggle("is-warn", errors > 0);
         renderCapture(settings, data.geoip);
 
         const share = requests;

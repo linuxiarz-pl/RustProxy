@@ -883,6 +883,7 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   padding: 9px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-nested, 0px);
+  background: var(--rp-surface-inner-deep);
 }
 
 #panel-tls .renewal-meta-item strong {
@@ -4906,7 +4907,7 @@ button.cert-summary-tile:hover {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 12px;
   padding: 4px 14px 14px 38px;
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .certificate-row-body>.certificate-usage {
@@ -4932,7 +4933,7 @@ button.cert-summary-tile:hover {
   padding: 11px 13px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel);
+  background: var(--rp-surface-inner-deep);
 }
 
 .certificate-section h4 {

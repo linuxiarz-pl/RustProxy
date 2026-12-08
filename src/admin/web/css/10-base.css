@@ -802,6 +802,20 @@ progress::-moz-progress-bar {
   padding: var(--ui-card);
 }
 
+/* Global card hierarchy. Top-level cards retain --panel; nested cards
+   use one consistent, slightly darker surface in every palette. */
+.card :is(.card, .stat, .vhost-card, .redirect-card, .vh-backend-card,
+  .pool-card, .certificate-card, .certificate-operation-card,
+  .certificate-renewal-card, .settings-card, .entity-card) {
+  background: var(--rp-surface-inner);
+}
+
+/* A third depth level must never jump back to the main card colour. */
+.card :is(.card, .vhost-card, .redirect-card, .vh-backend-card,
+  .pool-card, .certificate-card) :is(.stat, .card, .vhost-detail) {
+  background: var(--rp-surface-inner-deep);
+}
+
 .stats {
   gap: var(--ui-gap);
   margin-bottom: var(--ui-gap);

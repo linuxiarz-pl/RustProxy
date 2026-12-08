@@ -1045,7 +1045,7 @@ p,
 
 .vhost-card {
   border: 1px solid var(--line);
-  background: var(--panel);
+  background: var(--rp-surface-inner);
   padding: 14px;
   min-width: 0;
 }
@@ -1090,7 +1090,7 @@ p,
 .vhost-detail {
   min-width: 0;
   padding: 9px 10px;
-  background: var(--bg);
+  background: var(--rp-surface-inner-deep);
 }
 
 .vhost-detail b {
@@ -1568,7 +1568,7 @@ p,
 .vh-backend-card {
   padding: 0;
   overflow: hidden;
-  background: var(--panel);
+  background: var(--rp-surface-inner);
 }
 
 .vh-backend-head {

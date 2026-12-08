@@ -1640,10 +1640,6 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
   margin: 0 0 10px;
 }
 
-.traffic-kpis .stat.is-warn {
-  border-left: 3px solid var(--accent);
-}
-
 .traffic-kpis .stat strong {
   display: block;
   margin: 6px 0 4px;
