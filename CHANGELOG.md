@@ -2,6 +2,14 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.47.1 - Default redirects and Vhost page inheritance (source-only)
+
+- **Settings → Pages:** configured default response slots can emit redirects 301/302/308 to validated absolute HTTP(S) URLs, with an empty body, `Location` and no-store. Panel status selector and preview handle redirects without navigating automatically.
+- **Vhost → Pages:** global error-page override switch sits at the top of the tab (as in TLS) and visibly locks/unlocks the local status-code editor. Enabling application-error interception now automatically enables the Vhost error override for editing; either switch can subsequently be adjusted separately. Existing local pages and legacy precedence survive upgrade.
+- **Certificates:** suggest collision-free IDs live from the first domain in ACME issuance and PEM import, with manual override; keep the ID edit action beside the displayed ID in the existing-file editor and all other auto-ID fields.
+- **Appearance:** certificate-source, metrics-period and statistics selectors remain connected, with square internal dividers and only the outside of each group rounded according to the selected corner style (as in the dashboard Min/Max/Mean switch).
+ this release builds on 0.47.0 and preserves existing page configuration semantics for legacy Vhosts.
+
 ## 0.47.0 - ACME certificate key algorithms and controlled reissuance (source-only)
 
 - **Live certificate management:** the Renewal tab now refreshes certificate metadata and configuration revisions alongside ACME job status. Completed replacements update the certificate list, expiry, key curve and renewal information without a browser reload; the next TLS save uses the new revision. The auto-renew toggle reads the latest revision before saving, avoiding accidental rollback of renewed paths. Renewal entry frames and inner status tiles follow the configured corner style.

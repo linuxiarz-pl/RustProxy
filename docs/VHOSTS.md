@@ -63,7 +63,7 @@ Under **Vhosts → Edit → Security → Country access**, choose `Off`, `Block`
 
 - **Reverse Proxy:** one Vhost has a backend pool. Each member has a configured URL, ID, enabled flag, weight, optional backup/drain state, health settings and capacity limits.
 - **Web Server:** Vhost references a Web Service by ID. Its document root, directory handling, PHP options and static-file headers remain configured under **Web Server**.
-- **Custom locations:** can override selected URL paths and use the default pool, a backend group with its own balancing, a pinned backend, a different Web Service, a redirect or a local response. Unmatched paths still use the main source. Locations and whole-host rules can also require conditions on headers, cookies, query parameters, method, client IP, host or country. See [Request conditions](CUSTOM_LOCATIONS.md#request-conditions-routing-by-header-cookie-ip). A Web Server Vhost needs **no proxy backend** when its custom locations are solely local redirects, responses or other Web Services; an enabled Reverse Proxy location still needs a backend.
+- **Custom locations:** can override selected URL paths and use the default pool, a backend group with its own balancing, a pinned backend, a different Web Service, a redirect or a local response. Unmatched paths still use the main source. Locations and whole-host rules can also require conditions on headers, cookies, query parameters, method, client IP, host or country. See [Request conditions](CUSTOM_LOCATIONS.md#request-conditions-routing-by-header-cookie-ip) and [Varnish `regsub` migration](CUSTOM_LOCATIONS.md#varnish-regsub-migration-route--backend--cookies). A Web Server Vhost needs **no proxy backend** when its custom locations are solely local redirects, responses or other Web Services; an enabled Reverse Proxy location still needs a backend.
 
 Sample documents in `examples/vhosts-private.json` and `examples/vhosts-balanced.json` illustrate JSON formats, but their IP addresses, certificates and health endpoints are examples only.
 
@@ -100,7 +100,7 @@ The **Redirects** and **404 hosts** editors have three tabs: **Details** (name, 
 - WWW controls can direct `www.example.com` to `example.com` or the opposite as supported by the editor; ensure DNS/certificate coverage for both.
 - Use the dedicated **Redirects** workspace for redirect-only domains. Use **404 hosts** to claim a hostname and return a local not-found page without forwarding.
 - **Custom locations** may return status/body or redirect for selected paths. **Internal locations** can be used as fallbacks for configured `403/404/500/502/503/504` application responses.
-- The **Pages** section can replace supported origin error bodies without contacting a second backend. This keeps the response status and disables caching of the replaced error body. Since 0.42.3, it also offers a static, offline **Cloudflare-style** status, welcome and placeholder options; see [Error pages](ERROR_PAGES.md).
+- The **Pages** section supports an explicit per-Vhost override of global error pages and 301/302/308 redirects in page slots, and can replace supported origin error bodies without contacting a second backend. This keeps the response status and disables caching of the replaced error body. Since 0.42.3, it also offers a static, offline **Cloudflare-style** status, welcome and placeholder options; see [Error pages](ERROR_PAGES.md).
 
 ## Safe operating practices
 

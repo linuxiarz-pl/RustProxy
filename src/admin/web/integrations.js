@@ -291,6 +291,18 @@
         const capabilities = () => { const selectedIds = new Set(read()); let http2 = false, http3 = false; for (const [id, endpoint] of listeners) { if (!selectedIds.has(id) || endpoint.enabled === false) continue; const binding = endpoint.binding || {}; http2 ||= !!((binding.tls && binding.http2 !== false) || (!binding.tls && binding.h2c)); http3 ||= !!(binding.tls && (!Object.hasOwn(binding, "http3") || binding.http3 !== null)); } return { http2, http3 }; };
         return { read, capabilities, onChange(run) { watchers.push(run); run(); } };
     }
+    // PEM import uses the same editable, collision-free ID convention as
+    // Vhosts and manually registered certificates. First DNS name is the source.
+    function attachImportedCertificateId() {
+        const input = $("cert-import-name");
+        window.rustProxyAutoId.attach(input, {
+            elements: [$("cert-import-domains")],
+            text: () => $("cert-import-domains").value.split(/[\n,]/).map(value => value.trim()).find(Boolean) || "",
+            taken: () => (envelope?.config.tls?.certificates || []).map(cert => cert.id)
+        }).refresh();
+    }
+    $("certificate-upload-form").addEventListener("reset", () => setTimeout(attachImportedCertificateId));
+    attachImportedCertificateId();
     $("certificate-upload-form").addEventListener("submit", async event => {
         event.preventDefault(); if (uploadBusy || !envelope || !authenticated || busy) return;
         const form = event.currentTarget, epoch = authEpoch, revision = envelope.revision; let keyPem = ""; uploadBusy = true;

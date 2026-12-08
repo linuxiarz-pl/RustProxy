@@ -21,6 +21,7 @@ mod tests {
                 } else {
                     String::new()
                 },
+                redirect_to: String::new(),
             },
         }
     }

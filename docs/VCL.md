@@ -188,6 +188,11 @@ sub vcl_deliver {
 }
 ```
 
+For `regsub(req.url, ...)`, Host replacement and `req.backend_hint`
+from Varnish routing recipes, use [Custom Locations regex rewrites and backend
+selection](CUSTOM_LOCATIONS.md#varnish-regsub-migration-route--backend--cookies).
+This importer does not execute those VCL assignments.
+
 ## Cookies and `return(hash)`
 
 In compatibility mode (`cache.varnish_compatible=true`), `return(hash)` can opt in to caching eligible GET/HEAD requests with Cookie. **It does not remove the Cookie header.** Remaining cookie values partition the RustProxy variant, and the response includes a Cookie `Vary` dimension for downstream caches. This is safer than sharing all cookie-bearing requests, but reduces HIT rates. Explicit `return(pass)` should intercept session cookies **before** `return(hash)`:

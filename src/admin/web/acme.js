@@ -9,6 +9,16 @@
         return { actual: actual || (configured === "ecdsa_p384" ? "ECDSA P-384" : configured === "ecdsa_p256" ? "ECDSA P-256" : t("certificateKeyUnknown")), choice };
     };
     const picker = $("certificate-provider");
+    // Suggest the certificate ID from the first requested SAN, but allow a
+    // deliberate manual ID and avoid IDs already present in the TLS store.
+    function attachAcmeCertificateId() {
+        window.rustProxyAutoId.attach($("acme-name"), {
+            elements: [$("acme-domains")],
+            text: () => $("acme-domains").value.split(/[\n,]/).map(value => value.trim()).find(Boolean) || "",
+            taken: () => (envelope?.config.tls?.certificates || []).map(cert => cert.id)
+        }).refresh();
+    }
+    attachAcmeCertificateId();
     const secrets = ["acme-secret", "acme-cf-token", "acme-ovh-application-key", "acme-ovh-application-secret", "acme-ovh-consumer-key"];
     const tabs = [...document.querySelectorAll("[data-certificate-tab]")];
     const requested = typeof location !== "undefined" && location.pathname === "/tls" ? new URLSearchParams(location.search).get("tab") : null;
@@ -48,6 +58,7 @@
     const clearSecrets = () => { for (const id of secrets) $(id).value = ""; };
     function resetIssueForm() {
         $("acme-form").reset();
+        attachAcmeCertificateId();
         $("acme-environment").value = "production";
         $("acme-confirm-production").required = true;
         clearSecrets();

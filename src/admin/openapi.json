@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.47.0",
+    "version": "0.47.1",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -811,8 +811,29 @@
           },
           "pages": {
             "type": "object",
-            "description": "Vhost response/error pages and optional application HTTP-error interception. Interception replaces application response HTML with the configured vhost/global page, or a built-in RustProxy page, before cache admission. The application's HTTP status is always retained, regardless of standalone page status overrides. Internal location fallbacks take priority.",
+            "description": "Vhost response/error pages and optional application HTTP-error interception. An intercepted origin response normally retains its HTTP status; a configured redirect page instead responds with 301, 302 or 308 and Location. Internal location fallbacks take priority.",
             "properties": {
+              "override_global_errors": {
+                "type": "boolean",
+                "nullable": true,
+                "default": null,
+                "description": "Explicitly enable or disable per-Vhost error pages. When true, local status pages take precedence and missing statuses inherit global pages. When false, all status pages inherit globally. null (legacy Vhosts) enables local override only when pages.errors is nonempty. Independent of intercept_statuses."
+              },
+              "response": {
+                "nullable": true,
+                "allOf": [{ "$ref": "#/components/schemas/DefaultResponsePage" }],
+                "description": "Optional standalone Vhost response; can be a redirect."
+              },
+              "fallback": {
+                "nullable": true,
+                "allOf": [{ "$ref": "#/components/schemas/DefaultResponsePage" }],
+                "description": "Optional missing-path fallback; can be a redirect."
+              },
+              "errors": {
+                "type": "object",
+                "description": "Optional status-specific 400, 401, 403, 404, 408, 413, 429, 500, 502, 503 or 504 pages; enabled only when override_global_errors is true (or legacy auto-override).",
+                "additionalProperties": { "$ref": "#/components/schemas/DefaultResponsePage" }
+              },
               "intercept_statuses": {
                 "type": "array",
                 "default": [],
@@ -1109,8 +1130,25 @@
           },
           "pages": {
             "type": "object",
-            "properties": {},
-            "additionalProperties": true
+            "description": "Global default responses and generated error-page overrides. Each page can render an offline body or respond with a 301/302/308 HTTP(S) redirect.",
+            "properties": {
+              "direct_ip": {
+                "nullable": true,
+                "allOf": [{ "$ref": "#/components/schemas/DefaultResponsePage" }],
+                "description": "Default response for direct-IP requests."
+              },
+              "unknown_host": {
+                "nullable": true,
+                "allOf": [{ "$ref": "#/components/schemas/DefaultResponsePage" }],
+                "description": "Default response for unknown hostnames."
+              },
+              "errors": {
+                "type": "object",
+                "description": "Global status-specific error pages for HTTP statuses 400, 401, 403, 404, 408, 413, 429, 500, 502, 503 and 504.",
+                "additionalProperties": { "$ref": "#/components/schemas/DefaultResponsePage" }
+              }
+            },
+            "additionalProperties": false
           },
           "prometheus": {
             "$ref": "#/components/schemas/PrometheusSettings"
@@ -3214,6 +3252,63 @@
           "id",
           "frontend"
         ]
+      },
+      "DefaultResponsePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Configurable default/error-page response. Redirects require kind=redirect, status=301|302|308, redirect_to as an absolute HTTP(S) URL, and empty html; other kinds must not set redirect_to.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "welcome",
+              "empty",
+              "html",
+              "builtin",
+              "cloudflare",
+              "cloudflare_welcome",
+              "cloudflare_placeholder",
+              "redirect"
+            ],
+            "default": "welcome"
+          },
+          "status": {
+            "type": "integer",
+            "nullable": true,
+            "enum": [
+              200,
+              204,
+              301,
+              302,
+              308,
+              400,
+              401,
+              403,
+              404,
+              408,
+              410,
+              413,
+              429,
+              500,
+              502,
+              503,
+              504
+            ],
+            "description": "For redirect mode must be 301, 302 or 308. Other kinds cannot use redirect status codes."
+          },
+          "html": {
+            "type": "string",
+            "maxLength": 32768,
+            "default": "",
+            "description": "Only rendered when kind=html; empty for redirect mode."
+          },
+          "redirect_to": {
+            "type": "string",
+            "maxLength": 2048,
+            "format": "uri",
+            "description": "Required with kind=redirect. Absolute HTTP(S) URL, without credentials or fragment; forbidden for other kinds."
+          }
+        }
       },
       "LocalResponsePage": {
         "type": "object",

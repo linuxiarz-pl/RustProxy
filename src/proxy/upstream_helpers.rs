@@ -132,10 +132,11 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
             StatusCode::SERVICE_UNAVAILABLE,
             "RustProxy: in-flight limit reached\n",
         );
+        let global_pages = &snapshot.envelope.config.pages;
         if let Some(page) = frontend_context
             .as_ref()
-            .and_then(|f| f.pages.errors.get(&503))
-            .or_else(|| snapshot.envelope.config.pages.errors.get(&503))
+            .and_then(|f| f.pages.error_page(global_pages, 503))
+            .or_else(|| global_pages.errors.get(&503))
         {
             crate::pages::replace_error(&mut response, page);
         }
@@ -281,10 +282,11 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         .get::<crate::pages::MinimalWelcome>()
         .is_some();
     let code = response.status().as_u16();
+    let global_pages = &snapshot.envelope.config.pages;
     let custom_error = frontend_context
         .as_ref()
-        .and_then(|f| f.pages.errors.get(&code))
-        .or_else(|| snapshot.envelope.config.pages.errors.get(&code));
+        .and_then(|f| f.pages.error_page(global_pages, code))
+        .or_else(|| global_pages.errors.get(&code));
     if should_replace_error_page(&response, minimal_welcome) {
         if let Some(page) = custom_error {
             crate::pages::replace_error(&mut response, page);

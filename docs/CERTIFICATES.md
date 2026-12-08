@@ -34,8 +34,8 @@ HTTP-01 cannot create wildcard certificates; use DNS-01. A staging certificate i
 ## First issuance and assignment
 
 1. Open **Certificates → Add certificate** and choose the provider/import method.
-2. Enter DNS names, a unique certificate ID, contact email where requested and provider-specific credentials or files.
-3. Select the **Certificate key algorithm**: **ECDSA P-256** (default, broad compatibility) or **ECDSA P-384** (stronger curve, some older clients incompatible). This is separate from the DNS-01 RFC 2136 *TSIG algorithm*. For HTTP-01, confirm public DNS and HTTP port 80 reach RustProxy even when a separate public HTTPS port is active. For DNS-01, validate authoritative DNS provider and propagation permissions.
+2. Enter DNS names and the required contact/provider information. In **Generate (ACME)** and **Import PEM**, the certificate ID is suggested live from the first DNS name (wildcard prefix removed), with a numeric suffix if that ID already exists. The **Change** button next to the ID lets you set it manually. A custom ID stays unchanged when the DNS name changes. Existing-file registration uses the same automatic ID control.
+3. For ACME issuance, select the **Certificate key algorithm**: **ECDSA P-256** (default, broad compatibility) or **ECDSA P-384** (stronger curve, some older clients incompatible). This is separate from the DNS-01 RFC 2136 *TSIG algorithm*. For HTTP-01, confirm public DNS and HTTP port 80 reach RustProxy even when a separate public HTTPS port is active. For DNS-01, validate authoritative DNS provider and propagation permissions.
 4. Run staging first when testing new credentials/DNS, then confirm production issuance deliberately.
 5. Wait for the job result; inspect errors under Certificates and the service logs.
 6. Assign the issued/imported certificate to the intended Vhost/listener and verify a real TLS handshake with the public hostname.

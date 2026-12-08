@@ -670,6 +670,7 @@ mod authority_tests {
             kind: crate::pages::Kind::Builtin,
             status: Some(404),
             html: String::new(),
+            redirect_to: String::new(),
         };
         if should_replace_error_page(&response, false) {
             crate::pages::replace_error(&mut response, &configured_page);
@@ -718,6 +719,7 @@ mod authority_tests {
                     kind: crate::pages::Kind::Html,
                     status: Some(503),
                     html: "RustProxy custom error page".into(),
+                    redirect_to: String::new(),
                 },
             );
             if enabled {
@@ -870,6 +872,7 @@ mod error_page_tests {
                 kind: crate::pages::Kind::Html,
                 status: None,
                 html: "global 404".into(),
+                redirect_to: String::new(),
             },
         );
         let snapshot = crate::config::compile(config.clone(), 1, &validation_policy()).unwrap();
@@ -892,6 +895,7 @@ mod error_page_tests {
                 kind: crate::pages::Kind::Html,
                 status: None,
                 html: "vhost 404".into(),
+                redirect_to: String::new(),
             },
         );
         let snapshot = crate::config::compile(config.clone(), 2, &validation_policy()).unwrap();
@@ -979,6 +983,7 @@ mod error_page_tests {
                     kind: crate::pages::Kind::Html,
                     status: None,
                     html: "custom auth page".into(),
+                    redirect_to: String::new(),
                 },
             );
             assert_eq!(response.status(), status);

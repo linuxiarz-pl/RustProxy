@@ -32,6 +32,7 @@ fn default_page() -> crate::pages::Page {
         kind: crate::pages::Kind::Welcome,
         status: Some(default_status()),
         html: String::new(),
+        redirect_to: String::new(),
     }
 }
 

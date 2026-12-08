@@ -3,10 +3,10 @@
   const label = (tag, key, cls) => { const node = el(tag, t(key), cls); node.dataset.i18n = key; return node; };
   const option = (value, key) => { const node = label("option", key); node.value = value; return node; };
   const codes = [400, 401, 403, 404, 408, 413, 429, 500, 502, 503, 504];
-  const STATUS_NAMES = { 200: "OK", 204: "No Content", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 408: "Request Timeout", 410: "Gone", 413: "Payload Too Large", 429: "Too Many Requests", 500: "Internal Server Error", 502: "Bad Gateway", 503: "Service Unavailable", 504: "Gateway Timeout" };
+  const STATUS_NAMES = { 200: "OK", 204: "No Content", 301: "Moved Permanently", 302: "Found", 308: "Permanent Redirect", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 408: "Request Timeout", 410: "Gone", 413: "Payload Too Large", 429: "Too Many Requests", 500: "Internal Server Error", 502: "Bad Gateway", 503: "Service Unavailable", 504: "Gateway Timeout" };
   const statusLabel = code => `${code} ${STATUS_NAMES[code] || ""}`.trim();
   const CLOUDFLARE_KINDS = ["cloudflare", "cloudflare_welcome", "cloudflare_placeholder"];
-  const PAGE_KIND_CARDS = [["", "pageInherit", "pageKindInheritHelp"], ["welcome", "pageWelcome", "notfoundKindWelcomeHelp"], ["builtin", "pageBuiltin", "notfoundKindBuiltinHelp"], ["cloudflare", "notfoundKindCloudflare", "notfoundKindCloudflareHelp"], ["empty", "pageEmpty", "notfoundKindEmptyHelp"], ["html", "pageHtml", "notfoundKindHtmlHelp"]];
+  const PAGE_KIND_CARDS = [["", "pageInherit", "pageKindInheritHelp"], ["welcome", "pageWelcome", "notfoundKindWelcomeHelp"], ["builtin", "pageBuiltin", "notfoundKindBuiltinHelp"], ["cloudflare", "notfoundKindCloudflare", "notfoundKindCloudflareHelp"], ["empty", "pageEmpty", "notfoundKindEmptyHelp"], ["html", "pageHtml", "notfoundKindHtmlHelp"], ["redirect", "pageRedirect", "pageKindRedirectHelp"]];
   let pageCardSerial = 0;
   function pageEditor(parent, key, value = null, options = {}) {
     const row = el("div", undefined, "page-editor"), heading = options.title ? el("b", options.title, "page-label") : label("b", key, "page-label");
@@ -17,11 +17,11 @@
     row.append(summary); row.dataset.pageSlot = options.slot || "";
     const mode = el("select"), status = el("select"), html = el("textarea"), file = el("input");
     mode.setAttribute("aria-label", t(key)); mode.className = "page-mode";
-    mode.append(option("", "pageInherit"), option("welcome", "pageWelcome"), option("builtin", "pageBuiltin"), option("cloudflare", "pageCloudflare"), option("cloudflare_welcome", "pageCloudflareWelcome"), option("cloudflare_placeholder", "pageCloudflarePlaceholder"), option("empty", "pageEmpty"), option("html", "pageHtml"));
+    mode.append(option("", "pageInherit"), option("welcome", "pageWelcome"), option("builtin", "pageBuiltin"), option("cloudflare", "pageCloudflare"), option("cloudflare_welcome", "pageCloudflareWelcome"), option("cloudflare_placeholder", "pageCloudflarePlaceholder"), option("empty", "pageEmpty"), option("html", "pageHtml"), option("redirect", "pageRedirect"));
     mode.value = value?.kind || "";
     status.className = "page-status"; status.setAttribute("aria-label", t("pageStatus"));
     status.append(option("", "pageOriginalStatus"));
-    for (const code of [200, 204, 400, 401, 403, 404, 408, 410, 413, 429, 500, 502, 503, 504]) { const o = el("option", statusLabel(code)); o.value = code; status.append(o); }
+    for (const code of [200, 204, 301, 302, 308, 400, 401, 403, 404, 408, 410, 413, 429, 500, 502, 503, 504]) { const o = el("option", statusLabel(code)); o.value = code; status.append(o); }
     status.value = value?.status ?? ""; html.value = value?.html || ""; html.rows = 5; html.maxLength = 32768; html.spellcheck = false; html.className = "page-html"; html.setAttribute("aria-label", t("pageHtmlSource"));
     file.type = "file"; file.accept = ".html,.htm,text/html,text/plain"; file.setAttribute("aria-label", t("pageUploadHtml"));
     const source = el("div", undefined, "page-source"); source.append(label("span", "pageUploadHtml", "fine"), file, html);
@@ -37,11 +37,25 @@
     variant.addEventListener("change", () => { mode.value = variant.value; mode.dispatchEvent(new Event("change", { bubbles: true })); });
     const variantField = el("label", undefined, "page-variant-field"); variantField.append(label("span", "notfoundCloudflareVariant"), variant);
     const statusField = el("label", undefined, "page-status-field"); statusField.append(label("span", "pageStatus"), status);
-    const fields = el("div", undefined, "page-editor-fields"); fields.append(variantField, statusField);
+    const redirectField = el("label", undefined, "page-redirect-field"), redirect = el("input");
+    redirect.type = "url"; redirect.maxLength = 2048; redirect.placeholder = "https://example.com/";
+    redirect.value = value?.redirect_to || ""; redirect.setAttribute("aria-label", t("pageRedirectTarget"));
+    redirectField.append(label("span", "pageRedirectTarget"), redirect);
+    const fields = el("div", undefined, "page-editor-fields"); fields.append(variantField, statusField, redirectField);
     mode.hidden = true; controls.append(chips, help, mode, fields, source);
     row.append(controls);
     function sync() {
-      if (mode.value && status.value === "204") mode.value = "empty"; status.disabled = !mode.value; source.hidden = mode.value !== "html";
+      if (mode.value === "redirect") {
+        if (![301, 302, 308].includes(Number(status.value))) status.value = "302";
+      } else {
+        if ([301, 302, 308].includes(Number(status.value))) status.value = "";
+        if (mode.value && status.value === "204") mode.value = "empty";
+      }
+      for (const item of status.options) item.hidden = mode.value === "redirect"
+        ? !!item.value && ![301, 302, 308].includes(Number(item.value))
+        : [301, 302, 308].includes(Number(item.value));
+      status.disabled = !mode.value; source.hidden = mode.value !== "html";
+      redirectField.hidden = mode.value !== "redirect"; redirect.required = mode.value === "redirect";
       const group = CLOUDFLARE_KINDS.includes(mode.value) ? "cloudflare" : mode.value;
       for (const radio of chips.querySelectorAll("input")) { radio.checked = radio.value === group; radio.closest(".page-kind-chip").classList.toggle("is-selected", radio.checked); }
       variantField.hidden = group !== "cloudflare"; if (group === "cloudflare") variant.value = mode.value;
@@ -51,7 +65,7 @@
       row.classList.toggle("is-custom", !!mode.value);
       options.onChange?.(api);
     }
-    for (const event of ["change", "input"]) { mode.addEventListener(event, sync); status.addEventListener(event, sync); html.addEventListener(event, () => options.onChange?.(api)); }
+    for (const event of ["change", "input"]) { mode.addEventListener(event, sync); status.addEventListener(event, sync); html.addEventListener(event, () => options.onChange?.(api)); redirect.addEventListener(event, () => options.onChange?.(api)); }
     file.addEventListener("change", async () => { try { const chosen = file.files[0]; if (!chosen) return; if (chosen.size > 32768) throw new Error(t("pageTooLarge")); html.value = await chosen.text(); html.dispatchEvent(new Event("input", { bubbles: true })); } catch (error) { toast(error.message, true); } });
     summary.addEventListener("click", () => { if (!controls.hidden && row.classList.contains("is-previewed")) { api.setOpen(false); return; } options.onSelect?.(api); api.setOpen(true); });
     controls.addEventListener("focusin", () => options.onSelect?.(api));
@@ -68,7 +82,7 @@
       row, key, slot: options.slot || "", scope: options.scope || "global", vhostId: options.vhostId || null, naturalStatus: options.naturalStatus || 404,
       title: () => heading.textContent,
       setOpen(open) { controls.hidden = !open; row.classList.toggle("is-open", open); summary.setAttribute("aria-expanded", String(open)); },
-      state: () => ({ kind: mode.value, status: status.value ? Number(status.value) : null, html: html.value }),
+      state: () => ({ kind: mode.value, status: status.value ? Number(status.value) : null, html: html.value, redirect_to: redirect.value.trim() }),
       setCloudflare: () => {
         if (bodyless() || styled()) return;
         if (mode.value === "welcome" && key !== "customErrorPages") {
@@ -76,7 +90,20 @@
         } else setMode("cloudflare");
       }, reset: () => setMode(""),
       isCloudflare: () => styled() || bodyless(),
-      read() { if (!mode.value) return null; const markup = mode.value === "html" ? html.value : ""; if (new TextEncoder().encode(markup).length > 32768) { api.setOpen(true); throw new Error(t("pageTooLarge")); } return { kind: mode.value, status: status.value ? Number(status.value) : null, html: markup }; }
+      read() {
+        if (!mode.value) return null;
+        const markup = mode.value === "html" ? html.value : "";
+        if (new TextEncoder().encode(markup).length > 32768) { api.setOpen(true); throw new Error(t("pageTooLarge")); }
+        const target = mode.value === "redirect" ? redirect.value.trim() : "";
+        if (mode.value === "redirect") {
+          let parsed;
+          try { parsed = new URL(target); } catch { api.setOpen(true); throw new Error(t("pageRedirectInvalid")); }
+          if (new TextEncoder().encode(target).length > 2048 || !["http:", "https:"].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password || parsed.hash || ![301, 302, 308].includes(Number(status.value))) {
+            api.setOpen(true); throw new Error(t("pageRedirectInvalid"));
+          }
+        }
+        return { kind: mode.value, status: status.value ? Number(status.value) : null, html: markup, ...(target ? { redirect_to: target } : {}) };
+      }
     };
     sync();
     return api;
@@ -99,6 +126,7 @@
       let url = "", noteKey = "";
       if (!state.kind) noteKey = inheritKey(current);
       else if (state.kind === "empty") noteKey = "notfoundPreviewEmpty";
+      else if (state.kind === "redirect") noteKey = "pagePreviewRedirect";
       else if (state.kind === "html") {
         const saved = savedPage(current);
         if (saved?.kind !== "html") noteKey = "pagePreviewHtmlUnsaved";
@@ -107,7 +135,13 @@
           url = `/api/pages/preview?${params}`; if (saved.html !== state.html) noteKey = "notfoundPreviewHtmlSaved";
         }
       } else url = `/api/pages/preview?${new URLSearchParams({ kind: state.kind, status: String(status) })}`;
-      note.hidden = !noteKey; if (noteKey) { note.dataset.i18n = noteKey; note.textContent = t(noteKey); }
+      note.hidden = !noteKey;
+      if (noteKey) {
+        note.dataset.i18n = noteKey;
+        note.textContent = noteKey === "pagePreviewRedirect"
+          ? t(noteKey).replace("{status}", String(status)).replace("{url}", state.redirect_to || "-")
+          : t(noteKey);
+      }
       frame.hidden = !url; open.hidden = !url;
       if (url) { open.href = url; if (frame.dataset.src !== url) { frame.dataset.src = url; frame.src = url; } }
     }
@@ -125,6 +159,7 @@
     details.addEventListener("change", updateCount); updateCount();
     if ([...rows.values()].some(editor => editor.state().kind)) details.open = true;
     return {
+      element: details,
       setAllCloudflare() { for (const editor of rows.values()) editor.setCloudflare(); details.open = true; updateCount(); },
       resetAll() { for (const editor of rows.values()) editor.reset(); details.open = false; updateCount(); },
       allCloudflare: () => [...rows.values()].every(editor => editor.isCloudflare()),
@@ -151,6 +186,16 @@
   }
   function vhostEditor(outer, values = {}, options = {}) {
     const vhostId = options.vhostId || "";
+    // Keep the Vhost error-page inheritance control first, as with the TLS override.
+    // Only status-specific pages inherit this setting; static-host and fallback
+    // responses and origin-error interception are independent features.
+    const overrideSection = el("section", undefined, "page-vhost-override");
+    const overrideControl = el("label", undefined, "check page-global-override"), overrideErrors = document.createElement("input");
+    overrideErrors.type = "checkbox"; overrideErrors.className = "switch";
+    overrideErrors.checked = values.override_global_errors ?? Object.keys(values.errors || {}).length > 0;
+    overrideControl.append(overrideErrors, label("span", "pageOverrideGlobalErrors"));
+    overrideSection.append(overrideControl, label("p", "pageOverrideGlobalErrorsHelp", "fine"));
+    outer.append(overrideSection);
     const savedVhostPage = editor => { const pages = (envelope?.config.vhosts || []).find(item => item.id === vhostId)?.pages; if (!pages || !vhostId) return null; return editor.slot.startsWith("error-") ? pages.errors?.[Number(editor.slot.slice(6))] : pages[editor.slot]; };
     const space = workspace(outer, savedVhostPage), parent = space.editors, context = { ...space.context, scope: "vhost", vhostId };
     let applying = false;
@@ -160,13 +205,16 @@
         if (checked) {
           response.setCloudflare(); fallback.setCloudflare(); errors.setAllCloudflare();
           enabled.checked = true;
+          overrideErrors.checked = true;
           statuses.value = codes.join(", ");
         } else {
           response.reset(); fallback.reset(); errors.resetAll();
           enabled.checked = false;
+          overrideErrors.checked = false;
           statuses.value = "404";
         }
         enabled.dispatchEvent(new Event("change", { bubbles: true }));
+        overrideErrors.dispatchEvent(new Event("change", { bubbles: true }));
       } finally { applying = false; }
       syncBulk();
     });
@@ -182,13 +230,30 @@
     codesLabel.append(codesCaption, statuses);
     const hint = label("p", "vhostInterceptOriginErrorsHelp", "fine");
     const sync = () => { statuses.disabled = !enabled.checked; };
-    enabled.addEventListener("change", sync); sync();
+    enabled.addEventListener("change", () => {
+      // Interception is useful together with local error-page editing: enable
+      // the Vhost override once, while retaining the administrator's ability
+      // to switch back to inherited global pages afterwards.
+      if (enabled.checked && !overrideErrors.checked) {
+        overrideErrors.checked = true;
+        overrideErrors.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      sync();
+    });
+    sync();
     interception.append(toggle, codesLabel, hint); parent.append(interception);
     const errors = errorsEditor(parent, values.errors, context);
+    const syncOverride = () => {
+      const inherited = !overrideErrors.checked;
+      errors.element.inert = inherited;
+      errors.element.setAttribute("aria-disabled", String(inherited));
+      errors.element.classList.toggle("page-errors-inherited", inherited);
+    };
+    overrideErrors.addEventListener("change", () => { syncOverride(); syncBulk(); }); syncOverride();
     const syncBulk = () => {
       const selected = statuses.value.split(/[\s,]+/).filter(Boolean);
       bulk.checked = response.isCloudflare() && fallback.isCloudflare() && errors.allCloudflare()
-        && enabled.checked && selected.length === codes.length && codes.every(code => selected.includes(String(code)));
+        && enabled.checked && overrideErrors.checked && selected.length === codes.length && codes.every(code => selected.includes(String(code)));
     };
     const onEditorChange = event => { if (!applying && event.target !== bulk) syncBulk(); };
     parent.addEventListener("change", onEditorChange);
@@ -203,7 +268,7 @@
         if (enabled.checked && (!selected.length || selectedTokens.some(token => !/^\d{3}$/.test(token)) || selected.length > codes.length || new Set(selected).size !== selected.length || selected.some(code => !codes.includes(code)))) {
           throw new Error(t("vhostInterceptOriginInvalid"));
         }
-        return { response: response.read(), fallback: fallback.read(), errors: errors.read(), intercept_statuses: selected };
+        return { response: response.read(), fallback: fallback.read(), errors: errors.read(), intercept_statuses: selected, override_global_errors: overrideErrors.checked };
       }
     };
   }

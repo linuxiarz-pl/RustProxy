@@ -90,6 +90,7 @@ pub enum Kind {
     Cloudflare,
     CloudflareWelcome,
     CloudflarePlaceholder,
+    Redirect,
 }
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -97,6 +98,8 @@ pub struct Page {
     pub kind: Kind,
     pub status: Option<u16>,
     pub html: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub redirect_to: String,
 }
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -110,6 +113,9 @@ pub struct GlobalPages {
 pub struct VhostPages {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub intercept_statuses: Vec<u16>,
+    /// None preserves legacy configurations where locally configured pages were active.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub override_global_errors: Option<bool>,
     pub response: Option<Page>,
     pub fallback: Option<Page>,
     pub errors: BTreeMap<u16, Page>,
@@ -122,7 +128,37 @@ pub struct OriginProvidedResponse;
 pub struct MinimalWelcome;
 
 impl Page {
+    fn validate_redirect(&self) -> Result<()> {
+        ensure!(
+            matches!(self.status, Some(301 | 302 | 308)),
+            "redirect response requires status 301, 302 or 308"
+        );
+        ensure!(
+            !self.redirect_to.is_empty()
+                && self.redirect_to.len() <= 2048
+                && !self.redirect_to.chars().any(char::is_control),
+            "redirect target must be an HTTP(S) URL of at most 2048 bytes"
+        );
+        let parsed = url::Url::parse(&self.redirect_to)
+            .map_err(|_| anyhow::anyhow!("redirect target must be an absolute HTTP(S) URL"))?;
+        ensure!(
+            matches!(parsed.scheme(), "http" | "https")
+                && parsed.host_str().is_some()
+                && parsed.username().is_empty()
+                && parsed.password().is_none()
+                && parsed.fragment().is_none(),
+            "redirect target must be an absolute HTTP(S) URL without credentials or fragment"
+        );
+        crate::headers::header_value(&self.redirect_to)
+            .map_err(|_| anyhow::anyhow!("redirect target is not a valid Location header"))?;
+        ensure!(self.html.is_empty(), "redirect cannot contain an HTML body");
+        Ok(())
+    }
     pub fn validate_local_response(&self) -> Result<()> {
+        ensure!(
+            !matches!(self.kind, Kind::Redirect),
+            "redirect is only supported by default and Vhost response pages"
+        );
         ensure!(
             self.html.len() <= MAX_HTML_BYTES,
             "custom page HTML exceeds 32 KiB"
@@ -144,6 +180,13 @@ impl Page {
         Ok(())
     }
     pub fn validate(&self) -> Result<()> {
+        if matches!(self.kind, Kind::Redirect) {
+            return self.validate_redirect();
+        }
+        ensure!(
+            self.redirect_to.is_empty(),
+            "redirect_to can only be used with kind redirect"
+        );
         ensure!(
             self.html.len() <= MAX_HTML_BYTES,
             "custom page HTML exceeds 32 KiB"
@@ -181,7 +224,7 @@ impl Page {
     }
     fn body(&self, status: StatusCode) -> String {
         match self.kind {
-            Kind::Empty => String::new(),
+            Kind::Empty | Kind::Redirect => String::new(),
             Kind::Html => self.html.clone(),
             Kind::Welcome => include_str!("../admin/web/demo.html").to_owned(),
             Kind::Builtin => builtin_application_page(status),
@@ -195,6 +238,28 @@ impl Page {
         }
     }
     pub fn render(&self, default_status: StatusCode) -> Response {
+        if matches!(self.kind, Kind::Redirect) {
+            let status = self
+                .status
+                .and_then(|code| StatusCode::from_u16(code).ok())
+                .filter(|status| matches!(status.as_u16(), 301 | 302 | 308))
+                .unwrap_or(StatusCode::FOUND);
+            let mut response = Response::new(Body::empty());
+            *response.status_mut() = status;
+            if let Ok(location) = crate::headers::header_value(&self.redirect_to) {
+                response.headers_mut().insert(::http::header::LOCATION, location);
+            }
+            response.headers_mut().insert(
+                ::http::header::CACHE_CONTROL,
+                HeaderValue::from_static("no-store"),
+            );
+            response.headers_mut().insert(
+                ::http::header::CONTENT_LENGTH,
+                HeaderValue::from_static("0"),
+            );
+            response.extensions_mut().insert(PageServed);
+            return response;
+        }
         let status = self
             .status
             .and_then(|v| StatusCode::from_u16(v).ok())
@@ -241,6 +306,9 @@ impl Page {
         response
     }
     pub fn serve(&self, method: &Method, default_status: StatusCode) -> Response {
+        if matches!(self.kind, Kind::Redirect) {
+            return self.render(default_status);
+        }
         if !matches!(*method, Method::GET | Method::HEAD) {
             let mut response = Response::new(Body::empty());
             *response.status_mut() = StatusCode::METHOD_NOT_ALLOWED;
@@ -278,6 +346,16 @@ impl GlobalPages {
     }
 }
 impl VhostPages {
+    pub fn error_page<'a>(&'a self, global: &'a GlobalPages, code: u16) -> Option<&'a Page> {
+        let override_enabled = self
+            .override_global_errors
+            .unwrap_or_else(|| !self.errors.is_empty());
+        if override_enabled {
+            self.errors.get(&code).or_else(|| global.errors.get(&code))
+        } else {
+            global.errors.get(&code)
+        }
+    }
     pub fn validate(&self) -> Result<()> {
         validate_errors(&self.errors)?;
         ensure!(
@@ -304,14 +382,11 @@ pub fn replace_error(response: &mut Response, page: &Page) {
         return;
     }
     let mut replacement = page.render(response.status());
-    for name in [
-        "www-authenticate",
-        "proxy-authenticate",
-        "allow",
-        "retry-after",
-    ] {
-        for value in response.headers().get_all(name) {
-            replacement.headers_mut().append(name, value.clone());
+    if !matches!(page.kind, Kind::Redirect) {
+        for name in ["www-authenticate", "proxy-authenticate", "allow", "retry-after"] {
+            for value in response.headers().get_all(name) {
+                replacement.headers_mut().append(name, value.clone());
+            }
         }
     }
     if response
@@ -349,14 +424,13 @@ pub fn intercept_application_error(
         kind: Kind::Builtin,
         status: None,
         html: String::new(),
+        redirect_to: String::new(),
     };
-    let selected = vhost_pages
-        .errors
-        .get(&code)
-        .or_else(|| global_pages.errors.get(&code))
-        .unwrap_or(&default_page);
+    let selected = vhost_pages.error_page(global_pages, code).unwrap_or(&default_page);
     let mut body_only = selected.clone();
-    body_only.status = None;
+    if !matches!(body_only.kind, Kind::Redirect) {
+        body_only.status = None;
+    }
     replace_error(&mut response, &body_only);
     response
 }

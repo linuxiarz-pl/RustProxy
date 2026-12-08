@@ -396,6 +396,7 @@ async fn page_preview(
         kind,
         status: Some(query.status.unwrap_or(404)),
         html,
+        redirect_to: String::new(),
     };
     page.validate_local_response()
         .map_err(|error| ApiError(StatusCode::BAD_REQUEST, error.to_string()))?;

@@ -17,6 +17,7 @@ async fn page_preview_is_sandboxed_and_reads_only_saved_custom_html() {
         kind: crate::pages::Kind::Html,
         status: Some(404),
         html: "<p>Global unknown host</p>".into(),
+        redirect_to: String::new(),
     });
     config.pages.errors.insert(
         502,
@@ -24,6 +25,7 @@ async fn page_preview_is_sandboxed_and_reads_only_saved_custom_html() {
             kind: crate::pages::Kind::Html,
             status: None,
             html: "<p>Global 502</p>".into(),
+            redirect_to: String::new(),
         },
     );
     let vhost_id = config.vhosts[0].id.clone();
@@ -31,6 +33,7 @@ async fn page_preview_is_sandboxed_and_reads_only_saved_custom_html() {
         kind: crate::pages::Kind::Html,
         status: Some(404),
         html: "<p>Vhost fallback</p>".into(),
+        redirect_to: String::new(),
     });
     let (router, _store, _dir, secret, _) = fixture_with_config(config).await;
     let cookie = format!("{}={secret}", auth::COOKIE_NAME);

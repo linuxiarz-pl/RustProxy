@@ -2068,7 +2068,7 @@
 .auto-id-change {
   padding: 2px 8px;
   font-size: 11px;
-  margin-left: auto;
+  margin-left: 0;
 }
 
 .auto-id-row[hidden],
@@ -2214,3 +2214,4 @@ html[data-button-style=compact] .vh-tabs button {
   padding: 4px 8px;
   font-size: var(--button-font-size);
 }
+

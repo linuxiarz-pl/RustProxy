@@ -1150,6 +1150,27 @@ progress::-moz-progress-bar {
   overflow-wrap: anywhere;
 }
 
+.page-vhost-override {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 14px;
+}
+
+.page-vhost-override .page-global-override {
+  width: fit-content;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.page-vhost-override .fine {
+  margin: 0;
+}
+
+.pages-errors.page-errors-inherited {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .pages-errors {
   margin: 14px 0 6px;
 }

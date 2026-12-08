@@ -21,6 +21,7 @@ mod tests {
                 kind: Kind::Html,
                 html: "<h1>Sign in</h1>".into(),
                 status: None,
+                redirect_to: String::new(),
             },
         );
         assert_eq!(response.status(), 401);
@@ -47,6 +48,7 @@ mod tests {
             kind: Kind::Html,
             html: "<h1>Maintenance</h1>".into(),
             status: Some(503),
+            redirect_to: String::new(),
         };
         page.validate().unwrap();
         let response = page.serve(&Method::GET, StatusCode::OK);
@@ -90,6 +92,7 @@ mod tests {
                 kind: Kind::Cloudflare,
                 status: Some(code),
                 html: String::new(),
+                redirect_to: String::new(),
             };
             page.validate_local_response().unwrap();
             let response = page.render(StatusCode::INTERNAL_SERVER_ERROR);
@@ -120,6 +123,7 @@ mod tests {
             kind: Kind::Cloudflare,
             status: Some(418),
             html: String::new(),
+            redirect_to: String::new(),
         };
         let response = page.render(StatusCode::BAD_GATEWAY);
         let body = response.into_body().collect().await.unwrap().to_bytes();
@@ -133,7 +137,7 @@ mod tests {
             (Kind::CloudflarePlaceholder, "cloudflare_placeholder", "Site placeholder"),
         ] {
             for status in [StatusCode::OK, StatusCode::NOT_FOUND, StatusCode::SERVICE_UNAVAILABLE] {
-                let page = Page { kind, status: Some(status.as_u16()), html: String::new() };
+                let page = Page { kind, status: Some(status.as_u16()), html: String::new(), redirect_to: String::new() };
                 page.validate().unwrap();
                 page.validate_local_response().unwrap();
                 let json = serde_json::to_value(&page).unwrap();
@@ -157,7 +161,7 @@ mod tests {
     async fn no_content_never_renders_a_styled_page() {
         assert!(cloudflare_style_page(StatusCode::NO_CONTENT).is_none());
         for kind in [Kind::Cloudflare, Kind::CloudflareWelcome, Kind::CloudflarePlaceholder, Kind::Empty] {
-            let mut page = Page { kind, status: Some(204), html: String::new() };
+            let mut page = Page { kind, status: Some(204), html: String::new(), redirect_to: String::new() };
             assert_eq!(page.validate().is_ok(), matches!(kind, Kind::Empty));
             assert_eq!(page.validate_local_response().is_ok(), matches!(kind, Kind::Empty));
             page.status = None;
@@ -182,6 +186,7 @@ mod tests {
                 kind: Kind::Cloudflare,
                 status: None,
                 html: String::new(),
+                redirect_to: String::new(),
             },
         );
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
@@ -260,7 +265,8 @@ mod tests {
         assert!(Page {
             kind: Kind::Empty,
             status: Some(204),
-            html: String::new()
+            html: String::new(),
+            redirect_to: String::new(),
         }
         .validate()
         .is_ok());
@@ -283,6 +289,7 @@ mod tests {
             kind: Kind::Html,
             status: Some(418),
             html: "teapot".into(),
+            redirect_to: String::new(),
         }
         .validate_local_response()
         .is_ok());
@@ -290,6 +297,7 @@ mod tests {
             kind: Kind::Empty,
             status: Some(599),
             html: String::new(),
+            redirect_to: String::new(),
         }
         .validate_local_response()
         .is_ok());
@@ -297,6 +305,7 @@ mod tests {
             kind: Kind::Html,
             status: Some(304),
             html: "not allowed".into(),
+            redirect_to: String::new(),
         }
         .validate_local_response()
         .is_err());
@@ -304,6 +313,7 @@ mod tests {
             kind: Kind::Empty,
             status: Some(600),
             html: String::new(),
+            redirect_to: String::new(),
         }
         .validate_local_response()
         .is_err());
@@ -372,6 +382,7 @@ mod tests {
                 kind: Kind::Html,
                 status: Some(503),
                 html: "custom 404".into(),
+                redirect_to: String::new(),
             },
         );
         let mut origin = Response::new(Body::from("application 404"));
@@ -406,6 +417,7 @@ mod tests {
                 kind: Kind::Html,
                 html: "global denied".into(),
                 status: None,
+                redirect_to: String::new(),
             },
         );
         let mut vhost = VhostPages {
@@ -447,6 +459,7 @@ mod tests {
                 kind: Kind::Html,
                 html: "local denied".into(),
                 status: None,
+                redirect_to: String::new(),
             },
         );
         let mut response = Response::new(Body::from("application denied"));
@@ -475,6 +488,7 @@ mod tests {
             kind: Kind::Html,
             status: Some(404),
             html: "internal fallback".into(),
+            redirect_to: String::new(),
         }
         .render(StatusCode::NOT_FOUND);
         let preserved = intercept_application_error(served, &vhost, &GlobalPages::default());
@@ -502,4 +516,85 @@ mod tests {
             .unwrap()
             .contains("intercept_statuses"));
     }
+    #[tokio::test]
+    async fn default_redirect_uses_selected_status_location_and_no_body() {
+        for status in [301, 302, 308] {
+            let page = Page {
+                kind: Kind::Redirect,
+                status: Some(status),
+                redirect_to: "https://public.example/path?x=1".into(),
+                html: String::new(),
+            };
+            page.validate().unwrap();
+            let json = serde_json::to_value(&page).unwrap();
+            let restored: Page = serde_json::from_value(json).unwrap();
+            let response = restored.serve(&Method::POST, StatusCode::NOT_FOUND);
+            assert_eq!(response.status().as_u16(), status);
+            assert_eq!(response.headers().get("location").unwrap(), "https://public.example/path?x=1");
+            assert_eq!(response.headers().get("cache-control").unwrap(), "no-store");
+            assert_eq!(response.headers().get("content-length").unwrap(), "0");
+            assert!(response.extensions().get::<PageServed>().is_some());
+            assert!(response.into_body().collect().await.unwrap().to_bytes().is_empty());
+        }
+    }
+
+    #[test]
+    fn invalid_redirects_are_rejected_and_do_not_weaken_local_response_validation() {
+        let mut page = Page {
+            kind: Kind::Redirect,
+            status: Some(302),
+            redirect_to: "https://public.example/".into(),
+            html: String::new(),
+        };
+        assert!(page.validate_local_response().is_err());
+        for invalid in ["/relative", "javascript:alert(1)", "http://user:pass@public.example/", "https://public.example/#frag", "https://public.example/\r\nX-Header: yes", ""] {
+            page.redirect_to = invalid.into();
+            assert!(page.validate().is_err(), "accepted invalid redirect {invalid:?}");
+        }
+        page.redirect_to = "https://public.example/".into();
+        for code in [200, 303, 307, 400] {
+            page.status = Some(code);
+            assert!(page.validate().is_err(), "accepted invalid status {code}");
+        }
+        page.status = None;
+        assert!(page.validate().is_err());
+        page.status = Some(308);
+        page.html = "body".into();
+        assert!(page.validate().is_err());
+        page.html.clear();
+        page.kind = Kind::Builtin;
+        assert!(page.validate().is_err(), "non-redirect kinds cannot store redirect_to");
+    }
+
+    #[tokio::test]
+    async fn vhost_error_override_is_explicit_and_backward_compatible() {
+        let local = Page { kind: Kind::Html, status: None, html: "local".into(), redirect_to: String::new() };
+        let global_page = Page { kind: Kind::Html, status: None, html: "global".into(), redirect_to: String::new() };
+        let mut global = GlobalPages::default();
+        global.errors.insert(404, global_page);
+        global.errors.insert(502, Page { kind: Kind::Redirect, status: Some(302), html: String::new(), redirect_to: "https://public.example/error".into() });
+        let mut vhost = VhostPages {
+            intercept_statuses: vec![404, 502],
+            ..VhostPages::default()
+        };
+        vhost.errors.insert(404, local);
+        // Missing key: older saved configurations with local errors keep their overrides.
+        assert_eq!(vhost.override_global_errors, None);
+        assert_eq!(vhost.error_page(&global, 404).unwrap().html, "local");
+        assert_eq!(vhost.error_page(&global, 502).unwrap().redirect_to, "https://public.example/error");
+        vhost.override_global_errors = Some(false);
+        assert_eq!(vhost.error_page(&global, 404).unwrap().html, "global");
+        vhost.override_global_errors = Some(true);
+        assert_eq!(vhost.error_page(&global, 404).unwrap().html, "local");
+        vhost.validate().unwrap();
+
+        let mut origin = Response::new(Body::from("origin error"));
+        *origin.status_mut() = StatusCode::BAD_GATEWAY;
+        let redirected = intercept_application_error(origin, &vhost, &global);
+        assert_eq!(redirected.status(), StatusCode::FOUND);
+        assert_eq!(redirected.headers()["location"], "https://public.example/error");
+        assert!(!redirected.headers().contains_key("www-authenticate"));
+        assert!(redirected.into_body().collect().await.unwrap().to_bytes().is_empty());
+    }
+
 }

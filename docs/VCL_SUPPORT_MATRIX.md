@@ -19,7 +19,7 @@ The companion [VCL traffic cookbook](VCL_TRAFFIC_COOKBOOK.md) contains **12 VCL 
 | Safely ignore `Vary: Cookie` on public static | VCL can remove request Cookie, but **not** safely override `Vary` | Narrow native static-asset settings, not a general Ignore Vary feature |
 | Multilingual/CORS/encoded responses | Preserve origin `Vary`; optional internal `vcl_hash` dimension | Origin must emit the complete downstream `Vary` dimensions |
 | Webhooks, SSE, transient errors | PASS, `beresp.uncacheable=true` | Retries, stale-if-error, streaming and backend failures are native behaviors |
-| Query tracking normalization | Recognized `regsuball` pattern, **with warning** | Prefer graphical Strip query params; arbitrary regex rewriting unsupported |
+| Query tracking normalization | Recognized `regsuball` pattern, **with warning** | Prefer graphical Strip query params; arbitrary regex rewriting in the importer is unsupported. Custom Locations have separate path-only regex rewriting |
 | Negative cache, full VMOD, `vcl_hit`/`vcl_purge` | **No** | Not implemented as VCL in this release |
 
 ## Read this before deploying VCL
@@ -92,6 +92,7 @@ Do **not** use an unanchored regex such as `req.http.Cookie ~ "__cf_bm"` with `u
 | `set req.http.X-Name = "literal";` | Supported with protected-name list | Changes a safe request header to a constant string. Origin sees the change. Dynamic/compound expressions are not recognized. |
 | `unset req.http.X-Name;` | Supported with protected-name list | Removes all values of an allowed request header. |
 | `set req.url = regsuball(req.url, "...", "\\1");` | Restricted | Only a pattern that matches a captured query separator plus a known parameter-name list is converted to `strip_query`; importer warns about separator/empty-value differences. See [VCL details](VCL.md#request-header-changes-scope-and-safeguards). |
+| `set req.url = regsub(req.url, "(.*)", "/prefix\\1");` | **Not imported** | Use Custom Locations → Regex path rewrite (`^(/.*)$` → `/prefix$1`) and select the backend in the route; see [Varnish regsub migration](CUSTOM_LOCATIONS.md#varnish-regsub-migration-route--backend--cookies). |
 | `set req.http.Cookie = regsuball(...)`, `regsub()` on cookies | Not implemented | Arbitrary Cookie regex rewrites are unsafe and not imported; use `remove_req_cookies()` or graphical **Remove selected cookies (name / prefix*)** for selective removal. |
 | `set req.backend_hint`, `set req.method`, `set req.hash`, `set req.http.Authorization` | Unsupported (intentional boundary) | Request origin selection, security identity, method, HTTP framing and credentials remain controlled by RustProxy's normal Vhost/route/auth machinery. |
 | `return(pipe)`, `return(purge)`, `return(synth(...))`, `return(restart)` | Not implemented | Warnings, not equivalents to `pass` or other rules. |

@@ -1272,7 +1272,7 @@
                                         id="certificate-acme-editor">
                                         <form id="acme-form">
                                             <div class="vh-grid">
-                                                <label><span data-i18n="certificateId">Certificate ID</span><input
+                                                <label class="auto-id-field"><span data-i18n="certificateId">Certificate ID</span><input
                                                         autocomplete="off" id="acme-name" maxlength="64"
                                                         pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
                                                 <label><span data-i18n="acmeEmail">ACME contact email</span><input
@@ -1365,9 +1365,10 @@
                                     <form class="card edit-form certificate-editor-card" id="certificate-upload-form">
                                         <h3 data-i18n="certImport"></h3>
                                         <p class="fine" data-i18n="certLibraryHint"></p>
-                                        <label data-i18n="certificateId" for="cert-import-name"></label><input
-                                            id="cert-import-name" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}"
-                                            required="" />
+                                        <label class="auto-id-field" for="cert-import-name"><span
+                                                data-i18n="certificateId">Certificate ID</span><input
+                                                autocomplete="off" id="cert-import-name" maxlength="64"
+                                                pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
                                         <label data-i18n="certCheckDomains" for="cert-import-domains"></label><input
                                             id="cert-import-domains" placeholder="app.example.com" required="" />
                                         <label data-i18n="vhCertificateFile" for="cert-import-pem"></label><input

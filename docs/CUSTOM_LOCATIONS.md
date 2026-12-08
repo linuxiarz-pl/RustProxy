@@ -93,6 +93,53 @@ Example: beta testers by header, office network with a staff cookie for the whol
 
 **Example:** send `example.com/api/*` to a dedicated application while `/` remains on the main website. Create a `/api/` prefix location, select its backend and choose whether to preserve or strip `/api/`. Inspect the editor's effective-behavior preview before saving.
 
+### Varnish `regsub()` migration: route + backend + cookies
+
+The VCL importer is **not a VCL runtime**: it does not import arbitrary
+`set req.url = regsub(req.url, ...)`, `set req.http.Host`, or
+`set req.backend_hint = ...` commands. Configure the equivalent reverse-proxy
+route through **Vhosts → Edit → Custom locations**, without writing a VCL
+script. Unlike VCL, the location rewrite matches the **path only** and keeps
+the original query string automatically.
+
+For the following Varnish fragment:
+
+```vcl
+if (req.http.host ~ "^domena.xx.pl") {
+    unset req.http.Cookie;
+    set req.http.host = "storage.local";
+    set req.url = regsub(req.url, "(.*)", "/v1/qwqwqwqwq\1");
+    set req.backend_hint = nazwa_backendu;
+}
+```
+
+Configure:
+
+1. A Vhost with hostname `domena.xx.pl` (or its explicit host patterns) and
+   a backend pool member named `nazwa_backendu` pointing to
+   `http://storage.local:80` (use a different origin address if necessary).
+   Disable **Preserve Host** on this backend; RustProxy will send the origin
+   authority rather than `domena.xx.pl`. With port 80, the `Host` field is
+   `storage.local:80` (not the bare `storage.local` literal).
+2. Add a **Proxy** custom location with **Regex** path match `^(/.*)$`,
+   **Rewrite → Regex** and replacement `/v1/qwqwqwqwq$1`. Choose
+   **one specific backend**: `nazwa_backendu`. This includes the root path.
+3. Under **Options → Headers** for that location, add a **Request / Remove**
+   operation on `Cookie` (this removes **all** request cookies). If sessions
+   are used by the origin, do not remove them; use a narrower cookie-removal
+   cache rule where appropriate.
+
+A client request `GET /logo.png?size=2` becomes the upstream request
+`GET /v1/qwqwqwqwq/logo.png?size=2` with the backend's Host authority.
+The browser still sees `domena.xx.pl` and does **not** receive a redirect.
+Regex replacement uses Rust `$1` / `${name}`, **not** Varnish `\1` syntax;
+only the path is rewritten, not the query. A Vhost's host matching already
+limits its routes to that Vhost; for one hostname inside a wildcard Vhost,
+add a `host` request condition instead. As with other proxy backends,
+internal destinations must pass the configured private-address and listener
+safety checks. Test the result in **Test routing**, then verify the actual
+Host and path received by the origin.
+
 ## Headers, access and method rules
 
 Each location can add request/response header operations (`set`, `append`, `remove`; values may use variables such as `%[srv_id]`. See [Variables in header values](RESPONSE_DELIVERY.md#variables-in-header-values-diagnostic-headers)), reusable ACL profiles, inline IP/CIDR rules, country access and HTTP-method allow/block lists. Every applicable host and Vhost policy must still pass; a location cannot remove a higher-level denial. Transport/forwarded-identity headers are protected from unsafe overrides. Authentication, rate limits, WebSocket policy and other Vhost settings continue to apply.
