@@ -434,7 +434,17 @@
     window.rustProxySystemInfo?.render(latestStatus);
 
     const policy = envelope.config.tls?.policy || { tls12: true, tls13: true, cipher_suites: [] };
-    if (!settingsDirty.has("tls-policy-form")) { $("tls-policy-12").checked = policy.tls12 !== false; $("tls-policy-13").checked = policy.tls13 !== false; $("tls-policy-ciphers").value = (policy.cipher_suites || []).join("\n"); $("tls-policy-pqc").checked = policy.post_quantum === true; $("tls-policy-p384").checked = policy.secp384r1 !== false; $("tls-policy-early").checked = policy.early_data === true; }
+    if (!settingsDirty.has("tls-policy-form")) {
+      $("tls-policy-12").checked = policy.tls12 !== false;
+      $("tls-policy-13").checked = policy.tls13 !== false;
+      $("tls-policy-ciphers").value = (policy.cipher_suites || []).join("\n");
+      $("tls-policy-pqc").checked = policy.post_quantum === true;
+      const groups = policy.key_exchange_groups?.length ? policy.key_exchange_groups : ["secp384r1", "X25519", "secp256r1"];
+      $("tls-policy-p384").checked = policy.secp384r1 !== false && groups.includes("secp384r1");
+      $("tls-policy-x25519").checked = groups.includes("X25519");
+      $("tls-policy-p256").checked = groups.includes("secp256r1");
+      $("tls-policy-early").checked = policy.early_data === true;
+    }
     const available = latestStatus?.tls?.cipher_suites || [];
     const effective = latestStatus?.tls?.effective_cipher_suites || [];
     const kxGroups = latestStatus?.tls?.key_exchange_groups || [];
@@ -530,7 +540,15 @@
     if (chosenSuites.length && $("tls-policy-13").checked && !chosenSuites.some(name => name.startsWith("TLS13_"))) throw fieldError($("tls-policy-13"), t("tlsSuitesTls13Required"));
     if (chosenSuites.length && $("tls-policy-12").checked && !chosenSuites.some(name => !name.startsWith("TLS13_"))) throw fieldError($("tls-policy-12"), t("tlsSuitesTls12Required"));
     if ($("tls-policy-early").checked && !$("tls-policy-13").checked) throw fieldError($("tls-policy-13"), t("tlsEarlyTls13Required"));
-    next.tls ||= {}; next.tls.policy = { tls12: $("tls-policy-12").checked, tls13: $("tls-policy-13").checked, cipher_suites: $("tls-policy-ciphers").value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean), post_quantum: $("tls-policy-pqc").checked, secp384r1: $("tls-policy-p384").checked, early_data: $("tls-policy-early").checked };
+    const groups = [["tls-policy-p384", "secp384r1"], ["tls-policy-x25519", "X25519"], ["tls-policy-p256", "secp256r1"]]
+      .filter(([id]) => $(id).checked).map(([, group]) => group);
+    if (!groups.length) throw fieldError($("tls-policy-p384"), t("tlsKxOneRequired"));
+    next.tls ||= {}; next.tls.policy = {
+      tls12: $("tls-policy-12").checked, tls13: $("tls-policy-13").checked,
+      cipher_suites: chosenSuites, post_quantum: $("tls-policy-pqc").checked,
+      secp384r1: $("tls-policy-p384").checked, key_exchange_groups: groups.length === 3 ? [] : groups,
+      early_data: $("tls-policy-early").checked
+    };
   }, "tls");
   $("admin-tls").addEventListener("change", () => { $("admin-certificate").disabled = !$("admin-tls").checked; });
   $("prometheus-form").addEventListener("input", example);

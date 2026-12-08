@@ -897,6 +897,13 @@
                 "default": false,
                 "description": "Hybrid X25519MLKEM768 TLS 1.3 key exchange. Can only be enabled for a Vhost when enabled in the global TLS policy. HTTP/3 Vhosts must match the global policy."
               },
+              "key_exchange_groups": {
+                "type": "array",
+                "maxItems": 3,
+                "uniqueItems": true,
+                "items": {"type": "string", "enum": ["secp384r1", "X25519", "secp256r1"]},
+                "description": "Allowlisted classical ECDHE key exchange groups in TLS 1.2/1.3. Empty/omitted inherits the global list for Vhost overrides, or rustls defaults globally. The PQC hybrid is configured separately. Vhost groups must be permitted globally."
+              },
               "secp384r1": {
                 "type": "boolean",
                 "nullable": true,
@@ -1108,6 +1115,13 @@
                     "type": "boolean",
                     "default": false,
                     "description": "Hybrid X25519MLKEM768 TLS 1.3 key exchange. Requires tls13=true, uses aws-lc-rs for frontend TLS; classic groups remain as fallback."
+                  },
+                  "key_exchange_groups": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "uniqueItems": true,
+                    "items": {"type": "string", "enum": ["secp384r1", "X25519", "secp256r1"]},
+                    "description": "Classical TLS ECDHE group allowlist. Empty (default) uses rustls defaults. P-384 is preferred when enabled; PQC hybrid remains separately controlled."
                   },
                   "secp384r1": {
                     "type": "boolean",

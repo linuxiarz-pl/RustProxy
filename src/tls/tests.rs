@@ -243,6 +243,7 @@ mod tests {
                 cipher_suites: Vec::new(),
                 post_quantum: false,
                 secp384r1: None,
+                key_exchange_groups: vec![],
                 early_data: false,
             },
             ..Settings::default()
@@ -259,6 +260,7 @@ mod tests {
             cipher_suites: vec![],
             post_quantum: false,
             secp384r1: None,
+            key_exchange_groups: vec![],
             early_data: false,
         }
         .validate()
@@ -277,6 +279,7 @@ mod tests {
                 cipher_suites: vec![tls13.clone()],
                 post_quantum: false,
                 secp384r1: None,
+                key_exchange_groups: vec![],
                 early_data: false,
             }
             .validate()
@@ -289,6 +292,7 @@ mod tests {
                 cipher_suites: vec![tls12.clone()],
                 post_quantum: false,
                 secp384r1: None,
+                key_exchange_groups: vec![],
                 early_data: false,
             }
             .validate()
@@ -300,6 +304,7 @@ mod tests {
             cipher_suites: vec![],
             post_quantum: false,
             secp384r1: None,
+            key_exchange_groups: vec![],
             early_data: false,
         };
         assert!(ProtocolPolicy {
@@ -308,6 +313,7 @@ mod tests {
             cipher_suites: vec![],
             post_quantum: false,
             secp384r1: None,
+            key_exchange_groups: vec![],
             early_data: false,
         }
         .validate_narrower_than(&global)
@@ -394,6 +400,43 @@ mod tests {
         vhost.secp384r1 = Some(false);
         assert!(vhost.validate_narrower_than(&global).is_ok());
         assert!(vhost.with_inherited_p384(&global) == global.with_inherited_p384(&global));
+    }
+
+    #[test]
+    fn selectable_classical_groups_filter_real_tls13_and_tls12_crypto_provider() {
+        let mut policy = ProtocolPolicy::default();
+        policy.key_exchange_groups = vec!["secp384r1".into()];
+        assert!(policy.validate().is_ok());
+        assert_eq!(policy.key_exchange_groups(), vec!["secp384r1".to_owned()]);
+        let provider = provider_for(&policy).unwrap();
+        assert_eq!(provider.kx_groups.len(), 1);
+        assert_eq!(provider.kx_groups[0].name(), rustls::NamedGroup::secp384r1);
+        policy.post_quantum = true;
+        assert_eq!(policy.key_exchange_groups(), vec!["X25519MLKEM768".to_owned(), "secp384r1".to_owned()]);
+        let provider = provider_for(&policy).unwrap();
+        assert_eq!(provider.kx_groups.len(), 2);
+        policy.post_quantum = false;
+        policy.secp384r1 = Some(false);
+        assert!(policy.validate().is_err());
+        policy.secp384r1 = Some(true);
+        policy.key_exchange_groups = vec!["P521".into()];
+        assert!(policy.validate().is_err());
+        policy.key_exchange_groups = vec!["secp384r1".into(), "secp384r1".into()];
+        assert!(policy.validate().is_err());
+    }
+
+    #[test]
+    fn vhost_classical_groups_must_be_narrower_than_global_allowlist() {
+        let mut global = ProtocolPolicy::default();
+        global.key_exchange_groups = vec!["secp384r1".into()];
+        let legacy = ProtocolPolicy::default();
+        assert!(legacy.validate_narrower_than(&global).is_ok());
+        assert_eq!(legacy.with_inherited_p384(&global).key_exchange_groups(), vec!["secp384r1".to_owned()]);
+        let mut vhost = ProtocolPolicy::default();
+        vhost.key_exchange_groups = vec!["X25519".into()];
+        assert!(vhost.validate_narrower_than(&global).is_err());
+        vhost.key_exchange_groups = vec!["secp384r1".into()];
+        assert!(vhost.validate_narrower_than(&global).is_ok());
     }
 
     #[test]

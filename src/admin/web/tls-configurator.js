@@ -19,9 +19,11 @@ window.rustProxyTlsConfigurator = (() => {
     { id: "ie11_win7", tls13: false, tls12: suite => suite.gcm && suite.auth === "ECDSA", ecdsa: true },
     { id: "legacy", impossible: true },
   ];
+  const CLASSIC = ["secp384r1", "X25519", "secp256r1"];
   const PRESETS = {
     modern: { tls12: false, tls13: true, suites: [] },
-    recommended: { tls12: true, tls13: true, suites: [] },
+    recommended: { tls12: true, tls13: true, suites: [], groups: CLASSIC, pqc: false, early: false },
+    maximum: { tls12: true, tls13: true, suites: names => names.filter(name => name.includes("AES_256_GCM")), groups: ["secp384r1"], pqc: false, early: false },
     strong: { tls12: true, tls13: true, suites: names => names.filter(name => /AES_256|CHACHA20/.test(name)) },
     ecdsa: { tls12: true, tls13: true, suites: names => names.filter(name => name.startsWith("TLS13_") || name.includes("_ECDSA_")) },
     rsa: { tls12: true, tls13: true, suites: names => names.filter(name => name.startsWith("TLS13_") || name.includes("_RSA_")) },
@@ -36,24 +38,34 @@ window.rustProxyTlsConfigurator = (() => {
   function effectiveHsts(globalHsts, localHsts, override = false) {
     return (override || localHsts?.enabled === true) ? (localHsts || { enabled: false }) : (globalHsts || { enabled: false });
   }
-  function estimateGrade({ suites, tls12: allow12, tls13: allow13, pqc: usePqc, p384 = true, hsts: policy }) {
-    // SSL Labs 2009r (2025): TLS 1.3 and valid HSTS are required to avoid A-;
-    // A+ also needs long-lived HSTS (at least 180 days). This is only an
-    // estimate: it cannot test certificate trust, hostname coverage or exploits.
+  function estimateGrade({ suites, tls12: allow12, tls13: allow13, pqc: usePqc, p384 = true, keyExchangeGroups = null, certificateKey = null, hsts: policy }) {
+    // Approximate Qualys SSL Labs 2009r. A missing/invalid HSTS or TLS 1.3
+    // caps A-; a positive short-lived HSTS header permits A. A+ requires
+    // >= 6 months (15,768,000 seconds). Preload eligibility is separate.
     const maxAge = Number(policy?.max_age_seconds);
-    const validHsts = policy?.enabled === true && Number.isFinite(maxAge) && maxAge > 0 && maxAge <= 63072000
-      && (!policy.preload || (policy.include_subdomains === true && maxAge >= 31536000));
-    const longHsts = validHsts && maxAge >= 15552000;
+    const validHsts = policy?.enabled === true && Number.isFinite(maxAge) && maxAge > 0 && maxAge <= 63072000;
+    const longHsts = validHsts && maxAge >= 15768000;
     const tls13 = allow13 && suites.some(name => meta(name).tls13), tls12 = allow12 && suites.some(name => !meta(name).tls13);
-    const weakest = Math.min(...suites.filter(name => (meta(name).tls13 ? allow13 : allow12)).map(name => meta(name).bits), 256);
-    // A P-384-capable handshake can reach 100% key exchange strength. Its
-    // actual SSL Labs score still depends on the certificate and negotiated
-    // handshake (which this offline indicator cannot inspect).
-    const score = { protocol: tls13 ? (tls12 ? 95 : 100) : tls12 ? 90 : 0, exchange: usePqc || p384 ? 100 : 90, cipher: weakest >= 256 ? 100 : 90 };
+    const active = suites.filter(name => (meta(name).tls13 ? allow13 : allow12)).map(meta);
+    const weakest = active.length ? Math.min(...active.map(info => info.bits)) : 0;
+    const strongest = active.length ? Math.max(...active.map(info => info.bits)) : 0;
+    const cipherPercent = bits => bits >= 256 ? 100 : bits >= 128 ? 80 : 0;
+    const groups = keyExchangeGroups || CLASSIC.filter(name => name !== "secp384r1" || p384);
+    // All offered groups/certificates can be assessed, not only the preferred
+    // one. P-384 alone gives a 100% *potential*, not an observed result.
+    const onlyP384 = groups.length === 1 && groups[0] === "secp384r1" && !usePqc;
+    const certCaps = certificateKey === "ECDSA P-384" || /^RSA\s+(?:4096|[5-9]\d{3}|\d{5,})$/.test(certificateKey || "") ? 100
+      : certificateKey === "ECDSA P-256" || /^RSA\s+(?:1024|2048|3072)$/.test(certificateKey || "") ? 90 : null;
+    const score = {
+      protocol: tls13 || tls12 ? 100 : 0,
+      exchange: groups.length && (tls13 || tls12) ? (onlyP384 && certCaps !== 90 ? 100 : 90) : 0,
+      cipher: active.length ? (cipherPercent(weakest) + cipherPercent(strongest)) / 2 : 0
+    };
     const letter = !tls13 && !tls12 ? "-" : !tls13 || !validHsts ? "A-" : longHsts ? "A+" : "A";
-    return { letter, score, hsts: validHsts, longHsts, tls13, tls12 };
+    const preloadEligible = !policy?.preload || (validHsts && policy.include_subdomains === true && maxAge >= 31536000);
+    return { letter, score, hsts: validHsts, longHsts, preloadEligible, tls13, tls12, groups, onlyP384, certCaps };
   }
-  function build({ textarea, box12, box13, pqc, p384 = null, after, global = null, hsts = null, certificates = null, active = () => true, onChange = () => { }, quic = true }) {
+  function build({ textarea, box12, box13, pqc, p384 = null, classicGroups = {}, early = null, after, global = null, hsts = null, certificates = null, active = () => true, onChange = () => { }, quic = true }) {
     const root = el("div", undefined, "tls-configurator");
     after.after(root);
     const presets = el("div", undefined, "tls-config-presets");
@@ -71,6 +83,12 @@ window.rustProxyTlsConfigurator = (() => {
     const versionAllowed = version => { const limit = limits(); return !limit || (version ? limit.tls13 !== false : limit.tls12 !== false); };
     const storeAll = () => !limits()?.cipher_suites?.length;
     const selected = () => String(textarea.value || "").split(/[\n,]+/).map(value => value.trim()).filter(Boolean);
+    const controls = { secp384r1: p384, ...classicGroups };
+    const selectedGroups = () => CLASSIC.filter(name => controls[name]?.checked !== false);
+    const allowedGroups = () => {
+      const limit = limits();
+      return limit?.key_exchange_groups?.length ? limit.key_exchange_groups : CLASSIC.filter(name => name !== "secp384r1" || limit?.secp384r1 !== false);
+    };
     const effective = () => { const names = available(), chosen = selected(); return (chosen.length ? chosen : names).filter(name => names.includes(name)); };
     const write = suites => {
       const names = available(), all = storeAll() && names.every(name => suites.includes(name));
@@ -132,7 +150,9 @@ window.rustProxyTlsConfigurator = (() => {
         include_subdomains: $("global-hsts-sub")?.checked === true,
         preload: $("global-hsts-preload")?.checked === true,
       };
-      return estimateGrade({ suites, tls12: box12.checked, tls13: box13.checked, pqc: pqc.checked, p384: p384?.checked !== false, hsts: policy });
+      const certs = certificates?.();
+      const key = Array.isArray(certs) && certs.length === 1 ? certs[0]?.key_algorithm : null;
+      return estimateGrade({ suites, tls12: box12.checked, tls13: box13.checked, pqc: pqc.checked, p384: p384?.checked !== false, keyExchangeGroups: selectedGroups(), certificateKey: key, hsts: policy });
     }
     function clientState(client, suites) {
       if (client.impossible) return "impossible";
@@ -157,6 +177,11 @@ window.rustProxyTlsConfigurator = (() => {
       item(result.tls13, result.tls13 ? "tlsCheckTls13" : "tlsCheckNoTls13");
       item(pqc.checked, pqc.checked ? "tlsCheckPqc" : "tlsCheckNoPqc");
       item(p384?.checked !== false, p384?.checked !== false ? "tlsCheckP384" : "tlsCheckNoP384");
+      item(result.groups.length > 0, result.groups.length ? "tlsCheckKxSelected" : "tlsKxOneRequired");
+      if (result.onlyP384) item(false, "tlsCheckP384OnlyCompatibility");
+      if (!result.preloadEligible) item(false, "tlsCheckPreloadRequirements");
+      if (result.onlyP384 && result.certCaps === 90) item(false, "tlsCheckCertificateCapsKx");
+      if (result.onlyP384 && result.certCaps === null) item(false, "tlsCheckCertificateUnknown");
       item(result.longHsts, result.longHsts ? "tlsCheckHstsLong" : result.hsts ? "tlsCheckHstsShort" : "tlsCheckNoHsts");
       const compat = el("div", undefined, "tls-config-compat");
       compat.append(el("span", t("tlsCompatibility"), "small-label"));
@@ -195,12 +220,17 @@ window.rustProxyTlsConfigurator = (() => {
       for (const [id, preset] of Object.entries(PRESETS)) {
         const suites = typeof preset.suites === "function" ? preset.suites(names) : (storeAll() ? preset.suites : names);
         const sameSuites = suites.length ? suites.length === chosen.length && suites.every(name => chosen.includes(name)) : !chosen.length;
-        if (sameSuites && preset.tls12 === box12.checked && preset.tls13 === box13.checked) match = id;
+        const sameGroups = !preset.groups || (preset.groups.length === selectedGroups().length && preset.groups.every(name => selectedGroups().includes(name)));
+        const sameExtras = preset.pqc === undefined || (pqc.checked === preset.pqc && (!early || early.checked === preset.early));
+        if (sameSuites && sameGroups && sameExtras && preset.tls12 === box12.checked && preset.tls13 === box13.checked) match = id;
       }
       for (const button of presetButtons) {
         const on = button.dataset.preset === match, preset = PRESETS[button.dataset.preset];
         button.classList.toggle("primary", on); button.classList.toggle("outline", !on); button.setAttribute("aria-pressed", String(on));
-        button.disabled = !active() || (preset.tls12 && !versionAllowed(false)) || (preset.tls13 && !versionAllowed(true));
+        const subset = typeof preset.suites === "function" ? preset.suites(names) : names;
+        const missingSuites = typeof preset.suites === "function" &&
+          ((preset.tls13 && !subset.some(name => name.startsWith("TLS13_"))) || (preset.tls12 && !subset.some(name => !name.startsWith("TLS13_"))));
+        button.disabled = !active() || missingSuites || (preset.tls12 && !versionAllowed(false)) || (preset.tls13 && !versionAllowed(true)) || !!preset.groups?.some(group => !allowedGroups().includes(group));
       }
       custom.hidden = !!match;
     }
@@ -213,13 +243,16 @@ window.rustProxyTlsConfigurator = (() => {
       const preset = PRESETS[button.dataset.preset], names = available();
       box12.checked = preset.tls12; box13.checked = preset.tls13;
       if (!preset.tls13) pqc.checked = false;
+      if (preset.pqc !== undefined) pqc.checked = preset.pqc;
+      if (preset.early !== undefined && early) early.checked = preset.early;
+      if (preset.groups) for (const name of CLASSIC) if (controls[name]) controls[name].checked = preset.groups.includes(name);
       const suites = typeof preset.suites === "function" ? preset.suites(names) : (storeAll() ? preset.suites : names);
       textarea.value = suites.length ? suites.join("\n") : "";
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
       onChange();
       render();
     });
-    for (const box of [box12, box13, pqc, p384].filter(Boolean)) box.addEventListener("change", render);
+    for (const box of [box12, box13, pqc, early, ...Object.values(controls)].filter(Boolean)) box.addEventListener("change", render);
     render();
     return { root, refresh: render };
   }
@@ -230,7 +263,13 @@ window.rustProxyTlsConfigurator = (() => {
     for (const id of ["tls-policy-effective", "tls-policy-available"]) { const node = $(id); if (node) node.hidden = true; }
     const versionSwitches = box12.closest(".tls-version-switches"); if (versionSwitches) versionSwitches.hidden = true;
     const holder = textarea.closest("label"); if (holder) holder.hidden = true; else textarea.hidden = true;
-    return build({ textarea, box12, box13, pqc, p384, after: holder || textarea });
+    for (const id of ["global-hsts-enabled", "global-hsts-age", "global-hsts-sub", "global-hsts-preload"]) {
+      $(id)?.addEventListener("input", () => instance?.refresh());
+      $(id)?.addEventListener("change", () => instance?.refresh());
+    }
+    return build({ textarea, box12, box13, pqc, p384, early: $("tls-policy-early"), classicGroups: { X25519: $("tls-policy-x25519"), secp256r1: $("tls-policy-p256") },
+      certificates: () => { const id = typeof envelope !== "undefined" && envelope?.config?.tls?.default_certificate; const cert = id && typeof certificateInventory !== "undefined" ? certificateInventory.get(id) : null; return cert ? [cert] : []; },
+      after: holder || textarea });
   }
   function mount(options) {
     for (const input of [options.textarea, options.box12, options.box13]) { const label = input.closest("label"); if (label) label.hidden = true; else input.hidden = true; }

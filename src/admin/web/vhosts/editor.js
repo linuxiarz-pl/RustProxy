@@ -400,10 +400,16 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const tls13 = field(g, "tls-policy-13", "tls13", tlsPolicy.tls13 !== false, "checkbox", { switch: true });
   const tlsCiphers = field(g, "tls-policy-ciphers", "tlsCiphers", (tlsPolicy.cipher_suites || []).join("\n"), "textarea", { rows: 7, maxLength: 8192 });
   const tlsPqc = field(g, "tls-policy-pqc", "tlsPqcLabel", tlsPolicy.post_quantum === true, "checkbox", { switch: true });
-  const tlsP384 = field(g, "tls-policy-p384", "tlsP384Label", tlsPolicy.secp384r1 ?? inheritedTlsPolicy.secp384r1 ?? true, "checkbox", { switch: true });
+  const defaultGroups = ["secp384r1", "X25519", "secp256r1"];
+  const globalGroups = inheritedTlsPolicy.key_exchange_groups?.length ? inheritedTlsPolicy.key_exchange_groups : defaultGroups.filter(name => name !== "secp384r1" || inheritedTlsPolicy.secp384r1 !== false);
+  const policyGroups = tlsPolicy.key_exchange_groups?.length ? tlsPolicy.key_exchange_groups : globalGroups.filter(name => name !== "secp384r1" || tlsPolicy.secp384r1 !== false);
+  const tlsP384 = field(g, "tls-policy-p384", "tlsP384Label", policyGroups.includes("secp384r1"), "checkbox", { switch: true });
+  const tlsX25519 = field(g, "tls-policy-x25519", "tlsKxX25519", policyGroups.includes("X25519"), "checkbox", { switch: true });
+  const tlsP256 = field(g, "tls-policy-p256", "tlsKxP256", policyGroups.includes("secp256r1"), "checkbox", { switch: true });
   const tlsEarly = field(g, "tls-policy-early", "tlsEarlyLabel", tlsPolicy.early_data === true, "checkbox", { switch: true });
   const tlsConfigurator = window.rustProxyTlsConfigurator?.mount({
     textarea: tlsCiphers, box12: tls12, box13: tls13, pqc: tlsPqc, p384: tlsP384,
+    classicGroups: { X25519: tlsX25519, secp256r1: tlsP256 }, early: tlsEarly,
     global: () => envelope?.config.tls?.policy || null,
     hsts: () => window.rustProxyTlsConfigurator.effectiveHsts(
       envelope?.config?.global_security?.security_headers?.hsts,
@@ -418,9 +424,17 @@ function load(value = defaults(), migrationIds = [], show = true) {
     control.addEventListener("input", () => tlsConfigurator?.refresh());
   }
   const syncTlsPolicy = () => {
-    if (inheritedTlsPolicy.secp384r1 === false) tlsP384.checked = false;
-    for (const input of [tls12, tls13, tlsCiphers, tlsPqc, tlsP384, tlsEarly]) input.disabled = !customTlsPolicy.checked;
-    if (inheritedTlsPolicy.secp384r1 === false) tlsP384.disabled = true;
+    for (const [control, name] of [[tlsP384, "secp384r1"], [tlsX25519, "X25519"], [tlsP256, "secp256r1"]]) {
+      if (!globalGroups.includes(name)) control.checked = false;
+      control.disabled = !customTlsPolicy.checked || !globalGroups.includes(name);
+    }
+    for (const input of [tls12, tls13, tlsCiphers, tlsPqc, tlsEarly]) input.disabled = !customTlsPolicy.checked;
+    if (!customTlsPolicy.checked) {
+      tls12.checked = inheritedTlsPolicy.tls12 !== false; tls13.checked = inheritedTlsPolicy.tls13 !== false;
+      tlsCiphers.value = (inheritedTlsPolicy.cipher_suites || []).join("\n");
+      tlsPqc.checked = inheritedTlsPolicy.post_quantum === true; tlsEarly.checked = inheritedTlsPolicy.early_data === true;
+      tlsP384.checked = globalGroups.includes("secp384r1"); tlsX25519.checked = globalGroups.includes("X25519"); tlsP256.checked = globalGroups.includes("secp256r1");
+    }
     tlsConfigurator?.refresh();
   };
   customTlsPolicy.addEventListener("change", syncTlsPolicy); syncTlsPolicy(); note(g, "vhTlsOverrideHelp"); note(g, "tlsPqcVhostHelp"); note(g, "tlsP384VhostHelp"); note(g, "tlsEarlyVhostHelp");
@@ -674,7 +688,12 @@ function collect() {
   if (yes("tls-policy-custom") && lines(str("tls-policy-ciphers")).length && yes("tls-policy-13") && !lines(str("tls-policy-ciphers")).some(name => name.startsWith("TLS13_"))) throw new Error(t("tlsSuitesTls13Required"));
   if (yes("tls-policy-custom") && lines(str("tls-policy-ciphers")).length && yes("tls-policy-12") && !lines(str("tls-policy-ciphers")).some(name => !name.startsWith("TLS13_"))) throw new Error(t("tlsSuitesTls12Required"));
   if (yes("tls-policy-custom") && yes("tls-policy-pqc") && envelope?.config.tls?.policy?.post_quantum !== true) throw new Error(t("tlsPqcGlobalRequired"));
-  if (yes("tls-policy-custom") && yes("tls-policy-p384") && envelope?.config.tls?.policy?.secp384r1 === false) throw new Error(t("tlsP384GlobalRequired"));
+  const tlsGroups = [["tls-policy-p384", "secp384r1"], ["tls-policy-x25519", "X25519"], ["tls-policy-p256", "secp256r1"]]
+    .filter(([id]) => yes(id)).map(([, name]) => name);
+  const globalTls = envelope?.config.tls?.policy || { tls12: true, tls13: true, cipher_suites: [] };
+  const globalGroups = globalTls.key_exchange_groups?.length ? globalTls.key_exchange_groups : ["secp384r1", "X25519", "secp256r1"].filter(name => name !== "secp384r1" || globalTls.secp384r1 !== false);
+  if (yes("tls-policy-custom") && !tlsGroups.length) throw new Error(t("tlsKxOneRequired"));
+  if (yes("tls-policy-custom") && tlsGroups.some(name => !globalGroups.includes(name))) throw new Error(t("tlsKxGlobalRequired"));
   if (yes("tls-policy-custom") && yes("tls-policy-early") && !yes("tls-policy-13")) throw new Error(t("tlsEarlyTls13Required"));
   if (yes("tls-policy-custom") && yes("tls-policy-early") && envelope?.config.tls?.policy?.early_data !== true) throw new Error(t("tlsEarlyGlobalRequired"));
   const selectedUsesHttp3 = bindingSelection.some(id => {
@@ -682,14 +701,14 @@ function collect() {
     return !!endpoint?.binding?.http3;
   });
   if (yes("http3-enabled") && selectedUsesHttp3 && yes("tls-policy-custom")) {
-    const selected = { tls12: yes("tls-policy-12"), tls13: yes("tls-policy-13"), cipher_suites: lines(str("tls-policy-ciphers")).sort(), post_quantum: yes("tls-policy-pqc"), secp384r1: yes("tls-policy-p384"), early_data: yes("tls-policy-early") };
-    const inherited = envelope?.config.tls?.policy || { tls12: true, tls13: true, cipher_suites: [] };
-    const globalPolicy = { tls12: inherited.tls12 !== false, tls13: inherited.tls13 !== false, cipher_suites: [...(inherited.cipher_suites || [])].sort(), post_quantum: inherited.post_quantum === true, secp384r1: inherited.secp384r1 !== false, early_data: inherited.early_data === true };
+    const selected = { tls12: yes("tls-policy-12"), tls13: yes("tls-policy-13"), cipher_suites: lines(str("tls-policy-ciphers")).sort(), post_quantum: yes("tls-policy-pqc"), groups: [...tlsGroups].sort(), early_data: yes("tls-policy-early") };
+    const inherited = globalTls;
+    const globalPolicy = { tls12: inherited.tls12 !== false, tls13: inherited.tls13 !== false, cipher_suites: [...(inherited.cipher_suites || [])].sort(), post_quantum: inherited.post_quantum === true, groups: [...globalGroups].sort(), early_data: inherited.early_data === true };
     if (JSON.stringify(selected) !== JSON.stringify(globalPolicy)) throw new Error(t("vhTlsHttp3Conflict"));
   }
   if (yes("content-type-block-enabled") && !lines(str("content-type-block-list")).length) throw new Error(t("vhContentTypeRequired"));
   return {
-    id: str("id"), enabled: yes("enabled"), source: mainSourceType === "web_server" ? { type: "web_server", web_service_id: str("source-web-service") } : { type: "reverse_proxy" }, error_fallback: mainFallbackTarget ? { target: mainFallbackTarget, statuses: mainFallbackStatuses.length ? mainFallbackStatuses : [404] } : null, force_ssl: yes("force-ssl"), www_redirect: yes("www-redirect"), www_redirect_target: str("www-redirect-target") || null, forward_client_ip: yes("forward-client-ip"), websockets: yes("websockets"), websocket_legacy_support: yes("websockets") && yes("websocket-legacy-support"), websocket_rfc8441: yes("websockets") && ["h2", "h2h3"].includes(str("websocket-mode")), websocket_rfc9220: yes("websockets") && ["h3", "h2h3"].includes(str("websocket-mode")), http2_enabled: yes("http2-enabled"), http3_enabled: yes("http3-enabled"), cloudflare_client_ip: yes("cloudflare-client-ip"), timing_headers: yes("timing-headers"), timing_header_names: str("timing-header-names") || "standard", timing_allow_origin: str("timing-allow-origin").split(/[\s,]+/).filter(Boolean), backend_header: yes("backend-header"), backend_timing_header: yes("backend-timing-header"), basic_auth: basicEditor.read(), certificate_id: nullable("certificate-id"), allow_certificate_mismatch: yes("allow-certificate-mismatch"), tls_policy: yes("tls-policy-custom") ? { tls12: yes("tls-policy-12"), tls13: yes("tls-policy-13"), cipher_suites: lines(str("tls-policy-ciphers")), post_quantum: yes("tls-policy-pqc"), secp384r1: yes("tls-policy-p384"), early_data: yes("tls-policy-early") } : null, cache: collectCache(), compression: collectCompression(), transform: collectTransform(), pages: pagesEditor.read(), frontend: { hosts: readHosts(), listener_ids: bindingSelection }, acl_profile_id: null,
+    id: str("id"), enabled: yes("enabled"), source: mainSourceType === "web_server" ? { type: "web_server", web_service_id: str("source-web-service") } : { type: "reverse_proxy" }, error_fallback: mainFallbackTarget ? { target: mainFallbackTarget, statuses: mainFallbackStatuses.length ? mainFallbackStatuses : [404] } : null, force_ssl: yes("force-ssl"), www_redirect: yes("www-redirect"), www_redirect_target: str("www-redirect-target") || null, forward_client_ip: yes("forward-client-ip"), websockets: yes("websockets"), websocket_legacy_support: yes("websockets") && yes("websocket-legacy-support"), websocket_rfc8441: yes("websockets") && ["h2", "h2h3"].includes(str("websocket-mode")), websocket_rfc9220: yes("websockets") && ["h3", "h2h3"].includes(str("websocket-mode")), http2_enabled: yes("http2-enabled"), http3_enabled: yes("http3-enabled"), cloudflare_client_ip: yes("cloudflare-client-ip"), timing_headers: yes("timing-headers"), timing_header_names: str("timing-header-names") || "standard", timing_allow_origin: str("timing-allow-origin").split(/[\s,]+/).filter(Boolean), backend_header: yes("backend-header"), backend_timing_header: yes("backend-timing-header"), basic_auth: basicEditor.read(), certificate_id: nullable("certificate-id"), allow_certificate_mismatch: yes("allow-certificate-mismatch"), tls_policy: yes("tls-policy-custom") ? { tls12: yes("tls-policy-12"), tls13: yes("tls-policy-13"), cipher_suites: lines(str("tls-policy-ciphers")), post_quantum: yes("tls-policy-pqc"), secp384r1: yes("tls-policy-p384"), key_exchange_groups: tlsGroups.length === 3 ? [] : tlsGroups, early_data: yes("tls-policy-early") } : null, cache: collectCache(), compression: collectCompression(), transform: collectTransform(), pages: pagesEditor.read(), frontend: { hosts: readHosts(), listener_ids: bindingSelection }, acl_profile_id: null,
     acl_profile_ids: window.rustProxyAclPicker.read(form.querySelector(".vh-acl-profile-choices")),
     proxy_timeouts: { connect_timeout_seconds: num("proxy-connect-timeout"), response_header_timeout_seconds: num("proxy-header-timeout"), read_timeout_seconds: num("proxy-read-timeout"), send_timeout_seconds: num("proxy-send-timeout") },
     rate_limit: { enabled: yes("rate-enabled"), requests: num("rate-requests"), window_seconds: num("rate-window"), burst: num("rate-burst"), country_access: { mode: str("country-mode"), countries: lines(str("country-list")).map(value => value.toUpperCase()) }, country_limits: countryRatesReader(), user_agent_limits: uaRatesReader() },

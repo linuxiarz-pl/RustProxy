@@ -932,6 +932,7 @@ mod tests {
             cipher_suites: vec![],
             post_quantum: false,
             secp384r1: None,
+            key_exchange_groups: vec![],
             early_data: false,
         });
         assert!(compile(c, 1, &policy()).is_ok());

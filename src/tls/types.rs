@@ -48,6 +48,10 @@ pub struct ProtocolPolicy {
     /// setting in per-vhost overrides. Some(false) removes the ECDHE group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secp384r1: Option<bool>,
+    /// Allowlist of classical ECDHE groups. Empty means provider defaults;
+    /// PQC X25519MLKEM768 is controlled separately by post_quantum.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub key_exchange_groups: Vec<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub early_data: bool,
 }
@@ -63,6 +67,7 @@ impl Default for ProtocolPolicy {
             cipher_suites: Vec::new(),
             post_quantum: false,
             secp384r1: None,
+            key_exchange_groups: Vec::new(),
             early_data: false,
         }
     }
@@ -76,6 +81,9 @@ impl ProtocolPolicy {
     pub fn with_inherited_p384(&self, global: &Self) -> Self {
         let mut policy = self.clone();
         policy.secp384r1 = Some(self.secp384r1.unwrap_or(global.p384_enabled()));
+        if policy.key_exchange_groups.is_empty() && !global.key_exchange_groups.is_empty() {
+            policy.key_exchange_groups = global.key_exchange_groups.clone();
+        }
         policy
     }
 
@@ -91,6 +99,28 @@ impl ProtocolPolicy {
         ensure!(
             !self.early_data || self.tls13,
             "TLS 1.3 early data (0-RTT) requires TLS 1.3"
+        );
+        ensure!(
+            self.key_exchange_groups.len() <= 3,
+            "at most 3 classical TLS key exchange groups may be selected"
+        );
+        let mut seen_groups = HashSet::new();
+        for group in &self.key_exchange_groups {
+            ensure!(
+                matches!(group.as_str(), "secp384r1" | "X25519" | "secp256r1"),
+                "unsupported classical TLS key exchange group: {group}"
+            );
+            ensure!(seen_groups.insert(group), "duplicate TLS key exchange group: {group}");
+        }
+        ensure!(
+            self.secp384r1 != Some(false) || !self.key_exchange_groups.iter().any(|g| g == "secp384r1"),
+            "secp384r1 is explicitly disabled but is present in key_exchange_groups"
+        );
+        ensure!(
+            self.key_exchange_groups.is_empty()
+                || self.key_exchange_groups.iter().any(|g| g != "secp384r1")
+                || self.p384_enabled(),
+            "no classical TLS key exchange groups remain enabled"
         );
         ensure!(
             self.cipher_suites.len() <= 16,
@@ -149,6 +179,20 @@ impl ProtocolPolicy {
             self.secp384r1 != Some(true) || global.p384_enabled(),
             "per-vhost secp384r1 cannot be enabled when disabled globally"
         );
+        for name in &self.key_exchange_groups {
+            ensure!(
+                (name != "secp384r1" || global.p384_enabled())
+                    && (global.key_exchange_groups.is_empty() || global.key_exchange_groups.contains(name)),
+                "per-vhost TLS key exchange group is not allowed globally: {name}"
+            );
+        }
+        if !global.key_exchange_groups.is_empty() {
+            let derived = self.with_inherited_p384(global);
+            ensure!(
+                derived.key_exchange_groups.iter().any(|name| name != "secp384r1" || derived.p384_enabled()),
+                "vhost TLS key exchange selection removes all globally allowed classical groups"
+            );
+        }
         ensure!(
             !self.post_quantum || global.post_quantum,
             "per-vhost post-quantum key exchange must be enabled globally"
@@ -199,15 +243,26 @@ fn base_provider(post_quantum: bool) -> rustls::crypto::CryptoProvider {
     provider
 }
 
-/// Prefer P-384 among classic key shares while keeping PQC hybrid first.
-/// Both ring and aws-lc-rs support SECP384R1 in TLS 1.2 and TLS 1.3.
-fn configure_p384(provider: &mut rustls::crypto::CryptoProvider, policy: &ProtocolPolicy) {
-    let group = rustls::NamedGroup::secp384r1;
-    if !policy.p384_enabled() {
-        provider.kx_groups.retain(|candidate| candidate.name() != group);
-    } else if let Some(position) = provider.kx_groups.iter().position(|candidate| candidate.name() == group) {
-        let selected = provider.kx_groups.remove(position);
-        provider.kx_groups.insert(if policy.post_quantum { 1 } else { 0 }, selected);
+/// Keep P-384 first among classical groups when permitted. When a classical
+/// allowlist is configured, remove other groups from the actual rustls provider.
+/// The separate PQC switch retains the hybrid X25519MLKEM768 in first place.
+fn configure_groups(provider: &mut rustls::crypto::CryptoProvider, policy: &ProtocolPolicy) {
+    let p384 = rustls::NamedGroup::secp384r1;
+    provider.kx_groups.retain(|group| {
+        let name = group.name();
+        if name == p384 && !policy.p384_enabled() {
+            return false;
+        }
+        policy.key_exchange_groups.is_empty()
+            || (name == rustls::NamedGroup::X25519MLKEM768 && policy.post_quantum)
+            || policy
+                .key_exchange_groups
+                .iter()
+                .any(|allowed| allowed == &format!("{name:?}"))
+    });
+    if let Some(position) = provider.kx_groups.iter().position(|group| group.name() == p384) {
+        let group = provider.kx_groups.remove(position);
+        provider.kx_groups.insert(if policy.post_quantum { 1 } else { 0 }, group);
     }
 }
 
@@ -240,7 +295,7 @@ pub fn cipher_suite_names_for(post_quantum: bool) -> Vec<String> {
 impl ProtocolPolicy {
     pub fn key_exchange_groups(&self) -> Vec<String> {
         let mut provider = base_provider(self.post_quantum);
-        configure_p384(&mut provider, self);
+        configure_groups(&mut provider, self);
         provider.kx_groups.iter()
             .map(|group| format!("{:?}", group.name()))
             .collect()
@@ -250,7 +305,7 @@ impl ProtocolPolicy {
 pub(crate) fn provider_for(policy: &ProtocolPolicy) -> Result<rustls::crypto::CryptoProvider> {
     policy.validate()?;
     let mut provider = base_provider(policy.post_quantum);
-    configure_p384(&mut provider, policy);
+    configure_groups(&mut provider, policy);
     if !policy.cipher_suites.is_empty() {
         provider.cipher_suites.retain(|suite| {
             let name = format!("{:?}", suite.suite());
