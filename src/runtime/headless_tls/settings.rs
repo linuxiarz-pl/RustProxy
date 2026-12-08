@@ -7,6 +7,7 @@ pub struct HeadlessAcmeSettings {
     pub agree_tos: bool,
     pub staging: bool,
     pub provider: Option<String>,
+    pub certificate_key_type: Option<crate::tls::AcmeCertificateKeyType>,
     pub dns_credentials: Option<std::path::PathBuf>,
     pub propagation_seconds: Option<u64>,
     pub renew_days: Option<u64>,
@@ -42,12 +43,20 @@ impl HeadlessAcmeSettings {
             email: primary.email.clone().or_else(|| secondary.email.clone()),
             agree_tos: primary.agree_tos || secondary.agree_tos,
             staging: primary.staging || secondary.staging,
-            provider: primary.provider.clone().or_else(|| secondary.provider.clone()),
+            provider: primary
+                .provider
+                .clone()
+                .or_else(|| secondary.provider.clone()),
+            certificate_key_type: primary
+                .certificate_key_type
+                .or(secondary.certificate_key_type),
             dns_credentials: primary
                 .dns_credentials
                 .clone()
                 .or_else(|| secondary.dns_credentials.clone()),
-            propagation_seconds: primary.propagation_seconds.or(secondary.propagation_seconds),
+            propagation_seconds: primary
+                .propagation_seconds
+                .or(secondary.propagation_seconds),
             renew_days: primary.renew_days.or(secondary.renew_days),
         }
     }
@@ -60,10 +69,9 @@ impl HeadlessAcmeSettings {
             self.agree_tos,
             "ACME requires accepting the Let's Encrypt Subscriber Agreement (--acme-agree-tos or \"agree_tos\": true)"
         );
-        let email = self
-            .email
-            .clone()
-            .ok_or_else(|| anyhow::anyhow!("ACME requires a contact e-mail (--acme-email or \"email\")"))?;
+        let email = self.email.clone().ok_or_else(|| {
+            anyhow::anyhow!("ACME requires a contact e-mail (--acme-email or \"email\")")
+        })?;
         let mut certificates = Vec::new();
         for names in &self.domains {
             let names = names.parse()?;
@@ -74,9 +82,20 @@ impl HeadlessAcmeSettings {
         let acme = HeadlessAcme {
             certificates,
             email,
-            environment: if self.staging { "staging" } else { "production" }.into(),
+            environment: if self.staging {
+                "staging"
+            } else {
+                "production"
+            }
+            .into(),
             provider: self.provider.clone().unwrap_or_else(|| "http01".into()),
-            dns_credentials: self.dns_credentials.as_ref().map(|path| absolute_in(base, path)),
+            certificate_key_type: self
+                .certificate_key_type
+                .unwrap_or(crate::tls::AcmeCertificateKeyType::EcdsaP256),
+            dns_credentials: self
+                .dns_credentials
+                .as_ref()
+                .map(|path| absolute_in(base, path)),
             propagation_seconds: self.propagation_seconds.unwrap_or(60),
             renew_before_days: self.renew_days.unwrap_or(30) as i64,
             auto: self.auto,
@@ -125,7 +144,9 @@ pub struct HeadlessRoute {
 impl HeadlessRoute {
     pub fn parse(value: &str) -> anyhow::Result<Self> {
         let (hosts, backends) = value.split_once('=').ok_or_else(|| {
-            anyhow::anyhow!("--route expects HOSTS=URLS, for example app.example.com=http://127.0.0.1:3000")
+            anyhow::anyhow!(
+                "--route expects HOSTS=URLS, for example app.example.com=http://127.0.0.1:3000"
+            )
         })?;
         let mut parsed_hosts = Vec::new();
         for host in hosts.split(',').map(str::trim).filter(|h| !h.is_empty()) {
@@ -215,7 +236,12 @@ impl HeadlessOptions {
             )
         }));
         let mut cert_dirs = self.cert_dirs.clone();
-        cert_dirs.extend(file.tls.directories.iter().map(|dir| absolute_in(file_dir, dir)));
+        cert_dirs.extend(
+            file.tls
+                .directories
+                .iter()
+                .map(|dir| absolute_in(file_dir, dir)),
+        );
         let acme = HeadlessAcmeSettings::merge(&self.acme, &file.acme).resolve(file_dir)?;
         Ok(HeadlessTls {
             cert_files,

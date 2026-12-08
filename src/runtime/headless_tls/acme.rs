@@ -1,4 +1,3 @@
-
 pub const HEADLESS_ACME_STATE: &str = "headless-acme.json";
 
 const HEADLESS_ACME_STATE_LIMIT: u64 = 262_144;
@@ -13,6 +12,7 @@ pub struct HeadlessAcme {
     pub email: String,
     pub environment: String,
     pub provider: String,
+    pub certificate_key_type: crate::tls::AcmeCertificateKeyType,
     pub dns_credentials: Option<std::path::PathBuf>,
     pub propagation_seconds: u64,
     pub renew_before_days: i64,
@@ -104,7 +104,11 @@ fn valid_acme_email(value: &str) -> bool {
 
 pub fn parse_headless_acme_names(value: &str) -> anyhow::Result<Vec<String>> {
     let mut names = Vec::new();
-    for raw in value.split(',').map(str::trim).filter(|raw| !raw.is_empty()) {
+    for raw in value
+        .split(',')
+        .map(str::trim)
+        .filter(|raw| !raw.is_empty())
+    {
         let lowered = raw.to_ascii_lowercase();
         let lowered = lowered.trim_end_matches('.');
         let (wildcard, base) = match lowered.strip_prefix("*.") {
@@ -182,6 +186,8 @@ pub struct HeadlessAcmeEntry {
     pub domains: Vec<String>,
     pub cert_file: String,
     pub key_file: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate_key_type: Option<crate::tls::AcmeCertificateKeyType>,
     #[serde(default)]
     pub issued_at: i64,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -194,11 +200,16 @@ impl HeadlessAcmeEntry {
         let mut right = names.to_vec();
         left.sort();
         right.sort();
-        self.provider == acme.provider && self.environment == acme.environment && left == right
+        self.matches_settings(acme) && left == right
     }
 
     pub fn matches_settings(&self, acme: &HeadlessAcme) -> bool {
-        self.provider == acme.provider && self.environment == acme.environment
+        self.provider == acme.provider
+            && self.environment == acme.environment
+            && self
+                .certificate_key_type
+                .unwrap_or(crate::tls::AcmeCertificateKeyType::EcdsaP256)
+                == acme.certificate_key_type
     }
 }
 
@@ -308,7 +319,11 @@ pub fn headless_auto_acme_groups(
     }
     let mut owners: Vec<Vec<String>> = Vec::new();
     for vhost in config.vhosts.iter().filter(|vhost| vhost.enabled) {
-        owners.push(vhost.routing_hosts().unwrap_or_else(|_| vhost.frontend.hosts.clone()));
+        owners.push(
+            vhost
+                .routing_hosts()
+                .unwrap_or_else(|_| vhost.frontend.hosts.clone()),
+        );
     }
     for redirect in config.redirects.iter().filter(|host| host.enabled) {
         owners.push(redirect.frontend.hosts.clone());
@@ -344,12 +359,21 @@ pub const MAX_HEADLESS_AUTO_CERTIFICATES: usize = 64;
 pub fn headless_served_hosts(config: &config::Config) -> std::collections::HashSet<String> {
     let mut hosts = std::collections::HashSet::new();
     for vhost in config.vhosts.iter().filter(|vhost| vhost.enabled) {
-        for host in vhost.routing_hosts().unwrap_or_else(|_| vhost.frontend.hosts.clone()) {
+        for host in vhost
+            .routing_hosts()
+            .unwrap_or_else(|_| vhost.frontend.hosts.clone())
+        {
             hosts.insert(host.to_ascii_lowercase());
         }
     }
     for redirect in config.redirects.iter().filter(|host| host.enabled) {
-        hosts.extend(redirect.frontend.hosts.iter().map(|h| h.to_ascii_lowercase()));
+        hosts.extend(
+            redirect
+                .frontend
+                .hosts
+                .iter()
+                .map(|h| h.to_ascii_lowercase()),
+        );
     }
     hosts
 }
@@ -389,7 +413,10 @@ pub fn headless_dns_credential_fields(
     let mut values = std::collections::HashMap::new();
     for line in text.lines() {
         let line = line.trim();
-        if line.is_empty() || line.starts_with('#') || line.starts_with(';') || line.starts_with('[')
+        if line.is_empty()
+            || line.starts_with('#')
+            || line.starts_with(';')
+            || line.starts_with('[')
         {
             continue;
         }
@@ -402,18 +429,14 @@ pub fn headless_dns_credential_fields(
         );
     }
     let get = |key: &str| values.get(key).map(|value| value.as_str().to_owned());
-    let require = |key: &str| {
-        get(key).ok_or_else(|| anyhow::anyhow!("{} is missing {key}", path.display()))
-    };
+    let require =
+        |key: &str| get(key).ok_or_else(|| anyhow::anyhow!("{} is missing {key}", path.display()));
     let mut fields = serde_json::Map::new();
     let mut put = |name: &str, value: serde_json::Value| {
         fields.insert(name.to_owned(), value);
     };
     match provider {
-        "cloudflare" => put(
-            "api_token",
-            require("dns_cloudflare_api_token")?.into(),
-        ),
+        "cloudflare" => put("api_token", require("dns_cloudflare_api_token")?.into()),
         "ovh" => {
             if let Some(endpoint) = get("dns_ovh_endpoint") {
                 put("endpoint", endpoint.into());

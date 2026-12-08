@@ -1,6 +1,6 @@
 use crate::{
     runtime::{ApiError, App},
-    tls::Certificate,
+    tls::{AcmeCertificateKeyType, Certificate},
 };
 use base64::Engine as _;
 use http::StatusCode;
@@ -271,6 +271,21 @@ impl Manager {
                 "acme.consent_required".into(),
             ));
         }
+
+        let key_type: AcmeCertificateKeyType = serde_json::from_value(
+            request
+                .get("certificate_key_type")
+                .cloned()
+                .unwrap_or_else(|| serde_json::json!("ecdsa_p256")),
+        )
+        .map_err(|_| {
+            ApiError(
+                StatusCode::BAD_REQUEST,
+                "acme.invalid_certificate_key_type".into(),
+            )
+        })?;
+        request["certificate_key_type"] =
+            serde_json::to_value(key_type).map_err(crate::auth::internal)?;
         let provider = request
             .get("provider")
             .and_then(Value::as_str)
@@ -415,4 +430,6 @@ struct Output {
     domains: Vec<String>,
     cert_file: String,
     key_file: String,
+    #[serde(default)]
+    certificate_key_type: Option<AcmeCertificateKeyType>,
 }

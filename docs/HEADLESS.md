@@ -295,6 +295,7 @@ The section is read only in headless mode and removed before the rest of the fil
 | `acme.agree_tos` | `--acme-agree-tos` | `RUST_PROXY_ACME_AGREE_TOS=1` | Accept the Let's Encrypt Subscriber Agreement (required). |
 | `acme.staging` | `--acme-staging` | `RUST_PROXY_ACME_STAGING=1` | Let's Encrypt staging CA (untrusted test certificates). Default: production. |
 | `acme.provider` | `--acme-provider` | `RUST_PROXY_ACME_PROVIDER` | `http01` (default), or DNS-01 with `cloudflare`, `ovh`, `rfc2136`. Wildcards need DNS-01. |
+| `acme.certificate_key_type` | `--acme-certificate-key-type` | `RUST_PROXY_ACME_CERTIFICATE_KEY_TYPE` | Certificate private key: `ecdsa_p256` (default) or `ecdsa_p384`. This does not change RFC 2136 TSIG settings. When changed for an existing headless certificate, the ACME profile requests a fresh key and certificate. |
 | `acme.dns_credentials` | `--acme-dns-credentials` | `RUST_PROXY_ACME_DNS_CREDENTIALS` | Certbot plugin credentials file for DNS-01, mode `0600`. |
 | `acme.propagation_seconds` | `--acme-propagation-seconds` | `RUST_PROXY_ACME_PROPAGATION_SECONDS` | DNS-01 propagation wait, 10..900 (default 60). |
 | `acme.renew_days` | `--acme-renew-days` | `RUST_PROXY_ACME_RENEW_DAYS` | Renew when this many days or fewer remain, 1..60 (default 30). |

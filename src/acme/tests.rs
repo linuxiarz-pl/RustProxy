@@ -1,17 +1,54 @@
 mod renewal_regressions {
     use super::*;
+    use crate::tls::AcmeCertificateKeyType;
     use crate::{
         auth::Auth,
         config::{self, Config, ValidationPolicy},
         db::Store,
     };
-    pub(super) async fn configured(automatic: bool) -> (Arc<App>, tempfile::TempDir, Certificate, Value) {
+    fn fixture_pair(directory: &Path, source: &Path, name: &str, curve: AcmeCertificateKeyType) {
+        let signature = match curve {
+            AcmeCertificateKeyType::EcdsaP256 => &rcgen::PKCS_ECDSA_P256_SHA256,
+            AcmeCertificateKeyType::EcdsaP384 => &rcgen::PKCS_ECDSA_P384_SHA384,
+        };
+        let signing_key = rcgen::KeyPair::generate_for(signature).unwrap();
+        let certificate = rcgen::CertificateParams::new(vec!["example.org".into()])
+            .unwrap()
+            .self_signed(&signing_key)
+            .unwrap();
+        let input_cert = source.join(format!("fixture-{name}.pem"));
+        let input_key = source.join(format!("fixture-{name}.key"));
+        std::fs::write(&input_cert, certificate.pem()).unwrap();
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        use std::io::Write;
+        options
+            .open(&input_key)
+            .unwrap()
+            .write_all(signing_key.serialize_pem().as_bytes())
+            .unwrap();
+        crate::tls::import(directory, name, input_cert, input_key).unwrap();
+        let actual = crate::tls::certificate_metadata(directory, &format!("{name}.pem"))
+            .unwrap()
+            .key_algorithm;
+        assert_eq!(actual.as_deref(), Some(curve.public_key_algorithm()));
+    }
+
+    pub(super) async fn configured_with_curves(
+        automatic: bool,
+        previous_curve: AcmeCertificateKeyType,
+        next_curve: AcmeCertificateKeyType,
+    ) -> (Arc<App>, tempfile::TempDir, Certificate, Value) {
         let directory = tempfile::tempdir().unwrap();
         let cert_dir = directory.path().join("certs");
         crate::tls::initialize_default(&cert_dir).unwrap();
-        for name in ["acme-old", "acme-next"] {
-            crate::tls::generate(&cert_dir, name, vec!["example.org".into()]).unwrap();
-        }
+        fixture_pair(&cert_dir, directory.path(), "acme-old", previous_curve);
+        fixture_pair(&cert_dir, directory.path(), "acme-next", next_curve);
         let cert = Certificate {
             id: "site".into(),
             covered_hosts: Vec::new(),
@@ -22,6 +59,7 @@ mod renewal_regressions {
                 provider: "cloudflare".into(),
                 environment: "staging".into(),
                 auto_renew: automatic,
+                certificate_key_type: None,
             }),
         };
         let mut config = Config::default();
@@ -54,6 +92,16 @@ mod renewal_regressions {
         let output = serde_json::json!({"provider":"cloudflare", "environment":"staging", "certificate_id":"site",
             "domains":["example.org"], "cert_file":"acme-next.pem", "key_file":"acme-next.key", "changed":true});
         (app, directory, cert, output)
+    }
+    pub(super) async fn configured(
+        automatic: bool,
+    ) -> (Arc<App>, tempfile::TempDir, Certificate, Value) {
+        configured_with_curves(
+            automatic,
+            AcmeCertificateKeyType::EcdsaP256,
+            AcmeCertificateKeyType::EcdsaP256,
+        )
+        .await
     }
     async fn stop(app: Arc<App>) {
         app.shutdown.cancel();
@@ -93,7 +141,7 @@ mod renewal_regressions {
     #[tokio::test]
     async fn renewed_pair_publishes_one_revision_and_preserves_bindings_and_old_files() {
         let (app, _directory, original, output) = configured(true).await;
-        deploy_renewal(&app, &original, &output, true)
+        deploy_renewal(&app, &original, &output, true, None)
             .await
             .unwrap();
         let snapshot = app.config.load_full();
@@ -119,7 +167,7 @@ mod renewal_regressions {
     async fn invalid_renewed_domain_never_changes_active_configuration() {
         let (app, _directory, original, mut output) = configured(true).await;
         output["domains"] = serde_json::json!(["unrelated.example.org"]);
-        assert!(deploy_renewal(&app, &original, &output, true)
+        assert!(deploy_renewal(&app, &original, &output, true, None)
             .await
             .is_err());
         assert_eq!(app.config.load().envelope.revision, 0);
@@ -134,13 +182,13 @@ mod renewal_regressions {
         let (app, _directory, mut original, output) = configured(false).await;
         original.issuer.as_mut().unwrap().auto_renew = true;
         assert_eq!(
-            deploy_renewal(&app, &original, &output, true)
+            deploy_renewal(&app, &original, &output, true, None)
                 .await
                 .unwrap_err(),
             "acme.configuration_changed"
         );
         assert_eq!(app.config.load().envelope.revision, 0);
-        deploy_renewal(&app, &original, &output, false)
+        deploy_renewal(&app, &original, &output, false, None)
             .await
             .unwrap();
         assert!(
@@ -152,6 +200,194 @@ mod renewal_regressions {
         );
         stop(app).await;
     }
+    #[tokio::test]
+    async fn replacement_with_wrong_curve_does_not_replace_the_active_certificate() {
+        let (app, _directory, original, output) = configured(true).await;
+        let error = deploy_renewal(
+            &app,
+            &original,
+            &output,
+            false,
+            Some(AcmeCertificateKeyType::EcdsaP384),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error, "acme.certificate_key_mismatch");
+        assert_eq!(app.config.load().envelope.revision, 0);
+        assert_eq!(
+            app.config.load().envelope.config.tls.certificates[0].cert_file,
+            original.cert_file
+        );
+        assert_eq!(
+            app.store.load().await.unwrap().config.tls.certificates[0].cert_file,
+            original.cert_file
+        );
+        stop(app).await;
+    }
+
+    #[tokio::test]
+    async fn key_change_requires_operator_forced_renewal_and_skips_identical_curve() {
+        let (app, _directory, original, _) = configured(true).await;
+        let error = Manager::renew(
+            app.clone(),
+            &original.id,
+            "test".into(),
+            false,
+            false,
+            false,
+            Some(AcmeCertificateKeyType::EcdsaP384),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.1, "acme.key_change_requires_force");
+        let error = Manager::renew(
+            app.clone(),
+            &original.id,
+            "test".into(),
+            false,
+            true,
+            false,
+            Some(AcmeCertificateKeyType::EcdsaP256),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.1, "acme.key_change_same");
+        stop(app).await;
+    }
+
+    #[tokio::test]
+    async fn requesting_the_current_p384_curve_is_rejected_before_profile_loading() {
+        let (app, _directory, original, _) = configured_with_curves(
+            true,
+            AcmeCertificateKeyType::EcdsaP384,
+            AcmeCertificateKeyType::EcdsaP384,
+        )
+        .await;
+        let error = Manager::renew(
+            app.clone(),
+            &original.id,
+            "test".into(),
+            false,
+            true,
+            false,
+            Some(AcmeCertificateKeyType::EcdsaP384),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.1, "acme.key_change_same");
+        stop(app).await;
+    }
+
+    #[tokio::test]
+    async fn changing_from_p256_to_p384_persists_the_curve_and_keeps_old_files() {
+        let (app, directory, original, output) = configured_with_curves(
+            true,
+            AcmeCertificateKeyType::EcdsaP256,
+            AcmeCertificateKeyType::EcdsaP384,
+        )
+        .await;
+        deploy_renewal(
+            &app,
+            &original,
+            &output,
+            false,
+            Some(AcmeCertificateKeyType::EcdsaP384),
+        )
+        .await
+        .unwrap();
+        let snapshot = app.config.load_full();
+        let installed = &snapshot.envelope.config.tls.certificates[0];
+        assert_eq!(snapshot.envelope.revision, 1);
+        assert_eq!(installed.cert_file, "acme-next.pem");
+        assert_eq!(
+            installed.issuer.as_ref().unwrap().certificate_key_type,
+            Some(AcmeCertificateKeyType::EcdsaP384)
+        );
+        assert_eq!(
+            crate::tls::certificate_metadata(&directory.path().join("certs"), &installed.cert_file)
+                .unwrap()
+                .key_algorithm
+                .as_deref(),
+            Some("ECDSA P-384")
+        );
+        let persisted = app.store.load().await.unwrap();
+        assert_eq!(
+            persisted.config.tls.certificates[0]
+                .issuer
+                .as_ref()
+                .unwrap()
+                .certificate_key_type,
+            Some(AcmeCertificateKeyType::EcdsaP384)
+        );
+        assert!(directory.path().join("certs/acme-old.key").exists());
+        stop(app).await;
+    }
+
+    #[tokio::test]
+    async fn changing_from_p384_to_p256_persists_the_curve() {
+        let (app, directory, original, output) = configured_with_curves(
+            true,
+            AcmeCertificateKeyType::EcdsaP384,
+            AcmeCertificateKeyType::EcdsaP256,
+        )
+        .await;
+        deploy_renewal(
+            &app,
+            &original,
+            &output,
+            false,
+            Some(AcmeCertificateKeyType::EcdsaP256),
+        )
+        .await
+        .unwrap();
+        let snapshot = app.config.load_full();
+        let installed = &snapshot.envelope.config.tls.certificates[0];
+        assert_eq!(
+            installed.issuer.as_ref().unwrap().certificate_key_type,
+            Some(AcmeCertificateKeyType::EcdsaP256)
+        );
+        assert_eq!(
+            crate::tls::certificate_metadata(&directory.path().join("certs"), &installed.cert_file)
+                .unwrap()
+                .key_algorithm
+                .as_deref(),
+            Some("ECDSA P-256")
+        );
+        stop(app).await;
+    }
+
+    #[tokio::test]
+    async fn renewal_rejects_a_curve_different_from_the_saved_choice() {
+        let (app, _directory, mut original, output) = configured_with_curves(
+            true,
+            AcmeCertificateKeyType::EcdsaP384,
+            AcmeCertificateKeyType::EcdsaP256,
+        )
+        .await;
+        original.issuer.as_mut().unwrap().certificate_key_type =
+            Some(AcmeCertificateKeyType::EcdsaP384);
+        let error = deploy_renewal(&app, &original, &output, true, None)
+            .await
+            .unwrap_err();
+        assert_eq!(error, "acme.certificate_key_mismatch");
+        assert_eq!(app.config.load().envelope.revision, 0);
+        stop(app).await;
+    }
+
+    #[test]
+    fn legacy_issuers_accept_absent_certificate_key_type() {
+        let old =
+            serde_json::json!({"provider":"http01","environment":"production","auto_renew":true});
+        let issuer: crate::tls::Issuer = serde_json::from_value(old).unwrap();
+        assert_eq!(issuer.certificate_key_type, None);
+        let mut current = issuer;
+        current.certificate_key_type = Some(crate::tls::AcmeCertificateKeyType::EcdsaP384);
+        assert_eq!(
+            serde_json::to_value(current).unwrap()["certificate_key_type"],
+            "ecdsa_p384"
+        );
+    }
+
     #[tokio::test]
     async fn saved_renewal_observations_are_persisted_in_sqlite_without_provider_credentials() {
         let (app, _directory, _original, _output) = configured(true).await;
@@ -274,9 +510,15 @@ mod forced_renewal {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+            assert_eq!(
+                std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
         }
-        assert_eq!(take_headless_renew_request(temp.path(), now).unwrap(), Some(written));
+        assert_eq!(
+            take_headless_renew_request(temp.path(), now).unwrap(),
+            Some(written)
+        );
         assert!(!path.exists());
         assert_eq!(take_headless_renew_request(temp.path(), now).unwrap(), None);
     }
@@ -309,9 +551,17 @@ mod forced_renewal {
     async fn forced_renewal_cannot_be_a_dry_run_or_automatic() {
         let (app, _directory, cert, _) = super::renewal_regressions::configured(true).await;
         for (dry_run, automatic) in [(true, false), (false, true)] {
-            let error = Manager::renew(app.clone(), &cert.id, "test".into(), dry_run, true, automatic)
-                .await
-                .unwrap_err();
+            let error = Manager::renew(
+                app.clone(),
+                &cert.id,
+                "test".into(),
+                dry_run,
+                true,
+                automatic,
+                None,
+            )
+            .await
+            .unwrap_err();
             assert_eq!(error.0, StatusCode::BAD_REQUEST);
             assert_eq!(error.1, "acme.force_invalid");
         }

@@ -1,6 +1,13 @@
 "use strict";
 (() => {
     let sourceUiRef = null, job = null, pending = false, loading = false, renewalLogs = {}, resetIssueFormJob = null, runtimeAvailable = true;
+    const keyChangeDrafts = new Map();
+    const keyAlgorithm = cert => {
+        const actual = typeof certificateInventory !== "undefined" ? certificateInventory.get(cert.id)?.key_algorithm : null;
+        const configured = cert.issuer?.certificate_key_type;
+        const choice = actual === "ECDSA P-256" ? "ecdsa_p256" : actual === "ECDSA P-384" ? "ecdsa_p384" : (!actual ? configured : null);
+        return { actual: actual || (configured === "ecdsa_p384" ? "ECDSA P-384" : configured === "ecdsa_p256" ? "ECDSA P-256" : t("certificateKeyUnknown")), choice };
+    };
     const picker = $("certificate-provider");
     const secrets = ["acme-secret", "acme-cf-token", "acme-ovh-application-key", "acme-ovh-application-secret", "acme-ovh-consumer-key"];
     const tabs = [...document.querySelectorAll("[data-certificate-tab]")];
@@ -184,7 +191,13 @@
     }
     function renderRenewals(values = {}, logs = {}) {
         renewalLogs = logs || {};
-        const list = $("renewal-list"); list.replaceChildren();
+        const list = $("renewal-list");
+        // Poll every three seconds, but never destroy the native curve menu while
+        // the administrator is choosing a replacement for an existing certificate.
+        if (list.contains(document.activeElement) &&
+            document.activeElement.tagName === "SELECT" &&
+            document.activeElement.closest(".certificate-key-change")) return;
+        list.replaceChildren();
         const certificates = envelope?.config.tls?.certificates || [];
         const stamp = value => value ? formatDateTime(value * 1000) : "-";
         for (const cert of certificates.filter(c => c.issuer)) {
@@ -192,7 +205,9 @@
             const entry = el("div", undefined, "renewal-entry"); entry.dataset.state = state?.status || "idle";
             const head = el("div", undefined, "renewal-entry-head"), identity = el("div", undefined, "renewal-entry-identity");
             const dot = el("span", undefined, "certificate-state-dot"); dot.dataset.tone = state?.status === "failed" ? "bad" : enabled ? "ok" : "unknown";
-            identity.append(dot, el("strong", cert.id), el("span", `${cert.issuer.provider} / ${cert.issuer.environment}`, "pill"));
+            const key = keyAlgorithm(cert);
+            identity.append(dot, el("strong", cert.id), el("span", `${cert.issuer.provider} / ${cert.issuer.environment}`, "pill"),
+                el("span", t("certificateKeyCurrentLabel").replace("{algorithm}", key.actual), "pill"));
             const mode = el("span", t(enabled ? "renewalEnabled" : "renewalDisabled"), `pill${enabled ? " live" : ""}`); head.append(identity, mode); entry.append(head);
             const meta = el("div", undefined, "renewal-meta");
             renewalMeta(meta, "renewalLast", stamp(state?.last_checked));
@@ -224,7 +239,55 @@
                 });
                 node.disabled = job?.status === "running" || !runtimeAvailable;
             }
-            entry.append(controls); list.append(entry);
+            entry.append(controls);
+            // Algorithm migration is visible on each managed certificate, not hidden
+            // in a details disclosure. Regular and forced same-curve renewals stay
+            // in the actions above; this one deliberately requests a different key.
+            const change = el("section", undefined, "certificate-key-change");
+            const summary = el("strong", t("certificateKeyChangeTitle"), "certificate-key-change-title");
+            const description = el("p", t("certificateKeyChangeHelp"), "fine");
+            const changeControls = el("div", undefined, "certificate-key-change-controls");
+            const label = el("label"), labelText = el("span", t("certificateKeyChoice"));
+            const select = el("select"); select.setAttribute("aria-label", t("certificateKeyChoice"));
+            const placeholder = el("option", t("certificateKeySelect")); placeholder.value = "";
+            select.append(placeholder);
+            for (const [value, translation] of [["ecdsa_p256", "certificateKeyP256"], ["ecdsa_p384", "certificateKeyP384"]]) {
+                const option = el("option", t(translation)); option.value = value; select.append(option);
+            }
+            const draft = keyChangeDrafts.get(cert.id);
+            if (draft && draft !== key.choice) select.value = draft;
+            else { keyChangeDrafts.delete(cert.id); select.value = key.choice || ""; }
+            label.append(labelText, select);
+            const changeButton = el("button", t("certificateKeyChangeAction"), "outline"); changeButton.type = "button";
+            const result = el("p", "", "fine certificate-key-change-result");
+            const changeDisabled = () => {
+                const different = !!select.value && select.value !== key.choice;
+                changeButton.disabled = !different || job?.status === "running" || !runtimeAvailable;
+                result.textContent = t(different ? "certificateKeyChangeResult" : "certificateKeyNoChange");
+            };
+            changeDisabled();
+            select.addEventListener("change", () => { keyChangeDrafts.set(cert.id, select.value); changeDisabled(); });
+            changeButton.addEventListener("click", async () => {
+                if (changeButton.disabled) return;
+                const name = select.value === "ecdsa_p384" ? "ECDSA P-384" : "ECDSA P-256";
+                const confirmation = t("certificateKeyChangeConfirm").replace("{id}", cert.id).replace("{algorithm}", name);
+                if (!(await appConfirm(confirmation, { danger: true }))) return;
+                changeButton.disabled = true;
+                const epoch = authEpoch;
+                try {
+                    const data = await api("/api/acme/renew", {
+                        method: "POST", body: JSON.stringify({
+                            certificate_id: cert.id, force: true, certificate_key_type: select.value
+                        })
+                    });
+                    if (epoch === authEpoch && authenticated) { render(data.job); selectTab("renewal"); toast(t("acme.changing_key")); }
+                } catch (error) {
+                    if (epoch === authEpoch) toast(error.message, true);
+                } finally { changeDisabled(); }
+            });
+            changeControls.append(label, changeButton);
+            change.append(summary, description, changeControls, result);
+            entry.append(change); list.append(entry);
         }
         if (!list.children.length) list.append(el("p", t("renewalNone"), "empty"));
     }
@@ -249,7 +312,8 @@
         event.preventDefault(); if (!authenticated || pending || job?.status === "running" || !runtimeAvailable) return;
         const provider = picker.value, input = {
             provider, certificate_id: $("acme-name").value.trim(), email: $("acme-email").value.trim(), domains: $("acme-domains").value.split(/[,\n]/).map(v => v.trim()).filter(Boolean), environment: $("acme-environment").value,
-            agree_tos: $("acme-tos").checked, confirm_production: $("acme-confirm-production").checked
+            agree_tos: $("acme-tos").checked, confirm_production: $("acme-confirm-production").checked,
+            certificate_key_type: $("acme-certificate-key-type").value
         };
         if (provider === "rfc2136") Object.assign(input, { dns_server: $("acme-dns").value.trim(), dns_port: Number($("acme-port").value), key_name: $("acme-key-name").value.trim(), key_secret: $("acme-secret").value, key_algorithm: $("acme-algorithm").value, sign_query: $("acme-sign-query").checked });
         else if (provider === "cloudflare") input.api_token = $("acme-cf-token").value;
@@ -286,7 +350,8 @@
         syncLocation,
         current: () => activeTab,
         reset() {
-            job = null; renewalLogs = {}; resetIssueFormJob = null; runtimeAvailable = true; $("renewal-list").replaceChildren(); resetIssueForm();
+            job = null; renewalLogs = {}; resetIssueFormJob = null; runtimeAvailable = true;
+            keyChangeDrafts.clear(); $("renewal-list").replaceChildren(); resetIssueForm();
             renderRuntime(null); render(null); selectTab("installed", false, false);
         }
     };

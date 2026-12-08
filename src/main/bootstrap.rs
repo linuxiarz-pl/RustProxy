@@ -123,7 +123,9 @@ enum AdminCommand {
 enum ConfigCommand {
     Get,
     Reload,
-    Apply { file: PathBuf },
+    Apply {
+        file: PathBuf,
+    },
     Validate {
         file: PathBuf,
         #[command(flatten)]
@@ -211,13 +213,33 @@ struct ServeOptions {
 
 #[derive(Args, Clone, Default)]
 struct HeadlessTlsArgs {
-    #[arg(long = "tls-cert-file", env = "RUST_PROXY_TLS_CERT_FILE", value_delimiter = ',', value_name = "PEM")]
+    #[arg(
+        long = "tls-cert-file",
+        env = "RUST_PROXY_TLS_CERT_FILE",
+        value_delimiter = ',',
+        value_name = "PEM"
+    )]
     tls_cert_file: Vec<PathBuf>,
-    #[arg(long = "tls-key-file", env = "RUST_PROXY_TLS_KEY_FILE", value_delimiter = ',', value_name = "PEM")]
+    #[arg(
+        long = "tls-key-file",
+        env = "RUST_PROXY_TLS_KEY_FILE",
+        value_delimiter = ',',
+        value_name = "PEM"
+    )]
     tls_key_file: Vec<PathBuf>,
-    #[arg(long = "tls-cert-dir", env = "RUST_PROXY_TLS_CERT_DIR", value_delimiter = ',', value_name = "DIR")]
+    #[arg(
+        long = "tls-cert-dir",
+        env = "RUST_PROXY_TLS_CERT_DIR",
+        value_delimiter = ',',
+        value_name = "DIR"
+    )]
     tls_cert_dir: Vec<PathBuf>,
-    #[arg(long = "acme-domains", env = "RUST_PROXY_ACME_DOMAINS", value_delimiter = ';', value_name = "NAMES")]
+    #[arg(
+        long = "acme-domains",
+        env = "RUST_PROXY_ACME_DOMAINS",
+        value_delimiter = ';',
+        value_name = "NAMES"
+    )]
     acme_domains: Vec<String>,
     #[arg(long = "acme-email", env = "RUST_PROXY_ACME_EMAIL")]
     acme_email: Option<String>,
@@ -230,7 +252,14 @@ struct HeadlessTlsArgs {
     #[arg(long = "acme-provider", env = "RUST_PROXY_ACME_PROVIDER",
         value_parser = ["http01", "cloudflare", "ovh", "rfc2136"])]
     acme_provider: Option<String>,
-    #[arg(long = "acme-dns-credentials", env = "RUST_PROXY_ACME_DNS_CREDENTIALS", value_name = "INI")]
+    #[arg(long = "acme-certificate-key-type", env = "RUST_PROXY_ACME_CERTIFICATE_KEY_TYPE",
+        value_parser = ["ecdsa_p256", "ecdsa_p384"])]
+    acme_certificate_key_type: Option<String>,
+    #[arg(
+        long = "acme-dns-credentials",
+        env = "RUST_PROXY_ACME_DNS_CREDENTIALS",
+        value_name = "INI"
+    )]
     acme_dns_credentials: Option<PathBuf>,
     #[arg(long = "acme-propagation-seconds", env = "RUST_PROXY_ACME_PROPAGATION_SECONDS",
         value_parser = clap::value_parser!(u64).range(10..=900))]
@@ -241,7 +270,12 @@ struct HeadlessTlsArgs {
     #[arg(long = "acme-auto", env = "RUST_PROXY_ACME_AUTO", action = clap::ArgAction::SetTrue,
         value_parser = clap::builder::BoolishValueParser::new())]
     acme_auto: bool,
-    #[arg(long = "route", env = "RUST_PROXY_ROUTES", value_delimiter = ';', value_name = "HOSTS=URLS")]
+    #[arg(
+        long = "route",
+        env = "RUST_PROXY_ROUTES",
+        value_delimiter = ';',
+        value_name = "HOSTS=URLS"
+    )]
     route: Vec<String>,
     #[arg(long = "force-https", env = "RUST_PROXY_FORCE_HTTPS", action = clap::ArgAction::SetTrue,
         value_parser = clap::builder::BoolishValueParser::new())]
@@ -275,7 +309,13 @@ impl HeadlessTlsArgs {
             "every --tls-cert-file needs a matching --tls-key-file (in the same order)"
         );
         let cwd = std::env::current_dir()?;
-        let absolute = |path: PathBuf| if path.is_absolute() { path } else { cwd.join(path) };
+        let absolute = |path: PathBuf| {
+            if path.is_absolute() {
+                path
+            } else {
+                cwd.join(path)
+            }
+        };
         let cert_files = self
             .tls_cert_file
             .into_iter()
@@ -295,6 +335,12 @@ impl HeadlessTlsArgs {
             agree_tos: self.acme_agree_tos,
             staging: self.acme_staging,
             provider: self.acme_provider,
+            certificate_key_type: self.acme_certificate_key_type.as_deref().map(
+                |value| match value {
+                    "ecdsa_p384" => rust_proxy::tls::AcmeCertificateKeyType::EcdsaP384,
+                    _ => rust_proxy::tls::AcmeCertificateKeyType::EcdsaP256,
+                },
+            ),
             dns_credentials: self.acme_dns_credentials.map(absolute),
             propagation_seconds: self.acme_propagation_seconds,
             renew_days: self.acme_renew_days,
@@ -471,7 +517,12 @@ async fn application() -> Result<()> {
             .await
         }
         Command::Tls {
-            action: TlsCommand::Renew { ids, force, dry_run },
+            action:
+                TlsCommand::Renew {
+                    ids,
+                    force,
+                    dry_run,
+                },
         } if cli.headless => {
             ensure!(
                 !dry_run,

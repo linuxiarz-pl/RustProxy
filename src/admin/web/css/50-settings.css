@@ -906,6 +906,35 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   gap: 10px 14px;
 }
 
+#panel-tls .certificate-acme-issuance {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+#panel-tls .certificate-acme-issuance-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#panel-tls .certificate-acme-issuance-fields>label {
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+
+#panel-tls .certificate-acme-issuance-fields select {
+  width: 100%;
+  min-width: 0;
+}
+
+#panel-tls .certificate-acme-issuance-help {
+  margin: 0;
+}
+
 .certificate-api-credentials {
   display: grid;
   gap: 7px;
@@ -5042,6 +5071,61 @@ button.cert-summary-tile:hover {
 #panel-tls .renewal-actions :is([data-action=renewalDisable], [data-action=renewalEnable]) {
   order: 9;
   margin-left: auto;
+}
+
+#panel-tls .certificate-key-change {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+#panel-tls .certificate-key-change-title {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#panel-tls .certificate-key-change>.fine {
+  margin: 6px 0 10px;
+}
+
+#panel-tls .certificate-key-change-controls {
+  display: grid;
+  grid-template-columns: minmax(220px, 440px) max-content;
+  gap: 10px 12px;
+  align-items: end;
+}
+
+#panel-tls .certificate-key-change-controls>label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+#panel-tls .certificate-key-change-controls select {
+  min-width: 0;
+  width: 100%;
+}
+
+#panel-tls .certificate-key-change-controls>button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+#panel-tls .certificate-key-change-result {
+  margin: 7px 0 0;
+}
+
+@media (max-width: 620px) {
+
+  #panel-tls .certificate-acme-issuance-fields,
+  #panel-tls .certificate-key-change-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #panel-tls .certificate-key-change-controls>button {
+    justify-self: start;
+  }
 }
 
 .certificate-source {

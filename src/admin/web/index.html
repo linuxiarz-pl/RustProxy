@@ -1281,12 +1281,23 @@
                                                 <label class="vh-wide"><span data-i18n="acmeDomains">DNS
                                                         names</span><input autocomplete="off" id="acme-domains"
                                                         placeholder="example.org, *.example.org" required="" /></label>
-                                                <label><span data-i18n="acmeEnvironment">CA environment</span><select
-                                                        id="acme-environment">
-                                                        <option data-i18n="acmeStaging" value="staging">Staging</option>
-                                                        <option data-i18n="acmeProduction" selected value="production">
-                                                            Production</option>
-                                                    </select></label>
+                                                <div class="vh-wide certificate-acme-issuance">
+                                                    <div class="certificate-acme-issuance-fields">
+                                                        <label><span data-i18n="acmeEnvironment">CA environment</span>
+                                                            <select id="acme-environment">
+                                                                <option data-i18n="acmeStaging" value="staging">Staging</option>
+                                                                <option data-i18n="acmeProduction" selected value="production">Production</option>
+                                                            </select>
+                                                        </label>
+                                                        <label><span data-i18n="certificateKeyChoice">Certificate key algorithm</span>
+                                                            <select id="acme-certificate-key-type">
+                                                                <option data-i18n="certificateKeyP256" value="ecdsa_p256" selected>ECDSA P-256</option>
+                                                                <option data-i18n="certificateKeyP384" value="ecdsa_p384">ECDSA P-384</option>
+                                                            </select>
+                                                        </label>
+                                                    </div>
+                                                    <p class="fine certificate-acme-issuance-help" data-i18n="certificateKeyIssueHelp"></p>
+                                                </div>
                                                 <label data-acme-provider="rfc2136"><span
                                                         data-i18n="acmeDnsServer"></span><input autocomplete="off"
                                                         id="acme-dns" maxlength="64" placeholder="10.0.0.53"

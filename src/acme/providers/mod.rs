@@ -14,13 +14,20 @@ async fn execute(
             data.key_file.clone(),
             &data.domains,
         )
-        .map(|mut cert| {
+        .and_then(|mut cert| {
+            let key_type = data.certificate_key_type.ok_or_else(||
+                anyhow::anyhow!("ACME worker omitted certificate key type"))?;
+            let actual = crate::tls::certificate_metadata(&directory, &cert.cert_file)?
+                .key_algorithm;
+            anyhow::ensure!(actual.as_deref() == Some(key_type.public_key_algorithm()),
+                "ACME certificate key does not match the requested algorithm");
             cert.issuer = Some(crate::tls::Issuer {
                 provider: data.provider,
                 environment: data.environment,
                 auto_renew: true,
+                certificate_key_type: Some(key_type),
             });
-            cert
+            Ok(cert)
         });
         if result.is_err() {
             for name in [data.cert_file, data.key_file] {

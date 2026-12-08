@@ -500,4 +500,6 @@ struct RenewRequest {
     dry_run: bool,
     #[serde(default)]
     force: bool,
+    #[serde(default)]
+    certificate_key_type: Option<crate::tls::AcmeCertificateKeyType>,
 }

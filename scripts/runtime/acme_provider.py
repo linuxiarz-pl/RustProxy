@@ -25,11 +25,12 @@ DIRECTORIES = {
     "production": "https://acme-v02.api.letsencrypt.org/directory",
 }
 ALGORITHMS = {"HMAC-SHA256", "HMAC-SHA384", "HMAC-SHA512"}
+CERTIFICATE_KEY_TYPES = {"ecdsa_p256": "secp256r1", "ecdsa_p384": "secp384r1"}
 MAX_INPUT = 16384
 MAX_PEM = 131072
 PROVIDERS = {"http01", "cloudflare", "ovh", "rfc2136"}
 SECRET_FIELDS = {"key_secret", "api_token", "application_key", "application_secret", "consumer_key", "credential_ini_b64"}
-COMMON_FIELDS = {"provider", "certificate_id", "email", "domains", "environment", "agree_tos", "confirm_production", "propagation_seconds"}
+COMMON_FIELDS = {"provider", "certificate_id", "email", "domains", "environment", "agree_tos", "confirm_production", "propagation_seconds", "certificate_key_type"}
 PROVIDER_FIELDS = {
     "http01": set(),
     "cloudflare": {"api_token"},
@@ -78,6 +79,9 @@ def validate(raw: object) -> dict:
     if provider == "http01" and any(isinstance(d, str) and d.startswith("*.") for d in names):
         raise AcmeError("acme.http01_no_wildcard")
     value["domains"] = list(dict.fromkeys(domain(d) for d in names))
+    value.setdefault("certificate_key_type", "ecdsa_p256")
+    if type(value["certificate_key_type"]) is not str or value["certificate_key_type"] not in CERTIFICATE_KEY_TYPES:
+        raise AcmeError("acme.invalid_certificate_key_type")
     value.setdefault("environment", "staging")
     if not isinstance(value["environment"], str) or value["environment"] not in DIRECTORIES:
         raise AcmeError("acme.invalid_environment")
@@ -166,12 +170,16 @@ def certbot_prefix(executable: str | None = None) -> list[str]:
         return [discovered]
     raise AcmeError("acme.certbot_not_installed")
 
-def certbot_command(value: dict, work: Path, credential_file: Path, command_prefix: list[str]) -> list[str]:
+def certbot_command(value: dict, work: Path, credential_file: Path,
+                    command_prefix: list[str], replace_key: bool = False) -> list[str]:
     args = [*command_prefix, "certonly", "--non-interactive", "--agree-tos", "--no-eff-email",
             "--email", value["email"], "--server", DIRECTORIES[value["environment"]],
-            "--cert-name", "rustproxy", "--keep-until-expiring", "--key-type", "ecdsa",
+            "--cert-name", "rustproxy", "--force-renewal" if replace_key else "--keep-until-expiring",
+            "--key-type", "ecdsa", "--elliptic-curve", CERTIFICATE_KEY_TYPES[value["certificate_key_type"]],
             "--config-dir", str(work / "config"), "--work-dir", str(work / "work"),
             "--logs-dir", str(work / "logs")]
+    if replace_key:
+        args.append("--new-key")
     if value["provider"] == "http01":
         args += ["--authenticator", "webroot", "--webroot-path", str(work.parent.parent / "acme-http01"),
                  "--preferred-challenges", "http-01"]
@@ -228,11 +236,17 @@ def issue(raw: dict, certificate_directory: Path, executable: str | None = None)
             credential_file.unlink(missing_ok=True)
             write_new(credential_file, credentials(value))
         try:
-            profile = {k: v for k, v in value.items() if k not in SECRET_FIELDS}
-            temporary = work / ("profile-" + uuid.uuid4().hex)
-            write_new(temporary, json.dumps(profile).encode())
-            os.replace(temporary, work / "profile.json")
-            args = certbot_command(value, work, credential_file, command_prefix)
+            previous = None
+            if (work / "profile.json").exists():
+                try:
+                    previous = json.loads(read_private(work / "profile.json"))
+                except (OSError, ValueError):
+                    raise AcmeError("acme.unsafe_profile") from None
+                if not isinstance(previous, dict) or any(previous.get(k) != value[k] for k in
+                                                          ("certificate_id", "provider", "environment")):
+                    raise AcmeError("acme.renewal_profile_mismatch")
+            replace_key = previous is not None and previous.get("certificate_key_type", "ecdsa_p256") != value["certificate_key_type"]
+            args = certbot_command(value, work, credential_file, command_prefix, replace_key)
             try:
                 result = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                         stderr=subprocess.DEVNULL, timeout=1200 + value["propagation_seconds"], check=False)
@@ -245,6 +259,13 @@ def issue(raw: dict, certificate_directory: Path, executable: str | None = None)
                 credential_file.unlink(missing_ok=True)
         cert = read_generated(work, "fullchain.pem")
         key = read_generated(work, "privkey.pem")
+        profile = {k: v for k, v in value.items() if k not in SECRET_FIELDS}
+        temporary = work / ("profile-" + uuid.uuid4().hex)
+        try:
+            write_new(temporary, json.dumps(profile).encode())
+            os.replace(temporary, work / "profile.json")
+        finally:
+            temporary.unlink(missing_ok=True)
         stem = "acme-" + uuid.uuid4().hex
         cert_path = certificate_directory / (stem + ".pem")
         key_path = certificate_directory / (stem + ".key")
@@ -259,7 +280,7 @@ def issue(raw: dict, certificate_directory: Path, executable: str | None = None)
             raise
         return {"provider": value["provider"], "certificate_id": value["certificate_id"], "environment": value["environment"],
                 "domains": value["domains"], "cert_file": cert_path.name, "key_file": key_path.name,
-                "staged": True}
+                "certificate_key_type": value["certificate_key_type"], "staged": True}
 
 def profile_directory(certificate_directory: Path, provider: str, environment: str, certificate_id: str) -> Path:
     suffix = "" if provider == "rfc2136" else "-" + provider
@@ -299,7 +320,7 @@ def certificate_dates(pem: bytes, executable: str | None = None) -> dict:
         raise AcmeError("acme.certificate_dates_invalid") from None
 
 def renewal_request(raw: object) -> dict:
-    if not isinstance(raw, dict) or set(raw) - {"action", "certificate_id", "provider", "environment", "cert_file", "key_file", "dry_run", "force", "credential_ini_b64"}:
+    if not isinstance(raw, dict) or set(raw) - {"action", "certificate_id", "provider", "environment", "cert_file", "key_file", "dry_run", "force", "credential_ini_b64", "certificate_key_type", "change_key_type"}:
         raise AcmeError("acme.invalid_renewal_request")
     if raw.get("action") != "renew" or raw.get("provider") not in PROVIDERS or raw.get("environment") not in DIRECTORIES:
         raise AcmeError("acme.invalid_renewal_request")
@@ -313,6 +334,13 @@ def renewal_request(raw: object) -> dict:
         raise AcmeError("acme.invalid_renewal_request")
     if raw.get("dry_run", False) and raw.get("force", False):
         raise AcmeError("acme.invalid_renewal_request")
+    key_type = raw.get("certificate_key_type")
+    if key_type is not None and (type(key_type) is not str or key_type not in CERTIFICATE_KEY_TYPES):
+        raise AcmeError("acme.invalid_certificate_key_type")
+    if type(raw.get("change_key_type", False)) is not bool:
+        raise AcmeError("acme.invalid_renewal_request")
+    if raw.get("change_key_type", False) and (not key_type or not raw.get("force") or raw.get("dry_run", False)):
+        raise AcmeError("acme.key_change_requires_force")
     if raw["provider"] != "http01":
         encoded = raw.get("credential_ini_b64")
         try:
@@ -323,10 +351,25 @@ def renewal_request(raw: object) -> dict:
             raise AcmeError("acme.invalid_api_credential")
     else:
         credential_ini = b""
-    value = dict(raw, dry_run=raw.get("dry_run", False), force=raw.get("force", False))
+    value = dict(raw, dry_run=raw.get("dry_run", False), force=raw.get("force", False),
+                 change_key_type=raw.get("change_key_type", False))
     value["credential_ini"] = credential_ini
     value.pop("credential_ini_b64", None)
     return value
+
+def renew_command(value: dict, work: Path, command_prefix: list[str]) -> list[str]:
+    args = [*command_prefix, "renew", "--cert-name", "rustproxy", "--non-interactive",
+            "--no-random-sleep-on-renew", "--no-directory-hooks",
+            "--config-dir", str(work / "config"), "--work-dir", str(work / "work"),
+            "--logs-dir", str(work / "logs")]
+    if value.get("certificate_key_type"):
+        args += ["--key-type", "ecdsa", "--elliptic-curve", CERTIFICATE_KEY_TYPES[value["certificate_key_type"]]]
+    if value["dry_run"]:
+        args.append("--dry-run")
+    elif value["force"]:
+        args += ["--force-renewal", "--new-key"]
+    return args
+
 
 def renew(raw: dict, certificate_directory: Path, executable: str | None = None) -> dict:
     """Renew ONE existing, consented lineage; never create a profile.
@@ -378,13 +421,7 @@ def renew(raw: dict, certificate_directory: Path, executable: str | None = None)
             installed_cert = read_private(certificate_directory / value["cert_file"], MAX_PEM)
             installed_key = read_private(certificate_directory / value["key_file"], MAX_PEM)
             old_dates = certificate_dates(installed_cert)
-            args = [*command_prefix, "renew", "--cert-name", "rustproxy", "--non-interactive",
-                    "--no-random-sleep-on-renew", "--no-directory-hooks",
-                    "--config-dir", str(work / "config"), "--work-dir", str(work / "work"), "--logs-dir", str(work / "logs")]
-            if value["dry_run"]:
-                args.append("--dry-run")
-            elif value["force"]:
-                args.append("--force-renewal")
+            args = renew_command(value, work, command_prefix)
             try:
                 result = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                         stderr=subprocess.DEVNULL, timeout=2100, check=False)
@@ -396,6 +433,8 @@ def renew(raw: dict, certificate_directory: Path, executable: str | None = None)
             if value["provider"] != "http01":
                 credential_file.unlink(missing_ok=True)
         output = {k: value[k] for k in ("provider", "certificate_id", "environment")}
+        if value.get("certificate_key_type"):
+            output["certificate_key_type"] = value["certificate_key_type"]
         output.update(domains=names, changed=False, staged=False, dry_run=value["dry_run"], **old_dates)
         if value["dry_run"]:
             return output

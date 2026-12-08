@@ -33,7 +33,7 @@ HTTP-01 cannot create wildcard certificates; use DNS-01. A staging certificate i
 
 1. Open **Certificates → Add certificate** and choose the provider/import method.
 2. Enter DNS names, a unique certificate ID, contact email where requested and provider-specific credentials or files.
-3. For HTTP-01, confirm public DNS and HTTP port 80 reach RustProxy even when a separate public HTTPS port is active. For DNS-01, validate authoritative DNS provider and propagation permissions.
+3. Select the **Certificate key algorithm**: **ECDSA P-256** (default, broad compatibility) or **ECDSA P-384** (stronger curve, some older clients incompatible). This is separate from the DNS-01 RFC 2136 *TSIG algorithm*. For HTTP-01, confirm public DNS and HTTP port 80 reach RustProxy even when a separate public HTTPS port is active. For DNS-01, validate authoritative DNS provider and propagation permissions.
 4. Run staging first when testing new credentials/DNS, then confirm production issuance deliberately.
 5. Wait for the job result; inspect errors under Certificates and the service logs.
 6. Assign the issued/imported certificate to the intended Vhost/listener and verify a real TLS handshake with the public hostname.
@@ -56,23 +56,29 @@ Managed certificates have configurable automatic renewal. RustProxy runs the sch
 
 ### Checking now or forcing a renewal
 
-Each managed certificate in **Certificates → Automatic renewal** has three actions:
+Each managed certificate in **Certificates → Automatic renewal** shows its **current certificate-key algorithm** and these actions:
 
-- **Check now**: runs `certbot renew` for that profile; Certbot decides whether the certificate is due (result `acme.not_due` otherwise).
-- **Force renewal now** (since 0.40.1): runs `certbot renew --force-renewal`, so a new certificate is requested from the CA even if the current one is far from expiry. Use it after a key compromise, a CA revocation, or when the names or chain must change immediately. The action asks for confirmation because every forced certificate counts against the CA rate limits (Let's Encrypt: 5 certificates for the same names per week). The current certificate stays active until the new pair is validated and deployed; the audit log records `acme.renew_forced`.
+- **Check now**: runs `certbot renew` for that profile; Certbot decides whether the certificate is due (result `acme.not_due` otherwise). An explicitly selected ECDSA curve is passed to Certbot and verified before activation.
+- **Force renewal now** (since 0.40.1): runs `certbot renew --force-renewal --new-key`, requesting a new certificate and **new private key with the existing algorithm** even if not due. Use after a key compromise or revocation or when replacing the certificate immediately is necessary. A confirmation warns about CA rate limits. The existing certificate stays active until the replacement validates and deploys; the audit log records `acme.renew_forced`.
 - **Validate renewal (dry run)**: tests the challenge against the staging CA and deploys nothing.
+- **Change algorithm and reissue**: visible below the renewal actions for each managed certificate, including certificates created before version 0.47.0. Select a **different** P-256 or P-384 curve and confirm: RustProxy reuses the saved ACME profile and DNS/HTTP validation setup, forces issuance with a **new private key**, checks the new certificate's real curve, then stores the new choice and activates it. No DNS tokens need to be re-entered. The old certificate remains active on failure; a successful migration persists the curve for future scheduled and manual renewals. This action is not available for externally managed PEM files. A reissue counts against CA rate limits.
+
+To reissue an existing P-384 certificate as another P-384 certificate with a new key, use **Force renewal now**; select P-256/P-384 in **Change algorithm and reissue** only when switching curves. Legacy ACME certificates with no saved curve retain their original Certbot lineage settings for ordinary renewal. Do not edit the selected curve on the certificate record alone: the replacement certificate and matching private key must first be obtained and verified.
 
 The same is available through the API and the local CLI:
 
 ```bash
-# API (session or API token with certificate permissions)
+# API (authenticated administrator session, with Origin/CSRF requirements)
 curl -X POST https://admin.example.com/api/acme/renew -H 'content-type: application/json' \
   -d '{"certificate_id":"site","force":true}'
+# change P-256 to P-384: force is required; dry_run must be false
+curl -X POST https://admin.example.com/api/acme/renew -H 'content-type: application/json' \
+  -d '{"certificate_id":"site","force":true,"certificate_key_type":"ecdsa_p384"}'
 # local CLI on the server (uses the administration listener)
 sudo rust-proxy --data-dir /var/lib/rustproxy tls renew --id site --force
 ```
 
-`force` cannot be combined with `dry_run`. The renewal runs in the background; the job and the result are shown in the panel. Headless mode has its own command, see [Headless: forcing a new certificate](HEADLESS.md#forcing-a-new-certificate-tls-renew---force).
+`force` cannot be combined with `dry_run`. `certificate_key_type` is optional on renewal and may be supplied only together with `force=true` to **change** the installed algorithm; allowed values are `ecdsa_p256` and `ecdsa_p384`. Supplying the current curve as a change is rejected (use `force` without a curve for that). Each newly imported ACME certificate stores its curve. After a successful migration the choice is stored per certificate and both normal and forced renewals pass that curve explicitly. Legacy certificates with no setting retain the existing Certbot lineage policy until the operator changes it. The current certificate stays active if Certbot fails or the new pair has the wrong curve. Renewal is asynchronous; status and results appear in the panel. This administrator route does **not** accept restricted certificate-only API tokens. Headless mode has its own command, see [Headless: forcing a new certificate](HEADLESS.md#forcing-a-new-certificate-tls-renew---force).
 
 After successful renewal, RustProxy validates the new pair and publishes it to new TLS handshakes without interrupting existing connections. Invalid/rejected material should leave the previous active pair in place. Keep room for archived ACME generations and monitor expiry; this is not an independent external expiry-alert service. **Do not run an overlapping system Certbot timer** against the RustProxy-managed ACME profiles.
 

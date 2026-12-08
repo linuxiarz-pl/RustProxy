@@ -10,6 +10,7 @@ async fn acme_renew(
         input.dry_run,
         input.force,
         false,
+        input.certificate_key_type,
     )
     .await?;
     Ok((StatusCode::ACCEPTED, Json(json!({"job":job}))).into_response())

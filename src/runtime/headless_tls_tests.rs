@@ -33,6 +33,7 @@ mod headless_tls_tests {
             email: "ops@example.com".into(),
             environment: "production".into(),
             provider: provider.into(),
+            certificate_key_type: crate::tls::AcmeCertificateKeyType::EcdsaP256,
             dns_credentials: (provider != "http01")
                 .then(|| std::path::PathBuf::from("/etc/rustproxy/dns.ini")),
             propagation_seconds: 60,
@@ -276,6 +277,7 @@ mod headless_tls_tests {
                 domains: vec!["www.example.com".into(), "example.com".into()],
                 cert_file: "acme-0123.pem".into(),
                 key_file: "acme-0123.key".into(),
+                certificate_key_type: None,
                 issued_at: 1,
                 auto: false,
             },
@@ -461,6 +463,37 @@ mod headless_tls_tests {
             .unwrap()
             .tls
             .is_empty());
+    }
+
+    #[test]
+    fn key_curve_setting_changes_headless_profile_identity() {
+        let p256 = acme(&[&["example.com"]], "http01");
+        let mut p384 = p256.clone();
+        p384.certificate_key_type = crate::tls::AcmeCertificateKeyType::EcdsaP384;
+        let entry = HeadlessAcmeEntry {
+            provider: p256.provider.clone(),
+            environment: p256.environment.clone(),
+            domains: vec!["example.com".into()],
+            cert_file: "acme-x.pem".into(),
+            key_file: "acme-x.key".into(),
+            issued_at: 1,
+            auto: false,
+            certificate_key_type: None,
+        };
+        assert!(entry.matches(&p256, &entry.domains));
+        assert!(!entry.matches(&p384, &entry.domains));
+        let parsed = options(
+            r#"{"headless":{"acme":{"domains":["example.com"],"email":"ops@example.com","agree_tos":true,"certificate_key_type":"ecdsa_p384"}}}"#,
+            HeadlessOptions::default(),
+        ).unwrap().tls.acme.unwrap();
+        assert_eq!(
+            parsed.certificate_key_type,
+            crate::tls::AcmeCertificateKeyType::EcdsaP384
+        );
+        assert!(options(
+            r#"{"headless":{"acme":{"domains":["example.com"],"email":"ops@example.com","agree_tos":true,"certificate_key_type":"rsa"}}}"#,
+            HeadlessOptions::default(),
+        ).is_err());
     }
 
     #[test]

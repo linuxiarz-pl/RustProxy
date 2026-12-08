@@ -269,6 +269,22 @@ fn server_config(
     }
     Ok(Arc::new(config))
 }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AcmeCertificateKeyType {
+    EcdsaP256,
+    EcdsaP384,
+}
+impl AcmeCertificateKeyType {
+    pub fn public_key_algorithm(self) -> &'static str {
+        match self {
+            Self::EcdsaP256 => "ECDSA P-256",
+            Self::EcdsaP384 => "ECDSA P-384",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Issuer {
@@ -276,6 +292,8 @@ pub struct Issuer {
     pub environment: String,
     #[serde(default = "renew_by_default")]
     pub auto_renew: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate_key_type: Option<AcmeCertificateKeyType>,
 }
 fn renew_by_default() -> bool {
     true
@@ -315,7 +333,11 @@ pub fn sni_certificate_id(certificates: &[Certificate], server_name: &str) -> Op
             let mut names: Vec<String> = certificate
                 .hosts
                 .iter()
-                .chain(if exact { [].iter() } else { certificate.covered_hosts.iter() })
+                .chain(if exact {
+                    [].iter()
+                } else {
+                    certificate.covered_hosts.iter()
+                })
                 .filter_map(|name| normalize_host_pattern(name).ok())
                 .collect();
             names.sort();

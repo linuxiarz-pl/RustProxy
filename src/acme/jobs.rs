@@ -26,7 +26,11 @@ impl Manager {
         dry_run: bool,
         force: bool,
         automatic: bool,
+        change_key_type: Option<AcmeCertificateKeyType>,
     ) -> Result<Job, ApiError> {
+        if change_key_type.is_some() && (!force || dry_run || automatic) {
+            return Err(ApiError(StatusCode::BAD_REQUEST, "acme.key_change_requires_force".into()));
+        }
         if force && (dry_run || automatic) {
             return Err(ApiError(
                 StatusCode::BAD_REQUEST,
@@ -57,6 +61,17 @@ impl Manager {
                 "acme.renewal_disabled".into(),
             ));
         }
+        if let Some(key_type) = change_key_type {
+            let dir = directory.clone();
+            let file = cert.cert_file.clone();
+            let actual = tokio::task::spawn_blocking(move ||
+                crate::tls::certificate_metadata(&dir, &file)
+                    .ok().and_then(|metadata| metadata.key_algorithm)
+            ).await.map_err(crate::auth::internal)?;
+            if actual.as_deref() == Some(key_type.public_key_algorithm()) {
+                return Err(ApiError(StatusCode::CONFLICT, "acme.key_change_same".into()));
+            }
+        }
         let slot = state
             .acme
             .slot
@@ -79,7 +94,9 @@ impl Manager {
             id: format!("{:032x}", rand::random::<u128>()),
             certificate_id: cert.id.clone(),
             status: "running",
-            kind: if dry_run {
+            kind: if change_key_type.is_some() {
+                "renewal-key-change"
+            } else if dry_run {
                 "renewal-dry-run"
             } else if force {
                 "renewal-forced"
@@ -95,7 +112,9 @@ impl Manager {
             provider: issuer.provider.clone(),
             domains,
             environment: issuer.environment.clone(),
-            message: if force {
+            message: if change_key_type.is_some() {
+                "acme.changing_key"
+            } else if force {
                 "acme.renewing_forced"
             } else {
                 "acme.renewing"
@@ -107,7 +126,9 @@ impl Manager {
             .store
             .audit(
                 &actor,
-                if dry_run {
+                if change_key_type.is_some() {
+                    "acme.key_change"
+                } else if dry_run {
                     "acme.renew_dry_run"
                 } else if force {
                     "acme.renew_forced"
@@ -120,7 +141,12 @@ impl Manager {
             .map_err(crate::auth::internal)?;
         *state.acme.job.lock().unwrap_or_else(|e| e.into_inner()) = Some(job.clone());
         let mut request = serde_json::json!({"action":"renew","certificate_id":cert.id,"provider":issuer.provider,
-            "environment":issuer.environment,"cert_file":cert.cert_file,"key_file":cert.key_file,"dry_run":dry_run,"force":force});
+            "environment":issuer.environment,"cert_file":cert.cert_file,"key_file":cert.key_file,"dry_run":dry_run,"force":force,
+            "change_key_type":change_key_type.is_some()});
+        if let Some(key_type) = change_key_type.or(issuer.certificate_key_type) {
+            request["certificate_key_type"] = serde_json::to_value(key_type)
+                .map_err(crate::auth::internal)?;
+        }
         if issuer.provider != "http01" {
             let data_dir = state.policy.data_dir.as_ref().ok_or_else(|| {
                 ApiError(StatusCode::CONFLICT, "acme.secret_store_unavailable".into())
@@ -147,8 +173,12 @@ impl Manager {
             let _slot = slot;
             let result = async {
                 let output = worker(&state, directory.clone(), raw).await?;
-                if !dry_run && output.get("changed") == Some(&Value::Bool(true)) {
-                    deploy_renewal(&state, &cert, &output, automatic).await?;
+                let changed = output.get("changed") == Some(&Value::Bool(true));
+                if change_key_type.is_some() && !changed {
+                    return Err("acme.key_change_unchanged".into());
+                }
+                if !dry_run && changed {
+                    deploy_renewal(&state, &cert, &output, automatic, change_key_type).await?;
                 }
                 Ok::<_, String>(output)
             }
@@ -167,7 +197,9 @@ impl Manager {
                     Ok(output) => {
                         let changed = !dry_run && output.get("changed") == Some(&Value::Bool(true));
                         finished.status = "complete";
-                        finished.message = if dry_run {
+                        finished.message = if change_key_type.is_some() && changed {
+                            "acme.key_changed"
+                        } else if dry_run {
                             "acme.renewal_test_ok"
                         } else if changed {
                             "acme.renewed"
@@ -220,6 +252,7 @@ async fn deploy_renewal(
     original: &Certificate,
     value: &Value,
     automatic: bool,
+    change_key_type: Option<AcmeCertificateKeyType>,
 ) -> Result<(), String> {
     let data: Output = serde_json::from_value(value.clone())
         .map_err(|_| "acme.invalid_worker_response".to_owned())?;
@@ -248,6 +281,19 @@ async fn deploy_renewal(
     .await
     .map_err(|_| "acme.validation_worker_failed".to_owned())?
     .map_err(|_| "acme.certificate_validation_failed".to_owned())?;
+    // Never deploy a key with a different curve, even if Certbot exited successfully.
+    let expected_key_type = change_key_type.or(original.issuer.as_ref().and_then(|i| i.certificate_key_type));
+    if let Some(expected) = expected_key_type {
+        let dir = state.policy.cert_dir.clone().ok_or("acme.no_certificate_directory")?;
+        let file = renewed.cert_file.clone();
+        let actual = tokio::task::spawn_blocking(move ||
+            crate::tls::certificate_metadata(&dir, &file)
+                .ok().and_then(|metadata| metadata.key_algorithm)
+        ).await.map_err(|_| "acme.validation_worker_failed".to_owned())?;
+        if actual.as_deref() != Some(expected.public_key_algorithm()) {
+            return Err("acme.certificate_key_mismatch".into());
+        }
+    }
     for _ in 0..3 {
         let snapshot = state.config.load_full();
         let Some(current) = snapshot
@@ -265,6 +311,7 @@ async fn deploy_renewal(
             || current.issuer.as_ref().is_none_or(|i| {
                 original.issuer.as_ref().is_none_or(|old| {
                     i.provider != old.provider || i.environment != old.environment
+                        || i.certificate_key_type != old.certificate_key_type
                 }) || (automatic && !i.auto_renew)
             })
         {
@@ -272,6 +319,11 @@ async fn deploy_renewal(
         }
         renewed.hosts = current.hosts.clone();
         renewed.issuer = current.issuer.clone();
+        if let Some(key_type) = change_key_type {
+            if let Some(issuer) = renewed.issuer.as_mut() {
+                issuer.certificate_key_type = Some(key_type);
+            }
+        }
         let mut config = snapshot.envelope.config.clone();
         let slot = config
             .tls
@@ -333,6 +385,7 @@ pub async fn renewal_loop(
                 false,
                 false,
                 true,
+                None,
             )
             .await
             {

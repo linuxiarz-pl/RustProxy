@@ -12,14 +12,35 @@ mod tests {
             key_file: format!("{id}.key"),
         };
         let certificates = vec![
-            cert("wide", &[], &["*.apps.example.org", "apps.example.org", "*.example.org", "example.org"]),
+            cert(
+                "wide",
+                &[],
+                &[
+                    "*.apps.example.org",
+                    "apps.example.org",
+                    "*.example.org",
+                    "example.org",
+                ],
+            ),
             cert("apps", &[], &["*.apps.example.org", "apps.example.org"]),
             cert("bound", &["shop.apps.example.org"], &[]),
         ];
-        assert_eq!(sni_certificate_id(&certificates, "web.apps.example.org").as_deref(), Some("apps"));
-        assert_eq!(sni_certificate_id(&certificates, "SHOP.apps.example.org.").as_deref(), Some("bound"));
-        assert_eq!(sni_certificate_id(&certificates, "www.example.org").as_deref(), Some("wide"));
-        assert_eq!(sni_certificate_id(&certificates, "a.b.apps.example.org"), None);
+        assert_eq!(
+            sni_certificate_id(&certificates, "web.apps.example.org").as_deref(),
+            Some("apps")
+        );
+        assert_eq!(
+            sni_certificate_id(&certificates, "SHOP.apps.example.org.").as_deref(),
+            Some("bound")
+        );
+        assert_eq!(
+            sni_certificate_id(&certificates, "www.example.org").as_deref(),
+            Some("wide")
+        );
+        assert_eq!(
+            sni_certificate_id(&certificates, "a.b.apps.example.org"),
+            None
+        );
         assert_eq!(sni_certificate_id(&certificates, "example.net"), None);
     }
 
@@ -28,11 +49,7 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(
-                dir.path(),
-                std::fs::Permissions::from_mode(0o700),
-            )
-            .unwrap();
+            std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
         }
         dir
     }
@@ -44,6 +61,7 @@ mod tests {
                 provider: "http01".into(),
                 environment: "production".into(),
                 auto_renew: true,
+                certificate_key_type: None,
             }),
             id: "managed".into(),
             covered_hosts: Vec::new(),
@@ -474,8 +492,14 @@ mod tests {
             covered: HashMap::from([("*.apps.h.example.test".to_string(), apps.clone())]),
             fallback: parent.clone(),
         };
-        assert!(Arc::ptr_eq(&resolver.named("x.h.example.test").unwrap(), &parent));
-        assert!(Arc::ptr_eq(&resolver.named("x.apps.h.example.test").unwrap(), &apps));
+        assert!(Arc::ptr_eq(
+            &resolver.named("x.h.example.test").unwrap(),
+            &parent
+        ));
+        assert!(Arc::ptr_eq(
+            &resolver.named("x.apps.h.example.test").unwrap(),
+            &apps
+        ));
         assert!(resolver.named("deep.x.h.example.test").is_none());
         assert_eq!(single_label_wildcard("a.b.c").as_deref(), Some("*.b.c"));
         assert_eq!(single_label_wildcard("a.b"), None);

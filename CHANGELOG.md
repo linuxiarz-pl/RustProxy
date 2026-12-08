@@ -2,6 +2,12 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.47.0 - ACME certificate key algorithms and controlled reissuance (source-only)
+
+- **Certificates → Generate:** CA environment and ECDSA P-256/P-384 selection share one aligned two-column row, with the TLS-versus-TSIG explanation below. New Let's Encrypt certificates default to P-256. The private Certbot worker passes the selected curve and RustProxy checks the actual public-key algorithm before importing.
+- **Certificates → Automatic renewal:** the current algorithm and **Change algorithm and reissue** controls are visible on every managed certificate, including ones from older releases. A different curve triggers an explicit, confirmed, forced CA issuance with a fresh private key and existing saved ACME credentials. The selected curve is stored per certificate only after validation and activation; unsuccessful attempts leave the active certificate unchanged. The ordinary **Check now** and **Force renewal now** actions preserve the existing curve; forced renewal rotates the private key even if a legacy Certbot profile had requested key reuse. Both ordinary and forced renewals pass the stored curve explicitly. Legacy profiles without a stored curve retain their own Certbot settings until the administrator switches algorithms.
+- **Headless ACME:** `acme.certificate_key_type`, `--acme-certificate-key-type` and `RUST_PROXY_ACME_CERTIFICATE_KEY_TYPE` select the curve for new headless certificates. A change to the requested curve invalidates the headless issuance state and requests a new key.
+
 ## 0.46.8 - Loki, fleet logging and per-output JSON formats
 
 - **Loki:** a dedicated bounded queue with batched POSTs (64 events / 128 KiB / approximately 500 ms), one retry for transient failures, optional `X-Scope-OrgID` tenant header and separate sent/error/drop counters with the last transport or HTTP error. The original access-log JSON line is preserved inside the Loki push payload; file and Logstash delivery remain independent.

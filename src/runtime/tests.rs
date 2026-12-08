@@ -173,14 +173,19 @@ mod cache_revision_tests {
             |c| c.cache.static_ignore_vary_cookie = !c.cache.static_ignore_vary_cookie,
             |c| c.cache.static_extensions.push("json".into()),
             |c| c.cache.cold_enabled = !c.cache.cold_enabled,
-            |c| c.cache.rules.push(serde_json::from_value(serde_json::json!(
+            |c| {
+                c.cache.rules.push(serde_json::from_value(serde_json::json!(
                 {"id": "x", "conditions": [{"field": "path", "operator": "prefix", "values": ["/a"]}],
-                 "actions": [{"type": "pass"}]})).unwrap()),
+                 "actions": [{"type": "pass"}]})).unwrap())
+            },
         ] {
             let mut changed = base.clone();
             change(&mut changed);
             assert_ne!(cache_revision(&changed), identity);
-            assert!(matches!(cache_invalidation(&base, &changed), CacheInvalidation::All(_)));
+            assert!(matches!(
+                cache_invalidation(&base, &changed),
+                CacheInvalidation::All(_)
+            ));
         }
 
         let mut cache = base.clone();
@@ -349,6 +354,7 @@ mod headless_config_tests {
                 provider: "cloudflare".into(),
                 environment: "staging".into(),
                 auto_renew: true,
+                certificate_key_type: None,
             }),
         });
         assert!(ensure_headless_supported(&config).is_err());

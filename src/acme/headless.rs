@@ -147,6 +147,7 @@ fn headless_acme_request(
     let mut request = serde_json::json!({
         "certificate_id": id,
         "provider": acme.provider,
+        "certificate_key_type": acme.certificate_key_type,
         "environment": acme.environment,
         "email": acme.email,
         "domains": names,
@@ -234,6 +235,7 @@ async fn headless_acme_deploy(
         domains: names.to_vec(),
         cert_file: certificate.cert_file.clone(),
         key_file: certificate.key_file.clone(),
+        certificate_key_type: Some(acme.certificate_key_type),
         issued_at: crate::auth::now(),
         auto,
     };
