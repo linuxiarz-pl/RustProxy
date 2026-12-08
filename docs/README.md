@@ -17,7 +17,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 - [Installation and updates](INSTALL.md): packages, source build, Docker image, first administrator, systemd and updates.
 - [Configuration](CONFIGURATION.md): SQLite or JSON configuration source, configuration map and changes that need a restart.
 - [HTTP policy rules](POLICY.md): 40 scenario presets with defaults and previews, condition builder, named ACLs, maps, variables, HAProxy subset import, header/list operations, stage order and cooperation with existing VCL.
-- [Headless mode](HEADLESS.md): proxy and load balancer configured only from a JSON file, without the panel.
+- [Headless mode](HEADLESS.md): proxy and load balancer configured only from a JSON file, without the panel, including global and per-Vhost TLS, security headers and ACL examples.
 - [Troubleshooting](TROUBLESHOOTING.md): symptom-based checks and a rollout checklist.
 
 ## Publishing services

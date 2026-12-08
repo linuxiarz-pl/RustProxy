@@ -51,6 +51,31 @@ sudo -u rustproxy rust-proxy --data-dir /var/lib/rustproxy config get > config.j
 
 The file can contain secrets: Docker agent tokens, client secrets of login providers and Basic Auth password hashes. Keep it `0600`, owned by root or the service account, and out of public repositories. Values that support it can come from the environment instead, for example the Prometheus token (`bearer_token_env`) or the Loki token, which you set in `/etc/rustproxy/environment`.
 
+## TLS policies, security headers and ACLs per Vhost
+
+Headless reads the **same configuration fields** as the full panel, including
+`tls.policy` (global), `vhosts[].tls_policy` (Vhost override),
+`global_security.security_headers`, `vhosts[].security_headers`,
+`vhosts[].acl`, `acl_profiles`, and `global_security.country_access`.
+There is no headless-specific TLS policy implementation. A Vhost override can
+only narrow the globally allowed versions, cipher suites and ECDHE groups;
+PQC/0-RTT can be disabled locally but not enabled when globally disabled.
+HTTP/3 requires an effectively identical global TLS policy.
+
+A complete [headless TLS + headers + ACL example](../examples/headless-tls-security.json)
+shows global TLS 1.2/1.3 with PQC, a Vhost with PQC disabled and classical
+X25519/P-256 groups, an explicit local HSTS opt-out, and a private-path IP ACL.
+It uses the minimal example's loopback backends and assumes a suitable HTTPS
+listener and trusted certificate for real deployment. In particular, do not
+copy the local HSTS opt-out unless that Vhost should intentionally disable HSTS.
+
+For GeoIP restrictions add `global_security.country_access` with `mode` set
+to `allow` or `block` and a list of ISO country codes (for example `PL`).
+The same field works in a Vhost's host policy and in the full panel; the
+GeoIP database must be available, and headless update/download settings are
+explicit (`geoip_updates.enabled` defaults to false). See
+[Access and authentication](ACCESS.md) for rule semantics.
+
 ## Minimal configuration
 
 The optional [HTTP policy](POLICY.md) format also works in headless mode. See

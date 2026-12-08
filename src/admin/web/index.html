@@ -4631,14 +4631,12 @@
                                     <h2 data-i18n="tlsPolicy">Global TLS policy</h2><span class="pill live"
                                         data-i18n="hotApply">LIVE APPLY</span>
                                 </div>
-                                <p class="fine" data-i18n="tlsPolicyHelp">Global defaults for TLS frontends. Per-vhost
-                                    overrides can narrow versions/ciphers. HTTP/3 requires TLS 1.3.</p>
+                                <p class="fine tls-policy-description" data-i18n="tlsPolicyHelp">This is the global TLS policy inherited by every TLS host in the application. Per-vhost policy may only narrow it. HTTP/3 requires TLS 1.3.</p>
                                 <div class="tls-default-cert-action">
                                     <div><strong data-i18n="tlsDefaultCertificateLabel">Default TLS certificate (SNI fallback)</strong>
                                         <p id="tls-policy-default-cert" class="fine"></p></div>
                                     <button type="button" class="outline" id="tls-policy-change-default-cert" data-i18n="tlsChangeDefaultCertificate">Change default certificate</button>
                                 </div>
-                                <p class="fine" data-i18n="tlsDefaultCertificateMismatchHint">A certificate whose SAN does not cover the scanned hostname receives SSL Labs grade M (mismatch). Select a trusted certificate covering the hostname; SNI-matched certificates take precedence over the fallback.</p>
                                 <div class="switch-grid tls-version-switches"><label class="check"><input class="switch"
                                             id="tls-policy-12" type="checkbox" /><span>TLS 1.2</span></label><label
                                         class="check"><input class="switch" id="tls-policy-13"
@@ -4647,41 +4645,85 @@
                                 <label><span data-i18n="tlsCiphers">Cipher suites (one per line; empty = rustls
                                         defaults)</span><textarea id="tls-policy-ciphers" rows="8"
                                         spellcheck="false"></textarea></label>
-                                <div class="tls-pqc-control">
-                                    <label class="check"><input class="switch" id="tls-policy-pqc" type="checkbox" />
-                                        <span data-i18n="tlsPqcLabel">Post-quantum key exchange
-                                            (PQC)</span>
-                                    </label>
-                                    <p class="fine" data-i18n="tlsPqcHelp">TLS 1.3 only: prioritize hybrid
-                                        X25519MLKEM768 with classic key exchanges as fallback. This is a key exchange
-                                        group, not a cipher suite. Disabled by default.</p>
-                                    <a href="/docs#doc=docs%2FTRANSPORT.md" target="_blank" rel="noopener noreferrer"
-                                        data-i18n="tlsPqcDocs">Learn about PQC, compatibility
-                                        and testing (documentation)</a>
+                                <section class="tls-policy-section tls-key-panel" aria-labelledby="tls-key-groups-heading">
+                                    <div class="tls-policy-section-title">
+                                        <h3 data-i18n="tlsKeyGroupsTitle" id="tls-key-groups-heading">Classical key exchange</h3>
+                                        <details class="metric-info tls-policy-info">
+                                            <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
+                                            <div class="metric-info-popover" role="note">
+                                                <p class="fine" data-i18n="tlsP384Help">Select the allowed TLS 1.2/1.3 ECDHE groups. At least one is required. These are separate from certificate key algorithms.</p>
+                                            </div>
+                                        </details>
+                                    </div>
+                                    <div class="tls-key-options">
+                                        <div class="tls-key-option">
+                                            <div class="tls-policy-section-title">
+                                                <strong data-i18n="tlsKxP384Name">P-384</strong>
+                                                <details class="metric-info tls-policy-info">
+                                                    <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
+                                                    <div class="metric-info-popover" role="note"><p class="fine" data-i18n="tlsKxP384Meta">secp384r1 / preferred</p></div>
+                                                </details>
+                                            </div>
+                                            <label class="check tls-feature-toggle"><input class="switch" id="tls-policy-p384" type="checkbox" checked /><span data-i18n="tlsOptionEnable">Enable</span></label>
+                                        </div>
+                                        <div class="tls-key-option">
+                                            <div class="tls-policy-section-title">
+                                                <strong data-i18n="tlsKxX25519Name">X25519</strong>
+                                                <details class="metric-info tls-policy-info">
+                                                    <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
+                                                    <div class="metric-info-popover" role="note"><p class="fine" data-i18n="tlsKxX25519Meta">Fast and broadly supported</p></div>
+                                                </details>
+                                            </div>
+                                            <label class="check tls-feature-toggle"><input class="switch" id="tls-policy-x25519" type="checkbox" checked /><span data-i18n="tlsOptionEnable">Enable</span></label>
+                                        </div>
+                                        <div class="tls-key-option">
+                                            <div class="tls-policy-section-title">
+                                                <strong data-i18n="tlsKxP256Name">P-256</strong>
+                                                <details class="metric-info tls-policy-info">
+                                                    <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
+                                                    <div class="metric-info-popover" role="note"><p class="fine" data-i18n="tlsKxP256Meta">secp256r1 / older TLS 1.2 clients</p></div>
+                                                </details>
+                                            </div>
+                                            <label class="check tls-feature-toggle"><input class="switch" id="tls-policy-p256" type="checkbox" checked /><span data-i18n="tlsOptionEnable">Enable</span></label>
+                                        </div>
+                                    </div>
+                                    <p class="fine tls-key-group-summary" id="tls-policy-key-exchange"></p>
+                                </section>
+                                <div class="tls-feature-grid">
+                                    <section class="tls-policy-section tls-feature-panel" aria-labelledby="tls-pqc-heading">
+                                        <div class="tls-feature-head">
+                                            <div class="tls-feature-main">
+                                                <div class="tls-policy-section-title">
+                                                    <h3 id="tls-pqc-heading" data-i18n="tlsPqcLabel">Post-quantum key exchange (PQC)</h3>
+                                                    <details class="metric-info tls-policy-info">
+                                                        <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
+                                                        <div class="metric-info-popover" role="note">
+                                                            <p class="fine" data-i18n="tlsPqcHelp">TLS 1.3: hybrid X25519MLKEM768, with classical key exchange as fallback.</p>
+                                                            <a href="/docs#doc=docs%2FTRANSPORT.md" target="_blank" rel="noopener noreferrer" data-i18n="tlsPqcDocs">PQC: compatibility and testing</a>
+                                                        </div>
+                                                    </details>
+                                                </div>
+                                            </div>
+                                            <label class="check tls-feature-toggle"><input class="switch" id="tls-policy-pqc" type="checkbox" /><span data-i18n="tlsOptionEnable">Enable</span></label>
+                                        </div>
+                                    </section>
+                                    <section class="tls-policy-section tls-feature-panel" aria-labelledby="tls-early-heading">
+                                        <div class="tls-feature-head">
+                                            <div class="tls-feature-main">
+                                                <div class="tls-policy-section-title">
+                                                    <h3 id="tls-early-heading" data-i18n="tlsEarlyLabel">TLS 1.3 early data (0-RTT)</h3>
+                                                    <details class="metric-info tls-policy-info">
+                                                        <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
+                                                        <div class="metric-info-popover" role="note">
+                                                            <p class="fine" data-i18n="tlsEarlyHelp">Resumed TLS 1.3 connections can send eligible requests before handshake completion.</p>
+                                                        </div>
+                                                    </details>
+                                                </div>
+                                            </div>
+                                            <label class="check tls-feature-toggle"><input class="switch" id="tls-policy-early" type="checkbox" /><span data-i18n="tlsOptionEnable">Enable</span></label>
+                                        </div>
+                                    </section>
                                 </div>
-                                <div class="tls-pqc-control">
-                                    <span class="small-label" data-i18n="tlsKeyGroupsTitle">Allowed classical key exchange groups (TLS 1.2/1.3)</span>
-                                    <label class="check"><input class="switch" id="tls-policy-p384" type="checkbox" checked />
-                                        <span data-i18n="tlsP384Label">Allow ECDHE P-384 (secp384r1; preferred)</span>
-                                    </label>
-                                    <label class="check"><input class="switch" id="tls-policy-x25519" type="checkbox" checked />
-                                        <span data-i18n="tlsKxX25519">Allow X25519</span>
-                                    </label>
-                                    <label class="check"><input class="switch" id="tls-policy-p256" type="checkbox" checked />
-                                        <span data-i18n="tlsKxP256">Allow ECDHE P-256 (secp256r1)</span>
-                                    </label>
-                                    <p class="fine" data-i18n="tlsP384Help">P-384 is already preferred over other classical groups in rustls. The server and client still negotiate a mutually supported group. Disabling a group removes it from future handshakes; restricting to P-384 decreases compatibility. Hybrid PQC, when enabled, is offered first.</p>
-                                </div>
-                                <div class="tls-pqc-control">
-                                    <label class="check"><input class="switch" id="tls-policy-early" type="checkbox" />
-                                        <span data-i18n="tlsEarlyLabel">TLS 1.3 early data (0-RTT)</span>
-                                    </label>
-                                    <p class="fine" data-i18n="tlsEarlyHelp">Resumed TLS 1.3 and HTTP/3 connections
-                                        can send the first request without waiting for the handshake. Only GET, HEAD
-                                        and OPTIONS run early (backends receive Early-Data: 1); other requests get 425
-                                        Too Early and are retried by the client. Disabled by default.</p>
-                                </div>
-                                <p class="fine" id="tls-policy-key-exchange"></p>
                                 <p class="fine tls-policy-effective" id="tls-policy-effective"></p>
                                 <p class="fine" id="tls-policy-available"></p>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"

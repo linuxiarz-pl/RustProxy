@@ -3524,6 +3524,294 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   gap: 8px;
 }
 
+/* Compact TLS guidance uses the same accessible info disclosure as other settings. */
+.tls-policy-info,
+.tls-config-help {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 3px 0 6px;
+}
+
+.tls-config-help .metric-info-popover,
+.tls-policy-info .metric-info-popover {
+  right: auto;
+  left: 0;
+  z-index: 80;
+}
+
+.tls-config-presets .tls-config-help {
+  margin: 0;
+}
+
+.tls-config-certs {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  grid-column: 1 / -1;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--rp-surface-inner);
+}
+
+.tls-config-certs-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.tls-config-certs-heading>.tls-config-help {
+  margin: 0;
+}
+
+.tls-config-cert-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 8px;
+}
+
+.tls-config-cert-row {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  padding: 9px 10px;
+  background: var(--panel2);
+}
+
+.tls-config-cert-row-heading {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  grid-template-areas: "icon primary" ". meter";
+  align-items: center;
+  gap: 5px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.tls-config-cert-row-heading::-webkit-details-marker {
+  display: none;
+}
+
+.tls-config-cert-row-heading::before {
+  grid-area: icon;
+  content: "+";
+  color: var(--muted);
+  font: 600 14px/1 var(--mono);
+}
+
+.tls-config-cert-row[open]>.tls-config-cert-row-heading::before {
+  content: "-";
+}
+
+.tls-config-cert-primary {
+  display: flex;
+  grid-area: primary;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tls-config-cert-primary strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tls-config-cert-count {
+  font: 600 13px/1.2 var(--mono);
+}
+
+.tls-config-cert-meter {
+  display: block;
+  grid-area: meter;
+  overflow: hidden;
+  height: 3px;
+  margin-top: 9px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.tls-config-cert-meter i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.tls-config-cert-ids {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  margin-top: 9px;
+}
+
+.tls-config-cert-ids code {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Shared, unframed TLS controls. ECDHE, PQC and 0-RTT remain separate. */
+.tls-policy-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--rp-surface-inner);
+}
+
+.tls-policy-description {
+  margin: 0 0 4px;
+}
+
+.tls-key-panel {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.tls-policy-section-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.tls-policy-section-title h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tls-policy-section-title .tls-policy-info {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.tls-key-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+
+/* Names and contextual help on the left, switches aligned on the right. */
+.tls-key-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.tls-key-option .tls-policy-section-title {
+  min-width: 0;
+  gap: 8px;
+}
+
+.tls-key-option .tls-policy-section-title strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tls-key-option .tls-feature-toggle {
+  margin-left: auto !important;
+}
+
+.tls-key-option:has(input:disabled) {
+  opacity: .6;
+}
+
+.tls-feature-toggle:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tls-key-option input.switch,
+.tls-feature-toggle input.switch {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.tls-key-group-summary {
+  margin: 0;
+}
+
+.tls-key-group-summary:empty {
+  display: none;
+}
+
+.tls-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.tls-feature-panel {
+  gap: 0;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+}
+
+.tls-feature-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-width: 0;
+  gap: 12px;
+}
+
+.tls-feature-main {
+  min-width: 0;
+}
+
+.tls-feature-toggle {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  white-space: nowrap;
+  margin: 0 !important;
+}
+
+.tls-feature-toggle span {
+  font-size: 11px;
+}
+
+.tls-policy-info .metric-info-popover a {
+  display: inline-block;
+  font-size: 11px;
+  margin-top: 6px;
+  color: var(--accent);
+}
+
+.tls-override-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tls-override-row>.check,
+.tls-override-row>.metric-info {
+  margin: 0 !important;
+}
+
+@media (max-width: 720px) {
+  .tls-feature-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .tls-config-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -3592,6 +3880,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   grid-template-columns: auto minmax(0, 1fr);
   gap: 14px;
   align-items: center;
+  grid-column: 1 / -1;
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
@@ -3674,6 +3963,8 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 }
 
 .is-warn>.tls-config-mark,
+.is-group>.tls-config-mark,
+.is-certificate>.tls-config-mark,
 .is-ecdsa>.tls-config-mark {
   color: var(--notice-text);
 }
@@ -7647,18 +7938,6 @@ html[data-button-style=compact] .file-log-tab {
   line-height: 1.5;
   letter-spacing: .06em;
   vertical-align: middle;
-}
-
-.tls-config-certs {
-  display: grid;
-  gap: 6px;
-  grid-column: 1 / -1;
-}
-
-.tls-config-cert-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .tls-config-cert-warning {
