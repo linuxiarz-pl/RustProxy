@@ -202,7 +202,10 @@ for (const id of ["global-country-mode", "global-ua-block-enabled", "global-ip-e
     $(id)?.addEventListener("change", syncGlobalSecurityControls);
 }
 for (const id of ["global-security-form", "global-security-headers-form"]) {
-    for (const type of ["input", "change"]) $(id)?.addEventListener(type, () => setSettingsDirty(id));
+    for (const type of ["input", "change"]) $(id)?.addEventListener(type, () => {
+        setSettingsDirty(id);
+        if (id === "global-security-headers-form") window.rustProxyTlsConfigurator?.refresh();
+    });
 }
 function effectiveCacheMemory() {
     const d = latestStatus?.system || {}, host = Number(d.memory_total_bytes), cgroup = Number(d.cgroup_memory_max_bytes);

@@ -44,6 +44,10 @@ pub struct ProtocolPolicy {
     pub cipher_suites: Vec<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub post_quantum: bool,
+    /// None enables P-384 for global/legacy policies and inherits the global
+    /// setting in per-vhost overrides. Some(false) removes the ECDHE group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secp384r1: Option<bool>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub early_data: bool,
 }
@@ -58,11 +62,23 @@ impl Default for ProtocolPolicy {
             tls13: true,
             cipher_suites: Vec::new(),
             post_quantum: false,
+            secp384r1: None,
             early_data: false,
         }
     }
 }
 impl ProtocolPolicy {
+    pub fn p384_enabled(&self) -> bool {
+        self.secp384r1.unwrap_or(true)
+    }
+
+    /// Resolve a missing vhost P-384 setting against the global policy.
+    pub fn with_inherited_p384(&self, global: &Self) -> Self {
+        let mut policy = self.clone();
+        policy.secp384r1 = Some(self.secp384r1.unwrap_or(global.p384_enabled()));
+        policy
+    }
+
     pub fn validate(&self) -> Result<()> {
         ensure!(
             self.tls12 || self.tls13,
@@ -130,6 +146,10 @@ impl ProtocolPolicy {
         self.validate()?;
         global.validate()?;
         ensure!(
+            self.secp384r1 != Some(true) || global.p384_enabled(),
+            "per-vhost secp384r1 cannot be enabled when disabled globally"
+        );
+        ensure!(
             !self.post_quantum || global.post_quantum,
             "per-vhost post-quantum key exchange must be enabled globally"
         );
@@ -179,6 +199,18 @@ fn base_provider(post_quantum: bool) -> rustls::crypto::CryptoProvider {
     provider
 }
 
+/// Prefer P-384 among classic key shares while keeping PQC hybrid first.
+/// Both ring and aws-lc-rs support SECP384R1 in TLS 1.2 and TLS 1.3.
+fn configure_p384(provider: &mut rustls::crypto::CryptoProvider, policy: &ProtocolPolicy) {
+    let group = rustls::NamedGroup::secp384r1;
+    if !policy.p384_enabled() {
+        provider.kx_groups.retain(|candidate| candidate.name() != group);
+    } else if let Some(position) = provider.kx_groups.iter().position(|candidate| candidate.name() == group) {
+        let selected = provider.kx_groups.remove(position);
+        provider.kx_groups.insert(if policy.post_quantum { 1 } else { 0 }, selected);
+    }
+}
+
 pub(crate) fn quic_initial_suite(post_quantum: bool) -> Option<rustls::SupportedCipherSuite> {
     base_provider(post_quantum)
         .cipher_suites
@@ -207,9 +239,9 @@ pub fn cipher_suite_names_for(post_quantum: bool) -> Vec<String> {
 
 impl ProtocolPolicy {
     pub fn key_exchange_groups(&self) -> Vec<String> {
-        base_provider(self.post_quantum)
-            .kx_groups
-            .iter()
+        let mut provider = base_provider(self.post_quantum);
+        configure_p384(&mut provider, self);
+        provider.kx_groups.iter()
             .map(|group| format!("{:?}", group.name()))
             .collect()
     }
@@ -218,6 +250,7 @@ impl ProtocolPolicy {
 pub(crate) fn provider_for(policy: &ProtocolPolicy) -> Result<rustls::crypto::CryptoProvider> {
     policy.validate()?;
     let mut provider = base_provider(policy.post_quantum);
+    configure_p384(&mut provider, policy);
     if !policy.cipher_suites.is_empty() {
         provider.cipher_suites.retain(|suite| {
             let name = format!("{:?}", suite.suite());

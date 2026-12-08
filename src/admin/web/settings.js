@@ -434,18 +434,29 @@
     window.rustProxySystemInfo?.render(latestStatus);
 
     const policy = envelope.config.tls?.policy || { tls12: true, tls13: true, cipher_suites: [] };
-    if (!settingsDirty.has("tls-policy-form")) { $("tls-policy-12").checked = policy.tls12 !== false; $("tls-policy-13").checked = policy.tls13 !== false; $("tls-policy-ciphers").value = (policy.cipher_suites || []).join("\n"); $("tls-policy-pqc").checked = policy.post_quantum === true; $("tls-policy-early").checked = policy.early_data === true; }
+    if (!settingsDirty.has("tls-policy-form")) { $("tls-policy-12").checked = policy.tls12 !== false; $("tls-policy-13").checked = policy.tls13 !== false; $("tls-policy-ciphers").value = (policy.cipher_suites || []).join("\n"); $("tls-policy-pqc").checked = policy.post_quantum === true; $("tls-policy-p384").checked = policy.secp384r1 !== false; $("tls-policy-early").checked = policy.early_data === true; }
     const available = latestStatus?.tls?.cipher_suites || [];
     const effective = latestStatus?.tls?.effective_cipher_suites || [];
     const kxGroups = latestStatus?.tls?.key_exchange_groups || [];
     $("tls-policy-key-exchange").textContent = kxGroups.length ? `${t("tlsPqcKeyExchangeGroups")}: ${kxGroups.join(", ")}` : "";
     $("tls-policy-effective").textContent = effective.length ? `${t("tlsEffectiveCiphers")}: ${effective.join(", ")}` : "";
     $("tls-policy-available").textContent = available.length ? `${t("tlsAvailableCiphers")}: ${available.join(", ")}` : "";
+    const defaultId = envelope.config.tls?.default_certificate;
+    $("tls-policy-default-cert").textContent = defaultId || t("tlsDefaultCertificateFallback");
     window.rustProxyTlsConfigurator?.refresh();
     renderAlertSettings();
     window.rustProxyCertificateApi?.render();
     if (authenticated && active === "certificate-api") void window.rustProxyCertificateApi?.load?.();
   }
+  $("tls-policy-change-default-cert").addEventListener("click", () => {
+    setPanel("tls");
+    window.rustProxyCertificates?.select("installed");
+    const id = envelope?.config?.tls?.default_certificate;
+    if (id) {
+      const row = [...document.querySelectorAll("#certificate-list .certificate-row")].find(item => item.dataset.certificateId === id);
+      if (row) { row.open = true; row.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    }
+  });
   $("geoip-format").addEventListener("change", syncGeoipFormat); $("geoip-enabled").addEventListener("change", syncGeoipFormat);
   bindSettingsForm("geoip-form", next => {
     next.geoip_updates = {
@@ -519,7 +530,7 @@
     if (chosenSuites.length && $("tls-policy-13").checked && !chosenSuites.some(name => name.startsWith("TLS13_"))) throw fieldError($("tls-policy-13"), t("tlsSuitesTls13Required"));
     if (chosenSuites.length && $("tls-policy-12").checked && !chosenSuites.some(name => !name.startsWith("TLS13_"))) throw fieldError($("tls-policy-12"), t("tlsSuitesTls12Required"));
     if ($("tls-policy-early").checked && !$("tls-policy-13").checked) throw fieldError($("tls-policy-13"), t("tlsEarlyTls13Required"));
-    next.tls ||= {}; next.tls.policy = { tls12: $("tls-policy-12").checked, tls13: $("tls-policy-13").checked, cipher_suites: $("tls-policy-ciphers").value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean), post_quantum: $("tls-policy-pqc").checked, early_data: $("tls-policy-early").checked };
+    next.tls ||= {}; next.tls.policy = { tls12: $("tls-policy-12").checked, tls13: $("tls-policy-13").checked, cipher_suites: $("tls-policy-ciphers").value.split(/[\n,]+/).map(v => v.trim()).filter(Boolean), post_quantum: $("tls-policy-pqc").checked, secp384r1: $("tls-policy-p384").checked, early_data: $("tls-policy-early").checked };
   }, "tls");
   $("admin-tls").addEventListener("change", () => { $("admin-certificate").disabled = !$("admin-tls").checked; });
   $("prometheus-form").addEventListener("input", example);

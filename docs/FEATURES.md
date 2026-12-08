@@ -55,7 +55,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Country allow/deny lists with automatic GeoIP database updates and a searchable country picker in global and Vhost security settings.
 - Request rate limiting per Vhost and globally, with burst and `Retry-After`.
 - HTTP method policy, request Content-Type denylist and User-Agent blocking.
-- Security headers: HSTS, CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy, `nosniff`.
+- Security headers: global HSTS with optional advanced `includeSubDomains`/preload, inheritable or explicitly overridden (including disabled) per Vhost; CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy, `nosniff`.
 - HTTP Basic authentication with Argon2 hashes and brute-force limits.
 - Forward Auth with Tinyauth, Authelia and authentik; OIDC (Authorization Code + PKCE) with Authelia, authentik, Pocket ID and compatible providers.
 - Fail-closed authentication errors, identity header stripping and private/no-store responses for authenticated content.

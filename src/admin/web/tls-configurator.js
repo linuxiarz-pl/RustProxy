@@ -33,7 +33,27 @@ window.rustProxyTlsConfigurator = (() => {
     const bits = cipher === "AES-128-GCM" ? 128 : 256;
     return { name, tls13, auth, cipher, bits, gcm: cipher.includes("GCM"), hash: (name.match(/SHA(\d+)$/) || [])[1] ? `SHA-${name.match(/SHA(\d+)$/)[1]}` : "" };
   }
-  function build({ textarea, box12, box13, pqc, after, global = null, certificates = null, active = () => true, onChange = () => { }, quic = true }) {
+  function effectiveHsts(globalHsts, localHsts, override = false) {
+    return (override || localHsts?.enabled === true) ? (localHsts || { enabled: false }) : (globalHsts || { enabled: false });
+  }
+  function estimateGrade({ suites, tls12: allow12, tls13: allow13, pqc: usePqc, p384 = true, hsts: policy }) {
+    // SSL Labs 2009r (2025): TLS 1.3 and valid HSTS are required to avoid A-;
+    // A+ also needs long-lived HSTS (at least 180 days). This is only an
+    // estimate: it cannot test certificate trust, hostname coverage or exploits.
+    const maxAge = Number(policy?.max_age_seconds);
+    const validHsts = policy?.enabled === true && Number.isFinite(maxAge) && maxAge > 0 && maxAge <= 63072000
+      && (!policy.preload || (policy.include_subdomains === true && maxAge >= 31536000));
+    const longHsts = validHsts && maxAge >= 15552000;
+    const tls13 = allow13 && suites.some(name => meta(name).tls13), tls12 = allow12 && suites.some(name => !meta(name).tls13);
+    const weakest = Math.min(...suites.filter(name => (meta(name).tls13 ? allow13 : allow12)).map(name => meta(name).bits), 256);
+    // A P-384-capable handshake can reach 100% key exchange strength. Its
+    // actual SSL Labs score still depends on the certificate and negotiated
+    // handshake (which this offline indicator cannot inspect).
+    const score = { protocol: tls13 ? (tls12 ? 95 : 100) : tls12 ? 90 : 0, exchange: usePqc || p384 ? 100 : 90, cipher: weakest >= 256 ? 100 : 90 };
+    const letter = !tls13 && !tls12 ? "-" : !tls13 || !validHsts ? "A-" : longHsts ? "A+" : "A";
+    return { letter, score, hsts: validHsts, longHsts, tls13, tls12 };
+  }
+  function build({ textarea, box12, box13, pqc, p384 = null, after, global = null, hsts = null, certificates = null, active = () => true, onChange = () => { }, quic = true }) {
     const root = el("div", undefined, "tls-configurator");
     after.after(root);
     const presets = el("div", undefined, "tls-config-presets");
@@ -106,12 +126,13 @@ window.rustProxyTlsConfigurator = (() => {
       return table;
     }
     function grade(suites) {
-      const hsts = envelope?.config?.global_security?.security_headers?.hsts?.enabled === true;
-      const tls13 = box13.checked && suites.some(name => meta(name).tls13), tls12 = box12.checked && suites.some(name => !meta(name).tls13);
-      const weakest = Math.min(...suites.filter(name => (meta(name).tls13 ? box13.checked : box12.checked)).map(name => meta(name).bits), 256);
-      const score = { protocol: tls13 ? (tls12 ? 95 : 100) : 90, exchange: pqc.checked ? 100 : 90, cipher: weakest >= 256 ? 100 : 90 };
-      const letter = !tls13 && !tls12 ? "-" : tls13 && hsts ? "A+" : "A";
-      return { letter, score, hsts, tls13, tls12 };
+      const policy = hsts?.() ?? {
+        enabled: $("global-hsts-enabled")?.checked === true,
+        max_age_seconds: $("global-hsts-age")?.value ?? 31536000,
+        include_subdomains: $("global-hsts-sub")?.checked === true,
+        preload: $("global-hsts-preload")?.checked === true,
+      };
+      return estimateGrade({ suites, tls12: box12.checked, tls13: box13.checked, pqc: pqc.checked, p384: p384?.checked !== false, hsts: policy });
     }
     function clientState(client, suites) {
       if (client.impossible) return "impossible";
@@ -135,7 +156,8 @@ window.rustProxyTlsConfigurator = (() => {
       item(true, "tlsCheckForwardSecrecy"); item(true, "tlsCheckAead"); item(true, "tlsCheckNoLegacy");
       item(result.tls13, result.tls13 ? "tlsCheckTls13" : "tlsCheckNoTls13");
       item(pqc.checked, pqc.checked ? "tlsCheckPqc" : "tlsCheckNoPqc");
-      item(result.hsts, result.hsts ? "tlsCheckHsts" : "tlsCheckNoHsts");
+      item(p384?.checked !== false, p384?.checked !== false ? "tlsCheckP384" : "tlsCheckNoP384");
+      item(result.longHsts, result.longHsts ? "tlsCheckHstsLong" : result.hsts ? "tlsCheckHstsShort" : "tlsCheckNoHsts");
       const compat = el("div", undefined, "tls-config-compat");
       compat.append(el("span", t("tlsCompatibility"), "small-label"));
       const list = el("ul");
@@ -197,23 +219,23 @@ window.rustProxyTlsConfigurator = (() => {
       onChange();
       render();
     });
-    for (const box of [box12, box13, pqc]) box.addEventListener("change", render);
+    for (const box of [box12, box13, pqc, p384].filter(Boolean)) box.addEventListener("change", render);
     render();
     return { root, refresh: render };
   }
   function attach() {
-    const textarea = $("tls-policy-ciphers"), box12 = $("tls-policy-12"), box13 = $("tls-policy-13"), pqc = $("tls-policy-pqc");
+    const textarea = $("tls-policy-ciphers"), box12 = $("tls-policy-12"), box13 = $("tls-policy-13"), pqc = $("tls-policy-pqc"), p384 = $("tls-policy-p384");
     if (!textarea || textarea.dataset.tlsConfigurator) return null;
     textarea.dataset.tlsConfigurator = "1";
     for (const id of ["tls-policy-effective", "tls-policy-available"]) { const node = $(id); if (node) node.hidden = true; }
     const versionSwitches = box12.closest(".tls-version-switches"); if (versionSwitches) versionSwitches.hidden = true;
     const holder = textarea.closest("label"); if (holder) holder.hidden = true; else textarea.hidden = true;
-    return build({ textarea, box12, box13, pqc, after: holder || textarea });
+    return build({ textarea, box12, box13, pqc, p384, after: holder || textarea });
   }
   function mount(options) {
     for (const input of [options.textarea, options.box12, options.box13]) { const label = input.closest("label"); if (label) label.hidden = true; else input.hidden = true; }
     return build({ quic: false, ...options, after: options.textarea.closest("label") || options.textarea });
   }
   let instance = null;
-  return { refresh() { if (!instance) instance = attach(); else instance.refresh(); }, mount, meta };
+  return { refresh() { if (!instance) instance = attach(); else instance.refresh(); }, mount, meta, effectiveHsts, estimateGrade };
 })();

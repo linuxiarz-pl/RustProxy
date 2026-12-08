@@ -931,6 +931,7 @@ mod tests {
             tls13: false,
             cipher_suites: vec![],
             post_quantum: false,
+            secp384r1: None,
             early_data: false,
         });
         assert!(compile(c, 1, &policy()).is_ok());
@@ -968,6 +969,18 @@ mod tests {
         config.vhosts[0].tls_policy = Some(crate::tls::ProtocolPolicy::default());
         assert!(compile(config.clone(), 1, &policy()).is_ok());
         config.tls.policy.post_quantum = false;
+        assert!(compile(config, 1, &policy()).is_ok());
+    }
+
+    #[test]
+    fn p384_legacy_vhost_override_inherits_global_disabled_setting() {
+        let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        config.tls.policy.secp384r1 = Some(false);
+        config.vhosts[0].tls_policy = Some(crate::tls::ProtocolPolicy::default());
+        assert!(compile(config.clone(), 1, &policy()).is_ok());
+        config.vhosts[0].tls_policy.as_mut().unwrap().secp384r1 = Some(true);
+        assert!(compile(config.clone(), 1, &policy()).is_err());
+        config.vhosts[0].tls_policy.as_mut().unwrap().secp384r1 = Some(false);
         assert!(compile(config, 1, &policy()).is_ok());
     }
 

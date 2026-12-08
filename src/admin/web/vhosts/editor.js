@@ -350,10 +350,19 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const security = value.security_headers || {}, hsts = security.hsts || {};
   g = group("vhSecurity");
   const hstsFields = subsection(g, "vhSecurityHstsSection");
-  field(hstsFields, "hsts", "vhHsts", hsts.enabled, "checkbox", { switch: true });
-  field(hstsFields, "hsts-age", "vhHstsAge", hsts.max_age_seconds ?? 31536000, "number", { required: true, min: 0, max: 63072000 });
-  field(hstsFields, "hsts-sub", "vhHstsSub", hsts.include_subdomains, "checkbox", { switch: true });
-  field(hstsFields, "hsts-preload", "vhHstsPreload", hsts.preload, "checkbox", { switch: true });
+  const hstsOverride = field(hstsFields, "hsts-override", "vhHstsOverride", security.hsts_override === true || hsts.enabled === true, "checkbox", { switch: true });
+  const hstsEnabled = field(hstsFields, "hsts", "vhHsts", hsts.enabled === true, "checkbox", { switch: true });
+  const hstsAge = field(hstsFields, "hsts-age", "vhHstsAge", hsts.max_age_seconds ?? 31536000, "number", { required: true, min: 0, max: 63072000 });
+  const hstsSub = field(hstsFields, "hsts-sub", "vhHstsSub", hsts.include_subdomains === true, "checkbox", { switch: true });
+  const hstsPreload = field(hstsFields, "hsts-preload", "vhHstsPreload", hsts.preload === true, "checkbox", { switch: true });
+  note(hstsFields, "vhHstsOverrideHelp");
+  const syncHsts = () => {
+    hstsEnabled.disabled = !hstsOverride.checked;
+    for (const control of [hstsAge, hstsSub, hstsPreload]) control.disabled = !hstsOverride.checked || !hstsEnabled.checked;
+  };
+  hstsOverride.addEventListener("change", syncHsts);
+  hstsEnabled.addEventListener("change", syncHsts);
+  syncHsts();
   const headersFields = subsection(g, "vhSecurityHeadersSection");
   field(headersFields, "nosniff", "vhNosniff", security.nosniff, "checkbox", { switch: true });
   field(headersFields, "frame", "vhFrame", security.frame_options || "preserve", "select", { values: [["preserve", "vhPreserve"], ["deny", "vhDeny"], ["sameorigin", "vhSameorigin"]] });
@@ -391,17 +400,30 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const tls13 = field(g, "tls-policy-13", "tls13", tlsPolicy.tls13 !== false, "checkbox", { switch: true });
   const tlsCiphers = field(g, "tls-policy-ciphers", "tlsCiphers", (tlsPolicy.cipher_suites || []).join("\n"), "textarea", { rows: 7, maxLength: 8192 });
   const tlsPqc = field(g, "tls-policy-pqc", "tlsPqcLabel", tlsPolicy.post_quantum === true, "checkbox", { switch: true });
+  const tlsP384 = field(g, "tls-policy-p384", "tlsP384Label", tlsPolicy.secp384r1 ?? inheritedTlsPolicy.secp384r1 ?? true, "checkbox", { switch: true });
   const tlsEarly = field(g, "tls-policy-early", "tlsEarlyLabel", tlsPolicy.early_data === true, "checkbox", { switch: true });
   const tlsConfigurator = window.rustProxyTlsConfigurator?.mount({
-    textarea: tlsCiphers, box12: tls12, box13: tls13, pqc: tlsPqc,
+    textarea: tlsCiphers, box12: tls12, box13: tls13, pqc: tlsPqc, p384: tlsP384,
     global: () => envelope?.config.tls?.policy || null,
+    hsts: () => window.rustProxyTlsConfigurator.effectiveHsts(
+      envelope?.config?.global_security?.security_headers?.hsts,
+      { enabled: hstsOverride.checked && hstsEnabled.checked, max_age_seconds: hstsAge.value, include_subdomains: hstsSub.checked, preload: hstsPreload.checked },
+      hstsOverride.checked),
     certificates: () => { const id = selector.value || envelope?.config.tls?.default_certificate; const cert = id ? certificateInventory.get(id) : null; return cert ? [cert] : []; },
     active: () => customTlsPolicy.checked,
   });
   tlsConfigurator?.root.classList.add("vh-wide");
   selector.addEventListener("change", () => tlsConfigurator?.refresh());
-  const syncTlsPolicy = () => { for (const input of [tls12, tls13, tlsCiphers, tlsPqc, tlsEarly]) input.disabled = !customTlsPolicy.checked; tlsConfigurator?.refresh(); };
-  customTlsPolicy.addEventListener("change", syncTlsPolicy); syncTlsPolicy(); note(g, "vhTlsOverrideHelp"); note(g, "tlsPqcVhostHelp"); note(g, "tlsEarlyVhostHelp");
+  for (const control of [hstsOverride, hstsEnabled, hstsAge, hstsSub, hstsPreload]) {
+    control.addEventListener("input", () => tlsConfigurator?.refresh());
+  }
+  const syncTlsPolicy = () => {
+    if (inheritedTlsPolicy.secp384r1 === false) tlsP384.checked = false;
+    for (const input of [tls12, tls13, tlsCiphers, tlsPqc, tlsP384, tlsEarly]) input.disabled = !customTlsPolicy.checked;
+    if (inheritedTlsPolicy.secp384r1 === false) tlsP384.disabled = true;
+    tlsConfigurator?.refresh();
+  };
+  customTlsPolicy.addEventListener("change", syncTlsPolicy); syncTlsPolicy(); note(g, "vhTlsOverrideHelp"); note(g, "tlsPqcVhostHelp"); note(g, "tlsP384VhostHelp"); note(g, "tlsEarlyVhostHelp");
   g = group("vhTinyauth"); const auth = value.tinyauth || {};
   const initialAuth = inferredAuthentication(value);
   const authProvider = field(g, "auth-provider", "authProvider", initialAuth.provider, "select", { values: [["none", "authNone"], ["tinyauth", "authTinyauth"], ["authelia", "authAuthelia"], ["authentik", "authAuthentik"], ["pocket_id", "authPocketId"], ["custom", "authCustomOidc"], ["basic", "authBasic"]] });
@@ -652,6 +674,7 @@ function collect() {
   if (yes("tls-policy-custom") && lines(str("tls-policy-ciphers")).length && yes("tls-policy-13") && !lines(str("tls-policy-ciphers")).some(name => name.startsWith("TLS13_"))) throw new Error(t("tlsSuitesTls13Required"));
   if (yes("tls-policy-custom") && lines(str("tls-policy-ciphers")).length && yes("tls-policy-12") && !lines(str("tls-policy-ciphers")).some(name => !name.startsWith("TLS13_"))) throw new Error(t("tlsSuitesTls12Required"));
   if (yes("tls-policy-custom") && yes("tls-policy-pqc") && envelope?.config.tls?.policy?.post_quantum !== true) throw new Error(t("tlsPqcGlobalRequired"));
+  if (yes("tls-policy-custom") && yes("tls-policy-p384") && envelope?.config.tls?.policy?.secp384r1 === false) throw new Error(t("tlsP384GlobalRequired"));
   if (yes("tls-policy-custom") && yes("tls-policy-early") && !yes("tls-policy-13")) throw new Error(t("tlsEarlyTls13Required"));
   if (yes("tls-policy-custom") && yes("tls-policy-early") && envelope?.config.tls?.policy?.early_data !== true) throw new Error(t("tlsEarlyGlobalRequired"));
   const selectedUsesHttp3 = bindingSelection.some(id => {
@@ -659,14 +682,14 @@ function collect() {
     return !!endpoint?.binding?.http3;
   });
   if (yes("http3-enabled") && selectedUsesHttp3 && yes("tls-policy-custom")) {
-    const selected = { tls12: yes("tls-policy-12"), tls13: yes("tls-policy-13"), cipher_suites: lines(str("tls-policy-ciphers")).sort(), post_quantum: yes("tls-policy-pqc"), early_data: yes("tls-policy-early") };
+    const selected = { tls12: yes("tls-policy-12"), tls13: yes("tls-policy-13"), cipher_suites: lines(str("tls-policy-ciphers")).sort(), post_quantum: yes("tls-policy-pqc"), secp384r1: yes("tls-policy-p384"), early_data: yes("tls-policy-early") };
     const inherited = envelope?.config.tls?.policy || { tls12: true, tls13: true, cipher_suites: [] };
-    const globalPolicy = { tls12: inherited.tls12 !== false, tls13: inherited.tls13 !== false, cipher_suites: [...(inherited.cipher_suites || [])].sort(), post_quantum: inherited.post_quantum === true, early_data: inherited.early_data === true };
+    const globalPolicy = { tls12: inherited.tls12 !== false, tls13: inherited.tls13 !== false, cipher_suites: [...(inherited.cipher_suites || [])].sort(), post_quantum: inherited.post_quantum === true, secp384r1: inherited.secp384r1 !== false, early_data: inherited.early_data === true };
     if (JSON.stringify(selected) !== JSON.stringify(globalPolicy)) throw new Error(t("vhTlsHttp3Conflict"));
   }
   if (yes("content-type-block-enabled") && !lines(str("content-type-block-list")).length) throw new Error(t("vhContentTypeRequired"));
   return {
-    id: str("id"), enabled: yes("enabled"), source: mainSourceType === "web_server" ? { type: "web_server", web_service_id: str("source-web-service") } : { type: "reverse_proxy" }, error_fallback: mainFallbackTarget ? { target: mainFallbackTarget, statuses: mainFallbackStatuses.length ? mainFallbackStatuses : [404] } : null, force_ssl: yes("force-ssl"), www_redirect: yes("www-redirect"), www_redirect_target: str("www-redirect-target") || null, forward_client_ip: yes("forward-client-ip"), websockets: yes("websockets"), websocket_legacy_support: yes("websockets") && yes("websocket-legacy-support"), websocket_rfc8441: yes("websockets") && ["h2", "h2h3"].includes(str("websocket-mode")), websocket_rfc9220: yes("websockets") && ["h3", "h2h3"].includes(str("websocket-mode")), http2_enabled: yes("http2-enabled"), http3_enabled: yes("http3-enabled"), cloudflare_client_ip: yes("cloudflare-client-ip"), timing_headers: yes("timing-headers"), timing_header_names: str("timing-header-names") || "standard", timing_allow_origin: str("timing-allow-origin").split(/[\s,]+/).filter(Boolean), backend_header: yes("backend-header"), backend_timing_header: yes("backend-timing-header"), basic_auth: basicEditor.read(), certificate_id: nullable("certificate-id"), allow_certificate_mismatch: yes("allow-certificate-mismatch"), tls_policy: yes("tls-policy-custom") ? { tls12: yes("tls-policy-12"), tls13: yes("tls-policy-13"), cipher_suites: lines(str("tls-policy-ciphers")), post_quantum: yes("tls-policy-pqc"), early_data: yes("tls-policy-early") } : null, cache: collectCache(), compression: collectCompression(), transform: collectTransform(), pages: pagesEditor.read(), frontend: { hosts: readHosts(), listener_ids: bindingSelection }, acl_profile_id: null,
+    id: str("id"), enabled: yes("enabled"), source: mainSourceType === "web_server" ? { type: "web_server", web_service_id: str("source-web-service") } : { type: "reverse_proxy" }, error_fallback: mainFallbackTarget ? { target: mainFallbackTarget, statuses: mainFallbackStatuses.length ? mainFallbackStatuses : [404] } : null, force_ssl: yes("force-ssl"), www_redirect: yes("www-redirect"), www_redirect_target: str("www-redirect-target") || null, forward_client_ip: yes("forward-client-ip"), websockets: yes("websockets"), websocket_legacy_support: yes("websockets") && yes("websocket-legacy-support"), websocket_rfc8441: yes("websockets") && ["h2", "h2h3"].includes(str("websocket-mode")), websocket_rfc9220: yes("websockets") && ["h3", "h2h3"].includes(str("websocket-mode")), http2_enabled: yes("http2-enabled"), http3_enabled: yes("http3-enabled"), cloudflare_client_ip: yes("cloudflare-client-ip"), timing_headers: yes("timing-headers"), timing_header_names: str("timing-header-names") || "standard", timing_allow_origin: str("timing-allow-origin").split(/[\s,]+/).filter(Boolean), backend_header: yes("backend-header"), backend_timing_header: yes("backend-timing-header"), basic_auth: basicEditor.read(), certificate_id: nullable("certificate-id"), allow_certificate_mismatch: yes("allow-certificate-mismatch"), tls_policy: yes("tls-policy-custom") ? { tls12: yes("tls-policy-12"), tls13: yes("tls-policy-13"), cipher_suites: lines(str("tls-policy-ciphers")), post_quantum: yes("tls-policy-pqc"), secp384r1: yes("tls-policy-p384"), early_data: yes("tls-policy-early") } : null, cache: collectCache(), compression: collectCompression(), transform: collectTransform(), pages: pagesEditor.read(), frontend: { hosts: readHosts(), listener_ids: bindingSelection }, acl_profile_id: null,
     acl_profile_ids: window.rustProxyAclPicker.read(form.querySelector(".vh-acl-profile-choices")),
     proxy_timeouts: { connect_timeout_seconds: num("proxy-connect-timeout"), response_header_timeout_seconds: num("proxy-header-timeout"), read_timeout_seconds: num("proxy-read-timeout"), send_timeout_seconds: num("proxy-send-timeout") },
     rate_limit: { enabled: yes("rate-enabled"), requests: num("rate-requests"), window_seconds: num("rate-window"), burst: num("rate-burst"), country_access: { mode: str("country-mode"), countries: lines(str("country-list")).map(value => value.toUpperCase()) }, country_limits: countryRatesReader(), user_agent_limits: uaRatesReader() },
@@ -702,7 +725,7 @@ function collect() {
       },
       sticky: { mode: str("sticky-mode"), cookie_name: nullable("cookie-name"), ttl_seconds: num("cookie-ttl") }
     },
-    security_headers: { hsts: { enabled: yes("hsts"), max_age_seconds: num("hsts-age"), include_subdomains: yes("hsts-sub"), preload: yes("hsts-preload") }, nosniff: yes("nosniff"), frame_options: str("frame"), referrer_policy: nullable("referrer"), content_security_policy: nullable("csp"), permissions_policy: nullable("permissions") },
+    security_headers: { hsts_override: yes("hsts-override"), hsts: { enabled: yes("hsts-override") && yes("hsts"), max_age_seconds: num("hsts-age"), include_subdomains: yes("hsts-override") && yes("hsts") && yes("hsts-sub"), preload: yes("hsts-override") && yes("hsts") && yes("hsts-preload") }, nosniff: yes("nosniff"), frame_options: str("frame"), referrer_policy: nullable("referrer"), content_security_policy: nullable("csp"), permissions_policy: nullable("permissions") },
     user_agent_blocking: { enabled: yes("ua-block-enabled"), patterns: lines(str("ua-block-patterns")) }
   };
 }

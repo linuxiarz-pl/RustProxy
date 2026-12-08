@@ -1183,6 +1183,36 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   min-width: 0;
 }
 
+/* Global HSTS subdomain policy is deliberately an advanced opt-in. */
+.global-hsts-fields {
+  grid-template-columns: minmax(180px, 1fr);
+  align-items: start;
+}
+
+.global-hsts-advanced {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+}
+
+.global-hsts-advanced summary { cursor: pointer; }
+.global-hsts-advanced[open] { display: grid; gap: 10px; }
+.global-hsts-advanced .fine { margin: 0; }
+.global-hsts-advanced label.check { display: flex; align-items: center; }
+
+.tls-default-cert-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+}
+.tls-default-cert-action p { margin: 4px 0 0; }
+
 .global-policy-section textarea {
   width: 100%;
   box-sizing: border-box;

@@ -201,13 +201,14 @@ fn compile_routing(
         vhost_metrics.insert(host.id.clone(), metrics.clone());
         let tls_policy = if let Some(policy) = &host.tls_policy {
             policy.validate_narrower_than(&effective_tls.policy)?;
-            policy.clone()
+            policy.with_inherited_p384(&effective_tls.policy)
         } else {
             effective_tls.policy.clone()
         };
         if host.http3_enabled
             && host_bindings.iter().any(|binding| binding.http3.is_some())
-            && tls_policy != effective_tls.policy
+            && tls_policy.with_inherited_p384(&effective_tls.policy)
+                != effective_tls.policy.with_inherited_p384(&effective_tls.policy)
         {
             anyhow::bail!(
             "vhost {} uses HTTP/3, so its TLS policy must match the global TLS policy; disable HTTP/3 to use a per-vhost TLS override",

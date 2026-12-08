@@ -6,6 +6,10 @@ use serde::{Deserialize, Serialize};
 #[serde(default, deny_unknown_fields)]
 pub struct SecurityHeaders {
     pub hsts: Hsts,
+    /// Per-vhost opt-out of an inherited global HSTS header. Enabled local HSTS
+    /// always overrides the global value for backward compatibility.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub hsts_override: bool,
     pub nosniff: bool,
     pub frame_options: FrameOptions,
     pub referrer_policy: Option<String>,
@@ -20,6 +24,8 @@ pub struct Hsts {
     pub include_subdomains: bool,
     pub preload: bool,
 }
+fn is_false(value: &bool) -> bool { !*value }
+
 impl Default for Hsts {
     fn default() -> Self {
         Self {
@@ -41,6 +47,7 @@ pub enum FrameOptions {
 #[derive(Debug, Clone, Default)]
 pub struct CompiledSecurity {
     hsts: Option<HeaderValue>,
+    hsts_override: bool,
     headers: Vec<(&'static str, HeaderValue)>,
 }
 impl SecurityHeaders {
@@ -56,7 +63,7 @@ impl SecurityHeaders {
                     && self.hsts.max_age_seconds >= 31_536_000),
             "HSTS preload requires enabled, include_subdomains and at least one year"
         );
-        let mut result = CompiledSecurity::default();
+        let mut result = CompiledSecurity { hsts_override: self.hsts_override, ..Default::default() };
         if self.hsts.enabled {
             let mut value = format!("max-age={}", self.hsts.max_age_seconds);
             if self.hsts.include_subdomains {
@@ -108,6 +115,9 @@ impl CompiledSecurity {
             headers.remove(::http::header::STRICT_TRANSPORT_SECURITY);
         } else if let Some(value) = &self.hsts {
             headers.insert(::http::header::STRICT_TRANSPORT_SECURITY, value.clone());
+        } else if self.hsts_override {
+            // A vhost can explicitly disable an inherited global HSTS policy.
+            headers.remove(::http::header::STRICT_TRANSPORT_SECURITY);
         }
     }
 }

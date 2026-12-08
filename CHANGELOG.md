@@ -2,6 +2,14 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.47.4 - HSTS policy and TLS certificate guidance
+
+- **Global security / HSTS:** keep the existing max-age input and expose deliberate advanced `includeSubDomains` and preload options with a warning that global subdomain coverage is risky; policy is sent only over HTTPS.
+- **Vhost HSTS inheritance:** new explicit **Override global HSTS for this vhost** switch; local enabled policies override the global header and an explicitly disabled local policy can suppress inherited HSTS. Older saved HSTS-enabled Vhosts continue to override as before.
+- **TLS policy score:** estimate A+, A and A- based on effective global/per-Vhost HSTS, valid/max-age >= 180 days and TLS 1.3, with immediate updates on form edits. Clarify that external SSL Labs also assesses certificate trust, hostname SAN, actual server response and vulnerabilities.
+- **Default certificate:** TLS policy links to the Certificates editor, highlights the chosen default and explains how to replace the built-in `localhost` / `demo.localhost` fallback to address SSL Labs **M** (certificate-name mismatch) on a public hostname. SNI-specific certificates still take priority.
+- **P-384 ECDHE switch:** enabled by default globally and configurable in TLS Policy and Vhost custom TLS policy. P-384 is preferred among classic TLS 1.2/1.3 key-exchange groups; explicitly disabling it removes the group. Legacy Vhosts with no P-384 option inherit the global choice. PQC hybrid remains preferred when selected. The score indicator reflects P-384 availability but does not guarantee SSL Labs 100% (certificate and negotiated handshake are also evaluated). Added P-384, HSTS inheritance and grade regression tests.
+
 ## 0.47.3 - Administration interface cleanup
 
 - **Configuration clarity:** moved the global transformation extension fallback into an Advanced extensions disclosure with explicit MIME-first behavior, separated listener activation from protocol switches, used action labels for enable toggles while retaining state labels, and improved spacing between Settings navigation, Cache flow and tabs, and aligned the UI extension fallback defaults with the backend.

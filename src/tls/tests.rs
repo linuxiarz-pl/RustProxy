@@ -242,6 +242,7 @@ mod tests {
                 tls13: false,
                 cipher_suites: Vec::new(),
                 post_quantum: false,
+                secp384r1: None,
                 early_data: false,
             },
             ..Settings::default()
@@ -257,6 +258,7 @@ mod tests {
             tls13: false,
             cipher_suites: vec![],
             post_quantum: false,
+            secp384r1: None,
             early_data: false,
         }
         .validate()
@@ -274,6 +276,7 @@ mod tests {
                 tls13: false,
                 cipher_suites: vec![tls13.clone()],
                 post_quantum: false,
+                secp384r1: None,
                 early_data: false,
             }
             .validate()
@@ -285,6 +288,7 @@ mod tests {
                 tls13: true,
                 cipher_suites: vec![tls12.clone()],
                 post_quantum: false,
+                secp384r1: None,
                 early_data: false,
             }
             .validate()
@@ -295,6 +299,7 @@ mod tests {
             tls13: false,
             cipher_suites: vec![],
             post_quantum: false,
+            secp384r1: None,
             early_data: false,
         };
         assert!(ProtocolPolicy {
@@ -302,6 +307,7 @@ mod tests {
             tls13: false,
             cipher_suites: vec![],
             post_quantum: false,
+            secp384r1: None,
             early_data: false,
         }
         .validate_narrower_than(&global)
@@ -336,6 +342,58 @@ mod tests {
             .any(|suite| suite.contains("MLKEM")));
         assert!(provider_for(&pqc).unwrap().kx_groups.len() > 1);
         assert!(serde_json::to_value(&pqc).unwrap()["post_quantum"] == true);
+    }
+
+    #[test]
+    fn secp384r1_is_available_for_tls13_with_classical_and_pqc_providers() {
+        let mut policy = ProtocolPolicy::default();
+        assert!(policy.tls13);
+        assert!(
+            policy.key_exchange_groups().iter().any(|name| name == "secp384r1"),
+            "ring provider must support secp384r1 for TLS 1.3"
+        );
+        policy.post_quantum = true;
+        assert!(
+            policy.key_exchange_groups().iter().any(|name| name == "secp384r1"),
+            "aws-lc-rs provider must retain secp384r1 as a classic fallback"
+        );
+    }
+
+    #[test]
+    fn secp384r1_is_preferred_by_default_but_can_be_removed() {
+        let mut policy: ProtocolPolicy = serde_json::from_value(serde_json::json!({
+            "tls12": true, "tls13": true, "cipher_suites": []
+        }))
+        .unwrap();
+        assert_eq!(policy.secp384r1, None); // preserve pre-0.47.4 configs
+        assert!(policy.p384_enabled());
+        assert_eq!(policy.key_exchange_groups().first().map(String::as_str), Some("secp384r1"));
+        policy.secp384r1 = Some(false);
+        assert!(!policy.key_exchange_groups().iter().any(|name| name == "secp384r1"));
+        assert!(!provider_for(&policy).unwrap().kx_groups.iter().any(|group| group.name() == rustls::NamedGroup::secp384r1));
+        assert_eq!(serde_json::to_value(&policy).unwrap()["secp384r1"], false);
+        policy.post_quantum = true;
+        assert!(!policy.key_exchange_groups().iter().any(|name| name == "secp384r1"));
+        assert_eq!(policy.key_exchange_groups().first().map(String::as_str), Some("X25519MLKEM768"));
+        policy.secp384r1 = Some(true);
+        assert_eq!(policy.key_exchange_groups().get(1).map(String::as_str), Some("secp384r1"));
+    }
+
+    #[test]
+    fn secp384r1_override_inherits_global_off_unless_explicitly_enabled() {
+        let mut global = ProtocolPolicy::default();
+        global.secp384r1 = Some(false);
+        let legacy_vhost = ProtocolPolicy::default();
+        assert!(legacy_vhost.validate_narrower_than(&global).is_ok());
+        let inherited = legacy_vhost.with_inherited_p384(&global);
+        assert!(!inherited.p384_enabled());
+        assert!(!inherited.key_exchange_groups().contains(&"secp384r1".to_owned()));
+        let mut vhost = ProtocolPolicy::default();
+        vhost.secp384r1 = Some(true);
+        assert!(vhost.validate_narrower_than(&global).is_err());
+        vhost.secp384r1 = Some(false);
+        assert!(vhost.validate_narrower_than(&global).is_ok());
+        assert!(vhost.with_inherited_p384(&global) == global.with_inherited_p384(&global));
     }
 
     #[test]

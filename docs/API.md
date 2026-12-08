@@ -143,6 +143,8 @@ GET /api/config/global-security
 }
 ```
 
+Vhost `security_headers.hsts` inherits a global HSTS policy unless locally enabled or `security_headers.hsts_override` is true. Set `hsts_override: true` and `hsts.enabled: false` to suppress the global header on HTTPS responses from that Vhost; set `hsts.enabled: true` and configure `max_age_seconds`, `include_subdomains`, `preload` to override globally. `include_subdomains` is an all-subdomains directive, not a hostname list. Global `security_headers.hsts_override` has no effect; the OpenAPI schema shares the same structure.
+
 Use the actual **complete** `value` returned from GET as the PUT `value` after editing it; the example is illustrative, not a substitute for fetching the active defaults. Then send `PUT /api/config/global-security` with `{"expected_revision":7,"value":{...}}`. A successful PUT returns the complete new configuration envelope; HTTP **409** requires re-reading the section and applying the intended changes to the newer revision. GET never writes. The UI and API use the same validation and transaction path.
 
 ## Local CLI alternatives
