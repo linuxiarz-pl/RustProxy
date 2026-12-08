@@ -39,9 +39,10 @@ window.rustProxyTlsConfigurator = (() => {
     return (override || localHsts?.enabled === true) ? (localHsts || { enabled: false }) : (globalHsts || { enabled: false });
   }
   function estimateGrade({ suites, tls12: allow12, tls13: allow13, pqc: usePqc, p384 = true, keyExchangeGroups = null, certificateKey = null, hsts: policy }) {
-    // Approximate Qualys SSL Labs 2009r. A missing/invalid HSTS or TLS 1.3
-    // caps A-; a positive short-lived HSTS header permits A. A+ requires
-    // >= 6 months (15,768,000 seconds). Preload eligibility is separate.
+    // Local estimate, not the authoritative SSL Labs grade: live scans can
+    // return A even without HSTS, although published guidelines may cap A-.
+    // Keep an HSTS warning but reserve A+ for >= 6 months (15,768,000 s).
+    // TLS 1.3 remains a prerequisite for A/A+ in this simplified model.
     const maxAge = Number(policy?.max_age_seconds);
     const validHsts = policy?.enabled === true && Number.isFinite(maxAge) && maxAge > 0 && maxAge <= 63072000;
     const longHsts = validHsts && maxAge >= 15768000;
@@ -61,7 +62,7 @@ window.rustProxyTlsConfigurator = (() => {
       exchange: groups.length && (tls13 || tls12) ? (onlyP384 && certCaps !== 90 ? 100 : 90) : 0,
       cipher: active.length ? (cipherPercent(weakest) + cipherPercent(strongest)) / 2 : 0
     };
-    const letter = !tls13 && !tls12 ? "-" : !tls13 || !validHsts ? "A-" : longHsts ? "A+" : "A";
+    const letter = !tls13 && !tls12 ? "-" : !tls13 ? "A-" : longHsts ? "A+" : "A";
     const preloadEligible = !policy?.preload || (validHsts && policy.include_subdomains === true && maxAge >= 31536000);
     return { letter, score, hsts: validHsts, longHsts, preloadEligible, tls13, tls12, groups, onlyP384, certCaps };
   }
