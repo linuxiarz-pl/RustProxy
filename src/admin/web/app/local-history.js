@@ -146,7 +146,7 @@ window.rustProxyLocalHistory = (() => {
         const until = new Date(loaded.last.at * 1000);
         const time = until.toLocaleTimeString(typeof locale === "function" ? locale() : undefined,
             { hour: "2-digit", minute: "2-digit" });
-        return `${timestamps.length} ${label("localMetricsPoints", "points")} · ${duration(loaded.step)} ${label("localMetricsHistoryStep", "history")} · ${label("localMetricsUntil", "until")} ${time}`;
+        return `${timestamps.length} ${label("localMetricsPoints", "points")} / ${duration(loaded.step)} ${label("localMetricsHistoryStep", "history")} / ${label("localMetricsUntil", "until")} ${time}`;
     }
 
     function withStats(entry) {

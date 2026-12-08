@@ -13,7 +13,7 @@ window.rustProxyAclPicker = (() => {
       lines.push(`${t(country.mode === "block" ? "aclPickerBlockedCountries" : "aclPickerAllowedCountries")}: ${codes}${extra > 0 ? ` +${extra}` : ""}`);
     }
     if (!lines.length) lines.push(t(profile.acl ? "aclPickerNoRules" : "aclPickerNoIpRules"));
-    return lines.join(" · ");
+    return lines.join(" / ");
   };
   function create(selected = [], className = "") {
     const root = el("div", undefined, `acl-picker ${className}`.trim());
@@ -241,17 +241,17 @@ window.rustProxyCountryPicker = (() => {
     const host = el("div", undefined, "country-picker-host"); textarea.after(host);
     let picker = null, writing = false;
     const build = () => {
-      const items = CODES.map(code => ({ id: code, title: `${code} · ${nameOf(code)}`, search: nameOf(code) }));
+      const items = CODES.map(code => ({ id: code, title: `${code} / ${nameOf(code)}`, search: nameOf(code) }));
       picker = window.rustProxyChoicePicker.create({
         className: "country-picker", selected: parse(textarea.value), items, limit: options.limit || 250,
         labels: { choose: "countryPickerChoose", selected: "countryPickerSelected", none: "countryPickerNone", search: "countryPickerSearch", addHint: "countryPickerAddHint", empty: "countryPickerEmpty" },
         custom: raw => {
           const text = String(raw || "").trim(); if (!text) return null;
           const code = text.toUpperCase();
-          if (/^[A-Z]{2}$/.test(code)) return { id: code, title: `${code} · ${nameOf(code)}` };
+          if (/^[A-Z]{2}$/.test(code)) return { id: code, title: `${code} / ${nameOf(code)}` };
           const query = text.toLocaleLowerCase(), matches = CODES.filter(item => nameOf(item).toLocaleLowerCase().includes(query));
           const exact = matches.find(item => nameOf(item).toLocaleLowerCase() === query) || (matches.length === 1 ? matches[0] : null);
-          return exact ? { id: exact, title: `${exact} · ${nameOf(exact)}` } : null;
+          return exact ? { id: exact, title: `${exact} / ${nameOf(exact)}` } : null;
         },
       });
       picker.addEventListener("choicechange", event => { if (writing) return; const value = (event.detail || []).join("\n"); if (value === textarea.value) return; textarea.value = value; textarea.dispatchEvent(new Event("input", { bubbles: true })); });

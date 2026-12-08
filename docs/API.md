@@ -10,32 +10,32 @@ The current bundled `src/admin/openapi.json` declares these operations (among ot
 | --- | --- |
 | `GET /healthz` | Minimal health response, without privileged state. |
 | `GET /api/auth/status` | Whether first-time administrator setup is required. |
-| `POST /api/auth/login` · `POST /api/auth/logout` | Start/end a browser admin session. |
+| `POST /api/auth/login`; `POST /api/auth/logout` | Start/end a browser admin session. |
 | `GET /api/auth/session` | Validate current admin session. |
-| `GET /api/config` · `PUT /api/config` | Read or replace validated, revisioned configuration. GET also returns read-only `storage` metadata (SQLite/JSON source and paths). |
+| `GET /api/config`; `PUT /api/config` | Read or replace validated, revisioned configuration. GET also returns read-only `storage` metadata (SQLite/JSON source and paths). |
 | `POST /api/config/reload` | Revalidate and hot-reload manually changed `--config` JSON; revision-aware. |
-| `GET/POST /api/api-tokens` · `DELETE /api/api-tokens/{id}` | List/generate/revoke general RO/RW API tokens (browser-admin-only). |
+| `GET/POST /api/api-tokens`; `DELETE /api/api-tokens/{id}` | List/generate/revoke general RO/RW API tokens (browser-admin-only). |
 | `GET/POST/DELETE /api/prometheus-token` | Inspect/generate/rotate/revoke a standalone Prometheus scrape token (browser-admin-only). |
-| `GET /api/config/{section}` · `PUT /api/config/{section}` | Read or atomically replace a supported configuration section, including `policy` since 0.42.0. |
+| `GET /api/config/{section}`; `PUT /api/config/{section}` | Read or atomically replace a supported configuration section, including `policy` since 0.42.0. |
 | `POST /api/config/geoip/update` | Run a GeoIP download/check/reload immediately using already-saved GeoIP settings; does not change revision. |
-| `GET /api/config/history` · `POST /api/config/history/restore` | Review/restore retained configuration snapshots. |
-| `GET /api/status` · `GET /api/backends` | Operational status and backend observations. |
+| `GET /api/config/history`; `POST /api/config/history/restore` | Review/restore retained configuration snapshots. |
+| `GET /api/status`; `GET /api/backends` | Operational status and backend observations. |
 | `GET /api/acl/dns-status` | Read-only status for configured DNS/DDNS ACL names: currently allowed A/AAAA addresses, lookup time, TTL and last error. Protected by admin session or RO/RW API token. |
-| `GET /api/cache` · `POST /api/cache/purge` · `POST /api/cache/invalidate` | Cache observations and authenticated invalidation. `GET` supports the lightweight `view=live` polling view. |
-| `GET /api/cache/rules/stats` · `GET /api/cache/rules/targets` · `POST /api/cache/rules/test` · `POST /api/cache/rules/import-vcl` | Cache rule match counters, the vhosts a rule can target (ordinary and generated Docker vhosts), simulation of saved or draft rules for a test request/response (also for Docker vhosts), and conversion of a VCL subset into rules (nothing is saved). See [Cache rules](CACHE.md#cache-rules-vcl-style) and the [supported VCL import matrix](VCL.md). |
-| `POST /api/policy/import-haproxy` · `POST /api/policy/test` | Convert a strictly supported HAProxy snippet into a policy draft, or evaluate policy rules against a supplied fixture with a trace. Neither endpoint saves configuration. See [HTTP policy rules](POLICY.md). |
+| `GET /api/cache`; `POST /api/cache/purge`; `POST /api/cache/invalidate` | Cache observations and authenticated invalidation. `GET` supports the lightweight `view=live` polling view. |
+| `GET /api/cache/rules/stats`; `GET /api/cache/rules/targets`; `POST /api/cache/rules/test`; `POST /api/cache/rules/import-vcl` | Cache rule match counters, the vhosts a rule can target (ordinary and generated Docker vhosts), simulation of saved or draft rules for a test request/response (also for Docker vhosts), and conversion of a VCL subset into rules (nothing is saved). See [Cache rules](CACHE.md#cache-rules-vcl-style) and the [supported VCL import matrix](VCL.md). |
+| `POST /api/policy/import-haproxy`; `POST /api/policy/test` | Convert a strictly supported HAProxy snippet into a policy draft, or evaluate policy rules against a supplied fixture with a trace. Neither endpoint saves configuration. See [HTTP policy rules](POLICY.md). |
 | `GET /api/policy/stats` | Match/action-error counters for active policy rules by scope; reset on configuration recompilation. Draft tests do not affect the counters. |
 | `GET /api/transform` | Transform observations and resource usage. Supports the lightweight `view=live` polling view. |
-| `GET /api/logs` · `GET /api/live-logs` | Recent and streaming request logs. |
-| `GET /api/file-logs` · `GET /api/file-logs/query` | Stored-log exploration. Source metadata includes `domains` (current configured hostnames/aliases, empty when not applicable); source and group IDs remain stable. |
-| `GET /api/traffic` · `GET /api/system-info` | Traffic and system observations. Traffic supports the lightweight `view=live` polling view. |
+| `GET /api/logs`; `GET /api/live-logs` | Recent and streaming request logs. |
+| `GET /api/file-logs`; `GET /api/file-logs/query` | Stored-log exploration. Source metadata includes `domains` (current configured hostnames/aliases, empty when not applicable); source and group IDs remain stable. |
+| `GET /api/traffic`; `GET /api/system-info` | Traffic and system observations. Traffic supports the lightweight `view=live` polling view. |
 | `GET /api/pages/preview?kind=&status=&host=` | Panel session only. Renders a local page (`welcome`, `builtin`, `cloudflare`, `cloudflare_welcome`, `cloudflare_placeholder`, `empty`, or `html`, which shows saved custom HTML: `host=<404 host ID>`, or `slot=direct_ip | unknown_host | response | fallback | error-<code>` with optional `vhost=<ID>` for per-vhost pages) with a `sandbox` Content-Security-Policy: no scripts, opaque origin, framing only by the panel. |
-| `GET /api/metrics/json` · `GET /api/metrics/summary` | Full JSON snapshot (includes all Prometheus samples and `summary`) or compact computed `summary` only, both pull-only. [Monitoring](MONITORING.md). |
-| `GET /api/metrics/local/history` · `GET /api/metrics/local/storage` | Browser-admin-only read access to bounded local history (optional `after` cursor; `view=overview` compact chart projection or legacy `view=full`; negotiated HTTP compression) and current SQLite/WAL/SHM disk usage with 24-hour size trend. The storage endpoint also works when collection is disabled. See [Local metrics](LOCAL_METRICS.md). |
-| `GET /api/docker` · `POST /api/docker/refresh` | Docker-agent observation and refresh. |
-| `GET /api/certificates` · `POST /api/certificates/upload` | Certificate inventory/import. |
+| `GET /api/metrics/json`; `GET /api/metrics/summary` | Full JSON snapshot (includes all Prometheus samples and `summary`) or compact computed `summary` only, both pull-only. [Monitoring](MONITORING.md). |
+| `GET /api/metrics/local/history`; `GET /api/metrics/local/storage` | Browser-admin-only read access to bounded local history (optional `after` cursor; `view=overview` compact chart projection or legacy `view=full`; negotiated HTTP compression) and current SQLite/WAL/SHM disk usage with 24-hour size trend. The storage endpoint also works when collection is disabled. See [Local metrics](LOCAL_METRICS.md). |
+| `GET /api/docker`; `POST /api/docker/refresh` | Docker-agent observation and refresh. |
+| `GET /api/certificates`; `POST /api/certificates/upload` | Certificate inventory/import. |
 | `POST /api/certificates/inspect` | Read DNS SAN coverage from a managed/external public PEM path for the editor; admin browser session only. |
-| `GET /api/acme` · `POST /api/acme/issue` · `POST /api/acme/renew` | Managed certificate jobs. |
+| `GET /api/acme`; `POST /api/acme/issue`; `POST /api/acme/renew` | Managed certificate jobs. |
 | `GET/PUT /api/preferences` | Personal UI settings, including theme/layout, optional `interface_icons` and `logo_animation` (both default `false`), `stable_dialog_position` and `switch_controls` (both default `true`), optional `chart_tooltips` (default `false`). |
 | `GET /api/dashboard-presets` and named preset operations | Saved Overview presets. |
 | `GET /docs/openapi.json` | Protected machine-readable API specification. |
@@ -57,7 +57,7 @@ The administration listener is HTTP on loopback (`127.0.0.1:9090`) by default an
 | Credential | Scope |
 | --- | --- |
 | Browser session | Full administration. HttpOnly, SameSite=Strict cookie (Secure on HTTPS), absolute lifetime 7-30 days. Writes require matching Origin, `X-CSRF-Token` and `X-RustProxy-Request: 1`. |
-| General API token (`ro` / `rw`) | Created in **Settings → Security → API tokens** (see [API tokens in the panel](#api-tokens-in-the-panel)). Displayed once, stored as a hash, bound to a mandatory IP/CIDR allowlist. Sent as `Authorization: Bearer <token>`. `ro` reads resources and sections; `rw` also writes configuration sections and selected operations. Cannot manage authentication, backups, tokens or certificate credentials. |
+| General API token (`ro` / `rw`) | Created in **Settings / Security / API tokens** (see [API tokens in the panel](#api-tokens-in-the-panel)). Displayed once, stored as a hash, bound to a mandatory IP/CIDR allowlist. Sent as `Authorization: Bearer <token>`. `ro` reads resources and sections; `rw` also writes configuration sections and selected operations. Cannot manage authentication, backups, tokens or certificate credentials. |
 | Certificate API key | Key ID + Bearer token limited to specific certificate IDs and actions (reload by default, deploy opt-in). |
 | Prometheus token | Scrape-only credential for the separate exporter; see [Monitoring](MONITORING.md). |
 
@@ -65,7 +65,7 @@ IP checks use the transport peer, never forwarded headers. Outside loopback, Bea
 
 ### API tokens in the panel
 
-**Settings → Security → API tokens** lists the tokens first (ID, RO/RW badge, description, allowed addresses, created / last used, **Revoke token**). **New token** opens an editor with a description, the permission as two choices (*Read only* / *Read and write*) and **Allowed source addresses** entered as chips: type an IP or CIDR and press Enter; a single address becomes `/32` or `/128`, invalid entries are rejected before saving (at most 32). The token is shown once in a highlighted box with **Copy**; RustProxy stores only its hash. Tokens cannot be edited: revoke and create a new one to change the permission or addresses.
+**Settings / Security / API tokens** lists the tokens first (ID, RO/RW badge, description, allowed addresses, created / last used, **Revoke token**). **New token** opens an editor with a description, the permission as two choices (*Read only* / *Read and write*) and **Allowed source addresses** entered as chips: type an IP or CIDR and press Enter; a single address becomes `/32` or `/128`, invalid entries are rejected before saving (at most 32). The token is shown once in a highlighted box with **Copy**; RustProxy stores only its hash. Tokens cannot be edited: revoke and create a new one to change the permission or addresses.
 
 ### `/docs` Reader and Swagger
 
@@ -161,9 +161,9 @@ Run CLI commands as an authorized local operator with the correct private data d
 
 ## Restricted Certificate API credentials
 
-For the panel workflow (permissions, certificate picker, legacy `*` keys) see [Certificates → Restricted certificate API](CERTIFICATES.md#restricted-certificate-api); for an OPNsense example see the [OPNsense ACME client integration](../integrations/opnsense-acme/README.md).
+For the panel workflow (permissions, certificate picker, legacy `*` keys) see [Certificates / Restricted certificate API](CERTIFICATES.md#restricted-certificate-api); for an OPNsense example see the [OPNsense ACME client integration](../integrations/opnsense-acme/README.md).
 
-**Settings → Certificate API** can create credentials containing a **Key ID + Bearer token** with explicit certificate-ID grants. New keys default to reload-only; deploy permission is separate. The clear token is displayed at creation/rotation and is not a general admin API token. In the panel, **New key** opens an editor with *Reload only* or *Deploy and reload* and a searchable certificate picker; for deploy keys a not yet stored certificate ID can be typed in, and the first deploy creates it. `*` (all certificates) cannot be saved; keys migrated with `*` keep working until edited, and the editor then asks for explicit certificates.
+**Settings / Certificate API** can create credentials containing a **Key ID + Bearer token** with explicit certificate-ID grants. New keys default to reload-only; deploy permission is separate. The clear token is displayed at creation/rotation and is not a general admin API token. In the panel, **New key** opens an editor with *Reload only* or *Deploy and reload* and a searchable certificate picker; for deploy keys a not yet stored certificate ID can be typed in, and the first deploy creates it. `*` (all certificates) cannot be saved; keys migrated with `*` keep working until edited, and the editor then asks for explicit certificates.
 
 An authorized client sends:
 

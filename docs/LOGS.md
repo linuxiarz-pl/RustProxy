@@ -6,7 +6,7 @@ RustProxy has several independent logging paths. Choose the one matching the que
 
 The administration panel does not fetch `/api/logs` while Live Logs is closed. Opening or docking the Live Logs window starts the bounded live snapshot refresh; closing it stops that polling. Pausing or expanding the history buffer also suspends periodic `/api/logs` reads until live viewing resumes. The main `/api/events` status stream is kept independent by using `logs=false` in the panel.
 
-Use **Logs → Live Logs** in the authenticated panel, or locally:
+Use **Logs / Live Logs** in the authenticated panel, or locally:
 
 ```bash
 rust-proxy --data-dir /var/lib/rustproxy --livelogs
@@ -14,21 +14,21 @@ rust-proxy --data-dir /var/lib/rustproxy --livelogs
 
 The CLI connects to the local administration listener and follows structured request events. It can filter by host, Vhost, backend, route, method, client, protocol, status, cache state and latency; use `filters`, `pause`, `resume`, `detail on` and `quit` in the interactive view. It adapts to a loopback administration HTTPS listener where configured.
 
-For a published Docker application, **Docker vhosts → Live logs** (beside **Open app**) opens this same dialog filtered to the generated Vhost. It includes HTTP traffic for that publication and its aliases. It does **not** display Docker container stdout/stderr; the Docker agent remains inventory-only.
+For a published Docker application, **Docker vhosts / Live logs** (beside **Open app**) opens this same dialog filtered to the generated Vhost. It includes HTTP traffic for that publication and its aliases. It does **not** display Docker container stdout/stderr; the Docker agent remains inventory-only.
 
 Live viewing is **bounded in memory**. Slow consumers may receive a gap/loss indication and are not allowed to block proxy traffic. Low-level malformed HTTP/TLS/H2/H3 protocol errors can be sent only to persistent sinks rather than appearing in the ordinary live request list. A request ID (`X-Request-ID`) helps correlate an application response with proxy records.
 
 ## Stored Logs
 
-The authenticated **Logs → Stored logs** page reads the configured structured JSON/JSONL access logs, optional per-Vhost files and optional error log. These files can remain readable even when their current writer is disabled. The explorer supports paging, dynamic columns, sorting, record expansion/Raw JSON and repeated-value analysis.
+The authenticated **Logs / Stored logs** page reads the configured structured JSON/JSONL access logs, optional per-Vhost files and optional error log. These files can remain readable even when their current writer is disabled. The explorer supports paging, dynamic columns, sorting, record expansion/Raw JSON and repeated-value analysis.
 
 How to use it:
 
-- **Source** lists one entry per log, grouped as *Vhosts*, *Redirect hosts*, *404 hosts*, *Other traffic* (`_unmatched`), *Shared access log* and *Error log*. A log includes all its rotations. Since 0.41.3, per-site sources show the current configured domains in parentheses after the site ID (for example `app (app.example.org, www.example.org) · 2 files · 303 KiB`). This includes Docker assignments and currently discovered label publications, redirects and 404 hosts; aliases and wildcard patterns are shown as configured. Sources with no current domain mapping (including deleted sites and shared logs) keep their existing label. The same domain label appears in the Source column; file IDs, rotation selection and scan limits are unchanged. These are current configuration names, not proof of which domain served an older record.
+- **Source** lists one entry per log, grouped as *Vhosts*, *Redirect hosts*, *404 hosts*, *Other traffic* (`_unmatched`), *Shared access log* and *Error log*. A log includes all its rotations. Since 0.41.3, per-site sources show the current configured domains in parentheses after the site ID (for example `app (app.example.org, www.example.org) / 2 files / 303 KiB`). This includes Docker assignments and currently discovered label publications, redirects and 404 hosts; aliases and wildcard patterns are shown as configured. Sources with no current domain mapping (including deleted sites and shared logs) keep their existing label. The same domain label appears in the Source column; file IDs, rotation selection and scan limits are unchanged. These are current configuration names, not proof of which domain served an older record.
 - **File** narrows a log to one file: the current file, `.1`, `.2.gz`, … Rotations are always ordered by their number (newest data first), not by file modification time, so a touched or copied `.10.gz` no longer appears first. Uncompressed rotations (`.1` with logrotate `delaycompress`) are included.
 - A log is read **newest first**: the current file may use the whole scan budget, and older rotations are read only while budget remains. The status line shows the range of matching records, which files were read and, if older files were left out, how to browse them (choose the file).
 - **Period** (15 minutes … 7 days) filters by record time and stops before rotations that are entirely older. **Status chips** filter 2xx/3xx/4xx/5xx or protocol errors on the server.
-- **Search syntax** opens as a panel under the search field (also on phones); tap an example to use it. **← Newer / Older →** page through the results.
+- **Search syntax** opens as a panel under the search field (also on phones); tap an example to use it. **← Newer / Older /** page through the results.
 
 ### Per-site files and rotation
 
@@ -72,15 +72,15 @@ Plain words search stored values; quotes allow spaces, `!` negates a clause, `*`
 
 ## Error and protocol logs
 
-RustProxy can persist warnings/errors and selected protocol failures separately from access traffic. Set output level, sink and optional retention/rotation under **Settings → Logging** and related error-log controls. Access logs may use the global structured file or per-Vhost locations. Log paths must be writable by the service identity, including when running inside a container/systemd sandbox.
+RustProxy can persist warnings/errors and selected protocol failures separately from access traffic. Set output level, sink and optional retention/rotation under **Settings / Logging** and related error-log controls. Access logs may use the global structured file or per-Vhost locations. Log paths must be writable by the service identity, including when running inside a container/systemd sandbox.
 
-**DNS/DDNS ACL diagnostics:** a failed DNS refresh logs `ACL DDNS resolution failed` with `hostname` and `reason` (timeout, OS resolver failure, empty or invalid A/AAAA answer). The error-file sink records this warning when enabled. Successful DNS refreshes and changes to the resolver inventory are informational events normally found via `journalctl -u rustproxy`, not warning/error records. For both successful and failed lookups, use **ACL profiles → DNS/DDNS ACL resolver status** or authenticated `GET /api/acl/dns-status` to see the last query result, permitted addresses and refresh time. A resolved name with the wrong client IP is an ACL mismatch, not a DNS error; see [Access](ACCESS.md#diagnose-dynamic-dns-access).
+**DNS/DDNS ACL diagnostics:** a failed DNS refresh logs `ACL DDNS resolution failed` with `hostname` and `reason` (timeout, OS resolver failure, empty or invalid A/AAAA answer). The error-file sink records this warning when enabled. Successful DNS refreshes and changes to the resolver inventory are informational events normally found via `journalctl -u rustproxy`, not warning/error records. For both successful and failed lookups, use **ACL profiles / DNS/DDNS ACL resolver status** or authenticated `GET /api/acl/dns-status` to see the last query result, permitted addresses and refresh time. A resolved name with the wrong client IP is an ACL mismatch, not a DNS error; see [Access](ACCESS.md#diagnose-dynamic-dns-access).
 
 The installed Linux deployment may configure `logrotate` for durable logs; check the installed policy rather than assuming all platforms rotate automatically. Logging is bounded/asynchronous where practical, and some records can be dropped under saturation; inspect sink drop/error counters in monitoring.
 
 ## External access-log sinks and instance IDs
 
-**Settings → Logging** (or `logging` in a headless JSON file) controls the
+**Settings / Logging** (or `logging` in a headless JSON file) controls the
 asynchronous JSONL file, raw TCP Logstash and Loki HTTP push sinks. Each can use
 its own optional JSON mapping (`logging.file.format`, `logging.logstash.format`,
 `logging.loki.format`); if omitted, it inherits the shared `logging.format`.
@@ -119,11 +119,11 @@ separate optional `X-Scope-OrgID` header, unrelated to `server_id`.
 
 In headless deployments, the shared JSON field map and per-output overrides
 are configurable by editing `--config` and reloading the service. In the panel,
-open **Settings → Logging → Format**. The four format cards show whether
+open **Settings / Logging / Format**. The four format cards show whether
 JSONL, Logstash and Loki inherit the shared format or have their own override,
 including the selected preset and mapped/static field counts. Click a card to
 edit that format. The same format status is shown on each enabled or disabled
-output card in **Settings → Logging → Outputs**; click it to jump directly to
+output card in **Settings / Logging / Outputs**; click it to jump directly to
 that output's format. Switching cards does not save changes; use **Save** for
 the entire Logging configuration. Enable **Override shared format for this
 output** to configure an independent format. An empty override (`"format": {}`) emits native JSON, whereas a

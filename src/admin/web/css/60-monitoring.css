@@ -238,12 +238,12 @@ html[data-button-style=compact] :is(.log-tools, .file-log-syntax-examples) butto
 }
 
 #panel-cache>.cache-extra-toggle::before {
-  content: "▸";
+  content: "+";
   margin-inline-end: 4px;
 }
 
 #panel-cache>.cache-extra-toggle[aria-expanded="true"]::before {
-  content: "▾";
+  content: "−";
 }
 
 #panel-cache>.cache-extra-toggle:hover {
@@ -494,7 +494,7 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .cache-memory-sizing .card-heading {
@@ -579,50 +579,91 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
   background: var(--panel);
 }
 
-.config-history-days,
-.config-history-weekdays {
+.config-history-weekdays,
+.config-history-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-control, 0px);
+  overflow: hidden;
+}
+
+.config-history-weekdays {
+  margin-bottom: 6px;
 }
 
 .config-history-weekdays span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 3px 0;
+  background: var(--rp-surface-inner);
   color: var(--muted);
   font: 9px var(--mono);
   text-align: center;
-  padding: 2px 0;
 }
 
 .config-history-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
   min-width: 0;
-  min-height: 34px;
-  padding: 4px;
+  min-height: 42px;
+  padding: 6px 7px;
   overflow: hidden;
-  border-radius: var(--rp-radius-control, 0px);
-  border: 1px solid transparent;
-  background: transparent;
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
   color: var(--muted);
-  font: 10px var(--mono);
+  font: 10px/1.2 var(--mono);
   text-align: left;
+  appearance: none;
+}
+
+.config-history-day.is-idle {
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.config-history-day.is-empty {
+  background: var(--rp-surface-inner-deep);
 }
 
 button.config-history-day.has-revisions {
   cursor: pointer;
   color: var(--text);
-  border-color: var(--line);
-  background: var(--bg);
+  background: var(--rp-surface-inner);
 }
 
-button.config-history-day.has-revisions:hover,
+button.config-history-day.has-revisions:hover {
+  background: var(--rp-surface-inner-deep);
+}
+
 button.config-history-day.is-selected,
 .config-history-revision.active {
-  border-color: var(--accent);
   color: var(--accent);
 }
 
+button.config-history-day.is-selected {
+  background: var(--nav-selected-bg);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
 .config-history-day-count {
-  display: block;
-  margin-top: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  min-height: 16px;
+  margin-top: 5px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-control, 0px);
+  background: var(--panel);
   font-size: 9px;
   color: var(--muted);
 }
@@ -735,8 +776,7 @@ button.config-history-day.is-selected,
 }
 
 .file-logs-table tbody tr.selected>td {
-  background: var(--panel2);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel2));
 }
 
 .file-logs-table td {
@@ -833,8 +873,8 @@ button.config-history-day.is-selected,
   gap: 6px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-left: 2px solid var(--accent);
-  background: var(--panel2);
+  border-color: var(--notice-line);
+  background: var(--rp-surface-inner);
 }
 
 .file-log-syntax[hidden] {
@@ -1459,15 +1499,14 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 }
 
 .cache-reasons .cache-reason-more>summary::before {
-  content: "›";
+  content: "+";
   display: inline-block;
   font-size: 12px;
   line-height: 1;
-  transition: transform .15s ease;
 }
 
 .cache-reasons .cache-reason-more[open]>summary::before {
-  transform: rotate(90deg);
+  content: "−";
 }
 
 .cache-reasons .cache-reason-more>summary:hover {

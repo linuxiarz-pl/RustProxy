@@ -35,7 +35,7 @@ window.rustProxyApiTokens = (() => {
       const chips = el("div", undefined, "certificate-api-chips");
       for (const cidr of entry.allowed_cidrs || []) chips.append(el("span", cidr, "certificate-api-chip"));
       const created = entry.created_at ? formatDateTime(entry.created_at * 1000) : "-", used = entry.last_used_at ? formatDateTime(entry.last_used_at * 1000) : t("certificateApiNeverUsed");
-      info.append(title, chips, el("span", `${t("certificateApiCreatedAt")}: ${created} · ${t("certificateApiLastUsed")}: ${used}`, "fine"));
+      info.append(title, chips, el("span", `${t("certificateApiCreatedAt")}: ${created} / ${t("certificateApiLastUsed")}: ${used}`, "fine"));
       const actions = el("div", undefined, "certificate-api-row-actions");
       const revoke = action(t("apiTokenRevoke"), async () => {
         if (!(await appConfirm(t("apiTokenRevokeConfirm").replace("{id}", entry.id), { danger: true }))) return;

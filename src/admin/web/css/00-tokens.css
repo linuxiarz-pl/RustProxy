@@ -12,9 +12,9 @@
   --bg: #131615;
   --panel: #1b1f1d;
   --panel2: #202622;
-  /* Shared depth hierarchy: evaluated against the current theme palette. */
-  --rp-surface-inner: color-mix(in srgb, var(--panel) 95%, #000 5%);
-  --rp-surface-inner-deep: color-mix(in srgb, var(--panel) 91%, #000 9%);
+  /* Parent panels remain lighter; nested surfaces step down in brightness. */
+  --rp-surface-inner: color-mix(in srgb, var(--panel) 90%, #000 10%);
+  --rp-surface-inner-deep: color-mix(in srgb, var(--panel) 82%, #000 18%);
   --line: #323a34;
   --muted: #a0aaa0;
   --text: #edf0e9;
@@ -110,6 +110,9 @@
 [data-theme-preview] {
   --theme-sans: var(--system-sans);
   --theme-mono: var(--system-mono);
+  /* Resolve preview surfaces against the preview palette, not the page palette. */
+  --rp-surface-inner: color-mix(in srgb, var(--panel) 90%, #000 10%);
+  --rp-surface-inner-deep: color-mix(in srgb, var(--panel) 82%, #000 18%);
 }
 
 html[data-font=system] {
@@ -198,6 +201,13 @@ html[data-theme=light],
 
 html:is([data-theme=light], [data-theme=cream], [data-theme=mist], [data-theme=paper]) {
   --rp-nav-active-color: color-mix(in srgb, var(--brand-secondary) 45%, var(--text) 55%);
+  --rp-surface-inner: color-mix(in srgb, var(--panel) 95%, #000 5%);
+  --rp-surface-inner-deep: color-mix(in srgb, var(--panel) 90%, #000 10%);
+}
+
+:is([data-theme-preview=light], [data-theme-preview=cream], [data-theme-preview=mist], [data-theme-preview=paper]) {
+  --rp-surface-inner: color-mix(in srgb, var(--panel) 95%, #000 5%);
+  --rp-surface-inner-deep: color-mix(in srgb, var(--panel) 90%, #000 10%);
 }
 
 html[data-theme=ultra_dark],

@@ -106,7 +106,7 @@
             const tag = el("span", undefined, "cache-reason-line"); tag.append(el("span", key, "cache-reason-name"), el("b", number(count), "cache-reason-count")); tag.title = key; return tag;
         }));
         $("transform-reasons-empty").hidden = entries.length > 0;
-        $("tp-skip-top").textContent = entries.length ? entries.slice(0, 2).map(([key, count]) => `${key}: ${number(count)}`).join(" · ") : t("transformNoSkipsShort");
+        $("tp-skip-top").textContent = entries.length ? entries.slice(0, 2).map(([key, count]) => `${key}: ${number(count)}`).join(" / ") : t("transformNoSkipsShort");
     }
     function renderVhosts(data) {
         const wanted = scope();
@@ -131,7 +131,7 @@
         $("tp-examined").textContent = `${t("transformExamined")}: ${number(counters.examined)}`;
         $("tp-cache-hits").textContent = number(counters.cache_hits);
         $("tp-saved").textContent = fmtBytes(counters.saved_bytes || 0);
-        $("tp-byte-flow").textContent = `${fmtBytes(counters.original_bytes || 0)} → ${fmtBytes(counters.transformed_bytes || 0)}`;
+        $("tp-byte-flow").textContent = `${fmtBytes(counters.original_bytes || 0)} / ${fmtBytes(counters.transformed_bytes || 0)}`;
         $("tp-reduction").textContent = percent(counters);
         $("tp-skipped").textContent = number(counters.skipped);
         $("tp-errors").textContent = number(counters.errors);
@@ -140,7 +140,7 @@
         const reserved = Number(resources.memory_reserved_bytes), budget = Number(resources.memory_budget_bytes);
         const inflight = Number(resources.inflight), maxInflight = Number(resources.max_inflight);
         $("tp-memory").textContent = Number.isFinite(reserved) ? fmtBytes(reserved) : "-";
-        $("tp-memory-detail").textContent = Number.isFinite(budget) ? `${t("transformBudgetShort")}: ${fmtBytes(budget)}${budget > 0 && Number.isFinite(reserved) ? ` · ${fmt(reserved / budget * 100, 1)}%` : ""}` : "-";
+        $("tp-memory-detail").textContent = Number.isFinite(budget) ? `${t("transformBudgetShort")}: ${fmtBytes(budget)}${budget > 0 && Number.isFinite(reserved) ? ` / ${fmt(reserved / budget * 100, 1)}%` : ""}` : "-";
         $("tp-inflight").textContent = Number.isFinite(inflight) ? number(inflight) : "-";
         $("tp-inflight-detail").textContent = Number.isFinite(maxInflight) ? `${t("cacheLimitShort")}: ${number(maxInflight)}` : "-";
         renderTypes(counters); renderReasons(counters); renderVhosts(data);

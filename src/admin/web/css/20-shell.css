@@ -190,7 +190,7 @@ nav {
   flex: 0 0 auto;
   width: 7px;
   height: 7px;
-  border-radius: 50%;
+  border-radius: 1px;
   background: currentColor;
 }
 
@@ -228,7 +228,7 @@ nav {
   text-align: left;
   background: transparent;
   color: var(--muted);
-  border-left: 2px solid transparent;
+  border: 1px solid transparent;
   border-radius: var(--rp-radius-control, 0);
   padding: 9px 10px;
 }
@@ -245,7 +245,7 @@ nav {
 .nav.active {
   background: var(--rp-nav-active-bg);
   color: var(--rp-nav-active-color);
-  border-left-color: var(--rp-nav-active-color);
+  border-color: var(--line);
 }
 
 .nav:not(.active):hover {
@@ -282,7 +282,7 @@ nav {
   width: 7px;
   height: 7px;
   margin-top: 6px;
-  border-radius: 50%;
+  border-radius: 1px;
   background: currentColor;
 }
 
@@ -316,7 +316,7 @@ nav {
   width: 7px;
   height: 7px;
   margin-top: 5px;
-  border-radius: 50%;
+  border-radius: 1px;
   background: currentColor;
 }
 
@@ -759,7 +759,6 @@ main {
 .draft-dock-open:hover {
   background: var(--nav-hover-bg);
   color: var(--text);
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .draft-dock-remove:hover {

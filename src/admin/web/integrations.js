@@ -47,10 +47,30 @@
         for (const host of initial) { try { add(host, false); } catch { } }
         return () => { if (input.value.trim()) consume(input.value); if (!values.length) throw new Error(t(options.requiredKey || "vhHostRequired")); return [...values]; };
     }
+
+    function listenerBindAddressesOverlap(addresses) {
+        const parts = addresses.map(value => {
+            const match = /^(?:\[([^\]]+)\]|([^:\[\]]+)):(\d+)$/.exec(value);
+            if (!match) return null;
+            const ipv6 = match[1] !== undefined;
+            const ip = match[1] || match[2];
+            return { ip, port: Number(match[3]), ipv6, any4: !ipv6 && ip === "0.0.0.0", any6: ipv6 && ip === "::" };
+        });
+        for (let i = 0; i < parts.length; i++) {
+            if (!parts[i]) continue;
+            for (let j = 0; j < i; j++) {
+                const a = parts[i], b = parts[j];
+                if (!b || a.port !== b.port) continue;
+                if (a.any6 || b.any6) return true;
+                if (a.ipv6 === b.ipv6 && (a.ip === b.ip || a.any4 || b.any4)) return true;
+            }
+        }
+        return false;
+    }
     function addressTagEditor(parent, initial = [], lockedValues = []) {
         const wrapper = el("div", undefined, "vh-field vh-wide host-chip-field"); wrapper.append(label("span", "listenerAddresses"));
         const box = el("div", undefined, "host-chip-editor listener-address-chip-editor"), input = document.createElement("input");
-        input.type = "text"; input.maxLength = 128; input.placeholder = "127.0.0.1:8080 / [::1]:8080"; input.setAttribute("aria-label", t("listenerAddressAdd"));
+        input.type = "text"; input.maxLength = 128; input.placeholder = "[2001:db8::10]:80"; input.setAttribute("aria-label", t("listenerAddressAdd"));
         const values = [], locked = new Set(lockedValues);
         const normalize = raw => { const value = raw.trim(); if (!value) return null; if (value.length > 128 || /[\s,]/.test(value)) throw fieldError(input, t("listenerAddressesInvalid")); return value; };
         const sync = () => { box.querySelectorAll(".host-chip").forEach(node => node.remove()); for (const value of values) { const chip = el("span", undefined, "host-chip"); chip.append(el("span", value)); const remove = el("button", "×"); remove.type = "button"; const fixed = locked.has(value); remove.disabled = fixed; remove.title = fixed ? t("listenerStartupLocked") : ""; remove.setAttribute("aria-label", `${t("remove")} ${value}`); remove.addEventListener("click", () => { if (fixed) return; values.splice(values.indexOf(value), 1); sync(); setSettingsDirty("listeners-form"); }); chip.append(remove); box.insertBefore(chip, input); } };
@@ -196,7 +216,7 @@
         const readRow = () => {
             const addresses = readAddresses();
             if (!addresses.length || addresses.length > 16 || new Set(addresses).size !== addresses.length) throw fieldError(readAddresses.input, t("listenerAddressesInvalid"));
-            if (addresses.length > 1 && addresses.some(value => /^0\.0\.0\.0:/.test(value) || /^\[?::\]?:/.test(value))) throw fieldError(readAddresses.input, t("listenerAddressesExplicit"));
+            if (listenerBindAddressesOverlap(addresses)) throw fieldError(readAddresses.input, t("listenerAddressesExplicit"));
             const http2Enabled = (tls.checked && h2.checked) || (!tls.checked && h2c.checked);
             return { id: id.value.trim(), name: name.value.trim(), scope: scope.value, enabled: enabled.checked, binding: { address: addresses[0], tls: tls.checked, http2: tls.checked && h2.checked, http2_settings: http2Enabled ? preservedHttp2 : null, h2c: !tls.checked && h2c.checked, http3: tls.checked && h3.checked ? (preservedHttp3 || { ...h3Defaults }) : null }, additional_addresses: addresses.slice(1) };
         };
@@ -216,9 +236,9 @@
         for (const endpoint of items) {
             const row = el("fieldset", undefined, "named-listener-row http2-listener-row"); row.dataset.listenerId = endpoint.id;
             const addresses = [endpoint.binding?.address, ...(endpoint.additional_addresses || [])].filter(Boolean).join(", ");
-            const legend = el("legend", `${endpoint.name || endpoint.id} · ${addresses}`); row.append(legend);
+            const legend = el("legend", `${endpoint.name || endpoint.id} / ${addresses}`); row.append(legend);
             const mode = endpoint.binding?.tls ? "H2 / TLS" : "h2c";
-            const meta = el("p", `${endpoint.id} · ${mode}${endpoint.enabled === false ? ` · ${t("vhDisabled")}` : ""}`, "fine"); row.append(meta);
+            const meta = el("p", `${endpoint.id} / ${mode}${endpoint.enabled === false ? ` / ${t("vhDisabled")}` : ""}`, "fine"); row.append(meta);
             const controls = http2SettingsControls(row, endpoint.binding || {}); row.read = controls.read; row.sync = controls.sync; root.append(row);
         }
         syncHttp2Availability();
@@ -250,8 +270,8 @@
         for (const endpoint of items) {
             const row = el("fieldset", undefined, "named-listener-row http3-listener-row"); row.dataset.listenerId = endpoint.id;
             const addresses = [endpoint.binding?.address, ...(endpoint.additional_addresses || [])].filter(Boolean).join(", ");
-            const legend = el("legend", `${endpoint.name || endpoint.id} · ${addresses}`); row.append(legend);
-            const meta = el("p", `${endpoint.id}${endpoint.enabled === false ? ` · ${t("vhDisabled")}` : ""}`, "fine"); row.append(meta);
+            const legend = el("legend", `${endpoint.name || endpoint.id} / ${addresses}`); row.append(legend);
+            const meta = el("p", `${endpoint.id}${endpoint.enabled === false ? ` / ${t("vhDisabled")}` : ""}`, "fine"); row.append(meta);
             const controls = http3SettingsControls(row, endpoint.binding || {}); row.read = controls.read; row.sync = controls.sync; root.append(row);
         }
         syncHttp3Availability();
@@ -291,8 +311,7 @@
         const capabilities = () => { const selectedIds = new Set(read()); let http2 = false, http3 = false; for (const [id, endpoint] of listeners) { if (!selectedIds.has(id) || endpoint.enabled === false) continue; const binding = endpoint.binding || {}; http2 ||= !!((binding.tls && binding.http2 !== false) || (!binding.tls && binding.h2c)); http3 ||= !!(binding.tls && (!Object.hasOwn(binding, "http3") || binding.http3 !== null)); } return { http2, http3 }; };
         return { read, capabilities, onChange(run) { watchers.push(run); run(); } };
     }
-    // PEM import uses the same editable, collision-free ID convention as
-    // Vhosts and manually registered certificates. First DNS name is the source.
+
     function attachImportedCertificateId() {
         const input = $("cert-import-name");
         window.rustProxyAutoId.attach(input, {

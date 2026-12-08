@@ -80,7 +80,7 @@ function refreshVhostBackendPopup(status = latestStatus) {
     refreshVhostProtocolPopup(current, vhost, members);
     return;
   }
-  const { heading, headingRow } = vhostPopupHeading(`${t("vhBackendPopupTitle")} · ${vhost.id}`);
+  const { heading, headingRow } = vhostPopupHeading(`${t("vhBackendPopupTitle")} / ${vhost.id}`);
   const list = el("ul", undefined, "vhost-backend-popup-list");
   for (const backend of vhost.backends || []) {
     const member = members.get(backend.id);
@@ -94,7 +94,7 @@ function refreshVhostBackendPopup(status = latestStatus) {
       address = `${url.hostname}${port ? `:${port}` : ""}`;
     } catch { }
     const upstream = upstreamProtocolBadgeText(backend, member);
-    const protocol = `${scheme} · ${upstream.mode}${upstream.observed ? ` → ${upstream.observed}` : ""}`;
+    const protocol = `${scheme} / ${upstream.mode}${upstream.observed ? ` / ${upstream.observed}` : ""}`;
     const statusCode = Number(member?.last_status);
     const hasStatus = member && Number.isInteger(statusCode) && statusCode >= 100 && statusCode <= 599;
     const httpResponse = hasStatus ? `HTTP ${statusCode}` : t("vhBackendPopupNoResponse");
@@ -336,12 +336,12 @@ function backendExtraMetrics(pool, member, status, snapshot, now, seen) {
     sort: { rate, statuses: errorShare, p95, cache: hitRatio, probe: probeOff ? -1 : probeLatency, causes: causeTotal, protocol: h1 + h2 ? h2 / (h1 + h2) : -1 },
     text: {
       rate: `${rate.toFixed(rate < 10 ? 1 : 0)}/s`,
-      statuses: classTotal ? ["2xx", "3xx", "4xx", "5xx"].map((label, index) => `${label} ${boPercent(classes[index + 1], classTotal)}`).join(" · ") : "-",
+      statuses: classTotal ? ["2xx", "3xx", "4xx", "5xx"].map((label, index) => `${label} ${boPercent(classes[index + 1], classTotal)}`).join(" / ") : "-",
       p95: p95 ? `${boMs(p95)} / ${boMs(p99)}` : "-",
-      cache: lookups || cacheBytes ? `HIT ${boPercent(hits, lookups)} · ${bytes(cacheBytes)} / ${bytes(originBytes)}` : "-",
+      cache: lookups || cacheBytes ? `HIT ${boPercent(hits, lookups)} / ${bytes(cacheBytes)} / ${bytes(originBytes)}` : "-",
       probe: probeOff || !(probeLatency > 0) ? "-" : `${probeLatency.toFixed(1)} ms`,
-      causes: causes.length ? causes.map(cause => `${cause.label} ${cause.value}`).join(" · ") : "-",
-      protocol: protocol ? `${protocol}${h1 + h2 ? ` · H2 ${boPercent(h2, h1 + h2)}` : ""}` : "-",
+      causes: causes.length ? causes.map(cause => `${cause.label} ${cause.value}`).join(" / ") : "-",
+      protocol: protocol ? `${protocol}${h1 + h2 ? ` / H2 ${boPercent(h2, h1 + h2)}` : ""}` : "-",
     },
   };
 }
@@ -445,7 +445,7 @@ const BO_EXTRA_CELLS = {
     top.append(issues); cell.append(top, boStack([[extra.classes[0] + extra.classes[1], "ok"], [extra.classes[2], "info"], [extra.classes[3], "warn"], [extra.classes[4], "bad"]]));
   },
   p95(cell, extra) {
-    cell.className = "bo-pair"; cell.title = `${t("backendVhostScope")} · ${t("backendBucketBound")}`;
+    cell.className = "bo-pair"; cell.title = `${t("backendVhostScope")} / ${t("backendBucketBound")}`;
     if (!extra.p95) { cell.append(el("span", "-", "is-zero")); return; }
     cell.append(el("span", boMs(extra.p95)), el("small", `p99 ${boMs(extra.p99)}`));
   },
@@ -457,7 +457,7 @@ const BO_EXTRA_CELLS = {
   },
   cache(cell, extra) {
     cell.className = "bo-cache";
-    cell.title = `${t("backendVhostScope")}\nHIT ${extra.hits} · MISS ${extra.misses} · BYPASS ${extra.bypasses}\nCACHE ${bytes(extra.cacheBytes)} (${boPercent(extra.cacheBytes, extra.outBytes)}) · ORIGIN ${bytes(extra.originBytes)}`;
+    cell.title = `${t("backendVhostScope")}\nHIT ${extra.hits} / MISS ${extra.misses} / BYPASS ${extra.bypasses}\nCACHE ${bytes(extra.cacheBytes)} (${boPercent(extra.cacheBytes, extra.outBytes)}) / ORIGIN ${bytes(extra.originBytes)}`;
     if (!extra.lookups && !extra.cacheBytes) { cell.append(el("span", "-", "is-zero")); return; }
     const wrap = el("div", undefined, "bo-chartcell"), hit = el("div", undefined, "bo-cache-hit"), text = el("div", undefined, "bo-traffic-text");
     hit.append(boRing(extra.lookups ? extra.hits / extra.lookups : 0), el("span", extra.lookups ? boPercent(extra.hits, extra.lookups) : "-"));
@@ -474,7 +474,7 @@ const BO_EXTRA_CELLS = {
     cell.append(wrap);
   },
   protocol(cell, extra) {
-    cell.className = "bo-pair"; cell.title = `H1 ${extra.h1} · H2 ${extra.h2}`;
+    cell.className = "bo-pair"; cell.title = `H1 ${extra.h1} / H2 ${extra.h2}`;
     if (!extra.protocol) { cell.append(el("span", "-", "is-zero")); return; }
     cell.append(el("span", extra.protocol));
     if (extra.h1 + extra.h2) cell.append(el("small", `H2 ${boPercent(extra.h2, extra.h1 + extra.h2)}`));
@@ -640,7 +640,7 @@ function upstreamProtocolBadgeText(backend, member, now = Date.now()) {
   const recent = member && (member.upstream_protocol_observed === "h1" || member.upstream_protocol_observed === "h2") &&
     Number.isFinite(seen) && seen > 0 && now >= seen && now - seen <= VHOST_PROTOCOL_FRESH_MS;
   const observed = recent ? member.upstream_protocol_observed.toUpperCase() : null;
-  return { label: `${backend.id} · ${mode} → ${observed || "?"}`, recent, mode, observed };
+  return { label: `${backend.id} / ${mode} / ${observed || "?"}`, recent, mode, observed };
 }
 function renderUpstreamProtocolBadges(status) {
   const members = new Map((status.backend_pools || []).flatMap(pool => (pool.members || []).map(member =>
@@ -719,7 +719,7 @@ function render() {
     );
     const listeners = selectedEndpoints.map(endpoint => {
       const addresses = [endpoint.binding?.address, ...(endpoint.additional_addresses || [])].filter(Boolean).join(", ");
-      return `${endpoint.name || endpoint.id} · ${addresses || t("listenerMissing")}`;
+      return `${endpoint.name || endpoint.id} / ${addresses || t("listenerMissing")}`;
     });
     const supportsH2 = selectedEndpoints.some(endpoint => endpoint.binding?.http2);
     const supportsH3 = selectedEndpoints.some(endpoint => endpoint.binding?.http3);
@@ -770,7 +770,7 @@ function render() {
       const providers = { basic: "authBasic", tinyauth: "authTinyauth", authelia: "authAuthelia", authentik: "authAuthentik", pocket_id: "authPocketId", custom: "authCustomOidc" };
       const provider = providers[v.authentication.provider];
       const method = v.authentication.method;
-      if (provider) policy.append(el("small", method === "basic" ? t(provider) : `${t(provider)} · ${method === "oidc" ? "OIDC" : t("authForwardAuth")}`, "pill"));
+      if (provider) policy.append(el("small", method === "basic" ? t(provider) : `${t(provider)} / ${method === "oidc" ? "OIDC" : t("authForwardAuth")}`, "pill"));
     } else {
       if (v.basic_auth?.enabled) policy.append(el("small", t("authBasic"), "pill"));
       if (v.tinyauth?.enabled) policy.append(el("small", "Tinyauth", "pill"));
@@ -790,7 +790,7 @@ function render() {
       const transports = ["H1"];
       if (v.websocket_rfc8441) transports.push("H2/RFC8441");
       if (v.websocket_rfc9220) transports.push("H3/RFC9220");
-      policy.append(el("small", `WebSocket · ${transports.join("+")}`, "pill"));
+      policy.append(el("small", `WebSocket / ${transports.join("+")}`, "pill"));
       if (v.websocket_legacy_support) policy.append(el("small", t("vhWebsocketLegacyBadge"), "pill"));
     }
     if (hasProxySource) {
@@ -858,9 +858,9 @@ function renderStatus(status) {
       const extra = backendExtraMetrics(pool, member, status, trafficSnapshot, trafficNow, seenRequests);
       const label = vhostDisabled ? t("vhDisabled") : (member.health_mode === "off" && member.status === "up" ? t("vhHealthDisabled") : t(statusKeys[member.status] || "vhHealthUnknown"));
       const activeLimit = Number(member.max_concurrent_requests) > 0 ? `${member.active ?? 0}/${member.max_concurrent_requests}` : `${member.active ?? 0}/∞`;
-      const lastFailure = Number(member.last_failure_at_ms) > 0 ? `${member.last_failure_class || "-"} · ${formatTime(member.last_failure_at_ms)}` : "-";
+      const lastFailure = Number(member.last_failure_at_ms) > 0 ? `${member.last_failure_class || "-"} / ${formatTime(member.last_failure_at_ms)}` : "-";
       const lastRecovery = Number(member.last_recovered_ms) > 0 ? formatTime(member.last_recovered_ms) : "-";
-      const healthDetail = `${t("vhActiveHealth")}: ${member.last_result || "-"} · ${t("vhPassiveFailures")}: ${member.passive_failures ?? 0} (${member.last_passive_result || "-"})`;
+      const healthDetail = `${t("vhActiveHealth")}: ${member.last_result || "-"} / ${t("vhPassiveFailures")}: ${member.passive_failures ?? 0} (${member.last_passive_result || "-"})`;
       const generationAgeRaw = member.upstream_client_generation_age_seconds;
       const generationAge = Math.max(0, Number(generationAgeRaw));
       const generationAgeText = generationAgeRaw == null || !Number.isFinite(generationAge) ? "-" : generationAge >= 3600 ? `${Math.floor(generationAge / 3600)}h ${Math.floor((generationAge % 3600) / 60)}m` : generationAge >= 60 ? `${Math.floor(generationAge / 60)}m ${Math.floor(generationAge % 60)}s` : `${Math.floor(generationAge)}s`;
@@ -869,11 +869,11 @@ function renderStatus(status) {
       const sortValues = { vhost: poolLabel.toLowerCase(), backend: String(member.id || "").toLowerCase(), status: label.toLowerCase(), active: Number(member.active) || 0, requests: Number(member.requests) || 0, errors: Number(member.errors) || 0, latency: Number(member.ewma_latency_ms) || 0, traffic: memberTraffic, ...extra.sort, generation: Number(member.upstream_client_generation) || 0, generationRequests: Number(member.upstream_client_generation_requests) || 0, generationAge: Number.isFinite(generationAge) ? generationAge : -1, rotations: Number(member.upstream_client_rotations_total) || 0, lastFailure: Number(member.last_failure_at_ms) || 0, lastRecovery: Number(member.last_recovered_ms) || 0 };
       row.dataset.poolKey = JSON.stringify([pool.id, member.id]);
       row.poolSort = sortValues; row.poolSearchValue = [poolLabel, member.id, label, member.status, member.last_failure_class, member.last_failure_detail].filter(Boolean).join(" ").toLowerCase();
-      if (buildPoolRows) cells.forEach((value, index) => { const cell = el("td", String(value ?? "-")); const column = poolColumns[index]; cell.dataset.poolColumn = column; cell.title = column === "status" ? (vhostDisabled ? t("vhDisabled") : `${label} · ${healthDetail}`) : column === "lastFailure" ? (member.last_failure_detail || lastFailure) : String(value ?? "-"); if (column === "status" && !vhostDisabled) cell.className = member.status === "down" ? "status-error" : member.status === "up" ? "status-good" : ""; if (column === "lastFailure" && member.last_failure_at_ms) cell.classList.add("backend-last-failure"); row.append(cell); }); if (buildPoolRows) rows.push(row);
+      if (buildPoolRows) cells.forEach((value, index) => { const cell = el("td", String(value ?? "-")); const column = poolColumns[index]; cell.dataset.poolColumn = column; cell.title = column === "status" ? (vhostDisabled ? t("vhDisabled") : `${label} / ${healthDetail}`) : column === "lastFailure" ? (member.last_failure_detail || lastFailure) : String(value ?? "-"); if (column === "status" && !vhostDisabled) cell.className = member.status === "down" ? "status-error" : member.status === "up" ? "status-good" : ""; if (column === "lastFailure" && member.last_failure_at_ms) cell.classList.add("backend-last-failure"); row.append(cell); }); if (buildPoolRows) rows.push(row);
       const tone = vhostDisabled ? "muted" : member.health_mode === "off" && member.status === "up" ? "muted" : member.status === "up" ? "up" : member.status === "down" ? "down" : member.status === "checking" || member.status === "draining" ? "warn" : "muted";
       overviewItems.push({
         key: `${pool.id}\u0000${member.id}`, vhost: poolLabel, backend: `${member.id}${member.backup ? " / " + t("vhBackup") : ""}`, disabled: vhostDisabled, tone, group: tone === "up" ? "up" : tone === "down" ? "down" : "other",
-        label, title: vhostDisabled ? t("vhDisabled") : `${label} · ${healthDetail}`, activeText: activeLimit, requests: Number(member.requests) || 0, errors: Number(member.errors) || 0, latency: Number(member.ewma_latency_ms) || 0, traffic: memberTraffic, ...(({ inRate, outRate }) => ({ trafficIn: inRate, trafficOut: outRate }))(backendTrafficSplit(pool.id, member)),
+        label, title: vhostDisabled ? t("vhDisabled") : `${label} / ${healthDetail}`, activeText: activeLimit, requests: Number(member.requests) || 0, errors: Number(member.errors) || 0, latency: Number(member.ewma_latency_ms) || 0, traffic: memberTraffic, ...(({ inRate, outRate }) => ({ trafficIn: inRate, trafficOut: outRate }))(backendTrafficSplit(pool.id, member)),
         generation: member.upstream_client_generation ?? "-", generationRequests: member.upstream_client_generation_requests ?? "-", generationAgeText, rotations: member.upstream_client_rotations_total ?? "-",
         lastFailureMs: Number(member.last_failure_at_ms) || 0, lastFailureClass: member.last_failure_class || "", lastFailureDetail: member.last_failure_detail || "", lastFailureText: lastFailure, lastRecoveryMs: Number(member.last_recovered_ms) || 0, lastRecoveryText: lastRecovery,
         extra, sort: sortValues, search: row.poolSearchValue,
@@ -973,11 +973,11 @@ function renderStatus(status) {
     svg?.querySelector("polyline")?.setAttribute("points", plot.points);
     window.rustProxyChartScale.axes(svg, plot.scale, "rate", displayPoints.length,
       { top: 6 / 54, bottom: 50 / 54, clipped: plot.clipped });
-    const scaleHint = `${t("vhChartAdaptiveScale")}: 0-${plot.scale.toFixed(1)} ${t("vhReqPerSecond")}${plot.clipped ? ` · ${t("vhChartClippedPeak")}` : ""}`;
-    svg?.setAttribute("aria-label", `${t("vhLifetimeChart")} · ${scaleHint}`);
+    const scaleHint = `${t("vhChartAdaptiveScale")}: 0-${plot.scale.toFixed(1)} ${t("vhReqPerSecond")}${plot.clipped ? ` / ${t("vhChartClippedPeak")}` : ""}`;
+    svg?.setAttribute("aria-label", `${t("vhLifetimeChart")} / ${scaleHint}`);
     const label = document.querySelector(`[data-chart-value-for="${CSS.escape(id)}"]`);
     if (label) {
-      label.textContent = `${pausedRate ? "-" : rate.toFixed(1)} ${t("vhReqPerSecond")} · ${t("vhPeak")} ${plot.peak.toFixed(1)}`;
+      label.textContent = `${pausedRate ? "-" : rate.toFixed(1)} ${t("vhReqPerSecond")} / ${t("vhPeak")} ${plot.peak.toFixed(1)}`;
       label.title = scaleHint;
     }
   }

@@ -169,7 +169,7 @@ function routingTester(parent, readRoutes) {
     const verdict = el("div", undefined, "rt-verdict");
     const routeName = winner ? winner.route.id : t("rtMainSource");
     verdict.append(text("span", "rtResult"), el("strong", routeName));
-    const target = rtTarget(winner?.route || null, request); if (target) verdict.append(el("span", ` → ${target}`, "rt-target"));
+    const target = rtTarget(winner?.route || null, request); if (target) verdict.append(el("span", ` / ${target}`, "rt-target"));
     if (winner?.conditional) verdict.append(text("span", "rtNotCached", "fine rt-badge"));
     out.append(verdict);
     const table = el("table", undefined, "lb-sim-table rt-trace"), head = el("tr");

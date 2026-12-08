@@ -15,9 +15,9 @@ below. VCL remains the owner of its existing cache-rule precedence and terminal
 
 ## Configure and activate
 
-- In the panel, open **Settings → Rules & headers → HTTP policies** globally,
-  **Vhost → Headers → HTTP policies**, the location's **HTTP policies** section,
-  or **Docker Vhosts → service → HTTP policies** for a Docker assignment. The shared editor offers a rule
+- In the panel, open **Settings / Rules & headers / HTTP policies** globally,
+  **Vhost / Headers / HTTP policies**, the location's **HTTP policies** section,
+  or **Docker Vhosts / service / HTTP policies** for a Docker assignment. The shared editor offers a rule
   builder, scenario presets, a JSON view, import preview and a draft tester.
   Global settings use the same editor at `settings?tab=policies`. Reordering uses
   the visible rule order; switching views preserves the same policy object.
@@ -76,7 +76,7 @@ redirect. They still require saving the containing form to become active.
 | Block unwanted methods | Return `403` for `TRACE` and `CONNECT`; review them against protocols used by the service. |
 | Block sensitive files | Return `403` for literal `.env`, `.env.*`, `.git`, `.svn` and `.hg` path segments. The pattern leaves `.well-known` available and does not cover all encoded aliases. |
 | Request correlation | Add the transaction request ID as `X-Correlation-ID` at final delivery when absent; preserve application correlation IDs. |
-| Legacy path redirect | Add a disabled exact `/old-path` → `/new-path` redirect with status `302`. Edit the paths and enable the rule; this example drops the original query string. |
+| Legacy path redirect | Add a disabled exact `/old-path` / `/new-path` redirect with status `302`. Edit the paths and enable the rule; this example drops the original query string. |
 
 ### Application and API scenarios
 
@@ -172,14 +172,14 @@ authentication-provider responses are excluded. Backend stages do not run on a
 cache HIT. A location cannot declare a `pre_route` rule: location selection has
 not occurred at that point, so validation rejects it.
 
-Within each stage, new policies run **Global → Vhost → Location**; each scope
+Within each stage, new policies run **Global / Vhost / Location**; each scope
 retains array order. Later rules see earlier header/variable changes. `stop` or
 the `stop` action ends the current scope's chain, not the other scopes or later
 stages. A terminal response ends request processing.
 
 This does **not** reorder legacy VCL: its local rules still run before global
 rules, with local ownership of conflicting headers/settings. Existing Custom
-Headers keep their Global → Vhost → Location order and their static/dynamic
+Headers keep their Global / Vhost / Location order and their static/dynamic
 separation. Use the stage table when both mechanisms edit the same header.
 
 ## Exact duplicate `Vary` rule

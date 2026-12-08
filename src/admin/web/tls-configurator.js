@@ -157,7 +157,7 @@ window.rustProxyTlsConfigurator = (() => {
       const counts = new Map();
       for (const cert of certs) counts.set(cert.key_algorithm, [...(counts.get(cert.key_algorithm) || []), cert.id]);
       const chips = el("div", undefined, "tls-config-cert-chips");
-      for (const [algorithm, ids] of counts) { const chip = el("span", `${algorithm} · ${ids.length}`, "pill"); chip.title = ids.join(", "); chips.append(chip); }
+      for (const [algorithm, ids] of counts) { const chip = el("span", `${algorithm} / ${ids.length}`, "pill"); chip.title = ids.join(", "); chips.append(chip); }
       box.append(chips);
       const p384 = counts.get("ECDSA P-384") || [];
       if (p384.length) box.append(el("p", t("tlsCertificateP384").replace("{certificates}", p384.join(", ")), "fine tls-config-cert-warning"));

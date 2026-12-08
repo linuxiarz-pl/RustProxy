@@ -98,7 +98,7 @@ window.rustProxyBackendDashboard = (() => {
             for (const { member } of members) if (Object.hasOwn(statuses, member.status)) statuses[member.status]++;
             const eligible = statuses.up + statuses.down + statuses.checking;
             set("backend-dashboard-health", `${statuses.up} / ${eligible}`);
-            set("backend-dashboard-health-detail", `${t("backendWidgetDown")}: ${statuses.down} · ${t("backendWidgetChecking")}: ${statuses.checking} · ${t("backendWidgetOther")}: ${statuses.draining + statuses.disabled}`);
+            set("backend-dashboard-health-detail", `${t("backendWidgetDown")}: ${statuses.down} / ${t("backendWidgetChecking")}: ${statuses.checking} / ${t("backendWidgetOther")}: ${statuses.draining + statuses.disabled}`);
         }
         if (visible("backend_protocols")) {
             const modes = { http1: 0, auto: 0, http2: 0, h2: 0, unknown: 0 };
@@ -110,7 +110,7 @@ window.rustProxyBackendDashboard = (() => {
                 if ((mode === "http2" || mode === "h2") && /^http:\/\//i.test(member.url || "")) h2c++;
             }
             set("backend-dashboard-protocols", fmt(members.length));
-            set("backend-dashboard-protocols-detail", `H1 ${modes.http1} · Auto ${modes.auto} · ${t("backendWidgetModeCompat")} ${modes.http2} · ${t("backendWidgetModeStrict")} ${modes.h2} · ${t("backendWidgetH2c")}: ${h2c}${modes.unknown ? ` · ${t("backendWidgetModeUnknown")}: ${modes.unknown}` : ""}`);
+            set("backend-dashboard-protocols-detail", `H1 ${modes.http1} / Auto ${modes.auto} / ${t("backendWidgetModeCompat")} ${modes.http2} / ${t("backendWidgetModeStrict")} ${modes.h2} / ${t("backendWidgetH2c")}: ${h2c}${modes.unknown ? ` / ${t("backendWidgetModeUnknown")}: ${modes.unknown}` : ""}`);
             const bar = $("backend-mode-h1")?.parentElement;
             if (bar) {
                 for (const [name, count] of [["h1", modes.http1], ["auto", modes.auto], ["compat", modes.http2], ["h2", modes.h2]])
@@ -123,7 +123,7 @@ window.rustProxyBackendDashboard = (() => {
             const generation = Math.max(0, ...members.map(({ member }) => counter(member.upstream_client_generation)));
             const age = Math.max(0, ...members.map(({ member }) => counter(member.upstream_client_generation_age_seconds)));
             set("backend-dashboard-rotations", fmt(rotations));
-            set("backend-dashboard-rotations-detail", `${t("backendWidgetPoolGeneration")}: ${fmt(generation)} · ${t("backendWidgetPoolAge")}: ${fmt(age)}s`);
+            set("backend-dashboard-rotations-detail", `${t("backendWidgetPoolGeneration")}: ${fmt(generation)} / ${t("backendWidgetPoolAge")}: ${fmt(age)}s`);
         }
         if (![...charts].some(visible)) return;
         const active = members.reduce((total, { member }) => total + counter(member.active), 0);
@@ -184,12 +184,12 @@ window.rustProxyBackendDashboard = (() => {
         if (visible("backend_capacity")) {
             set("backend-dashboard-capacity", capacityPercent === null ? "-" : `${fmt(capacityPercent, 1)}%`);
             set("backend-dashboard-capacity-detail", capacityPercent === null ? t("backendWidgetCapacityNone") :
-                `${t("backendWidgetCapacityLimits")}: ${limited.length} · ${capacityUsed}/${capacityLimit} · ${t("backendWidgetCapacityRejects")}: ${fmt(capacityRejects)}`);
+                `${t("backendWidgetCapacityLimits")}: ${limited.length} / ${capacityUsed}/${capacityLimit} / ${t("backendWidgetCapacityRejects")}: ${fmt(capacityRejects)}`);
             window.rustProxyExtraOverview?.meter?.("backend-dashboard-capacity", capacityPercent);
         }
         if (visible("backend_errors")) {
             set("backend-dashboard-errors", fmt(totalErrors));
-            set("backend-dashboard-errors-detail", `${t("backendWidgetErrorsRate")}: ${displayRate(errorsPerSecond)}${fraction === null ? "" : ` · ${fraction.toFixed(1)}% ${t("backendWidgetErrorPercent")}`}`);
+            set("backend-dashboard-errors-detail", `${t("backendWidgetErrorsRate")}: ${displayRate(errorsPerSecond)}${fraction === null ? "" : ` / ${fraction.toFixed(1)}% ${t("backendWidgetErrorPercent")}`}`);
             paintSeries("errors", "backend-dashboard-error-line", Math.max(1, ...samples.errors));
         }
         if (visible("backend_latency")) {
@@ -219,9 +219,9 @@ window.rustProxyBackendDashboard = (() => {
                     counter(member.queue_timeouts_total) + counter(member.capacity_rejections_total)), 0);
             set(field, fmt(total));
             let detail = `${t("backendWidgetRateDetail")}: ${displayRate(additional[name])}`;
-            if (name === "retries") detail += ` · ${t("backendWidgetRetriesSuccess")}: ${fmt(members.reduce((n, { member }) => n + counter(member.retry_successes_total), 0))}`;
-            if (name === "queue") detail += ` · ${t("backendWidgetQueueRejected")}: ${fmt(members.reduce((n, { member }) => n + counter(member.capacity_rejections_total), 0))}`;
-            if (name === "network") detail += ` · ${t("backendWidgetNetworkBreakdown")}`;
+            if (name === "retries") detail += ` / ${t("backendWidgetRetriesSuccess")}: ${fmt(members.reduce((n, { member }) => n + counter(member.retry_successes_total), 0))}`;
+            if (name === "queue") detail += ` / ${t("backendWidgetQueueRejected")}: ${fmt(members.reduce((n, { member }) => n + counter(member.capacity_rejections_total), 0))}`;
+            if (name === "network") detail += ` / ${t("backendWidgetNetworkBreakdown")}`;
             set(`${field}-detail`, detail);
             paintSeries(name, lineId, Math.max(1, ...samples[name]));
         }

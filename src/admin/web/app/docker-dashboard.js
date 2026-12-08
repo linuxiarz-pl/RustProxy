@@ -93,7 +93,7 @@ window.rustProxyDockerDashboard = (() => {
     }
     function loadRow(agent) {
         const system = agent.system || {}, row = el("div", undefined, "docker-load-row"), name = el("span", agent.name || agent.id, "docker-load-name");
-        name.title = `${agent.name || agent.id}${system.os ? ` · ${system.os}` : ""}${has(system.uptime_seconds) ? ` · ${t("dockerSystemUptime")}: ${uptime(system.uptime_seconds)}` : ""}`;
+        name.title = `${agent.name || agent.id}${system.os ? ` / ${system.os}` : ""}${has(system.uptime_seconds) ? ` / ${t("dockerSystemUptime")}: ${uptime(system.uptime_seconds)}` : ""}`;
         const bar = (label, pct, title) => { const wrap = el("span", undefined, "docker-load-bar"), meter = el("i"), fill = el("b"); const value = Math.max(0, Math.min(100, Number(pct) || 0)); fill.style.width = `${value}%`; if (value >= 90) meter.className = "is-high"; else if (value >= 75) meter.className = "is-warn"; meter.append(fill); wrap.append(el("small", label), meter); wrap.title = title; return wrap; };
         row.append(name);
         if (!agent.ok) { row.append(el("span", t("dockerError"), "docker-load-offline")); return row; }
@@ -108,7 +108,7 @@ window.rustProxyDockerDashboard = (() => {
         docker_agents(id, sfx, agents) {
             const online = onlineOf(agents), attention = agents.filter(agent => agent.observed && !agent.ok).length, waiting = agents.filter(agent => !agent.observed).length;
             set(`docker-dashboard-agents${sfx}`, `${online.length}/${agents.length}`);
-            set(`docker-dashboard-agents-detail${sfx}`, [t("dockerWidgetOnline"), attention ? `${attention} ${t("dockerWidgetAttention")}` : "", waiting ? `${waiting} ${t("dockerWaiting").toLowerCase()}` : ""].filter(Boolean).join(" · "));
+            set(`docker-dashboard-agents-detail${sfx}`, [t("dockerWidgetOnline"), attention ? `${attention} ${t("dockerWidgetAttention")}` : "", waiting ? `${waiting} ${t("dockerWaiting").toLowerCase()}` : ""].filter(Boolean).join(" / "));
         },
         docker_apps(id, sfx, agents, status) {
             const poolIds = agents.flatMap(agent => agent.published_pool_ids || []), pools = new Map((status.backend_pools || []).map(pool => [pool.id, pool]));
@@ -116,8 +116,8 @@ window.rustProxyDockerDashboard = (() => {
             for (const poolId of poolIds) { const member = pools.get(poolId)?.members?.[0]; if (!member) other++; else if (member.status === "up") up++; else if (member.status === "down") down++; else other++; }
             const missing = agents.reduce((sum, agent) => sum + (Number(agent.missing_services) || 0), 0), discovered = agents.reduce((sum, agent) => sum + (Number(agent.services) || 0), 0);
             set(`docker-dashboard-apps${sfx}`, poolIds.length ? `${up}/${poolIds.length}` : "0");
-            set(`docker-dashboard-apps-detail${sfx}`, [t("vhUp").toLowerCase(), down ? `${down} ${t("dockerWidgetDown")}` : "", other ? `${other} ${t("dockerWidgetPending")}` : "", missing ? `${missing} ${t("dockerWidgetMissing")}` : ""].filter(Boolean).join(" · "));
-            const detail = $(`docker-dashboard-apps-detail${sfx}`); if (detail) detail.title = `${up} ${t("vhUp").toLowerCase()} · ${down} ${t("dockerWidgetDown")} · ${other} ${t("dockerWidgetPending")} · ${missing} ${t("dockerWidgetMissing")} · ${discovered} ${t("dockerWidgetDiscovered")}`;
+            set(`docker-dashboard-apps-detail${sfx}`, [t("vhUp").toLowerCase(), down ? `${down} ${t("dockerWidgetDown")}` : "", other ? `${other} ${t("dockerWidgetPending")}` : "", missing ? `${missing} ${t("dockerWidgetMissing")}` : ""].filter(Boolean).join(" / "));
+            const detail = $(`docker-dashboard-apps-detail${sfx}`); if (detail) detail.title = `${up} ${t("vhUp").toLowerCase()} / ${down} ${t("dockerWidgetDown")} / ${other} ${t("dockerWidgetPending")} / ${missing} ${t("dockerWidgetMissing")} / ${discovered} ${t("dockerWidgetDiscovered")}`;
         },
         docker_requests(id, sfx, agents, status, recordSample) {
             const requests = chart(id), poolIds = agents.flatMap(agent => agent.published_pool_ids || []), metrics = status.vhost_metrics || {}, views = poolIds.map(poolId => metrics[poolId]).filter(Boolean);
@@ -129,7 +129,7 @@ window.rustProxyDockerDashboard = (() => {
             const rate = sample.deltas ? sample.deltas[0] / sample.seconds : 0;
             if (!paused) push(requests.points, rate);
             set(`docker-dashboard-requests${sfx}`, paused ? "-" : `${rate.toFixed(1)}/s`);
-            set(`docker-dashboard-requests-detail${sfx}`, `${fmt(active)} ${t("vhActive").toLowerCase()} · ${fmt(errors)} ${t("vhErrors").toLowerCase()}`);
+            set(`docker-dashboard-requests-detail${sfx}`, `${fmt(active)} ${t("vhActive").toLowerCase()} / ${fmt(errors)} ${t("vhErrors").toLowerCase()}`);
             const peak = Math.max(1, ...requests.points);
             $(`docker-dashboard-requests-line${sfx}`)?.setAttribute("points", line(requests.points, peak));
             window.rustProxyChartScale.axes(`docker-dashboard-requests-line${sfx}`, peak, "rate", requests.points.length, { top: 5 / 60, bottom: 55 / 60 });
@@ -158,7 +158,7 @@ window.rustProxyDockerDashboard = (() => {
             const running = counted.reduce((sum, system) => sum + Number(system.containers_running), 0), total = counted.reduce((sum, system) => sum + Number(system.containers_total || 0), 0), images = counted.reduce((sum, system) => sum + Number(system.images || 0), 0);
             const docker = systems.filter(system => system.runtime === "docker").length, podman = systems.filter(system => system.runtime === "podman").length;
             set(`docker-dashboard-containers${sfx}`, `${fmt(running)}/${fmt(total)}`);
-            set(`docker-dashboard-containers-detail${sfx}`, [t("dockerWidgetRunning"), docker ? `Docker ${docker}` : "", podman ? `Podman ${podman}` : ""].filter(Boolean).join(" · "));
+            set(`docker-dashboard-containers-detail${sfx}`, [t("dockerWidgetRunning"), docker ? `Docker ${docker}` : "", podman ? `Podman ${podman}` : ""].filter(Boolean).join(" / "));
             const detail = $(`docker-dashboard-containers-detail${sfx}`); if (detail) detail.title = `${t("dockerSystemImages")}: ${fmt(images)}`;
         },
     };
@@ -197,7 +197,7 @@ window.rustProxyDockerDashboard = (() => {
         const alerts = status?.docker?.alerts;
         if (!status?.docker) return null;
         if (!alerts?.length) return { level: "ok", label: t("dockerAlertsHealth"), detail: t("dockerAlertsNone") };
-        const detail = alerts.slice(0, 4).map(alertText).join(" · ") + (alerts.length > 4 ? ` · +${alerts.length - 4}` : "");
+        const detail = alerts.slice(0, 4).map(alertText).join(" / ") + (alerts.length > 4 ? ` / +${alerts.length - 4}` : "");
         return { level: alerts.some(alert => alert.severity === "error") ? "error" : "warning", label: t("dockerAlertsHealth"), detail };
     }
     return { syncVisibility, render, reset() { reset(); seenAlerts = null; }, scopeControl, scopeOf, scopeLabel, isDocker, collapseHidden, slotFor, agentPicker, addWithScope, alertText, notify, healthCheck, ids };

@@ -50,14 +50,14 @@ window.rustProxyStreamDashboard = (() => {
                 active.filter(item => (metrics[item.id]?.backends || []).length &&
                     !(metrics[item.id].backends || []).some(b => b.enabled && !b.drain && b.status !== "unhealthy")).length;
             set("stream-dashboard-overview", `${active.length} / ${desired.length}`);
-            set("stream-dashboard-overview-detail", `${t("streamWidgetActiveConfigured")} · ${attention} ${t("streamWidgetAttention")}`);
+            set("stream-dashboard-overview-detail", `${t("streamWidgetActiveConfigured")} / ${attention} ${t("streamWidgetAttention")}`);
         }
         if (!card("stream_sessions")?.hidden) {
             const sum = protocol => active.filter(item => item.protocol === protocol)
                 .reduce((count, item) => count + (Number(metrics[item.id]?.active) || 0), 0);
             const tcp = sum("tcp"), udp = sum("udp");
             set("stream-dashboard-sessions", fmt(tcp + udp));
-            set("stream-dashboard-sessions-detail", `TCP ${fmt(tcp)} · UDP ${fmt(udp)}`);
+            set("stream-dashboard-sessions-detail", `TCP ${fmt(tcp)} / UDP ${fmt(udp)}`);
         }
         if (!card("stream_backend_health")?.hidden) {
             const backends = active.flatMap(item => metrics[item.id]?.backends || []);
@@ -67,7 +67,7 @@ window.rustProxyStreamDashboard = (() => {
             const emptyPools = active.filter(item => (metrics[item.id]?.backends || []).length > 0 &&
                 !(metrics[item.id].backends || []).some(b => b.enabled && !b.drain && b.status !== "unhealthy")).length;
             set("stream-dashboard-health", `${healthy} / ${unhealthy}`);
-            set("stream-dashboard-health-detail", `${t("streamWidgetHealthyUnhealthy")} · ${unverified} ${t("streamWidgetUnverified")} · ${emptyPools} ${t("streamWidgetEmptyPools")}`);
+            set("stream-dashboard-health-detail", `${t("streamWidgetHealthyUnhealthy")} / ${unverified} ${t("streamWidgetUnverified")} / ${emptyPools} ${t("streamWidgetEmptyPools")}`);
         }
         if (card("stream_traffic")?.hidden) return;
         const views = active.map(item => metrics[item.id]).filter(Boolean);

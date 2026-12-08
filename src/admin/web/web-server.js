@@ -213,8 +213,8 @@
     summary.hidden = !profile; $("web-service-php-profile-edit").hidden = !profile;
     if (profile) {
       const php = profile.php || {}, handler = { php_fpm: "PHP-FPM", fcgiwrap: "fcgiwrap", fastcgi: "FastCGI" }[php.handler || "php_fpm"] || "FastCGI";
-      const items = [["webServiceFastCgiHandler", php.enabled ? handler : `${handler} · ${t("notEnabled")}`], ["webServicePhpEndpoint", php.endpoint || "-"], ["webServicePhpExtensions", (php.extensions || []).join(", ") || "-"],
-        ["webServicePhpLimitsSection", `${php.connect_timeout_ms ?? 1000} / ${php.request_timeout_ms ?? 30000} ms · ${php.max_concurrent_requests ?? 64}`], ["webServiceUsedBy", (envelope?.config.web_services || []).filter(item => item.php_profile_id === profile.id).map(item => item.id).join(", ") || "-"]];
+      const items = [["webServiceFastCgiHandler", php.enabled ? handler : `${handler} / ${t("notEnabled")}`], ["webServicePhpEndpoint", php.endpoint || "-"], ["webServicePhpExtensions", (php.extensions || []).join(", ") || "-"],
+      ["webServicePhpLimitsSection", `${php.connect_timeout_ms ?? 1000} / ${php.request_timeout_ms ?? 30000} ms / ${php.max_concurrent_requests ?? 64}`], ["webServiceUsedBy", (envelope?.config.web_services || []).filter(item => item.php_profile_id === profile.id).map(item => item.id).join(", ") || "-"]];
       summary.replaceChildren(...items.map(([key, value]) => { const item = el("div", undefined, "vhost-detail"); item.append(el("span", t(key), "small-label"), el("b", value)); return item; }));
     }
   }
@@ -443,7 +443,7 @@
       htaccessWarnings = result.services || {};
       htaccessWarningsRevision = result.revision;
       if (currentPanel === "web-server") render();
-    } catch {  }
+    } catch { }
     finally { htaccessWarningsLoading = false; }
   }
 
@@ -461,7 +461,7 @@
       const php = profile ? profile.php : service.php, handler = { php_fpm: "PHP-FPM", fcgiwrap: "fcgiwrap", fastcgi: "FastCGI" }[php?.handler || "php_fpm"] || "FastCGI";
       const kind = php?.enabled ? (profile ? `${handler}: ${profile.name || profile.id}` : handler) : t("webServiceKindStatic");
       title.append(el("strong", service.name || service.id, "entity-title"), el("span", t(used.length ? "webServiceUsed" : "webServiceUnused"), used.length ? "pill live" : "pill"), el("span", kind, php?.enabled ? "pill warn" : "pill"));
-      identity.append(title, el("div", `${service.id} · ${service.document_root}`, "vhost-hosts"));
+      identity.append(title, el("div", `${service.id} / ${service.document_root}`, "vhost-hosts"));
       const actions = el("div", undefined, "entity-actions");
       const edit = el("button", t("edit"), "quiet"); edit.type = "button"; edit.addEventListener("click", () => { window.rustProxyDrafts.prepare(); open(structuredClone(service)); });
       const copy = el("button", t("copyEntry"), "quiet"); copy.type = "button"; copy.addEventListener("click", () => { window.rustProxyDrafts.prepare(); const clone = structuredClone(service); clone.id = ""; clone.name = `${service.name || service.id} (${t("copySuffix")})`; open(clone); $("web-service-name").dispatchEvent(new Event("input", { bubbles: true })); });
@@ -474,12 +474,12 @@
       });
       actions.append(edit, copy, remove); head.append(identity, actions); box.append(head);
       const details = el("div", undefined, "vhost-detail-strip");
-      const join = parts => parts.filter(Boolean).join(" · ") || "-";
+      const join = parts => parts.filter(Boolean).join(" / ") || "-";
       const tryFiles = service.try_files || [];
       const warningsCount = htaccessWarningsRevision === envelope.revision ? (htaccessWarnings[service.id]?.warnings || []).length : 0;
       const detailItems = [
         ["webServiceCardFastCgi", php?.enabled ? join([php.endpoint, (php.extensions || []).join(", ")]) : "-"],
-        ["webServiceCardIndex", join([(service.index || []).join(", ") || t("webServiceNoIndex"), tryFiles.length ? `try_files → ${tryFiles[tryFiles.length - 1]}` : "", service.directory_listing ? t("webServiceDirectoryListing") : ""])],
+        ["webServiceCardIndex", join([(service.index || []).join(", ") || t("webServiceNoIndex"), tryFiles.length ? `try_files / ${tryFiles[tryFiles.length - 1]}` : "", service.directory_listing ? t("webServiceDirectoryListing") : ""])],
         ["webServiceTabHtaccess", service.htaccess?.enabled ? join([t("enabled"), warningsCount ? `${warningsCount} ${t("webServiceCardWarnings")}` : ""]) : "-"],
         ["webServiceCardDelivery", join([service.compression?.enabled === true ? `${t("webServiceCompression")}: ${t("enabled")}` : service.compression?.enabled === false ? `${t("webServiceCompression")}: ${t("notEnabled")}` : "", service.precompressed?.enabled ? t("webServiceCardPrecompressed") : "", service.sendfile === "auto" ? "sendfile" : ""])],
         ["webServiceCacheControl", join([service.cache_control || "", (service.cache_rules || []).length ? `${service.cache_rules.length} ${t("webServiceCardRules")}` : ""])],

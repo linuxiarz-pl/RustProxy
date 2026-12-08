@@ -218,7 +218,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
   note(g, "vhBackendDiagnosticsHelp");
   const diagnosticPresets = el("div", undefined, "vh-wide hdr-presets"); diagnosticPresets.append(text("span", "hdrPresets", "hdr-vars-label"));
   const presetButtons = [];
-  const syncPresets = () => { const current = safeHeaders(); for (const [preset, node] of presetButtons) { const exists = (current[preset.direction] || []).some(rule => rule.name?.toLowerCase() === preset.rule.name.toLowerCase()); node.disabled = exists; node.classList.toggle("is-added", exists); node.title = exists ? t("hdrPresetExists").replace("{name}", preset.rule.name) : `${preset.direction === "request" ? "→" : "←"} ${preset.rule.name}: ${preset.rule.value}`; } };
+  const syncPresets = () => { const current = safeHeaders(); for (const [preset, node] of presetButtons) { const exists = (current[preset.direction] || []).some(rule => rule.name?.toLowerCase() === preset.rule.name.toLowerCase()); node.disabled = exists; node.classList.toggle("is-added", exists); node.title = exists ? t("hdrPresetExists").replace("{name}", preset.rule.name) : `${t(preset.direction === "request" ? "hdrPreviewRequest" : "hdrPreviewResponse")}: ${preset.rule.name}: ${preset.rule.value}`; } };
   const safeHeaders = () => { try { return vhostHeadersControl?.read() || {}; } catch { return {}; } };
   for (const preset of DIAGNOSTIC_PRESETS) {
     const node = button(preset.key, () => {

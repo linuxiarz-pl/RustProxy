@@ -575,7 +575,7 @@ function locationsEditor(parent, values, onChange = changed) {
       groupList.replaceChildren(...all.filter(m => m.id).map(member => {
         const label = el("label", undefined, "check location-group-member"), box = document.createElement("input"); box.type = "checkbox"; box.checked = groupSelected.has(member.id);
         box.addEventListener("change", () => { if (box.checked) groupSelected.add(member.id); else groupSelected.delete(member.id); balancingControl.refresh(); });
-        const tags = [member.pool_eligible ? "" : t("locationOnlyTag"), member.backup ? t("vhBackup") : "", member.enabled ? "" : t("vhOff")].filter(Boolean).join(" · ");
+        const tags = [member.pool_eligible ? "" : t("locationOnlyTag"), member.backup ? t("vhBackup") : "", member.enabled ? "" : t("vhOff")].filter(Boolean).join(" / ");
         label.append(box, el("span", member.id), el("small", tags ? ` ${tags}` : "", "fine")); return label;
       }));
     };
@@ -671,46 +671,46 @@ function locationsEditor(parent, values, onChange = changed) {
       if (!isRegex && rewriteMode.value === "regex") rewriteMode.value = "preserve";
       path.placeholder = isRegex ? "^/api/v[0-9]+/" : "/api/";
       const id = str("location-id", row) || t("locationId"), pattern = internal.checked ? `@${id}` : match.value === "any" ? "*" : (str("location-path", row) || "/");
-      const conditionNote = conditional ? ` · ${t("rtConditionCount").replace("{count}", String(conditions.count()))}` : "";
+      const conditionNote = conditional ? ` / ${t("rtConditionCount").replace("{count}", String(conditions.count()))}` : "";
       const enabledNow = yes("location-enabled", row); let actionText;
       row.classList.toggle("is-disabled", !enabledNow); sumState.title = t(enabledNow ? "enabled" : "notEnabled"); sumState.setAttribute("aria-label", sumState.title);
       sumId.textContent = id; sumMatch.textContent = internal.checked ? t("locationInternalShort") : t(`locationMatch_${match.value}`); sumMatch.classList.toggle("is-internal", internal.checked);
       sumPath.textContent = `${pattern}${conditionNote}`;
 
       previewStatus.hidden = yes("location-enabled", row);
-      previewValues.match.textContent = `${t(`locationMatch_${match.value}`)} · ${pattern}${conditionNote}`;
+      previewValues.match.textContent = `${t(`locationMatch_${match.value}`)} / ${pattern}${conditionNote}`;
       if (isReturn) {
         const status = str("location-response-status", row) || "200", type = str("location-response-type", row) || "text/plain";
-        previewValues.handling.textContent = `${t("locationReturnAction")}: HTTP ${status} · ${type} · ${t("locationPreviewBackendSkipped")}`; actionText = `${t("locationReturnAction")} ${status}`;
+        previewValues.handling.textContent = `${t("locationReturnAction")}: HTTP ${status} / ${type} / ${t("locationPreviewBackendSkipped")}`; actionText = `${t("locationReturnAction")} ${status}`;
         previewValues.rewrite.textContent = "-";
         previewValues.cache.textContent = t("notEnabled");
       } else if (isRedirect) {
         const status = str("location-redirect-status", row) || "302", target = str("location-redirect-target", row) || "-", capture = str("location-redirect-pattern", row);
-        previewValues.handling.textContent = `${t("locationRedirectAction")}: HTTP ${status} · ${target} · ${t("locationPreviewBackendSkipped")}`; actionText = `${t("locationRedirectAction")} ${status} → ${target}`;
+        previewValues.handling.textContent = `${t("locationRedirectAction")}: HTTP ${status} / ${target} / ${t("locationPreviewBackendSkipped")}`; actionText = `${t("locationRedirectAction")} ${status} / ${target}`;
         previewValues.rewrite.textContent = capture || "-";
         previewValues.cache.textContent = t("notEnabled");
       } else {
         if (isWeb) {
           const selected = webService.selectedOptions?.[0]?.textContent || t("webServiceSelect");
-          previewValues.handling.textContent = `${t("locationWebServerAction")}: ${selected}`; actionText = `${t("locationWebServerShort")} → ${selected}`;
+          previewValues.handling.textContent = `${t("locationWebServerAction")}: ${selected}`; actionText = `${t("locationWebServerShort")} / ${selected}`;
           previewValues.cache.textContent = t("notEnabled");
         } else {
           const selected = backend.value === LOCATION_GROUP ? `${t("locationBackendGroup")} (${[...groupSelected].join(", ") || "-"})` : backend.selectedOptions?.[0]?.textContent || t("locationPool");
           const shortTarget = backend.value === LOCATION_GROUP ? [...groupSelected].join(", ") || "-" : selected;
-          const algorithmLabel = ownBalancing.checked && balancingAvailable ? ` · ${t(LB_ALGORITHMS.find(([v]) => v === balancingControl.algorithm())?.[1] || "vhAlgorithm")}${balancingControl.algorithm() === "hash" ? ` (${t(LB_SOURCES.find(([v]) => v === balancingControl.hash().source)?.[1] || "lbHash")})` : ""}` : "";
-          previewValues.handling.textContent = `${t("locationProxyAction")}: ${selected}${algorithmLabel}`; actionText = `${t("locationProxyShort")} → ${shortTarget}`;
+          const algorithmLabel = ownBalancing.checked && balancingAvailable ? ` / ${t(LB_ALGORITHMS.find(([v]) => v === balancingControl.algorithm())?.[1] || "vhAlgorithm")}${balancingControl.algorithm() === "hash" ? ` (${t(LB_SOURCES.find(([v]) => v === balancingControl.hash().source)?.[1] || "lbHash")})` : ""}` : "";
+          previewValues.handling.textContent = `${t("locationProxyAction")}: ${selected}${algorithmLabel}`; actionText = `${t("locationProxyShort")} / ${shortTarget}`;
           previewValues.cache.textContent = t(cache.value === "on" ? "enabled" : cache.value === "off" ? "notEnabled" : "inherit");
         }
         const rewriteLabels = { preserve: "locationRewritePreserve", strip_prefix: "locationRewriteStrip", replace_prefix: "locationRewriteReplace", regex: "locationRewriteRegex" };
         const replacement = read("location-rewrite-value", row).value.trim();
-        previewValues.rewrite.textContent = `${t(rewriteLabels[rewriteMode.value] || "locationRewritePreserve")}${replacement && !["preserve", "strip_prefix"].includes(rewriteMode.value) ? `: ${replacement}` : ""} · ${t("locationPreviewQueryPreserved")}`;
+        previewValues.rewrite.textContent = `${t(rewriteLabels[rewriteMode.value] || "locationRewritePreserve")}${replacement && !["preserve", "strip_prefix"].includes(rewriteMode.value) ? `: ${replacement}` : ""} / ${t("locationPreviewQueryPreserved")}`;
       }
       const accessParts = [];
       const profile = str("location-acl-profile", row); if (profile) accessParts.push(`${t("locationAclProfile")}: ${profile}`);
       const methodMode = str("location-method-mode", row); if (methodMode !== "off") accessParts.push(`${t("locationMethodMode")}: ${t(methodMode === "allow" ? "locationMethodAllow" : "locationMethodBlock")} ${lines(str("location-method-list", row)).join(", ")}`);
       const countryMode = str("location-country-mode", row); if (countryMode !== "off") accessParts.push(`${t("locationCountryMode")}: ${t(countryMode === "allow" ? "vhCountryAllow" : "vhCountryBlock")} ${lines(str("location-country-list", row)).join(", ")}`);
       if (yes("acl-use", row)) accessParts.push(t("locationPreviewCustomAcl"));
-      previewValues.access.textContent = accessParts.length ? accessParts.join(" · ") : t("locationPreviewVhostAcl");
+      previewValues.access.textContent = accessParts.length ? accessParts.join(" / ") : t("locationPreviewVhostAcl");
       let headerCount = 0;
       try {
         const headerValue = editor.read(), requestRules = headerValue.request?.length || 0, responseRules = headerValue.response?.length || 0;
@@ -722,7 +722,7 @@ function locationsEditor(parent, values, onChange = changed) {
       const cacheLabel = isProxy && !conditional ? t(cache.value === "on" ? "enabled" : cache.value === "off" ? "notEnabled" : "inherit") : "-";
       const ownLb = isProxy && balancingAvailable && (ownBalancing.checked || isGroup);
       const states = { access: accessParts.length ? String(accessParts.length) : "", headers: headerCount ? String(headerCount) : "", cache: isProxy && cache.value ? cacheLabel : "", errors: fallbackTarget ? `@${fallbackTarget}` : "", backend: isGroup ? t("locationChipGroup").replace("{count}", String(groupSelected.size)) : ownLb ? t("locationChipBalancing") : "", policy: policyCount ? String(policyCount) : "" };
-      for (const [name, item] of tabs) { item.state.textContent = states[name] ? ` · ${states[name]}` : ""; item.tab.classList.toggle("is-set", Boolean(states[name])); }
+      for (const [name, item] of tabs) { item.state.textContent = states[name] ? ` / ${states[name]}` : ""; item.tab.classList.toggle("is-set", Boolean(states[name])); }
       const chips = [];
       if (accessParts.length) chips.push(t("locationTabAccess"));
       if (headerCount) chips.push(`${t("locationTabHeaders")} ${headerCount}`);
@@ -730,8 +730,8 @@ function locationsEditor(parent, values, onChange = changed) {
       if (states.backend) chips.push(states.backend);
       if (policyCount) chips.push(`${t("policyTitle")} ${policyCount}`);
       sumChips.replaceChildren(...chips.map(label => el("span", label, "loc-chip")));
-      if (fallbackTarget) { const chip = el("span", `${t("locationChipFallback")} ${fallbackStatuses} → @${fallbackTarget}`, "loc-chip is-fallback"); sumChips.append(chip); }
-      headline.textContent = `${internal.checked ? `@${id} (${t("locationInternalShort")})` : pattern}${conditionNote} → ${actionText || "-"}${fallbackTarget ? ` · ${t("locationChipFallback")} ${fallbackStatuses} → @${fallbackTarget}` : ""}${enabledNow ? "" : ` · ${t("notEnabled")}`}`;
+      if (fallbackTarget) { const chip = el("span", `${t("locationChipFallback")} ${fallbackStatuses} / @${fallbackTarget}`, "loc-chip is-fallback"); sumChips.append(chip); }
+      headline.textContent = `${internal.checked ? `@${id} (${t("locationInternalShort")})` : pattern}${conditionNote} / ${actionText || "-"}${fallbackTarget ? ` / ${t("locationChipFallback")} ${fallbackStatuses} / @${fallbackTarget}` : ""}${enabledNow ? "" : ` / ${t("notEnabled")}`}`;
     };
     row.addEventListener("input", () => { syncUi(); sync(); }); row.addEventListener("change", () => { syncUi(); sync(); });
     selectTab(value.backend_ids?.length || value.load_balancing ? "backend" : "access");

@@ -2,8 +2,6 @@
 
 RustProxy is a single service that combines a reverse proxy, a static/PHP web server, certificate management, an HTTP cache and traffic monitoring, all managed from a browser panel or an API. Optional features are disabled by default; enable only what you need.
 
-![Overview dashboard](images/overview.png)
-
 ## Local Overview metric retention
 
 - **Optional (off by default)** persistent main-dashboard metrics in a dedicated `metrics.sqlite3` database in the application data directory, with Zstandard compression and automatic cleanup.
@@ -43,8 +41,6 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - External FastCGI: PHP-FPM pools, CGI scripts via fcgiwrap, and generic FastCGI responders; Unix or loopback TCP endpoints, script allowlists, SCRIPT_NAME mount prefixes, PATH_INFO, bounded request/resource limits, Vhost location routing and shared profiles.
 - Presets for single-page apps, WordPress and Roundcube.
 
-![Web Server editor](images/web-server.png)
-
 ## Certificates
 
 - Self-signed certificates, PEM import and externally managed certificate paths (for example Certbot).
@@ -52,8 +48,6 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Certificate inventory with expiry, coverage check and bulk assignment to Vhosts; live, collision-free certificate ID suggestions for ACME issuance and PEM import, with manual ID override.
 - Restricted certificate API keys for deploy/reload from external systems such as OPNsense.
 - Prometheus metrics for the expiry date and remaining days of every installed certificate, ready for alerting.
-
-![Certificates](images/certificates.png)
 
 ## Access and security
 
@@ -79,7 +73,6 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Live compression with gzip, Brotli, Zstandard and deflate.
 - Optional minification of JavaScript, CSS, HTML, SVG and JSON with memory budgets.
 
-![Cache](images/cache.png)
 - Searchable **quick-rule template gallery** in global/Vhost/Docker cache editors: grouped ready-made session/privacy, CMS/framework, CDN/parent-cookie, API/GraphQL, public TTL, static assets and response-header scenarios. Risky cache-acceleration templates are disabled until reviewed; examples are documented in [Quick rules library](CACHE_TEMPLATE_LIBRARY.md).
 - Separate disabled-by-default per-Vhost template for exact-name or single trailing-prefix (`SESS*`) removal of verified unrelated parent-domain cookies; unrelated/session cookies survive and the unchanged CDN template can independently strip CDN-only cookies or bypass remaining sessions. No automatic cookie Domain detection.
 - CDN security-cookie template (Cloudflare and Akamai) that strips whole Cookie headers only when every cookie is allowlisted, with session/Authorization/path bypass; opt-in for verified public content. The [VCL support matrix](VCL_SUPPORT_MATRIX.md) documents supported and deliberately excluded constructs.
@@ -97,11 +90,9 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Prometheus exporter with token/CIDR protection, JSON metrics and a compact summary endpoint.
 - Cache and Traffic scope selectors include Docker-generated Vhosts with readable container/domain/agent labels and a Docker-inventory fingerprint, even when the saved configuration revision is unchanged.
 - Lightweight revision-aware polling views for Cache, Traffic and Transform keep the administration panel responsive without repeatedly transferring static configuration.
-- Opt-in SQLite metrics history for Overview, on-demand global Cache and Transform graphs and host/process/network trends in System information with shared axes/hover tooltips and field-limited responses; Explorer with up to 64 selectable metrics, saved views and a collapsible selection panel; a retention-size projection based on measured database growth in Settings → Local metrics.
+- Opt-in SQLite metrics history for Overview, on-demand global Cache and Transform graphs and host/process/network trends in System information with shared axes/hover tooltips and field-limited responses; Explorer with up to 64 selectable metrics, saved views and a collapsible selection panel; a retention-size projection based on measured database growth in Settings / Local metrics.
 - Grafana dashboards for both Prometheus metrics and Loki access logs (HTTP status, latency, cache, top hosts/paths, errors); Nagios checks included.
 - Optional stable `logging.server_id` in every access-log JSON line and in Loki stream labels, useful for multiple panel/headless RustProxy instances. The shared `logging.format` mapping can be overridden independently with `logging.file.format`, `logging.logstash.format` and `logging.loki.format` in both panel and headless JSON.
-
-![Live logs](images/logs.png)
 
 ## Operations
 
@@ -125,4 +116,4 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Scoped `ro`/`rw` API tokens bound to IP allowlists, and certificate-only API keys for ACME automation (for example the [OPNsense ACME client](../integrations/opnsense-acme/README.md)).
 - Command-line tools for setup, configuration, certificates, backups and live logs.
 
-See the [screenshots](SCREENSHOTS.md) for a visual tour and the [documentation index](README.md) for detailed guides.
+See the [panel tour](SCREENSHOTS.md) for a page-by-page overview and the [documentation index](README.md) for detailed guides.

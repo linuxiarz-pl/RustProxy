@@ -162,11 +162,11 @@ function refreshThemePicker(active = document.documentElement.dataset.theme || "
         button.classList.toggle("active", id === active); button.setAttribute("aria-pressed", String(id === active));
         const [name, description, font] = button.lastElementChild.children;
         name.textContent = t(`${key}Name`); description.textContent = t(`${key}Description`);
-        font.textContent = `Aa · ${themeFontLabel(button.dataset.themeFont)}`;
+        font.textContent = `Aa / ${themeFontLabel(button.dataset.themeFont)}`;
     }
     const themeOption = $("ui-font")?.querySelector('option[value="theme"]');
     const pairing = ADMIN_THEME_LIST.find(([id]) => id === active)?.[2] || "system";
-    if (themeOption) themeOption.textContent = `${t("fontTheme")} · ${themeFontLabel(pairing)}`;
+    if (themeOption) themeOption.textContent = `${t("fontTheme")} / ${themeFontLabel(pairing)}`;
 }
 function selectAdminTheme(next, control) {
     const previous = adminPreferences?.theme || "dark";
@@ -272,7 +272,7 @@ function dashboardWidgetLabel(id) {
     const widget = ADMIN_DASHBOARD_BY_ID.get(id);
     if (!widget) return id;
     const scope = window.rustProxyDockerDashboard?.scopeLabel?.(id);
-    return `${t(widget.label_key)}${scope ? ` · ${scope}` : widget.instance > 1 ? ` #${widget.instance}` : ""}`;
+    return `${t(widget.label_key)}${scope ? ` / ${scope}` : widget.instance > 1 ? ` #${widget.instance}` : ""}`;
 }
 function dashboardWidgetBaseLabel(id) {
     const widget = ADMIN_DASHBOARD_BY_ID.get(id);
@@ -453,8 +453,10 @@ function applyAdminPreferences(value, cache = true) {
     if (notfoundChanged) window.rustProxyNotFound?.applyPreferences(normalized);
     if (streamChanged) window.rustProxyStreams?.applyPreferences(normalized);
     if (languagePacks.size && languageChanged) translate();
-    else refreshAppearanceUi({ palette: paletteChanged, widgets: widgetSettingsChanged,
-        refresh: refreshChanged, presets: layoutChanged, search: false });
+    else refreshAppearanceUi({
+        palette: paletteChanged, widgets: widgetSettingsChanged,
+        refresh: refreshChanged, presets: layoutChanged, search: false
+    });
     if (sidebarChanged) window.rustProxySidebar?.applyPreference?.(normalized.sidebar_collapsed === true);
     if (layoutChanged) window.rustProxyOverviewRows?.reveal?.();
     if (changed("dashboard_bar_widgets")) window.rustProxyOverviewBars?.sync?.();

@@ -6,9 +6,9 @@ RustProxy's Web Server supports **FastCGI** forwarding to an existing **PHP-FPM*
 
 Install and start PHP-FPM independently, configure the application files and create a **dedicated pool/socket for each application or security domain**. Set the correct Unix user/group, socket permissions, PHP version and pool-level configuration. Restrict a TCP FPM endpoint to a trusted private interface; never expose FastCGI directly to the Internet.
 
-In **Web Server → PHP-FPM profiles** create a reusable profile, or set PHP options in one Web Service. Select a socket such as `unix:/run/php/app.sock` or a reachable TCP endpoint (use the syntax accepted by the editor); enable PHP, choose extensions (default `.php`) and set request/connect timeouts and concurrency. Attach the profile to a Web Service and publish that service using a Vhost.
+In **Web Server / PHP-FPM profiles** create a reusable profile, or set PHP options in one Web Service. Select a socket such as `unix:/run/php/app.sock` or a reachable TCP endpoint (use the syntax accepted by the editor); enable PHP, choose extensions (default `.php`) and set request/connect timeouts and concurrency. Attach the profile to a Web Service and publish that service using a Vhost.
 
-The shared profile editor generates a unique profile ID from the display name (for example, `My PHP App` → `my-php-app`). Use **Change** to enter an explicit ID. An existing profile ID can be changed only while no Web Service uses it; while it is in use the field is locked and lists the Web Services. The display name can always be changed without affecting those links.
+The shared profile editor generates a unique profile ID from the display name (for example, `My PHP App` / `my-php-app`). Use **Change** to enter an explicit ID. An existing profile ID can be changed only while no Web Service uses it; while it is in use the field is locked and lists the Web Services. The display name can always be changed without affecting those links.
 
 ## Important settings
 
@@ -53,4 +53,4 @@ These are routing examples; presets do not install either application or choose 
 - Compressed PHP content truncated: verify current application response/framing and try the same request without compression; review FastCGI and response logs.
 - Cache behavior differs from static files: PHP may ignore validators or send `private` / `Set-Cookie`, preventing shared cache storage.
 
-Inspect **Web Server → Live metrics**, [Logs](LOGS.md) and the application's own FPM logs. The proxy's PHP request semaphore is not a replacement for monitoring external FPM worker capacity.
+Inspect **Web Server / Live metrics**, [Logs](LOGS.md) and the application's own FPM logs. The proxy's PHP request semaphore is not a replacement for monitoring external FPM worker capacity.

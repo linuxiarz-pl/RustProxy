@@ -21,7 +21,7 @@
       const names = certificateHosts(cert), managed = !!cert.issuer;
       return {
         id: cert.id, title: cert.id,
-        detail: `${names.slice(0, 4).join(", ")}${names.length > 4 ? ` +${names.length - 4}` : ""}${managed ? ` · ${t("certificateApiManagedReloadOnly")}` : ""}`,
+        detail: `${names.slice(0, 4).join(", ")}${names.length > 4 ? ` +${names.length - 4}` : ""}${managed ? ` / ${t("certificateApiManagedReloadOnly")}` : ""}`,
         search: names.join(" "), badge: managed ? "ACME" : "", badgeClass: "is-allow",
       };
     });
@@ -156,7 +156,7 @@ curl --fail --show-error --request POST \\
       if (ids.length) ids.forEach(id => chips.append(certificateChip(id))); else chips.append(el("span", "-", "fine"));
       const created = credential.created_at ? formatDateTime(Number(credential.created_at) * 1000) : "-";
       const lastUsed = credential.last_used_at ? formatDateTime(Number(credential.last_used_at) * 1000) : t("certificateApiNeverUsed");
-      info.append(title, chips, el("span", `${t("certificateApiCreatedAt")}: ${created} · ${t("certificateApiLastUsed")}: ${lastUsed}`, "fine"));
+      info.append(title, chips, el("span", `${t("certificateApiCreatedAt")}: ${created} / ${t("certificateApiLastUsed")}: ${lastUsed}`, "fine"));
       if (ids.includes("*")) info.append(el("span", t("certificateApiLegacyWildcardShort"), "fine certificate-api-legacy"));
       const actions = el("div", undefined, "certificate-api-row-actions");
       const path = `/api/certificate-api/${encodeURIComponent(credential.key_id)}`;

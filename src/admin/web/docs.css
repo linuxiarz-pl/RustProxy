@@ -319,8 +319,9 @@ main {
 
 .markdown-reader blockquote {
     margin-left: 0;
-    padding-left: 14px;
-    border-left: 3px solid #d97743;
+    padding: 10px 14px;
+    border: 1px solid #d5dce2;
+    background: #f4f6f8;
     color: #52606d
 }
 

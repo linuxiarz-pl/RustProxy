@@ -82,7 +82,10 @@ mod tests {
         custom.validate().unwrap();
         let mut headers = HeaderMap::new();
         custom.apply(&mut headers);
-        assert_eq!(headers["server"].as_bytes(), "RustProxy – zażółć 🍆".as_bytes());
+        assert_eq!(
+            headers["server"].as_bytes(),
+            "RustProxy – zażółć 🍆".as_bytes()
+        );
     }
     #[test]
     fn explicit_startup_binds_are_injected_and_cannot_be_removed() {
@@ -219,7 +222,7 @@ mod tests {
     }
 
     #[test]
-    fn multi_address_listener_rejects_unspecified_or_duplicate_addresses() {
+    fn multi_address_listener_rejects_overlaps_and_allows_separate_ip_families() {
         let policy = crate::config::ValidationPolicy {
             tls_addr: None,
             cert_dir: None,
@@ -249,6 +252,22 @@ mod tests {
         assert!(listeners.validate(&policy).is_err());
         listeners.endpoints[0].additional_addresses = vec!["192.0.2.11:8080".parse().unwrap()];
         assert!(listeners.validate(&policy).is_ok());
+        listeners.endpoints[0].binding.address = "0.0.0.0:8080".parse().unwrap();
+        listeners.endpoints[0].additional_addresses = vec!["[2001:db8::10]:8080".parse().unwrap()];
+        assert!(listeners.validate(&policy).is_ok());
+        listeners.endpoints[0].additional_addresses = vec!["192.0.2.10:8081".parse().unwrap()];
+        assert!(listeners.validate(&policy).is_ok());
+        listeners.endpoints[0].binding.address = "[::]:8080".parse().unwrap();
+        listeners.endpoints[0].additional_addresses = vec!["192.0.2.10:8080".parse().unwrap()];
+        assert!(listeners.validate(&policy).is_err());
+        listeners.endpoints[0].additional_addresses = vec!["[2001:db8::10]:8080".parse().unwrap()];
+        assert!(listeners.validate(&policy).is_err());
+        listeners.endpoints[0].binding.address = "[2001:db8::10]:8080".parse().unwrap();
+        listeners.endpoints[0].additional_addresses = vec!["[2001:db8::20]:8080".parse().unwrap()];
+        assert!(listeners.validate(&policy).is_ok());
+        listeners.endpoints[0].additional_addresses =
+            vec!["[2001:0db8:0:0:0:0:0:10]:8080".parse().unwrap()];
+        assert!(listeners.validate(&policy).is_err());
     }
 
     #[test]

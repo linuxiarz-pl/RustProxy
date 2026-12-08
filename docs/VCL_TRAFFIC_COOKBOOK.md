@@ -6,7 +6,7 @@ Read together with [VCL compatibility](VCL.md) and the [supported/unsupported ca
 
 ## A. How to use the recipes
 
-1. Pick a **reverse-proxy HTTP Vhost** (ordinary Vhost or Docker vhost). Open its **Cache rules** editor. For site-wide rules use **Settings → Cache → Rules**, but prefer a local scope for policies about one application.
+1. Pick a **reverse-proxy HTTP Vhost** (ordinary Vhost or Docker vhost). Open its **Cache rules** editor. For site-wide rules use **Settings / Cache / Rules**, but prefer a local scope for policies about one application.
 2. Enable the global cache and, where intended, the effective per-Vhost cache policy. Check fallback TTL, Varnish-compatible vs strict RFC mode, static-cookie settings, origin response headers and maximum object size. A VCL `return(hash)` **cannot** enable a disabled cache.
 3. Import the VCL file in the **VCL import** dialog. RustProxy translates it to graphical rules. It does **not** execute a VCL interpreter. Review every generated rule and warning. The importer pauses on warnings; **Add partial import (reviewed)** is a separate explicit step, and the configuration still needs to be saved.
 4. Use **Test a request** with method, URL, request headers and simulated backend status/headers; confirm which rule matched and whether a terminal `return(pass)` was produced. Test both **global** and **local** rule precedence. A rule preview is **not** a live cache HIT test.
@@ -52,7 +52,7 @@ All full examples below use only source syntax understood by the RustProxy impor
 
 **Goal:** Keep administration, accounts, cart, checkout, webhooks, cookies and credentials away from shared cache.
 
-**Expected traffic:** `POST /webhook` and `GET /account/orders` → PASS; `GET /catalog` with a session Cookie → PASS.
+**Expected traffic:** `POST /webhook` and `GET /account/orders` / PASS; `GET /catalog` with a session Cookie / PASS.
 
 **Prerequisites:** Apply to relevant HTTP reverse-proxy Vhosts; configure app authentication separately.
 
@@ -83,7 +83,7 @@ sub vcl_recv {
 
 **Goal:** Allow only anonymous GET/HEAD for `/catalog`, with 120-second origin-response freshness and 20-second grace.
 
-**Expected traffic:** First eligible GET is typically MISS; a repeated fresh identical GET may be HIT. `POST /catalog` and `GET /catalog` with a Cookie → PASS.
+**Expected traffic:** First eligible GET is typically MISS; a repeated fresh identical GET may be HIT. `POST /catalog` and `GET /catalog` with a Cookie / PASS.
 
 **Prerequisites:** The origin returns an actually public representation with `Cache-Control: public, max-age=120`, HTTP 200, no `Set-Cookie` and correct `Vary`.
 
@@ -119,7 +119,7 @@ sub vcl_backend_response {
 
 **Goal:** Cache a controlled, anonymous JSON API for 15 seconds, with 5-second grace.
 
-**Expected traffic:** `GET /api/public/list` can MISS→HIT; `GET /api/private/me`, `POST /api/public/list` or a request with `Authorization` bypasses.
+**Expected traffic:** `GET /api/public/list` can MISS/HIT; `GET /api/private/me`, `POST /api/public/list` or a request with `Authorization` bypasses.
 
 **Prerequisites:** Origin returns JSON, 200 and explicit `Cache-Control: public`, with no session dependence; all important `Vary` fields remain intact.
 
@@ -155,7 +155,7 @@ sub vcl_backend_response {
 
 **Goal:** Ignore only known technical Cloudflare/Akamai cookies while keeping real sessions out of shared cache.
 
-**Expected traffic:** `Cookie: __cf_bm=a; _cfuvid=b` → remove Cookie, eligible for lookup; `Cookie: __cf_bm=a; session=s` → PASS.
+**Expected traffic:** `Cookie: __cf_bm=a; _cfuvid=b` / remove Cookie, eligible for lookup; `Cookie: __cf_bm=a; session=s` / PASS.
 
 **Prerequisites:** Review the allowlisted names with your CDN provider and origin. Verify the origin does not need these cookie values for bot/challenge flow.
 
@@ -305,7 +305,7 @@ sub vcl_hash {
 
 **Goal:** Avoid caching event streams/webhooks and mark SSE/error responses as uncacheable in the response stage.
 
-**Expected traffic:** `GET /events` → PASS; an unrelated response with `Content-Type: text/event-stream` → NoStore; status 5xx → NoStore.
+**Expected traffic:** `GET /events` / PASS; an unrelated response with `Content-Type: text/event-stream` / NoStore; status 5xx / NoStore.
 
 **Prerequisites:** Use native proxy/WebSocket/stream and backend retry configuration for those separate operations.
 
@@ -415,7 +415,7 @@ sub vcl_backend_response {
 
 **Goal:** A subdomain receives an unrelated, verified cookie set by a parent domain. Remove only this cookie's *name*, keeping any session/CSRF/authentication cookies for later `BYPASS` rules. The HTTP Cookie request header **does not identify the issuing Domain**. The recommended long-term fix is a host-only `Set-Cookie` at the issuing app.
 
-**Expected traffic:** `GET /catalog` with `parent_marketing=1; app_session=abc` → remove `parent_marketing`, preserve `app_session`, and then the separate CDN **remaining cookies** rule causes `BYPASS`. With only `parent_marketing=1`, RustProxy may cache eligible anonymous content. With `parent_marketing=1; __cf_bm=2`, the parent rule removes the first and the separate CDN rule removes the second; this allows normal cache lookup. POST, protected paths and Authorization are unaffected.
+**Expected traffic:** `GET /catalog` with `parent_marketing=1; app_session=abc` / remove `parent_marketing`, preserve `app_session`, and then the separate CDN **remaining cookies** rule causes `BYPASS`. With only `parent_marketing=1`, RustProxy may cache eligible anonymous content. With `parent_marketing=1; __cf_bm=2`, the parent rule removes the first and the separate CDN rule removes the second; this allows normal cache lookup. POST, protected paths and Authorization are unaffected.
 
 **Prerequisites:** On the Vhost, add **Vhost: remove selected parent-domain cookies**, replace `REPLACE_WITH_VERIFIED_PARENT_COOKIE_NAME` with the verified cookie names or single trailing-`*` prefixes in **Remove selected cookies**, review sensitive paths, then enable. Keep the CDN template as its **own group of rules**, with this new rule above `CDN: remove ONLY technical cookies` and `CDN: bypass remaining cookies`. Do not enable a previous **ignore ALL inherited cookies** rule: it could strip login sessions and force cache lookup. Removing that old rule from existing saved configurations is manual.
 

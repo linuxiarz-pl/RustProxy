@@ -168,7 +168,7 @@
         $("acme-runtime-path").hidden = !path;
         $("acme-runtime-path").textContent = path ? `${t("certificateRuntimePath")}: ${path}` : "";
         const availability = flag => t(flag === true ? "runtimeAvailable" : flag === false ? "runtimeUnavailable" : "certificateRuntimePreparing");
-        $("acme-runtime-components").textContent = `${t("runtimePython")}: ${availability(value?.python)} · ${t("runtimePip")}: ${availability(value?.pip)} · ${t("runtimeCertbot")}: ${availability(value?.certbot)}`;
+        $("acme-runtime-components").textContent = `${t("runtimePython")}: ${availability(value?.python)} / ${t("runtimePip")}: ${availability(value?.pip)} / ${t("runtimeCertbot")}: ${availability(value?.certbot)}`;
         syncSubmitState();
         if (typeof renderCertificateSummary === "function" && envelope) renderCertificateSummary(envelope.config.tls?.certificates || []);
     }
@@ -177,7 +177,7 @@
         card.dataset.state = value?.status || "idle";
         state.textContent = t(stateKey(value));
         if (!value) message.textContent = t(idleKey);
-        else message.textContent = `${value.certificate_id} · ${value.provider} / ${value.environment} · ${t(value.message)}`;
+        else message.textContent = `${value.certificate_id} / ${value.provider} / ${value.environment} / ${t(value.message)}`;
         const showLog = value?.status === "failed" && !!value.log_directory;
         log.hidden = !showLog;
         log.textContent = showLog ? `${t("certbotLogs")}: ${value.log_directory}` : "";
@@ -226,9 +226,7 @@
             const mode = el("span", t(enabled ? "renewalEnabled" : "renewalDisabled"), `pill${enabled ? " live" : ""}`); head.append(identity, mode); entry.append(head);
             const meta = el("div", undefined, "renewal-meta");
             renewalMeta(meta, "renewalLast", stamp(state?.last_checked));
-            meta.append(el("span", "→", "renewal-meta-arrow"));
             renewalMeta(meta, "renewalNext", enabled ? stamp(state?.next_check) : "-");
-            meta.append(el("span", "→", "renewal-meta-arrow"));
             renewalMeta(meta, "renewalExpires", stamp(state?.not_after));
             entry.append(meta);
             if (state?.message) {

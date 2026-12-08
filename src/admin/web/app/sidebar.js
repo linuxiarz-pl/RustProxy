@@ -18,7 +18,7 @@ window.rustProxySidebar = (() => {
         toggle.setAttribute("aria-label", label(key));
         toggle.title = label(key);
         toggle.querySelector(".sidebar-collapse-label").textContent = label(key);
-        toggle.querySelector(".sidebar-collapse-icon").textContent = collapsed ? "»" : "«";
+        toggle.querySelector(".sidebar-collapse-icon").textContent = collapsed ? "+" : "−";
         for (const nav of sidebar.querySelectorAll(".nav")) {
             if (collapsed) nav.title = nav.querySelector("b")?.textContent.replace(/\s+/g, " ").trim() || "";
             else nav.removeAttribute("title");

@@ -335,10 +335,13 @@ impl Listeners {
                     "duplicate address in named listener"
                 );
             }
-            if bindings.len() > 1 {
+
+            for (index, binding) in bindings.iter().enumerate() {
                 ensure!(
-                    bindings.iter().all(|binding| !binding.address.ip().is_unspecified()),
-                    "multi-address listeners require explicit IPs; do not combine 0.0.0.0/:: with selected addresses"
+                    bindings[..index].iter().all(|previous| {
+                        !crate::vhost::socket_overlap(previous.address, binding.address)
+                    }),
+                    "multi-address listener has overlapping bind sockets; use distinct IPs/ports or only one wildcard per port"
                 );
             }
         }

@@ -193,7 +193,7 @@ button:focus-visible {
   display: inline-block;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: 1px;
   background: var(--green);
 }
 
@@ -569,7 +569,7 @@ button.is-saving {
   display: block;
   padding: 12px 15px;
   background: var(--code-bg);
-  border-left: 2px solid var(--green);
+  border: 1px solid var(--line);
   font-size: 13px;
   color: var(--green);
   margin: 15px 0 20px;
@@ -897,7 +897,7 @@ progress::-moz-progress-bar {
   width: 8px;
   height: 8px;
   border: 1px solid var(--muted);
-  border-radius: 50%;
+  border-radius: 1px;
 }
 
 .page-editor.is-custom .page-editor-dot {
@@ -962,7 +962,7 @@ progress::-moz-progress-bar {
   gap: 8px;
   min-width: 0;
   padding: 4px 10px 12px 30px;
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .page-editor-controls[hidden] {
@@ -1073,10 +1073,6 @@ progress::-moz-progress-bar {
   color: var(--accent);
   font-size: 11px;
   text-decoration: none;
-}
-
-.page-preview-open::after {
-  content: " ↗";
 }
 
 .page-preview-open[hidden],
@@ -1961,7 +1957,7 @@ html[data-table-density=ultra] :is(table th, table td) {
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 4px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
   font: 12px/1.6 var(--mono);
 }
 

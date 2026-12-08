@@ -191,10 +191,10 @@ window.rustProxyChartScale = (() => {
             dots.replaceChildren(...values.rows.map(row => { const dot = document.createElement("i"); dot.style.left = `${x}px`; dot.style.top = `${top + row.fy * height}px`; dot.style.background = row.color; return dot; }));
             const head = document.createElement("b");
             head.textContent = values.timestamp != null
-                ? `${formatTimestamp(values.timestamp, true)} · ${t("chartAxisSample")} ${values.sample}/${values.count}`
+                ? `${formatTimestamp(values.timestamp, true)} / ${t("chartAxisSample")} ${values.sample}/${values.count}`
                 : values.count ? `${t("chartAxisSample")} ${values.sample}/${values.count}` : "-";
             if (values.historicPeak) {
-                head.textContent += " · max";
+                head.textContent += " / max";
                 head.title = typeof t === "function" ? t("chartAxisHistoricPeak") : "Peak during saved sampling interval";
             } else head.removeAttribute("title");
             tip.replaceChildren(head, ...values.rows.map(row => {
@@ -282,7 +282,7 @@ window.rustProxyChartScale = (() => {
             : compact && !multi ? `Y 0-${axisValue(maximum, unit)}` : count ? "1" : "-");
         setAxisText(host.querySelector(".rp-chart-axis-caption"), timeAxis
             ? (typeof t === "function" ? t("chartAxisTime") : "sample times")
-            : `X · ${typeof t === "function" ? t("chartAxisSamples") : "samples"}`);
+            : `X / ${typeof t === "function" ? t("chartAxisSamples") : "samples"}`);
         setAxisText(host.querySelector(".rp-chart-axis-end"), timeAxis
             ? timeLabel(count - 1)
             : count ? (compact ? `1-${count}` : String(count)) : "-");

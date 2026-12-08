@@ -1,13 +1,11 @@
 .settings-tabs button.has-unsaved:after {
-  content: "";
+  content: "*";
   display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 7px;
-  border-radius: 50%;
-  background: currentColor;
-  vertical-align: middle;
-  opacity: .78;
+  margin-left: 6px;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 12px;
+  vertical-align: baseline;
 }
 
 .security-note {
@@ -164,7 +162,7 @@
 .docker-agent-observations,
 .docker-agent-settings-list {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 
 .docker-agent-status-badge {
@@ -180,11 +178,11 @@
 .docker-agent-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px 18px;
-  margin: 8px 0 16px;
-  padding: 10px 12px;
+  gap: 6px 12px;
+  margin: 6px 0 10px;
+  padding: 8px 10px;
   border: 1px solid var(--line);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
   font-size: 12px;
   color: var(--muted);
 }
@@ -195,8 +193,8 @@
   gap: 10px;
   padding: 9px 11px;
   margin: 4px 0 10px;
-  border-left: 2px solid var(--line);
-  background: var(--panel2);
+  border: 1px solid var(--line);
+  background: var(--rp-surface-inner);
   min-width: 0;
 }
 
@@ -211,7 +209,7 @@
 .docker-service-row {
   display: grid;
   border: 1px solid var(--line);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
   min-width: 0;
   gap: 8px;
   padding: 10px 12px;
@@ -453,29 +451,24 @@
 
 .security-page-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 14px;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 
 .security-page-heading h2 {
-  margin: 3px 0 4px;
-}
-
-.security-page-heading p {
   margin: 0;
-  max-width: 760px;
 }
 
 .security-stack,
 .file-logs-workspace {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 .security-account-card .security-note {
-  margin: 10px 0 14px;
+  margin: 8px 0 10px;
 }
 
 .security-editor {
@@ -782,11 +775,11 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
 
 #panel-tls .certificate-tabs {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 #panel-tls .certificate-section-intro {
-  margin: 2px 0 12px;
+  margin: 2px 0 8px;
 }
 
 #panel-tls .certificate-library-footer[open] {
@@ -802,27 +795,30 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
 
 #panel-tls .certificate-operation-card {
   display: grid;
-  gap: 10px;
-  margin-bottom: 12px;
-  border-left: 3px solid var(--line);
+  gap: 8px;
+  margin-bottom: 10px;
+  border-color: var(--line);
 }
 
 #panel-tls .certificate-operation-card[data-state=running] {
-  border-left-color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
 }
 
 #panel-tls .certificate-operation-card[data-state=complete],
 #panel-tls .certificate-operation-card[data-state=ready] {
-  border-left-color: var(--green);
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 5%, var(--panel));
 }
 
 #panel-tls .certificate-operation-card[data-state=failed],
 #panel-tls .certificate-operation-card[data-state=unavailable] {
-  border-left-color: var(--red);
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 5%, var(--panel));
 }
 
 #panel-tls .certificate-runtime-card.certificate-operation-card {
-  border-left: 1px solid var(--line);
+  border-color: var(--line);
 }
 
 #panel-tls .certificate-operation-heading,
@@ -960,7 +956,7 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
 .certificate-api-credential-item {
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 4px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .certificate-api-row-actions {
@@ -990,10 +986,10 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
 }
 
 .appearance-section {
-  margin-top: 14px;
-  padding: 12px;
+  margin-top: 12px;
+  padding: 10px;
   border: 1px solid var(--line);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .appearance-section-heading {
@@ -1001,8 +997,8 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
-  padding-bottom: 9px;
+  margin-bottom: 8px;
+  padding-bottom: 7px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1062,7 +1058,7 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   flex: 1 1 145px;
   border-radius: var(--rp-radius-control, 6px);
   border: 1px solid var(--line);
-  background: var(--panel2);
+  background: var(--rp-surface-inner-deep);
   padding: 8px 12px;
   min-height: 49px;
   box-sizing: border-box;
@@ -1228,10 +1224,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   }
 }
 
-#settings-page-appearance .appearance-section-heading .small-label {
-  display: none;
-}
-
 #settings-page-appearance .appearance-section-heading h3 {
   margin: 0;
   font-size: 14px;
@@ -1248,10 +1240,10 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   grid-template-areas: "name control" "help control";
   align-content: center;
   align-items: center;
-  column-gap: 24px;
+  column-gap: 18px;
   row-gap: 3px;
   margin: 0;
-  padding: 11px 0;
+  padding: 8px 0;
   border-top: 1px solid var(--line);
 }
 
@@ -1485,7 +1477,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   border: 1px dashed var(--line);
   border-radius: var(--rp-radius-control, 8px);
   padding: 8px 11px;
-  background: var(--panel);
+  background: var(--rp-surface-inner);
 }
 
 .docker-provision>summary {
@@ -1567,7 +1559,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-control, 8px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
   font-size: 12px;
 }
 
@@ -1619,7 +1611,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   padding: 7px 9px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-control, 8px);
-  background: var(--panel);
+  background: var(--rp-surface-inner);
 }
 
 .docker-system-item>span {
@@ -1723,11 +1715,13 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 .docker-alerts {
   margin-bottom: 12px;
   padding: 10px 14px;
-  border-left: 3px solid var(--accent);
+  border: 1px solid var(--notice-line);
+  background: var(--notice-bg);
 }
 
 .docker-alerts.is-error {
-  border-left-color: var(--red);
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 6%, var(--panel));
 }
 
 .docker-alerts>summary {
@@ -1771,7 +1765,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-control, 8px);
   padding: 9px 12px;
-  background: var(--panel);
+  background: var(--rp-surface-inner);
 }
 
 .docker-alert-editor>summary {
@@ -1848,19 +1842,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   color: var(--text);
   overflow-wrap: anywhere;
   cursor: pointer;
-}
-
-.docker-agent-test-result::before {
-  content: "";
-  position: absolute;
-  top: -6px;
-  right: 18px;
-  width: 10px;
-  height: 10px;
-  background: inherit;
-  border-left: 1px solid var(--line);
-  border-top: 1px solid var(--line);
-  transform: rotate(45deg);
 }
 
 .docker-agent-test-result[hidden] {
@@ -2082,10 +2063,11 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   padding: 14px;
   border: 1px solid var(--accent);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel);
+  background: var(--rp-surface-inner);
 }
 
 .certificate-api-credential-item>.certificate-api-editor {
+  background: var(--rp-surface-inner-deep);
   margin: 0 9px 9px;
 }
 
@@ -2137,7 +2119,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-control, 0px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner-deep);
   cursor: pointer;
 }
 
@@ -2332,16 +2314,17 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 #logging-settings-card button.logging-format-summary {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   align-content: start;
-  justify-items: start;
-  gap: 6px;
+  gap: 3px 8px;
   min-width: 0;
   width: 100%;
-  padding: 11px 12px;
+  padding: 8px 10px;
   text-align: left;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-control, 4px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
   color: var(--text);
   white-space: normal;
   box-shadow: none;
@@ -2354,18 +2337,23 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 #logging-settings-card button.logging-format-summary[aria-pressed="true"] {
   border-color: var(--accent);
-  box-shadow: inset 0 2px var(--accent);
-  background: var(--panel);
+  background: var(--nav-selected-bg);
 }
 
 #logging-settings-card .logging-format-summary-title {
+  grid-column: 1;
   font-size: 12px;
   font-weight: 650;
+  line-height: 1.25;
 }
 
 #logging-settings-card .logging-format-summary-status {
-  display: inline-block;
-  padding: 2px 6px;
+  grid-column: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 18px;
+  padding: 1px 6px;
   font-size: 10px;
   font-weight: 650;
   border: 1px solid var(--line);
@@ -2380,13 +2368,17 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 }
 
 #logging-settings-card .logging-format-summary-preset {
-  font-size: 11px;
+  grid-column: 1 / -1;
+  font-size: 10.5px;
   font-weight: 600;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
 #logging-settings-card .logging-format-summary-meta {
+  grid-column: 1 / -1;
   font-size: 10px;
+  line-height: 1.25;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -2432,7 +2424,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-control, 3px);
   color: var(--muted);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
   font-size: 11px;
 }
 
@@ -2530,7 +2522,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 .named-listener-row.listener-card {
   padding: 0;
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .listener-card-head {
@@ -2549,14 +2541,13 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 }
 
 .listener-card-chevron::before {
-  content: "▾";
+  content: "−";
   display: inline-block;
   color: var(--muted);
-  transition: transform .15s;
 }
 
 .listener-card.is-collapsed .listener-card-chevron::before {
-  transform: rotate(-90deg);
+  content: "+";
 }
 
 .listener-card-title {
@@ -2649,7 +2640,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
   min-width: 0;
 }
 
@@ -2690,7 +2681,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel);
+  background: var(--rp-surface-inner-deep);
   min-width: 0;
 }
 
@@ -2783,7 +2774,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 .cache-rule {
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .cache-rule.is-open {
@@ -2972,7 +2963,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .cache-rules-import>textarea {
@@ -3044,7 +3035,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .cache-rules-tester-heading {
@@ -3259,11 +3250,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   text-decoration: none;
 }
 
-.docs-link::after {
-  content: " ↗";
-  font-size: 11px;
-}
-
 .docs-link:hover,
 .docs-link:focus-visible {
   text-decoration: underline;
@@ -3396,11 +3382,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 .system-info-chain {
   align-items: center;
   margin: 6px 0 10px;
-}
-
-.system-info-chain>span {
-  color: var(--text-subtle);
-  font: 11px var(--mono);
 }
 
 .system-info-chain .pr-chip.is-ready {
@@ -3579,7 +3560,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .tls-config-letter {
@@ -3681,7 +3662,12 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 .docker-service-group {
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
+}
+
+/* An expanded Docker group is a level deeper than a standalone service. */
+.docker-service-group .docker-service-row {
+  background: var(--rp-surface-inner-deep);
 }
 
 .docker-service-group>summary {
@@ -3699,15 +3685,14 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 }
 
 .docker-service-group>summary::before {
-  content: "›";
+  content: "+";
   display: inline-block;
   width: 12px;
   color: var(--muted);
-  transition: transform .15s ease;
 }
 
 .docker-service-group[open]>summary::before {
-  transform: rotate(90deg);
+  content: "−";
   color: var(--text);
 }
 
@@ -3940,7 +3925,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 .cache-guide-current {
   border: 1px solid var(--line);
-  background: var(--panel2);
+  background: var(--panel);
   padding: 12px;
   margin-bottom: 12px;
 }
@@ -3991,7 +3976,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   max-width: 100%;
   overflow: auto;
   color: var(--text);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
   border: 1px solid var(--line);
   font-size: 11px;
   line-height: 1.5;
@@ -4054,7 +4039,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   border-color: transparent;
   background: var(--panel2);
   color: var(--text);
-  box-shadow: inset 3px 0 0 var(--green);
   font-weight: 650;
 }
 
@@ -4067,7 +4051,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   flex-wrap: wrap;
   gap: 2px;
   padding: 0;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   border: 0;
   border-bottom: 1px solid var(--line);
   background: transparent;
@@ -4237,6 +4221,7 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
 
 .listener-sections {
   margin: 10px 0;
+  align-items: start;
 }
 
 .listener-section .vh-grid {
@@ -4252,11 +4237,37 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   margin: 0 !important;
 }
 
+.named-listener-row .listener-protocols .vh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px 14px;
+  align-items: start;
+}
+
+.listener-protocols .check {
+  display: grid !important;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 9px;
+  align-items: start;
+  min-width: 0;
+}
+
+.listener-protocols .check>span {
+  min-height: var(--rp-switch-h, var(--ui-check-size));
+  align-items: center;
+}
+
+.listener-protocols .check input[type=checkbox] {
+  align-self: start;
+  transform: none;
+  margin-top: 1px;
+}
+
 .listener-section .listener-protocol-settings-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 6px;
 }
 
 @media (max-width: 900px) {
@@ -4299,13 +4310,13 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel2);
+  background: var(--panel);
   container-type: inline-size;
 }
 
 .settings-flow-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(calc(var(--flow-steps, 5) - 1), 14px minmax(0, 1fr));
+  grid-template-columns: repeat(var(--flow-steps, 5), minmax(0, 1fr));
   align-items: stretch;
   gap: 4px;
 }
@@ -4322,7 +4333,7 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel);
+  background: var(--rp-surface-inner);
   color: var(--text);
   font: inherit;
   text-align: left;
@@ -4341,7 +4352,7 @@ button.settings-flow-step:focus-visible {
 
 .settings-flow-step.is-on {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-  box-shadow: inset 0 2px 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--rp-surface-inner));
 }
 
 .settings-flow-step b {
@@ -4370,12 +4381,6 @@ button.settings-flow-step:focus-visible {
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.settings-flow-arrow {
-  align-self: center;
-  justify-self: center;
-  color: var(--muted);
 }
 
 .settings-flow.is-disabled .settings-flow-step {
@@ -4469,7 +4474,7 @@ button.settings-flow-step:focus-visible {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 #transform-form .transform-operations-grid>label.check>span {
@@ -4496,21 +4501,20 @@ button.settings-flow-step:focus-visible {
   gap: 3px;
   padding: 9px 10px;
   border: 1px solid var(--line);
-  border-left-width: 3px;
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .settings-timeline-step.is-ok {
-  border-left-color: var(--green);
+  border-color: var(--green);
 }
 
 .settings-timeline-step.is-warn {
-  border-left-color: var(--warn-line, var(--accent));
+  border-color: var(--warn-line, var(--accent));
 }
 
 .settings-timeline-step.is-bad {
-  border-left-color: var(--red);
+  border-color: var(--red);
 }
 
 .settings-timeline-step small {
@@ -4523,30 +4527,33 @@ button.settings-flow-step:focus-visible {
     gap: 6px;
   }
 
-  .settings-flow-arrow {
-    display: none;
-  }
-
   .settings-flow-example {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
+/* Empty live-status lines should not reserve an unused paragraph gap.
+   The node stays in the DOM for assistive technologies and future updates. */
+p.fine[role="status"]:empty {
+  margin-block: 0;
+}
+
 .security-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 14px;
+  gap: 10px;
   margin: 0 0 14px;
 }
 
 .security-summary-tile {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
   align-content: start;
-  justify-items: start;
-  gap: 2px;
+  gap: 2px 8px;
   height: auto;
   min-height: 0;
-  padding: 12px 14px;
+  padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
   background: var(--panel);
@@ -4562,19 +4569,25 @@ button.settings-flow-step:focus-visible {
 }
 
 .security-summary-tile b {
-  font-size: 20px;
-  font-weight: 600;
+  grid-column: 1;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
 .security-summary-tile span {
-  font-size: 12.5px;
+  grid-column: 2;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.2;
 }
 
 .security-summary-tile small {
+  grid-column: 1 / -1;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 10.5px;
+  line-height: 1.25;
 }
 
 #host-policy-form .policy-default-select {
@@ -4591,7 +4604,7 @@ button.settings-flow-step:focus-visible {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
 }
 
 .acl-simulator>label {
@@ -4656,13 +4669,14 @@ button.settings-flow-step:focus-visible {
 
 .cert-summary-tile {
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
   align-content: start;
-  justify-items: start;
-  gap: 2px;
+  gap: 2px 8px;
   min-width: 0;
   height: auto;
   min-height: 0;
-  padding: 11px 13px;
+  padding: 9px 11px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
   background: var(--panel);
@@ -4681,19 +4695,25 @@ button.cert-summary-tile:hover {
 }
 
 .cert-summary-tile b {
-  font-size: 19px;
-  font-weight: 600;
+  grid-column: 1;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
 .cert-summary-tile span {
-  font-size: 12.5px;
+  grid-column: 2;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.2;
 }
 
 .cert-summary-tile small {
+  grid-column: 1 / -1;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 10.5px;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
@@ -4815,18 +4835,18 @@ button.cert-summary-tile:hover {
 }
 
 .certificate-row-chevron::before {
-  content: "▸";
+  content: "+";
   color: var(--muted);
 }
 
 .certificate-row[open] .certificate-row-chevron::before {
-  content: "▾";
+  content: "−";
 }
 
 .certificate-state-dot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: 1px;
   background: var(--muted);
 }
 
@@ -5132,12 +5152,8 @@ button.cert-summary-tile:hover {
 }
 
 #panel-tls .renewal-meta {
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
-}
-
-#panel-tls .renewal-meta-arrow {
-  color: var(--muted);
 }
 
 #panel-tls .renewal-actions [data-action=renewalForce] {
@@ -5172,15 +5188,13 @@ button.cert-summary-tile:hover {
 }
 
 #panel-tls .certificate-key-change-title::before {
-  content: "›";
+  content: "+";
   width: 10px;
   color: var(--muted);
-  transform-origin: center;
-  transition: transform .15s ease;
 }
 
 #panel-tls .certificate-key-change[open]>.certificate-key-change-title::before {
-  transform: rotate(90deg);
+  content: "−";
   color: var(--text);
 }
 
@@ -5272,7 +5286,7 @@ html[data-button-style=compact] .certificate-source-modes button {
 .certificate-source-modes button.is-selected {
   background: var(--panel2);
   color: var(--accent);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  border-color: var(--accent);
   font-weight: 600;
 }
 
@@ -5343,7 +5357,8 @@ html[data-button-style=compact] .certificate-source-modes button {
 }
 
 .provider-combo-list li[aria-selected=true] {
-  box-shadow: inset 3px 0 0 var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 .provider-combo-list .provider-combo-empty {
@@ -5404,10 +5419,6 @@ html[data-button-style=compact] .certificate-source-modes button {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  #panel-tls .renewal-meta-arrow {
-    display: none;
-  }
-
   .certificate-usage-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -5435,7 +5446,7 @@ html[data-button-style=compact] .certificate-source-modes button {
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
   padding: 15px;
 }
 
@@ -5788,7 +5799,8 @@ html[data-button-style=compact] #settings-page-local-metrics .local-metrics-stor
 
 #settings-page-local-metrics .local-metrics-segmented input:checked+span {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 #settings-page-local-metrics .local-metrics-segmented input:focus-visible+span {
@@ -6319,8 +6331,7 @@ html[data-button-style=compact] .file-log-tab {
   width: 100%;
   min-height: 0;
   padding: 6px 12px;
-  border: 0;
-  border-inline-start: 2px solid transparent;
+  border: 1px solid transparent;
   border-radius: 0;
   background: transparent;
   color: var(--text);
@@ -6333,11 +6344,11 @@ html[data-button-style=compact] .file-log-tab {
 
 .mh-object[aria-pressed=true] {
   background: var(--nav-active-bg);
-  border-inline-start-color: var(--accent);
+  border-color: var(--line);
 }
 
 .mh-object.is-compared {
-  border-inline-start-color: var(--blue, #58aef5);
+  background: color-mix(in srgb, var(--blue) 9%, var(--panel2));
 }
 
 .mh-object-text {
@@ -7438,7 +7449,6 @@ html[data-button-style=compact] .file-log-tab {
 
 .tp-side i:nth-child(2) {
   background: var(--nav-active-bg);
-  box-shadow: inset 2px 0 0 var(--brand-secondary);
 }
 
 .tp-main {

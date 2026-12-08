@@ -45,7 +45,7 @@ The panel export already is a complete headless file:
 sudo -u rustproxy rust-proxy --data-dir /var/lib/rustproxy config get > config.json
 ```
 
-(or **Settings → Manual config → Export JSON**). Validate it with `--headless`, install it as `/etc/rustproxy/config.json` and switch the service as shown in [Running with systemd](#running-with-systemd-debrpm-package). Certificates referenced by file name stay in `<data-dir>/certs`; keep the data directory.
+(or **Settings / Manual config / Export JSON**). Validate it with `--headless`, install it as `/etc/rustproxy/config.json` and switch the service as shown in [Running with systemd](#running-with-systemd-debrpm-package). Certificates referenced by file name stay in `<data-dir>/certs`; keep the data directory.
 
 ### Secrets in the file
 
@@ -214,7 +214,7 @@ The cache is controlled globally (`cache`) and enabled per vhost (`vhosts[].cach
 | `stale_if_error_*` | timeouts, connection errors, 500/502/503/504 | Serve the last good copy when the backend fails. |
 | `expose_status` | true | `X-Cache` / `X-Cache-Reason` in responses; switch off once tuned. |
 
-Cache rules in the example (same format as **Settings → Cache rules** in the panel, see [Cache](CACHE.md)):
+Cache rules in the example (same format as **Settings / Cache rules** in the panel, see [Cache](CACHE.md)):
 
 1. **Request:** `strip_query` removes `utm_*`, `fbclid`, `gclid`, `msclkid`, `_ga`, so marketing links share one cached object.
 2. **Response:** static extensions get a 30-day TTL even when the backend sends no caching headers.
@@ -467,7 +467,7 @@ curl -s http://127.0.0.1:9091/certificates | jq '.certificates[] | {id, source, 
 | Traefik / Envoy | RustProxy headless |
 |---|---|
 | File provider, `watch: true` | `--config` JSON file, `"watch": true` / `--watch` |
-| CLI/labels routers (`Host(...)` → service) | `--route HOSTS=URLS`, or vhosts in the file; Docker labels through the [Docker agent](DOCKER_DISCOVERY.md) |
+| CLI/labels routers (`Host(...)` / service) | `--route HOSTS=URLS`, or vhosts in the file; Docker labels through the [Docker agent](DOCKER_DISCOVERY.md) |
 | `certResolver` with HTTP or DNS challenge | `acme.domains`, `acme.auto`, `provider` `http01`/`cloudflare`/`ovh`/`rfc2136` |
 | Default certificate / TLS store | `tls.default_certificate`, `tls.certificates`, `headless.tls` |
 | Entry point redirect to HTTPS | vhost `force_ssl`, `--force-https` for `--route` |

@@ -358,19 +358,12 @@
     gap: 8px;
     padding: 9px 10px;
     border: 1px solid transparent;
-    border-left-width: 2px;
     text-align: left;
   }
 
   .sidebar .main-navigation .nav.active {
     border-color: var(--line);
-    border-left-color: var(--rp-nav-active-color);
     background: var(--rp-nav-active-bg);
-  }
-
-  [dir=rtl] .sidebar .main-navigation .nav.active {
-    border-left-color: var(--line);
-    border-right-color: var(--rp-nav-active-color);
   }
 
   #panel-overview .dashboard-overview-grid>.stat {
@@ -644,15 +637,15 @@
 
   #panel-filelogs .file-logs-table tbody tr[data-status-class="5xx"],
   #panel-filelogs .file-logs-table tbody tr[data-event] {
-    border-left: 3px solid var(--red);
+    border: 1px solid var(--red);
   }
 
   #panel-filelogs .file-logs-table tbody tr[data-status-class="4xx"] {
-    border-left: 3px solid var(--notice-line);
+    border: 1px solid var(--notice-line);
   }
 
   #panel-filelogs .file-logs-table tbody tr[data-status-class="2xx"] {
-    border-left: 3px solid var(--pill-live-line);
+    border: 1px solid var(--pill-live-line);
   }
 
   #panel-filelogs .file-logs-table tbody tr:not(.file-log-detail-row)>td:before {
@@ -1224,6 +1217,7 @@
 
   .security-page-heading {
     flex-direction: column;
+    align-items: stretch;
   }
 
   .docker-service-editor .docker-config-hint {
@@ -1856,14 +1850,13 @@
 .docker-policy-editor>summary::before,
 .docker-timeout-editor>summary::before,
 .docker-passive-health-editor>summary::before {
-  content: "›";
+  content: "+";
   display: inline-block;
   width: 14px;
   flex: 0 0 14px;
   color: var(--muted);
   font-size: 14px;
   line-height: 1;
-  transition: transform .15s ease;
 }
 
 .docker-service-editor[open]>summary::before,
@@ -1876,7 +1869,7 @@
 .docker-policy-editor[open]>summary::before,
 .docker-timeout-editor[open]>summary::before,
 .docker-passive-health-editor[open]>summary::before {
-  transform: rotate(90deg);
+  content: "−";
   color: var(--text);
 }
 
@@ -1891,7 +1884,7 @@
 .docker-service-editor[open]:not(.docker-service-metrics) {
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 6px);
-  background: var(--panel2);
+  background: var(--rp-surface-inner-deep);
   padding: 10px 12px 12px;
 }
 
@@ -2200,7 +2193,7 @@
   }
 
   .redirect-rule-line>.redirect-rule-target::before {
-    content: "→ ";
+    content: "/ ";
     color: var(--muted);
   }
 

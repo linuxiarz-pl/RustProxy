@@ -32,6 +32,13 @@ documentation Reader/API page keeps its independent `../docs.css` stylesheet.
 - Reuse the existing theme and appearance variables. JavaScript also writes
   live values such as chart geometry, widget layout and preferences; retain
   those variable and class names when reorganizing CSS.
+- Keep background depth consistent in every palette: page (`--bg`), primary
+  surface (`--panel`), inner block (`--rp-surface-inner`), then deeper inner block
+  (`--rp-surface-inner-deep`). Parent containers must remain visually lighter
+  than nested blocks in both dark and light themes. Use `--panel2` for explicit
+  hover/selection or table differentiation, not as a generic nested-card fill;
+  it has opposite brightness relative to `--panel` in different themes. Keep
+  semantic success/warning/error accents, charts and the theme-picker swatches.
 - Place a responsive adjustment inside the existing matching condition in
   `70-responsive.css`. A container name needs whitespace before its condition,
   for example `@container overview-canvas (max-width: 700px)`.

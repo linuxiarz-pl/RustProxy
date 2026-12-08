@@ -41,8 +41,8 @@
     function fileLabel(source) {
         const rotation = Number(source.rotation) || 0;
         const name = rotation === 0 ? t("fileLogsCurrentFile") : rotation >= 4294967295 ? source.label : `.${rotation}${source.compressed ? ".gz" : ""}`;
-        const when = Number(source.modified_ms) ? ` · ${formatDateTime(Number(source.modified_ms))}` : "";
-        return `${name} · ${bytes(Number(source.size) || 0)}${when}`;
+        const when = Number(source.modified_ms) ? ` / ${formatDateTime(Number(source.modified_ms))}` : "";
+        return `${name} / ${bytes(Number(source.size) || 0)}${when}`;
     }
     function buildGroups(sources) {
         const result = new Map();
@@ -66,8 +66,8 @@
             if (!items.length) continue;
             const optgroup = document.createElement("optgroup"); optgroup.label = t(`fileLogsScope_${scope}`);
             for (const group of items) {
-                const count = group.files.length > 1 ? ` · ${fmt(group.files.length)} ${t("fileLogsFiles")}` : "";
-                const option = el("option", `${groupLabel(group)}${count} · ${bytes(group.size)}`); option.value = group.id; optgroup.append(option);
+                const count = group.files.length > 1 ? ` / ${fmt(group.files.length)} ${t("fileLogsFiles")}` : "";
+                const option = el("option", `${groupLabel(group)}${count} / ${bytes(group.size)}`); option.value = group.id; optgroup.append(option);
             }
             options.push(optgroup);
         }
@@ -88,7 +88,7 @@
     function sourceName(id) {
         for (const group of groups.values()) {
             const file = group.files.find(item => item.id === id);
-            if (file) return (Number(file.rotation) || 0) === 0 ? groupLabel(group) : `${groupLabel(group)} · .${file.rotation}`;
+            if (file) return (Number(file.rotation) || 0) === 0 ? groupLabel(group) : `${groupLabel(group)} / .${file.rotation}`;
         }
         return id || "-";
     }
@@ -137,7 +137,7 @@
         if (id === "time") return entryTime(entry);
         if (id === "record") return entrySummary(entry);
         if (id === "source") return sourceName(entry._source);
-        if (id === "vhost" && !entry.vhost && (entry.redirect_host || entry.local_host)) return entry.redirect_host ? `↪ ${entry.redirect_host}` : `404 · ${entry.local_host}`;
+        if (id === "vhost" && !entry.vhost && (entry.redirect_host || entry.local_host)) return entry.redirect_host ? `↪ ${entry.redirect_host}` : `404 / ${entry.local_host}`;
         return displayValue(nestedValue(entry, id));
     }
     function columnLabel(id) {
@@ -297,7 +297,7 @@
             row.append(valueCell, el("td", fmt(Number(item.count) || 0))); return row;
         }));
         empty.hidden = !aggregation || entries.length !== 0;
-        state.textContent = aggregation ? `${aggregation.field} · ${entries.length}${aggregation.truncated ? ` · ${t("fileLogsAggregateTruncated")}` : ""}` : "";
+        state.textContent = aggregation ? `${aggregation.field} / ${entries.length}${aggregation.truncated ? ` / ${t("fileLogsAggregateTruncated")}` : ""}` : "";
     }
 
     function renderRows(entries = currentEntries) {
@@ -388,7 +388,7 @@
         const fileName = file => inGroup ? ((Number(file.rotation) || 0) === 0 ? t("fileLogsCurrentFile") : `.${file.rotation}`) : sourceName(file.id);
         if (files.length) parts.push(t("fileLogsSummaryFiles").replace("{files}", files.map(fileName).slice(0, 4).join(", ") + (files.length > 4 ? ` +${files.length - 4}` : "")));
         parts.push(t("fileLogsSummaryScanned").replace("{lines}", fmt(Number(value.scanned_lines) || 0)).replace("{bytes}", bytes(Number(value.scanned_bytes) || 0)));
-        summary.append(el("span", ` · ${parts.join(" · ")}`));
+        summary.append(el("span", ` / ${parts.join(" / ")}`));
         const skipped = Number(value.files_skipped) || 0;
         if (skipped > 0 || (value.truncated && !value.stopped_at_period)) {
             const hint = el("span", "", "file-log-summary-hint");

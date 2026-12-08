@@ -2,7 +2,7 @@
 
 This guide describes the VCL **subset implemented by RustProxy 0.42.1**, not the full Varnish Configuration Language. It is based on the VCL importer and cache-rule engine. Importing VCL **converts statements into graphical cache rules (which must then be saved)**; RustProxy does not execute arbitrary VCL text at request time. Unsupported instructions may be skipped with warnings or cause a parse error; they are not executed as Varnish code. **In the graphical importer, warnings pause conversion:** no rules are added until you explicitly choose **Add partial import (reviewed)**. Even after adding, you must separately save the configuration. The read-only VCL export for ordinary flat rules is a human-oriented preview, **not** a lossless backup or a guaranteed re-importable VCL program. Structured VCL imports use a JSON preview/export that preserves their control flow.
 
-For a short operational reference inside the panel, open **Cache & VCL guide** from **Settings → Cache**, the ordinary **Vhost → Cache** editor or **Docker vhosts → Cache**. The same modal works in all three places; example VCL is pasted into the importer of the editor that opened the guide, and the modal labels that scope. The modal shows the current compatibility-mode, fallback-TTL and grace settings, explains `Vary` and header mutations with examples, and identifies unsupported Varnish hooks. It complements this exact syntax reference; it does not execute VCL or save settings.
+For a short operational reference inside the panel, open **Cache & VCL guide** from **Settings / Cache**, the ordinary **Vhost / Cache** editor or **Docker vhosts / Cache**. The same modal works in all three places; example VCL is pasted into the importer of the editor that opened the guide, and the modal labels that scope. The modal shows the current compatibility-mode, fallback-TTL and grace settings, explains `Vary` and header mutations with examples, and identifies unsupported Varnish hooks. It complements this exact syntax reference; it does not execute VCL or save settings.
 
 For the **complete reference to all 42 quick-rule templates** (conditions, stages, defaults, cookie/session safety, TTL and testing), see the [Cache rule template library](CACHE_TEMPLATE_LIBRARY.md). These graphical presets are distinct from directly importable VCL. For an expanded **implemented / restricted / graphical-only / intentionally excluded / not implemented** inventory, consult the [complete VCL support matrix](VCL_SUPPORT_MATRIX.md). For practical production scenarios, **12 copyable VCL examples**, HTTP traffic outcomes, a `curl` validation plan and troubleshooting, use the [VCL traffic cookbook](VCL_TRAFFIC_COOKBOOK.md) (also available from the embedded Reader). It names each supported hook, variable and return action and the deliberate HTTP/security boundaries.
 
@@ -15,7 +15,7 @@ policy delivery runs after `vcl_deliver`, and `after_response` runs after
 compression and legacy dynamic headers. Existing VCL order, local-over-global
 priority and terminal return semantics are unchanged. Either engine's explicit
 pass wins over lookup; existing VCL TTL/grace assignments take precedence over
-policy assignments. New policy Global → Vhost → Location ordering does not
+policy assignments. New policy Global / Vhost / Location ordering does not
 replace the VCL ordering described below.
 
 - **Settings -> Cache -> Rules**: global cache rules, optionally targeted to particular vhosts.

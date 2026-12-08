@@ -418,7 +418,7 @@
       const row = el("tr"); const hints = [];
       if (e.cache_reason) hints.push(window.rustProxyCachePanel?.reason(e.cache_reason) || e.cache_reason);
       if (e.upstream_error) hints.push(`upstream: ${e.upstream_error}`);
-      row.title = hints.join(" · ");
+      row.title = hints.join(" / ");
       for (const column of columns) {
         if (!visibleColumns.has(column.id)) continue;
         const value = column.value(e), cell = el("td", String(value)); cell.title = String(value);
@@ -493,7 +493,7 @@
     const allowed = state === "resolved" && addresses.length > 0;
     const result = el("div", undefined, `acl-dns-node acl-dns-result ${allowed ? "is-allowed" : "is-denied"}`);
     result.append(el("small", "ACL"), el("b", t(allowed ? "aclDnsAllowed" : state === "pending" ? "aclDnsPending" : "aclDnsDenied")));
-    flow.append(source, el("span", "→", "acl-dns-arrow"), records, el("span", "→", "acl-dns-arrow"), result);
+    flow.append(source, records, result);
     const timing = el("div", undefined, "acl-dns-timing");
     const age = item.last_checked_unix_ms ? (now - item.last_checked_unix_ms) / 1000 : null;
     const meter = el("div", undefined, "acl-dns-meter");
@@ -504,7 +504,7 @@
     const details = [`${t("aclDnsChecked")}: ${checked}`];
     if (age !== null) details.push(t("aclDnsNextQuery").replace("{seconds}", seconds(refresh - age)));
     if (Number.isFinite(item.valid_for_seconds)) details.push(t("aclDnsValidFor").replace("{seconds}", seconds(item.valid_for_seconds)));
-    timing.append(meter, el("span", details.join(" · "), "fine"));
+    timing.append(meter, el("span", details.join(" / "), "fine"));
     card.append(head, flow, timing);
     if (item.error) card.append(el("p", `${t("aclDnsError")}: ${item.error}`, "acl-dns-error"));
     return card;

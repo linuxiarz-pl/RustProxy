@@ -123,7 +123,7 @@ window.rustProxyExtraOverview = (() => {
             if (!dated.length) return { value: null, unit: "days", detail: t("overviewExtraCertNone") };
             const nearest = dated[0], days = Number(nearest.days_remaining);
             const name = (Array.isArray(nearest.covered_hosts) && nearest.covered_hosts[0]) || (Array.isArray(nearest.hosts) && nearest.hosts[0]) || nearest.id;
-            return { value: days, unit: "days", meterPercent: Math.max(0, Math.min(100, days / 90 * 100)), detail: `${name} · ${fmt(dated.length)} ${t("overviewExtraCertCount")}` };
+            return { value: days, unit: "days", meterPercent: Math.max(0, Math.min(100, days / 90 * 100)), detail: `${name} / ${fmt(dated.length)} ${t("overviewExtraCertCount")}` };
         }
         if (id === "extra_cache_memory") return ramBudget(c.resident_bytes, c.hot_limit_bytes);
         if (id === "extra_cold_queue_memory") return ramBudget(c.cold_queue_bytes, c.cold_queue_limit_bytes);

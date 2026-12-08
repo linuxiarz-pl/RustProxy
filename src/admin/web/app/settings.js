@@ -105,11 +105,11 @@ function renderSettings() {
         syncErrorLogMode();
     }
     const sink = latestStatus?.logging?.sinks, errorSink = latestStatus?.logging?.error_file;
-    $("logging-status").textContent = sink ? `${t("loggingFileLogstash")}: ${fmt(sink.queue_dropped)} ${t("loggingDropped")} / ${fmt(sink.sent)} ${t("loggingSent")} / ${fmt(sink.errors)} ${t("errors")} · ${t("loggingCapacity")}: ${fmt(sink.queue_capacity)}` : "";
+    $("logging-status").textContent = sink ? `${t("loggingFileLogstash")}: ${fmt(sink.queue_dropped)} ${t("loggingDropped")} / ${fmt(sink.sent)} ${t("loggingSent")} / ${fmt(sink.errors)} ${t("errors")} / ${t("loggingCapacity")}: ${fmt(sink.queue_capacity)}` : "";
     $("logging-loki-status").textContent = sink && sink.loki_sent !== undefined
-        ? `${t("loggingLokiQueue")}: ${fmt(sink.loki_queue_dropped)} ${t("loggingDropped")} / ${fmt(sink.loki_sent)} ${t("loggingSent")} / ${fmt(sink.loki_errors)} ${t("errors")}${sink.loki_last_error ? ` · ${t("loggingLastError")}: ${sink.loki_last_error}` : ""}`
+        ? `${t("loggingLokiQueue")}: ${fmt(sink.loki_queue_dropped)} ${t("loggingDropped")} / ${fmt(sink.loki_sent)} ${t("loggingSent")} / ${fmt(sink.loki_errors)} ${t("errors")}${sink.loki_last_error ? ` / ${t("loggingLastError")}: ${sink.loki_last_error}` : ""}`
         : "";
-    $("error-log-status").textContent = errorSink ? `${t("loggingQueue")}: ${fmt(errorSink.queue_dropped)} ${t("loggingDropped")} / ${fmt(errorSink.written)} ${t("loggingSent")} / ${fmt(errorSink.errors)} ${t("errors")} · ${t("loggingCapacity")}: ${fmt(errorSink.queue_capacity)}` : "";
+    $("error-log-status").textContent = errorSink ? `${t("loggingQueue")}: ${fmt(errorSink.queue_dropped)} ${t("loggingDropped")} / ${fmt(errorSink.written)} ${t("loggingSent")} / ${fmt(errorSink.errors)} ${t("errors")} / ${t("loggingCapacity")}: ${fmt(errorSink.queue_capacity)}` : "";
     if (!settingsDirty.has("forwarding-form")) { $("trusted-proxies").value = (config.forwarding?.trusted_proxies || []).join("\n"); $("trusted-proto").checked = !!config.forwarding?.trust_forwarded_proto; }
     if (!settingsDirty.has("headers-form")) { for (const direction of ["request", "response"]) renderHeaderRules(direction, config.headers?.[direction] || []); }
     if (!settingsDirty.has("policy-form") && window.rustProxyPolicy) {
@@ -275,7 +275,7 @@ function updateCacheMemorySizing() {
     buttons.forEach(button => { button.disabled = false; });
     badge.textContent = `${detected.cgroupLimited ? t("cacheMemoryCgroup") : t("cacheMemoryDetected")}: ${fmtBytes(detected.bytes)}`;
     const recommended = cachePresetValues("recommended", detected.bytes);
-    $("cache-memory-preset-summary").textContent = `${t("cacheMemoryRecommendedFor")} HOT ${recommended.hot} MiB · ${t("cachePresetTransientShort")} ${recommended.transient} MiB · ${t("cachePresetObjectShort")} ${recommended.objectKiB / 1024} MiB · ${t("cachePresetQueueShort")} ${recommended.queue} MiB`;
+    $("cache-memory-preset-summary").textContent = `${t("cacheMemoryRecommendedFor")} HOT ${recommended.hot} MiB / ${t("cachePresetTransientShort")} ${recommended.transient} MiB / ${t("cachePresetObjectShort")} ${recommended.objectKiB / 1024} MiB / ${t("cachePresetQueueShort")} ${recommended.queue} MiB`;
     const hot = Number($("cache-memory")?.value) * 1048576, transient = Number($("cache-transient-memory")?.value) * 1048576;
     const queue = Number($("cache-cold-queue-bytes")?.value) * 1048576;
     const object = Number($("cache-object")?.value) * 1024;
@@ -352,7 +352,7 @@ function updateTransformResourceSizing() {
     if (budgetCannotFitMax) warning.textContent = t("transformBudgetTooSmallWarning");
     else if (highHostShare) warning.textContent = `${t("transformBudgetHighWarning")} ${fmtBytes(budgetBytes)} / ${fmtBytes(detected.bytes)}.`;
     const summary = $("transform-preset-summary");
-    if (summary) summary.textContent = `${t("transformResourceCurrent")}: ${Number.isFinite(memoryMiB) ? memoryMiB : "-"} MiB · ${Number.isFinite(bodyKiB) ? bodyKiB : "-"} KiB · ${t("transformMaxInflightShort")} ${Number.isFinite(inflight) ? inflight : "-"}`;
+    if (summary) summary.textContent = `${t("transformResourceCurrent")}: ${Number.isFinite(memoryMiB) ? memoryMiB : "-"} MiB / ${Number.isFinite(bodyKiB) ? bodyKiB : "-"} KiB / ${t("transformMaxInflightShort")} ${Number.isFinite(inflight) ? inflight : "-"}`;
 }
 function applyTransformPreset(kind) {
     const preset = transformPresetValues(kind);
@@ -560,7 +560,7 @@ function loggingFormatSummary(scope) {
         const details = [mappedCount ? `${mappedCount} ${t("loggingFormatMappedCount")}` : t("loggingFormatAllFields")];
         if (fixedCount) details.push(`${fixedCount} ${t("loggingFormatStaticCount")}`);
         if (scope !== "shared" && !$("log-" + scope + "-enabled").checked) details.push(t("loggingFormatOutputOff"));
-        return { mode, label, preset, details: details.join(" · ") };
+        return { mode, label, preset, details: details.join(" / ") };
     } catch {
         return { mode: "invalid", label, preset: t("loggingFormatInvalid"), details: t("loggingFormatInvalidHelp") };
     }
@@ -585,7 +585,7 @@ function renderLoggingFormatOverview() {
     }
     const active = loggingFormatSummary(loggingFormatActiveScope);
     $("logging-format-current-name").textContent = loggingFormatScopeName(loggingFormatActiveScope);
-    $("logging-format-current-summary").textContent = `${active.label} · ${active.preset} · ${active.details}`;
+    $("logging-format-current-summary").textContent = `${active.label} / ${active.preset} / ${active.details}`;
 }
 function selectLoggingFormatScope(scope) {
     if (!LOGGING_FORMAT_SCOPES.includes(scope)) return;

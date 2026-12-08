@@ -84,12 +84,12 @@
     for (const choice of box.querySelectorAll(".vh-www-choice")) choice.classList.toggle("is-selected", choice.querySelector("input").checked);
     const rule = readRule(box), s = box._summary;
     s.sumId.textContent = rule.id || "-"; s.sumMatch.textContent = t(rule.match_type === "exact" ? "redirectMatchExact" : "redirectMatchPrefix").toLowerCase(); s.sumPath.textContent = rule.path_prefix || "/";
-    s.sumAction.textContent = `${rule.status_code} → ${describeTarget(rule)}`;
+    s.sumAction.textContent = `${rule.status_code} / ${describeTarget(rule)}`;
     s.sumState.classList.toggle("is-off", !rule.enabled); box.classList.toggle("is-disabled", !rule.enabled); s.sumState.setAttribute("aria-label", t(rule.enabled ? "enabled" : "vhDisabled"));
     s.sumChips.replaceChildren(...ruleChips(rule).map(label => el("span", label, "loc-chip")));
     const host = sampleHost(), sample = `${rule.source_scheme === "https" ? "https" : "http"}://${host}${samplePath(rule)}`;
     const location = ruleLocation(normalizeRule(rule), sample);
-    s.headline.textContent = location ? `${sample} → ${rule.status_code} ${location}` : `${sample} → ${rule.status_code} ${describeTarget(rule)}`;
+    s.headline.textContent = location ? `${sample} / ${rule.status_code} ${location}` : `${sample} / ${rule.status_code} ${describeTarget(rule)}`;
     updateRuleCount(); runTester();
   }
   function describeTarget(rule) {
@@ -106,7 +106,7 @@
     return chips;
   }
   function renumber() { ruleBoxes().forEach((box, index) => { box._summary.sumOrder.textContent = String(index + 1); }); updateRuleCount(); runTester(); }
-  function updateRuleCount() { const count = $("redirect-rule-count"); if (count) count.textContent = `· ${ruleBoxes().length}`; }
+  function updateRuleCount() { const count = $("redirect-rule-count"); if (count) count.textContent = `/ ${ruleBoxes().length}`; }
   function readRule(box) {
     const get = name => box.querySelector(`[data-field="${name}"]`);
     return { id: get("id").value.trim(), enabled: get("enabled").checked, source_scheme: get("source_scheme").value, match_type: get("match_type").value, path_prefix: get("path_prefix").value.trim(), target_type: kindOf(box), target: get("target").value.trim(), target_scheme: get("target_scheme").value, path_mode: get("path_mode").value, query_mode: get("query_mode").value, status_code: Number(get("status_code").value), cache_seconds: Number(get("cache_seconds").value) || 0 };
@@ -201,7 +201,7 @@
     if (!winner) { out.append(text("span", "redirectTestNoRule", "rt-no")); return; }
     const location = ruleLocation(winner.rule, url.href);
     out.classList.add("is-match");
-    out.append(el("strong", `${t("redirectRule")} ${winner.index + 1} · ${winner.rule.id}`), el("span", ` → ${winner.rule.status_code} `), el("code", location || "-"), el("span", ` · ${winner.rule.cache_seconds > 0 ? `max-age=${winner.rule.cache_seconds}` : "no-store"}`, "fine"));
+    out.append(el("strong", `${t("redirectRule")} ${winner.index + 1} / ${winner.rule.id}`), el("span", ` / ${winner.rule.status_code} `), el("code", location || "-"), el("span", ` / ${winner.rule.cache_seconds > 0 ? `max-age=${winner.rule.cache_seconds}` : "no-store"}`, "fine"));
   }
 
   function changed() { dirty = true; }
@@ -224,7 +224,7 @@
   }
   function syncSummary() {
     const hosts = (() => { try { return readRedirectHosts(); } catch { return []; } })();
-    $("redirect-summary").textContent = [value("redirect-id") || t("redirectNewLabel"), hosts.join(", ")].filter(Boolean).join(" · ");
+    $("redirect-summary").textContent = [value("redirect-id") || t("redirectNewLabel"), hosts.join(", ")].filter(Boolean).join(" / ");
   }
   function load(item = defaults()) {
     editing = item.id || null; revision = envelope?.revision ?? null; dirty = false;
@@ -278,7 +278,7 @@
     for (const [index, rule] of ordered.slice(0, 8).entries()) {
       const row = el("div", undefined, `redirect-rule-line${rule.enabled === false ? " is-disabled" : ""}`);
       const state = el("span", undefined, `loc-state${rule.enabled === false ? " is-off" : ""}`); state.setAttribute("role", "img"); state.setAttribute("aria-label", t(rule.enabled === false ? "vhDisabled" : "enabled"));
-      row.append(el("span", String(index + 1), "loc-order"), state, el("span", t(rule.match_type === "exact" ? "redirectMatchExact" : "redirectMatchPrefix").toLowerCase(), "loc-match"), el("span", rule.path_prefix || "/", "loc-path"), el("span", String(rule.status_code), "redirect-rule-status"), el("span", describeTarget(rule), "redirect-rule-target"), el("span", ruleChips(rule).join(" · ") || "", "fine"));
+      row.append(el("span", String(index + 1), "loc-order"), state, el("span", t(rule.match_type === "exact" ? "redirectMatchExact" : "redirectMatchPrefix").toLowerCase(), "loc-match"), el("span", rule.path_prefix || "/", "loc-path"), el("span", String(rule.status_code), "redirect-rule-status"), el("span", describeTarget(rule), "redirect-rule-target"), el("span", ruleChips(rule).join(" / ") || "", "fine"));
       table.append(row);
     }
     if (ordered.length > 8) table.append(el("div", `+${ordered.length - 8}`, "redirect-rule-line redirect-rule-more"));
@@ -310,13 +310,13 @@
       const head = el("div", undefined, "vhost-card-head"), identity = el("div", undefined, "vhost-card-identity"), title = el("div", undefined, "vhost-title-line");
       const ruleCount = (item.rules || []).length, enabledRules = (item.rules || []).filter(rule => rule.enabled !== false).length;
       title.append(el("strong", item.name || item.id, "entity-title"), el("span", t(item.enabled === false ? "redirectStateOff" : "redirectStateOn"), item.enabled === false ? "pill" : "pill live"), el("span", `${ruleCount} ${t(pluralKey("redirectRule", ruleCount))}`, "pill warn"));
-      identity.append(title, el("div", `${item.id} · ${(item.frontend?.hosts || []).join(", ") || "-"}`, "vhost-hosts")); head.append(identity);
+      identity.append(title, el("div", `${item.id} / ${(item.frontend?.hosts || []).join(", ") || "-"}`, "vhost-hosts")); head.append(identity);
       const actions = el("div", undefined, "entity-actions");
       const toggle = action(t(item.enabled === false ? "redirectEnable" : "redirectDisable"), () => toggleEnabled(item)); if (item.enabled !== false) toggle.classList.add("danger-quiet");
       actions.append(toggle, action(t("edit"), () => { window.rustProxyDrafts.prepare(); load(structuredClone(item)); }), action(t("copyEntry"), () => { window.rustProxyDrafts.prepare(); const copy = structuredClone(item); copy.id = ""; copy.name = ""; copy.frontend = { ...(copy.frontend || {}), hosts: [] }; copy.certificate_id = null; load(copy); }), action(t("remove"), async () => { if (busy || !(await appConfirm(t("confirmDelete"), { danger: true }))) return; const next = (envelope.config.redirects || []).filter(value => value.id !== item.id); if (await saveSection("redirects", next)) { if (editing === item.id) dialog.close(); render(); } })); head.append(actions); card.append(head);
       const details = el("div", undefined, "vhost-detail-strip");
-      const protocols = ["HTTP/1.1", item.http2_enabled !== false ? "HTTP/2" : "", item.http3_enabled !== false ? "HTTP/3" : ""].filter(Boolean).join(" · ");
-      for (const [key, shown] of [["redirectListeners", (item.frontend?.listener_ids || []).map(listenerLabel).join(" · ") || "-"], ["vhCertificate", item.certificate_id || t("vhCertificateDefault")], ["vhProtocols", protocols], ["redirectRules", `${enabledRules} ${t("redirectRulesEnabled")} · ${ruleCount - enabledRules} ${t("redirectRulesDisabled")}`]]) { const cell = el("div", undefined, "vhost-detail"); cell.append(el("span", t(key), "small-label"), el("b", shown)); details.append(cell); }
+      const protocols = ["HTTP/1.1", item.http2_enabled !== false ? "HTTP/2" : "", item.http3_enabled !== false ? "HTTP/3" : ""].filter(Boolean).join(" / ");
+      for (const [key, shown] of [["redirectListeners", (item.frontend?.listener_ids || []).map(listenerLabel).join(" / ") || "-"], ["vhCertificate", item.certificate_id || t("vhCertificateDefault")], ["vhProtocols", protocols], ["redirectRules", `${enabledRules} ${t("redirectRulesEnabled")} / ${ruleCount - enabledRules} ${t("redirectRulesDisabled")}`]]) { const cell = el("div", undefined, "vhost-detail"); cell.append(el("span", t(key), "small-label"), el("b", shown)); details.append(cell); }
       card.append(details, ruleTable(item)); return card;
     }));
     if (!entries.length) list.append(el("p", t(query ? "redirectSearchEmpty" : "redirectEmpty"), "fine"));

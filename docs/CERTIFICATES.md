@@ -33,7 +33,7 @@ HTTP-01 cannot create wildcard certificates; use DNS-01. A staging certificate i
 
 ## First issuance and assignment
 
-1. Open **Certificates → Add certificate** and choose the provider/import method.
+1. Open **Certificates / Add certificate** and choose the provider/import method.
 2. Enter DNS names and the required contact/provider information. In **Generate (ACME)** and **Import PEM**, the certificate ID is suggested live from the first DNS name (wildcard prefix removed), with a numeric suffix if that ID already exists. The **Change** button next to the ID lets you set it manually. A custom ID stays unchanged when the DNS name changes. Existing-file registration uses the same automatic ID control.
 3. For ACME issuance, select the **Certificate key algorithm**: **ECDSA P-256** (default, modern compatibility), **ECDSA P-384** (stronger curve, some older clients incompatible) or **RSA 2048 (SHA-256)** for older clients that need an RSA certificate. "SHA-256" refers to the signing hash; RSA uses a **2048-bit** private key, never a 256-bit one. Certbot receives `--key-type rsa --rsa-key-size 2048` for RSA, or the appropriate ECDSA curve. This is separate from the DNS-01 RFC 2136 *TSIG algorithm*. The **ACME contact email** is on its own full-width row below Certificate ID. For HTTP-01, confirm public DNS and HTTP port 80 reach RustProxy even when a separate public HTTPS port is active. For DNS-01, validate authoritative DNS provider and propagation permissions.
 4. Run staging first when testing new credentials/DNS, then confirm production issuance deliberately.
@@ -42,7 +42,7 @@ HTTP-01 cannot create wildcard certificates; use DNS-01. A staging certificate i
 
 Expand a certificate in the Certificates inventory and use **Assign Vhosts** to check/uncheck multiple Vhosts before applying one revisioned Vhost-section save. This updates Vhost certificate mappings, not the PEM files themselves. Verify frontend listener and certificate hostname coverage separately.
 
-The expanded certificate's **Where it is used** lists Vhosts, redirects, 404 hosts, Docker vhosts and the Docker agents that allow the certificate, with hostname coverage and an **Open** link to each editor. Its top edge is aligned with the adjacent **Certificate details** section. Docker vhosts are shown read-only: they take their certificate from the agent's allowed list (**Settings → Docker agents**), so change that list rather than assigning from the certificate. A Docker vhost whose agent uses *Automatic* (or whose selected certificates do not cover its names) is listed under the certificate SNI serves for its hostnames and marked **SNI auto**. The **Assigned** / **Unassigned** filters and the Assignments tile count Docker vhosts too. A certificate ID can be changed in **Edit** while nothing references it; when a Vhost, redirect, 404 host, Docker agent or the default certificate uses it, the ID is locked and the referencing items are listed.
+The expanded certificate's **Where it is used** lists Vhosts, redirects, 404 hosts, Docker vhosts and the Docker agents that allow the certificate, with hostname coverage and an **Open** link to each editor. Its top edge is aligned with the adjacent **Certificate details** section. Docker vhosts are shown read-only: they take their certificate from the agent's allowed list (**Settings / Docker agents**), so change that list rather than assigning from the certificate. A Docker vhost whose agent uses *Automatic* (or whose selected certificates do not cover its names) is listed under the certificate SNI serves for its hostnames and marked **SNI auto**. The **Assigned** / **Unassigned** filters and the Assignments tile count Docker vhosts too. A certificate ID can be changed in **Edit** while nothing references it; when a Vhost, redirect, 404 host, Docker agent or the default certificate uses it, the ID is locked and the referencing items are listed.
 
 The reserved HTTP-01 challenge path is available only during eligible issuance/renewal work. It is not a generic public file server and does not bypass authentication for unrelated URLs.
 
@@ -58,7 +58,7 @@ Managed certificates have configurable automatic renewal. RustProxy runs the sch
 
 ### Checking now or forcing a renewal
 
-Each managed certificate in **Certificates → Automatic renewal** shows its **current certificate-key algorithm** and these actions:
+Each managed certificate in **Certificates / Automatic renewal** shows its **current certificate-key algorithm** and these actions:
 
 - **Check now**: runs `certbot renew` for that profile; Certbot decides whether the certificate is due (result `acme.not_due` otherwise). The selected ECDSA curve or RSA 2048 size is passed to Certbot and the issued key algorithm is verified before activation.
 - **Force renewal now** (since 0.40.1): runs `certbot renew --force-renewal --new-key`, requesting a new certificate and **new private key with the existing algorithm** even if not due. Use after a key compromise or revocation or when replacing the certificate immediately is necessary. A confirmation warns about CA rate limits. The existing certificate stays active until the replacement validates and deploys; the audit log records `acme.renew_forced`.
@@ -123,7 +123,7 @@ Keep the original Certbot renewal system and use the RustProxy certificate reloa
 
 ### Restricted certificate API
 
-Create an appropriately scoped credential in **Settings → Certificate API**. Its allowed certificate IDs and action permissions control **reload** or **deploy**; it is not a general administration token. A caller supplies both a Bearer credential and its configured `X-RustProxy-Certificate-Key` ID. Use HTTPS outside local/trusted transport and never store the clear token in the repository. See [Administration API](API.md#restricted-certificate-api-credentials).
+Create an appropriately scoped credential in **Settings / Certificate API**. Its allowed certificate IDs and action permissions control **reload** or **deploy**; it is not a general administration token. A caller supplies both a Bearer credential and its configured `X-RustProxy-Certificate-Key` ID. Use HTTPS outside local/trusted transport and never store the clear token in the repository. See [Administration API](API.md#restricted-certificate-api-credentials).
 
 The tab lists the existing keys first: permission badge (*reload only* or *deploy + reload*), the allowed certificates as chips (a dashed chip is an ID that is not stored yet), creation and last-use time, and the actions **Edit**, **Regenerate token** and **Revoke token**.
 
@@ -146,4 +146,4 @@ Keep a private encrypted application backup and a separate copy of any external 
 
 ## Generate form confirmations
 
-In **Certificates → Generate**, **Sign SOA discovery query** (RFC 2136), **I accept the Let's Encrypt subscriber agreement**, and **I confirm production issuance** use the same on/off switch presentation as other settings when **Settings → Appearance → Show on/off settings as switches** is enabled. The agreement and production confirmations remain required for applicable submissions; changing their appearance does not auto-confirm anything.
+In **Certificates / Generate**, **Sign SOA discovery query** (RFC 2136), **I accept the Let's Encrypt subscriber agreement**, and **I confirm production issuance** use the same on/off switch presentation as other settings when **Settings / Appearance / Show on/off settings as switches** is enabled. The agreement and production confirmations remain required for applicable submissions; changing their appearance does not auto-confirm anything.

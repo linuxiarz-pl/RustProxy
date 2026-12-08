@@ -11,7 +11,7 @@ client IPs and error investigation. The Loki dashboard accepts either the
 standard RustProxy JSON or the Nginx-style mapping, and can filter a fleet
 by optional `logging.server_id`. When using per-output formats, only
 `logging.loki.format` (or its inherited `logging.format`) must retain the
-fields required by the dashboard; Logstash and file mappings are independent. Import through **Grafana → Dashboards → New → Import**,
+fields required by the dashboard; Logstash and file mappings are independent. Import through **Grafana / Dashboards / New / Import**,
 select the Loki datasource and use default `job: rustproxy` labels. Read
 [Grafana setup and limitations](../grafana/README.md#loki-access-log-dashboard).
 
@@ -20,7 +20,7 @@ select the Loki datasource and use default `job: rustproxy` labels. Read
 | View | Main information | Interpretation |
 |---|---|---|
 | **Overview** | Active connections, request rate, errors, process CPU/RAM, protocols, backend state, optional charts | Dashboard samples are not long-term billing data. |
-| **Vhosts → Backends** | Member health, weights, H1/H2 modes, current work, last observed upstream response | A `last_status` from normal proxy traffic is not an active health probe result. |
+| **Vhosts / Backends** | Member health, weights, H1/H2 modes, current work, last observed upstream response | A `last_status` from normal proxy traffic is not an active health probe result. |
 | **Web Server** | Requests/status classes, static/PHP traffic, response-header time, response bytes, PHP concurrency permits | Response header duration excludes streamed body transfer. PHP permits are not FPM child processes. |
 | **Traffic** | Per-Vhost totals and top countries/IPs/paths/methods/agents/cache results | Bounded in-memory analytics, approximate top lists and possible sample loss under heavy load. |
 | **Cache** | HOT/COLD occupancy, hit/miss/bypass, object metadata, selected invalidation | HTTP `Age` differs from cache residence age. |
@@ -35,11 +35,11 @@ Overview allows account-specific card layout and history controls; see [Dashboar
 
 The application status (the health indicator in the sidebar, *Application status*) has an **Alerts** entry next to API, listeners, backends, Docker and logging. It lists, with a link to the right page: certificates that have expired or expire within 14 days (error below 3 days), failed ACME renewals, an ACME environment that is not ready while ACME certificates exist, file descriptors at 80% of the limit or more, country rules without a loaded GeoIP database, a Prometheus exporter listening beyond localhost without a token or address restriction, and an available update (information only). New warnings and errors also appear as a notification. Alerts are computed from the current state at most every 30 seconds, no history is kept, and are available as `alerts` in `/api/status` and from `GET /api/alerts` (which also repeats the Docker alerts).
 
-**Settings → Alerts** configures them: a main switch, notifications for new alerts, and each kind on its own. Certificate expiry with the warning and error thresholds in days (default 14 and 3), failed ACME renewals, ACME environment, file descriptors with warning and error percentages (default 80 and 95), GeoIP, Prometheus and updates. Stored as `alerts` in the configuration (omitted while everything is at the defaults); saving applies immediately. Docker alerts keep their own settings under **Settings → Docker agents**. API tokens with read access can read `GET /api/alerts`.
+**Settings / Alerts** configures them: a main switch, notifications for new alerts, and each kind on its own. Certificate expiry with the warning and error thresholds in days (default 14 and 3), failed ACME renewals, ACME environment, file descriptors with warning and error percentages (default 80 and 95), GeoIP, Prometheus and updates. Stored as `alerts` in the configuration (omitted while everything is at the defaults); saving applies immediately. Docker alerts keep their own settings under **Settings / Docker agents**. API tokens with read access can read `GET /api/alerts`.
 
 ### System information
 
-**Settings → System information** is a read-only diagnostic page built from `GET /api/system-info`:
+**Settings / System information** is a read-only diagnostic page built from `GET /api/system-info`:
 
 | Block | Contents |
 |---|---|
@@ -47,18 +47,18 @@ The application status (the health indicator in the sidebar, *Application status
 | Tiles | System CPU and RustProxy CPU with short history lines, load average (1/5/15 min against the number of CPUs), RAM used/total with the RustProxy share, and file descriptors/limit with the OS thread count. |
 | RustProxy process | Resident memory (RSS) split into HOT cache, transient cache buffers, anonymous and file-backed memory; HOT/transient/transform budgets with usage bars; process start, virtual memory, swap, disk read/written and the cgroup limit. |
 | Network | Active interfaces with RX/TX per second and totals, idle interfaces folded away, and an RX/TX history line. |
-| Certificate toolchain | Python → pip → Certbot versions (green when available, red when missing), the managed/system mode and the managed environment path with **Copy**. |
+| Certificate toolchain | Python / pip / Certbot versions (green when available, red when missing), the managed/system mode and the managed environment path with **Copy**. |
 | Data locations | Data directory and SQLite database path with **Copy**, and the metric sources used on this platform. |
 
-Unavailable values are shown as N/A and never estimated. The short live history lines are kept only in the browser tab (reusing Overview samples when available). If **Settings → Local metrics** history is enabled, a separate **History from database** button shows stored CPU, RAM and network RX/TX over a selectable range. Those snapshots already exist in `metrics.sqlite3`; the feature adds no new collector. **Settings → Appearance → Data refresh** stores the per-account refresh intervals; switching off automatic refresh does not disable manual refresh. Overview keeps the full process and network charts; see [Dashboard](DASHBOARD.md).
+Unavailable values are shown as N/A and never estimated. The short live history lines are kept only in the browser tab (reusing Overview samples when available). If **Settings / Local metrics** history is enabled, a separate **History from database** button shows stored CPU, RAM and network RX/TX over a selectable range. Those snapshots already exist in `metrics.sqlite3`; the feature adds no new collector. **Settings / Appearance / Data refresh** stores the per-account refresh intervals; switching off automatic refresh does not disable manual refresh. Overview keeps the full process and network charts; see [Dashboard](DASHBOARD.md).
 
 ## Local persistent Overview history
 
-Since 0.44.0, **Settings → Local metrics** can enable a separate compressed SQLite history for the main Overview charts, with 24-hour default retention, up to 30 days, separate 1/5/10/30-second disk sampling and adaptive Overview downsampling with compact compressed chart responses, timestamped Overview charts, disk usage and a persistent 24-hour growth trend, and background-only collection. The feature starts disabled and does not change Prometheus, request logging or traffic analysis. See [Local metrics history](LOCAL_METRICS.md) for setup, disk format, API and retention.
+Since 0.44.0, **Settings / Local metrics** can enable a separate compressed SQLite history for the main Overview charts, with 24-hour default retention, up to 30 days, separate 1/5/10/30-second disk sampling and adaptive Overview downsampling with compact compressed chart responses, timestamped Overview charts, disk usage and a persistent 24-hour growth trend, and background-only collection. The feature starts disabled and does not change Prometheus, request logging or traffic analysis. See [Local metrics history](LOCAL_METRICS.md) for setup, disk format, API and retention.
 
 ## Prometheus exporter
 
-The exporter is **disabled by default** and uses a separate HTTP listener, normally `127.0.0.1:9191`, at `/metrics`. It is not protected by the admin browser cookie; it has its **own** client-network and bearer-token policy. **Settings → Prometheus** is split into **Endpoint** (enable switch, bind address and path. Both marked *RESTART* -, metrics path and **allowed scraper addresses** entered as IP/CIDR chips), **Prometheus bearer token** (status badge, generate/rotate, revoke, one-time token box with **Copy**, token-free trusted networks) and **Metric groups**; the generated `scrape_configs` example is collapsible. Fields without the RESTART badge apply immediately. Configure:
+The exporter is **disabled by default** and uses a separate HTTP listener, normally `127.0.0.1:9191`, at `/metrics`. It is not protected by the admin browser cookie; it has its **own** client-network and bearer-token policy. **Settings / Prometheus** is split into **Endpoint** (enable switch, bind address and path. Both marked *RESTART* -, metrics path and **allowed scraper addresses** entered as IP/CIDR chips), **Prometheus bearer token** (status badge, generate/rotate, revoke, one-time token box with **Copy**, token-free trusted networks) and **Metric groups**; the generated `scrape_configs` example is collapsible. Fields without the RESTART badge apply immediately. Configure:
 
 Use the separate **Prometheus token** controls in Settings to generate, rotate or revoke a 32+ character Bearer credential. Its clear value appears only once; copy it directly into your monitoring secrets store. The database keeps only its hash, and rotation/revocation takes effect without reprinting the previous secret. The older environment-variable credential remains supported as a fallback *only until* a generated credential or explicit revocation entry exists. Setting a new token does not reconfigure the exporter listener or its enable switch.
 
@@ -98,13 +98,13 @@ example, every 2-5 seconds).
 
 | Endpoint | Where | Authentication |
 |---|---|---|
-| `GET /api/metrics/json` | Administration listener (default `127.0.0.1:9090`) | Admin session or a **General API** `ro`/`rw` Bearer token from **Settings → Security**, restricted by allowed CIDRs |
+| `GET /api/metrics/json` | Administration listener (default `127.0.0.1:9090`) | Admin session or a **General API** `ro`/`rw` Bearer token from **Settings / Security**, restricted by allowed CIDRs |
 | `GET /api/metrics/summary` | Administration listener, compact calculated metrics only | **Same** admin session/General API Bearer credentials and CIDR policy |
 | `GET /metrics.json` | Dedicated exporter (default `127.0.0.1:9191`, **only when Prometheus is enabled**) | Same allowed CIDRs and exporter Bearer token as `/metrics`; not an admin/API token |
 | `GET /metrics.summary.json` | Dedicated exporter, compact calculated metrics only | **Same** exporter Bearer token/CIDR policy, if enabled |
 
 When the exporter `path` differs from `/metrics`, the JSON routes append
-`.json` and `.summary.json` to that path (e.g. `/private/stats` →
+`.json` and `.summary.json` to that path (e.g. `/private/stats` /
 `/private/stats.json` and `/private/stats.summary.json`). Exporter routes
 reject query strings. Every JSON response uses `application/json` and
 `Cache-Control: no-store`; do not expose these endpoints publicly.

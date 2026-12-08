@@ -124,8 +124,7 @@
   function renderFlow(container, nodes, onSelect) {
     if (!container) return;
     const row = el("div", undefined, "settings-flow-row"); row.style.setProperty("--flow-steps", String(nodes.length));
-    nodes.forEach((node, index) => {
-      if (index) row.append(el("span", "→", "settings-flow-arrow"));
+    nodes.forEach(node => {
       const step = el(node.tab ? "button" : "div", undefined, `settings-flow-step${node.state ? ` is-${node.state}` : ""}`);
       if (node.tab) { step.type = "button"; step.addEventListener("click", () => onSelect(node.tab)); step.title = t("settingsFlowOpenTab"); }
       step.append(flowIcon(node.icon), el("b", t(node.titleKey)));
@@ -152,8 +151,8 @@
     renderFlow(container, [
       { icon: "client", titleKey: "cacheFlowClient", lines: [t("cacheFlowClientLine")] },
       { icon: "rules", titleKey: "cacheFlowRules", tab: "rules", state: enabled ? "on" : "", lines: [`${cacheRuleCount()} ${t("cacheFlowRulesCount")}`, on("cache-query") ? t("cacheFlowSkipQuery") : t("cacheFlowKeepQuery"), `${prefixes} ${t("cacheFlowPrefixes")}`] },
-      { icon: "hot", titleKey: "cacheFlowHot", tab: "general", state: enabled ? "on" : "", lines: [`${mib(num("cache-memory"))} · ${num("cache-entries")} ${t("cacheFlowEntries")}`, `${t("cacheFlowMaxObject")} ${mib(num("cache-object") / 1024)}`, `${t("cacheFlowMaxTtl")} ${num("cache-ttl")} s`], badge: "HIT", badgeClass: "live" },
-      { icon: "cold", titleKey: "cacheFlowCold", tab: "cold", state: enabled && on("cache-cold-enabled") ? "on" : "", lines: on("cache-cold-enabled") ? [`${mib(num("cache-cold-bytes"))} · ${num("cache-cold-entries")} ${t("cacheFlowEntries")}`, t("cacheFlowColdLine")] : [t("cacheFlowColdOff")] },
+      { icon: "hot", titleKey: "cacheFlowHot", tab: "general", state: enabled ? "on" : "", lines: [`${mib(num("cache-memory"))} / ${num("cache-entries")} ${t("cacheFlowEntries")}`, `${t("cacheFlowMaxObject")} ${mib(num("cache-object") / 1024)}`, `${t("cacheFlowMaxTtl")} ${num("cache-ttl")} s`], badge: "HIT", badgeClass: "live" },
+      { icon: "cold", titleKey: "cacheFlowCold", tab: "cold", state: enabled && on("cache-cold-enabled") ? "on" : "", lines: on("cache-cold-enabled") ? [`${mib(num("cache-cold-bytes"))} / ${num("cache-cold-entries")} ${t("cacheFlowEntries")}`, t("cacheFlowColdLine")] : [t("cacheFlowColdOff")] },
       { icon: "backend", titleKey: "cacheFlowBackend", tab: "resilience", lines: [t("cacheFlowMissLine"), num("cache-varnish-grace") > 0 ? `grace ${num("cache-varnish-grace")} s` : t("cacheFlowNoGrace"), sie.length || statuses.length ? `stale-if-error: ${[...sie, ...statuses].join(", ")}` : t("cacheFlowNoStale")], badge: "MISS", badgeClass: "warn" }
     ], selectCacheTab);
     container.classList.toggle("is-disabled", !enabled); container._disabled.hidden = enabled;
@@ -163,7 +162,7 @@
     const box = $("cache-resilience-timeline"); if (!box) return;
     const steps = [["cacheTimelineStored", "cacheTimelineStoredLine", "ok"]];
     if (on("cache-proactive-enabled")) steps.push([`TTL − ${num("cache-proactive-before")} s`, `${num("cache-proactive-percent")}% ${t("cacheTimelineProactiveLine")}`, "ok"]);
-    steps.push([num("cache-varnish-grace") > 0 ? `${t("cacheTimelineAfterTtl")} · grace ${num("cache-varnish-grace")} s` : t("cacheTimelineAfterTtl"), num("cache-varnish-grace") > 0 ? t("cacheTimelineGraceLine") : t("cacheTimelineNoGraceLine"), "warn"]);
+    steps.push([num("cache-varnish-grace") > 0 ? `${t("cacheTimelineAfterTtl")} / grace ${num("cache-varnish-grace")} s` : t("cacheTimelineAfterTtl"), num("cache-varnish-grace") > 0 ? t("cacheTimelineGraceLine") : t("cacheTimelineNoGraceLine"), "warn"]);
     const sie = [["cache-sie-timeout", "cacheFlowSieTimeout"], ["cache-sie-connection", "cacheFlowSieConnection"], ["cache-sie-dns", "DNS"], ["cache-sie-tls", "TLS"]].filter(([id]) => on(id)).map(([, key]) => key.startsWith("cache") ? t(key) : key);
     const statuses = ($("cache-sie-statuses")?.value || "").split(/[\s,]+/).filter(Boolean);
     steps.push(["cacheTimelineBackendDown", sie.length || statuses.length ? `stale-if-error: ${[...sie, ...statuses].join(", ")}` : t("cacheFlowNoStale"), "bad"]);
@@ -198,11 +197,11 @@
     renderFlow(container, [
       { icon: "backend", titleKey: "transformFlowBackend", lines: [file, t("transformFlowBackendLine")] },
       { icon: "unpack", titleKey: "transformFlowDecode", lines: [t("transformFlowDecodeLine")] },
-      { icon: "transform", titleKey: "transformFlowTransform", state: enabled && ops.length ? "on" : "", lines: [ops.length ? ops.map(([, label]) => label).join(" · ") : t("transformFlowNoOps"), `${t("transformFlowMaxBody")} ${num("transform-max-body")} KiB`, t("transformFlowNoTransform")] },
+      { icon: "transform", titleKey: "transformFlowTransform", state: enabled && ops.length ? "on" : "", lines: [ops.length ? ops.map(([, label]) => label).join(" / ") : t("transformFlowNoOps"), `${t("transformFlowMaxBody")} ${num("transform-max-body")} KiB`, t("transformFlowNoTransform")] },
       { icon: "cache", titleKey: "transformFlowCache", lines: [t("transformFlowCacheLine")] },
       { icon: "pack", titleKey: "transformFlowEncode", lines: [t("transformFlowEncodeLine")] },
       { icon: "client", titleKey: "cacheFlowClient", lines: [t("transformFlowClientLine")] }
-    ], () => {});
+    ], () => { });
     container.classList.toggle("is-disabled", !enabled); container._disabled.hidden = enabled;
   }
   $("transform-form")?.addEventListener("input", renderTransformFlow); $("transform-form")?.addEventListener("change", renderTransformFlow);
@@ -220,7 +219,7 @@
     };
     box.replaceChildren(
       tile("security-account-card", sessionInfo?.username || "-", "securitySummaryAccount", sessionInfo ? t("expires") + formatDateTime(sessionInfo.expires_at * 1000) : "", ""),
-      tile("api-tokens-card", String(tokens.length), "securitySummaryTokens", tokens.length ? `${tokens.length - rw} RO · ${rw} RW · ${t("securitySummaryTokensLine")}` : t("apiTokenEmpty"), rw ? "warn" : ""),
+      tile("api-tokens-card", String(tokens.length), "securitySummaryTokens", tokens.length ? `${tokens.length - rw} RO / ${rw} RW / ${t("securitySummaryTokensLine")}` : t("apiTokenEmpty"), rw ? "warn" : ""),
       tile("security-policy-card", String(policies), "securitySummaryPolicies", policies ? t("securitySummaryPoliciesLine") : t("securitySummaryNoPolicies"), "")
     );
   }
@@ -412,7 +411,7 @@
     }
     const geoStatus = latestStatus?.geoip;
     $("geoip-status").textContent = geoStatus?.loaded
-      ? geoStatus.format === "mmdb" ? `${t("geoipStatusLoaded")}: ${geoStatus.source}` : `${t("geoipStatusLoaded")}: IPv4 ${fmt(geoStatus.ipv4_ranges)} · IPv6 ${fmt(geoStatus.ipv6_ranges)}`
+      ? geoStatus.format === "mmdb" ? `${t("geoipStatusLoaded")}: ${geoStatus.source}` : `${t("geoipStatusLoaded")}: IPv4 ${fmt(geoStatus.ipv4_ranges)} / IPv6 ${fmt(geoStatus.ipv6_ranges)}`
       : geoip.enabled ? t("geoipStatusMissing") : t("geoipStatusDisabled");
 
     const admin = envelope.config.administration || {}, adminStatus = latestStatus?.administration;
@@ -502,7 +501,7 @@
     }
     syncAlertSettings();
     const active = Array.isArray(latestStatus?.alerts) ? latestStatus.alerts : null;
-    $("alerts-active").textContent = active === null ? "" : active.length ? t("alertsTitle").replace("{count}", active.length) + ": " + active.map(alert => window.rustProxyAlerts?.text?.(alert) || alert.kind).join(" · ") : t("appHealthAlertsNone");
+    $("alerts-active").textContent = active === null ? "" : active.length ? t("alertsTitle").replace("{count}", active.length) + ": " + active.map(alert => window.rustProxyAlerts?.text?.(alert) || alert.kind).join(" / ") : t("appHealthAlertsNone");
   }
   $("alerts-form").addEventListener("change", syncAlertSettings);
   bindSettingsForm("alerts-form", next => {

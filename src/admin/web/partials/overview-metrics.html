@@ -65,8 +65,8 @@
             title="Established"><span data-i18n="wsEstablished">Established</span> <b id="metric-ws-total">0</b></small>
     </div><small aria-label="Active WebSocket tunnels by frontend protocol"><span data-i18n="wsH1"
             title="H1 Upgrade">H1</span>
-        <span id="metric-ws-h1">0</span> · <span data-i18n="wsH2Rfc8441" title="H2 RFC 8441">H2</span>
-        <span id="metric-ws-h2">0</span> · <span data-i18n="wsH3Rfc9220" title="H3 RFC 9220">H3</span>
+        <span id="metric-ws-h1">0</span> / <span data-i18n="wsH2Rfc8441" title="H2 RFC 8441">H2</span>
+        <span id="metric-ws-h2">0</span> / <span data-i18n="wsH3Rfc9220" title="H3 RFC 9220">H3</span>
         <span id="metric-ws-h3">0</span></small>
 </article>
 <article class="stat" data-dashboard-widget="http2"><span data-i18n="h2Requests">HTTP/2
@@ -630,8 +630,8 @@
 <article class="stat stat-donut" data-dashboard-widget="www_kind" hidden>
     <span data-i18n="webMetricKind">webMetricKind</span>
     <div class="overview-donut-row">
-        <svg class="overview-donut-svg" id="www_kind-chart" role="img" viewBox="0 0 64 64" aria-label="Static / PHP / FastCGI"
-            data-i18n-aria="webMetricKind">
+        <svg class="overview-donut-svg" id="www_kind-chart" role="img" viewBox="0 0 64 64"
+            aria-label="Static / PHP / FastCGI" data-i18n-aria="webMetricKind">
             <circle class="overview-donut-track" cx="32" cy="32" r="24"></circle>
             <circle class="www-ring-arc www-ring-0" id="www_kind-arc-0" cx="32" cy="32" r="24" pathLength="100"
                 stroke-dasharray="0 100" />

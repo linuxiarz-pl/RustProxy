@@ -218,7 +218,7 @@ window.rustProxyMetricsHistory = (() => {
                 if (main.previous) values.push(statCell(definition.values[0][1](main.previous.points[index] || { gauges: {}, rates: {} })));
                 return { at: point.at, values };
             });
-            if (main.previous) names.push(`${definition.values[0][0]} · ${tr("metricsHistoryPrevious", "previous period")}`);
+            if (main.previous) names.push(`${definition.values[0][0]} / ${tr("metricsHistoryPrevious", "previous period")}`);
             return { title, fallback: title, kind: definition.kind, names, rows, dashed: main.previous ? [names.length - 1] : [] };
         });
     }
@@ -343,7 +343,7 @@ window.rustProxyMetricsHistory = (() => {
     function renderHead(object) {
         byId("mh-title").textContent = object ? object.label : tr("metricsHistoryPick", "Select an object");
         const type = byId("mh-type"); type.hidden = !object; if (object) type.textContent = tr(...typeLabel[object.type]);
-        byId("mh-sub").textContent = object ? `${object.id} · ${tr("metricsHistoryDataFrom", "data from")} ${new Date(object.item.first_at * 1000).toLocaleString(typeof locale === "function" ? locale() : undefined, { dateStyle: "short", timeStyle: "short" })}` : "";
+        byId("mh-sub").textContent = object ? `${object.id} / ${tr("metricsHistoryDataFrom", "data from")} ${new Date(object.item.first_at * 1000).toLocaleString(typeof locale === "function" ? locale() : undefined, { dateStyle: "short", timeStyle: "short" })}` : "";
         byId("mh-open-tab").disabled = !object;
         const add = byId("mh-add-compare");
         add.disabled = !object || state.compared.length >= maxCompared - 1;
@@ -386,16 +386,16 @@ window.rustProxyMetricsHistory = (() => {
                 if (change !== null) { const small = el("small", `${change} ${tr("metricsHistoryVsPrevious", "vs previous")}`); tile.append(small); }
                 return tile;
             }));
-            const context = [object.label, ...compared.map(key => find(key)?.label).filter(Boolean)].join(" · ");
+            const context = [object.label, ...compared.map(key => find(key)?.label).filter(Boolean)].join(" / ");
             const plots = buildPlots(series).map((plot, index) => ({
-                ...plot, start, end, step: mainGrid.step, context: `${context} · ${duration(state.range)}`,
+                ...plot, start, end, step: mainGrid.step, context: `${context} / ${duration(state.range)}`,
                 load: async (view, signal) => {
                     const detail = await fetchSeries(object, compared, view.start, view.end, signal, view.step, view.end);
                     return { rows: buildPlots(detail)[index].rows, step: detail[0].grid.step };
                 },
             }));
             window.rustProxyLocalPanelHistory?.renderPlots(charts, plots, state.range);
-            byId("mh-status").textContent = `${tr("localMetricsHistoryStep", "step")} ${duration(mainGrid.step)} · ${mainGrid.points.length} ${tr("localMetricsPoints", "points")} · ${new Date().toLocaleTimeString(typeof locale === "function" ? locale() : undefined, { hour: "2-digit", minute: "2-digit" })}`;
+            byId("mh-status").textContent = `${tr("localMetricsHistoryStep", "step")} ${duration(mainGrid.step)} / ${mainGrid.points.length} ${tr("localMetricsPoints", "points")} / ${new Date().toLocaleTimeString(typeof locale === "function" ? locale() : undefined, { hour: "2-digit", minute: "2-digit" })}`;
         } catch (error) {
             if (controller.signal.aborted || token !== state.generation) return;
             charts.replaceChildren(el("p", `${tr("localMetricsLoadError", "Cannot read saved history")}: ${error.message}`, "fine"));

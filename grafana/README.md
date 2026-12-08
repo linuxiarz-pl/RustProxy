@@ -75,7 +75,7 @@ without a token. Forwarded client-IP headers never satisfy that trust check.
 
 ## Loki access log dashboard
 
-Import [rustproxy-loki.json](rustproxy-loki.json) in **Grafana → Dashboards → New → Import**
+Import [rustproxy-loki.json](rustproxy-loki.json) in **Grafana / Dashboards / New / Import**
 and choose your **Loki datasource**. The ready-made panels show request volume,
 requests/s, 4xx/5xx percentages, p95 per Loki stream, bytes, HTTP status and cache
 breakdowns, methods, transport, busiest hosts/URIs/upstreams/clients/countries,
@@ -93,7 +93,7 @@ If you use an unrelated custom JSON mapping, update the queries accordingly.
 
 The **Instancja RustProxy** dropdown filters the optional indexed Loki
 `server_id` label. In each proxy, set a different stable `logging.server_id`
-through Settings → Logging → JSON format or in the headless configuration.
+through Settings / Logging / JSON format or in the headless configuration.
 If you have not configured it, select *All* to include older streams without
 an ID. Other filters (**Host**, **URI**, **Metoda**, **Status**) are textbox
 **regular expressions** applied to parsed JSON (default `.*`). These fields
@@ -128,4 +128,4 @@ sum(rate({job="rustproxy"} | json [$__auto]))
 ```
 
 If results are empty, check Loki labels, the selected datasource, time range,
-retained log fields, and the separated Loki sink status under **Settings → Logging**.
+retained log fields, and the separated Loki sink status under **Settings / Logging**.

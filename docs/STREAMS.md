@@ -4,7 +4,7 @@ The **Streams** workspace forwards non-HTTP TCP or UDP traffic through dedicated
 
 ## Configure a Stream
 
-1. Open **Streams → Add** and choose `TCP` or `UDP`, a unique name/ID and enabled state.
+1. Open **Streams / Add** and choose `TCP` or `UDP`, a unique name/ID and enabled state.
 2. Set the listening IP/port and an upstream address, or configure a backend pool.
 3. If using several backends, select weights, balancing, health checks and draining appropriately.
 4. Configure connection/session limit, TCP connect timeout and idle timeout.

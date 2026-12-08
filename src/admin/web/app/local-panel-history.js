@@ -182,7 +182,7 @@ window.rustProxyLocalPanelHistory = (() => {
             stats: { key, selected },
             display: {
                 ...plot,
-                names: series.map(item => item.stat && marked ? `${plot.names[item.source]} · ${statLabel(item.stat)}` : plot.names[item.source]),
+                names: series.map(item => item.stat && marked ? `${plot.names[item.source]} / ${statLabel(item.stat)}` : plot.names[item.source]),
                 rows: plot.rows.map(row => ({ at: row.at, values: series.map(item => statValue(row.values[item.source], item.stat || "avg")) })),
                 colors: series.map(item => plot.colors?.[item.source] ?? item.source),
                 kinds: plot.kinds && series.map(item => plot.kinds[item.source]),
@@ -329,7 +329,7 @@ window.rustProxyLocalPanelHistory = (() => {
         figure.append(svg);
         const footer = document.createElement("div"); footer.className = "local-panel-history-footer";
         const dates = document.createElement("small");
-        dates.textContent = `${new Date(start * 1000).toLocaleString()} → ${new Date(end * 1000).toLocaleString()}`;
+        dates.textContent = `${new Date(start * 1000).toLocaleString()} / ${new Date(end * 1000).toLocaleString()}`;
         footer.append(dates, legendTable(group, valid, hidden, shown));
         figure.append(footer);
         return figure;
@@ -386,7 +386,7 @@ window.rustProxyLocalPanelHistory = (() => {
     function modalStatus(text) { const node = byId("history-chart-status"); if (node) node.textContent = text; }
     function stepStatus(view) {
         const points = view.rows.filter(row => row.values.some(value => value !== null)).length;
-        return view.step ? `${tr("localMetricsHistoryStep", "step")} ${duration(view.step)} · ${points} ${tr("localMetricsPoints", "points")}`
+        return view.step ? `${tr("localMetricsHistoryStep", "step")} ${duration(view.step)} / ${points} ${tr("localMetricsPoints", "points")}`
             : `${points} ${tr("localMetricsPoints", "points")}`;
     }
     function drawModal() {
@@ -594,7 +594,7 @@ window.rustProxyLocalPanelHistory = (() => {
                         title: tr(group.title, group.fallback), fallback: group.fallback, kind: group.kind,
                         names: group.fields.map(field => field[2]), rows, start: end - range, end,
                         step: Number(result.step_seconds) || 0,
-                        context: `${(id === "system" ? byId("settings-tab-system-info") : document.querySelector(`.nav[data-panel="${id}"] b`))?.textContent?.trim() || ""} · ${duration(range)}`,
+                        context: `${(id === "system" ? byId("settings-tab-system-info") : document.querySelector(`.nav[data-panel="${id}"] b`))?.textContent?.trim() || ""} / ${duration(range)}`,
                         load: async (view, signal) => {
                             const query = new URLSearchParams({ seconds: String(Math.max(60, view.end - view.start)), until: String(view.end), step: String(view.step), view: id });
                             const detail = await api(`/api/metrics/local/history?${query}`, { signal });
@@ -606,7 +606,7 @@ window.rustProxyLocalPanelHistory = (() => {
                 }), current.range);
             }
             if (status) status.textContent = entries.length
-                ? `${entries.length} ${tr("localMetricsPoints", "points")} · ${duration(Number(result.step_seconds) || 0)}`
+                ? `${entries.length} ${tr("localMetricsPoints", "points")} / ${duration(Number(result.step_seconds) || 0)}`
                 : tr("localMetricsNoData", "No saved history yet");
         } catch (error) {
             if (token !== current.generation || controller.signal.aborted) return;

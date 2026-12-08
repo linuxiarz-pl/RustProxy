@@ -2,7 +2,7 @@
 
 Every reverse-proxy Vhost has one backend pool. Since 0.40.2 the pool can also balance by a **consistent hash of a request key** (path, URI, host, header, cookie, query parameter or client IP), and each **custom location** can send its requests to its own **backend group** with its **own algorithm**. The RustProxy equivalent of a HAProxy `use_backend` rule pointing at a backend with a different `balance` line.
 
-Configure it in the panel under **Vhosts → Edit → Backends → Balancing** (whole Vhost) and **Vhosts → Edit → Custom locations → Backends & balancing** (one location).
+Configure it in the panel under **Vhosts / Edit / Backends / Balancing** (whole Vhost) and **Vhosts / Edit / Custom locations / Backends & balancing** (one location).
 
 ## Algorithms
 
@@ -117,11 +117,11 @@ RustProxy Vhost:
 
 `path_end -i .mp3` becomes a case-insensitive regex location; `check` corresponds to the Vhost health check (TCP by default). Everything else on the host keeps using `app` with least connections.
 
-In the panel: add the three backends with **Include in the default load-balancing pool** off, add a custom location, choose **Backends → Backend group**, tick the three backends, turn on **Own balancing for this location** and click **Files / cache shards by path**.
+In the panel: add the three backends with **Include in the default load-balancing pool** off, add a custom location, choose **Backends / Backend group**, tick the three backends, turn on **Own balancing for this location** and click **Files / cache shards by path**.
 
-Locations can additionally require request conditions (header, cookie, query parameter, method, client IP, host, country), and a match type `any` turns a location into a rule for the whole host. Together the full HAProxy `use_backend <group> if <acls>` pattern. See [Custom locations → Request conditions](CUSTOM_LOCATIONS.md#request-conditions-routing-by-header-cookie-ip).
+Locations can additionally require request conditions (header, cookie, query parameter, method, client IP, host, country), and a match type `any` turns a location into a rule for the whole host. Together the full HAProxy `use_backend <group> if <acls>` pattern. See [Custom locations / Request conditions](CUSTOM_LOCATIONS.md#request-conditions-routing-by-header-cookie-ip).
 
-To see which shard served a request, add a response header rule such as `X-S: %[srv_id]` or `X-LB: %[lb_algorithm] %[hash_key]` (one click under **Headers → Backend diagnostics**); see [Variables in header values](RESPONSE_DELIVERY.md#variables-in-header-values-diagnostic-headers).
+To see which shard served a request, add a response header rule such as `X-S: %[srv_id]` or `X-LB: %[lb_algorithm] %[hash_key]` (one click under **Headers / Backend diagnostics**); see [Variables in header values](RESPONSE_DELIVERY.md#variables-in-header-values-diagnostic-headers).
 
 ## Panel helpers
 
@@ -131,7 +131,7 @@ To see which shard served a request, add a response header rule such as `X-S: %[
 
 ## Compatibility and limits
 
-- Configurations without `hash`, `backend_ids` or location `load_balancing` load and behave exactly as before; these fields are omitted when unset, so saved files stay unchanged. `ip_hash` keeps the same client → backend mapping as earlier versions.
+- Configurations without `hash`, `backend_ids` or location `load_balancing` load and behave exactly as before; these fields are omitted when unset, so saved files stay unchanged. `ip_hash` keeps the same client / backend mapping as earlier versions.
 - A configuration that uses the new fields is rejected by 0.40.1 and older.
 - Hashing reads the request as received. Changing a member id changes its keys; renaming the Vhost id reshuffles all keys (the Vhost id is part of the hash input).
 - Consistent hashing spreads **keys**, not requests: a few very popular keys still load their members more. Use `balance_factor` for hot keys, or weights.

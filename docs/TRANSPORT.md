@@ -9,9 +9,11 @@ RustProxy distinguishes **frontend** client protocols from the **upstream** prot
 - **HTTP/3 (QUIC):** optional UDP transport on an enabled TLS frontend, using the listener certificate and supported H3 settings. The host firewall/NAT must pass UDP on the actual HTTPS port, not only TCP/443. Browsers can fall back to H2/H1 when H3 is unavailable.
 - **H2C:** explicit cleartext HTTP/2 capability only where the listener or upstream policy enables it; it is not ordinary browser HTTPS.
 
-In **Settings → Listeners** the *Currently active* bindings are shown at the top, and every listener is a compact card with its name, ID, bind addresses and badges (Internal/Public, TLS, H1, H2 or h2c, H3, disabled). Click a card to expand its editor; new listeners open expanded, and a listener with an invalid field opens automatically when saving. Listener changes need a restart (the card shows *RESTART*).
+In **Settings / Listeners** the *Currently active* bindings are shown at the top, and every listener is a compact card with its name, ID, bind addresses and badges (Internal/Public, TLS, H1, H2 or h2c, H3, disabled). Click a card to expand its editor; new listeners open expanded, and a listener with an invalid field opens automatically when saving. Listener changes need a restart (the card shows *RESTART*).
 
 Transport settings attach to **named listeners**, and a Vhost must select the appropriate listener IDs. Addresses locked by CLI/systemd startup cannot be rewritten from the panel. Changing a listener bind or startup-owned TLS option may require a restart.
+
+A named listener accepts up to 16 bind addresses sharing one HTTP/TLS protocol policy. Use bracketed IPv6 notation, for example `0.0.0.0:80` together with `[2001:db8::10]:80`, when the IPv6 address is assigned to the host. An IPv4 wildcard and a **specific** IPv6 address may coexist on the same port because their sockets do not overlap. Overlapping bind addresses on the same port are rejected: `0.0.0.0:80` plus `192.0.2.10:80`, or `[::]:80` plus another address on port 80. The IPv6 wildcard `[::]` is conservatively considered dual-stack; avoid combining it with an IPv4 bind on the same port. Use separate ports or explicit addresses instead. Changes to bind sockets require a service restart. Verify the resulting sockets with `ss -ltn` (TCP) and `ss -lun` (HTTP/3 UDP).
 
 ### Saving HTTP/3 settings
 
@@ -52,7 +54,7 @@ The HTTP/3 settings of each TLS listener include:
 | `udp_receive_buffer_bytes` | 4194304 (4 MiB) | `0` (OS default) or 65536-16777216 | On listener restart |
 | `udp_send_buffer_bytes` | 4194304 (4 MiB) | `0` (OS default) or 65536-16777216 | On listener restart |
 
-Use **Settings → HTTP/3** to edit these as whole MiB values (0-16); the JSON API stores bytes. No global `net.core.*_default` adjustment is necessary: RustProxy explicitly sets its own socket options. An OS limit may still clamp the request. Linux doubles `setsockopt(SO_RCVBUF / SO_SNDBUF)` values for bookkeeping; RustProxy targets the final effective size shown as `rb`/`tb` in `ss`.
+Use **Settings / HTTP/3** to edit these as whole MiB values (0-16); the JSON API stores bytes. No global `net.core.*_default` adjustment is necessary: RustProxy explicitly sets its own socket options. An OS limit may still clamp the request. Linux doubles `setsockopt(SO_RCVBUF / SO_SNDBUF)` values for bookkeeping; RustProxy targets the final effective size shown as `rb`/`tb` in `ss`.
 
 For a 4 MiB target on Debian/Linux, if the default `net.core.rmem_max` or `net.core.wmem_max` prevents reaching the target, set adequate socket *maxima* after reviewing host memory constraints, for example:
 
@@ -82,11 +84,11 @@ Public HTTPS requires a correct certificate with hostname coverage. Administrati
 
 ### Cipher configurator
 
-**Settings → TLS policy** shows the cipher suites as a table grouped by TLS 1.3 and TLS 1.2, with the certificate type each suite needs (RSA, ECDSA or either), the encryption, key size and a rating. Presets set versions and suites in one click: **Modern** (TLS 1.3 only), **Recommended** (TLS 1.2 and 1.3 with every suite rustls offers. The widest compatibility RustProxy can give) **256-bit only**, **ECDSA certificates** and **RSA certificates** (TLS 1.3 plus only the matching TLS 1.2 suites); any other combination shows *Custom*. Ticking every suite stores an empty list (rustls defaults). TLS 1.3 and TLS 1.2 are switched on and off in the group rows of the table, and each enabled version must keep at least one of its suites; saving is refused otherwise.
+**Settings / TLS policy** shows the cipher suites as a table grouped by TLS 1.3 and TLS 1.2, with the certificate type each suite needs (RSA, ECDSA or either), the encryption, key size and a rating. Presets set versions and suites in one click: **Modern** (TLS 1.3 only), **Recommended** (TLS 1.2 and 1.3 with every suite rustls offers. The widest compatibility RustProxy can give) **256-bit only**, **ECDSA certificates** and **RSA certificates** (TLS 1.3 plus only the matching TLS 1.2 suites); any other combination shows *Custom*. Ticking every suite stores an empty list (rustls defaults). TLS 1.3 and TLS 1.2 are switched on and off in the group rows of the table, and each enabled version must keep at least one of its suites; saving is refused otherwise.
 
 HTTP/3 (QUIC) always keeps `TLS13_AES_128_GCM_SHA256` available, because QUIC uses it for its Initial packets. When the selection excludes it, RustProxy orders the selected suites first and uses AES-128 only for clients that support nothing else.
 
-A per-Vhost TLS override (Vhost editor → SSL settings) uses the same table, limited to the versions and suites the global policy allows.
+A per-Vhost TLS override (Vhost editor / SSL settings) uses the same table, limited to the versions and suites the global policy allows.
 
 The table also lists the key types of the configured certificates. The handshake signature follows the certificate key, not the cipher selection: an ECDSA P-384 certificate always signs with `ecdsa_secp384r1_sha384`, which some clients and TLS libraries reject or flag as weak. For the widest support use an ECDSA P-256 or RSA 2048 certificate.
 
@@ -96,7 +98,7 @@ For "older systems" there is a hard limit: rustls implements only AEAD suites wi
 
 ## Post-quantum TLS key exchange (optional)
 
-**Settings → TLS policy → Post-quantum key exchange** enables the hybrid TLS 1.3 group **X25519MLKEM768** (X25519 combined with ML-KEM-768) for incoming TLS. It is a key-exchange group, not a cipher suite: certificates and AES-GCM/ChaCha20-Poly1305 ciphers stay unchanged, and classic groups remain available as a fallback. The setting is off by default and requires TLS 1.3.
+**Settings / TLS policy / Post-quantum key exchange** enables the hybrid TLS 1.3 group **X25519MLKEM768** (X25519 combined with ML-KEM-768) for incoming TLS. It is a key-exchange group, not a cipher suite: certificates and AES-GCM/ChaCha20-Poly1305 ciphers stay unchanged, and classic groups remain available as a fallback. The setting is off by default and requires TLS 1.3.
 
 When enabled, incoming TLS uses the `aws-lc-rs` provider; otherwise `ring` is used. Outbound connections (backends, ACME, update checks) are not affected. The setting is stored as `tls.policy.post_quantum`:
 
@@ -118,7 +120,7 @@ openssl s_client -connect example.com:443 -servername example.com \
 
 ## TLS 1.3 early data / 0-RTT (optional)
 
-**Settings → TLS policy → TLS 1.3 early data (0-RTT)** lets a client resuming a TLS 1.3 session send its first request together with the ClientHello, saving one round trip. It applies to TLS over TCP and to HTTP/3. The setting is off by default, requires TLS 1.3 and is stored as `tls.policy.early_data`:
+**Settings / TLS policy / TLS 1.3 early data (0-RTT)** lets a client resuming a TLS 1.3 session send its first request together with the ClientHello, saving one round trip. It applies to TLS over TCP and to HTTP/3. The setting is off by default, requires TLS 1.3 and is stored as `tls.policy.early_data`:
 
 ```json
 {"tls": {"policy": {"tls12": true, "tls13": true, "cipher_suites": [], "early_data": true}}}
@@ -144,10 +146,10 @@ Idle/read/connect/response-header timeouts and backend connection pools are conf
 - **HTTPS works but H3 does not:** check UDP firewall/NAT, listener H3 enablement, TLS certificate, network middleboxes and actual browser negotiation.
 - **502 / protocol error to backend:** verify origin supports selected `auto`, `http2`, `h2` or H2C mode and the correct TLS hostname/verification policy.
 - **WebSocket disconnects:** enable websocket forwarding in the Vhost and ensure idle limits/proxy/backend are compatible.
-- **Unexpected HTTP→HTTPS redirect:** inspect Vhost `force_ssl`, selected listeners and actual public scheme.
+- **Unexpected HTTP/HTTPS redirect:** inspect Vhost `force_ssl`, selected listeners and actual public scheme.
 
 For listener configuration see [Configuration](CONFIGURATION.md); for safer deployment see [Security](SECURITY.md).
 
 ## Docker vhost frontend protocols
 
-A published Docker vhost stores `http2_enabled` and `http3_enabled` (both `true` by default, including older assignments without these fields). Both can be disabled individually in **Docker vhosts → Configure vhost → Frontend protocols**. HTTP/1.1 remains available. These switches control only the frontend transport on listeners selected for the agent; the separate Docker backend HTTP/HTTPS scheme is unchanged. Disabled H2 is not offered by SNI/ALPN; disabled H3 rejects HTTP/3 requests and withdraws `Alt-Svc` where HTTP/3 was previously advertised. A listener must already support a protocol to use it, and adding a new QUIC listener may require a restart.
+A published Docker vhost stores `http2_enabled` and `http3_enabled` (both `true` by default, including older assignments without these fields). Both can be disabled individually in **Docker vhosts / Configure vhost / Frontend protocols**. HTTP/1.1 remains available. These switches control only the frontend transport on listeners selected for the agent; the separate Docker backend HTTP/HTTPS scheme is unchanged. Disabled H2 is not offered by SNI/ALPN; disabled H3 rejects HTTP/3 requests and withdraws `Alt-Svc` where HTTP/3 was previously advertised. A listener must already support a protocol to use it, and adding a new QUIC listener may require a restart.

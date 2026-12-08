@@ -230,7 +230,7 @@ html:is([data-theme=cream], [data-theme=mist], [data-theme=paper]) :is(.card, .s
   height: 7px;
   margin: -3.5px 0 0 -3.5px;
   border: 1px solid var(--panel);
-  border-radius: 50%;
+  border-radius: 1px;
 }
 
 .rp-chart-tooltip {
@@ -524,7 +524,7 @@ html:is([data-theme=cream], [data-theme=mist], [data-theme=paper]) :is(.card, .s
 .traffic-chart-swatch {
   width: 9px;
   height: 9px;
-  border-radius: 50%;
+  border-radius: 1px;
   flex: 0 0 auto;
 }
 
@@ -913,14 +913,14 @@ html[data-dashboard-density=ultra] #panel-overview .stat-cache-outcomes .cache-m
 }
 
 .function-live-chart-summary:before {
-  content: "▸";
+  content: "+";
   flex: 0 0 auto;
   color: var(--muted);
   font: 12px var(--mono);
 }
 
 .function-live-chart[open]>.function-live-chart-summary:before {
-  content: "▾";
+  content: "−";
 }
 
 .function-live-chart-heading {
@@ -1125,7 +1125,7 @@ html[data-dashboard-density=ultra] #panel-overview .stat-cache-outcomes .cache-m
 .chart-style-choice.active,
 .docker-service-row.is-dirty {
   border-color: var(--accent);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--panel));
 }
 
 .chart-style-swatches {
@@ -1198,7 +1198,7 @@ html[data-dashboard-density=ultra] #panel-overview .stat-cache-outcomes .cache-m
   width: 8px;
   height: 8px;
   border: 1px solid var(--green);
-  border-radius: 50%;
+  border-radius: 1px;
   background: var(--green);
 }
 
@@ -1734,7 +1734,7 @@ html[data-chart-style] :is(#workspace, dialog) svg polyline {
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 7px);
   color: var(--text);
-  background: var(--panel2);
+  background: var(--rp-surface-inner);
   font-size: 12px;
 }
 
@@ -2163,7 +2163,7 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   width: 8px;
   height: 8px;
   flex: 0 0 8px;
-  border-radius: 50%;
+  border-radius: 1px;
   background: var(--chart-accent);
 }
 
@@ -2986,20 +2986,16 @@ html[data-dashboard-density] #panel-overview .stat :is(.stat-chart-legend, .over
   opacity: .6;
 }
 
-.bo-row>td:first-child {
-  box-shadow: inset 3px 0 0 var(--line);
-}
-
 .bo-row.is-up>td:first-child {
-  box-shadow: inset 3px 0 0 var(--pill-live-line);
+  background: color-mix(in srgb, var(--green) 8%, var(--panel));
 }
 
 .bo-row.is-down>td:first-child {
-  box-shadow: inset 3px 0 0 var(--red);
+  background: color-mix(in srgb, var(--red) 8%, var(--panel));
 }
 
 .bo-row.is-warn>td:first-child {
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
 }
 
 .bo-expand {
@@ -3015,14 +3011,13 @@ html[data-dashboard-density] #panel-overview .stat :is(.stat-chart-legend, .over
 }
 
 .bo-expand::before {
-  content: "›";
+  content: "+";
   display: inline-block;
   font-size: 15px;
-  transition: transform .15s ease;
 }
 
 .bo-expand[aria-expanded=true]::before {
-  transform: rotate(90deg);
+  content: "−";
 }
 
 .bo-expand:hover {
@@ -3065,7 +3060,7 @@ html[data-dashboard-density] #panel-overview .stat :is(.stat-chart-legend, .over
 .bo-badge>i {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: 1px;
   background: var(--text-subtle);
 }
 

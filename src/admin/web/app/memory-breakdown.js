@@ -74,8 +74,8 @@ window.rustProxyMemoryBreakdown = (() => {
         if (allocator) {
             setText("mb-heap", fmtBytes(heap));
             setText("mb-in-use", fmtBytes(num(allocator.in_use_bytes)));
-            setText("mb-free", `${fmtBytes(num(allocator.free_bytes))}${heap > 0 ? ` · ${percent(num(allocator.free_bytes) / heap)}` : ""}`);
-            setText("mb-mmap", `${fmtBytes(num(allocator.mmap_bytes))} · ${num(allocator.mmap_blocks) ?? 0}`);
+            setText("mb-free", `${fmtBytes(num(allocator.free_bytes))}${heap > 0 ? ` / ${percent(num(allocator.free_bytes) / heap)}` : ""}`);
+            setText("mb-mmap", `${fmtBytes(num(allocator.mmap_bytes))} / ${num(allocator.mmap_blocks) ?? 0}`);
         }
 
         if (appendSample) {
@@ -107,7 +107,7 @@ window.rustProxyMemoryBreakdown = (() => {
         const minutes = Math.round(span / 60000);
         setText("mb-trend-rate", slope == null
             ? `${minutes} / ${MIN_TREND_MS / 60000} min`
-            : `${slope >= 0 ? "+" : "−"}${fmtBytes(Math.abs(slope))}/h · ${minutes} min`);
+            : `${slope >= 0 ? "+" : "−"}${fmtBytes(Math.abs(slope))}/h / ${minutes} min`);
     }
 
     function rowKey(key) {

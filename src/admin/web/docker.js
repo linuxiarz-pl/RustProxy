@@ -139,7 +139,7 @@
     const byIp = new Map();
     const add = (ip, label) => { if (ip && !byIp.has(ip)) byIp.set(ip, label || ip); };
     for (const address of inventory?.addresses || []) {
-      const details = [address.interface, address.scope, address.source].filter(Boolean).join(" · ");
+      const details = [address.interface, address.scope, address.source].filter(Boolean).join(" / ");
       if (!service || serviceBindings(service).some(binding => bindingSupports(binding, address.ip))) add(address.ip, details ? `${address.ip} (${details})` : address.ip);
     }
     for (const binding of serviceBindings(service)) {
@@ -210,7 +210,7 @@
     for (const [domain, agents] of agentsByDomain) add(domain, `${t(agents.length > 1 ? "dockerAgentsShared" : "dockerAgent")}: ${agents.join(", ")}`);
     for (const cert of envelope?.config?.tls?.certificates || []) for (const name of certificateNames(cert)) if (name.startsWith("*.")) add(name, `${t("vhCertificate")}: ${cert.id} (${t("dockerCertNameWildcard")})`);
     for (const domain of selected) add(domain, "");
-    return [...known.entries()].map(([id, details]) => ({ id, title: id, detail: details.join(" · ") }));
+    return [...known.entries()].map(([id, details]) => ({ id, title: id, detail: details.join(" / ") }));
   }
   function domainPicker(selected) {
     return window.rustProxyChoicePicker.create({
@@ -232,7 +232,7 @@
   function detectedAddresses(agentId) {
     const inventory = obs(agentId)?.inventory || {}, primary = inventory.public_ip || "";
     return (inventory.addresses || []).map(address => {
-      const details = [address.interface, address.scope, address.source].filter(Boolean).join(" · ");
+      const details = [address.interface, address.scope, address.source].filter(Boolean).join(" / ");
       return { ip: address.ip, label: details ? `${address.ip} (${details})` : address.ip, group: addressGroup(address, primary), primary: address.ip === primary };
     });
   }
@@ -297,19 +297,19 @@
     const has = value => value !== undefined && value !== null && value !== "";
     const grid = el("div", undefined, `docker-system-grid${compact ? " is-compact" : ""}`), add = (key, value, title = "") => { if (!has(value)) return; const item = el("div", undefined, "docker-system-item"); item.append(el("span", t(key)), el("strong", String(value))); item.title = title ? `${value}\n${title}` : String(value); grid.append(item); };
     const withSpark = (spark) => { if (spark && !compact) grid.lastElementChild?.append(spark); };
-    if (!compact) { add("dockerSystemOs", [system.os, system.arch].filter(Boolean).join(" · "), system.kernel ? `${t("dockerSystemKernel")}: ${system.kernel}` : ""); grid.lastElementChild?.classList.add("is-wide"); }
+    if (!compact) { add("dockerSystemOs", [system.os, system.arch].filter(Boolean).join(" / "), system.kernel ? `${t("dockerSystemKernel")}: ${system.kernel}` : ""); grid.lastElementChild?.classList.add("is-wide"); }
     if (has(system.runtime)) add("dockerSystemRuntime", `${system.runtime === "podman" ? "Podman" : "Docker"}${system.runtime_version ? ` ${system.runtime_version}` : ""}`);
     if (has(system.uptime_seconds)) add("dockerSystemUptime", uptime(system.uptime_seconds));
-    if (has(system.load1)) { const cpus = Number(system.cpu_count) || 0, load = [system.load1, system.load5, system.load15].filter(has).map(value => Number(value).toFixed(2)).join(" / "); add("dockerSystemLoad", load, cpus ? `${t("dockerSystemCpus")}: ${cpus} · ${t("dockerSystemLoadPerCpu")}: ${(Number(system.load1) / cpus).toFixed(2)}` : ""); withSpark(sparkline(pick("load1"), Math.max(1, Number(system.cpu_count) || 1, ...pick("load1")))); }
-    if (has(system.cpu_percent)) { grid.append(meterItem(t("dockerSystemCpu"), Number(system.cpu_percent), 100, `${Number(system.cpu_percent).toFixed(1)}%${system.cpu_count ? ` · ${system.cpu_count} ${t("dockerSystemCores")}` : ""}`)); withSpark(sparkline(pick("cpu"), 100)); }
+    if (has(system.load1)) { const cpus = Number(system.cpu_count) || 0, load = [system.load1, system.load5, system.load15].filter(has).map(value => Number(value).toFixed(2)).join(" / "); add("dockerSystemLoad", load, cpus ? `${t("dockerSystemCpus")}: ${cpus} / ${t("dockerSystemLoadPerCpu")}: ${(Number(system.load1) / cpus).toFixed(2)}` : ""); withSpark(sparkline(pick("load1"), Math.max(1, Number(system.cpu_count) || 1, ...pick("load1")))); }
+    if (has(system.cpu_percent)) { grid.append(meterItem(t("dockerSystemCpu"), Number(system.cpu_percent), 100, `${Number(system.cpu_percent).toFixed(1)}%${system.cpu_count ? ` / ${system.cpu_count} ${t("dockerSystemCores")}` : ""}`)); withSpark(sparkline(pick("cpu"), 100)); }
     if (has(system.memory_total_bytes) && has(system.memory_available_bytes)) { const total = Number(system.memory_total_bytes), used = Math.max(0, total - Number(system.memory_available_bytes)); grid.append(meterItem(t("dockerSystemMemory"), used, total, `${bytes(used)} / ${bytes(total)}`)); withSpark(sparkline(pick("memory"), 100)); }
     if (!compact && Number(system.swap_total_bytes) > 0 && has(system.swap_free_bytes)) { const total = Number(system.swap_total_bytes), used = Math.max(0, total - Number(system.swap_free_bytes)); grid.append(meterItem(t("dockerSystemSwap"), used, total, `${bytes(used)} / ${bytes(total)}`)); }
     if (has(system.disk_total_bytes) && has(system.disk_free_bytes)) { const total = Number(system.disk_total_bytes), used = Math.max(0, total - Number(system.disk_free_bytes)); grid.append(meterItem(t("dockerSystemDisk"), used, total, `${bytes(used)} / ${bytes(total)}`)); }
     if (has(system.network_rx_bytes_per_second) || has(system.network_rx_bytes)) {
-      const rate = has(system.network_rx_bytes_per_second) ? `↓ ${rateBytes(system.network_rx_bytes_per_second)}/s · ↑ ${rateBytes(system.network_tx_bytes_per_second)}/s` : t("dockerSystemRatePending");
-      add("dockerSystemNetwork", rate, has(system.network_rx_bytes) ? `${t("dockerSystemNetworkTotal")}: ↓ ${bytes(Number(system.network_rx_bytes))} · ↑ ${bytes(Number(system.network_tx_bytes))}` : ""); grid.lastElementChild?.classList.add("is-wide"); withSpark(sparkline(pick("rx"), null, pick("tx")));
+      const rate = has(system.network_rx_bytes_per_second) ? `↓ ${rateBytes(system.network_rx_bytes_per_second)}/s / ↑ ${rateBytes(system.network_tx_bytes_per_second)}/s` : t("dockerSystemRatePending");
+      add("dockerSystemNetwork", rate, has(system.network_rx_bytes) ? `${t("dockerSystemNetworkTotal")}: ↓ ${bytes(Number(system.network_rx_bytes))} / ↑ ${bytes(Number(system.network_tx_bytes))}` : ""); grid.lastElementChild?.classList.add("is-wide"); withSpark(sparkline(pick("rx"), null, pick("tx")));
     }
-    if (has(system.containers_running)) add("dockerSystemContainers", `${fmt(system.containers_running)} / ${fmt(system.containers_total)}`, `${t("dockerSystemContainersHelp")}${has(system.images) ? ` · ${t("dockerSystemImages")}: ${fmt(system.images)}` : ""}`);
+    if (has(system.containers_running)) add("dockerSystemContainers", `${fmt(system.containers_running)} / ${fmt(system.containers_total)}`, `${t("dockerSystemContainersHelp")}${has(system.images) ? ` / ${t("dockerSystemImages")}: ${fmt(system.images)}` : ""}`);
     if (!compact && has(system.images)) add("dockerSystemImages", fmt(system.images));
     return grid.children.length ? grid : null;
   }
@@ -320,7 +320,7 @@
     holder.hidden = false;
     const head = el("div", undefined, "docker-agent-diagnostics-head"), inventory = state.inventory;
     head.append(el("span", t("dockerAgentDiagnostics"), "small-label"), el("span", `${t("dockerLastChecked")}: ${checkedAgo(state.checked_at_unix_ms)}`, "fine"));
-    if (inventory) head.append(el("span", `${t("dockerHost")}: ${inventory.hostname} · ${t("dockerAgentVersion")}: ${inventory.agent_version} · ${t("dockerServices")}: ${(inventory.services || []).length}`, "fine"));
+    if (inventory) head.append(el("span", `${t("dockerHost")}: ${inventory.hostname} / ${t("dockerAgentVersion")}: ${inventory.agent_version} / ${t("dockerServices")}: ${(inventory.services || []).length}`, "fine"));
     holder.append(head);
     if (!state.ok && state.error) holder.append(el("p", state.error, "fine docker-agent-diagnostics-error"));
     const system = systemDetails(inventory?.system, true); if (system) holder.append(system);
@@ -391,13 +391,13 @@
       const appLink = (host, cls) => { const node = el("a", host, cls); const target = proxiedUrl(item.agent, host, ""); node.href = target || "#"; node.target = "_blank"; node.rel = "noopener noreferrer"; node.title = t("dockerPublishedOpenNew"); return node; };
       address.append(appLink(item.hosts[0], "docker-published-main"));
       if (item.hosts.length > 1) { const aliases = el("small", undefined, "fine docker-published-aliases"); item.hosts.slice(1).forEach((host, index) => { if (index) aliases.append(", "); aliases.append(appLink(host)); }); address.append(aliases); }
-      const service = el("td"); service.append(el("b", item.service?.technical_name || item.route.service_key)); if (item.service) service.append(el("small", `${item.service.container_name} · ${item.service.image}`, "fine"));
+      const service = el("td"); service.append(el("b", item.service?.technical_name || item.route.service_key)); if (item.service) service.append(el("small", `${item.service.container_name} / ${item.service.image}`, "fine"));
       if (item.route.source === "labels") service.append(el("span", t("dockerLabelPublished"), "pill live docker-label-badge"));
       const statusKey = !item.service ? "dockerServiceMissing" : item.member?.status === "up" ? "dockerPublishedUp" : item.member?.status === "down" ? "dockerPublishedDown" : "dockerPublishedChecking";
       const statusCls = !item.service || item.member?.status === "down" ? "danger" : item.member?.status === "up" ? "live" : "warn";
       const status = el("td"); status.append(el("span", t(statusKey), `pill ${statusCls}`));
       const actions = el("td", undefined, "docker-published-actions"), configure = el("button", t("dockerPublishedConfigure"), "quiet"); configure.type = "button"; configure.addEventListener("click", () => { dialog.close(); revealService(item.agent.id, item.route.service_key); });
-      const open = el("a", `${t("dockerOpenApp")} ↗`, "outline docker-published-open"); open.href = url || "#"; open.target = "_blank"; open.rel = "noopener noreferrer"; open.title = t("dockerPublishedOpenNew"); open.hidden = !url;
+      const open = el("a", t("dockerOpenApp"), "outline docker-published-open"); open.href = url || "#"; open.target = "_blank"; open.rel = "noopener noreferrer"; open.title = t("dockerPublishedOpenNew"); open.hidden = !url;
       const actionRow = el("div"); actionRow.append(open, configure); actions.append(actionRow);
       tr.append(address, service, el("td", item.agent.name || item.agent.id), el("td", item.member?.address || item.member?.url || "-", "mono"), status, actions);
       tr.dataset.search = `${item.hosts.join(" ")} ${item.route.service_key} ${item.service?.container_name || ""} ${item.service?.image || ""} ${item.agent.name || ""} ${item.agent.id}`.toLowerCase();
@@ -595,7 +595,7 @@
     const wrap = el("div", undefined, "docker-runtime"), status = healthStatus(runtime, assignment, stale); wrap.append(el("span", t(status.key), `pill ${status.cls}`.trim()));
     const member = runtime?.members?.[0]; if (!member) { wrap.append(el("span", t("dockerBackendNoMetrics"), "fine")); return wrap; }
     const latency = Number(member.latency_ms || member.ewma_latency_ms || 0), metrics = [`${t("dockerHealthLatency")}: ${latency > 0 ? `${latency.toFixed(1)} ms` : "-"}`, `${t("dockerHealthResult")}: ${member.last_result || "-"}`, `${t("dockerHealthRequests")}: ${Number(member.requests || 0).toLocaleString()}`, `${t("dockerHealthErrors")}: ${Number(member.errors || 0).toLocaleString()}`, `${t("dockerHealthActive")}: ${Number(member.active || 0).toLocaleString()}`];
-    wrap.append(el("span", metrics.join(" · "), "fine")); return wrap;
+    wrap.append(el("span", metrics.join(" / "), "fine")); return wrap;
   }
   function syncMetricsToggle() {
     const control = $("docker-metrics-toggle-all"); if (!control) return;
@@ -684,9 +684,9 @@
       view.line.setAttribute("points", plot.points);
       window.rustProxyChartScale.axes(view.line, plot.scale, "rate", data.length,
         { top: 6 / 54, bottom: 50 / 54, clipped: plot.clipped });
-      const scaleHint = `${t("vhChartAdaptiveScale")}: 0-${plot.scale.toFixed(1)} ${t("vhReqPerSecond")}${plot.clipped ? ` · ${t("vhChartClippedPeak")}` : ""}`;
-      view.line.parentNode?.setAttribute("aria-label", `${t("vhLifetimeChart")} · ${scaleHint}`);
-      view.chartValue.textContent = `${history.paused ? "-" : history.rate.toFixed(1)} ${t("vhReqPerSecond")} · ${t("vhPeak")} ${plot.peak.toFixed(1)}`;
+      const scaleHint = `${t("vhChartAdaptiveScale")}: 0-${plot.scale.toFixed(1)} ${t("vhReqPerSecond")}${plot.clipped ? ` / ${t("vhChartClippedPeak")}` : ""}`;
+      view.line.parentNode?.setAttribute("aria-label", `${t("vhLifetimeChart")} / ${scaleHint}`);
+      view.chartValue.textContent = `${history.paused ? "-" : history.rate.toFixed(1)} ${t("vhReqPerSecond")} / ${t("vhPeak")} ${plot.peak.toFixed(1)}`;
       view.chartValue.title = scaleHint;
     }
   }
@@ -873,7 +873,7 @@
       if (rateEnabled.checked) parts.push(`${requests.value}/${windowSeconds.value}s`);
       if (countryMode.value !== "off") parts.push(t("dockerCountriesShort"));
       if (hstsEnabled.checked || nosniff.checked || frame.value !== "preserve" || referrer.value.trim()) parts.push(t("dockerHeadersShort"));
-      state.textContent = parts.length ? parts.join(" · ") : t("dockerSecurityNone");
+      state.textContent = parts.length ? parts.join(" / ") : t("dockerSecurityNone");
     };
     details.addEventListener("input", sync); details.addEventListener("change", sync); sync();
     return details;
@@ -901,7 +901,7 @@
     details.append(grid);
     const sync = () => {
       const enabled = [[timing, "Server-Timing"], [backend, "X-RustProxy-Backend"], [backendTiming, "X-RustProxy-Backend-Time"]].filter(([control]) => control.checked).map(([, label]) => label);
-      state.textContent = enabled.length ? enabled.join(" · ") : t("dockerDiagnosticsHelp");
+      state.textContent = enabled.length ? enabled.join(" / ") : t("dockerDiagnosticsHelp");
     };
     details.addEventListener("change", sync); sync();
     return details;
@@ -1007,7 +1007,7 @@
     const publishLabel = el("label", undefined, "docker-publish-field");
     publishLabel.append(el("span", t("dockerPublish"), "docker-publish-text"), publish);
     const meta = el("div", undefined, "docker-service-meta"), technical = service?.technical_name || assignment?.service_key || "-", bindings = serviceBindings(service).map(binding => `${binding.bind_ip || "*"}:${binding.public_port}`).join(", ");
-    meta.append(el("b", technical), el("span", stale ? t("dockerServiceMissing") : `${service.container_name} · ${service.image}`), el("span", stale ? assignment.service_key : `${service.private_port}/tcp → ${bindings || "-"}`));
+    meta.append(el("b", technical), el("span", stale ? t("dockerServiceMissing") : `${service.container_name} / ${service.image}`), el("span", stale ? assignment.service_key : `${service.private_port}/tcp / ${bindings || "-"}`));
     const fromLabels = assignment?.from_labels === true, issue = labelIssues.find(item => item.agent_id === agent.id && item.service_key === key);
     if (fromLabels) { const badge = el("span", t("dockerLabelPublished"), "pill live docker-label-badge"); badge.title = t("dockerLabelPublishedHelp"); meta.append(badge); }
     if (issue) { const badge = el("span", t("dockerLabelIssue"), "pill warn docker-label-badge"); badge.title = issue.error; meta.append(badge); }
@@ -1039,7 +1039,7 @@
     const headActions = el("div", undefined, "docker-service-head-actions"); headActions.append(runtimeSummary(runtime, assignment, stale), quickActions, visibility); top.append(publishLabel, meta, headActions); row.append(top);
 
     const editor = el("details", undefined, "docker-service-editor"), editorSummary = el("summary"), editorTitle = el("span", t("dockerConfigureService")), editorHint = el("small", "", "fine docker-config-hint"); editorSummary.append(editorTitle, editorHint); editor.append(editorSummary);
-    const hintFor = ({ hostname, domain, targetLabel, scheme, h2, h3, aliasCount }) => `${expandedHost(hostname || technical, domain) || hostname || technical} → ${String(scheme || "http").toUpperCase()} · ${targetLabel} · H1${h2 ? "/H2" : ""}${h3 ? "/H3" : ""}${aliasCount ? ` · +${aliasCount} ${t("dockerAliasesShort")}` : ""}`;
+    const hintFor = ({ hostname, domain, targetLabel, scheme, h2, h3, aliasCount }) => `${expandedHost(hostname || technical, domain) || hostname || technical} / ${String(scheme || "http").toUpperCase()} / ${targetLabel} / H1${h2 ? "/H2" : ""}${h3 ? "/H3" : ""}${aliasCount ? ` / +${aliasCount} ${t("dockerAliasesShort")}` : ""}`;
     const initialHost = assignment?.hostname || service?.technical_name || "";
     let host = null, apply = null, editorBuilt = false;
     const hostValue = () => host ? host.value : initialHost;
@@ -1053,7 +1053,7 @@
       let aliases; const aliasChanged = () => { updateHint?.(); row.dispatchEvent(new Event("input", { bubbles: true })); }; aliases = aliasEditor(assignment?.aliases || [], aliasChanged, { domains, master: () => domainSelect.value }); row._readAliases = aliases.read;
       const hostField = el("label", undefined, "docker-field docker-hostname-field"), hostRow = el("div", undefined, "docker-hostname-row"), hostHelp = el("small", "", "fine");
       hostRow.append(host, domainSelect); hostField.append(el("span", t("dockerHostname")), hostRow, hostHelp);
-      const syncHostHelp = () => { const full = expandedHost(host.value, domainSelect.value); hostHelp.textContent = `${t("dockerHostnameHelp").replace("{domain}", domainSelect.value || "-")}${full ? ` → ${full}` : ""}`; };
+      const syncHostHelp = () => { const full = expandedHost(host.value, domainSelect.value); hostHelp.textContent = `${t("dockerHostnameHelp").replace("{domain}", domainSelect.value || "-")}${full ? ` / ${full}` : ""}`; };
       domainSelect.addEventListener("change", () => { syncHostHelp(); aliases.refresh(); syncOpenActions(host.value); updateHint(); }); host.addEventListener("input", syncHostHelp);
       const target = el("select", undefined, "docker-target-ip"), auto = el("option", agent.default_target_ip ? `${t("dockerBackendIpAuto")} (${agent.default_target_ip})` : t("dockerBackendIpAuto")); auto.value = ""; target.append(auto); for (const [ip, label] of targetOptions(inventory, service, assignment, agent)) { const option = el("option", label); option.value = ip; target.append(option); } target.value = assignment?.target_ip || "";
       const scheme = el("select", undefined, "docker-scheme"); for (const name of ["http", "https"]) { const option = el("option", name.toUpperCase()); option.value = name; scheme.append(option); } scheme.value = assignment?.scheme || "http";
@@ -1119,13 +1119,13 @@
     row.classList.toggle("is-unpublished", !publish.checked); return row;
   }
 
-  function addressSummary(inventory) { const addresses = inventory.addresses || []; if (!addresses.length && inventory.public_ip) return inventory.public_ip; return addresses.map(address => { const details = [address.interface, address.scope, address.source].filter(Boolean).join("/"); return details ? `${address.ip} (${details})` : address.ip; }).join(" · "); }
+  function addressSummary(inventory) { const addresses = inventory.addresses || []; if (!addresses.length && inventory.public_ip) return inventory.public_ip; return addresses.map(address => { const details = [address.interface, address.scope, address.source].filter(Boolean).join("/"); return details ? `${address.ip} (${details})` : address.ip; }).join(" / "); }
   function renderAlertsBanner(target) {
     if (!dockerAlerts.length) return;
     const box = el("details", undefined, `card docker-alerts ${dockerAlerts.some(alert => alert.severity === "error") ? "is-error" : "is-warning"}`), summary = el("summary");
     summary.append(el("strong", t("dockerAlertsTitle").replace("{count}", dockerAlerts.length)), el("span", t("dockerAlertsHelp"), "fine"));
     const list = el("ul", undefined, "docker-alert-list");
-    for (const alert of dockerAlerts) { const item = el("li", undefined, `is-${alert.severity}`); item.append(el("span", alert.severity === "error" ? "●" : "▲", "docker-alert-icon"), el("span", window.rustProxyDockerDashboard?.alertText?.(alert) || alert.kind)); list.append(item); }
+    for (const alert of dockerAlerts) { const item = el("li", undefined, `is-${alert.severity}`); item.append(el("span", alert.severity === "error" ? "!" : "!", "docker-alert-icon"), el("span", window.rustProxyDockerDashboard?.alertText?.(alert) || alert.kind)); list.append(item); }
     box.append(summary, list); box.open = dockerAlerts.length <= 5; target.append(box);
   }
   function renderDiscovery() {
@@ -1143,7 +1143,7 @@
       else if (!state.ok) { const error = el("div", undefined, "docker-agent-error"); error.append(el("b", t("dockerAgentConnectionFailed")), el("p", state.error || t("dockerUnknownPollError"), "fine")); box.append(error); }
       if (!state?.inventory) { const rows = el("div", undefined, "docker-service-list"); for (const item of agent.assignments || []) rows.append(assignmentRow(agent, null, null, item, true)); if (!rows.children.length) rows.append(el("p", t("dockerNoPublishedPorts"), "empty")); box.append(rows); target.append(box); continue; }
       const inv = state.inventory, defaultIp = agent.default_target_ip || agent.target_ip_override || t("dockerTargetAuto"), serviceCount = (inv.services || []).length, overview = el("div", undefined, "docker-agent-overview"); box.dataset.searchText += ` ${inv.hostname || ""}`.toLowerCase();
-      overview.append(el("span", `${t("dockerHost")}: ${inv.hostname}`), el("span", `${t("dockerServices")}: ${serviceCount}`), el("span", `${t("dockerLastChecked")}: ${checkedAgo(state.checked_at_unix_ms)}`), el("span", agentDomains(agent).map(domain => `*.${domain}`).join(" · ") || t("dockerDomainsNone")));
+      overview.append(el("span", `${t("dockerHost")}: ${inv.hostname}`), el("span", `${t("dockerServices")}: ${serviceCount}`), el("span", `${t("dockerLastChecked")}: ${checkedAgo(state.checked_at_unix_ms)}`), el("span", agentDomains(agent).map(domain => `*.${domain}`).join(" / ") || t("dockerDomainsNone")));
       const sys = inv.system; if (sys?.runtime) overview.append(el("span", `${sys.runtime === "podman" ? "Podman" : "Docker"}${sys.runtime_version ? ` ${sys.runtime_version}` : ""}`));
       if (sys?.load1 != null) overview.append(el("span", `${t("dockerSystemLoad")}: ${Number(sys.load1).toFixed(2)}`));
       if (sys?.uptime_seconds != null) overview.append(el("span", `${t("dockerSystemUptime")}: ${uptime(sys.uptime_seconds)}`));

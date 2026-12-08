@@ -167,7 +167,7 @@ window.rustProxyCacheRules = (() => {
     const conditions = rule.conditions.map(c => vclCondition(c, rule.stage));
     const joined = conditions.join(rule.match === "any" ? " ||\n    " : " &&\n    ");
     const body = lines.map(line => `    ${line}`).join("\n");
-    const head = `# ${rule.name || rule.id}${rule.enabled === false ? " (disabled)" : ""}${rule.vhosts?.length ? ` · vhosts: ${rule.vhosts.join(", ")}` : ""}`;
+    const head = `# ${rule.name || rule.id}${rule.enabled === false ? " (disabled)" : ""}${rule.vhosts?.length ? ` / vhosts: ${rule.vhosts.join(", ")}` : ""}`;
     const limits = [];
     if (rule.enabled === false) limits.push("This rule is DISABLED in RustProxy; the preview is not executable equivalently.");
     if (rule.vhosts?.length) limits.push("Vhost targeting is stored in RustProxy config, not represented by VCL.");
@@ -212,7 +212,7 @@ window.rustProxyCacheRules = (() => {
       if (a.type === "remove_header" || a.type === "remove_backend_header" || a.type === "remove_request_header" || a.type === "hash_header" || a.type === "hash_cookie") return `${actionLabel(a.type)}: ${a.name || "-"}`;
       return actionLabel(a.type);
     });
-    return actions.join(" · ");
+    return actions.join(" / ");
   }
   function fmtDuration(seconds) {
     seconds = Number(seconds) || 0;

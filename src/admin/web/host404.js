@@ -93,7 +93,7 @@
   const activeTab = () => $("notfound-tabs").querySelector("button.active")?.dataset.tab || "details";
   function syncSummary() {
     const hosts = (() => { try { return readHosts(); } catch { return []; } })();
-    $("notfound-summary").textContent = [value("notfound-id") || t("notfoundNewLabel"), hosts.join(", ")].filter(Boolean).join(" · ");
+    $("notfound-summary").textContent = [value("notfound-id") || t("notfoundNewLabel"), hosts.join(", ")].filter(Boolean).join(" / ");
   }
   function suspendDraft() {
     const state = {
@@ -141,15 +141,15 @@
       const card = el("article", undefined, "vhost-card redirect-card notfound-card"), head = el("div", undefined, "vhost-card-head"), identity = el("div", undefined, "vhost-card-identity"), title = el("div", undefined, "vhost-title-line");
       card.dataset.notfoundCard = item.id;
       const kind = item.page?.kind || "welcome", status = item.page?.status ?? 404;
-      title.append(el("strong", item.name || item.id, "entity-title"), el("span", t(item.enabled === false ? "notfoundStateOff" : "notfoundStateOn"), item.enabled === false ? "pill" : "pill live"), el("span", `${status} · ${t(modeKey(kind))}`, kind === "welcome" ? "pill" : "pill warn"));
-      identity.append(title, el("div", `${item.id} · ${(item.frontend?.hosts || []).join(", ") || "-"}`, "vhost-hosts")); head.append(identity);
+      title.append(el("strong", item.name || item.id, "entity-title"), el("span", t(item.enabled === false ? "notfoundStateOff" : "notfoundStateOn"), item.enabled === false ? "pill" : "pill live"), el("span", `${status} / ${t(modeKey(kind))}`, kind === "welcome" ? "pill" : "pill warn"));
+      identity.append(title, el("div", `${item.id} / ${(item.frontend?.hosts || []).join(", ") || "-"}`, "vhost-hosts")); head.append(identity);
       const actions = el("div", undefined, "entity-actions"); const toggle = action(t(item.enabled === false ? "redirectEnable" : "redirectDisable"), () => toggleEnabled(item)); if (item.enabled !== false) toggle.classList.add("danger-quiet");
       const preview = el("a", t("notfoundPreview"), "quiet notfound-card-preview"); preview.href = previewUrl(kind, status, item.id); preview.target = "_blank"; preview.rel = "noopener noreferrer";
       actions.append(toggle, action(t("edit"), () => { window.rustProxyDrafts.prepare(); load(structuredClone(item)); }), action(t("copyEntry"), () => { window.rustProxyDrafts.prepare(); const copy = structuredClone(item); copy.id = ""; copy.name = ""; copy.frontend = { ...(copy.frontend || {}), hosts: [] }; copy.certificate_id = null; load(copy); }), action(t("remove"), async () => { if (busy || !(await appConfirm(t("confirmDelete"), { danger: true }))) return; const next = (envelope.config.not_found_hosts || []).filter(value => value.id !== item.id); if (await saveSection("not-found-hosts", next)) { if (editing === item.id) dialog.close(); render(); } })); head.append(actions); card.append(head);
       const editButton = [...actions.children].find(node => node.textContent === t("edit")); editButton?.after(preview);
       const details = el("div", undefined, "vhost-detail-strip");
-      const protocols = ["HTTP/1.1", item.http2_enabled !== false ? "HTTP/2" : "", item.http3_enabled !== false ? "HTTP/3" : ""].filter(Boolean).join(" · ");
-      for (const [key, shown] of [["redirectListeners", (item.frontend?.listener_ids || []).map(listenerLabel).join(" · ") || "-"], ["vhCertificate", item.certificate_id || t("vhCertificateDefault")], ["notfoundResponseTab", `${status} ${STATUS_NAMES[status] || ""}`.trim()], ["vhProtocols", protocols]]) { const cell = el("div", undefined, "vhost-detail"); cell.append(el("span", t(key), "small-label"), el("b", shown)); details.append(cell); }
+      const protocols = ["HTTP/1.1", item.http2_enabled !== false ? "HTTP/2" : "", item.http3_enabled !== false ? "HTTP/3" : ""].filter(Boolean).join(" / ");
+      for (const [key, shown] of [["redirectListeners", (item.frontend?.listener_ids || []).map(listenerLabel).join(" / ") || "-"], ["vhCertificate", item.certificate_id || t("vhCertificateDefault")], ["notfoundResponseTab", `${status} ${STATUS_NAMES[status] || ""}`.trim()], ["vhProtocols", protocols]]) { const cell = el("div", undefined, "vhost-detail"); cell.append(el("span", t(key), "small-label"), el("b", shown)); details.append(cell); }
       card.append(details); return card;
     }));
     if (!entries.length) list.append(el("p", t(query ? "notfoundSearchEmpty" : "notfoundEmpty"), "fine"));

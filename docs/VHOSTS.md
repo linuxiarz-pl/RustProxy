@@ -5,7 +5,7 @@ Since 0.42.0, Vhosts and their custom locations can define optional
 transaction variables and staged actions. These cooperate with existing VCL
 and Custom Headers; their stage and scope order are documented separately.
 
-A **Vhost** publishes one or more hostnames on named HTTP/HTTPS listeners. Its source can be an HTTP reverse-proxy backend pool or a reusable local Web Service. Use **Vhosts → Add** in the panel.
+A **Vhost** publishes one or more hostnames on named HTTP/HTTPS listeners. Its source can be an HTTP reverse-proxy backend pool or a reusable local Web Service. Use **Vhosts / Add** in the panel.
 
 ## Publish a site
 
@@ -25,7 +25,7 @@ IDs or grant access to a disabled listener.
 
 ## Cache rules: tester and VCL guide
 
-In **Vhosts → Edit → Cache**, use the same compact **Test a request** form as in global Cache settings and Docker vhosts. The request and example backend response have separate groups. Tests preview the **unsaved local rules** with the **saved global rules** for that vhost (or exclude them if **Ignore global cache rules** is checked). For a path-only URL the current hostname field is used as the `Host` header, unless you specify `Host` explicitly. This simulates rule decisions without contacting the backend and does not model other unsaved cache settings.
+In **Vhosts / Edit / Cache**, use the same compact **Test a request** form as in global Cache settings and Docker vhosts. The request and example backend response have separate groups. Tests preview the **unsaved local rules** with the **saved global rules** for that vhost (or exclude them if **Ignore global cache rules** is checked). For a path-only URL the current hostname field is used as the `Host` header, unless you specify `Host` explicitly. This simulates rule decisions without contacting the backend and does not model other unsaved cache settings.
 
 Use **Cache & VCL guide** next to the local rule editor to open the shared instructional modal; **Insert into VCL importer** targets **this vhost**, not global rules. Review import warnings, verify rule priority and save the vhost to activate changes. See [Cache rules](CACHE.md#cache-rules-vcl-style) and [VCL reference](VCL.md).
 
@@ -37,7 +37,7 @@ A peak above the current scale touches the top edge of the sparkline, **not** it
 
 ## Block request Content-Type values (ordinary Vhosts)
 
-Go to **Vhosts → Edit → Security → Request Content-Type**. Enable **Block selected Content-Type values**, enter one MIME pattern per line, then **Save**. The policy is off by default and is available in the regular Vhost editor, not in the Docker vhost editor.
+Go to **Vhosts / Edit / Security / Request Content-Type**. Enable **Block selected Content-Type values**, enter one MIME pattern per line, then **Save**. The policy is off by default and is available in the regular Vhost editor, not in the Docker vhost editor.
 
 Example patterns:
 
@@ -57,7 +57,7 @@ Check with `curl -i -H 'Content-Type: multipart/form-data; boundary=test' --data
 
 ## Country access picker
 
-Under **Vhosts → Edit → Security → Country access**, choose `Off`, `Block` or `Allow`, then search and select country names or ISO alpha-2 codes using the same picker as **Settings → Policies → Country access**. Selected codes are saved in the existing `rate_limit.country_access.countries` field. The picker is disabled in `Off` mode; switching back to `Allow` or `Block` preserves the selection. Country matching still needs the GeoIP database. No configuration migration is required.
+Under **Vhosts / Edit / Security / Country access**, choose `Off`, `Block` or `Allow`, then search and select country names or ISO alpha-2 codes using the same picker as **Settings / Policies / Country access**. Selected codes are saved in the existing `rate_limit.country_access.countries` field. The picker is disabled in `Off` mode; switching back to `Allow` or `Block` preserves the selection. Country matching still needs the GeoIP database. No configuration migration is required.
 
 ## Source and backends
 
@@ -92,7 +92,7 @@ Backend pools support scheduling/weighting, standby members, draining and option
 - `backup` members act as fallbacks; `drain` prevents new normal selection while letting existing work complete within normal lifetimes. Explicitly pinned backends need careful policy review.
 - Concurrency and queue limits protect overloaded origins. Retries are restricted; do not assume non-idempotent requests are automatically replayed.
 
-The **Redirects** and **404 hosts** editors have three tabs: **Details** (name, ID, enabled, hostnames), **Frontend** (listeners, certificate, HTTP/2 and HTTP/3) and **Rules** or **Response**. Redirect rules are rows of a rule table: the collapsed row shows match, path, status and target; an expanded rule is split into **When** (ID, incoming scheme, match, source path) and **Where** (target type as URL / host / path on the same host, scheme, path and query handling, status, cache max-age). **Add rule** offers starting points (whole host → new domain, HTTP → HTTPS, one path → URL, directory → another host, empty rule). The URL tester under the rules evaluates the unsaved rules with the same longest-prefix order and `Location` construction as the proxy. The 404 host **Response** tab chooses the page with cards, offers the Cloudflare variant and status, and shows a sandboxed preview (also **Open in a new tab**); custom HTML is previewed from the saved version. Cards in both lists can be enabled or disabled directly. The configuration options have not changed.
+The **Redirects** and **404 hosts** editors have three tabs: **Details** (name, ID, enabled, hostnames), **Frontend** (listeners, certificate, HTTP/2 and HTTP/3) and **Rules** or **Response**. Redirect rules are rows of a rule table: the collapsed row shows match, path, status and target; an expanded rule is split into **When** (ID, incoming scheme, match, source path) and **Where** (target type as URL / host / path on the same host, scheme, path and query handling, status, cache max-age). **Add rule** offers starting points (whole host / new domain, HTTP / HTTPS, one path / URL, directory / another host, empty rule). The URL tester under the rules evaluates the unsaved rules with the same longest-prefix order and `Location` construction as the proxy. The 404 host **Response** tab chooses the page with cards, offers the Cloudflare variant and status, and shows a sandboxed preview (also **Open in a new tab**); custom HTML is previewed from the saved version. Cards in both lists can be enabled or disabled directly. The configuration options have not changed.
 
 ## Hostnames, redirects and errors
 
@@ -115,8 +115,8 @@ editors:
 | Tab and section | JSON drawer | Saved Vhost field |
 | --- | --- | --- |
 | **Custom locations** | **Locations JSON** | `routes` |
-| **Security → Traffic policy → Vhost IP access list** | **Inline ACL JSON** | `acl` |
-| **Headers → Custom header rules (request / response)** | **Header rules JSON** | `headers` |
+| **Security / Traffic policy / Vhost IP access list** | **Inline ACL JSON** | `acl` |
+| **Headers / Custom header rules (request / response)** | **Header rules JSON** | `headers` |
 
 Open the drawer to inspect or edit the same section's data. **Format JSON**
 validates and formats the text. **Apply JSON to draft** validates its structure
@@ -132,14 +132,14 @@ you want to reapply before reloading. Using `null` for the inline ACL disables
 that inline list only; assigned ACL profiles remain independent. Configuration
 field names, server validation and access precedence are unchanged.
 
-The **Headers → HTTP policies** editor has a separate rule builder and JSON
+The **Headers / HTTP policies** editor has a separate rule builder and JSON
 view, plus the [scenario catalog](POLICY.md#scenario-presets-and-the-rule-builder).
 Its **Documentation** control is a button matching the other editor actions.
 Global HTTP policies at `settings?tab=policies` use the same catalog and button.
 
 Within the Vhost editor, **SSL certificates** contains the named certificate selection and the explicit certificate/domain mismatch exception. The next **SSL settings** section contains the optional override of the global TLS 1.2/1.3 and cipher policy. Turning off the TLS override retains the inherited global policy. These two sections are on the same **SSL** tab.
 
-The **Security** tab groups Traffic policy by reusable ACL profiles, HTTP methods, per-IP limits, country access, country-specific limits and User-Agent limits. It also separates HSTS, other security response headers and per-Vhost User-Agent blocking. Since 0.41.0 the **Headers** tab collects everything else about headers: **Backend diagnostics** (Server-Timing, `X-Rust-Proxy-Backend`, backend time and one-click diagnostic header presets), **Response identity and diagnostics** (Server header, request ID) and the **custom header rules** for requests and responses, including `%[variables]`. The tab starts with a live **header preview** of the unsaved draft for both directions (choose an example backend, location and cache result) and marks where every header comes from; rules show the rendered example value or an error while you type. Within **Custom locations → Access**, profile, HTTP method, country and inline IP/CIDR rules are likewise separated. **Details** separates base Vhost properties from WebSocket options; **Backends** separates balancing strategy, retry behavior and keepalive/connection reuse. The visual grouping does not change saved configuration keys or access precedence.
+The **Security** tab groups Traffic policy by reusable ACL profiles, HTTP methods, per-IP limits, country access, country-specific limits and User-Agent limits. It also separates HSTS, other security response headers and per-Vhost User-Agent blocking. Since 0.41.0 the **Headers** tab collects everything else about headers: **Backend diagnostics** (Server-Timing, `X-Rust-Proxy-Backend`, backend time and one-click diagnostic header presets), **Response identity and diagnostics** (Server header, request ID) and the **custom header rules** for requests and responses, including `%[variables]`. The tab starts with a live **header preview** of the unsaved draft for both directions (choose an example backend, location and cache result) and marks where every header comes from; rules show the rendered example value or an error while you type. Within **Custom locations / Access**, profile, HTTP method, country and inline IP/CIDR rules are likewise separated. **Details** separates base Vhost properties from WebSocket options; **Backends** separates balancing strategy, retry behavior and keepalive/connection reuse. The visual grouping does not change saved configuration keys or access precedence.
 
 ## Several ACL profiles and intentional TLS mismatch
 

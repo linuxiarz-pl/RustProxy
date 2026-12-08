@@ -140,7 +140,7 @@ window.rustProxyMetricsSeries = (() => {
                 rows.push({ at: point.at, values });
                 last = point.at;
             }
-            if (ghost) names.push(`${names[0]} · ${tr("metricsHistoryPrevious", "previous period")}`);
+            if (ghost) names.push(`${names[0]} / ${tr("metricsHistoryPrevious", "previous period")}`);
             return { title, fallback: title, kind: chart.kind, names, rows, colors: chart.colors, kinds: chart.kinds, dashed: ghost ? [names.length - 1] : [] };
         }) }));
     }
@@ -348,7 +348,7 @@ window.rustProxyMetricsSeries = (() => {
             return {
                 title: ["metricsHistoryDockerAll", "All Docker nodes"], subtitle: ["metricsHistoryDockerAllSub", "One line per node"], paths,
                 groups: [{ id: "compare", title: ["metricsHistoryGroupDockerCompare", "Nodes compared"],
-                    kpis: now => dockerNodes.map(item => { const x = metrics(item.id); return [item.name, `${percent(average(now, x.cpu))} CPU · ${size(peak(now, x.memory))}`, null]; }),
+                    kpis: now => dockerNodes.map(item => { const x = metrics(item.id); return [item.name, `${percent(average(now, x.cpu))} CPU / ${size(peak(now, x.memory))}`, null]; }),
                     charts: [
                         across(["metricsHistoryDockerCpu", "CPU usage"], "percent", x => x.cpu), across(["metricsHistoryDockerLoad", "Load (1 min)"], "number", x => x.load1),
                         across(["metricsHistoryDockerMemory", "Memory used"], "bytes", x => x.memory), across(["metricsHistoryDockerDisk", "Disk used"], "bytes", x => x.disk),
@@ -376,7 +376,7 @@ window.rustProxyMetricsSeries = (() => {
         } : null;
         return {
             extra,
-            title: node.name, subtitle: `Docker · ${node.id} · ${tr("metricsHistoryDockerSub", "host metrics reported by the Docker agent")}`, paths,
+            title: node.name, subtitle: `Docker / ${node.id} / ${tr("metricsHistoryDockerSub", "host metrics reported by the Docker agent")}`, paths,
             groups: [
                 { id: "cpu", title: ["metricsHistoryGroupDockerLoad", "Processor and load"],
                     kpis: (now, before) => tiles(now, before, [
@@ -389,8 +389,8 @@ window.rustProxyMetricsSeries = (() => {
                     ] },
                 { id: "resources", title: ["metricsHistoryGroupDockerResources", "Memory, disk and network"],
                     kpis: (now, before) => tiles(now, before, [
-                        [tr("metricsHistoryMemory", "Memory peak"), points => peak(points, m.memory), value => `${size(value)}${lastValue(now, m.memoryTotal) ? ` · ${percent(ratio(value, lastValue(now, m.memoryTotal)))}` : ""}`],
-                        [tr("metricsHistoryDiskUsed", "Disk used"), points => lastValue(points, m.disk), value => `${size(value)}${lastValue(now, m.diskTotal) ? ` · ${percent(ratio(value, lastValue(now, m.diskTotal)))}` : ""}`],
+                        [tr("metricsHistoryMemory", "Memory peak"), points => peak(points, m.memory), value => `${size(value)}${lastValue(now, m.memoryTotal) ? ` / ${percent(ratio(value, lastValue(now, m.memoryTotal)))}` : ""}`],
+                        [tr("metricsHistoryDiskUsed", "Disk used"), points => lastValue(points, m.disk), value => `${size(value)}${lastValue(now, m.diskTotal) ? ` / ${percent(ratio(value, lastValue(now, m.diskTotal)))}` : ""}`],
                         [tr("metricsHistoryRx", "RX peak"), points => peak(points, m.rx), value => value === null ? "-" : `${size(value)}/s`],
                         [tr("metricsHistoryTx", "TX peak"), points => peak(points, m.tx), value => value === null ? "-" : `${size(value)}/s`],
                     ]),
@@ -477,21 +477,21 @@ window.rustProxyMetricsSeries = (() => {
                 const section = el("section", undefined, "mh-proxy-group"), charts = el("div", undefined, "mh-charts");
                 section.append(el("h3", added.title, "small-label"), charts);
                 groupsTarget.append(section);
-                window.rustProxyLocalPanelHistory?.renderPlots(charts, added.plots.map(plot => ({ ...plot, start, end, context: `${label(definition.title)} · ${help().duration(context.range)}` })), context.range);
+                window.rustProxyLocalPanelHistory?.renderPlots(charts, added.plots.map(plot => ({ ...plot, start, end, context: `${label(definition.title)} / ${help().duration(context.range)}` })), context.range);
             }
         }
         if (!sections.length && !groupsTarget.children.length) groupsTarget.replaceChildren(el("p", tr("localMetricsNoData", "No saved history yet"), "card fine mh-list-empty"));
         const name = label(definition.title);
         for (const [, charts, plots] of sections) {
             window.rustProxyLocalPanelHistory?.renderPlots(charts, plots.map(plot => ({
-                ...plot, start, end, step: data.step, context: `${name} · ${help().duration(context.range)}`,
+                ...plot, start, end, step: data.step, context: `${name} / ${help().duration(context.range)}`,
                 load: async (view, signal) => {
                     const detail = await fetchData([...used], view.start, view.end, context, signal, view.step, view.end);
                     return { rows: chartsFrom(definition.groups, detail).flatMap(group => group.plots)[plot.index].rows, step: detail.step };
                 },
             })), context.range);
         }
-        context.status(`${tr("localMetricsHistoryStep", "step")} ${help().duration(data.step)} · ${data.points.length} ${tr("localMetricsPoints", "points")} · ${help().stamp()}`);
+        context.status(`${tr("localMetricsHistoryStep", "step")} ${help().duration(data.step)} / ${data.points.length} ${tr("localMetricsPoints", "points")} / ${help().stamp()}`);
     }
 
     const sectionNames = {
@@ -521,7 +521,7 @@ window.rustProxyMetricsSeries = (() => {
     function readable(path, map) {
         const [section, ...rest] = parts(path);
         const shown = section === "docker" ? rest.filter(part => part !== "agents" && part !== "system") : rest;
-        return [label(sectionNames[section] || section), ...shown.map(part => map.get(part) || part)].join(" › ") + peakSuffix(path);
+        return [label(sectionNames[section] || section), ...shown.map(part => map.get(part) || part)].join(" / ") + peakSuffix(path);
     }
     const counterPattern = /(^|_)(requests|errors|bytes_in|bytes_out|hits|misses|bypasses|connections|completed|completed_success|applied|skipped|examined|evictions|expired|duration_us|rejected|total|failures|successes|saved_bytes|original_bytes|transformed_bytes|rx_bytes|tx_bytes|cache_hits|by_kind|reasons)$|_total$|^compression_|^http\d_requests$|^tls_|^websocket_(bytes_in|bytes_out|errors|handshake_errors|total|h\d_total)$/;
     function guessRate(path) {
@@ -737,9 +737,9 @@ window.rustProxyMetricsSeries = (() => {
             return group.length === 1
                 ? { title: `${readable(group[0].path, map)}${group[0].rate ? ` (${tr("metricsHistoryPerSecond", "per second")})` : ""}`, kind: guessKind(group[0].path, group[0].rate),
                     colors, values: [[parts(group[0].path).at(-1), pick(group[0])]] }
-                : { title: group.map(item => parts(item.path).at(-1)).join(" · "), kind: guessKind(group[0].path, group[0].rate), noGhost: true, colors,
+                : { title: group.map(item => parts(item.path).at(-1)).join(" / "), kind: guessKind(group[0].path, group[0].rate), noGhost: true, colors,
                     kinds: group.map(item => guessKind(item.path, item.rate)),
-                    values: group.map(item => [readable(item.path, map).split(" › ").slice(-2).join(" › "), pick(item)]) };
+                    values: group.map(item => [readable(item.path, map).split(" / ").slice(-2).join(" / "), pick(item)]) };
         });
         const definition = { title: ["metricsHistoryTabExplorer", "Explorer"], subtitle: "", paths: items.map(item => item.path), groups: [{ title: "", charts }], kpis: () => [] };
         await renderDefinition(definition, context, target, byId("mh-explorer-kpis"));

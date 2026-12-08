@@ -1,6 +1,6 @@
 # RustProxy documentation
 
-Guides for operating RustProxy: installation, publishing services, security, certificates, monitoring and automation. The same pages are available in the administration panel under **`/docs → Reader`**, next to the interactive **API** reference.
+Guides for operating RustProxy: installation, publishing services, security, certificates, monitoring and automation. The same pages are available in the administration panel under **`/docs / Reader`**, next to the interactive **API** reference.
 
 - Project website and packages: [rustproxy.linuxiarz.pl](https://rustproxy.linuxiarz.pl/)
 - Source code: [git.linuxiarz.pl/gru/RustProxy](https://git.linuxiarz.pl/gru/RustProxy)
@@ -9,7 +9,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 ## Overview
 
 - [Feature list](FEATURES.md): everything RustProxy can do, grouped by area.
-- [Screenshots](SCREENSHOTS.md): a tour of the administration panel.
+- [Panel tour](SCREENSHOTS.md): a page-by-page description of the administration panel.
 - [Performance](PERFORMANCE.md): benchmark method, comparison with Nginx and tuning.
 
 ## Getting started

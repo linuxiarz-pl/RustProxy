@@ -7,8 +7,6 @@
 - Documentation: [docs/README.md](docs/README.md) (also built into the panel at `/docs`)
 - License: [GNU AGPL v3.0 or later](LICENSE)
 
-![RustProxy Overview dashboard](docs/images/overview.png)
-
 ## Highlights
 
 | Area | Capabilities |
@@ -23,7 +21,7 @@
 | Monitoring | Live dashboard, optional compressed 30-day metrics history for Overview plus on-demand Cache/Transform/System Info graphs, 5-second default disk sampling and retention-size forecast, per-Vhost statistics, live and stored logs, per-sink JSON format mapping for file/Logstash/Loki, Prometheus exporter, JSON metrics, Grafana (Prometheus + Loki dashboards) and Nagios |
 | Operations | Configuration history and restore, encrypted backups, Docker discovery, Nginx Proxy Manager import, REST API with OpenAPI, offline Cloudflare-style status, welcome and placeholder templates |
 
-The complete list is in [Feature list](docs/FEATURES.md); a visual tour is in [Screenshots](docs/SCREENSHOTS.md).
+The complete list is in [Feature list](docs/FEATURES.md); a page-by-page overview is in [Panel tour](docs/SCREENSHOTS.md).
 
 ## Installation
 
@@ -48,7 +46,7 @@ Default managed installation: HTTP on `:80`, HTTPS on `:443` with a self-signed 
 ## First steps
 
 1. Create the administrator and sign in.
-2. Review **Settings → Listeners** and assign a trusted certificate (**Certificates**).
+2. Review **Settings / Listeners** and assign a trusted certificate (**Certificates**).
 3. Add a **Vhost** with your domain and a backend URL, or a **Web Service** for static files.
 4. Check health, access rules and routing on **Overview** and **Logs**.
 5. Enable cache, compression, authentication or monitoring when needed.

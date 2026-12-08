@@ -70,7 +70,7 @@ function certificateUsage(cert) {
         vhosts: (config.vhosts || []).filter(item => item.certificate_id === cert.id).map(item => ({ id: item.id, hosts: hostsOf(item), mismatch: item.allow_certificate_mismatch === true, open: () => { setPanel("vhosts"); window.rustProxyVhosts?.edit(item.id); } })),
         redirects: (config.redirects || []).filter(item => item.certificate_id === cert.id).map(item => ({ id: item.id, hosts: hostsOf(item), open: () => { setPanel("redirects"); window.rustProxyRedirects?.edit(item.id); } })),
         notfound: (config.not_found_hosts || []).filter(item => item.certificate_id === cert.id).map(item => ({ id: item.id, hosts: hostsOf(item), open: () => { setPanel("notfound"); window.rustProxyNotFound?.edit(item.id); } })),
-        dockerVhosts: certificateDockerRoutes().filter(route => route.certificate_id === cert.id || (route.sni_certificate_ids || []).includes(cert.id)).map(route => ({ id: `${route.agent_id} · ${route.service_key}`, hosts: route.hosts || [], mismatch: route.certificate_mismatch === true, sni: route.certificate_id !== cert.id, docker: true, open: () => { setPanel("docker-vhosts"); const search = $("docker-search"); if (search) { search.value = (route.hosts || [])[0] || route.service_key; search.dispatchEvent(new Event("input", { bubbles: true })); } } })),
+        dockerVhosts: certificateDockerRoutes().filter(route => route.certificate_id === cert.id || (route.sni_certificate_ids || []).includes(cert.id)).map(route => ({ id: `${route.agent_id} / ${route.service_key}`, hosts: route.hosts || [], mismatch: route.certificate_mismatch === true, sni: route.certificate_id !== cert.id, docker: true, open: () => { setPanel("docker-vhosts"); const search = $("docker-search"); if (search) { search.value = (route.hosts || [])[0] || route.service_key; search.dispatchEvent(new Event("input", { bubbles: true })); } } })),
         docker: (config.docker_agents?.agents || []).filter(agent => [agent.certificate_id, ...(agent.certificate_ids || [])].includes(cert.id)).map(agent => ({ id: agent.id, hosts: agent.domains || [], open: () => { setPanel("settings"); window.rustProxySettings?.select?.("docker-agents"); } }))
     };
     const legacy = [];
@@ -113,7 +113,7 @@ function certificateTimeline(inventory) {
     const box = el("div", undefined, "certificate-validity");
     const tone = inventory?.expiry_status === "expired" ? "bad" : inventory?.expiry_status === "warning" ? "warn" : "ok";
     box.dataset.tone = days == null ? "unknown" : tone;
-    const text = days == null ? t("certificateValidityUnknown") : `${t("certificateDaysLeft").replace("{days}", days)} · ${t("certificateUntil")} ${formatDate(to * 1000)}`;
+    const text = days == null ? t("certificateValidityUnknown") : `${t("certificateDaysLeft").replace("{days}", days)} / ${t("certificateUntil")} ${formatDate(to * 1000)}`;
     const bar = el("span", undefined, "certificate-validity-bar"), fill = el("i");
     const ratio = days == null ? 0 : Math.max(0, Math.min(1, Number(days) / 90));
     fill.style.width = `${Math.round(ratio * 100)}%`; bar.append(fill);
@@ -128,7 +128,7 @@ function renderCertificateSummary(certificates) {
     for (const cert of certificates) {
         if (cert.issuer) acme++; else if (certificateUsesExternalFiles(cert)) external++; else managedFiles++;
         const inventory = certificateInventory.get(cert.id);
-        if (["warning", "expired"].includes(inventory?.expiry_status)) expiring.push(`${cert.id} · ${inventory?.days_remaining ?? "-"} ${t("certificateDaysShort")}`);
+        if (["warning", "expired"].includes(inventory?.expiry_status)) expiring.push(`${cert.id} / ${inventory?.days_remaining ?? "-"} ${t("certificateDaysShort")}`);
         const usage = certificateUsage(cert); assignments += usage.count; vhostCount += usage.groups.vhosts.length; dockerCount += usage.groups.dockerVhosts.length; redirectCount += usage.groups.redirects.length; notfoundCount += usage.groups.notfound.length;
     }
     const tile = (value, titleKey, line, tone, filter) => {
@@ -139,9 +139,9 @@ function renderCertificateSummary(certificates) {
     };
     const runtime = $("acme-runtime-state")?.textContent || "";
     box.replaceChildren(
-        tile(String(certificates.length), "certificateSummaryCount", `${acme} ACME · ${external} ${t("certificateSummaryExternal")} · ${managedFiles} ${t("certificateSummaryManaged")}`, certificates.length ? "ok" : "", "all"),
+        tile(String(certificates.length), "certificateSummaryCount", `${acme} ACME / ${external} ${t("certificateSummaryExternal")} / ${managedFiles} ${t("certificateSummaryManaged")}`, certificates.length ? "ok" : "", "all"),
         tile(String(expiring.length), "certificateSummaryExpiring", expiring.length ? expiring.slice(0, 2).join(", ") : t("certificateSummaryNothingExpiring"), expiring.length ? "warn" : "ok", "expiring"),
-        tile(String(assignments), "certificateSummaryAssignments", `${vhostCount} vhost${dockerCount ? ` · ${dockerCount} Docker` : ""} · ${redirectCount} ${t("certificateSummaryRedirects")} · ${notfoundCount} 404${settings.default_certificate ? ` · ${t("defaultLabel")}: ${settings.default_certificate}` : ""}`, "", "assigned"),
+        tile(String(assignments), "certificateSummaryAssignments", `${vhostCount} vhost${dockerCount ? ` / ${dockerCount} Docker` : ""} / ${redirectCount} ${t("certificateSummaryRedirects")} / ${notfoundCount} 404${settings.default_certificate ? ` / ${t("defaultLabel")}: ${settings.default_certificate}` : ""}`, "", "assigned"),
         tile(runtime || "-", "certificateSummaryRuntime", $("acme-runtime-components")?.textContent || "", $("acme-runtime-card")?.dataset.state === "ready" ? "ok" : $("acme-runtime-card")?.dataset.state === "unavailable" ? "bad" : "")
     );
 }
@@ -183,7 +183,7 @@ function renderCertificates() {
         const identity = el("div", undefined, "certificate-card-identity");
         identity.append(el("span", cert.id, "entity-title"));
         const statePills = el("div", undefined, "vhost-policy-pills certificate-state-pills");
-        if (managed) statePills.append(el("small", `${t("certificateManaged")} · ${cert.issuer.provider} / ${cert.issuer.environment}`, "pill live"));
+        if (managed) statePills.append(el("small", `${t("certificateManaged")} / ${cert.issuer.provider} / ${cert.issuer.environment}`, "pill live"));
         else if (certificateUsesExternalFiles(cert)) statePills.append(el("small", t("certificateExternalFiles"), "pill"));
         else statePills.append(el("small", t("certificateManagedFiles"), "pill"));
         if (settings.default_certificate === cert.id) statePills.append(el("small", t("defaultLabel"), "pill live"));
@@ -205,7 +205,7 @@ function renderCertificates() {
         if (usage.groups.notfound.length) usageParts.push(`${usage.groups.notfound.length} 404`);
         if (usage.admin) usageParts.push(t("administration"));
         if (usage.isDefault) usageParts.push(t("defaultLabel"));
-        usageCell.append(el("b", String(usage.count)), el("span", usageParts.join(" · ") || t("certUnassigned"), "fine"));
+        usageCell.append(el("b", String(usage.count)), el("span", usageParts.join(" / ") || t("certUnassigned"), "fine"));
         summary.append(dot, identity, coverageBlock, certificateTimeline(inventory), usageCell, el("span", "", "certificate-row-chevron"));
         box.append(summary);
 
@@ -218,11 +218,11 @@ function renderCertificates() {
         for (const [key, labelKey] of groupDefs) {
             const items = usage.groups[key]; if (!items.length) continue; anyUsage = true;
             const group = el("div", undefined, "certificate-usage-group");
-            group.append(el("span", `${t(labelKey)} · ${items.length}`, "small-label"));
+            group.append(el("span", `${t(labelKey)} / ${items.length}`, "small-label"));
             for (const item of items) {
                 const row = el("div", undefined, "certificate-usage-row");
                 const cover = certificateCoverageState(coverage, item.hosts);
-                const pillText = cover.state === "full" ? t("certificateCovered") : cover.state === "unknown" ? t("certificateCoverageUnknownShort") : `${t("certificateNotCovered")}: ${cover.missing.join(", ")}${item.mismatch ? ` · ${t("certificateMismatchAccepted")}` : ""}`;
+                const pillText = cover.state === "full" ? t("certificateCovered") : cover.state === "unknown" ? t("certificateCoverageUnknownShort") : `${t("certificateNotCovered")}: ${cover.missing.join(", ")}${item.mismatch ? ` / ${t("certificateMismatchAccepted")}` : ""}`;
                 const open = el("button", t("certificateOpen"), "quiet certificate-usage-open"); open.type = "button"; open.dataset.uiIconName = "none"; open.addEventListener("click", item.open);
                 const idCell = el("span", item.id, "mono"); if (item.sni) { const sni = el("span", t("certificateSniAuto"), "pill certificate-usage-sni"); sni.title = t("certificateSniAutoHelp"); idCell.append(" ", sni); }
                 row.append(idCell, el("span", item.hosts.join(", ") || "-", "fine"), el("span", pillText, `pill${cover.state === "full" ? " live" : cover.state === "unknown" ? "" : " warn"}`), open);
@@ -309,7 +309,7 @@ function openCertificateAssign(cert) {
         return { host, hosts, cover, selectable, initial: host.certificate_id === cert.id, checked: host.certificate_id === cert.id };
     });
     certificateAssignState = { cert, rows, filter: "matching", query: "" };
-    $("certificate-assign-title").textContent = `${t("certAssignVhosts")} · ${cert.id}`;
+    $("certificate-assign-title").textContent = `${t("certAssignVhosts")} / ${cert.id}`;
     $("certificate-assign-domains").replaceChildren(...coverage.slice(0, 4).map(host => el("span", host, "pill")), ...(coverage.length > 4 ? [el("span", `+${coverage.length - 4}`, "pill")] : []));
     $("certificate-assign-search").value = "";
     renderCertificateAssign();
@@ -320,7 +320,7 @@ function renderCertificateAssign() {
     const counts = { matching: state.rows.filter(row => row.cover.state === "full").length, assigned: state.rows.filter(row => row.checked).length, all: state.rows.length };
     const filters = $("certificate-assign-filters");
     filters.replaceChildren(...[["matching", "certificateAssignMatching"], ["assigned", "certificateAssignAssigned"], ["all", "certificateFilterAll"]].map(([key, labelKey]) => {
-        const button = el("button", `${t(labelKey)} · ${counts[key]}`); button.type = "button"; button.dataset.uiIconName = "none";
+        const button = el("button", `${t(labelKey)} / ${counts[key]}`); button.type = "button"; button.dataset.uiIconName = "none";
         button.setAttribute("aria-pressed", String(state.filter === key));
         button.addEventListener("click", () => { state.filter = key; renderCertificateAssign(); });
         return button;
@@ -335,7 +335,7 @@ function renderCertificateAssign() {
         const check = document.createElement("input"); check.type = "checkbox"; check.checked = row.checked; check.disabled = !row.selectable && !row.checked;
         check.addEventListener("change", () => { row.checked = check.checked; renderCertificateAssign(); });
         const coverText = row.cover.state === "full" ? t("certificateCoveredAll") : row.cover.state === "unknown" ? t("certificateCoverageUnknownShort") : row.cover.state === "none" ? t("certificateCoverageNone") : `${t("certificateCoveragePartial").replace("{covered}", row.hosts.length - row.cover.missing.length).replace("{total}", row.hosts.length)}`;
-        const coverExtra = row.cover.state !== "full" && row.cover.state !== "unknown" ? (row.host.allow_certificate_mismatch ? ` · ${t("certificateMismatchAccepted")}` : ` · ${t("certificateMismatchRequired")}`) : "";
+        const coverExtra = row.cover.state !== "full" && row.cover.state !== "unknown" ? (row.host.allow_certificate_mismatch ? ` / ${t("certificateMismatchAccepted")}` : ` / ${t("certificateMismatchRequired")}`) : "";
         const now = el("span", undefined, "certificate-assign-now");
         if (row.checked !== row.initial) now.append(el("span", t(row.checked ? "certificateAssignAdd" : "certificateAssignRemove"), `pill ${row.checked ? "warn" : "status-error"}`), " ");
         now.append(el("span", row.host.certificate_id ? (row.host.certificate_id === state.cert.id ? t("certificateAssignThis") : row.host.certificate_id) : t("certificateAssignDefault"), "fine"));
@@ -539,7 +539,7 @@ function occupancyText(used, limit) {
     if (used == null) return "-";
     const usedNumber = Number(used), limitNumber = Number(limit);
     if (!Number.isFinite(limitNumber) || limitNumber <= 0) return fmtBytes(usedNumber);
-    return `${fmtBytes(usedNumber)} / ${fmtBytes(limitNumber)} · ${fmt(usedNumber / limitNumber * 100, 1)}%`;
+    return `${fmtBytes(usedNumber)} / ${fmtBytes(limitNumber)} / ${fmt(usedNumber / limitNumber * 100, 1)}%`;
 }
 function sparklinePoints(values, width = 300, height = 60, padding = 5, peakOverride = null) {
     if (window.rustProxyLocalHistory?.paintDeferred?.()) return "";
@@ -769,7 +769,7 @@ function renderDiagnostics(status, appendSample = true, systemSample = appendSam
     const coldStorage = knownPair(c.cold_bytes, c.cold_limit_bytes, value => fmtBytes(value));
     const coldObjects = knownPair(c.cold_entries, c.cold_limit_entries, value => fmt(value));
     $("cache-cold-storage").textContent = envelope?.config.cache?.cold_enabled === true
-        ? `${coldStorage ?? "-"}${coldObjects == null ? "" : ` · ${coldObjects} ${t("cacheColdStorageObjects")}`}`
+        ? `${coldStorage ?? "-"}${coldObjects == null ? "" : ` / ${coldObjects} ${t("cacheColdStorageObjects")}`}`
         : t("notEnabled");
     $("cache-evictions").textContent = `${fmt(c.evictions)} / ${fmt(c.expired)}`;
     if (appendSample) {

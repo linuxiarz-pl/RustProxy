@@ -247,7 +247,9 @@ impl Page {
             let mut response = Response::new(Body::empty());
             *response.status_mut() = status;
             if let Ok(location) = crate::headers::header_value(&self.redirect_to) {
-                response.headers_mut().insert(::http::header::LOCATION, location);
+                response
+                    .headers_mut()
+                    .insert(::http::header::LOCATION, location);
             }
             response.headers_mut().insert(
                 ::http::header::CACHE_CONTROL,
@@ -383,7 +385,12 @@ pub fn replace_error(response: &mut Response, page: &Page) {
     }
     let mut replacement = page.render(response.status());
     if !matches!(page.kind, Kind::Redirect) {
-        for name in ["www-authenticate", "proxy-authenticate", "allow", "retry-after"] {
+        for name in [
+            "www-authenticate",
+            "proxy-authenticate",
+            "allow",
+            "retry-after",
+        ] {
             for value in response.headers().get_all(name) {
                 replacement.headers_mut().append(name, value.clone());
             }
@@ -426,7 +433,9 @@ pub fn intercept_application_error(
         html: String::new(),
         redirect_to: String::new(),
     };
-    let selected = vhost_pages.error_page(global_pages, code).unwrap_or(&default_page);
+    let selected = vhost_pages
+        .error_page(global_pages, code)
+        .unwrap_or(&default_page);
     let mut body_only = selected.clone();
     if !matches!(body_only.kind, Kind::Redirect) {
         body_only.status = None;

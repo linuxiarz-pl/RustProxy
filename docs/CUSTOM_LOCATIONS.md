@@ -1,6 +1,6 @@
 # Custom locations and path rules
 
-Custom locations add exceptions to a Vhost's normal source. They are **not** required for the root path `/`: any request not matched by a custom rule continues to the Vhost's main backend pool or Web Service. Configure them under **Vhosts → Edit → Custom locations**.
+Custom locations add exceptions to a Vhost's normal source. They are **not** required for the root path `/`: any request not matched by a custom rule continues to the Vhost's main backend pool or Web Service. Configure them under **Vhosts / Edit / Custom locations**.
 
 ## Panel layout
 
@@ -76,7 +76,7 @@ Example: beta testers by header, office network with a staff cookie for the whol
 
 ### Routing tester
 
-**Vhosts → Edit → Custom locations → Test routing** evaluates the unsaved draft in the browser: enter a method, URL, client IP, country and headers (cookies as a `Cookie:` header) to see which location wins, why every other location was skipped (path ✓/✗ and each condition ✓/✗), the backend or hash target and whether the cache is bypassed. Its matching logic is checked against the proxy with the shared cases in `tests/fixtures/routing_conditions_cases.json`. Regular expressions are run by the browser engine, which covers the common syntax; the server always validates the saved configuration.
+**Vhosts / Edit / Custom locations / Test routing** evaluates the unsaved draft in the browser: enter a method, URL, client IP, country and headers (cookies as a `Cookie:` header) to see which location wins, why every other location was skipped (path ✓/✗ and each condition ✓/✗), the backend or hash target and whether the cache is bypassed. Its matching logic is checked against the proxy with the shared cases in `tests/fixtures/routing_conditions_cases.json`. Regular expressions are run by the browser engine, which covers the common syntax; the server always validates the saved configuration.
 
 ## Actions
 
@@ -98,7 +98,7 @@ Example: beta testers by header, office network with a staff cookie for the whol
 The VCL importer is **not a VCL runtime**: it does not import arbitrary
 `set req.url = regsub(req.url, ...)`, `set req.http.Host`, or
 `set req.backend_hint = ...` commands. Configure the equivalent reverse-proxy
-route through **Vhosts → Edit → Custom locations**, without writing a VCL
+route through **Vhosts / Edit / Custom locations**, without writing a VCL
 script. Unlike VCL, the location rewrite matches the **path only** and keeps
 the original query string automatically.
 
@@ -122,9 +122,9 @@ Configure:
    authority rather than `domena.xx.pl`. With port 80, the `Host` field is
    `storage.local:80` (not the bare `storage.local` literal).
 2. Add a **Proxy** custom location with **Regex** path match `^(/.*)$`,
-   **Rewrite → Regex** and replacement `/v1/qwqwqwqwq$1`. Choose
+   **Rewrite / Regex** and replacement `/v1/qwqwqwqwq$1`. Choose
    **one specific backend**: `nazwa_backendu`. This includes the root path.
-3. Under **Options → Headers** for that location, add a **Request / Remove**
+3. Under **Options / Headers** for that location, add a **Request / Remove**
    operation on `Cookie` (this removes **all** request cookies). If sessions
    are used by the origin, do not remove them; use a narrower cookie-removal
    cache rule where appropriate.
@@ -148,9 +148,9 @@ Each location can add request/response header operations (`set`, `append`, `remo
 
 Mark a location **Internal** to make it unavailable to ordinary public URI matching. A Vhost or location may direct specific origin responses (`403`, `404`, `500`, `502`, `503`, `504`) to a named internal location ID in the same Vhost. The dispatch is internal, not a browser redirect; request context and access evaluation are preserved. Invalid targets or loops are rejected.
 
-In the panel, the Vhost **Locations** tab has an **Error fallback (error_page)** section for the main route (requests not matched by any location), and each location has the same two controls under **Options → Errors**: the fallback location (suggestions list the enabled internal locations) and a status picker. A location's fallback applies only to requests it handles; it does not inherit the Vhost-level fallback. The statuses are inactive until a fallback location is set, and at least one status stays selected.
+In the panel, the Vhost **Locations** tab has an **Error fallback (error_page)** section for the main route (requests not matched by any location), and each location has the same two controls under **Options / Errors**: the fallback location (suggestions list the enabled internal locations) and a status picker. A location's fallback applies only to requests it handles; it does not inherit the Vhost-level fallback. The statuses are inactive until a fallback location is set, and at least one status stays selected.
 
-If all you need is a different error **page body**, use **Vhost → Pages → Intercept application error responses**, which keeps the original status without making a second origin request.
+If all you need is a different error **page body**, use **Vhost / Pages / Intercept application error responses**, which keeps the original status without making a second origin request.
 
 ## Not an Nginx configuration parser
 

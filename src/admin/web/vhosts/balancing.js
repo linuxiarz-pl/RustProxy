@@ -182,7 +182,7 @@ function balancingEditor(parent, options) {
         keyCell.append(el("code", row.key));
         target.append(el("strong", row.member || "-"));
         if (row.member) counts.set(row.member, (counts.get(row.member) || 0) + 1);
-        if (row.previous && row.member !== row.previous) { moved++; tr.classList.add("is-moved"); target.append(el("span", ` ← ${row.previous}`, "lb-moved")); }
+        if (row.previous && row.member !== row.previous) { moved++; tr.classList.add("is-moved"); target.append(el("span", ` (${t("lbSimPrevious")} ${row.previous})`, "lb-moved")); }
       }
       tr.append(keyCell, target); table.append(tr);
     }
@@ -197,7 +197,7 @@ function balancingEditor(parent, options) {
     for (const [id, share, count] of entries) {
       const row = el("div", undefined, "lb-bar"), track = el("span", undefined, "lb-bar-track"), fill = el("span", undefined, "lb-bar-fill");
       fill.style.width = `${Math.round(share * 100)}%`; track.append(fill);
-      row.append(el("span", id, "lb-bar-label"), track, el("span", `${Math.round(share * 100)}%${count !== undefined ? ` · ${count}` : ""}`, "lb-bar-value")); bars.append(row);
+      row.append(el("span", id, "lb-bar-label"), track, el("span", `${Math.round(share * 100)}%${count !== undefined ? ` / ${count}` : ""}`, "lb-bar-value")); bars.append(row);
     }
     return bars;
   };

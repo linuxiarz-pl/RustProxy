@@ -68,7 +68,7 @@
                 </button>
             </div>
             <button class="sidebar-collapse" id="sidebar-collapse-toggle" type="button" aria-controls="main-navigation"
-                aria-expanded="true"><span class="sidebar-collapse-icon" aria-hidden="true">«</span><b
+                aria-expanded="true"><span class="sidebar-collapse-icon" aria-hidden="true">−</span><b
                     class="sidebar-collapse-label">Collapse menu</b></button>
         </aside>
         <main>
@@ -524,7 +524,7 @@
                                             <dd id="mb-free">-</dd>
                                         </div>
                                         <div class="pr-row">
-                                            <dt data-i18n="memoryAllocatorMmap">Large blocks (mmap) · count</dt>
+                                            <dt data-i18n="memoryAllocatorMmap">Large blocks (mmap) / count</dt>
                                             <dd id="mb-mmap">-</dd>
                                         </div>
                                     </dl>
@@ -962,7 +962,7 @@
                         Docker agents. Map names and aliases, select the Docker host IP, and inspect/tune live backend
                         health for every published service.</p>
                     <article class="card docker-toolbar">
-                        <div><span class="small-label" data-i18n="dockerDiscovery">DOCKER DISCOVERY</span>
+                        <div>
                             <h2 data-i18n="dockerVhosts">Docker vhosts</h2>
                         </div>
                         <div class="toolbar-actions"><label class="sr-only" data-i18n="dockerSearch"
@@ -1076,7 +1076,7 @@
                     <div class="vhost-layout stream-layout">
                         <article class="card">
                             <div class="card-heading">
-                                <div><span class="small-label" data-i18n="streamLayer4">LAYER 4 / TCP + UDP</span>
+                                <div>
                                     <h2 data-i18n="streamList">Streams</h2>
                                 </div>
                                 <div class="vhost-list-tools">
@@ -1146,7 +1146,6 @@
                     <div class="section-heading certificate-workspace-heading">
                         <div>
                             <h2 data-i18n="certificateLibrary"></h2>
-                            <p class="fine" data-i18n="certificateWorkspaceHelp"></p>
                         </div>
                         <button class="primary" data-i18n="addCertificate" id="certificate-new" type="button"></button>
                     </div>
@@ -1242,7 +1241,6 @@
                             data-certificate-page="generate" id="certificate-page-generate" role="tabpanel" hidden="">
                             <div class="certificate-section-intro">
                                 <h3 data-i18n="certificateGenerateTitle"></h3>
-                                <p class="fine" data-i18n="certificateGenerateHelp"></p>
                             </div>
                             <article class="card certificate-operation-card" id="acme-issue-status-card">
                                 <div class="certificate-operation-heading">
@@ -1708,7 +1706,7 @@
                         <h2 data-i18n="metricsHistoryEmptyTitle">Nothing is being collected per object yet</h2>
                         <p class="fine" data-i18n="metricsHistoryEmptyText">Turn on vhost, backend, Web Service or
                             Docker
-                            history in Settings → Local metrics → Per-object history. Data is written only while an
+                            history in Settings / Local metrics / Per-object history. Data is written only while an
                             object changes.</p>
                         <button class="primary" data-i18n="metricsHistoryEnable" id="mh-empty-settings"
                             type="button">Enable in settings</button>
@@ -1826,10 +1824,10 @@
                             <div class="function-live-chart-footer">
                                 <label class="function-live-chart-samples"><span
                                         data-i18n="liveChartSamples">Samples</span><select id="cache-live-samples">
-                                        <option value="60">60 · ~3 min</option>
-                                        <option value="120">120 · ~6 min</option>
-                                        <option value="300">300 · ~15 min</option>
-                                        <option value="600">600 · ~30 min</option>
+                                        <option value="60">60 / ~3 min</option>
+                                        <option value="120">120 / ~6 min</option>
+                                        <option value="300">300 / ~15 min</option>
+                                        <option value="600">600 / ~30 min</option>
                                     </select></label>
                                 <div class="function-live-chart-legend">
                                     <span class="cache-hit-key"><i></i>HIT <b id="cache-live-hit-rate">0.0/s</b></span>
@@ -1990,10 +1988,10 @@
                             <div class="function-live-chart-footer">
                                 <label class="function-live-chart-samples"><span
                                         data-i18n="liveChartSamples">Samples</span><select id="transform-live-samples">
-                                        <option value="60">60 · ~3 min</option>
-                                        <option value="120">120 · ~6 min</option>
-                                        <option value="300">300 · ~15 min</option>
-                                        <option value="600">600 · ~30 min</option>
+                                        <option value="60">60 / ~3 min</option>
+                                        <option value="120">120 / ~6 min</option>
+                                        <option value="300">300 / ~15 min</option>
+                                        <option value="600">600 / ~30 min</option>
                                     </select></label>
                                 <div class="function-live-chart-legend">
                                     <span class="transform-applied-key"><i></i><span
@@ -2090,7 +2088,7 @@
                 <section class="panel" hidden="" id="panel-filelogs">
                     <article class="card file-logs-workspace">
                         <div class="card-heading">
-                            <div><span class="small-label" data-i18n="fileLogsMode">LOCAL / READ-ONLY / BOUNDED</span>
+                            <div>
                                 <h2 data-i18n="fileLogsTitle">Stored log explorer</h2>
                             </div>
                             <div class="file-logs-heading-actions">
@@ -2139,7 +2137,6 @@
                                 <p class="fine" data-i18n="fileLogsSearchHelpText">Use field:value clauses. Clauses are
                                     joined with AND; prefix a clause with ! to exclude it. Quotes keep spaces
                                     together.</p>
-                                <p class="fine" data-i18n="fileLogsSyntaxTryHint">Tap an example to use it:</p>
                                 <div class="file-log-syntax-examples">
                                     <button class="quiet" type="button">status:&gt;=500</button>
                                     <button class="quiet" type="button">req: GET AND !country: PL</button>
@@ -2175,7 +2172,7 @@
                         </div>
                         <section class="file-log-advanced-parser" id="file-log-view-counts" role="tabpanel"
                             aria-labelledby="file-log-tab-counts" hidden>
-                            <h3 data-i18n="fileLogsAdvancedParser">Advanced parser · repeated values</h3>
+                            <h3 data-i18n="fileLogsAdvancedParser">Advanced parser / repeated values</h3>
                             <form class="file-log-aggregate-form" id="file-log-aggregate-form">
                                 <label><span data-i18n="fileLogsAggregateField">Field to count</span><input
                                         id="file-log-aggregate-field" list="file-log-field-suggestions" maxlength="128"
@@ -2310,7 +2307,7 @@
                             data-settings-page="appearance" hidden="" id="settings-page-appearance" role="tabpanel">
                             <div class="card edit-form appearance-settings-card">
                                 <div class="card-heading">
-                                    <div><span class="small-label" data-i18n="appearanceEyebrow">INTERFACE</span>
+                                    <div>
                                         <h2 data-i18n="appearance">Appearance</h2>
                                     </div>
                                 </div>
@@ -2318,8 +2315,7 @@
                                     administrator account and follow you between sessions.</p>
                                 <section class="appearance-section">
                                     <div class="appearance-section-heading">
-                                        <div><span class="small-label"
-                                                data-i18n="appearanceInterfaceSection">INTERFACE</span>
+                                        <div>
                                             <h3 data-i18n="appearanceInterfaceTitle">Interface</h3>
                                         </div><button class="quiet appearance-section-reset"
                                             data-appearance-reset="interface" data-i18n="resetSection"
@@ -2362,10 +2358,7 @@
                                                 across all actions and dialog tabs.</small></label>
                                         <label class="check appearance-interface-icons-setting"><input class="switch"
                                                 id="ui-interface-icons" type="checkbox" /><span><b
-                                                    data-i18n="interfaceIcons">Show SVG interface icons</b><small
-                                                    data-i18n="interfaceIconsHelp">Adds semantic SVG icons to
-                                                    navigation,
-                                                    actions, tabs and dialogs.</small></span></label>
+                                                    data-i18n="interfaceIcons">Show SVG interface icons</b></span></label>
                                         <label class="check appearance-logo-animation-setting"><input class="switch"
                                                 id="ui-logo-animation" type="checkbox" /><span><b
                                                     data-i18n="logoAnimation">Animate logo</b><small
@@ -2401,7 +2394,7 @@
                                 </section>
                                 <section class="appearance-section">
                                     <div class="appearance-section-heading">
-                                        <div><span class="small-label" data-i18n="appearanceChartsSection">CHARTS</span>
+                                        <div>
                                             <h3 data-i18n="appearanceChartsTitle">Charts</h3>
                                         </div><button class="quiet appearance-section-reset"
                                             data-appearance-reset="charts" data-i18n="resetSection" type="button">Reset
@@ -2410,7 +2403,7 @@
                                     <div class="appearance-settings-grid appearance-chart-settings">
                                         <label><span data-i18n="chartStyle">Chart style</span><select
                                                 id="ui-chart-style">
-                                                <option data-i18n="chartStyleDefault" value="default">Default · follows
+                                                <option data-i18n="chartStyleDefault" value="default">Default / follows
                                                     theme</option>
                                                 <option data-i18n="chartStyleSoft" value="soft">Soft</option>
                                                 <option data-i18n="chartStyleTechnical" value="technical">Technical
@@ -2433,19 +2426,19 @@
                                                 </option>
                                                 <option data-i18n="chartStyleColorblind" value="colorblind">Colorblind
                                                     safe</option>
-                                                <option data-i18n="chartStyleOlive" value="olive">Olive · Dark theme
+                                                <option data-i18n="chartStyleOlive" value="olive">Olive / Dark theme
                                                 </option>
-                                                <option data-i18n="chartStyleMint" value="mint">Mint · Ultra dark theme
+                                                <option data-i18n="chartStyleMint" value="mint">Mint / Ultra dark theme
                                                 </option>
-                                                <option data-i18n="chartStyleSage" value="sage">Sage · Light theme
+                                                <option data-i18n="chartStyleSage" value="sage">Sage / Light theme
                                                 </option>
-                                                <option data-i18n="chartStyleCream" value="cream">Cream · Warm cream
+                                                <option data-i18n="chartStyleCream" value="cream">Cream / Warm cream
                                                     theme</option>
-                                                <option data-i18n="chartStyleGraphite" value="graphite">Graphite ·
+                                                <option data-i18n="chartStyleGraphite" value="graphite">Graphite /
                                                     Graphite theme</option>
-                                                <option data-i18n="chartStyleEspresso" value="espresso">Espresso ·
+                                                <option data-i18n="chartStyleEspresso" value="espresso">Espresso /
                                                     Espresso theme</option>
-                                                <option data-i18n="chartStyleMist" value="mist">Mist · Mist theme
+                                                <option data-i18n="chartStyleMist" value="mist">Mist / Mist theme
                                                 </option>
                                             </select></label>
                                         <label class="check appearance-chart-axes-setting"><input class="switch"
@@ -2476,8 +2469,7 @@
                                 </section>
                                 <section class="appearance-section">
                                     <div class="appearance-section-heading">
-                                        <div><span class="small-label" data-i18n="appearanceDataSection">TABLES /
-                                                LOGS</span>
+                                        <div>
                                             <h3 data-i18n="appearanceTablesTitle">Tables and logs</h3>
                                         </div><button class="quiet appearance-section-reset"
                                             data-appearance-reset="tables" data-i18n="resetSection" type="button">Reset
@@ -2495,8 +2487,7 @@
                                 </section>
                                 <section class="appearance-section">
                                     <div class="appearance-section-heading">
-                                        <div><span class="small-label"
-                                                data-i18n="appearanceDashboardSection">DASHBOARD</span>
+                                        <div>
                                             <h3 data-i18n="dashboardLayout">Dashboard layout</h3>
                                         </div><button class="quiet appearance-section-reset"
                                             data-appearance-reset="dashboard" data-i18n="resetSection"
@@ -2632,8 +2623,6 @@
                                 <div class="card-heading">
                                     <h2 data-i18n="httpConnections">HTTP connections</h2>
                                 </div>
-                                <p class="fine" data-i18n="httpConnectionsHelp">Connection lifecycle and transport
-                                    limits for HTTP/2 and HTTP/3.</p>
                                 <nav aria-label="HTTP connection settings" class="settings-tabs sub-tabs"
                                     id="http-settings-tabs" role="tablist">
                                     <button aria-selected="true" data-http-settings-tab="http2" data-i18n="http2Tab"
@@ -3018,7 +3007,7 @@
                                             type="number" />
                                         <p class="fine" data-i18n="compressionHelp">Negotiates Accept-Encoding using
                                             client
-                                            q-values and zstd → br → gzip → deflate as the server preference for equal
+                                            q-values and zstd, br, gzip, deflate as the server preference for equal
                                             quality.
                                             Cookies, Authorization, Set-Cookie, private and no-store responses may be
                                             compressed. Existing Content-Encoding, ranges, SSE, upgrades and
@@ -3519,8 +3508,7 @@
                             data-settings-page="local-metrics" hidden id="settings-page-local-metrics" role="tabpanel">
                             <form class="card edit-form" id="local-metrics-form">
                                 <div class="card-heading">
-                                    <div><span class="small-label" data-i18n="localMetricsSubtitle">LOCAL
-                                            OBSERVABILITY</span>
+                                    <div>
                                         <h2 data-i18n="localMetricsTitle">Local metrics</h2>
                                     </div>
                                     <span class="pill">SQLite + Zstandard</span>
@@ -3558,7 +3546,7 @@
                                                         </option>
                                                         <option data-i18n="localMetricsDays" value="days">days</option>
                                                     </select></span>
-                                                <small data-i18n="localMetricsRetentionNote">1 hour to 365 days ·
+                                                <small data-i18n="localMetricsRetentionNote">1 hour to 365 days /
                                                     24-hour default</small>
                                             </label>
                                             <label class="local-metrics-control" for="local-metrics-sampling">
@@ -3637,7 +3625,7 @@
                                                     <span><strong data-i18n="localMetricsEntityVhosts">Vhost
                                                             traffic</strong><small
                                                             data-i18n="localMetricsEntityVhostsNote">Requests, errors,
-                                                            bytes, active requests and p95 latency per vhost · Vhosts
+                                                            bytes, active requests and p95 latency per vhost / Vhosts
                                                             tab</small></span>
                                                 </label>
                                                 <label class="check local-metrics-switch"
@@ -3647,7 +3635,7 @@
                                                     <span><strong data-i18n="localMetricsEntityBackends">Backend
                                                             pools</strong><small
                                                             data-i18n="localMetricsEntityBackendsNote">Upstream
-                                                            requests, errors, bytes, active and probe latency per pool ·
+                                                            requests, errors, bytes, active and probe latency per pool /
                                                             Vhosts tab</small></span>
                                                 </label>
                                                 <label class="check local-metrics-switch"
@@ -3657,7 +3645,7 @@
                                                     <span><strong data-i18n="localMetricsEntityWeb">Web Services
                                                             (www)</strong><small
                                                             data-i18n="localMetricsEntityWebNote">Requests, 5xx, body
-                                                            bytes and time to headers per service · Web Server
+                                                            bytes and time to headers per service / Web Server
                                                             tab</small></span>
                                                 </label>
                                                 <label class="check local-metrics-switch"
@@ -3668,7 +3656,7 @@
                                                             hosts</strong><small
                                                             data-i18n="localMetricsEntityDockerNote">CPU, memory,
                                                             network, containers and published-service traffic per agent
-                                                            · Docker tab</small></span>
+                                                            / Docker tab</small></span>
                                                 </label>
                                                 <small data-i18n="localMetricsEntitiesNote">Optional, off by default. A
                                                     row is written only while an object changes,
@@ -3727,9 +3715,9 @@
                                                 SHM</span>
                                         </div>
                                         <div class="local-metrics-storage-changes">
-                                            <div><span data-i18n="localMetricsGrowth1h">Change · 1 h</span><strong
+                                            <div><span data-i18n="localMetricsGrowth1h">Change / 1 h</span><strong
                                                     id="local-metrics-growth-1h">-</strong></div>
-                                            <div><span data-i18n="localMetricsGrowth24h">Change · 24 h</span><strong
+                                            <div><span data-i18n="localMetricsGrowth24h">Change / 24 h</span><strong
                                                     id="local-metrics-growth-24h">-</strong></div>
                                         </div>
                                         <p class="notice local-metrics-forecast" aria-live="polite">
@@ -3788,7 +3776,7 @@
                             hidden="" id="settings-page-logging" role="tabpanel">
                             <div class="card edit-form" id="logging-settings-card">
                                 <div class="card-heading">
-                                    <div><span class="small-label" data-i18n="loggingMode">JSON / ASYNC / BOUNDED</span>
+                                    <div>
                                         <h2 data-i18n="loggingTitle">Structured access logging</h2>
                                     </div><span class="pill live" data-i18n="hotApply">LIVE APPLY</span>
                                 </div>
@@ -4201,7 +4189,7 @@
                                     <p class="fine"><span data-i18n="alertSettingsDockerHint">Docker alerts are
                                             configured in</span>
                                         <a href="/settings?tab=docker-agents"
-                                            data-i18n="alertSettingsDockerLink">Settings → Docker agents</a>.
+                                            data-i18n="alertSettingsDockerLink">Settings / Docker agents</a>.
                                     </p>
                                 </section>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
@@ -4267,7 +4255,7 @@
                                             type="checkbox" checked /><span>gzip</span></label>
                                 </div>
                                 <p class="fine" data-i18n="panelCompressionHelp">The browser negotiates the best
-                                    supported encoding (equal quality: Zstd → Brotli → gzip). Disable all to send
+                                    supported encoding (equal quality: Zstd / Brotli / gzip). Disable all to send
                                     uncompressed panel assets. Applies immediately; a reverse proxy may forward or
                                     re-encode the response.</p>
                                 <p class="fine" id="admin-status" role="status"></p>
@@ -4485,12 +4473,10 @@
                                             <dt data-i18n="runtimePython">Python</dt>
                                             <dd id="runtime-python">-</dd>
                                         </div>
-                                        <span aria-hidden="true">→</span>
                                         <div class="pr-chip" id="system-info-pip-chip">
                                             <dt data-i18n="runtimePip">pip</dt>
                                             <dd id="runtime-pip">-</dd>
                                         </div>
-                                        <span aria-hidden="true">→</span>
                                         <div class="pr-chip" id="system-info-certbot-chip">
                                             <dt data-i18n="runtimeCertbot">Certbot</dt>
                                             <dd id="runtime-certbot">-</dd>
@@ -4534,8 +4520,8 @@
                             </div>
                             <article class="card system-info-footer">
                                 <dl class="pr-chips" id="runtime-statistics-source"></dl>
-                                <span class="fine"><span data-i18n="systemInfoFooter">Read-only · unavailable metrics
-                                        are not estimated</span> · <a class="docs-link" data-i18n="systemInfoDocs"
+                                <span class="fine"><span data-i18n="systemInfoFooter">Read-only / unavailable metrics
+                                        are not estimated</span> / <a class="docs-link" data-i18n="systemInfoDocs"
                                         href="/docs#doc=docs%2FMONITORING.md&amp;section=system-information"
                                         rel="noopener noreferrer" target="_blank">Documentation</a></span>
                             </article>
@@ -4704,10 +4690,8 @@
                         <section aria-labelledby="settings-tab-security" class="settings-page"
                             data-settings-page="security" hidden="" id="settings-page-security" role="tabpanel">
                             <div class="security-page-heading">
-                                <div><span class="small-label" data-i18n="security">Security</span>
-                                    <h2 data-i18n="securityTitle">Access stays deliberate.</h2>
-                                    <p class="fine" data-i18n="securityDescription">Sessions, credentials and host
-                                        access policies in one place.</p>
+                                <div>
+                                    <h2 data-i18n="security">Security</h2>
                                 </div>
                                 <button class="outline" data-i18n="securityAuditOpen" id="security-audit-open"
                                     type="button">Administration audit</button>
@@ -4868,7 +4852,7 @@
         id="cache-vcl-guide-dialog">
         <div class="window-heading cache-guide-dialog-heading">
             <div>
-                <span class="small-label" data-i18n="cacheGuideEyebrow">CACHE SETTINGS · VCL SUBSET</span>
+                <span class="small-label" data-i18n="cacheGuideEyebrow">CACHE SETTINGS / VCL SUBSET</span>
                 <h2 data-i18n="cacheGuideTitle" id="cache-vcl-guide-title">Practical cache &amp; VCL guide</h2>
             </div>
             <button class="outline" data-i18n="close" id="cache-vcl-guide-close" type="button">Close</button>
@@ -6382,7 +6366,7 @@ log_errors = On</code></pre>
             <dl class="about-meta">
                 <div>
                     <dt data-i18n="aboutAuthor">Author</dt>
-                    <dd>Mateusz Gruszczyński · linuxiarz.pl</dd>
+                    <dd>Mateusz Gruszczyński / linuxiarz.pl</dd>
                 </div>
                 <div>
                     <dt data-i18n="aboutLicense">License</dt>

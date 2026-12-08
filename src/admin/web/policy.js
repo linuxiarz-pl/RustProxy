@@ -161,7 +161,7 @@ window.rustProxyPolicy = (() => {
         if (group) return value[group].length ? `(${value[group].map(item => describe(item, depth + 1)).join(group === "all" ? " AND " : " OR ")})` : t(group === "all" ? "policyConditionAlways" : "policyConditionNever");
         if (value.not) return `NOT (${describe(value.not, depth + 1)})`;
         if (value.acl) return `ACL: ${value.acl}`;
-        if (typeof value.fetch === "string" && (value.values === undefined || Array.isArray(value.values))) return `${value.fetch} ${value.operator || ""}${value.operator === "exists" ? "" : ` ${(value.values || []).map(item => JSON.stringify(item)).join(" | ")}`}${value.ignore_case ? ` · ${t("policyIgnoreCase")}` : ""}`;
+        if (typeof value.fetch === "string" && (value.values === undefined || Array.isArray(value.values))) return `${value.fetch} ${value.operator || ""}${value.operator === "exists" ? "" : ` ${(value.values || []).map(item => JSON.stringify(item)).join(" | ")}`}${value.ignore_case ? ` / ${t("policyIgnoreCase")}` : ""}`;
         return JSON.stringify(value);
       };
       const refreshConditions = () => {

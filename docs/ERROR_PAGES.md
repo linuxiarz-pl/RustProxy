@@ -4,15 +4,15 @@ RustProxy 0.42.3 offers three **Cloudflare-style (offline)** designs alongside t
 
 ## Where to select a page
 
-- **Settings → Pages:** select `Cloudflare-style (offline)` for an individual HTTP error code, or for the direct-IP and unknown-host response. **Switch all to Cloudflare style** sets both host-level pages plus all 11 configurable global error codes in the **draft**. Select **Save** to publish. This does not rewrite any per-Vhost overrides.
-- **Vhost → Pages:** select it for a custom error response or a missing-path fallback. **Switch all to Cloudflare style** changes response, fallback and all 11 supported error codes for **this Vhost**; it also enables application-error interception for those codes so origin 4xx/5xx responses use the selected pages. **Save** saves the Vhost. The button does not change other Vhosts.
-- **404 hosts → Response type:** choose a Cloudflare-style status page, welcome page or placeholder and a supported error status. The standalone 404 host remains restricted to error HTTP statuses.
+- **Settings / Pages:** select `Cloudflare-style (offline)` for an individual HTTP error code, or for the direct-IP and unknown-host response. **Switch all to Cloudflare style** sets both host-level pages plus all 11 configurable global error codes in the **draft**. Select **Save** to publish. This does not rewrite any per-Vhost overrides.
+- **Vhost / Pages:** select it for a custom error response or a missing-path fallback. **Switch all to Cloudflare style** changes response, fallback and all 11 supported error codes for **this Vhost**; it also enables application-error interception for those codes so origin 4xx/5xx responses use the selected pages. **Save** saves the Vhost. The button does not change other Vhosts.
+- **404 hosts / Response type:** choose a Cloudflare-style status page, welcome page or placeholder and a supported error status. The standalone 404 host remains restricted to error HTTP statuses.
 
-The two new designs are also selectable in Settings → Pages and Vhost → Pages. They show a welcome or placeholder message without implying an HTTP success/error code; the actual HTTP status remains independently configurable. Existing configuration stays unchanged until an administrator explicitly selects a template or uses the new bulk button and saves. A bulk button changes only the current form draft; it does not save automatically. The per-Vhost bulk action enables both the Vhost error override and interception of supported origin errors for that Vhost. A per-Vhost page takes precedence only when the Vhost error override is enabled (or legacy local pages implicitly enable it). Authorization provider responses/redirects remain protected by the existing authentication flow.
+The two new designs are also selectable in Settings / Pages and Vhost / Pages. They show a welcome or placeholder message without implying an HTTP success/error code; the actual HTTP status remains independently configurable. Existing configuration stays unchanged until an administrator explicitly selects a template or uses the new bulk button and saves. A bulk button changes only the current form draft; it does not save automatically. The per-Vhost bulk action enables both the Vhost error override and interception of supported origin errors for that Vhost. A per-Vhost page takes precedence only when the Vhost error override is enabled (or legacy local pages implicitly enable it). Authorization provider responses/redirects remain protected by the existing authentication flow.
 
 ## Redirects instead of default response pages
 
-In **Settings → Pages → Default responses**, select **HTTP redirect** for
+In **Settings / Pages / Default responses**, select **HTTP redirect** for
 **Direct IP access**, **Unknown hostname**, or an individual global error
 status. Enter an absolute `http://` or `https://` destination URL and choose
 `301` (permanent), `302` (temporary) or `308` (permanent; preserves the
@@ -37,7 +37,7 @@ For example, `direct_ip` can redirect visitors to a named public site:
 a fragment. Avoid loops: a redirect back to the same IP/host with the same
 conditions will repeat. The preview intentionally does **not** follow the
 destination. Redirect response codes are not available for other page modes.
-Local **Vhost → Pages** response/fallback and individual error-page editors
+Local **Vhost / Pages** response/fallback and individual error-page editors
 also offer redirect mode. Ordinary HTML page modes keep their existing status
 rules and response body. Unlike static pages, redirect mode works for all
 HTTP methods. A `308` keeps the request method when a client follows it;
@@ -45,7 +45,7 @@ applications should verify their clients' redirect behavior.
 
 ## Explicit per-Vhost error override
 
-At the top of **Vhost → Pages**, enable **Override global error pages for this
+At the top of **Vhost / Pages**, enable **Override global error pages for this
 Vhost** before editing local error pages by status, following the TLS tab's
 switch-first layout. When disabled, the per-status editor is visibly inactive
 and cannot be used; global pages are served. Enabling the switch unlocks that
@@ -106,7 +106,7 @@ Select the template for one global HTTP status without changing other error page
 }
 ```
 
-This is a fragment of configuration, not a complete replacement document. In the panel, set **Settings → Pages → 502 → Cloudflare-style (offline)** and save the section.
+This is a fragment of configuration, not a complete replacement document. In the panel, set **Settings / Pages / 502 / Cloudflare-style (offline)** and save the section.
 
 For a welcome or placeholder response use `"kind": "cloudflare_welcome"` or `"kind": "cloudflare_placeholder"` in the same Page object. Use `"kind": "empty", "status": 204` for a no-content response.
 

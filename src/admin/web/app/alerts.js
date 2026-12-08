@@ -49,7 +49,7 @@ window.rustProxyAlerts = (() => {
         const box = el("ul", undefined, "app-alert-list");
         for (const alert of alerts) {
             const item = el("li", undefined, `is-${alert.severity}`);
-            item.append(el("span", alert.severity === "error" ? "●" : alert.severity === "info" ? "i" : "▲", "app-alert-icon"), el("span", text(alert)));
+            item.append(el("span", alert.severity === "error" ? "!" : alert.severity === "info" ? "i" : "!", "app-alert-icon"), el("span", text(alert)));
             const link = LINKS[alert.kind];
             if (link) { const anchor = el("a", t("alertOpen")); anchor.href = link; item.append(anchor); }
             box.append(item);

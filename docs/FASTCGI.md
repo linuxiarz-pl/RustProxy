@@ -4,7 +4,7 @@ RustProxy can serve executable application scripts through **existing external F
 
 ## Supported backends
 
-Select **Web Server → Web Service → PHP-FPM / FastCGI → Handler** (or edit a shared profile). The persisted field is `php.handler` for backwards compatibility; older `php` configurations still default to `php_fpm`.
+Select **Web Server / Web Service / PHP-FPM / FastCGI / Handler** (or edit a shared profile). The persisted field is `php.handler` for backwards compatibility; older `php` configurations still default to `php_fpm`.
 
 | Handler (`php.handler`) | Use | Example `php.endpoint` | Example `php.extensions` |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ Select **Web Server → Web Service → PHP-FPM / FastCGI → Handler** (or edit
 
 All handlers support Unix sockets (`unix:/absolute/path.sock`) and local TCP (`tcp:127.0.0.1:port` or `tcp:[::1]:port`). TCP is deliberately restricted to loopback. FastCGI must **not** be exposed on a public interface. The backend process must already be running, and the RustProxy service account must be able to connect to its socket. The configured `php.extensions` determine which *existing files* are executable; everything else follows static-file policy, except that a `fcgiwrap` Web Service deliberately refuses to serve ordinary files and directory listings to avoid leaking CGI source or adjacent configuration. PHP extensions can only be assigned to `php_fpm`; `PHP_VALUE` and `PHP_ADMIN_VALUE` are PHP-FPM-only.
 
-The existing **PHP-FPM profiles** section also stores the new handler choices without changing existing profile IDs. The editor generates a unique ID from the profile name; use **Change** to provide a manual ID. A saved ID can be changed only while no Web Service refers to it; otherwise it is locked and the panel lists the Web Services that use it. Create a separate Web Service/profile for different document roots, handler types, sockets, or trust boundaries. Each Web Service has one FastCGI handler; combine several services under one domain with **Vhost → Custom locations** rather than attempting to paste Nginx `location` or `fastcgi_pass` directives.
+The existing **PHP-FPM profiles** section also stores the new handler choices without changing existing profile IDs. The editor generates a unique ID from the profile name; use **Change** to provide a manual ID. A saved ID can be changed only while no Web Service refers to it; otherwise it is locked and the panel lists the Web Services that use it. Create a separate Web Service/profile for different document roots, handler types, sockets, or trust boundaries. Each Web Service has one FastCGI handler; combine several services under one domain with **Vhost / Custom locations** rather than attempting to paste Nginx `location` or `fastcgi_pass` directives.
 
 ## How paths are mapped
 
@@ -59,7 +59,7 @@ Create a **Vhost** bound to the HTTP and HTTPS listeners, select the appropriate
 
 | Match type | Path/pattern | Source | Path rewrite mode and value |
 | --- | --- | --- | --- |
-| `regex` | `^/console/cgi-bin/(.*\.cgi(?:/.*)?)$` | `console-cgi` | `regex` → `/$1` |
+| `regex` | `^/console/cgi-bin/(.*\.cgi(?:/.*)?)$` | `console-cgi` | `regex` / `/$1` |
 | `prefix` | `/console/` | `console-web` | `strip_prefix` |
 | `exact` | `/` | Redirect to `/console/` (302) | Not applicable |
 | `exact` | `/console` | Redirect to `/console/` (301) | Not applicable |
@@ -74,7 +74,7 @@ The following is a **site-specific example** of the generic three-service arrang
 
 **Prerequisites:** Nagios static/PHP files are under `/usr/local/nagios/share/`, executable CGI files under `/usr/local/nagios/sbin/`, PHP-FPM is listening on `unix:/run/php/php8.3-fpm.sock` and fcgiwrap on `unix:/run/fcgiwrap.socket`. Verify that the RustProxy operating-system account can read the site, traverse both document roots and connect to both Unix sockets. Do not change socket permissions to world-writable as a workaround. CGI programs may require Nagios-specific OS users/groups to read status data.
 
-1. Under **Web Server → FastCGI profiles**, create `nagios-php` with **handler `php_fpm`**, enabled, endpoint `unix:/run/php/php8.3-fpm.sock`, executable extensions `php` and public `SCRIPT_NAME` prefix `/nagios`. Leave `PHP_VALUE` / `PHP_ADMIN_VALUE` at defaults unless the PHP-FPM pool genuinely needs overrides.
+1. Under **Web Server / FastCGI profiles**, create `nagios-php` with **handler `php_fpm`**, enabled, endpoint `unix:/run/php/php8.3-fpm.sock`, executable extensions `php` and public `SCRIPT_NAME` prefix `/nagios`. Leave `PHP_VALUE` / `PHP_ADMIN_VALUE` at defaults unless the PHP-FPM pool genuinely needs overrides.
 2. Create `nagios-cgi` with **handler `fcgiwrap`**, enabled, endpoint `unix:/run/fcgiwrap.socket`, executable extensions `cgi`, public `SCRIPT_NAME` prefix `/nagios/cgi-bin`, and `PATH_INFO` disabled unless a specific script uses it. This handler does **not** use `PHP_VALUE` or `PHP_ADMIN_VALUE`.
 3. Create these **Web Services** (the profile and service are separate objects):
 
@@ -86,14 +86,14 @@ The following is a **site-specific example** of the generic three-service arrang
 
    Keep `symlink_policy=deny` for executable Web Services. The empty default service avoids accidentally exposing the same files outside `/nagios/`.
 4. Create a **Vhost** for `n.linuxiarz.pl` on HTTP and HTTPS listeners. Use `nagios-empty` as the default Web Server source; configure a TLS certificate (RustProxy ACME or imported), HTTPS redirection and HTTP/2 as required. Configure Vhost **Basic Auth** with users managed by RustProxy. The Angie `auth_basic_user_file` directive is **not** read automatically; verified Vhost Basic Auth is what supplies `REMOTE_USER` / `AUTH_USER` to CGI. Only enable `pass_authorization` when a script requires `HTTP_AUTHORIZATION`.
-5. In **Vhost → Custom locations**, add these entries in the order shown. Choose action **Web Server** for the two service routes, **Redirect** for the first two, and **Local response** for the hidden-file deny. Enter full HTTPS URLs for redirect targets (the Custom location redirect editor requires an absolute URL).
+5. In **Vhost / Custom locations**, add these entries in the order shown. Choose action **Web Server** for the two service routes, **Redirect** for the first two, and **Local response** for the hidden-file deny. Enter full HTTPS URLs for redirect targets (the Custom location redirect editor requires an absolute URL).
 
    | Match | Pattern | Action / target | Path rewrite |
    | --- | --- | --- | --- |
    | `exact` | `/` | `302` to `https://n.linuxiarz.pl/nagios/` | - |
    | `exact` | `/nagios` | `301` to `https://n.linuxiarz.pl/nagios/` | - |
    | `regex` | `^/nagios/(?:[^/]+/)*\.[^/]+(?:/ | $)` | Local response `403`, no content | - |
-   | `regex` | `^/nagios/cgi-bin/(.*\.cgi)$` | Web Service `nagios-cgi-scripts` | `regex` → `/$1` |
+   | `regex` | `^/nagios/cgi-bin/(.*\.cgi)$` | Web Service `nagios-cgi-scripts` | `regex` / `/$1` |
    | `prefix` | `/nagios/` | Web Service `nagios-web` | `strip_prefix` |
 
    The hidden-file rule must be tested before the CGI regex so a dot-prefixed executable cannot bypass it. An additional PHP-specific regex is **unnecessary** here: `nagios-web` serves static files and dispatches `.php` to its PHP-FPM profile. If you need different PHP socket/root rules, use an additional PHP-specific Web Service and a regex Custom location instead.
@@ -127,7 +127,7 @@ Each FastCGI request uses one new connection to the configured endpoint (no `FCG
 | `listen 80` / `listen 443 ssl` / `http2 on` | Named HTTP / HTTPS listeners, HTTPS Vhost selection, HTTP/2 setting |
 | `return 302 https://$host$request_uri` | Force HTTPS (RustProxy's configured HTTPS redirect status/semantics may differ from 302) |
 | `server_name` | Vhost hostnames |
-| `acme` / `$acme_cert_*` | Certificates → ACME certificate and Vhost certificate selection; not Angie variable import |
+| `acme` / `$acme_cert_*` | Certificates / ACME certificate and Vhost certificate selection; not Angie variable import |
 | `access_log` / `error_log` | RustProxy logs and monitoring settings |
 | `auth_basic` / `auth_basic_user_file` | Vhost Basic Auth / credential management, not direct use of Angie `auth_basic_user_file` lines |
 | `location =` with `return` | Exact Custom location with Redirect |

@@ -82,7 +82,7 @@ function renderConfigRevisionDetail(detail) {
     const compareButton = $("config-history-compare-open");
     compareButton.disabled = !configHistorySelectedJson;
     $("config-history-detail-title").textContent = `${t("configHistoryRevision")} ${entry.revision}`;
-    $("config-history-detail-meta").textContent = `${historyDate(entry.time, { dateStyle: "medium", timeStyle: "short" })} · ${entry.actor}`;
+    $("config-history-detail-meta").textContent = `${historyDate(entry.time, { dateStyle: "medium", timeStyle: "short" })} / ${entry.actor}`;
     syncConfigHistoryRestoreButton();
     document.querySelectorAll(".config-history-revision").forEach(button => button.classList.toggle("active", Number(button.dataset.revision) === Number(entry.revision)));
     const box = $("config-history-diff"); box.replaceChildren();
@@ -93,7 +93,7 @@ function renderConfigRevisionDetail(detail) {
         const card = el("article", undefined, "config-history-change");
         card.append(el("strong", change.path, "config-history-change-path"));
         const values = el("div", undefined, "config-history-change-values");
-        values.append(el("code", historyValue(change.before), "diff-before"), el("span", "→", "fine"), el("code", historyValue(change.after), "diff-after"));
+        values.append(el("code", historyValue(change.before), "diff-before"), el("span", "/", "fine"), el("code", historyValue(change.after), "diff-after"));
         card.append(values); box.append(card);
     }
     if (diff.length >= 200) box.append(el("p", t("configHistoryDiffLimit"), "fine"));
@@ -108,7 +108,7 @@ function selectConfigHistoryDay(dayKey, entries) {
     const sorted = [...entries].sort((a, b) => b.revision - a.revision);
     for (const entry of sorted) {
         const button = el("button", `${t("configHistoryRevisionShort")} ${entry.revision}`, "quiet config-history-revision");
-        button.type = "button"; button.dataset.revision = entry.revision; button.title = `${entry.actor} · ${historyDate(entry.time, { dateStyle: "medium", timeStyle: "short" })}`;
+        button.type = "button"; button.dataset.revision = entry.revision; button.title = `${entry.actor} / ${historyDate(entry.time, { dateStyle: "medium", timeStyle: "short" })}`;
         button.addEventListener("click", () => void loadConfigRevision(entry.revision)); revisions.append(button);
     }
     if (sorted[0]) void loadConfigRevision(sorted[0].revision);
@@ -131,10 +131,10 @@ function renderConfigHistory() {
         for (let day = 0; day < 7; day++) weekdays.append(el("span", new Intl.DateTimeFormat(locale(), { weekday: "narrow" }).format(new Date(2024, 0, 7 + day))));
         panel.append(weekdays);
         const days = el("div", undefined, "config-history-days"), first = new Date(year, month, 1).getDay(), count = new Date(year, month + 1, 0).getDate();
-        for (let blank = 0; blank < first; blank++) days.append(el("span", "", "config-history-day"));
+        for (let blank = 0; blank < first; blank++) days.append(el("span", "", "config-history-day is-empty"));
         for (let day = 1; day <= count; day++) {
             const dayKey = `${yearText}-${monthText}-${String(day).padStart(2, "0")}`, entries = byDay.get(dayKey) || [];
-            const node = el(entries.length ? "button" : "span", String(day), `config-history-day${entries.length ? " has-revisions" : ""}`);
+            const node = el(entries.length ? "button" : "span", String(day), `config-history-day${entries.length ? " has-revisions" : ""}${entries.length ? "" : " is-idle"}`);
             if (entries.length) {
                 node.type = "button"; node.dataset.day = dayKey;
                 const label = `${entries.length} ${t("configHistoryEntries")}`;

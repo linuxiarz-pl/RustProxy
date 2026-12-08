@@ -75,11 +75,11 @@
     setLine("system-info-process-cpu-line", series("process"));
     const load = Array.isArray(system.load_average) ? system.load_average : [];
     setText("system-info-load", load.length ? fmt(load[0], 2) : na());
-    setText("system-info-load-note", load.length > 2 ? `5 min ${fmt(load[1], 2)} · 15 min ${fmt(load[2], 2)}` : t("systemInfoLoadUnavailable"));
+    setText("system-info-load-note", load.length > 2 ? `5 min ${fmt(load[1], 2)} / 15 min ${fmt(load[2], 2)}` : t("systemInfoLoadUnavailable"));
     setMeter("system-info-load-meter", load.length ? ratio(load[0], system.logical_cpus) : 0);
     setText("runtime-system-memory", size(system.memory_used_bytes));
     const rss = memory.process_rss_bytes ?? system.process_rss_bytes;
-    setText("system-info-memory-note", `${t("systemInfoOf")} ${size(system.memory_total_bytes)} · RustProxy ${ratio(rss, system.memory_used_bytes).toFixed(0)}%`);
+    setText("system-info-memory-note", `${t("systemInfoOf")} ${size(system.memory_total_bytes)} / RustProxy ${ratio(rss, system.memory_used_bytes).toFixed(0)}%`);
     setMeter("system-info-memory-meter", ratio(system.memory_used_bytes, system.memory_total_bytes));
     setText("system-info-fds", count(system.open_fds));
     setText("system-info-fds-note", t("systemInfoFdsNote").replace("{limit}", count(system.max_fds)).replace("{count}", count(system.process_threads)));
@@ -102,7 +102,7 @@
     setMeter("system-info-hot-meter", ratio(memory.cache_hot_bytes, memory.cache_hot_limit_bytes));
     setText("system-info-transient", `${size(memory.cache_transient_bytes)} / ${size(memory.cache_transient_limit_bytes)}`);
     setMeter("system-info-transient-meter", ratio(memory.cache_transient_bytes, memory.cache_transient_limit_bytes));
-    setText("system-info-transforms", known(memory.transform_max_inflight) ? `${count(memory.transform_inflight)}/${count(memory.transform_max_inflight)} · ${size(memory.transform_budget_bytes)}` : na());
+    setText("system-info-transforms", known(memory.transform_max_inflight) ? `${count(memory.transform_inflight)}/${count(memory.transform_max_inflight)} / ${size(memory.transform_budget_bytes)}` : na());
     setMeter("system-info-transforms-meter", ratio(memory.transform_reserved_bytes, memory.transform_budget_bytes));
     setText("system-info-started", known(system.process_start_time_seconds) ? formatDateTime(Number(system.process_start_time_seconds) * 1000) : na());
     setText("system-info-virtual", size(system.process_virtual_memory_bytes));
@@ -112,7 +112,7 @@
   }
 
   function renderNetwork(system) {
-    setText("system-info-network-rate", known(system.network_rx_bytes_per_second) ? `↓ ${rate(system.network_rx_bytes_per_second)} · ↑ ${rate(system.network_tx_bytes_per_second)}` : na());
+    setText("system-info-network-rate", known(system.network_rx_bytes_per_second) ? `↓ ${rate(system.network_rx_bytes_per_second)} / ↑ ${rate(system.network_tx_bytes_per_second)}` : na());
     const interfaces = Array.isArray(system.network_interfaces) ? system.network_interfaces : [];
     const active = interfaces.filter(item => Number(item.rx_bytes) > 0 || Number(item.tx_bytes) > 0);
     const idle = interfaces.filter(item => !active.includes(item));
@@ -191,17 +191,17 @@
       "",
       "[host]",
       `os: ${runtime.operating_system || na()}`,
-      `platform: ${runtime.platform || na()} · environment: ${system.environment || na()}`,
-      `kernel: ${runtime.kernel_version || na()} · arch: ${runtime.architecture || na()}`,
-      `cpus: ${count(system.logical_cpus)} · cpu: ${percent(system.cpu_percent)} · load: ${load}`,
-      `memory: ${size(system.memory_used_bytes)} / ${size(system.memory_total_bytes)} · swap: ${size(system.system_swap_used_bytes)} / ${size(system.system_swap_total_bytes)}`,
+      `platform: ${runtime.platform || na()} / environment: ${system.environment || na()}`,
+      `kernel: ${runtime.kernel_version || na()} / arch: ${runtime.architecture || na()}`,
+      `cpus: ${count(system.logical_cpus)} / cpu: ${percent(system.cpu_percent)} / load: ${load}`,
+      `memory: ${size(system.memory_used_bytes)} / ${size(system.memory_total_bytes)} / swap: ${size(system.system_swap_used_bytes)} / ${size(system.system_swap_total_bytes)}`,
       `uptime: ${known(system.system_uptime_seconds) ? uptime(Number(system.system_uptime_seconds)) : na()}`,
       "",
       "[process]",
-      `cpu: ${percent(system.process_cpu_percent)} · threads: ${count(system.process_threads)} · fds: ${count(system.open_fds)} / ${count(system.max_fds)}`,
+      `cpu: ${percent(system.process_cpu_percent)} / threads: ${count(system.process_threads)} / fds: ${count(system.open_fds)} / ${count(system.max_fds)}`,
       `rss: ${size(memory.process_rss_bytes ?? system.process_rss_bytes)} (anon ${size(system.process_rss_anon_bytes)}, file ${size(system.process_rss_file_bytes)})`,
-      `hot cache: ${size(memory.cache_hot_bytes)} / ${size(memory.cache_hot_limit_bytes)} · transient: ${size(memory.cache_transient_bytes)} / ${size(memory.cache_transient_limit_bytes)}`,
-      `transforms: ${count(memory.transform_inflight)} / ${count(memory.transform_max_inflight)} · budget ${size(memory.transform_budget_bytes)}`,
+      `hot cache: ${size(memory.cache_hot_bytes)} / ${size(memory.cache_hot_limit_bytes)} / transient: ${size(memory.cache_transient_bytes)} / ${size(memory.cache_transient_limit_bytes)}`,
+      `transforms: ${count(memory.transform_inflight)} / ${count(memory.transform_max_inflight)} / budget ${size(memory.transform_budget_bytes)}`,
       `cgroup: ${size(system.cgroup_memory_current_bytes)} / ${size(system.cgroup_memory_max_bytes)}`,
       `started: ${known(system.process_start_time_seconds) ? new Date(Number(system.process_start_time_seconds) * 1000).toISOString() : na()}`,
       "",
@@ -209,8 +209,8 @@
       ...(interfaces.length ? interfaces : [`  ${na()}`]),
       "",
       "[certificates]",
-      `status: ${certificate.status || na()} · mode: ${certificate.mode || na()}`,
-      `python: ${certificate.python_version || na()} · pip: ${certificate.pip_version || na()} · certbot: ${certificate.certbot_version || na()}`,
+      `status: ${certificate.status || na()} / mode: ${certificate.mode || na()}`,
+      `python: ${certificate.python_version || na()} / pip: ${certificate.pip_version || na()} / certbot: ${certificate.certbot_version || na()}`,
       "",
       "[paths]",
       `data: ${runtime.data_directory || na()}`,

@@ -146,7 +146,7 @@ window.rustProxyWebOverview = (() => {
             const segment = $(`www_methods-segment-${i}`);
             if (segment) { segment.style.width = `${totalMethods ? value / totalMethods * 100 : 0}%`; segment.title = `${["GET", "POST", "PUT", "DELETE", "Other"][i]}: ${fmt(value)}`; }
         });
-        show("www_methods-detail", ["GET", "POST", "PUT", "DELETE", "Other"].map((name, i) => `${name} ${fmt(a.web.methods[i])}`).join(" · "));
+        show("www_methods-detail", ["GET", "POST", "PUT", "DELETE", "Other"].map((name, i) => `${name} ${fmt(a.web.methods[i])}`).join(" / "));
         const { capacity_limit: max, capacity_used: used } = a.php;
         show("www_capacity-value", max ? `${fmt(used)} / ${fmt(max)}` : "-");
         meter("www_capacity", max ? used / max * 100 : null);
