@@ -838,6 +838,7 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   padding: 13px;
   margin-bottom: 10px;
   border: 1px solid var(--line);
+  border-radius: var(--rp-radius-nested, 0px);
   background: var(--bg);
   align-items: stretch;
 }
@@ -864,6 +865,7 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   gap: 5px;
   padding: 9px;
   border: 1px solid var(--line);
+  border-radius: var(--rp-radius-nested, 0px);
 }
 
 #panel-tls .renewal-meta-item strong {
@@ -1774,7 +1776,35 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 .docker-alert-grid {
   margin-top: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  align-items: stretch;
+  gap: 12px;
+}
+
+/* The title may wrap to two or more lines. Place each switch/input at the
+   bottom of its grid cell, so every control in a row shares a baseline. */
+.docker-alert-grid > .docker-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 60px;
+}
+
+.docker-alert-grid > .docker-field > :is(input[type=number], .vh-check) {
+  margin-top: auto !important;
+  min-height: 34px;
+  height: 34px;
+  box-sizing: border-box;
+}
+
+.docker-alert-grid > .docker-field > input[type=number] {
+  width: 100%;
+  min-width: 0;
+}
+
+.docker-alert-grid > .docker-field > .vh-check {
+  display: flex;
+  align-items: center;
 }
 
 .docker-agent-test-wrap {

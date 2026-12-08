@@ -223,8 +223,27 @@
             const controls = el("div", undefined, "renewal-actions");
             const b = (key, handler) => { const node = el("button", t(key), "quiet"); node.type = "button"; node.dataset.action = key; node.addEventListener("click", handler); controls.append(node); return node; };
             b(enabled ? "renewalDisable" : "renewalEnable", async () => {
-                if (!envelope) return; const next = structuredClone(envelope.config), target = next.tls.certificates.find(c => c.id === cert.id); if (!target?.issuer) return;
-                target.issuer.auto_renew = !enabled; if (await saveSection("tls", next.tls || {})) void refresh();
+                if (!envelope || busy) return;
+                const epoch = authEpoch;
+                try {
+                    // Renewal may have published a new configuration revision since
+                    // the last poll. Never save a stale TLS list: it would also
+                    // restore the previous certificate paths/key algorithm.
+                    const latest = await api("/api/config");
+                    if (!authenticated || epoch !== authEpoch || busy) return;
+                    const nextTls = structuredClone(latest.config.tls || {});
+                    const target = nextTls.certificates?.find(item => item.id === cert.id);
+                    if (!target?.issuer) { toast(t("stale"), true); return; }
+                    target.issuer.auto_renew = !enabled;
+                    if (latest.revision !== envelope.revision) {
+                        envelope = latest;
+                        configStorage = latest.storage || { error: true };
+                        renderConfigStorage();
+                    }
+                    if (await saveSection("tls", nextTls)) void refresh();
+                } catch (error) {
+                    if (authenticated && epoch === authEpoch) toast(error.message, true);
+                }
             });
             for (const [key, dry_run, force] of [["renewalNow", false, false], ["renewalForce", false, true], ["renewalDryRun", true, false]]) {
                 const node = b(key, async () => {
@@ -292,13 +311,55 @@
         if (!list.children.length) list.append(el("p", t("renewalNone"), "empty"));
     }
 
+    async function syncLiveCertificates({ signal, isCurrent, epoch }) {
+        if (!envelope || busy) return;
+        // Unlike /api/acme, this endpoint includes the configuration revision
+        // and freshly inspected PEM metadata (expiry, key curve, renewal status).
+        let snapshot = await api("/api/certificates", { signal });
+        const stillCurrent = () => isCurrent() && epoch === authEpoch && authenticated && !busy;
+        if (!stillCurrent()) return;
+        let latestConfig = null;
+        if (snapshot.revision > envelope.revision) {
+            latestConfig = await api("/api/config", { signal });
+            if (!stillCurrent() || latestConfig.revision < envelope.revision) return;
+            // A second renewal may have completed between the two requests.
+            // Avoid displaying metadata from a different configuration revision.
+            if (snapshot.revision !== latestConfig.revision) {
+                snapshot = await api("/api/certificates", { signal });
+                if (!stillCurrent()) return;
+            }
+        }
+        if (snapshot.revision !== (latestConfig?.revision ?? envelope.revision)) return;
+        const inventory = new Map((snapshot.certificates || []).map(cert => [cert.id, cert]));
+        const changed = JSON.stringify([...certificateInventory]) !== JSON.stringify([...inventory]);
+        certificateInventory = inventory;
+        if (latestConfig && latestConfig.revision !== envelope.revision) {
+            envelope = latestConfig;
+            configStorage = latestConfig.storage || { error: true };
+            renderConfigStorage();
+            renderConfig();
+        } else if (changed) {
+            renderCertificates();
+        }
+    }
     async function loadAcme({ signal, isCurrent }) {
         if (!authenticated || currentPanel !== "tls" || loading) return;
         loading = true;
         const epoch = authEpoch;
         try {
             const data = await api("/api/acme", { signal });
-            if (isCurrent() && epoch === authEpoch) { renderRuntime(data.runtime); render(data.job); renderRenewals(data.renewals, data.log_directories); }
+            if (!isCurrent() || epoch !== authEpoch) return;
+            renderRuntime(data.runtime);
+            render(data.job);
+            try {
+                await syncLiveCertificates({ signal, isCurrent, epoch });
+            } catch (error) {
+                // A temporary certificate inventory error should not stop the
+                // ACME job/status display or produce a toast every three seconds.
+                if (error?.status === 401 || error?.name === "AbortError") throw error;
+                console.warn("Certificate live refresh failed:", error);
+            }
+            if (isCurrent() && epoch === authEpoch) renderRenewals(data.renewals, data.log_directories);
         } catch (error) {
             if (error?.name !== "AbortError" && epoch === authEpoch && isCurrent()) {
                 toast(error.message, true);

@@ -562,6 +562,9 @@ async function refreshCertificateInventory() {
     try {
         const value = await api("/api/certificates");
         if (!authenticated || epoch !== authEpoch) return;
+        // Ignore an older response when ACME (or a user save) has already
+        // published a newer configuration while this request was in flight.
+        if (envelope && value.revision < envelope.revision) return;
         certificateInventory = new Map((value.certificates || []).map(cert => [cert.id, cert]));
     } catch (e) {
         if (e.status !== 401 && authenticated && epoch === authEpoch) certificateInventory = new Map();
