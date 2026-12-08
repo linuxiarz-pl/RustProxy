@@ -200,10 +200,8 @@
         protocolGrid.append(...[tls, h2, h2c, h3].map(control => control.closest("label")));
         identityGrid.append(...grid.children);
         protocolBox.append(protocolActions);
-        const activation = el("div", undefined, "listener-activation");
-        activation.append(enabled.closest("label"));
         const listenerSections = el("div", undefined, "location-cards listener-sections"); listenerSections.append(identityBox, protocolBox);
-        grid.replaceWith(activation, listenerSections);
+        grid.replaceWith(enabled.closest("label"), listenerSections);
         for (const input of [tls, h2, h2c, h3]) input.addEventListener("change", sync);
         for (const type of ["input", "change", "keyup"]) row.addEventListener(type, syncHead); body.addEventListener("click", () => setTimeout(syncHead));
         sync();

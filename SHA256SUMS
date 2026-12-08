@@ -315,7 +315,7 @@ e9cfe14e8e5093e8f8be504d9590643d71935846241f4e73ea4afcafb7f0f806  src/admin/web/
 1f5795f671c7ae633902c44b0a33fdd09c42dc304cf81e30b267266790890b7c  src/admin/web/css/20-shell.css
 5699d1d58a0760e2e0c44a89ef8fcc86a1b7d297a1df22de02705ff016572d7e  src/admin/web/css/30-overview.css
 c10b08c6f708bdd9b10aba733ba0257365ef1f30003e51d26fedd6e08208e642  src/admin/web/css/40-editors.css
-26e36a072120c76fa9a888925ffbbc93a8d323fbf2b81cffde3381b992fb175f  src/admin/web/css/50-settings.css
+2835bb10cdf65c4a223bb692175529419d7631d5861800249bc3a201f33dc693  src/admin/web/css/50-settings.css
 bdfb500284d63045427b936c1b6aab3068d451c5f1c0e5eced04d766c89b4782  src/admin/web/css/55-policy.css
 940d598ad411dcac971da4538e37f3008c8babca30f37816cdff54aa0b9886e0  src/admin/web/css/60-monitoring.css
 ba39a2a2a688a6009d16f1d2a5532b625175129e19b3acf96e59d22ec8005c9c  src/admin/web/css/70-responsive.css
@@ -359,8 +359,8 @@ e2291e842cf5af167122a22881a740c7f2dda7716f1e8cd76680264f4a859470  src/admin/web/
 2f7335119075b2079f1d882530bbc18728461612bf90743203d73a74a48f4d9b  src/admin/web/fonts/manrope-latin-ext.woff2
 8c2def024c1bf31aacf3624ae3c4d701269b4ec3dc765c04830839f0d36b2d9e  src/admin/web/fonts/manrope-latin.woff2
 cc7ea20549e47b1867864833d559b416829284a2f6c02e004d3d33a1e785ed03  src/admin/web/host404.js
-86dd142ddc912184c2aab0ce48e63921c21b5396876b41fe5da14f8dd848e492  src/admin/web/index.html
-aa9472714d8949e3bdabee42e6b7bf35bc11d290a12201312c7b73cf3bd39e97  src/admin/web/integrations.js
+0e5678e977426d57a1e66ffea1c88fd5ee45b1cf339e8bdfbfc3961351db7e52  src/admin/web/index.html
+125e953e75b50188d484e3bcb60c654280f0ec109a4f13b8458502f9cabac274  src/admin/web/integrations.js
 7a12f020fc587205694978ab41b660e9a80487d413fbf6e34fc525eabc58308f  src/admin/web/login-keys.json
 87fc175cfc6baf8253d9933400ab6cf59ff6fc4c79806970516f548d2412c39e  src/admin/web/login.html
 d3d706fd99031d2b6bcacbd3ade02f6d42bac12d3237889ee753675270f5e35c  src/admin/web/login.js

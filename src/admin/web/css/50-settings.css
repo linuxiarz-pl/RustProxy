@@ -2587,18 +2587,8 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   margin: 0 !important;
 }
 
-/* Listener activation is independent of the protocol choices below. */
-.listener-activation {
-  display: flex;
-  align-items: center;
-  padding: 10px 12px;
-  margin: 10px 0 16px;
-  border: 1px solid var(--line);
-  background: var(--rp-surface-inner);
-}
-
-.listener-activation .check {
-  margin: 0 !important;
+.listener-card-body > .check {
+  margin: 10px 0 16px !important;
   font-weight: 600;
 }
 
@@ -4338,32 +4328,29 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   margin: 9px 0 12px;
 }
 
-.transform-advanced-extensions {
+#transform-form details:has(#transform-extensions) {
   margin: 12px 0 16px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  background: var(--rp-surface-inner);
 }
 
-.transform-advanced-extensions summary {
+#transform-form details:has(#transform-extensions) summary {
   cursor: pointer;
   font-weight: 600;
 }
 
-.transform-advanced-extensions[open] summary {
+#transform-form details[open]:has(#transform-extensions) summary {
   margin-bottom: 12px;
 }
 
-.transform-advanced-extensions .fine {
+#transform-form details:has(#transform-extensions) .fine {
   margin: 0 0 12px;
 }
 
-.transform-advanced-extensions label {
+#transform-form details:has(#transform-extensions) label {
   display: block;
   margin-bottom: 6px;
 }
 
-.transform-advanced-extensions textarea {
+#transform-form details:has(#transform-extensions) textarea {
   display: block;
   width: 100%;
 }
