@@ -13,8 +13,8 @@
   --panel: #1b1f1d;
   --panel2: #202622;
   /* Shared depth hierarchy: evaluated against the current theme palette. */
-  --rp-surface-inner: color-mix(in srgb, var(--panel) 70%, var(--bg) 30%);
-  --rp-surface-inner-deep: color-mix(in srgb, var(--panel) 48%, var(--bg) 52%);
+  --rp-surface-inner: color-mix(in srgb, var(--panel) 95%, #000 5%);
+  --rp-surface-inner-deep: color-mix(in srgb, var(--panel) 91%, #000 9%);
   --line: #323a34;
   --muted: #a0aaa0;
   --text: #edf0e9;

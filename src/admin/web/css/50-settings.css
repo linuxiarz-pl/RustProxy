@@ -856,7 +856,7 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   margin-bottom: 10px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-nested, 0px);
-  background: var(--panel);
+  background: var(--rp-surface-inner);
   align-items: stretch;
 }
 
