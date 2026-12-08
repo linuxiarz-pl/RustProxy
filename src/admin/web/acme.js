@@ -197,6 +197,10 @@
         if (list.contains(document.activeElement) &&
             document.activeElement.tagName === "SELECT" &&
             document.activeElement.closest(".certificate-key-change")) return;
+        // Refresh the list without collapsing disclosures the operator opened.
+        // A newly loaded certificate still starts with its algorithm editor closed.
+        const expandedKeyChanges = new Set([...list.querySelectorAll(".certificate-key-change[open]")]
+            .map(node => node.dataset.certificateId));
         list.replaceChildren();
         const certificates = envelope?.config.tls?.certificates || [];
         const stamp = value => value ? formatDateTime(value * 1000) : "-";
@@ -259,11 +263,13 @@
                 node.disabled = job?.status === "running" || !runtimeAvailable;
             }
             entry.append(controls);
-            // Algorithm migration is visible on each managed certificate, not hidden
-            // in a details disclosure. Regular and forced same-curve renewals stay
-            // in the actions above; this one deliberately requests a different key.
-            const change = el("section", undefined, "certificate-key-change");
-            const summary = el("strong", t("certificateKeyChangeTitle"), "certificate-key-change-title");
+            // Keep the less common key migration collapsed by default. Normal and
+            // forced renewals remain immediately available in the actions above.
+            const change = el("details", undefined, "certificate-key-change");
+            change.dataset.certificateId = cert.id;
+            change.open = expandedKeyChanges.has(cert.id);
+            const summary = el("summary", t("certificateKeyChangeTitle"), "certificate-key-change-title");
+            summary.dataset.uiIconName = "key";
             const description = el("p", t("certificateKeyChangeHelp"), "fine");
             const changeControls = el("div", undefined, "certificate-key-change-controls");
             const label = el("label"), labelText = el("span", t("certificateKeyChoice"));
@@ -278,6 +284,7 @@
             else { keyChangeDrafts.delete(cert.id); select.value = key.choice || ""; }
             label.append(labelText, select);
             const changeButton = el("button", t("certificateKeyChangeAction"), "outline"); changeButton.type = "button";
+            changeButton.dataset.uiIconName = "key";
             const result = el("p", "", "fine certificate-key-change-result");
             const changeDisabled = () => {
                 const different = !!select.value && select.value !== key.choice;

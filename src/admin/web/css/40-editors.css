@@ -2176,13 +2176,22 @@ html.app-loading,
   background: var(--nav-selected-bg);
 }
 
+.acl-picker-option-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
 .acl-picker-option input[type=checkbox] {
   flex: 0 0 auto;
   width: var(--ui-check-size) !important;
   height: var(--ui-check-size) !important;
   min-width: var(--ui-check-size) !important;
   min-height: var(--ui-check-size) !important;
-  margin: calc((18px - var(--ui-check-size)) / 2) 0 0;
+  margin: 0;
+  align-self: center;
+  transform: none;
 }
 
 .acl-picker-option input:disabled {
@@ -2203,13 +2212,25 @@ html.app-loading,
 
 .acl-picker-option-heading {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px 9px;
   align-items: center;
+  gap: 5px 9px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 18px;
 }
 
-.acl-picker-option-heading {
-  min-height: 18px;
+/* The title/id may wrap, but the policy badge stays on the switch's row. */
+.acl-picker-option-title {
+  display: inline-flex;
+  align-items: center;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 5px 9px;
+  min-width: 0;
+}
+
+.acl-picker-option-heading>.acl-picker-policy {
+  flex: 0 0 auto;
 }
 
 .acl-picker-option-heading strong {
@@ -2237,6 +2258,7 @@ html.app-loading,
 
 .acl-picker-rule-preview {
   display: block;
+  padding-inline-start: calc(var(--ui-check-size) + 9px);
   line-height: 1.45;
   overflow-wrap: anywhere;
   color: var(--muted);

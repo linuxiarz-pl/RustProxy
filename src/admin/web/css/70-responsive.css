@@ -1165,8 +1165,7 @@
   }
 
   .vh-backend-head,
-  .function-live-chart-summary,
-  .acl-picker-option-heading {
+  .function-live-chart-summary {
     align-items: flex-start;
   }
 

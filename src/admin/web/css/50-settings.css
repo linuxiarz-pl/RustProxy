@@ -670,6 +670,13 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   margin-top: 0 !important;
 }
 
+/* Shared optical center for badges beside a switch, at every UI scale. */
+.docker-agent-heading-actions .check input[type=checkbox],
+.docker-agent-summary-badges .check input[type=checkbox],
+#settings-page-local-metrics .local-metrics-switch input[type=checkbox] {
+  transform: none;
+}
+
 .docker-agent-heading-actions>.quiet {
   min-height: 32px;
   box-sizing: border-box;
@@ -931,10 +938,6 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
 #panel-tls .certificate-acme-issuance-fields select {
   width: 100%;
   min-width: 0;
-}
-
-#panel-tls .certificate-acme-issuance-help {
-  margin: 0;
 }
 
 .certificate-api-credentials {
@@ -3537,6 +3540,13 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   margin-right: 8px;
 }
 
+/* Inline badges have a baseline offset; flex content centers the pill
+   with the checkbox in the adjacent TLS suite/version table cell. */
+.tls-config-table td .pill {
+  display: inline-flex;
+  align-items: center;
+}
+
 .tls-config-side {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -4131,19 +4141,38 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   font: 11px var(--mono);
 }
 
+.docker-agent-summary-row {
+  --docker-status-control-height: calc(var(--ui-check-size) + 1px);
+}
+
 .docker-agent-summary-badges {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
+/* TLS/connection badges and the enabled switch share a vertical center at
+   every panel/browser zoom level. Do not shift this switch up by one pixel. */
+.docker-agent-summary-security,
+.docker-agent-summary-badges .docker-agent-status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: var(--docker-status-control-height);
+  padding-block: 0;
+  line-height: 1.25;
+  text-align: center;
+}
+
 .docker-agent-summary-badges .docker-agent-status-badge {
   min-width: 0;
-  min-height: 0;
 }
 
 .docker-agent-summary-badges .check {
-  margin-top: 0 !important;
+  align-items: center;
+  min-height: var(--docker-status-control-height);
+  margin: 0 !important;
 }
 
 .docker-agent-body {
@@ -5110,8 +5139,40 @@ button.cert-summary-tile:hover {
 }
 
 #panel-tls .certificate-key-change-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
   font-size: 13px;
   font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+#panel-tls .certificate-key-change-title > .ui-icon {
+  margin-inline-end: 0;
+}
+
+#panel-tls .certificate-key-change-title::-webkit-details-marker {
+  display: none;
+}
+
+#panel-tls .certificate-key-change-title::before {
+  content: "›";
+  width: 10px;
+  color: var(--muted);
+  transform-origin: center;
+  transition: transform .15s ease;
+}
+
+#panel-tls .certificate-key-change[open]>.certificate-key-change-title::before {
+  transform: rotate(90deg);
+  color: var(--text);
+}
+
+#panel-tls .certificate-key-change-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 #panel-tls .certificate-key-change>.fine {

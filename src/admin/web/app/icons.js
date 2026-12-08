@@ -255,7 +255,10 @@ function uiIconForTarget(target) {
     }
     return "command";
 }
-const UI_ICON_TARGET_SELECTOR = "button, a.primary, a.outline, a.quiet, #logs-menu > summary";
+// Algorithm reissuance uses a native <details> disclosure. Treat its summary
+// as an icon target without decorating unrelated summaries (which can contain
+// form controls or status badges).
+const UI_ICON_TARGET_SELECTOR = "button, a.primary, a.outline, a.quiet, #logs-menu > summary, .certificate-key-change > summary";
 function uiIconTargetIsEligible(target) {
     return target instanceof Element && target.matches(UI_ICON_TARGET_SELECTOR);
 }

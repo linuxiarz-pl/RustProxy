@@ -749,7 +749,6 @@
         "certificateKeyChoice": "Certificate key algorithm",
         "certificateKeyP256": "ECDSA P-256 (recommended compatibility)",
         "certificateKeyP384": "ECDSA P-384 (stronger curve)",
-        "certificateKeyIssueHelp": "Used for the TLS certificate. Independent of the TSIG algorithm for DNS-01. P-384 may not work with older TLS clients.",
         "certificateKeyCurrentLabel": "Current: {algorithm}",
         "certificateKeyNoChange": "This algorithm is already in use. To get a new certificate and key without changing the algorithm, use “Force renewal now” above.",
         "certificateKeyChangeResult": "A replacement using the selected algorithm will be issued immediately. CA rate limits apply; the old certificate stays active until the replacement is safely deployed.",

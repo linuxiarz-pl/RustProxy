@@ -749,7 +749,6 @@
         "certificateKeyChoice": "Algorytm klucza certyfikatu",
         "certificateKeyP256": "ECDSA P-256 (zalecana zgodność)",
         "certificateKeyP384": "ECDSA P-384 (mocniejsza krzywa)",
-        "certificateKeyIssueHelp": "Dotyczy certyfikatu TLS, a nie algorytmu TSIG używanego przy DNS-01. P-384 może nie działać ze starszymi klientami TLS.",
         "certificateKeyCurrentLabel": "Aktualny: {algorithm}",
         "certificateKeyNoChange": "Ten algorytm jest już używany. Aby otrzymać nowy certyfikat i klucz bez zmiany algorytmu, kliknij „Wymuś odnowienie teraz” powyżej.",
         "certificateKeyChangeResult": "Zostanie wymuszone nowe wydanie z wybranym algorytmem. Operacja podlega limitom CA; stary certyfikat pozostanie aktywny do pomyślnego wdrożenia.",

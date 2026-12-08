@@ -39,12 +39,18 @@ window.rustProxyAclPicker = (() => {
       const label = el("label", undefined, "acl-picker-option");
       const check = el("input"); check.type = "checkbox"; check.value = profile.id; check.checked = selectedSet.has(profile.id);
       const content = el("span", undefined, "acl-picker-option-content");
+      const topRow = el("span", undefined, "acl-picker-option-top");
       const headingRow = el("span", undefined, "acl-picker-option-heading");
       const name = el("strong", profile.name || profile.id), identity = el("code", profile.id, "acl-picker-id");
       const badge = el("span", t(!profile.acl ? "aclPickerNoIpRules" : profile.acl.default === "allow" ? "aclPickerDefaultAllow" : "aclPickerDefaultDeny"), `acl-picker-policy ${profile.acl?.default === "deny" ? "is-deny" : profile.acl?.default === "allow" ? "is-allow" : "is-none"}`);
-      headingRow.append(name, identity, badge);
-      content.append(headingRow, el("small", preview(profile), "acl-picker-rule-preview"));
-      label.append(check, content); options.append(label); checks.set(profile.id, check);
+      const titleText = el("span", undefined, "acl-picker-option-title");
+      titleText.append(name, identity);
+      headingRow.append(titleText, badge);
+      // Align the checkbox to the badge-bearing title, not to the title +
+      // multi-line rule preview. Both stay centered at different UI scales.
+      topRow.append(check, headingRow);
+      content.append(topRow, el("small", preview(profile), "acl-picker-rule-preview"));
+      label.append(content); options.append(label); checks.set(profile.id, check);
       const allRules = (profile.acl?.rules || []).map(rule => `${rule.action} ${rule.network}`).join(" ");
       const countries = (profile.country_access?.countries || []).join(" ");
       const searchText = `${profile.name || ""} ${profile.id} ${allRules} ${countries}`.toLocaleLowerCase();
