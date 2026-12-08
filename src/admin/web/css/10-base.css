@@ -1421,7 +1421,8 @@ dialog .about-meta {
 #panel-settings:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(180px, 220px) minmax(0, 1fr);
-  gap: 12px;
+  column-gap: 24px;
+  row-gap: 16px;
   align-items: start;
 }
 

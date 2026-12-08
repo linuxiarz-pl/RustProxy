@@ -92,7 +92,7 @@
     field(connectionFields, "backend-address", "streamBackendAddress", backend.address, "text", { required: true, maxLength: 128 });
     field(connectionFields, "backend-weight", "streamBackendWeight", backend.weight ?? 1, "number", { min: 1, max: 16, required: true });
     field(connectionFields, "backend-max", "streamBackendMaxSessions", backend.max_sessions ?? "", "number", { min: 1, max: 65535 });
-    field(connectionFields, "backend-enabled", "vhEnabled", backend.enabled !== false, "checkbox", { switch: true });
+    field(connectionFields, "backend-enabled", "enableSetting", backend.enabled !== false, "checkbox", { switch: true });
     field(connectionFields, "backend-drain", "streamBackendDrain", backend.drain === true, "checkbox", { switch: true });
     const detail = backend.metrics_enabled == null ? "inherit" : String(backend.metrics_enabled);
     field(connectionFields, "backend-metrics", "streamBackendDetailMetrics", detail, "select", { values: [["inherit", "streamMetricsFromStream"], ["true", "streamMetricsOn"], ["false", "streamMetricsOff"]] });
@@ -184,7 +184,7 @@
     window.rustProxyAutoId.attach(streamIdInput, { elements: [streamName], taken: () => (envelope?.config.streams || []).map(item => item.id).filter(id => id !== editing), original: editing, inUse: () => [], renameKey: "idRenameHelpStream" });
     const protocol = field(g, "protocol", "streamProtocol", value.protocol || "tcp", "select", { values: [["tcp", "streamTcp"], ["udp", "streamUdp"]] });
     protocol.closest("label")?.setAttribute("data-row-start", "");
-    const enabledControl = field(g, "enabled", "vhEnabled", value.enabled !== false, "checkbox", { switch: true });
+    const enabledControl = field(g, "enabled", "enableSetting", value.enabled !== false, "checkbox", { switch: true });
     window.rustProxyEnableControl(enabledControl);
     const enabledLabel = enabledControl.closest("label");
     enabledLabel?.querySelector(".vh-enable-hint")?.remove();

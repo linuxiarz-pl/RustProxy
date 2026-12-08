@@ -72,7 +72,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const vhostIdInput = field(basicFields, "id", "vhId", value.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_\\-]{1,64}" }); if (editing) note(basicFields, "vhIdRenameHelp");
   let refreshCanonical = () => { }, vhostAutoId = null, vhostAutoCertificate = null;
   vhostAutoId = window.rustProxyAutoId.attach(vhostIdInput, { text: () => lines(read("hosts")?.value || "")[0] || "", taken: () => (envelope?.config.vhosts || []).map(item => item.id), resettable: !editing });
-  const enabledControl = field(basicFields, "enabled", "vhEnabled", value.enabled !== false, "checkbox", { switch: true });
+  const enabledControl = field(basicFields, "enabled", "enableSetting", value.enabled !== false, "checkbox", { switch: true });
   window.rustProxyEnableControl(enabledControl, "vhEnableHint");
   const enabledLabel = enabledControl.closest("label");
   enabledLabel?.querySelector(".vh-enable-hint")?.remove();

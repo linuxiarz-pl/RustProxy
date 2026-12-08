@@ -4,6 +4,7 @@ Release history focused on **features, settings, default behavior, compatibility
 
 ## 0.47.3 - Administration interface cleanup
 
+- **Configuration clarity:** moved the global transformation extension fallback into an Advanced extensions disclosure with explicit MIME-first behavior, separated listener activation from protocol switches, used action labels for enable toggles while retaining state labels, and improved spacing between Settings navigation, Cache flow and tabs, and aligned the UI extension fallback defaults with the backend.
 - **Navigation and selected controls:** removed decorative side accents from the main and settings navigation, selected options and preview cards. The active item is indicated by its background or an ordinary border.
 - **Vhosts and status messages:** replaced colored left strips with complete, state-colored frames and unobtrusive backgrounds, including Vhost enable/disable, certificate issuance and renewal status, Docker alerts and editor notices.
 - **Interface details:** removed unnecessary top-edge highlights, ornamental arrows and middle-dot separators, simplified disclosure markers and status indicators, and applied the same restrained presentation to the embedded documentation, removing screenshots of the old styling. Functional movement controls and clear status labels remain available.

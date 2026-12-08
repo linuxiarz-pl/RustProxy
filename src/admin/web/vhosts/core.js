@@ -292,7 +292,7 @@ function memberRow(parent, value = { id: `origin-${parent.children.length + 1}`,
 
   const routing = el("div", undefined, "vh-wide vh-backend-switches"); main.append(routing);
   const controls = {};
-  for (const [name, key, checked] of [["member-enabled", "vhEnabled", value.enabled !== false], ["member-pool", "locationPoolEligible", value.pool_eligible !== false], ["member-backup", "vhBackup", value.backup], ["member-drain", "vhDrain", value.drain], ["member-health-enabled", "backendHealthEnabled", value.health_check_enabled !== false]]) controls[name] = field(routing, name, key, checked, "checkbox");
+  for (const [name, key, checked] of [["member-enabled", "enableSetting", value.enabled !== false], ["member-pool", "locationPoolEligible", value.pool_eligible !== false], ["member-backup", "vhBackup", value.backup], ["member-drain", "vhDrain", value.drain], ["member-health-enabled", "backendHealthEnabled", value.health_check_enabled !== false]]) controls[name] = field(routing, name, key, checked, "checkbox");
   const connection = el("div", undefined, "vh-wide vh-backend-switches vh-backend-connection"); main.append(connection);
   for (const name of ["member-enabled", "member-pool", "member-backup", "member-drain", "member-health-enabled"]) controls[name].classList.add("switch");
   controls["member-private"] = field(connection, "member-private", "vhPrivate", value.allow_private, "checkbox", { switch: true });
@@ -558,7 +558,7 @@ function locationsEditor(parent, values, onChange = changed) {
     const initialTarget = value.backend_ids?.length ? LOCATION_GROUP : value.backend_id || "";
     const backend = field(whatGrid, "location-backend", "locationTarget", initialTarget, "select"); memberOptions(backend, initialTarget);
     const webService = field(whatGrid, "location-web-service", "webService", value.source?.web_service_id || "", "select"); fillWebServices(webService, value.source?.web_service_id || "");
-    field(whatGrid, "location-enabled", "enabled", value.enabled !== false, "checkbox", { switch: true });
+    field(whatGrid, "location-enabled", "enableSetting", value.enabled !== false, "checkbox", { switch: true });
     const cache = field(cachePanel, "location-cache", "cacheEnabled", value.cache === true ? "on" : value.cache === false ? "off" : "", "select", { values: [["", "inherit"], ["on", "enabled"], ["off", "notEnabled"]] });
 
     const conditionBox = el("details", undefined, "vh-wide location-section location-conditions"), conditionBody = el("div", undefined, "vh-grid"); conditionBox.append(text("summary", "rtConditions"), conditionBody); whenGrid.append(conditionBox);

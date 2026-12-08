@@ -3468,9 +3468,19 @@
                                             compaction</span><small class="switch-help"
                                             data-i18n="transformJsonHelp"></small></label>
                                 </div>
-                                <label data-i18n="transformExtensions" for="transform-extensions">Allowed file
-                                    extensions, one per line</label>
-                                <textarea id="transform-extensions" rows="6" spellcheck="false"></textarea>
+                                <p class="fine transform-detection-help" data-i18n="transformTypeDetectionHelp">The
+                                    Content-Type header determines which operation applies. File extensions are used
+                                    only as a fallback for an unknown Content-Type.</p>
+                                <details class="transform-advanced-extensions">
+                                    <summary data-i18n="transformAdvancedExtensions">Advanced extensions</summary>
+                                    <p class="fine" data-i18n="transformExtensionsHelp">Only used when Content-Type
+                                        is unrecognized. Removing an extension does not prevent transformation of
+                                        responses identified by Content-Type. Format switches above control each
+                                        transformation independently.</p>
+                                    <label data-i18n="transformExtensions" for="transform-extensions">Fallback file
+                                        extensions, one per line</label>
+                                    <textarea id="transform-extensions" rows="6" spellcheck="false"></textarea>
+                                </details>
                                 <p class="fine" data-i18n="transformSafety">Cache-Control: no-transform is always
                                     respected. Transformed representations receive a new ETag and are cached before
                                     gzip, Brotli or zstd encoding.</p>
@@ -3830,7 +3840,7 @@
                                                 </button>
                                                 <label class="check"><input class="switch" id="log-file-enabled"
                                                         type="checkbox" /><span
-                                                        data-i18n="enabled">Enabled</span></label>
+                                                        data-i18n="enableSetting">Enable</span></label>
                                                 <label class="check"><input class="switch" id="log-file-per-vhost"
                                                         type="checkbox" /><span data-i18n="loggingPerVhost">Separate
                                                         file per vhost</span></label>
@@ -3854,7 +3864,7 @@
                                                 </button>
                                                 <label class="check"><input class="switch" id="log-logstash-enabled"
                                                         type="checkbox" /><span
-                                                        data-i18n="enabled">Enabled</span></label>
+                                                        data-i18n="enableSetting">Enable</span></label>
                                                 <label><span data-i18n="loggingAddress">TCP address</span><input
                                                         id="log-logstash-address" maxlength="128"
                                                         placeholder="127.0.0.1:5044" /></label>
@@ -3868,7 +3878,7 @@
                                                 </button>
                                                 <label class="check"><input class="switch" id="log-loki-enabled"
                                                         type="checkbox" /><span
-                                                        data-i18n="enabled">Enabled</span></label>
+                                                        data-i18n="enableSetting">Enable</span></label>
                                                 <label><span data-i18n="loggingPushUrl">Push URL</span><input
                                                         id="log-loki-url" maxlength="2048"
                                                         placeholder="http://127.0.0.1:3100/loki/api/v1/push" /></label>
@@ -3975,7 +3985,7 @@
                                     id="error-log-form">
                                     <h3 class="subheading" data-i18n="errorLogTitle">Error file</h3>
                                     <label class="check"><input class="switch" id="error-log-enabled"
-                                            type="checkbox" /><span data-i18n="enabled">Enabled</span></label>
+                                            type="checkbox" /><span data-i18n="enableSetting">Enable</span></label>
                                     <p class="fine" data-i18n="errorLogRoutingHelp">Warnings, errors and worker panics
                                         go to this file when enabled, or to the console/systemd journal when disabled.
                                         File failures fall back to the console.</p>
@@ -6144,7 +6154,7 @@ log_errors = On</code></pre>
                         <label class="auto-id-field"><span data-i18n="redirectId">Redirect ID</span><input
                                 id="redirect-id" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
                         <label class="check"><input class="switch" id="redirect-enabled" type="checkbox" /><span
-                                data-i18n="enabled">Enabled</span></label>
+                                data-i18n="enableSetting">Enable</span></label>
                         <div class="vh-wide" id="redirect-hosts-editor"></div>
                     </div>
                 </fieldset>
@@ -6218,7 +6228,7 @@ log_errors = On</code></pre>
                         <label class="auto-id-field"><span data-i18n="notfoundId">Host ID</span><input id="notfound-id"
                                 maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
                         <label class="check"><input class="switch" id="notfound-enabled" type="checkbox" /><span
-                                data-i18n="enabled">Enabled</span></label>
+                                data-i18n="enableSetting">Enable</span></label>
                         <div class="vh-wide" id="notfound-hosts-editor"></div>
                     </div>
                 </fieldset>

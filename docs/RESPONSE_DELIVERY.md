@@ -20,7 +20,9 @@ The Web Server can additionally use precompressed `.br`/`.gz` file sidecars when
 
 ## Static response transformations
 
-Under **Settings / Transform**, the engine is disabled by default. Even when enabled globally, **each Vhost must opt in**. The default globally enabled transform types, once the engine is turned on, are JavaScript and CSS. HTML, SVG and JSON transformations are individually optional. A Vhost may override the allowed types and extensions within global restrictions. In **Vhosts / Transform**, the optional custom extension list sits immediately below its override checkbox rather than next to the transform-format selectors. The list remains read-only until its override is enabled.
+Under **Settings / Transform**, the engine is disabled by default. Even when enabled globally, **each Vhost must opt in**. The default globally enabled transform types, once the engine is turned on, are JavaScript and CSS. HTML, SVG and JSON transformations are individually optional. A Vhost may override the allowed types and extensions within global restrictions.
+
+The five format switches select which operations are permitted. RustProxy identifies an eligible format from the response **`Content-Type` first**. Only if that header does not identify a supported type does RustProxy consider the URL suffix; then it checks **Advanced extensions**. The extension list is **not** a filter for responses with recognized `Content-Type`. For example, removing `js` will not stop a `Content-Type: application/javascript` response from being minified if JavaScript minification remains enabled. The global extension field is collapsed under **Settings / Transform / Advanced extensions** to make its fallback role clear. In **Vhosts / Transform**, the optional custom extension list sits immediately below its override checkbox. The list remains read-only until its override is enabled.
 
 The available resource controls include:
 

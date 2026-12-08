@@ -80,7 +80,7 @@ function renderSettings() {
         $("transform-html").checked = !!tr.html;
         $("transform-svg").checked = !!tr.svg;
         $("transform-json").checked = !!tr.json;
-        $("transform-extensions").value = (tr.extensions || ["js", "mjs", "css", "html", "htm", "svg", "json"]).join("\n");
+        $("transform-extensions").value = (tr.extensions || ["js", "mjs", "cjs", "css", "html", "htm", "svg", "json"]).join("\n");
         $("transform-max-body").value = (tr.max_body_bytes ?? 2097152) / 1024;
         $("transform-memory-budget").value = (tr.memory_budget_bytes ?? 134217728) / 1048576;
         $("transform-max-inflight").value = tr.max_inflight ?? 32;

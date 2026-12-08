@@ -158,7 +158,7 @@
         const startupAddress = b.tls ? latestStatus?.listeners?.locked_https : latestStatus?.listeners?.locked_http;
         const startupLocked = !!startupAddress && currentAddresses.includes(startupAddress);
         const readAddresses = addressTagEditor(grid, currentAddresses, startupLocked ? [startupAddress] : []);
-        const enabled = field(grid, "listener-enabled", "vhEnabled", item.enabled !== false, "checkbox", { switch: true });
+        const enabled = field(grid, "listener-enabled", "listenerEnable", item.enabled !== false, "checkbox", { switch: true });
         const tls = field(grid, "listener-tls", "vhTls", !!b.tls, "checkbox", { switch: true }); const h2 = field(grid, "listener-h2", "vhHttp2", b.tls && b.http2 !== false, "checkbox", { switch: true }); const h2c = field(grid, "listener-h2c", "listenerH2c", !b.tls && !!b.h2c, "checkbox", { switch: true });
         const preservedHttp2 = effectiveHttp2Settings(b);
         const protocolActions = el("div", undefined, "listener-protocol-settings-actions vh-wide"); body.append(protocolActions);
@@ -197,10 +197,13 @@
         const listenerSection = (key, cls) => { const box = el("section", undefined, `location-card listener-section ${cls}`), heading = el("h4", undefined, "location-card-title"), sectionGrid = el("div", undefined, "vh-grid"); heading.append(label("span", key)); box.append(heading, sectionGrid); return [box, sectionGrid]; };
         const [identityBox, identityGrid] = listenerSection("listenerSectionIdentity", "listener-identity"), [protocolBox, protocolGrid] = listenerSection("listenerSectionProtocols", "listener-protocols");
         identityGrid.append(...[id, name, scope].map(control => control.closest("label")), grid.querySelector(".host-chip-field"));
-        protocolGrid.append(...[enabled, tls, h2, h2c, h3].map(control => control.closest("label")));
+        protocolGrid.append(...[tls, h2, h2c, h3].map(control => control.closest("label")));
         identityGrid.append(...grid.children);
         protocolBox.append(protocolActions);
-        const listenerSections = el("div", undefined, "location-cards listener-sections"); listenerSections.append(identityBox, protocolBox); grid.replaceWith(listenerSections);
+        const activation = el("div", undefined, "listener-activation");
+        activation.append(enabled.closest("label"));
+        const listenerSections = el("div", undefined, "location-cards listener-sections"); listenerSections.append(identityBox, protocolBox);
+        grid.replaceWith(activation, listenerSections);
         for (const input of [tls, h2, h2c, h3]) input.addEventListener("change", sync);
         for (const type of ["input", "change", "keyup"]) row.addEventListener(type, syncHead); body.addEventListener("click", () => setTimeout(syncHead));
         sync();
