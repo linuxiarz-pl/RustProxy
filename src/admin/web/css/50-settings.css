@@ -658,6 +658,16 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   line-height: 1.35;
 }
 
+/* Keep the TLS and connection pills as a pair next to the services action.
+   If space runs out, they wrap together instead of orphaning one badge. */
+.docker-agent-discovery-statuses {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 .docker-agent-heading-actions {
   display: flex;
   align-items: center;
@@ -846,7 +856,7 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   margin-bottom: 10px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-nested, 0px);
-  background: var(--bg);
+  background: var(--panel);
   align-items: stretch;
 }
 
@@ -3127,6 +3137,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   padding: 6px 13px;
 }
 
+
 .cache-rules-tester-result {
   display: grid;
   gap: 4px;
@@ -4410,6 +4421,7 @@ button.settings-flow-step:focus-visible {
   font-size: 11px;
 }
 
+
 .settings-flow-example-tabs button.active {
   border-color: var(--accent);
   color: var(--accent);
@@ -5149,10 +5161,6 @@ button.cert-summary-tile:hover {
   list-style: none;
 }
 
-#panel-tls .certificate-key-change-title > .ui-icon {
-  margin-inline-end: 0;
-}
-
 #panel-tls .certificate-key-change-title::-webkit-details-marker {
   display: none;
 }
@@ -5243,6 +5251,12 @@ button.cert-summary-tile:hover {
   border-radius: 0 !important;
   background: transparent;
   color: var(--muted);
+}
+
+html[data-button-style=compact] .cache-rules-tester-footer>button,
+html[data-button-style=compact] .certificate-source-modes button {
+  min-height: var(--button-min-height);
+  padding: var(--button-padding);
 }
 
 .certificate-source-modes button:first-child {
@@ -5538,6 +5552,13 @@ button.cert-summary-tile:hover {
   padding: 4px 9px;
   min-height: 26px;
   font-size: 10px;
+}
+
+html[data-button-style=compact] .settings-flow-example-tabs button,
+html[data-button-style=compact] #settings-page-local-metrics .local-metrics-storage-header button {
+  min-height: var(--button-min-height);
+  padding: var(--button-padding);
+  font-size: var(--button-font-size);
 }
 
 #settings-page-local-metrics .local-metrics-storage-total {

@@ -411,12 +411,20 @@ td:first-child,
 .entity-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 
 .entity-actions button {
   padding: 5px 9px;
   font-size: 10px;
+}
+
+/* Compact actions must use the same sizing preference as other panel buttons.
+   Centering prevents neighbouring status pills stretching to button height. */
+html[data-button-style=compact] :is(.entity-actions, .header-rule) button {
+  padding: var(--button-padding);
+  font-size: var(--button-font-size);
 }
 
 .entity small {
@@ -752,6 +760,7 @@ progress::-moz-progress-bar {
   font-size: 10px;
   padding: 6px;
 }
+
 
 .header-rules {
   margin-bottom: 9px;

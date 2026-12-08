@@ -2208,3 +2208,9 @@
     display: none;
   }
 }
+
+/* Vhost dialog tabs have responsive sizing of their own; honour Compact last. */
+html[data-button-style=compact] .vh-tabs button {
+  padding: 4px 8px;
+  font-size: var(--button-font-size);
+}

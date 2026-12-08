@@ -119,6 +119,11 @@
   padding: 6px 9px;
 }
 
+html[data-button-style=compact] :is(.log-tools, .file-log-syntax-examples) button {
+  font-size: var(--button-font-size);
+  padding: var(--button-padding);
+}
+
 .logs-dialog .table-scroll {
   max-height: calc((calc(min(60dvh, 580px))) / var(--ui-scale, 1));
   overflow: auto;
@@ -851,6 +856,7 @@ button.config-history-day.is-selected,
   border-radius: 999px;
   padding: 3px 10px;
 }
+
 
 .file-log-chips {
   display: flex;

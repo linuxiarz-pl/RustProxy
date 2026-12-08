@@ -7,6 +7,8 @@ const UI_ICON_SHAPES = Object.freeze({
     book: [["path", { d: "M4 4.5h5.5A2.5 2.5 0 0 1 12 7v13a3 3 0 0 0-3-3H4V4.5ZM20 4.5h-5.5A2.5 2.5 0 0 0 12 7v13a3 3 0 0 1 3-3h5V4.5Z" }]],
     box: [["path", { d: "m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" }], ["path", { d: "m4 7.5 8 4.5 8-4.5M12 12v9" }]],
     certificate: [["rect", { x: "4", y: "3", width: "16", height: "14", rx: "2" }], ["path", { d: "M8 7h8M8 10h5M9 17l-1 4 4-2 4 2-1-4" }]],
+    chartCombined: [["path", { d: "M4 4v16h16" }], ["path", { d: "m6 15 4-5 4 3 5-6" }], ["path", { d: "m6 9 4 4 4-5 5 3" }]],
+    chartSeparate: [["rect", { x: "3", y: "3", width: "18", height: "8", rx: "1.5" }], ["rect", { x: "3", y: "13", width: "18", height: "8", rx: "1.5" }], ["path", { d: "m6 9 3-3 3 2 3-3 3 2M6 19l3-3 3 2 3-2 3 2" }]],
     check: [["path", { d: "m5 12 4 4L19 6" }]],
     chevronDown: [["path", { d: "m6 9 6 6 6-6" }]],
     chevronLeft: [["path", { d: "m15 6-6 6 6 6" }]],
@@ -255,10 +257,8 @@ function uiIconForTarget(target) {
     }
     return "command";
 }
-// Algorithm reissuance uses a native <details> disclosure. Treat its summary
-// as an icon target without decorating unrelated summaries (which can contain
-// form controls or status badges).
-const UI_ICON_TARGET_SELECTOR = "button, a.primary, a.outline, a.quiet, #logs-menu > summary, .certificate-key-change > summary";
+// Disclosure headings use their own chevron; only actionable controls get SVG icons.
+const UI_ICON_TARGET_SELECTOR = "button, a.primary, a.outline, a.quiet, #logs-menu > summary";
 function uiIconTargetIsEligible(target) {
     return target instanceof Element && target.matches(UI_ICON_TARGET_SELECTOR);
 }

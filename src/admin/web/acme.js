@@ -269,7 +269,6 @@
             change.dataset.certificateId = cert.id;
             change.open = expandedKeyChanges.has(cert.id);
             const summary = el("summary", t("certificateKeyChangeTitle"), "certificate-key-change-title");
-            summary.dataset.uiIconName = "key";
             const description = el("p", t("certificateKeyChangeHelp"), "fine");
             const changeControls = el("div", undefined, "certificate-key-change-controls");
             const label = el("label"), labelText = el("span", t("certificateKeyChoice"));
