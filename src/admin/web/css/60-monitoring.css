@@ -380,7 +380,7 @@ html[data-dashboard-density] #panel-overview .dashboard-overview-grid>.card.pool
   min-width: 0;
   border: 1px solid var(--line);
   padding: 12px;
-  background: var(--bg);
+  background: var(--rp-surface-inner);
 }
 
 .logging-preview pre {
@@ -916,7 +916,7 @@ button.config-history-day.is-selected {
 }
 
 .file-log-chip.active {
-  border-color: var(--accent);
+  border-color: var(--border-hover);
   color: var(--text);
   background: var(--panel2);
 }
@@ -1101,27 +1101,36 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 
 .file-log-tabs {
   display: flex;
-  gap: .25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
   margin: .9rem 0 1rem;
 }
 
 .file-log-tab {
   appearance: none;
-  background: transparent;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  padding: .65rem 1rem;
+  background: color-mix(in srgb, var(--panel2) 42%, transparent);
+  border: 1px solid transparent;
+  border-radius: var(--rp-radius-control, 0px);
+  padding: 8px 14px;
   color: var(--muted);
   cursor: pointer;
   font: inherit;
   font-weight: 500;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+
+.file-log-tab:hover {
+  background: color-mix(in srgb, var(--panel2) 72%, transparent);
+  border-color: var(--line);
 }
 
 .file-log-tab.active {
   color: var(--text);
-  border-bottom-color: var(--accent);
+  border-color: color-mix(in srgb, var(--green) 34%, var(--line));
+  background: color-mix(in srgb, var(--green) 12%, var(--panel));
 }
 
 .file-log-advanced-parser h3 {

@@ -407,6 +407,50 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const tlsX25519 = field(g, "tls-policy-x25519", "tlsKxX25519", policyGroups.includes("X25519"), "checkbox", { switch: true });
   const tlsP256 = field(g, "tls-policy-p256", "tlsKxP256", policyGroups.includes("secp256r1"), "checkbox", { switch: true });
   const tlsEarly = field(g, "tls-policy-early", "tlsEarlyLabel", tlsPolicy.early_data === true, "checkbox", { switch: true });
+  const tlsPolicyTip = (...keys) => {
+    const details = el("details", undefined, "metric-info tls-policy-info");
+    const summary = el("summary", "i"); summary.dataset.i18nAria = "tlsMoreInfo"; summary.setAttribute("aria-label", t("tlsMoreInfo"));
+    const popup = el("div", undefined, "metric-info-popover"); popup.setAttribute("role", "note");
+    for (const key of keys) popup.append(text("p", key, "fine"));
+    details.append(summary, popup); return details;
+  };
+  const overrideRow = el("div", undefined, "vh-wide tls-override-row");
+  const overrideLabel = customTlsPolicy.closest("label"); overrideLabel.classList.remove("vh-wide");
+  overrideRow.append(overrideLabel, tlsPolicyTip("vhTlsOverrideHelp"));
+  g.prepend(overrideRow);
+  const keyPanel = el("section", undefined, "vh-wide tls-policy-section tls-key-panel");
+  const keyTitle = el("div", undefined, "tls-policy-section-title");
+  keyTitle.append(text("h3", "tlsKeyGroupsTitle"), tlsPolicyTip("tlsP384Help", "tlsP384VhostHelp"));
+  const keyOptions = el("div", undefined, "tls-key-options");
+  const keyOption = (input, titleKey, helpKey) => {
+    const row = el("div", undefined, "tls-key-option");
+    const heading = el("div", undefined, "tls-policy-section-title");
+    heading.append(text("strong", titleKey), tlsPolicyTip(helpKey));
+    const copy = el("div", undefined, "tls-option-copy");
+    copy.append(heading, text("p", helpKey, "fine tls-option-meta"));
+    const label = input.closest("label"); label.className = "check tls-feature-toggle";
+    label.replaceChildren(input, text("span", "tlsOptionEnable"));
+    row.append(copy, label); keyOptions.append(row);
+  };
+  keyOption(tlsP384, "tlsKxP384Name", "tlsKxP384Meta");
+  keyOption(tlsX25519, "tlsKxX25519Name", "tlsKxX25519Meta");
+  keyOption(tlsP256, "tlsKxP256Name", "tlsKxP256Meta");
+  keyPanel.append(keyTitle, keyOptions); g.append(keyPanel);
+  const featurePanel = (input, titleKey, ...helpKeys) => {
+    const panel = el("section", undefined, "tls-policy-section tls-feature-panel");
+    const head = el("div", undefined, "tls-feature-head");
+    const main = el("div", undefined, "tls-feature-main");
+    const heading = el("div", undefined, "tls-policy-section-title");
+    heading.append(text("h3", titleKey), tlsPolicyTip(...helpKeys));
+    main.append(heading, text("p", titleKey === "tlsPqcLabel" ? "tlsPqcMeta" : "tlsEarlyMeta", "fine tls-option-meta"));
+    const label = input.closest("label"); label.className = "check tls-feature-toggle";
+    label.replaceChildren(input, text("span", "tlsOptionEnable"));
+    head.append(main, label); panel.append(head); return panel;
+  };
+  const features = el("div", undefined, "vh-wide tls-feature-grid");
+  features.append(featurePanel(tlsPqc, "tlsPqcLabel", "tlsPqcHelp", "tlsPqcVhostHelp"),
+    featurePanel(tlsEarly, "tlsEarlyLabel", "tlsEarlyHelp", "tlsEarlyVhostHelp"));
+  g.append(features);
   const tlsConfigurator = window.rustProxyTlsConfigurator?.mount({
     textarea: tlsCiphers, box12: tls12, box13: tls13, pqc: tlsPqc, p384: tlsP384,
     classicGroups: { X25519: tlsX25519, secp256r1: tlsP256 }, early: tlsEarly,
@@ -437,7 +481,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
     }
     tlsConfigurator?.refresh();
   };
-  customTlsPolicy.addEventListener("change", syncTlsPolicy); syncTlsPolicy(); note(g, "vhTlsOverrideHelp"); note(g, "tlsPqcVhostHelp"); note(g, "tlsP384VhostHelp"); note(g, "tlsEarlyVhostHelp");
+  customTlsPolicy.addEventListener("change", syncTlsPolicy); syncTlsPolicy();
   g = group("vhTinyauth"); const auth = value.tinyauth || {};
   const initialAuth = inferredAuthentication(value);
   const authProvider = field(g, "auth-provider", "authProvider", initialAuth.provider, "select", { values: [["none", "authNone"], ["tinyauth", "authTinyauth"], ["authelia", "authAuthelia"], ["authentik", "authAuthentik"], ["pocket_id", "authPocketId"], ["custom", "authCustomOidc"], ["basic", "authBasic"]] });

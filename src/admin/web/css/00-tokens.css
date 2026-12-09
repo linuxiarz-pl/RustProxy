@@ -12,7 +12,6 @@
   --bg: #131615;
   --panel: #1b1f1d;
   --panel2: #202622;
-  /* Parent panels remain lighter; nested surfaces step down in brightness. */
   --rp-surface-inner: color-mix(in srgb, var(--panel) 90%, #000 10%);
   --rp-surface-inner-deep: color-mix(in srgb, var(--panel) 82%, #000 18%);
   --line: #323a34;
@@ -110,7 +109,6 @@
 [data-theme-preview] {
   --theme-sans: var(--system-sans);
   --theme-mono: var(--system-mono);
-  /* Resolve preview surfaces against the preview palette, not the page palette. */
   --rp-surface-inner: color-mix(in srgb, var(--panel) 90%, #000 10%);
   --rp-surface-inner-deep: color-mix(in srgb, var(--panel) 82%, #000 18%);
 }

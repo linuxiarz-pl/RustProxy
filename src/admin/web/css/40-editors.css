@@ -515,18 +515,20 @@
 .location-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 9px;
 }
 
 .location-tab {
   min-height: 0;
-  padding: 7px 10px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--rp-radius-control, 0px);
+  background: color-mix(in srgb, var(--panel2) 42%, transparent);
   color: var(--muted);
   font-size: 12px;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, border-radius .16s ease;
 }
 
 .location-tab:hover,
@@ -534,10 +536,20 @@
   color: var(--text);
 }
 
+.location-tab:hover {
+  background: color-mix(in srgb, var(--panel2) 72%, transparent);
+  border-color: var(--line);
+}
+
 .location-tab.active {
-  border-bottom-color: var(--accent);
+  border-color: color-mix(in srgb, var(--green) 34%, var(--line));
+  background: color-mix(in srgb, var(--green) 12%, var(--panel));
   color: var(--text);
   font-weight: 600;
+}
+
+.location-tab:focus-visible {
+  outline-offset: 2px;
 }
 
 .location-tab-state {
@@ -637,21 +649,16 @@
   min-height: var(--ui-field-min-height);
 }
 
-.vhost-dialog::backdrop,
-.audit-dialog::backdrop,
-.logs-dialog::backdrop {
-  background: var(--shadow-strong);
-  backdrop-filter: blur(2px);
-}
-
 .vh-form>.card-heading {
-  margin-bottom: 5px;
+  margin-bottom: 0;
   position: sticky;
   top: -14px;
   z-index: 3;
-  background: var(--panel);
+  background: color-mix(in srgb, var(--panel) 96%, var(--bg));
+  border-bottom: 1px solid var(--line);
   border-radius: var(--rp-radius-nested, 0px) var(--rp-radius-nested, 0px) 0 0;
-  padding: 9px 0;
+  padding: 9px 0 8px;
+  box-shadow: none;
 }
 
 .vh-form>.card-heading h2 {
@@ -661,24 +668,64 @@
 .vh-tabs {
   display: flex;
   flex-direction: row;
-  margin-inline-start: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
   position: sticky;
   top: 29px;
   z-index: 2;
-  background: var(--panel);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
+  padding: 10px 0 12px;
+  background: color-mix(in srgb, var(--panel) 96%, var(--bg));
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
 }
 
 .vh-tabs button {
   width: auto;
   flex: 0 1 auto;
   white-space: nowrap;
+  font-size: 12px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--rp-radius-control, 0px);
+  background: color-mix(in srgb, var(--panel2) 42%, transparent);
+  color: var(--muted);
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, border-radius .16s ease;
+}
+
+.vh-tabs button:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--panel2) 72%, transparent);
+  border-color: var(--line);
 }
 
 .vh-tabs button.active {
-  border-color: var(--green);
+  color: var(--text);
+  background: color-mix(in srgb, var(--green) 12%, var(--panel));
+  border-color: color-mix(in srgb, var(--green) 34%, var(--line));
+  font-weight: 600;
+}
+
+.vh-tabs button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--green) 72%, white);
+  outline-offset: 2px;
+}
+
+html[data-corner-style=square] .vh-tabs button {
+  border-radius: 0 !important;
+}
+
+html[data-corner-style=subtle] .vh-tabs button {
+  border-radius: 4px !important;
+}
+
+html[data-corner-style=rounded] .vh-tabs button {
+  border-radius: 8px !important;
+}
+
+html[data-corner-style=extra] .vh-tabs button {
+  border-radius: 12px !important;
 }
 
 .vh-pages-grid,
@@ -691,11 +738,12 @@
 .vh-form>.form-actions {
   position: sticky;
   bottom: -14px;
-  background: var(--panel);
-  padding: 10px 0;
+  background: color-mix(in srgb, var(--panel) 97%, var(--bg));
+  padding: 12px 0 10px;
   border-top: 1px solid var(--line);
   border-radius: 0 0 var(--rp-radius-nested, 0px) var(--rp-radius-nested, 0px);
   z-index: 2;
+  box-shadow: none;
 }
 
 :is(#vhost-dialog, #redirect-dialog, #notfound-dialog, #stream-dialog)[open] {
@@ -793,7 +841,7 @@ dialog.logs-dialog {
   color: var(--text);
   border: 1px solid var(--line);
   padding: 0;
-  box-shadow: 0 18px 70px var(--shadow-strong);
+  box-shadow: 0 12px 36px var(--shadow-mid);
 }
 
 html[data-stable-dialog-position="true"] dialog.vhost-dialog[open],
@@ -1719,14 +1767,14 @@ html[data-dashboard-density=ultra] #panel-overview .dashboard-overview-grid>.car
   margin-top: 12px;
   padding: 12px;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--rp-surface-inner);
 }
 
 .acl-policy-preview {
   margin-top: 12px;
   padding: 12px;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--rp-surface-inner);
   display: grid;
   gap: 9px;
 }
@@ -2235,7 +2283,6 @@ html.app-loading,
   min-height: 18px;
 }
 
-/* The title/id may wrap, but the policy badge stays on the switch's row. */
 .acl-picker-option-title {
   display: inline-flex;
   align-items: center;
@@ -2345,7 +2392,19 @@ html.app-loading,
   background: var(--rp-surface-inner);
 }
 
-/* A section nested in another section is one level deeper. */
+.vh-group>.vh-grid>.vh-setting-section {
+  padding: 12px 0 2px;
+  border: 0;
+  border-top: 1px solid var(--row-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.vh-group>.vh-grid>.vh-setting-section:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+
 .vh-setting-section .vh-setting-section {
   background: var(--rp-surface-inner-deep);
 }
@@ -2476,24 +2535,6 @@ h2+.fine {
 
 .function-live-chart-summary+.function-live-chart-body {
   margin-top: 8px;
-}
-
-.tls-pqc-control>:is(.fine, a) {
-  margin-block: 0;
-}
-
-.tls-pqc-control {
-  display: grid;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.tls-pqc-control>a {
-  justify-self: start;
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  font-size: 12px;
 }
 
 #settings-page-tls-policy .switch-grid {
@@ -3057,6 +3098,7 @@ h2+.fine {
 .hdr-row.is-invalid .hdr-row-hint {
   color: var(--red);
 }
+
 .vh-error-fallback-statuses {
   display: grid;
   gap: 5px;

@@ -27,7 +27,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 
 - HTTP/1.1, HTTPS with HTTP/2, optional HTTP/3 (QUIC) with `Alt-Svc` management, configurable UDP buffers and QUIC keep-alive for long requests (only while a request is in progress, or always).
 - Named listeners with per-listener protocols; Vhosts bind to listener IDs.
-- TLS 1.2/1.3 policy with selectable cipher suites and classical key exchange groups (P-384/X25519/P-256), per-Vhost narrowing, Recommended and Maximum Score (restricted) presets, and an SSL Labs-style preview.
+- TLS 1.2/1.3 policy with selectable cipher suites and classical key exchange groups (P-384/X25519/P-256), per-Vhost narrowing, Security (safe AEAD and PQC, without 0-RTT), Maximum Score (P-384/PQC with 256-bit AEAD), separate 256-bit-only and compatibility presets, and an SSL Labs-style preview.
 - Optional hybrid post-quantum key exchange (X25519MLKEM768).
 - SNI certificate selection, hot certificate reload without restart.
 
@@ -97,7 +97,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 ## Operations
 
 - Configuration stored in SQLite or in a JSON file, with validation before activation and hot reload.
-- Headless mode without the panel: configuration from a read-only JSON file, catch-all `*` host, reload by `SIGHUP`/`systemctl reload` and a `/healthz` endpoint ([Headless mode](HEADLESS.md)).
+- Headless mode without the panel: the same global/per-Vhost TLS policies, security headers, GeoIP/ACL, cache and routing configuration as the panel, loaded from a read-only JSON file; reload by `SIGHUP`/`systemctl reload` and a `/healthz` endpoint. An [example](../examples/headless-tls-security.json) covers TLS policy and Vhost security ([Headless mode](HEADLESS.md)).
 - Headless HTTPS and Traefik-style operation: certificate files or directories (Certbot/acme.sh layouts) and automatic DV certificates with renewal (HTTP-01 or DNS-01 with Cloudflare, OVH, RFC 2136, wildcards), `acme.auto` for every vhost host, configured in a `"headless"` JSON section or on the command line; `--route HOST=URL` without a configuration file, `--force-https`, automatic reload on file changes (`watch`), forced re-issue of ACME certificates on demand (`rust-proxy --headless tls renew --force`) and a `/certificates` status endpoint ([Headless mode](HEADLESS.md#https-certificate-files-and-automatic-certificates)).
 - Revision history with diff and one-click restore.
 - Encrypted full backups and validated offline restore; encrypted Secret Store for credentials.

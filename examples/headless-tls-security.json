@@ -1,0 +1,114 @@
+{
+  "vhosts": [
+    {
+      "id": "app",
+      "websockets": true,
+      "frontend": {
+        "hosts": [
+          "*"
+        ]
+      },
+      "backends": [
+        {
+          "id": "app-1",
+          "url": "http://127.0.0.1:3101",
+          "allow_private": true
+        },
+        {
+          "id": "app-2",
+          "url": "http://127.0.0.1:3102",
+          "allow_private": true
+        },
+        {
+          "id": "app-3",
+          "url": "http://127.0.0.1:3103",
+          "allow_private": true
+        }
+      ],
+      "load_balancing": {
+        "algorithm": "round_robin",
+        "health_check": {
+          "mode": "http",
+          "path": "/health",
+          "interval_ms": 5000,
+          "timeout_ms": 2000,
+          "fall": 2,
+          "rise": 1
+        }
+      },
+      "cache": {
+        "enabled": true
+      },
+      "http3_enabled": false,
+      "tls_policy": {
+        "tls12": true,
+        "tls13": true,
+        "cipher_suites": [],
+        "post_quantum": false,
+        "key_exchange_groups": [
+          "X25519",
+          "secp256r1"
+        ],
+        "early_data": false
+      },
+      "security_headers": {
+        "hsts_override": true,
+        "hsts": {
+          "enabled": false
+        },
+        "nosniff": true,
+        "frame_options": "sameorigin"
+      },
+      "routes": [
+        {
+          "id": "private",
+          "path_prefix": "/private",
+          "acl": {
+            "default": "deny",
+            "rules": [
+              {
+                "network": "192.168.0.0/16",
+                "action": "allow"
+              },
+              {
+                "network": "10.0.0.0/8",
+                "action": "allow"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "cache": {
+    "enabled": true,
+    "max_bytes": 268435456
+  },
+  "tls": {
+    "policy": {
+      "tls12": true,
+      "tls13": true,
+      "cipher_suites": [],
+      "post_quantum": true,
+      "key_exchange_groups": [
+        "secp384r1",
+        "X25519",
+        "secp256r1"
+      ],
+      "early_data": false
+    }
+  },
+  "global_security": {
+    "security_headers": {
+      "hsts": {
+        "enabled": true,
+        "max_age_seconds": 31536000,
+        "include_subdomains": false,
+        "preload": false
+      },
+      "nosniff": true,
+      "frame_options": "sameorigin",
+      "referrer_policy": "strict-origin-when-cross-origin"
+    }
+  }
+}

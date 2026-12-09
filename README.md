@@ -12,7 +12,7 @@
 | Area | Capabilities |
 | --- | --- |
 | Reverse proxy | HTTP/HTTPS backends, HTTP/1.1, HTTP/2 and H2C upstreams, load balancing, health checks, connection reuse, WebSockets, custom locations, retries and error fallbacks |
-| Frontends | HTTP, HTTPS, HTTP/2, HTTP/3 (QUIC), named listeners, exact and wildcard domains, redirects, optional post-quantum TLS key exchange, selectable ECDHE groups and score-oriented TLS presets |
+| Frontends | HTTP, HTTPS, HTTP/2, HTTP/3 (QUIC), named listeners, exact and wildcard domains, redirects, optional post-quantum TLS key exchange, selectable ECDHE groups and separate TLS presets for Security (safe AEAD/PQC, no 0-RTT), maximum SSL Labs-style score, actual 256-bit suites and browser compatibility within rustls |
 | Web Server | Static sites and downloads, `try_files`, rewrites, `.htaccess` subset, byte ranges, precompressed files, external PHP-FPM, CGI via fcgiwrap and generic FastCGI responders |
 | Certificates | PEM import, ACME HTTP-01 and DNS-01 (Cloudflare, OVH, RFC 2136), ECDSA P-256/P-384 or RSA 2048 key selection and replacement, automatic/forced renewal, external Certbot files, hot reload |
 | Access | IP/CIDR, DNS/DDNS and country rules, ACL profiles, rate limits, method and Content-Type policies, Basic Auth, Tinyauth, Authelia, authentik, OIDC |
