@@ -24,9 +24,19 @@ opened through actual panel controls, not mock drawings.
 
 Each panel screenshot uses the panel's own **90% interface scale** (`ui_scale: 90`)
 and a 1600 x 1000 viewport. The separately styled documentation Reader/OpenAPI
-screens are captured at 90% browser zoom. The script regenerates both the image
-library (`docs/images/screenshots/`) and indexes (`docs/SCREENSHOTS.md` and the
-root `screenshots.md`). The images, metadata and source changes are reproducible.
+screens are captured at 90% browser zoom. By default, when no OCI credentials are
+configured, the script writes images to `docs/images/screenshots/` and updates
+`docs/SCREENSHOTS.md` and `screenshots.md`.
+
+### Uploading to OCI Object Storage instead of storing PNGs on disk
+
+Copy `.env.oci.example` to `.env.oci` (or `.env.os`), set your bucket name and
+one authentication method (Pre-Authenticated Request URL, OCI API key, or
+S3-compatible Customer Secret Key). When OCI credentials are present,
+`python3 tools/screenshots/capture.py` renders to a temporary directory, uploads
+the PNGs to OCI Object Storage, removes local PNGs in `docs/images/screenshots/`
+(unless `--keep-local` is passed), and points `docs/SCREENSHOTS.md` and
+`screenshots.md` at the bucket URLs. Use `--no-oci` to force local disk output.
 
 ## Test and optional local server
 

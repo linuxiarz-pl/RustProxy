@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import tempfile
 import time
 
 try:
@@ -28,13 +29,12 @@ except ImportError as exc:
 
 from mock_server import ASSETS, DOCS, INDEX, MockData
 from fixtures import ROOT
+from oci_upload import build_oci_config, has_oci_credentials, load_oci_env, upload_directory
 
 OUT_DIR = ROOT / 'docs/images/screenshots'
 DOC_FILE = ROOT / 'docs/SCREENSHOTS.md'
 ROOT_INDEX = ROOT / 'screenshots.md'
 
-# The source is intentionally the canonical set; adding a panel tab here makes
-# the generated documentation fail visibly rather than silently omitting it.
 MAIN_PANELS = [
     ('overview', 'Overview dashboard', 'dark'),
     ('metrics-history', 'Historical metrics', 'graphite'),
@@ -76,7 +76,6 @@ def inline_panel_html():
     css = re.sub(r'url\(/assets/fonts/([\w-]+\.woff2)\)', font_data, css)
     js = ASSETS['/assets/app.js'][1].decode('utf-8').replace('</script', '<\\/script')
     page = INDEX.replace('<link href="/assets/style_mock.css" rel="stylesheet" />', '<style>' + css + '</style>')
-    # about:blank has an opaque origin: mock local/session storage explicitly.
     shim = r'''
         for (const storageName of ['localStorage','sessionStorage']) {
           const data = new Map();
@@ -96,7 +95,6 @@ def inline_panel_html():
         };
     '''
     page = page.replace('<script defer="" src="/assets/app_mock.js"></script>', '<script>' + shim + '</script>')
-    # Run after the DOM exists; the real app observes DOM state during bootstrap.
     return page.replace('</body>', '<script>' + js + '</script></body>')
 
 
@@ -106,7 +104,6 @@ def inline_docs_html():
     swagger_css = ASSETS['/docs/swagger-ui.css'][1].decode('utf-8')
     js = ASSETS['/docs/init.js'][1].decode('utf-8').replace('</script', '<\\/script')
     swagger_js = ASSETS['/docs/swagger-ui-bundle.js'][1].decode('utf-8').replace('</script', '<\\/script')
-    # No external URLs are permitted even for assets in the docs viewer.
     page = re.sub(r'<link[^>]+(?:href="/docs/[^\"]+\.css")[^>]*>', '', page)
     page = re.sub(r'<script[^>]+src="/docs/[^\"]+\.js"[^>]*></script>', '', page)
     page = page.replace('</head>', '<style>' + swagger_css + '</style><style>' + css + '</style></head>')
@@ -122,13 +119,14 @@ def inline_docs_html():
     '''
     return page.replace('</body>', '<script>' + shim + '</script><script>' + swagger_js + '</script><script>' + js + '</script></body>')
 
-
 class Capture:
-    def __init__(self, page, model, width=1600, height=1000):
+    def __init__(self, page, model, width=1600, height=1000, out_dir=OUT_DIR):
         self.page = page
+        self.cdp = page.context.new_cdp_session(page)
         self.model = model
         self.width = width
         self.height = height
+        self.out_dir = Path(out_dir)
         self.sections: dict[str, list[tuple[str,str]]] = {}
         self.warnings: list[str] = []
         self.js_errors: list[str] = []
@@ -182,8 +180,12 @@ class Capture:
     def screenshot(self, section, label, name, *, viewport=False):
         self.check_scale()
         self.reset_scroll()
-        file = OUT_DIR / (name + '.png')
-        self.page.screenshot(path=str(file), full_page=not viewport, animations='disabled', caret='hide')
+        file = self.out_dir / (name + '.png')
+        options = {'path': str(file), 'full_page': not viewport, 'animations': 'disabled', 'caret': 'hide'}
+        if not viewport:
+            metrics = self.cdp.send('Page.getLayoutMetrics')['cssContentSize']
+            options['clip'] = {'x': 0, 'y': 0, 'width': metrics['width'], 'height': metrics['height']}
+        self.page.screenshot(**options)
         self.sections.setdefault(section, []).append((label, file.name))
         size = file.stat().st_size/1024
         print(f'{len(self.all_shots()):3d} {section:18s} {file.name:53s} {size:7.0f} KiB', flush=True)
@@ -232,6 +234,8 @@ def capture_all(s: Capture, include_docs=True):
     if s.call('document.getElementById("workspace")?.hidden'):
         raise RuntimeError('The real application did not authenticate against mock API')
     s.check_scale()
+
+    s.page.add_style_tag(content='.sidebar { position: static; height: auto; min-height: calc(100vh / var(--ui-scale, 1)); }')
 
     for name,label,theme in MAIN_PANELS:
         if s.panel(name):
@@ -310,7 +314,6 @@ def capture_all(s: Capture, include_docs=True):
         s.close_dialogs()
     else: s.warnings.append('404 host editor did not open')
 
-    # Editors without public edit() hooks can be opened through the actual buttons.
     for panel,trigger,dialog,prefix,section,theme in [
         ('streams','#stream-new','stream-dialog','stream-editor','Stream editor','concrete'),
         ('acl-profiles','#acl-profile-new','acl-profile-dialog','acl-editor','ACL profile editor','phosphor'),
@@ -353,17 +356,14 @@ def capture_all(s: Capture, include_docs=True):
         s.screenshot('Dialogs and tools','Live access logs','dialog-live-logs-90',viewport=True)
         s.close_dialogs()
 
-    # More interface variants. Always preserve native 90% scale.
     for theme,style,name in [
         ('paper','square','square-paper'),('graphite','rounded','rounded-graphite'),
     ]:
         s.panel('overview')
         s.theme(theme)
-        # Corner style is part of the actual settings, not a Photoshop effect.
         try: s.call('(style)=>applyAdminCornerStyle(style)', style)
         except Exception as exc: s.warnings.append(f'Corner variant {style}: {exc}')
         s.screenshot('Other layout variants',f'{style.title()} corners / {theme} theme',f'layout-{name}-90')
-    # Restore the baseline style before capture of login.
     s.call('()=>applyAdminCornerStyle("default")')
     s.theme('dark')
     s.call('()=>lock(false)')
@@ -374,8 +374,6 @@ def capture_all(s: Capture, include_docs=True):
         s.warnings.append('Sign-in screen unavailable')
 
     if include_docs:
-        # The standalone documentation has a distinct stylesheet and no native
-        # interface-scale preference. Render its *actual* source at 90% browser zoom.
         try:
             s.page.set_content(inline_docs_html(),wait_until='load',timeout=60000)
             s.page.add_style_tag(content='html {zoom:0.9}')
@@ -394,8 +392,10 @@ def capture_all(s: Capture, include_docs=True):
             s.warnings.append(f'Offline Reader/API preview unavailable: {exc}')
 
 
-def render_docs(s: Capture, width:int, height:int):
-    # Every rendered link uses a file verified on disk, never a placeholder.
+def render_docs(s: Capture, width:int, height:int, *, out_dir: Path | None = None, image_base_url: str | None = None):
+    target_dir = Path(out_dir) if out_dir is not None else s.out_dir
+    doc_base = image_base_url.rstrip('/') if image_base_url else 'images/screenshots'
+    root_base = image_base_url.rstrip('/') if image_base_url else 'docs/images/screenshots'
     count = len(s.all_shots())
     lines = [
         '# Administration panel screenshots', '',
@@ -409,17 +409,16 @@ def render_docs(s: Capture, width:int, height:int):
         '- **Limit:** these are browser/UI fixtures, not a functional, integration or performance test of the RustProxy server.',
         '',
         '## Preview', '',
-        '![Overview in dark theme, scale 90%](images/screenshots/theme-dark-overview-90.png)', '',
-        '![Overview in light theme, scale 90%](images/screenshots/theme-light-overview-90.png)', '',
+        f'![Overview in dark theme, scale 90%]({doc_base}/theme-dark-overview-90.png)', '',
+        f'![Overview in light theme, scale 90%]({doc_base}/theme-light-overview-90.png)', '',
     ]
     for section, items in s.sections.items():
         lines.extend([f'## {section}', ''])
-        # Use a compact Markdown table rather than embedding huge full-page thumbnails repeatedly.
         lines.extend(['| View | Screenshot |', '| --- | --- |'])
         for label,filename in items:
-            path = OUT_DIR/filename
+            path = target_dir / filename
             if not path.exists(): raise FileNotFoundError(path)
-            lines.append(f'| {label.replace("|","/")} | [{filename}](images/screenshots/{filename}) |')
+            lines.append(f'| {label.replace("|","/")} | [{filename}]({doc_base}/{filename}) |')
         lines.append('')
     lines.extend([
         '## Mock API and test data', '',
@@ -434,11 +433,10 @@ def render_docs(s: Capture, width:int, height:int):
         'demo tokens cannot authenticate against any real RustProxy instance.',
         '',
     ])
-    DOC_FILE.write_text('\n'.join(lines),encoding='utf-8')
-    # The lowercase entrypoint requested by contributors indexes exactly the
-    # same images; paths are relative to the repository root in this copy.
-    root_content = '\n'.join(lines).replace('](images/screenshots/', '](docs/images/screenshots/')
-    ROOT_INDEX.write_text(root_content,encoding='utf-8')
+    doc_text = '\n'.join(lines)
+    DOC_FILE.write_text(doc_text, encoding='utf-8')
+    root_content = doc_text if image_base_url else doc_text.replace('](images/screenshots/', f']({root_base}/')
+    ROOT_INDEX.write_text(root_content, encoding='utf-8')
 
 
 def main():
@@ -446,33 +444,64 @@ def main():
     ap.add_argument('--viewport',default='1600x1000',help='Desktop screenshot viewport WxH')
     ap.add_argument('--chromium',default=shutil.which('chromium') or shutil.which('chromium-browser'),help='Chromium executable path')
     ap.add_argument('--skip-docs',action='store_true',help='Do not attempt the separate offline docs preview')
+    ap.add_argument('--oci',action='store_true',help='Upload captured PNGs to OCI Object Storage (configured in .env.oci / .env.os / .env)')
+    ap.add_argument('--no-oci',action='store_true',help='Keep PNGs locally in docs/images/screenshots/ even if OCI credentials exist')
+    ap.add_argument('--keep-local',action='store_true',help='Keep local PNGs in docs/images/screenshots/ after uploading to OCI')
+    ap.add_argument('--oci-env',default=None,help='Explicit path to .env.oci / .env.os file')
     args = ap.parse_args()
+    if args.oci and args.no_oci:
+        raise SystemExit('--oci and --no-oci cannot be used together')
     width,height = map(int,args.viewport.lower().split('x'))
-    OUT_DIR.mkdir(parents=True,exist_ok=True)
-    for old in OUT_DIR.glob('*.png'): old.unlink()  # No stale/broken docs links.
+    oci_env = load_oci_env(ROOT, Path(args.oci_env) if args.oci_env else None)
+    use_oci = True if args.oci else (False if args.no_oci else has_oci_credentials(oci_env))
+    oci_cfg = build_oci_config(oci_env) if use_oci else None
+
+    temp_ctx = tempfile.TemporaryDirectory(prefix='rustproxy-shots-') if (use_oci and not args.keep_local) else None
+    capture_dir = Path(temp_ctx.name) if temp_ctx is not None else OUT_DIR
+    capture_dir.mkdir(parents=True,exist_ok=True)
+    if capture_dir == OUT_DIR:
+        for old in OUT_DIR.glob('*.png'): old.unlink()  # No stale/broken docs links.
+
     model = MockData()
-    with sync_playwright() as pw:
-        kwargs = {'headless':True,'args':['--no-sandbox','--disable-dev-shm-usage']}
-        if args.chromium: kwargs['executable_path']=args.chromium
-        browser = pw.chromium.launch(**kwargs)
-        try:
-            page = browser.new_page(viewport={'width':width,'height':height},device_scale_factor=1,locale='en-US', reduced_motion='reduce')
-            page.set_default_timeout(7000)
-            capture = Capture(page,model,width,height)
-            started=time.monotonic()
-            capture_all(capture,include_docs=not args.skip_docs)
-            render_docs(capture,width,height)
-            print(f'\nCaptured {len(capture.all_shots())} images in {time.monotonic()-started:.1f} s',flush=True)
-            print(f'Indexes: {DOC_FILE} and {ROOT_INDEX}',flush=True)
-            if capture.api_errors:
-                print('API issues:',*capture.api_errors.items(),sep='\n - ',flush=True)
-            if capture.js_errors:
-                print('JS errors:',*list(dict.fromkeys(capture.js_errors))[:20],sep='\n - ',flush=True)
-            if capture.warnings:
-                print('Skipped or unexpected controls:',*capture.warnings,sep='\n - ',flush=True)
-            if not capture.all_shots(): raise RuntimeError('No screenshots captured')
-        finally:
-            browser.close()
+    try:
+        with sync_playwright() as pw:
+            kwargs = {'headless':True,'args':['--no-sandbox','--disable-dev-shm-usage']}
+            if args.chromium: kwargs['executable_path']=args.chromium
+            browser = pw.chromium.launch(**kwargs)
+            try:
+                page = browser.new_page(viewport={'width':width,'height':height},device_scale_factor=1,locale='en-US', reduced_motion='reduce')
+                page.set_default_timeout(7000)
+                capture = Capture(page,model,width,height,out_dir=capture_dir)
+                started=time.monotonic()
+                capture_all(capture,include_docs=not args.skip_docs)
+                if not capture.all_shots(): raise RuntimeError('No screenshots captured')
+                if oci_cfg is not None:
+                    filenames = [filename for _, filename in capture.all_shots()]
+                    print(f'\nUploading {len(filenames)} screenshots to OCI ({oci_cfg.mode}: {oci_cfg.namespace}/{oci_cfg.bucket}/{oci_cfg.prefix})...', flush=True)
+                    upload_directory(oci_cfg, capture_dir, filenames)
+                    if not args.keep_local and OUT_DIR.exists():
+                        for old in OUT_DIR.glob('*.png'):
+                            old.unlink()
+                        if not any(OUT_DIR.iterdir()):
+                            OUT_DIR.rmdir()
+                    render_docs(capture, width, height, out_dir=capture_dir, image_base_url=oci_cfg.public_base_url)
+                else:
+                    render_docs(capture, width, height, out_dir=capture_dir)
+                print(f'\nCaptured {len(capture.all_shots())} images in {time.monotonic()-started:.1f} s',flush=True)
+                print(f'Indexes: {DOC_FILE} and {ROOT_INDEX}',flush=True)
+                if oci_cfg is not None:
+                    print(f'OCI base URL: {oci_cfg.public_base_url}', flush=True)
+                if capture.api_errors:
+                    print('API issues:',*capture.api_errors.items(),sep='\n - ',flush=True)
+                if capture.js_errors:
+                    print('JS errors:',*list(dict.fromkeys(capture.js_errors))[:20],sep='\n - ',flush=True)
+                if capture.warnings:
+                    print('Skipped or unexpected controls:',*capture.warnings,sep='\n - ',flush=True)
+            finally:
+                browser.close()
+    finally:
+        if temp_ctx is not None:
+            temp_ctx.cleanup()
 
 if __name__ == '__main__':
     main()

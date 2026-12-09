@@ -16,10 +16,10 @@ MANAGED = [
     'src', 'tests', 'scripts', 'tools', 'integrations', 'nagios', 'docker-agent', 'migrations', 'examples', 'docs', 'langs', 'deploy', 'grafana', 'third_party',
     '.github', '.cargo', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'rust-toolchain.toml', 'UPDATE_CHECK.toml',
     'dev.sh', 'upgrade.sh', 'install.sh', 'install-debian13.sh', 'update.sh', 'README.md', 'LICENSE',
-    'CHANGELOG.md', 'AGENTS.md', 'screenshots.md', '.env.example', '.gitignore', '.dockerignore',
+    'CHANGELOG.md', 'AGENTS.md', 'screenshots.md', '.env.example', '.env.oci.example', '.gitignore', '.dockerignore',
     'Dockerfile', 'make_zip.py',
 ]
-EXCLUDED = {'__pycache__', '.DS_Store', 'node_modules', 'target', 'data', '.git', '.upgrade-backup', 'screenshots'}
+EXCLUDED = {'__pycache__', '.DS_Store', 'node_modules', 'target', 'data', '.git', '.upgrade-backup'}
 EXECUTABLE_ROOT = {'dev.sh', 'upgrade.sh', 'install.sh', 'install-debian13.sh', 'update.sh', 'make_zip.py'}
 ZIP_MIN_EPOCH = 315532800
 ZIP_MAX_EPOCH = 4354819198
@@ -38,7 +38,7 @@ def files() -> list[Path]:
             rel = file.relative_to(ROOT)
             if any(part in EXCLUDED for part in rel.parts) or file.suffix in ('.pyc', '.pyo', '.zip'):
                 continue
-            if rel.name == '.env':
+            if rel.name == '.env' or (rel.name.startswith('.env.') and not rel.name.endswith('.example')):
                 continue
             if rel.as_posix() == 'docker-agent/docker-agent':
                 continue

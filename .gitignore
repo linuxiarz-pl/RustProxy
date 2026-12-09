@@ -1,6 +1,8 @@
 /target/
 /data/
 /.env
+/.env.oci
+/.env.os
 *.sqlite*
 *.db*
 *.log
@@ -11,4 +13,5 @@ todo/
 scripts/routeros-oci-build/.env
 dist
 /*.*
+!/.env.oci.example
 docker-agent/docker-agent
