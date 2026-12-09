@@ -222,7 +222,7 @@ window.rustProxyTlsConfigurator = (() => {
         tls12: box12.checked, tls13: box13.checked, groups: selectedGroups(), certificates: certificates?.() || [],
       });
     }
-    function summary() {
+    function summary(expandedCertAlgorithms) {
       const suites = effective(), result = grade(suites);
       const card = el("div", undefined, "tls-config-grade");
       card.append(el("strong", result.letter, `tls-config-letter ${result.letter === "-" ? "is-bad" : ""}`.trim()));
@@ -255,9 +255,9 @@ window.rustProxyTlsConfigurator = (() => {
       }
       compat.append(list);
       const quicNote = quic && box13.checked && !suites.includes("TLS13_AES_128_GCM_SHA256") ? i18n(el("p", t("tlsQuicAes128Note"), "fine tls-config-cert-warning"), "tlsQuicAes128Note") : null;
-      return [card, certificateKeys(), compat, checks, quicNote, helpInfo("tlsGradeNote")].filter(Boolean);
+      return [card, certificateKeys(expandedCertAlgorithms), compat, checks, quicNote, helpInfo("tlsGradeNote")].filter(Boolean);
     }
-    function certificateKeys() {
+    function certificateKeys(expandedCertAlgorithms) {
       const certs = (certificates ? certificates() : [...(typeof certificateInventory !== "undefined" ? certificateInventory.values() : [])]).filter(cert => cert?.key_algorithm);
       if (!certs.length) return null;
       const groups = new Map(summarizeCertificateKeys(certs));
@@ -272,6 +272,8 @@ window.rustProxyTlsConfigurator = (() => {
       const list = el("div", undefined, "tls-config-cert-list");
       for (const [algorithm, ids] of groups) {
         const row = el("details", undefined, "tls-config-cert-row");
+        row.dataset.algorithm = algorithm;
+        row.open = expandedCertAlgorithms.has(algorithm);
         const summary = el("summary", undefined, "tls-config-cert-row-heading");
         const primary = el("span", undefined, "tls-config-cert-primary");
         primary.append(el("strong", algorithm), el("span", String(ids.length), "tls-config-cert-count"));
@@ -313,8 +315,10 @@ window.rustProxyTlsConfigurator = (() => {
       custom.hidden = !!match;
     }
     function render() {
+      // Periodic TLS refreshes must not collapse expanded certificate ID lists.
+      const expandedCertAlgorithms = new Set([...side.querySelectorAll(".tls-config-cert-row[open]")].map(row => row.dataset.algorithm));
       tableWrap.replaceChildren(suiteTable());
-      side.replaceChildren(...summary());
+      side.replaceChildren(...summary(expandedCertAlgorithms));
       syncPresetState();
     }
     for (const button of presetButtons) button.addEventListener("click", () => {

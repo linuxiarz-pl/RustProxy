@@ -4,6 +4,8 @@ Release history focused on **features, settings, default behavior, compatibility
 
 ## 0.47.5 - TLS compatibility preview and headless examples
 
+- **TLS configurator fixes:** remove the mouse-click focus frame around P-384 and other TLS switches while keeping keyboard focus visible; preserve expanded certificate algorithm lists across live panel refreshes.
+
 - **UX improvements (administration panel):** harmonize rounded horizontal tabs in Vhost location options, file logs, certificate source selection and settings without bright active underlines. Reduce decorative emphasis on neutral policy controls, selected filters and informational badges while preserving semantic success, warning and error states. Simplify nested Vhost/policy section borders, soften dialog backdrops/shadows, and improve the legibility of small labels. Consolidate existing CSS selectors for Vhost and Settings tabs; keep all corner-style preferences and the Overview dashboard unchanged. These changes are visual only and do not alter saved configuration or runtime behavior.
 - Refined horizontal tab corner-style responsiveness and softened logging output selection cards.
 - **Modal UX hierarchy:** give Routing, .htaccess, Cache & headers, MIME and Security in the Web Service editor the same grouped sections as General, FastCGI and Delivery; ensure shared FastCGI profile cards and their inner sections use successive surface levels. Align the ACL policy and logging-format editor sections with the same modal surface palette. Visual-only changes; form fields, behavior, translations and Overview remain unchanged.
