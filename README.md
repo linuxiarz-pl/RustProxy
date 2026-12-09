@@ -21,7 +21,7 @@
 | Monitoring | Live dashboard, optional compressed 30-day metrics history for Overview plus on-demand Cache/Transform/System Info graphs, 5-second default disk sampling and retention-size forecast, per-Vhost statistics, live and stored logs, per-sink JSON format mapping for file/Logstash/Loki, Prometheus exporter, JSON metrics, Grafana (Prometheus + Loki dashboards) and Nagios |
 | Operations | Configuration history and restore, encrypted backups, Docker discovery, Nginx Proxy Manager import, REST API with OpenAPI, offline Cloudflare-style status, welcome and placeholder templates |
 
-The complete list is in [Feature list](docs/FEATURES.md); a page-by-page overview is in [Panel tour](docs/SCREENSHOTS.md).
+The complete list is in [Feature list](docs/FEATURES.md); a 90%-scale gallery of the real panel (13 themes, all sections and editors) is in [Screenshots](docs/SCREENSHOTS.md).
 
 ## Installation
 

@@ -4,6 +4,8 @@ Release history focused on **features, settings, default behavior, compatibility
 
 ## 0.47.5 - TLS compatibility preview and headless examples
 
+- **Documentation gallery (mock-only):** add scripted Chromium captures of all administrator sections, settings and editor tabs at 90% interface scale, all 13 built-in themes and chart/layout variations. Every screenshot is indexed from `docs/SCREENSHOTS.md` and `screenshots.md`; the reproducible local screenshot fixture library supplies synthetic API responses without a running proxy. This is UI documentation, not a Rust server integration test.
+
 - **TLS configurator fixes:** remove the mouse-click focus frame around P-384 and other TLS switches while keeping keyboard focus visible; preserve expanded certificate algorithm lists across live panel refreshes.
 
 - **UX improvements (administration panel):** harmonize rounded horizontal tabs in Vhost location options, file logs, certificate source selection and settings without bright active underlines. Reduce decorative emphasis on neutral policy controls, selected filters and informational badges while preserving semantic success, warning and error states. Simplify nested Vhost/policy section borders, soften dialog backdrops/shadows, and improve the legibility of small labels. Consolidate existing CSS selectors for Vhost and Settings tabs; keep all corner-style preferences and the Overview dashboard unchanged. These changes are visual only and do not alter saved configuration or runtime behavior.

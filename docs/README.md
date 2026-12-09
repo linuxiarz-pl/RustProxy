@@ -9,7 +9,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 ## Overview
 
 - [Feature list](FEATURES.md): everything RustProxy can do, grouped by area.
-- [Panel tour](SCREENSHOTS.md): a page-by-page description of the administration panel.
+- [Panel screenshots](SCREENSHOTS.md): the complete 90%-scale gallery covering 13 themes, every top-level section, settings tabs and editors, rendered from mock API data.
 - [Performance](PERFORMANCE.md): benchmark method, comparison with Nginx and tuning.
 
 ## Getting started
