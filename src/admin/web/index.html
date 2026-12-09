@@ -1270,12 +1270,12 @@
                                         id="certificate-acme-editor">
                                         <form id="acme-form">
                                             <div class="vh-grid">
-                                                <label class="auto-id-field"><span data-i18n="certificateId">Certificate ID</span><input
-                                                        autocomplete="off" id="acme-name" maxlength="64"
+                                                <label class="auto-id-field"><span data-i18n="certificateId">Certificate
+                                                        ID</span><input autocomplete="off" id="acme-name" maxlength="64"
                                                         pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
-                                                <label class="vh-wide"><span data-i18n="acmeEmail">ACME contact email</span><input
-                                                        autocomplete="off" id="acme-email" maxlength="254" required=""
-                                                        type="email" /></label>
+                                                <label class="vh-wide"><span data-i18n="acmeEmail">ACME contact
+                                                        email</span><input autocomplete="off" id="acme-email"
+                                                        maxlength="254" required="" type="email" /></label>
                                                 <label class="vh-wide"><span data-i18n="acmeDomains">DNS
                                                         names</span><input autocomplete="off" id="acme-domains"
                                                         placeholder="example.org, *.example.org" required="" /></label>
@@ -1283,15 +1283,21 @@
                                                     <div class="certificate-acme-issuance-fields">
                                                         <label><span data-i18n="acmeEnvironment">CA environment</span>
                                                             <select id="acme-environment">
-                                                                <option data-i18n="acmeStaging" value="staging">Staging</option>
-                                                                <option data-i18n="acmeProduction" selected value="production">Production</option>
+                                                                <option data-i18n="acmeStaging" value="staging">Staging
+                                                                </option>
+                                                                <option data-i18n="acmeProduction" selected
+                                                                    value="production">Production</option>
                                                             </select>
                                                         </label>
-                                                        <label><span data-i18n="certificateKeyChoice">Certificate key algorithm</span>
+                                                        <label><span data-i18n="certificateKeyChoice">Certificate key
+                                                                algorithm</span>
                                                             <select id="acme-certificate-key-type">
-                                                                <option data-i18n="certificateKeyP256" value="ecdsa_p256" selected>ECDSA P-256</option>
-                                                                <option data-i18n="certificateKeyP384" value="ecdsa_p384">ECDSA P-384</option>
-                                                                <option data-i18n="certificateKeyRsa2048" value="rsa_2048">RSA 2048 (SHA-256)</option>
+                                                                <option data-i18n="certificateKeyP256"
+                                                                    value="ecdsa_p256" selected>ECDSA P-256</option>
+                                                                <option data-i18n="certificateKeyP384"
+                                                                    value="ecdsa_p384">ECDSA P-384</option>
+                                                                <option data-i18n="certificateKeyRsa2048"
+                                                                    value="rsa_2048">RSA 2048 (SHA-256)</option>
                                                             </select>
                                                         </label>
                                                     </div>
@@ -1365,9 +1371,9 @@
                                         <h3 data-i18n="certImport"></h3>
                                         <p class="fine" data-i18n="certLibraryHint"></p>
                                         <label class="auto-id-field" for="cert-import-name"><span
-                                                data-i18n="certificateId">Certificate ID</span><input
-                                                autocomplete="off" id="cert-import-name" maxlength="64"
-                                                pattern="[A-Za-z0-9_\-]{1,64}" required="" /></label>
+                                                data-i18n="certificateId">Certificate ID</span><input autocomplete="off"
+                                                id="cert-import-name" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}"
+                                                required="" /></label>
                                         <label data-i18n="certCheckDomains" for="cert-import-domains"></label><input
                                             id="cert-import-domains" placeholder="app.example.com" required="" />
                                         <label data-i18n="vhCertificateFile" for="cert-import-pem"></label><input
@@ -1668,10 +1674,12 @@
                                         second.</small>
                                     <div class="mh-actions">
                                         <button class="outline" data-i18n="metricsHistoryOneChart"
-                                            data-ui-icon-name="chartCombined" id="mh-explorer-one-chart" type="button">All on one
+                                            data-ui-icon-name="chartCombined" id="mh-explorer-one-chart"
+                                            type="button">All on one
                                             chart</button>
                                         <button class="outline" data-i18n="metricsHistorySeparateCharts"
-                                            data-ui-icon-name="chartSeparate" id="mh-explorer-separate" type="button">Each on its
+                                            data-ui-icon-name="chartSeparate" id="mh-explorer-separate"
+                                            type="button">Each on its
                                             own
                                             chart</button>
                                         <button class="outline" data-i18n="metricsHistoryClear"
@@ -2358,7 +2366,8 @@
                                                 across all actions and dialog tabs.</small></label>
                                         <label class="check appearance-interface-icons-setting"><input class="switch"
                                                 id="ui-interface-icons" type="checkbox" /><span><b
-                                                    data-i18n="interfaceIcons">Show SVG interface icons</b></span></label>
+                                                    data-i18n="interfaceIcons">Show SVG interface
+                                                    icons</b></span></label>
                                         <label class="check appearance-logo-animation-setting"><input class="switch"
                                                 id="ui-logo-animation" type="checkbox" /><span><b
                                                     data-i18n="logoAnimation">Animate logo</b><small
@@ -2889,18 +2898,24 @@
                                             <label class="check"><input class="switch" id="global-hsts-enabled"
                                                     type="checkbox" /><span data-i18n="vhHsts">Enable
                                                     HSTS</span></label>
-                                            <p class="fine" data-i18n="globalHstsScopeNote">HSTS applies to HTTPS hostnames, not to an IP range or a selectable list of subdomains.</p>
+                                            <p class="fine" data-i18n="globalHstsScopeNote">HSTS applies to HTTPS
+                                                hostnames, not to an IP range or a selectable list of subdomains.</p>
                                             <div class="global-rate-fields global-hsts-fields">
                                                 <label><span data-i18n="vhHstsAge">Max age (seconds)</span><input
                                                         id="global-hsts-age" type="number" min="0" max="63072000"
                                                         required value="31536000" /></label>
                                                 <details class="global-hsts-advanced">
-                                                    <summary data-i18n="globalHstsAdvanced">Subdomains and preload (advanced)</summary>
-                                                    <p class="fine" data-i18n="globalHstsSubdomainsWarning">Avoid includeSubDomains in a global policy unless every subdomain supports HTTPS. Prefer per-vhost HSTS where possible.</p>
+                                                    <summary data-i18n="globalHstsAdvanced">Subdomains and preload
+                                                        (advanced)</summary>
+                                                    <p class="fine" data-i18n="globalHstsSubdomainsWarning">Avoid
+                                                        includeSubDomains in a global policy unless every subdomain
+                                                        supports HTTPS. Prefer per-vhost HSTS where possible.</p>
                                                     <label class="check"><input class="switch" id="global-hsts-sub"
-                                                            type="checkbox" /><span data-i18n="vhHstsSub">Include subdomains</span></label>
+                                                            type="checkbox" /><span data-i18n="vhHstsSub">Include
+                                                            subdomains</span></label>
                                                     <label class="check"><input class="switch" id="global-hsts-preload"
-                                                            type="checkbox" /><span data-i18n="vhHstsPreload">Preload</span></label>
+                                                            type="checkbox" /><span
+                                                            data-i18n="vhHstsPreload">Preload</span></label>
                                                 </details>
                                             </div>
                                         </section>
@@ -3836,10 +3851,12 @@
                                         <div class="logging-grid">
                                             <article class="card">
                                                 <h3 class="subheading" data-i18n="loggingFile">JSON file</h3>
-                                                <button class="logging-sink-format-link" type="button" data-logging-format-open="file">
+                                                <button class="logging-sink-format-link" type="button"
+                                                    data-logging-format-open="file">
                                                     <span data-i18n="loggingFormatShort">JSON format</span>
                                                     <strong data-logging-output-status="file"></strong>
-                                                    <span class="logging-sink-format-detail" data-logging-output-detail="file"></span>
+                                                    <span class="logging-sink-format-detail"
+                                                        data-logging-output-detail="file"></span>
                                                 </button>
                                                 <label class="check"><input class="switch" id="log-file-enabled"
                                                         type="checkbox" /><span
@@ -3860,10 +3877,12 @@
                                             </article>
                                             <article class="card">
                                                 <h3 class="subheading">Logstash</h3>
-                                                <button class="logging-sink-format-link" type="button" data-logging-format-open="logstash">
+                                                <button class="logging-sink-format-link" type="button"
+                                                    data-logging-format-open="logstash">
                                                     <span data-i18n="loggingFormatShort">JSON format</span>
                                                     <strong data-logging-output-status="logstash"></strong>
-                                                    <span class="logging-sink-format-detail" data-logging-output-detail="logstash"></span>
+                                                    <span class="logging-sink-format-detail"
+                                                        data-logging-output-detail="logstash"></span>
                                                 </button>
                                                 <label class="check"><input class="switch" id="log-logstash-enabled"
                                                         type="checkbox" /><span
@@ -3874,10 +3893,12 @@
                                             </article>
                                             <article class="card">
                                                 <h3 class="subheading">Loki</h3>
-                                                <button class="logging-sink-format-link" type="button" data-logging-format-open="loki">
+                                                <button class="logging-sink-format-link" type="button"
+                                                    data-logging-format-open="loki">
                                                     <span data-i18n="loggingFormatShort">JSON format</span>
                                                     <strong data-logging-output-status="loki"></strong>
-                                                    <span class="logging-sink-format-detail" data-logging-output-detail="loki"></span>
+                                                    <span class="logging-sink-format-detail"
+                                                        data-logging-output-detail="loki"></span>
                                                 </button>
                                                 <label class="check"><input class="switch" id="log-loki-enabled"
                                                         type="checkbox" /><span
@@ -3908,42 +3929,64 @@
                                                 id="log-server-id" maxlength="64" placeholder="edge-waw-01" /></label>
                                         <p class="fine" data-i18n="loggingServerIdHelp">When set, server_id is added to
                                             the JSON logs and Loki labels. Use a unique stable ID for each proxy.</p>
-                                        <p class="small-label logging-format-overview-label" data-i18n="loggingFormatOverview">Formats by destination</p>
-                                        <div class="logging-format-overview" id="logging-format-overview" role="group" data-i18n-aria="loggingFormatOverview">
-                                            <button class="logging-format-summary" type="button" data-logging-format-scope="shared" aria-pressed="true">
-                                                <span class="logging-format-summary-title" data-i18n="loggingFormatShared">Shared fallback</span>
-                                                <span class="logging-format-summary-status" data-logging-format-status="shared"></span>
-                                                <strong class="logging-format-summary-preset" data-logging-format-description="shared"></strong>
-                                                <span class="logging-format-summary-meta" data-logging-format-meta="shared"></span>
+                                        <p class="small-label logging-format-overview-label"
+                                            data-i18n="loggingFormatOverview">Formats by destination</p>
+                                        <div class="logging-format-overview" id="logging-format-overview" role="group"
+                                            data-i18n-aria="loggingFormatOverview">
+                                            <button class="logging-format-summary" type="button"
+                                                data-logging-format-scope="shared" aria-pressed="true">
+                                                <span class="logging-format-summary-title"
+                                                    data-i18n="loggingFormatShared">Shared fallback</span>
+                                                <span class="logging-format-summary-status"
+                                                    data-logging-format-status="shared"></span>
+                                                <strong class="logging-format-summary-preset"
+                                                    data-logging-format-description="shared"></strong>
+                                                <span class="logging-format-summary-meta"
+                                                    data-logging-format-meta="shared"></span>
                                             </button>
-                                            <button class="logging-format-summary" type="button" data-logging-format-scope="file" aria-pressed="false">
-                                                <span class="logging-format-summary-title" data-i18n="loggingFormatFile">JSONL file</span>
-                                                <span class="logging-format-summary-status" data-logging-format-status="file"></span>
-                                                <strong class="logging-format-summary-preset" data-logging-format-description="file"></strong>
-                                                <span class="logging-format-summary-meta" data-logging-format-meta="file"></span>
+                                            <button class="logging-format-summary" type="button"
+                                                data-logging-format-scope="file" aria-pressed="false">
+                                                <span class="logging-format-summary-title"
+                                                    data-i18n="loggingFormatFile">JSONL file</span>
+                                                <span class="logging-format-summary-status"
+                                                    data-logging-format-status="file"></span>
+                                                <strong class="logging-format-summary-preset"
+                                                    data-logging-format-description="file"></strong>
+                                                <span class="logging-format-summary-meta"
+                                                    data-logging-format-meta="file"></span>
                                             </button>
-                                            <button class="logging-format-summary" type="button" data-logging-format-scope="logstash" aria-pressed="false">
+                                            <button class="logging-format-summary" type="button"
+                                                data-logging-format-scope="logstash" aria-pressed="false">
                                                 <span class="logging-format-summary-title">Logstash</span>
-                                                <span class="logging-format-summary-status" data-logging-format-status="logstash"></span>
-                                                <strong class="logging-format-summary-preset" data-logging-format-description="logstash"></strong>
-                                                <span class="logging-format-summary-meta" data-logging-format-meta="logstash"></span>
+                                                <span class="logging-format-summary-status"
+                                                    data-logging-format-status="logstash"></span>
+                                                <strong class="logging-format-summary-preset"
+                                                    data-logging-format-description="logstash"></strong>
+                                                <span class="logging-format-summary-meta"
+                                                    data-logging-format-meta="logstash"></span>
                                             </button>
-                                            <button class="logging-format-summary" type="button" data-logging-format-scope="loki" aria-pressed="false">
+                                            <button class="logging-format-summary" type="button"
+                                                data-logging-format-scope="loki" aria-pressed="false">
                                                 <span class="logging-format-summary-title">Loki</span>
-                                                <span class="logging-format-summary-status" data-logging-format-status="loki"></span>
-                                                <strong class="logging-format-summary-preset" data-logging-format-description="loki"></strong>
-                                                <span class="logging-format-summary-meta" data-logging-format-meta="loki"></span>
+                                                <span class="logging-format-summary-status"
+                                                    data-logging-format-status="loki"></span>
+                                                <strong class="logging-format-summary-preset"
+                                                    data-logging-format-description="loki"></strong>
+                                                <span class="logging-format-summary-meta"
+                                                    data-logging-format-meta="loki"></span>
                                             </button>
                                         </div>
                                         <div class="logging-format-editor-heading">
                                             <div class="logging-format-current">
-                                                <span class="small-label" data-i18n="loggingFormatEditing">Editing format</span>
+                                                <span class="small-label" data-i18n="loggingFormatEditing">Editing
+                                                    format</span>
                                                 <strong id="logging-format-current-name"></strong>
                                                 <span class="fine" id="logging-format-current-summary"></span>
                                             </div>
                                             <label class="check" id="log-format-override-wrap" hidden>
                                                 <input class="switch" id="log-format-override" type="checkbox" />
-                                                <span data-i18n="loggingFormatOverride">Override shared format for this output</span>
+                                                <span data-i18n="loggingFormatOverride">Override shared format for this
+                                                    output</span>
                                             </label>
                                         </div>
                                         <p class="fine" data-i18n="loggingFormatInheritanceHelp">Each output inherits
@@ -4631,11 +4674,16 @@
                                     <h2 data-i18n="tlsPolicy">Global TLS policy</h2><span class="pill live"
                                         data-i18n="hotApply">LIVE APPLY</span>
                                 </div>
-                                <p class="fine tls-policy-description" data-i18n="tlsPolicyHelp">This is the global TLS policy inherited by every TLS host in the application. Per-vhost policy may only narrow it. HTTP/3 requires TLS 1.3.</p>
+                                <p class="fine tls-policy-description" data-i18n="tlsPolicyHelp">This is the global TLS
+                                    policy inherited by every TLS host in the application. Per-vhost policy may only
+                                    narrow it. HTTP/3 requires TLS 1.3.</p>
                                 <div class="tls-default-cert-action">
-                                    <div><strong data-i18n="tlsDefaultCertificateLabel">Default TLS certificate (SNI fallback)</strong>
-                                        <p id="tls-policy-default-cert" class="fine"></p></div>
-                                    <button type="button" class="outline" id="tls-policy-change-default-cert" data-i18n="tlsChangeDefaultCertificate">Change default certificate</button>
+                                    <div><strong data-i18n="tlsDefaultCertificateLabel">Default TLS certificate (SNI
+                                            fallback)</strong>
+                                        <p id="tls-policy-default-cert" class="fine"></p>
+                                    </div>
+                                    <button type="button" class="outline" id="tls-policy-change-default-cert"
+                                        data-i18n="tlsChangeDefaultCertificate">Change default certificate</button>
                                 </div>
                                 <div class="switch-grid tls-version-switches"><label class="check"><input class="switch"
                                             id="tls-policy-12" type="checkbox" /><span>TLS 1.2</span></label><label
@@ -4645,82 +4693,137 @@
                                 <label><span data-i18n="tlsCiphers">Cipher suites (one per line; empty = rustls
                                         defaults)</span><textarea id="tls-policy-ciphers" rows="8"
                                         spellcheck="false"></textarea></label>
-                                <section class="tls-policy-section tls-key-panel" aria-labelledby="tls-key-groups-heading">
+                                <section class="tls-policy-section tls-key-panel"
+                                    aria-labelledby="tls-key-groups-heading">
                                     <div class="tls-policy-section-title">
-                                        <h3 data-i18n="tlsKeyGroupsTitle" id="tls-key-groups-heading">Classical key exchange</h3>
+                                        <h3 data-i18n="tlsKeyGroupsTitle" id="tls-key-groups-heading">Classical key
+                                            exchange</h3>
                                         <details class="metric-info tls-policy-info">
-                                            <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
+                                            <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i
+                                            </summary>
                                             <div class="metric-info-popover" role="note">
-                                                <p class="fine" data-i18n="tlsP384Help">Select the allowed TLS 1.2/1.3 ECDHE groups. At least one is required. These are separate from certificate key algorithms.</p>
+                                                <p class="fine" data-i18n="tlsP384Help">Select the allowed TLS 1.2/1.3
+                                                    ECDHE groups. At least one is required. These are separate from
+                                                    certificate key algorithms.</p>
                                             </div>
                                         </details>
                                     </div>
                                     <div class="tls-key-options">
                                         <div class="tls-key-option">
-                                            <div class="tls-policy-section-title">
-                                                <strong data-i18n="tlsKxP384Name">P-384</strong>
-                                                <details class="metric-info tls-policy-info">
-                                                    <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
-                                                    <div class="metric-info-popover" role="note"><p class="fine" data-i18n="tlsKxP384Meta">secp384r1 / preferred</p></div>
-                                                </details>
+                                            <div class="tls-option-copy">
+                                                <div class="tls-policy-section-title"><strong
+                                                        data-i18n="tlsKxP384Name">P-384</strong>
+                                                    <details class="metric-info tls-policy-info">
+                                                        <summary data-i18n-aria="tlsMoreInfo"
+                                                            aria-label="More information">i</summary>
+                                                        <div class="metric-info-popover" role="note">
+                                                            <p class="fine" data-i18n="tlsKxP384Meta">secp384r1 /
+                                                                preferred</p>
+                                                        </div>
+                                                    </details>
+                                                </div>
+                                                <p class="fine tls-option-meta" data-i18n="tlsKxP384Meta">secp384r1 /
+                                                    preferred</p>
                                             </div>
-                                            <label class="check tls-feature-toggle"><input class="switch" id="tls-policy-p384" type="checkbox" checked /><span data-i18n="tlsOptionEnable">Enable</span></label>
+                                            <label class="check tls-feature-toggle"><input class="switch"
+                                                    id="tls-policy-p384" type="checkbox" checked /><span
+                                                    data-i18n="tlsOptionEnable">Enable</span></label>
                                         </div>
                                         <div class="tls-key-option">
-                                            <div class="tls-policy-section-title">
-                                                <strong data-i18n="tlsKxX25519Name">X25519</strong>
-                                                <details class="metric-info tls-policy-info">
-                                                    <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
-                                                    <div class="metric-info-popover" role="note"><p class="fine" data-i18n="tlsKxX25519Meta">Fast and broadly supported</p></div>
-                                                </details>
+                                            <div class="tls-option-copy">
+                                                <div class="tls-policy-section-title"><strong
+                                                        data-i18n="tlsKxX25519Name">X25519</strong>
+                                                    <details class="metric-info tls-policy-info">
+                                                        <summary data-i18n-aria="tlsMoreInfo"
+                                                            aria-label="More information">i</summary>
+                                                        <div class="metric-info-popover" role="note">
+                                                            <p class="fine" data-i18n="tlsKxX25519Meta">Fast and broadly
+                                                                supported</p>
+                                                        </div>
+                                                    </details>
+                                                </div>
+                                                <p class="fine tls-option-meta" data-i18n="tlsKxX25519Meta">Fast and
+                                                    widely supported</p>
                                             </div>
-                                            <label class="check tls-feature-toggle"><input class="switch" id="tls-policy-x25519" type="checkbox" checked /><span data-i18n="tlsOptionEnable">Enable</span></label>
+                                            <label class="check tls-feature-toggle"><input class="switch"
+                                                    id="tls-policy-x25519" type="checkbox" checked /><span
+                                                    data-i18n="tlsOptionEnable">Enable</span></label>
                                         </div>
                                         <div class="tls-key-option">
-                                            <div class="tls-policy-section-title">
-                                                <strong data-i18n="tlsKxP256Name">P-256</strong>
-                                                <details class="metric-info tls-policy-info">
-                                                    <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
-                                                    <div class="metric-info-popover" role="note"><p class="fine" data-i18n="tlsKxP256Meta">secp256r1 / older TLS 1.2 clients</p></div>
-                                                </details>
+                                            <div class="tls-option-copy">
+                                                <div class="tls-policy-section-title"><strong
+                                                        data-i18n="tlsKxP256Name">P-256</strong>
+                                                    <details class="metric-info tls-policy-info">
+                                                        <summary data-i18n-aria="tlsMoreInfo"
+                                                            aria-label="More information">i</summary>
+                                                        <div class="metric-info-popover" role="note">
+                                                            <p class="fine" data-i18n="tlsKxP256Meta">secp256r1 / older
+                                                                TLS 1.2 clients</p>
+                                                        </div>
+                                                    </details>
+                                                </div>
+                                                <p class="fine tls-option-meta" data-i18n="tlsKxP256Meta">secp256r1 /
+                                                    legacy TLS 1.2 clients</p>
                                             </div>
-                                            <label class="check tls-feature-toggle"><input class="switch" id="tls-policy-p256" type="checkbox" checked /><span data-i18n="tlsOptionEnable">Enable</span></label>
+                                            <label class="check tls-feature-toggle"><input class="switch"
+                                                    id="tls-policy-p256" type="checkbox" checked /><span
+                                                    data-i18n="tlsOptionEnable">Enable</span></label>
                                         </div>
                                     </div>
                                     <p class="fine tls-key-group-summary" id="tls-policy-key-exchange"></p>
                                 </section>
                                 <div class="tls-feature-grid">
-                                    <section class="tls-policy-section tls-feature-panel" aria-labelledby="tls-pqc-heading">
+                                    <section class="tls-policy-section tls-feature-panel"
+                                        aria-labelledby="tls-pqc-heading">
                                         <div class="tls-feature-head">
                                             <div class="tls-feature-main">
                                                 <div class="tls-policy-section-title">
-                                                    <h3 id="tls-pqc-heading" data-i18n="tlsPqcLabel">Post-quantum key exchange (PQC)</h3>
+                                                    <h3 id="tls-pqc-heading" data-i18n="tlsPqcLabel">Post-quantum key
+                                                        exchange (PQC)</h3>
                                                     <details class="metric-info tls-policy-info">
-                                                        <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
+                                                        <summary data-i18n-aria="tlsMoreInfo"
+                                                            aria-label="More information">i</summary>
                                                         <div class="metric-info-popover" role="note">
-                                                            <p class="fine" data-i18n="tlsPqcHelp">TLS 1.3: hybrid X25519MLKEM768, with classical key exchange as fallback.</p>
-                                                            <a href="/docs#doc=docs%2FTRANSPORT.md" target="_blank" rel="noopener noreferrer" data-i18n="tlsPqcDocs">PQC: compatibility and testing</a>
+                                                            <p class="fine" data-i18n="tlsPqcHelp">TLS 1.3: hybrid
+                                                                X25519MLKEM768, with classical key exchange as fallback.
+                                                            </p>
+                                                            <a href="/docs#doc=docs%2FTRANSPORT.md" target="_blank"
+                                                                rel="noopener noreferrer" data-i18n="tlsPqcDocs">PQC:
+                                                                compatibility and testing</a>
                                                         </div>
+                                                        <p class="fine tls-option-meta" data-i18n="tlsPqcMeta">TLS 1.3 /
+                                                            X25519MLKEM768</p>
                                                     </details>
                                                 </div>
                                             </div>
-                                            <label class="check tls-feature-toggle"><input class="switch" id="tls-policy-pqc" type="checkbox" /><span data-i18n="tlsOptionEnable">Enable</span></label>
+                                            <label class="check tls-feature-toggle"><input class="switch"
+                                                    id="tls-policy-pqc" type="checkbox" /><span
+                                                    data-i18n="tlsOptionEnable">Enable</span></label>
                                         </div>
                                     </section>
-                                    <section class="tls-policy-section tls-feature-panel" aria-labelledby="tls-early-heading">
+                                    <section class="tls-policy-section tls-feature-panel"
+                                        aria-labelledby="tls-early-heading">
                                         <div class="tls-feature-head">
                                             <div class="tls-feature-main">
                                                 <div class="tls-policy-section-title">
-                                                    <h3 id="tls-early-heading" data-i18n="tlsEarlyLabel">TLS 1.3 early data (0-RTT)</h3>
+                                                    <h3 id="tls-early-heading" data-i18n="tlsEarlyLabel">TLS 1.3 early
+                                                        data (0-RTT)</h3>
                                                     <details class="metric-info tls-policy-info">
-                                                        <summary data-i18n-aria="tlsMoreInfo" aria-label="More information">i</summary>
+                                                        <summary data-i18n-aria="tlsMoreInfo"
+                                                            aria-label="More information">i</summary>
                                                         <div class="metric-info-popover" role="note">
-                                                            <p class="fine" data-i18n="tlsEarlyHelp">Resumed TLS 1.3 connections can send eligible requests before handshake completion.</p>
+                                                            <p class="fine" data-i18n="tlsEarlyHelp">Resumed TLS 1.3
+                                                                connections can send eligible requests before handshake
+                                                                completion.</p>
                                                         </div>
+                                                        <p class="fine tls-option-meta" data-i18n="tlsEarlyMeta">TLS 1.3
+                                                            / early data</p>
                                                     </details>
                                                 </div>
                                             </div>
-                                            <label class="check tls-feature-toggle"><input class="switch" id="tls-policy-early" type="checkbox" /><span data-i18n="tlsOptionEnable">Enable</span></label>
+                                            <label class="check tls-feature-toggle"><input class="switch"
+                                                    id="tls-policy-early" type="checkbox" /><span
+                                                    data-i18n="tlsOptionEnable">Enable</span></label>
                                         </div>
                                     </section>
                                 </div>
@@ -5560,62 +5663,99 @@ curl -sS -D - -o /dev/null \
                     </section>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="routing" hidden>
-                    <label class="vh-wide"><span data-i18n="webServiceTryFiles">try_files</span><textarea
-                            id="web-service-try-files" maxlength="8192" rows="7" spellcheck="false"
-                            placeholder="$uri&#10;$uri/&#10;/index.html"></textarea><small class="fine"
-                            data-i18n="webServiceTryFilesHelp">One candidate per line. Supports $uri, $query_string and
-                            a final =404/other error status.</small></label>
-                    <label class="vh-wide"><span data-i18n="webServiceRewrites">Rewrite rules</span><textarea
-                            id="web-service-rewrites" maxlength="32768" rows="8" spellcheck="false"
-                            placeholder="^/old/(.*)$ => 301:/new/$1&#10;^/app$ => /index.html"></textarea><small
-                            class="fine" data-i18n="webServiceRewritesHelp">One regex rule per line. Use pattern =&gt;
-                            /target for an internal rewrite or pattern =&gt; 301:/target for a redirect.</small></label>
+                    <section class="vh-wide vh-setting-section web-service-setting-section">
+                        <h3 data-i18n="webServiceTabRouting">Routing</h3>
+                        <div class="vh-grid">
+                            <label class="vh-wide"><span data-i18n="webServiceTryFiles">try_files</span><textarea
+                                    id="web-service-try-files" maxlength="8192" rows="7" spellcheck="false"
+                                    placeholder="$uri&#10;$uri/&#10;/index.html"></textarea><small class="fine"
+                                    data-i18n="webServiceTryFilesHelp">One candidate per line. Supports $uri,
+                                    $query_string and
+                                    a final =404/other error status.</small></label>
+                            <label class="vh-wide"><span data-i18n="webServiceRewrites">Rewrite rules</span><textarea
+                                    id="web-service-rewrites" maxlength="32768" rows="8" spellcheck="false"
+                                    placeholder="^/old/(.*)$ => 301:/new/$1&#10;^/app$ => /index.html"></textarea><small
+                                    class="fine" data-i18n="webServiceRewritesHelp">One regex rule per line. Use pattern
+                                    =&gt;
+                                    /target for an internal rewrite or pattern =&gt; 301:/target for a
+                                    redirect.</small></label>
+                        </div>
+                    </section>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="htaccess" hidden>
-                    <label class="check"><input class="switch" id="web-service-htaccess-enabled" type="checkbox" /><span
-                            data-i18n="webServiceHtaccessEnabled">Enable .htaccess compatibility</span></label>
-                    <label><span data-i18n="webServiceHtaccessFilename">Configuration file</span><input
-                            id="web-service-htaccess-filename" maxlength="64" value=".htaccess" /></label>
-                    <label class="check"><input class="switch" id="web-service-htaccess-recursive" type="checkbox"
-                            checked /><span data-i18n="webServiceHtaccessRecursive">Scan subdirectories</span></label>
-                    <label class="check"><input class="switch" id="web-service-htaccess-strict" type="checkbox" /><span
-                            data-i18n="webServiceHtaccessStrict">Strict unsupported-directive mode</span></label>
-                    <p class="fine vh-wide" data-i18n="webServiceHtaccessStrictHelp">When Strict is off, unsupported
-                        non-security directives are skipped and logged as warnings. Legacy Order/Allow/Deny with all, IP
-                        and CIDR are enforced; unsupported access-control rules still block Apply.</p>
-                    <div class="vh-wide"><button class="outline" id="web-service-htaccess-help"
-                            data-i18n="webServiceHtaccessDocs" type="button">Compatibility documentation</button></div>
-                    <p class="fine vh-wide" data-i18n="webServiceHtaccessHelp">RustProxy compiles a bounded
-                        Apache-compatible subset when the Web Service is applied. Files are not parsed on every request;
-                        apply the Web Service again after editing .htaccess on disk.</p>
+                    <section class="vh-wide vh-setting-section web-service-setting-section">
+                        <h3 data-i18n="webServiceTabHtaccess">.htaccess</h3>
+                        <div class="vh-grid">
+                            <label class="check"><input class="switch" id="web-service-htaccess-enabled"
+                                    type="checkbox" /><span data-i18n="webServiceHtaccessEnabled">Enable .htaccess
+                                    compatibility</span></label>
+                            <label><span data-i18n="webServiceHtaccessFilename">Configuration file</span><input
+                                    id="web-service-htaccess-filename" maxlength="64" value=".htaccess" /></label>
+                            <label class="check"><input class="switch" id="web-service-htaccess-recursive"
+                                    type="checkbox" checked /><span data-i18n="webServiceHtaccessRecursive">Scan
+                                    subdirectories</span></label>
+                            <label class="check"><input class="switch" id="web-service-htaccess-strict"
+                                    type="checkbox" /><span data-i18n="webServiceHtaccessStrict">Strict
+                                    unsupported-directive mode</span></label>
+                            <p class="fine vh-wide" data-i18n="webServiceHtaccessStrictHelp">When Strict is off,
+                                unsupported
+                                non-security directives are skipped and logged as warnings. Legacy Order/Allow/Deny with
+                                all, IP
+                                and CIDR are enforced; unsupported access-control rules still block Apply.</p>
+                            <div class="vh-wide"><button class="outline" id="web-service-htaccess-help"
+                                    data-i18n="webServiceHtaccessDocs" type="button">Compatibility
+                                    documentation</button></div>
+                            <p class="fine vh-wide" data-i18n="webServiceHtaccessHelp">RustProxy compiles a bounded
+                                Apache-compatible subset when the Web Service is applied. Files are not parsed on every
+                                request;
+                                apply the Web Service again after editing .htaccess on disk.</p>
+                        </div>
+                    </section>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="mime" hidden>
-                    <label class="vh-wide"><span data-i18n="webServiceMimeOverrides">MIME overrides</span><textarea
-                            id="web-service-mime-types" maxlength="16384" rows="8" spellcheck="false"
-                            placeholder="wasm = application/wasm&#10;webp = image/webp"></textarea><small class="fine"
-                            data-i18n="webServiceMimeHelp">Optional extension-to-Content-Type overrides, one per line.
-                            Built-in mappings are used for all other known extensions.</small></label>
-                    <label><span data-i18n="webServiceDefaultMime">Default MIME type</span><input
-                            id="web-service-default-mime" maxlength="256" value="application/octet-stream"
-                            required="" /></label>
+                    <section class="vh-wide vh-setting-section web-service-setting-section">
+                        <h3 data-i18n="webServiceTabMime">MIME</h3>
+                        <div class="vh-grid">
+                            <label class="vh-wide"><span data-i18n="webServiceMimeOverrides">MIME
+                                    overrides</span><textarea id="web-service-mime-types" maxlength="16384" rows="8"
+                                    spellcheck="false"
+                                    placeholder="wasm = application/wasm&#10;webp = image/webp"></textarea><small
+                                    class="fine" data-i18n="webServiceMimeHelp">Optional extension-to-Content-Type
+                                    overrides, one per line.
+                                    Built-in mappings are used for all other known extensions.</small></label>
+                            <label><span data-i18n="webServiceDefaultMime">Default MIME type</span><input
+                                    id="web-service-default-mime" maxlength="256" value="application/octet-stream"
+                                    required="" /></label>
+                        </div>
+                    </section>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="cache" hidden>
-                    <label><span data-i18n="webServiceCacheControl">Default Cache-Control</span><input
-                            id="web-service-cache-control" maxlength="1024"
-                            placeholder="public, max-age=3600" /></label>
-                    <label class="vh-wide"><span data-i18n="webServiceCacheRules">Cache-Control rules</span><textarea
-                            id="web-service-cache-rules" maxlength="32768" rows="7" spellcheck="false"
-                            placeholder="ext:html = no-cache&#10;mime:image/ = public, max-age=604800"></textarea><small
-                            class="fine" data-i18n="webServiceCacheRulesHelp">Specific rules are evaluated in order
-                            before the default. Match ext:css or mime:image/.</small></label>
-                    <label class="vh-wide"><span data-i18n="webServiceResponseHeaders">Response headers</span><textarea
-                            id="web-service-response-headers" maxlength="32768" rows="7" spellcheck="false"
-                            placeholder="X-Content-Type-Options = nosniff"></textarea><small class="fine"
-                            data-i18n="webServiceResponseHeadersHelp">Fixed headers for this service. Vhost/location
-                            response-header rules are applied later and can override them.</small></label>
-                    <p class="fine vh-wide" data-i18n="webServiceCacheHelp">With vhost cache enabled, eligible Web
-                        Server responses also use the RustProxy object cache. Private, cookie-bearing and no-store
-                        responses are never stored.</p>
+                    <section class="vh-wide vh-setting-section web-service-setting-section">
+                        <h3 data-i18n="webServiceTabCacheHeaders">Cache & headers</h3>
+                        <div class="vh-grid">
+                            <label><span data-i18n="webServiceCacheControl">Default Cache-Control</span><input
+                                    id="web-service-cache-control" maxlength="1024"
+                                    placeholder="public, max-age=3600" /></label>
+                            <label class="vh-wide"><span data-i18n="webServiceCacheRules">Cache-Control
+                                    rules</span><textarea id="web-service-cache-rules" maxlength="32768" rows="7"
+                                    spellcheck="false"
+                                    placeholder="ext:html = no-cache&#10;mime:image/ = public, max-age=604800"></textarea><small
+                                    class="fine" data-i18n="webServiceCacheRulesHelp">Specific rules are evaluated in
+                                    order
+                                    before the default. Match ext:css or mime:image/.</small></label>
+                            <label class="vh-wide"><span data-i18n="webServiceResponseHeaders">Response
+                                    headers</span><textarea id="web-service-response-headers" maxlength="32768" rows="7"
+                                    spellcheck="false" placeholder="X-Content-Type-Options = nosniff"></textarea><small
+                                    class="fine" data-i18n="webServiceResponseHeadersHelp">Fixed headers for this
+                                    service. Vhost/location
+                                    response-header rules are applied later and can override them.</small></label>
+                            <p class="fine vh-wide" data-i18n="webServiceCacheHelp">With vhost cache enabled, eligible
+                                Web
+                                Server responses also use the RustProxy object cache. Private, cookie-bearing and
+                                no-store
+                                responses are never stored.</p>
+                        </div>
+                    </section>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="delivery" hidden>
                     <section class="vh-wide vh-setting-section web-service-setting-section">
@@ -5876,21 +6016,32 @@ curl -sS -D - -o /dev/null \
                     </section>
                 </div>
                 <div class="vh-grid web-service-page" data-web-service-page="security" hidden>
-                    <label><span data-i18n="webServiceSymlinkPolicy">Symlink policy</span><select
-                            id="web-service-symlink-policy">
-                            <option data-i18n="webServiceSymlinkDeny" value="deny">Deny</option>
-                            <option data-i18n="webServiceSymlinkInsideRoot" value="inside_root">Allow only inside
-                                document root (Linux)</option>
-                        </select></label>
-                    <div class="vh-wide">
-                        <span class="small-label" data-i18n="webServiceHardeningTitle">Request/response hardening</span>
-                        <p class="fine" data-i18n="webServiceHardeningSecurityHelp">Hardening switches are shown beside
-                            the preset selector on General. They remain independent settings after a preset is applied.
-                        </p>
-                    </div>
-                    <p class="fine vh-wide" data-i18n="webServiceSafety">Document root is a strict filesystem boundary.
-                        The default denies symlinks. Linux can optionally follow only targets that resolve inside the
-                        root; PHP-FPM currently requires the deny policy.</p>
+                    <section class="vh-wide vh-setting-section web-service-setting-section">
+                        <h3 data-i18n="webServiceTabSecurity">Security</h3>
+                        <div class="vh-grid">
+                            <label><span data-i18n="webServiceSymlinkPolicy">Symlink policy</span><select
+                                    id="web-service-symlink-policy">
+                                    <option data-i18n="webServiceSymlinkDeny" value="deny">Deny</option>
+                                    <option data-i18n="webServiceSymlinkInsideRoot" value="inside_root">Allow only
+                                        inside
+                                        document root (Linux)</option>
+                                </select></label>
+                            <div class="vh-wide">
+                                <span class="small-label" data-i18n="webServiceHardeningTitle">Request/response
+                                    hardening</span>
+                                <p class="fine" data-i18n="webServiceHardeningSecurityHelp">Hardening switches are shown
+                                    beside
+                                    the preset selector on General. They remain independent settings after a preset is
+                                    applied.
+                                </p>
+                            </div>
+                            <p class="fine vh-wide" data-i18n="webServiceSafety">Document root is a strict filesystem
+                                boundary.
+                                The default denies symlinks. Linux can optionally follow only targets that resolve
+                                inside the
+                                root; PHP-FPM currently requires the deny policy.</p>
+                        </div>
+                    </section>
                 </div>
             </div>
             <div class="form-actions">

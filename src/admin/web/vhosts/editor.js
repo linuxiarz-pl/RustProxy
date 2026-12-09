@@ -426,9 +426,11 @@ function load(value = defaults(), migrationIds = [], show = true) {
     const row = el("div", undefined, "tls-key-option");
     const heading = el("div", undefined, "tls-policy-section-title");
     heading.append(text("strong", titleKey), tlsPolicyTip(helpKey));
+    const copy = el("div", undefined, "tls-option-copy");
+    copy.append(heading, text("p", helpKey, "fine tls-option-meta"));
     const label = input.closest("label"); label.className = "check tls-feature-toggle";
     label.replaceChildren(input, text("span", "tlsOptionEnable"));
-    row.append(heading, label); keyOptions.append(row);
+    row.append(copy, label); keyOptions.append(row);
   };
   keyOption(tlsP384, "tlsKxP384Name", "tlsKxP384Meta");
   keyOption(tlsX25519, "tlsKxX25519Name", "tlsKxX25519Meta");
@@ -440,7 +442,7 @@ function load(value = defaults(), migrationIds = [], show = true) {
     const main = el("div", undefined, "tls-feature-main");
     const heading = el("div", undefined, "tls-policy-section-title");
     heading.append(text("h3", titleKey), tlsPolicyTip(...helpKeys));
-    main.append(heading);
+    main.append(heading, text("p", titleKey === "tlsPqcLabel" ? "tlsPqcMeta" : "tlsEarlyMeta", "fine tls-option-meta"));
     const label = input.closest("label"); label.className = "check tls-feature-toggle";
     label.replaceChildren(input, text("span", "tlsOptionEnable"));
     head.append(main, label); panel.append(head); return panel;

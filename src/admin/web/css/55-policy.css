@@ -46,8 +46,9 @@
 }
 
 .policy-toolbar>[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: color-mix(in srgb, var(--green) 34%, var(--line));
+  background: color-mix(in srgb, var(--green) 10%, var(--panel));
+  color: var(--text);
 }
 
 .policy-add-toolbar {
@@ -56,8 +57,8 @@
 }
 
 .policy-add-toolbar>[aria-expanded="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--border-hover);
+  color: var(--text);
   background: var(--panel2);
 }
 
@@ -155,7 +156,7 @@
 }
 
 .policy-order {
-  color: var(--accent);
+  color: var(--muted);
 }
 
 .policy-action {
@@ -163,9 +164,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   align-items: end;
-  padding: 12px;
-  background: var(--rp-surface-inner-deep);
-  border: 1px solid var(--line);
+  padding: 12px 0 0;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--row-line);
   min-width: 0;
 }
 
@@ -223,10 +225,10 @@
 }
 
 .policy-condition-join {
-  color: var(--accent);
+  color: var(--text);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .05em;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .policy-condition-row {
@@ -234,9 +236,10 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  padding: 10px;
-  background: var(--rp-surface-inner-deep);
-  border: 1px solid var(--line);
+  padding: 9px 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--row-line);
 }
 
 .policy-condition-row>code {
@@ -282,7 +285,7 @@
   display: grid;
   gap: 14px;
   padding: 16px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--line);
   background: var(--rp-surface-inner);
   min-width: 0;
   border-radius: var(--rp-radius-surface, 0px);

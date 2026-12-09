@@ -651,8 +651,6 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   line-height: 1.35;
 }
 
-/* Keep the TLS and connection pills as a pair next to the services action.
-   If space runs out, they wrap together instead of orphaning one badge. */
 .docker-agent-discovery-statuses {
   display: inline-flex;
   align-items: center;
@@ -673,7 +671,6 @@ html:not([data-switch-controls="false"]) .docker-publish-field input.docker-publ
   margin-top: 0 !important;
 }
 
-/* Shared optical center for badges beside a switch, at every UI scale. */
 .docker-agent-heading-actions .check input[type=checkbox],
 .docker-agent-summary-badges .check input[type=checkbox],
 #settings-page-local-metrics .local-metrics-switch input[type=checkbox] {
@@ -1183,7 +1180,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   min-width: 0;
 }
 
-/* Global HSTS subdomain policy is deliberately an advanced opt-in. */
 .global-hsts-fields {
   grid-template-columns: minmax(180px, 1fr);
   align-items: start;
@@ -1196,10 +1192,23 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   border-radius: var(--rp-radius-surface, 0px);
 }
 
-.global-hsts-advanced summary { cursor: pointer; }
-.global-hsts-advanced[open] { display: grid; gap: 10px; }
-.global-hsts-advanced .fine { margin: 0; }
-.global-hsts-advanced label.check { display: flex; align-items: center; }
+.global-hsts-advanced summary {
+  cursor: pointer;
+}
+
+.global-hsts-advanced[open] {
+  display: grid;
+  gap: 10px;
+}
+
+.global-hsts-advanced .fine {
+  margin: 0;
+}
+
+.global-hsts-advanced label.check {
+  display: flex;
+  align-items: center;
+}
 
 .tls-default-cert-action {
   display: flex;
@@ -1211,7 +1220,10 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
 }
-.tls-default-cert-action p { margin: 4px 0 0; }
+
+.tls-default-cert-action p {
+  margin: 4px 0 0;
+}
 
 .global-policy-section textarea {
   width: 100%;
@@ -1383,27 +1395,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   #settings-page-appearance .appearance-settings-grid>label>span:first-child {
     align-self: start;
   }
-}
-
-@media (min-width: 761px) {
-  #panel-settings .settings-tabs.sub-tabs {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px;
-    padding: 5px;
-    margin-bottom: 14px;
-  }
-
-  #panel-settings .settings-tabs.sub-tabs button {
-    width: auto;
-    min-width: 0;
-    padding: 7px 14px;
-    text-align: center;
-    white-space: nowrap;
-  }
-
 }
 
 #cache-form .cache-section-title {
@@ -1819,28 +1810,26 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   gap: 12px;
 }
 
-/* The title may wrap to two or more lines. Place each switch/input at the
-   bottom of its grid cell, so every control in a row shares a baseline. */
-.docker-alert-grid > .docker-field {
+.docker-alert-grid>.docker-field {
   display: flex;
   flex-direction: column;
   gap: 5px;
   min-height: 60px;
 }
 
-.docker-alert-grid > .docker-field > :is(input[type=number], .vh-check) {
+.docker-alert-grid>.docker-field> :is(input[type=number], .vh-check) {
   margin-top: auto !important;
   min-height: 34px;
   height: 34px;
   box-sizing: border-box;
 }
 
-.docker-alert-grid > .docker-field > input[type=number] {
+.docker-alert-grid>.docker-field>input[type=number] {
   width: 100%;
   min-width: 0;
 }
 
-.docker-alert-grid > .docker-field > .vh-check {
+.docker-alert-grid>.docker-field>.vh-check {
   display: flex;
   align-items: center;
 }
@@ -2322,13 +2311,10 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   align-items: center;
 }
 
-/* Nested Logging cards keep the small heading gap used in other settings
-   cards, without changing the shared .subheading style across the panel. */
 #logging-form [data-logging-settings-page="outputs"] .card .subheading {
   margin-top: 5px;
 }
 
-/* Logging format overview is the output selector and an always-visible summary. */
 #logging-settings-card .logging-format-overview-label {
   display: block;
   margin: 16px 0 7px;
@@ -2362,12 +2348,13 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 #logging-settings-card button.logging-format-summary:hover,
 #logging-settings-card .logging-sink-format-link:hover {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--line) 72%, var(--accent) 28%);
+  background: color-mix(in srgb, var(--panel) 92%, var(--rp-surface-inner));
 }
 
 #logging-settings-card button.logging-format-summary[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--nav-selected-bg);
+  border-color: color-mix(in srgb, var(--line) 68%, var(--accent) 32%);
+  background: color-mix(in srgb, var(--panel) 86%, var(--rp-surface-inner));
 }
 
 #logging-settings-card .logging-format-summary-title {
@@ -2394,7 +2381,8 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 #logging-settings-card button.logging-format-summary[data-mode="override"] .logging-format-summary-status,
 #logging-settings-card button.logging-format-summary[data-mode="invalid"] .logging-format-summary-status {
   color: var(--accent);
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--line) 55%, var(--accent) 45%);
+  background: color-mix(in srgb, var(--panel) 88%, var(--rp-surface-inner));
 }
 
 #logging-settings-card .logging-format-summary-preset {
@@ -2617,7 +2605,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   margin: 0 !important;
 }
 
-.listener-card-body > .check {
+.listener-card-body>.check {
   margin: 10px 0 16px !important;
   font-weight: 600;
 }
@@ -3524,7 +3512,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   gap: 8px;
 }
 
-/* Compact TLS guidance uses the same accessible info disclosure as other settings. */
 .tls-policy-info,
 .tls-config-help {
   display: inline-flex;
@@ -3656,12 +3643,11 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   white-space: normal;
 }
 
-/* Shared, unframed TLS controls. ECDHE, PQC and 0-RTT remain separate. */
 .tls-policy-section {
   display: grid;
   gap: 12px;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 14px;
   border: 1px solid var(--line);
   border-radius: var(--rp-radius-surface, 0px);
   background: var(--rp-surface-inner);
@@ -3673,9 +3659,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 .tls-key-panel {
   margin-top: 10px;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  gap: 12px;
 }
 
 .tls-policy-section-title {
@@ -3698,28 +3682,36 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 .tls-key-options {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
-/* Names and contextual help on the left, switches aligned on the right. */
 .tls-key-option {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   min-width: 0;
   gap: 12px;
-  padding: 5px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-surface, 0px);
+  background: var(--rp-surface-inner-deep);
 }
 
-.tls-key-option .tls-policy-section-title {
+.tls-option-copy {
   min-width: 0;
-  gap: 8px;
 }
 
 .tls-key-option .tls-policy-section-title strong {
   font-size: 13px;
   font-weight: 600;
+}
+
+.tls-option-meta {
+  margin: 5px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .tls-key-option .tls-feature-toggle {
@@ -3758,15 +3750,12 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 .tls-feature-panel {
   gap: 0;
-  padding: 5px 0;
-  border: 0;
-  background: transparent;
 }
 
 .tls-feature-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   min-width: 0;
   gap: 12px;
 }
@@ -3804,12 +3793,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 .tls-override-row>.check,
 .tls-override-row>.metric-info {
   margin: 0 !important;
-}
-
-@media (max-width: 720px) {
-  .tls-feature-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .tls-config-layout {
@@ -3856,8 +3839,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   margin-right: 8px;
 }
 
-/* Inline badges have a baseline offset; flex content centers the pill
-   with the checkbox in the adjacent TLS suite/version table cell. */
 .tls-config-table td .pill {
   display: inline-flex;
   align-items: center;
@@ -3991,7 +3972,6 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   background: var(--rp-surface-inner);
 }
 
-/* An expanded Docker group is a level deeper than a standalone service. */
 .docker-service-group .docker-service-row {
   background: var(--rp-surface-inner-deep);
 }
@@ -4375,8 +4355,9 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 12px;
   margin-bottom: 14px;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -4390,22 +4371,24 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 #panel-metrics-history .settings-tabs.mh-tabs button {
   width: auto;
   min-width: 0;
-  margin-bottom: -1px;
-  padding: 8px 12px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
+  margin-bottom: 0;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--rp-radius-control, 0px);
+  background: color-mix(in srgb, var(--panel2) 42%, transparent);
   color: var(--muted);
   text-align: center;
   white-space: nowrap;
   font-weight: 500;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, border-radius .16s ease;
 }
 
 #panel-settings .settings-tabs.sub-tabs button:hover,
 #panel-tls .settings-tabs.certificate-tabs button:hover,
 #panel-traffic .settings-tabs.traffic-tabs button:hover,
 #panel-metrics-history .settings-tabs.mh-tabs button:hover {
-  background: var(--panel2);
+  background: color-mix(in srgb, var(--panel2) 72%, transparent);
+  border-color: color-mix(in srgb, var(--line) 88%, transparent);
   color: var(--text);
 }
 
@@ -4413,15 +4396,27 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 #panel-tls .settings-tabs.certificate-tabs button[aria-selected=true],
 #panel-traffic .settings-tabs.traffic-tabs button[aria-selected=true],
 #panel-metrics-history .settings-tabs.mh-tabs button[aria-selected=true] {
-  border-bottom-color: var(--green);
-  background: transparent;
+  border-color: color-mix(in srgb, var(--green) 34%, var(--line));
+  background: color-mix(in srgb, var(--green) 12%, var(--panel));
   color: var(--text);
   font-weight: 650;
   box-shadow: none;
 }
 
-html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-style=rounded], [data-corner-style=extra]) :is(#panel-settings .settings-tabs.sub-tabs, #panel-tls .settings-tabs.certificate-tabs, #panel-traffic .settings-tabs.traffic-tabs, #panel-metrics-history .settings-tabs.mh-tabs) {
+html[data-corner-style=square] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button) {
   border-radius: 0 !important;
+}
+
+html[data-corner-style=subtle] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button) {
+  border-radius: 4px !important;
+}
+
+html[data-corner-style=rounded] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button) {
+  border-radius: 8px !important;
+}
+
+html[data-corner-style=extra] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button) {
+  border-radius: 12px !important;
 }
 
 @media (max-width: 760px) {
@@ -4473,8 +4468,6 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   gap: 8px;
 }
 
-/* TLS/connection badges and the enabled switch share a vertical center at
-   every panel/browser zoom level. Do not shift this switch up by one pixel. */
 .docker-agent-summary-security,
 .docker-agent-summary-badges .docker-agent-status-badge {
   display: inline-flex;
@@ -4640,7 +4633,6 @@ html:is([data-corner-style=square], [data-corner-style=subtle], [data-corner-sty
   container-type: inline-size;
 }
 
-/* Separate the cache flow blocks from the settings tab menu. */
 #cache-form .cache-flow {
   margin-bottom: 24px;
 }
@@ -4791,8 +4783,9 @@ button.settings-flow-step:focus-visible {
 
 
 .settings-flow-example-tabs button.active {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: color-mix(in srgb, var(--green) 34%, var(--line));
+  background: color-mix(in srgb, var(--green) 10%, var(--panel));
+  color: var(--text);
 }
 
 .settings-flow-example {
@@ -4894,8 +4887,6 @@ button.settings-flow-step:focus-visible {
   }
 }
 
-/* Empty live-status lines should not reserve an unused paragraph gap.
-   The node stays in the DOM for assistive technologies and future updates. */
 p.fine[role="status"]:empty {
   margin-block: 0;
 }
@@ -5307,7 +5298,6 @@ button.cert-summary-tile:hover {
   min-width: 0;
 }
 
-/* Legacy .certificate-details adds a top margin; inventory columns must align. */
 .certificate-row-side>.certificate-details {
   margin-top: 0;
 }
@@ -5618,21 +5608,26 @@ button.cert-summary-tile:hover {
 .certificate-source-modes {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   width: max-content;
   max-width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--rp-radius-control, 0px);
-  overflow: hidden;
 }
 
 .certificate-source-modes button {
   min-height: 32px;
   padding: 4px 14px;
-  border: 0;
-  border-left: 1px solid var(--line);
-  border-radius: 0 !important;
-  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--rp-radius-control, 0px);
+  background: color-mix(in srgb, var(--panel2) 42%, transparent);
   color: var(--muted);
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+
+.certificate-source-modes button:hover {
+  background: color-mix(in srgb, var(--panel2) 72%, transparent);
+  border-color: var(--line);
+  color: var(--text);
 }
 
 html[data-button-style=compact] .cache-rules-tester-footer>button,
@@ -5641,14 +5636,10 @@ html[data-button-style=compact] .certificate-source-modes button {
   padding: var(--button-padding);
 }
 
-.certificate-source-modes button:first-child {
-  border-left: 0;
-}
-
 .certificate-source-modes button.is-selected {
-  background: var(--panel2);
-  color: var(--accent);
-  border-color: var(--accent);
+  background: color-mix(in srgb, var(--green) 12%, var(--panel));
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--green) 34%, var(--line));
   font-weight: 600;
 }
 
@@ -5791,7 +5782,6 @@ html[data-button-style=compact] .certificate-source-modes button {
   }
 }
 
-/* Optional local Overview history: compact controls and disk accounting. */
 #settings-page-local-metrics .local-metrics-intro {
   margin: 4px 0 15px;
   max-width: 930px;
@@ -6532,7 +6522,7 @@ html[data-button-style=compact] .settings-tabs button {
 }
 
 html[data-button-style=compact] :is(#panel-settings .settings-tabs.sub-tabs, #panel-tls .settings-tabs.certificate-tabs, #panel-traffic .settings-tabs.traffic-tabs, #panel-metrics-history .settings-tabs.mh-tabs) button {
-  padding: 4px 10px;
+  padding: 4px 12px;
 }
 
 html[data-button-style=compact] .file-log-tab {

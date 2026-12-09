@@ -280,12 +280,38 @@ button:focus-visible {
   margin-bottom: 3px;
 }
 
+:where(#workspace .panel:not(#panel-overview)) .small-label,
+:where(dialog) .small-label {
+  font-size: 10px;
+  line-height: 1.45;
+  letter-spacing: .4px;
+}
+
+:where(#workspace .panel:not(#panel-overview)) .card-heading .small-label,
+:where(dialog) .card-heading .small-label {
+  font-size: 10px;
+}
+
 .pill {
   padding: 4px 8px;
   border: 1px solid var(--pill-line);
   color: var(--accent);
   font: 9px var(--mono);
   letter-spacing: 1px;
+}
+
+:where(#workspace .panel:not(#panel-overview)) .pill,
+:where(dialog) .pill {
+  padding: 3px 7px;
+  font-size: 10px;
+  line-height: 1.45;
+  letter-spacing: .35px;
+}
+
+:where(#workspace .panel:not(#panel-overview)) .pill:not(.live):not(.warn):not(.danger),
+:where(dialog) .pill:not(.live):not(.warn):not(.danger) {
+  border-color: var(--line);
+  color: var(--muted);
 }
 
 .pill.live,
@@ -420,8 +446,6 @@ td:first-child,
   font-size: 10px;
 }
 
-/* Compact actions must use the same sizing preference as other panel buttons.
-   Centering prevents neighbouring status pills stretching to button height. */
 html[data-button-style=compact] :is(.entity-actions, .header-rule) button {
   padding: var(--button-padding);
   font-size: var(--button-font-size);
@@ -802,15 +826,12 @@ progress::-moz-progress-bar {
   padding: var(--ui-card);
 }
 
-/* Global card hierarchy. Top-level cards retain --panel; nested cards
-   use one consistent, slightly darker surface in every palette. */
 .card :is(.card, .stat, .vhost-card, .redirect-card, .vh-backend-card,
   .pool-card, .certificate-card, .certificate-operation-card,
   .certificate-renewal-card, .settings-card, .entity-card) {
   background: var(--rp-surface-inner);
 }
 
-/* A third depth level must never jump back to the main card colour. */
 .card :is(.card, .vhost-card, .redirect-card, .vh-backend-card,
   .pool-card, .certificate-card) :is(.stat, .card, .vhost-detail) {
   background: var(--rp-surface-inner-deep);
@@ -827,7 +848,6 @@ progress::-moz-progress-bar {
   border: 1px solid var(--line);
   padding: 0;
   max-width: calc((calc(100vw - 24px)) / var(--ui-scale, 1));
-  box-shadow: 0 18px 70px var(--shadow-strong);
   border-radius: var(--rp-radius-surface, 7px);
   width: calc((calc(min(1040px, 100vw - 24px))) / var(--ui-scale, 1));
   max-height: calc((calc(100dvh - 28px)) / var(--ui-scale, 1));
@@ -841,7 +861,6 @@ progress::-moz-progress-bar {
   padding: 0;
   max-width: calc((calc(100vw - 24px)) / var(--ui-scale, 1));
   max-height: calc((calc(100dvh - 28px)) / var(--ui-scale, 1));
-  box-shadow: 0 18px 70px var(--shadow-strong);
   border-radius: var(--rp-radius-surface, 7px);
   width: calc((1180px) / var(--ui-scale, 1));
   overflow: visible;
@@ -854,7 +873,6 @@ progress::-moz-progress-bar {
   padding: 0;
   max-width: calc((calc(100vw - 24px)) / var(--ui-scale, 1));
   max-height: calc((calc(100dvh - 28px)) / var(--ui-scale, 1));
-  box-shadow: 0 18px 70px var(--shadow-strong);
   border-radius: var(--rp-radius-surface, 7px);
   width: calc((960px) / var(--ui-scale, 1));
   overflow: auto;
@@ -1004,9 +1022,10 @@ progress::-moz-progress-bar {
 }
 
 .page-kind-chip.is-selected {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-  color: var(--accent);
+  border-color: color-mix(in srgb, var(--green) 38%, var(--line));
+  background: color-mix(in srgb, var(--green) 10%, var(--panel));
+  box-shadow: none;
+  color: var(--text);
 }
 
 .page-kind-chip:has(input:focus-visible) {
@@ -1289,7 +1308,7 @@ progress::-moz-progress-bar {
 
 dialog::backdrop {
   background: var(--shadow-strong) !important;
-  backdrop-filter: blur(2px) !important;
+  backdrop-filter: none !important;
 }
 
 .acl-profile-layout>.card,
@@ -2068,6 +2087,11 @@ html[data-interface-icons="true"] :is(button, a, summary)>svg.ui-icon {
 #php-fpm-profiles-list>.fastcgi-profile-card {
   min-width: 0;
   margin: 0;
+  background: var(--rp-surface-inner);
+}
+
+#php-fpm-profiles-list .fastcgi-profile-section {
+  background: var(--rp-surface-inner-deep);
 }
 
 #php-fpm-profiles-list .fastcgi-profile-summary {
