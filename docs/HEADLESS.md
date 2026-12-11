@@ -246,7 +246,7 @@ Cache rules in the example (same format as **Settings / Cache rules** in the pan
 3. **Deliver:** `default_header` adds `Cache-Control: public, max-age=2592000` for browsers when the backend sent none.
 4. **Deliver:** `remove_header` drops `X-Powered-By`.
 
-Check the result with `curl -sI https://app.example.com/static/app.css` (look at `X-Cache`, `Age`) and the `rust_proxy_cache_*` metrics. Without the panel there is no cache page or invalidation API; to remove objects, enable HTTP `PURGE`/`BAN` for trusted addresses with `"http_invalidation_allowed_cidrs": ["10.0.0.0/8"]` in `cache` (see [Cache](CACHE.md)), for example `curl -X PURGE https://app.example.com/static/app.css` from a deploy script. On a clean stop HOT objects are moved to the COLD tier (`cold_on_shutdown`), so the cache survives restarts.
+Check the result with `curl -sI https://app.example.com/static/app.css` (look at `X-Cache`, `Age`) and the `rust_proxy_cache_*` metrics. Without the panel there is no cache page or invalidation API; to remove objects, enable HTTP `PURGE`/`BAN` for trusted addresses with `"http_invalidation_allowed_cidrs": ["10.0.0.0/8"]` in `cache` (see [Cache](CACHE.md)), for example `curl -X PURGE https://app.example.com/static/app.css` from a deploy script. To restrict an address to one site, set `"http_invalidation_allowed_cidrs"` inside that Vhost's `cache` object instead (it replaces the global list for that Vhost). On a clean stop HOT objects are moved to the COLD tier (`cold_on_shutdown`), so the cache survives restarts.
 
 ### HTTPS with Certbot
 

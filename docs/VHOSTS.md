@@ -55,6 +55,27 @@ image/*
 
 Check with `curl -i -H 'Content-Type: multipart/form-data; boundary=test' --data 'x' https://your-vhost.example/upload` (expected **403**) and a valid application request without the blocked type. Applying this filter is **not a fix for an underlying PHP/application vulnerability**: keep PHP, extensions and application code patched.
 
+## Trusted clients (security bypass)
+
+Go to **Vhosts / Edit / Security / Trusted clients (security bypass)** and enter one IP address or CIDR per line (for example a monitoring host, an office network or a deploy runner), then **Save**. The field is the Vhost's `security_bypass_cidrs` array and is empty (off) by default.
+
+A request whose client address matches the list skips **this Vhost's own** restrictions:
+
+- per-Vhost rate limits, including country and User-Agent rate-limit overrides;
+- ACL profiles, inline IP/CIDR/DDNS rules and country access;
+- method policy, request Content-Type policy and User-Agent blocking;
+- location (Custom location) ACL, country and method rules.
+
+It does **not** bypass the global block/allow policy and shared global rate limit, host ACL policies, authentication (Basic Auth, Tinyauth, Authelia, Authentik, OIDC), HTTP policies or the [BAN/PURGE allowlist](CACHE.md#per-vhost-banpurge-allowlist-since-0480). Behind a CDN or load balancer the client address is taken from the trusted forwarding chain (or the Cloudflare header when enabled), never from untrusted headers, so configure trusted proxies first.
+
+Restrictions: at most 32 entries, each an IPv4/IPv6 address or CIDR; `/0` networks and duplicates are rejected. IPv4-mapped IPv6 clients match IPv4 entries. Example:
+
+```json
+{"id": "shop", "security_bypass_cidrs": ["192.0.2.10", "10.20.0.0/16", "2001:db8::/48"]}
+```
+
+Verify by sending more requests than the rate limit allows from a listed address (all succeed) and from another address (`429`). Keep the list short: a matching client can reach paths that ACLs otherwise protect. Changes apply on the normal publish cycle without listener restart and do not purge the cache.
+
 ## Country access picker
 
 Under **Vhosts / Edit / Security / Country access**, choose `Off`, `Block` or `Allow`, then search and select country names or ISO alpha-2 codes using the same picker as **Settings / Policies / Country access**. Selected codes are saved in the existing `rate_limit.country_access.countries` field. The picker is disabled in `Off` mode; switching back to `Allow` or `Block` preserves the selection. Country matching still needs the GeoIP database. No configuration migration is required.

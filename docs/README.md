@@ -34,13 +34,13 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 
 ## Security and access
 
-- [Access and authentication](ACCESS.md): ACLs, countries, rate limits, Basic Auth, Forward Auth and OIDC.
+- [Access and authentication](ACCESS.md): ACLs, countries, rate limits, per-Vhost trusted-client bypass, Basic Auth, Forward Auth and OIDC.
 - [Certificates](CERTIFICATES.md): PEM import, ACME HTTP-01/DNS-01, external Certbot files, automatic and forced renewal.
 - [Security model](SECURITY.md): trust boundaries and deployment recommendations.
 
 ## Performance and delivery
 
-- [Cache](CACHE.md): scope-aware Cache & VCL help modal from global/Vhost/Docker editors, a compact rule tester, HOT/COLD cache, RFC 9111 `Vary` matching/normalization, safe static-asset cookie exceptions, freshness, `Cache-Status` and invalidation.
+- [Cache](CACHE.md): scope-aware Cache & VCL help modal from global/Vhost/Docker editors, a compact rule tester, HOT/COLD cache, RFC 9111 `Vary` matching/normalization, safe static-asset cookie exceptions, freshness, `Cache-Status` and invalidation, including per-Vhost BAN/PURGE allowlists.
 - [Quick rules template library](CACHE_TEMPLATE_LIBRARY.md). Searchable grouped scenarios for sessions, CDN/parent cookies, frameworks, public APIs, assets, no-store and security headers; defaults, risks and smoke tests.
 - [VCL traffic cookbook](VCL_TRAFFIC_COOKBOOK.md): 12 cookbook recipes plus a Drupal 6 prefix-cookie example, separate parent-domain and CDN cookie rules, Cookie/`Vary` variants, `curl` verification and failure modes.
 - [Complete VCL support matrix](VCL_SUPPORT_MATRIX.md): line-by-line supported, restricted, graphical-only, intentionally excluded and missing instructions, with test scenarios.

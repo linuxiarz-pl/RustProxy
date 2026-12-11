@@ -54,6 +54,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - IP/CIDR and DNS/DDNS allow-only names with periodic A/AAAA refresh, a fail-closed resolver, diagnostics in ACL profiles and a read-only status API; reusable ACL profiles (up to eight per Vhost).
 - Country allow/deny lists with automatic GeoIP database updates and a searchable country picker in global and Vhost security settings.
 - Request rate limiting per Vhost and globally, with burst and `Retry-After`.
+- Per-Vhost trusted client IP/CIDR list that bypasses that Vhost's rate limits, ACL/country, method, Content-Type, User-Agent and location rules (global policy and authentication still apply).
 - HTTP method policy, request Content-Type denylist and User-Agent blocking.
 - Security headers: global HSTS with optional advanced `includeSubDomains`/preload, inheritable or explicitly overridden (including disabled) per Vhost; CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy, `nosniff`.
 - HTTP Basic authentication with Argon2 hashes and brute-force limits.
@@ -69,7 +70,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Structured VCL imports retain `if`/`elsif`/`else` selection through header mutations and nested actions. The editor preserves whole control-flow groups; older flat conversions can be replaced by re-importing their original VCL source.
 - Graphical [cache rules](CACHE.md#cache-rules-vcl-style) with global and per-Vhost precedence, terminal VCL pass/hash behavior, ordered safe request-header/cookie/query rewrites, vcl_hash variants, reversible rule-only no-store decisions, backend-response header edits before cache policy, and delivery header overrides; includes a shared, responsive two-section tester in global, ordinary vhost and Docker vhost editors, a scope-aware in-panel VCL guide, and a warning-reporting VCL subset importer. The exact VCL syntax, backend vs deliver `Vary`/header mutations and safety restrictions are listed in [VCL compatibility](VCL.md); the [traffic cookbook](VCL_TRAFFIC_COOKBOOK.md) includes ready-to-import examples and expected live request outcomes.
 - RFC 9211 `Cache-Status` and optional `X-Cache` diagnostics.
-- Purge and ban from the panel, the API or HTTP PURGE/BAN from allowlisted addresses.
+- Purge and ban from the panel, the API or HTTP PURGE/BAN from allowlisted addresses, with an optional per-Vhost allowlist that replaces the global one.
 - Live compression with gzip, Brotli, Zstandard and deflate.
 - Optional minification of JavaScript, CSS, HTML, SVG and JSON with memory budgets.
 

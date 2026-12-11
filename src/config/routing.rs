@@ -322,6 +322,10 @@ fn compile_routing(
             pages: host.pages.clone(),
             proxy_timeouts: host.proxy_timeouts.clone(),
             user_agent_blocking: host.user_agent_blocking.compile()?,
+            security_bypass: crate::acl::compile_trusted_networks(
+                &host.security_bypass_cidrs,
+                "security_bypass_cidrs",
+            )?,
         });
         if host.enabled {
             let (fallback_source, fallback_pool, fallback_backend) = match &host.source {

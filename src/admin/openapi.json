@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.47.5",
+    "version": "0.48.0",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -713,6 +713,16 @@
           "method_policy": {
             "$ref": "#/components/schemas/MethodPolicy"
           },
+          "security_bypass_cidrs": {
+            "type": "array",
+            "maxItems": 32,
+            "default": [],
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "description": "Trusted client IP/CIDR allowlist for this Vhost. Matching clients (after trusted forwarding resolution) skip this Vhost's own restrictions: rate limits (including country and User-Agent limits), Vhost ACL and ACL profiles, country access, method policy, request Content-Type policy, User-Agent blocking and location (route) ACL/country/method policies. Global security, host policies, authentication providers and the cache BAN/PURGE allowlist still apply. Max 32 entries; /0 networks and duplicates are rejected. Empty (default) disables the bypass."
+          },
           "content_type_policy": {
             "type": "object",
             "description": "Ordinary Vhost request Content-Type denylist. Matching ignores case and MIME parameters; evaluated before Web Server/PHP and origin handling. Disabled by default. Missing Content-Type is allowed; ambiguous/invalid Content-Type is rejected when enabled.",
@@ -780,6 +790,17 @@
                   }
                 },
                 "description": "Dangerous per-vhost-only request-side forced-cache target prefixes. Response privacy exclusions remain authoritative."
+              },
+              "http_invalidation_allowed_cidrs": {
+                "type": "array",
+                "nullable": true,
+                "default": null,
+                "maxItems": 32,
+                "items": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "description": "Per-vhost IP/CIDR allowlist for HTTP BAN and PURGE. null or omitted inherits the global cache.http_invalidation_allowed_cidrs; an empty array disables HTTP invalidation for this Vhost; a non-empty array replaces the global list for this Vhost. Max 32 entries; /0 networks forbidden."
               },
               "expose_only_hits": {
                 "type": "boolean",
@@ -2745,7 +2766,7 @@
           },
           "http_invalidation_allowed_cidrs": {
             "type": "array",
-            "description": "Optional IP/CIDR allowlist for HTTP BAN and PURGE on matched public vhosts. Empty disables all HTTP invalidation. Max 32 entries; /0 networks forbidden. Trusted reverse proxies must provide an authenticated forwarding chain.",
+            "description": "Default IP/CIDR allowlist for HTTP BAN and PURGE on matched public vhosts. A Vhost can replace it with its own cache.http_invalidation_allowed_cidrs (an empty Vhost list disables invalidation there). Empty disables HTTP invalidation on every Vhost without its own list. Max 32 entries; /0 networks forbidden. Trusted reverse proxies must provide an authenticated forwarding chain.",
             "maxItems": 32,
             "items": {
               "type": "string",

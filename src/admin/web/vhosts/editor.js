@@ -308,6 +308,11 @@ function load(value = defaults(), migrationIds = [], show = true) {
   choices.addEventListener("change", syncMultiWarning); syncMultiWarning();
   profileBox.append(multiWarning); aclFields.append(profileBox); note(aclFields, "vhAclProfileHelp");
 
+  const bypassAccessFields = subsection(g, "vhSecurityBypassSection");
+  const bypassList = field(bypassAccessFields, "security-bypass-cidrs", "vhSecurityBypassList", (value.security_bypass_cidrs || []).join("\n"), "textarea", { rows: 3, maxLength: 4096 });
+  bypassList.placeholder = "192.0.2.10\n10.20.0.0/16\n2001:db8::/48";
+  note(bypassAccessFields, "vhSecurityBypassHelp");
+
   const inlineAclFields = subsection(g, "vhIpAccess");
   const aclJson = jsonDrawer(inlineAclFields, { name: "acl", titleKey: "vhAclJson", helpKey: "vhAclJsonHelp", value: value.acl ?? null, maxLength: 32768, validate: validateInlineAcl, apply: data => aclControl.set(data) });
   aclControl = aclEditor(inlineAclFields, value.acl, () => { if (aclControl) { aclJson.target.value = JSON.stringify(aclControl.read(), null, 2); aclJson.refresh(); changed(); } });
@@ -640,6 +645,12 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const bypassPrefixes = field(bypassFields, "vh-cache-prefixes", "cacheBypassPrefixes", (cache.bypass_prefixes || []).join("\n"), "textarea", { rows: 2, maxLength: 32768 });
   const syncBypassPrefixes = () => { bypassPrefixes.disabled = !customCachePrefixes.checked; };
   customCachePrefixes.addEventListener("change", syncBypassPrefixes); syncBypassPrefixes(); note(bypassFields, "vhCacheHint");
+  const invalidationFields = el("div", undefined, "vh-wide vh-override-fields"); cacheOptions.append(invalidationFields);
+  const customInvalidation = field(invalidationFields, "vh-cache-invalidation-custom", "vhCacheInvalidationCustom", cache.http_invalidation_allowed_cidrs != null, "checkbox", { switch: true });
+  const invalidationCidrs = field(invalidationFields, "vh-cache-invalidation-cidrs", "vhCacheInvalidationCidrs", (cache.http_invalidation_allowed_cidrs ?? envelope?.config.cache?.http_invalidation_allowed_cidrs ?? []).join("\n"), "textarea", { rows: 3, maxLength: 4096 });
+  invalidationCidrs.placeholder = "10.0.0.5\n192.0.2.0/28";
+  const syncInvalidation = () => { invalidationCidrs.disabled = !customInvalidation.checked; };
+  customInvalidation.addEventListener("change", syncInvalidation); syncInvalidation(); note(invalidationFields, "vhCacheInvalidationHelp");
   const unsafeCacheFields = el("div", undefined, "vh-wide vh-override-fields"); cacheOptions.append(unsafeCacheFields);
   const forceCache = field(unsafeCacheFields, "vh-cache-force-enabled", "vhCacheForceEnabled", cache.unsafe_force?.enabled === true, "checkbox", { switch: true });
   const forceTargets = field(unsafeCacheFields, "vh-cache-force-targets", "vhCacheForceTargets", (cache.unsafe_force?.targets || []).join("\n"), "textarea", { rows: 3, maxLength: 65536 });
@@ -758,6 +769,7 @@ function collect() {
     rate_limit: { enabled: yes("rate-enabled"), requests: num("rate-requests"), window_seconds: num("rate-window"), burst: num("rate-burst"), country_access: { mode: str("country-mode"), countries: lines(str("country-list")).map(value => value.toUpperCase()) }, country_limits: countryRatesReader(), user_agent_limits: uaRatesReader() },
     method_policy: { mode: str("method-mode"), methods: lines(str("method-list")).map(value => value.toUpperCase()) },
     content_type_policy: { enabled: yes("content-type-block-enabled"), blocked: lines(str("content-type-block-list")).map(value => value.toLowerCase()) },
+    security_bypass_cidrs: lines(str("security-bypass-cidrs")),
     server_header: str("server-mode") === "inherit" ? null : { mode: str("server-mode"), value: str("server-value") },
     diagnostic_headers: yes("diag-inherit") ? null : { request_id: yes("diag-request_id") },
     authentication: selectedAuthentication().provider === "none" ? null : selectedAuthentication(),

@@ -178,6 +178,42 @@ impl CompiledAcl {
     }
 }
 
+/// Compile a bounded list of trusted client IP/CIDR entries used by
+/// per-Vhost allowlists. Rejects `/0`, duplicates and oversized lists.
+pub fn compile_trusted_networks(values: &[String], field: &str) -> Result<Vec<IpNet>> {
+    ensure!(values.len() <= 32, "{field} allows at most 32 entries");
+    let mut networks: Vec<IpNet> = Vec::with_capacity(values.len());
+    for value in values {
+        let value = value.trim();
+        ensure!(
+            !value.is_empty() && value.len() <= 64,
+            "{field} entries must be 1..64 characters"
+        );
+        let network = parse_network(value)
+            .with_context(|| format!("{field}: invalid IP/CIDR {value:?}"))?
+            .trunc();
+        ensure!(
+            network.prefix_len() > 0,
+            "{field} cannot trust the entire Internet"
+        );
+        ensure!(
+            !networks.contains(&network),
+            "{field}: duplicate IP/CIDR {value:?}"
+        );
+        networks.push(network);
+    }
+    Ok(networks)
+}
+
+/// True when the canonical client address is inside one of `networks`.
+pub fn trusted_network_matches(networks: &[IpNet], client: IpAddr) -> bool {
+    if networks.is_empty() {
+        return false;
+    }
+    let client = crate::vhost::canonical_ip(client);
+    networks.iter().any(|network| network.contains(&client))
+}
+
 pub fn allows_with_country(
     acl: Option<&CompiledAcl>,
     countries: &crate::rate_limit::CountryAccess,

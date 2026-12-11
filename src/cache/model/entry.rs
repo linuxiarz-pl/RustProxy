@@ -456,6 +456,11 @@ pub struct Overrides {
     pub max_object_bytes: Option<usize>,
     pub bypass_query: Option<bool>,
     pub bypass_prefixes: Option<Vec<String>>,
+    /// Per-vhost BAN/PURGE client allowlist. `None` inherits the global
+    /// `cache.http_invalidation_allowed_cidrs`; `Some([])` disables HTTP
+    /// invalidation on this vhost; a non-empty list replaces the global list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub http_invalidation_allowed_cidrs: Option<Vec<String>>,
     pub static_ignore_cookies: Option<bool>,
     pub static_ignore_vary_cookie: Option<bool>,
     pub static_extensions: Option<Vec<String>>,
@@ -498,6 +503,10 @@ impl Overrides {
         }
         if let Some(value) = &self.bypass_prefixes {
             result.bypass_prefixes = value.clone();
+        }
+        if let Some(value) = &self.http_invalidation_allowed_cidrs {
+            result.http_invalidation_allowed_cidrs =
+                value.iter().map(|item| item.trim().to_owned()).collect();
         }
         if let Some(value) = self.static_ignore_cookies {
             result.static_ignore_cookies = value;

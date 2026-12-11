@@ -129,12 +129,9 @@ async fn cache_http_invalidation(
             "RustProxy: missing trusted proxy client identity\n",
         );
     }
-    if !snapshot
-        .envelope
-        .config
-        .cache
-        .permits_http_invalidation(client_ip)
-    {
+    // The resolved vhost cache settings carry the per-vhost allowlist when
+    // configured, otherwise the inherited global allowlist.
+    if !frontend.cache.permits_http_invalidation(client_ip) {
         return error(
             StatusCode::FORBIDDEN,
             "RustProxy: BAN/PURGE client IP is not allowed\n",

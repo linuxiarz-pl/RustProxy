@@ -115,6 +115,10 @@ impl Vhost {
         );
         self.method_policy.validate()?;
         self.content_type_policy.validate()?;
+        for value in &mut self.security_bypass_cidrs {
+            *value = value.trim().to_owned();
+        }
+        crate::acl::compile_trusted_networks(&self.security_bypass_cidrs, "security_bypass_cidrs")?;
         ensure!(
             !self.frontend.listener_ids.is_empty(),
             "select at least one listener for this vhost in the Frontend section"

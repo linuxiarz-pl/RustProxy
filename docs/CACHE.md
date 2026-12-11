@@ -370,6 +370,28 @@ Server-Timing: proxy;dur=2.31, upstream;dur=1.94, proxy-cache;desc="MISS"
 
 Authenticated Cache page/API operations can purge selected entries, domains or larger scopes. The optional public HTTP `PURGE`/`BAN` interface is **disabled by default**. Enable it only by listing trusted client IPs/CIDRs under **Settings / Cache / HTTP BAN / PURGE IP allowlist**; operations are additionally subject to Vhost binding and normal access controls. `PURGE` addresses an exact URL; `BAN` applies the supported bounded matching rules. Never allow untrusted Internet clients to purge all tenants' objects.
 
+### Per-Vhost BAN/PURGE allowlist (since 0.48.0)
+
+The global list applies to every Vhost, so an allowed address can invalidate objects on all sites. To limit an address to particular Vhosts, open **Vhosts / Edit / Cache**, enable **Use a vhost-specific BAN/PURGE allowlist** and enter the permitted IPs/CIDRs. The Vhost field is `cache.http_invalidation_allowed_cidrs`:
+
+| Vhost value | Effect |
+|---|---|
+| omitted / `null` (default) | Inherit the global `cache.http_invalidation_allowed_cidrs` (unchanged behavior for existing configs). |
+| `[]` | HTTP `BAN`/`PURGE` is disabled on this Vhost, even for globally allowed addresses. |
+| `["10.0.0.5", "192.0.2.0/28"]` | Replaces the global list on this Vhost only. |
+
+The same limits apply as globally: at most 32 entries, no `/0`, no duplicates. For strict per-tenant isolation leave the global list empty and set a list on each Vhost that needs it:
+
+```json
+{"cache": {"http_invalidation_allowed_cidrs": []},
+ "vhosts": [
+   {"id": "shop", "cache": {"http_invalidation_allowed_cidrs": ["10.0.0.5"]}},
+   {"id": "blog", "cache": {"http_invalidation_allowed_cidrs": ["10.0.0.6"]}}
+ ]}
+```
+
+Check with `curl -i -X PURGE https://shop.example/path` from `10.0.0.5` (expected `200`) and the same request to `blog.example` (expected `403`). The Vhost [security bypass list](VHOSTS.md#trusted-clients-security-bypass) does **not** grant BAN/PURGE. Changing either list does not purge stored objects.
+
 Which configuration saves invalidate stored objects:
 
 | Change | Effect on HOT/COLD |
@@ -377,7 +399,7 @@ Which configuration saves invalidate stored objects:
 | Global cache **tuning**: memory and object limits (`max_bytes`, `max_entries`, `max_object_bytes`, `transient_max_bytes`, `cold_queue_max_bytes`, `hot_eviction_max_objects`), HOT auto-trim, COLD demotion/GC/limits (`cold_after_seconds`, `cold_on_*`, `cold_max_*`, `cold_gc_*`), request coalescing (`collapse_*`), `stale_if_error_*`, proactive refresh, memory/COLD presets, diagnostic headers, `via_header`, bypass paths/query, HTTP invalidation CIDRs | **Nothing is purged** (since 0.39.2). New values apply to the next requests; a lowered memory/entry limit evicts least-recently-used objects immediately. |
 | Global **representation or privacy** settings: cache on/off, `varnish_compatible`, TTL/grace, static Cookie options and extensions, global cache rules, `cold_enabled`/`cold_path`, transformations, global headers/forwarding, Web Services, PHP-FPM profiles | **All** HOT/COLD objects of every Vhost are invalidated. |
 | Vhost content settings: hosts, routes, backends' URLs, Vhost cache settings and rules | Only that Vhost's objects are invalidated. |
-| Vhost operational settings: TLS, ACL, rate limit, timeouts, load balancing, weights/health checks, authentication, diagnostic headers | Nothing is purged. |
+| Vhost operational settings: TLS, ACL, rate limit, security bypass list, BAN/PURGE allowlist, timeouts, load balancing, weights/health checks, authentication, diagnostic headers | Nothing is purged. |
 
 COLD entries carry the same fingerprint, so after a restart objects survive tuning-only changes and are discarded after representation/privacy changes. Validate the cache after configuration edits and during upgrades; earlier persistent cache entries may need refilling following format/compatibility transitions.
 

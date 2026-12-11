@@ -86,6 +86,15 @@ mod cache_revision_tests {
             CacheInvalidation::None
         ));
 
+        let mut vhost_access_only = base.clone();
+        vhost_access_only.vhosts[0].security_bypass_cidrs = vec!["192.0.2.0/24".into()];
+        vhost_access_only.vhosts[0].cache.http_invalidation_allowed_cidrs =
+            Some(vec!["192.0.2.42".into()]);
+        assert!(matches!(
+            cache_invalidation(&base, &vhost_access_only),
+            CacheInvalidation::None
+        ));
+
         for label in ["http2", "http3"] {
             let mut protocol_only = base.clone();
             if label == "http2" {

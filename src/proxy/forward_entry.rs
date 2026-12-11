@@ -132,17 +132,10 @@ async fn forward_request(
             "RustProxy: request Content-Type denied by global policy\n",
         );
     }
-    if frontend.is_some_and(|item| item.content_type_policy.blocks(request.headers())) {
-        return error(
-            StatusCode::FORBIDDEN,
-            "RustProxy: request Content-Type denied by vhost policy\n",
-        );
-    }
     if snapshot
         .global_security
         .user_agent_blocking
         .blocks(request.headers())
-        || frontend.is_some_and(|frontend| frontend.user_agent_blocking.blocks(request.headers()))
     {
         return error(
             StatusCode::FORBIDDEN,
@@ -224,13 +217,6 @@ async fn forward_request(
     {
         return response;
     }
-    if !cache_http_invalidation_method(request.method()) {
-        if let Some(response) = frontend
-            .and_then(|frontend| method_policy_denial(&frontend.method_policy, request.method()))
-        {
-            return response;
-        }
-    }
     let mut context = match snapshot.forwarding.context_with_peer(
         request.headers(),
         peer.0,
@@ -269,6 +255,32 @@ async fn forward_request(
         if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
             *exchange.client_ip.lock().unwrap_or_else(|e| e.into_inner()) =
                 Some(context.client_ip.to_string());
+        }
+    }
+    // Per-vhost security bypass: a trusted client IP/CIDR skips this vhost's
+    // own restrictions. Global security, host policies, authentication and
+    // the BAN/PURGE allowlist are evaluated independently.
+    let security_bypass =
+        frontend.is_some_and(|frontend| frontend.security_bypassed(context.client_ip));
+    if !security_bypass {
+        if frontend.is_some_and(|item| item.content_type_policy.blocks(request.headers())) {
+            return error(
+                StatusCode::FORBIDDEN,
+                "RustProxy: request Content-Type denied by vhost policy\n",
+            );
+        }
+        if frontend.is_some_and(|frontend| frontend.user_agent_blocking.blocks(request.headers())) {
+            return error(
+                StatusCode::FORBIDDEN,
+                "RustProxy: denied by User-Agent policy\n",
+            );
+        }
+        if !cache_http_invalidation_method(request.method()) {
+            if let Some(response) = frontend.and_then(|frontend| {
+                method_policy_denial(&frontend.method_policy, request.method())
+            }) {
+                return response;
+            }
         }
     }
     let capture_country = state.logs.capture_country();
@@ -335,18 +347,21 @@ async fn forward_request(
     if let Some(frontend) = frontend {
         if !country_resolved
             && (capture_country
-                || frontend
-                    .profile_policies
-                    .iter()
-                    .any(|profile| profile.countries.needs_geoip())
-                || frontend.rate_limit.needs_geoip()
-                || frontend.route_conditions_country)
+                || frontend.route_conditions_country
+                || (!security_bypass
+                    && (frontend
+                        .profile_policies
+                        .iter()
+                        .any(|profile| profile.countries.needs_geoip())
+                        || frontend.rate_limit.needs_geoip())))
         {
             country = cloudflare_country
                 .take()
                 .or_else(|| state.geoip.load().country(context.client_ip));
             country_resolved = true;
         }
+    }
+    if let Some(frontend) = frontend.filter(|_| !security_bypass) {
         if !crate::acl::allows_profiles_with_country(
             &frontend.profile_policies,
             context.client_ip,
@@ -576,7 +591,7 @@ async fn forward_request(
         policy.context.country = country.clone();
         policy.context.location = selected.map(|route| route.name.clone());
     }
-    if let Some(route) = selected {
+    if let Some(route) = selected.filter(|_| !security_bypass) {
         if let Some(response) = method_policy_denial(&route.method_policy, request.method()) {
             return response;
         }

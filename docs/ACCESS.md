@@ -47,6 +47,8 @@ HTTP methods (global policy, Vhost / Security and custom locations) are chosen f
 
 Method policies allow, block or leave methods unrestricted. A denied method returns `405`, while typical ACL/country denials return `403`. Per-client rate limits can configure request count, window and burst with optional country overrides; exceeding the limit returns `429` with `Retry-After`. Limits are application controls, not a replacement for upstream DDoS protection.
 
+A Vhost can exempt trusted addresses from its own limits and access rules with `security_bypass_cidrs`; global policy and authentication still apply. See [Trusted clients (security bypass)](VHOSTS.md#trusted-clients-security-bypass).
+
 ## Identity providers and authentication integration methods
 
 Choose **Identity provider / Integration method** in **Vhost / Authentication**. Tinyauth, Authelia and authentik support both **Forward Auth** and **OIDC** when the installed identity service has the relevant endpoint enabled. Pocket ID and other generic OpenID Connect issuers use **OIDC** only. Built-in HTTP Basic remains available. Forward Auth uses the vendor-specific settings object and transport, while OIDC uses the shared `oidc` settings and an exact application callback. The protected app does not need to implement OIDC.

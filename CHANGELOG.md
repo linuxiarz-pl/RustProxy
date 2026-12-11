@@ -2,6 +2,13 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.48.0 - Per-Vhost BAN/PURGE allowlist and trusted-client bypass
+
+- **Per-Vhost BAN/PURGE allowlist:** new optional Vhost field `cache.http_invalidation_allowed_cidrs` (panel: **Vhosts / Edit / Cache / Use a vhost-specific BAN/PURGE allowlist**). Omitted or `null` inherits the global `cache.http_invalidation_allowed_cidrs`, so existing configurations behave exactly as before; `[]` disables HTTP `BAN`/`PURGE` on that Vhost; a non-empty list replaces the global list for that Vhost only. Same validation as globally (max 32 entries, no `/0`, no duplicates). Previously an allowlisted address could invalidate objects on every Vhost.
+- **Per-Vhost trusted clients (security bypass):** new Vhost field `security_bypass_cidrs` (panel: **Vhosts / Edit / Security / Trusted clients**), empty by default. Matching client IPs/CIDRs skip that Vhost's own rate limits (including country/User-Agent overrides), ACL profiles, inline IP/DDNS rules, country access, method, request Content-Type and User-Agent policies, and location ACL/country/method rules. Global block/allow policy and shared rate limit, host ACL policies, authentication providers, HTTP policies and the BAN/PURGE allowlist are **not** bypassed. The client address comes from the trusted forwarding chain. Max 32 entries; `/0` and duplicates are rejected.
+- **Evaluation order:** Vhost Content-Type, User-Agent and method checks now run after the trusted client address is resolved (global checks are unchanged), so a request with an invalid forwarding chain is rejected with `400` before a Vhost policy `403`/`405`.
+- Changing either list does not purge HOT/COLD cache objects. OpenAPI schema, panel, translations, documentation and tests updated. Docker-published apps do not expose the new fields in their editor.
+
 ## 0.47.5 - TLS compatibility preview and headless examples
 
 - **Documentation gallery (mock-only):** add scripted Chromium captures of all administrator sections, settings and editor tabs at 90% interface scale, all 13 built-in themes and chart/layout variations. Every screenshot is indexed from `docs/SCREENSHOTS.md` and `screenshots.md`; the reproducible local screenshot fixture library supplies synthetic API responses without a running proxy. This is UI documentation, not a Rust server integration test.

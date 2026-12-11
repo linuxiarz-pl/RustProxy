@@ -1302,4 +1302,183 @@ mod cache_fast_path_tests {
         assert_cache_outcomes(&fixture, 0, 1, 0, 1);
         fixture.stop().await;
     }
+
+    fn deny_all_acl() -> crate::acl::Acl {
+        crate::acl::Acl {
+            default: crate::acl::Action::Deny,
+            rules: Vec::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn vhost_security_bypass_skips_vhost_limits_but_not_global_policy() {
+        let directory = TempDir::new().unwrap();
+        let mut config = web_config(&directory, false);
+        config.vhosts[0].content_type_policy = crate::vhost::ContentTypePolicy {
+            enabled: true,
+            blocked: vec!["multipart/form-data".into()],
+        };
+        config.vhosts[0].rate_limit.enabled = true;
+        config.vhosts[0].rate_limit.requests = 1;
+        config.vhosts[0].rate_limit.burst = 0;
+        config.vhosts[0].rate_limit.window_seconds = 3600;
+        let fixture = Fixture::new(config).await;
+        let multipart = [("content-type", "multipart/form-data; boundary=x")];
+        assert_eq!(fixture.get("/style.css", &[]).await.status, StatusCode::OK);
+        assert_eq!(
+            fixture.get("/style.css", &[]).await.status,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        assert_eq!(
+            fixture.get("/style.css", &multipart).await.status,
+            StatusCode::FORBIDDEN
+        );
+
+        // The test peer 192.0.2.50 is trusted: every per-vhost restriction is skipped.
+        fixture
+            .change(|config| {
+                let vhost = &mut config.vhosts[0];
+                vhost.security_bypass_cidrs = vec![" 192.0.2.0/24 ".into()];
+                vhost.acl = Some(deny_all_acl());
+                vhost.method_policy = crate::vhost::MethodPolicy {
+                    mode: crate::vhost::MethodPolicyMode::Block,
+                    methods: vec!["GET".into()],
+                };
+            })
+            .await;
+        assert_eq!(
+            fixture.app.config.load_full().envelope.config.vhosts[0].security_bypass_cidrs,
+            vec!["192.0.2.0/24".to_owned()]
+        );
+        for _ in 0..3 {
+            assert_eq!(fixture.get("/style.css", &[]).await.status, StatusCode::OK);
+        }
+        assert_eq!(
+            fixture.get("/style.css", &multipart).await.status,
+            StatusCode::OK
+        );
+
+        // A non-matching allowlist leaves the vhost restrictions in force.
+        fixture
+            .change(|config| {
+                config.vhosts[0].security_bypass_cidrs = vec!["198.51.100.0/24".into()];
+            })
+            .await;
+        let denied = fixture.get("/style.css", &[]).await;
+        assert_eq!(denied.status, StatusCode::METHOD_NOT_ALLOWED);
+        fixture
+            .change(|config| {
+                config.vhosts[0].method_policy = Default::default();
+            })
+            .await;
+        let denied = fixture.get("/style.css", &[]).await;
+        assert_eq!(denied.status, StatusCode::FORBIDDEN);
+
+        // Global security is never bypassed by a vhost allowlist (the vhost
+        // ACL is removed so only the global ACL can deny).
+        fixture
+            .change(|config| {
+                config.vhosts[0].security_bypass_cidrs = vec!["192.0.2.50".into()];
+                config.vhosts[0].acl = None;
+            })
+            .await;
+        assert_eq!(fixture.get("/style.css", &[]).await.status, StatusCode::OK);
+        fixture
+            .change(|config| {
+                config.global_security.acl = Some(deny_all_acl());
+            })
+            .await;
+        assert_eq!(
+            fixture.get("/style.css", &[]).await.status,
+            StatusCode::FORBIDDEN
+        );
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
+    async fn vhost_security_bypass_rejects_unsafe_entries() {
+        let directory = TempDir::new().unwrap();
+        for invalid in [
+            vec!["0.0.0.0/0".to_owned()],
+            vec!["::/0".to_owned()],
+            vec!["not-an-ip".to_owned()],
+            vec!["192.0.2.1".to_owned(), "192.0.2.1/32".to_owned()],
+            (0..33).map(|i| format!("10.0.{i}.0/24")).collect(),
+        ] {
+            let mut config = web_config(&directory, false);
+            config.vhosts[0].security_bypass_cidrs = invalid.clone();
+            let policy = ValidationPolicy {
+                tls_addr: None,
+                cert_dir: None,
+                data_dir: None,
+                proxy_addr: "127.0.0.1:8080".parse().unwrap(),
+                admin_addr: "127.0.0.1:9090".parse().unwrap(),
+            };
+            assert!(
+                config::compile(config, 0, &policy).is_err(),
+                "accepted {invalid:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn vhost_purge_allowlist_overrides_or_inherits_global_allowlist() {
+        let directory = TempDir::new().unwrap();
+        let mut config = web_config(&directory, true);
+        config.cache.http_invalidation_allowed_cidrs = Vec::new();
+        config.vhosts[0].cache.http_invalidation_allowed_cidrs = Some(vec!["192.0.2.50".into()]);
+        let fixture = Fixture::new(config).await;
+        let purge = |fixture: &Fixture| {
+            let app = fixture.app.clone();
+            async move {
+                send(
+                    app,
+                    Method::from_bytes(b"PURGE").unwrap(),
+                    "/style.css",
+                    &[],
+                    Body::empty(),
+                )
+                .await
+                .status
+            }
+        };
+        // Vhost list allows the client although the global list is empty.
+        assert_eq!(purge(&fixture).await, StatusCode::OK);
+
+        // An empty vhost list disables BAN/PURGE here even if the global list allows the client.
+        fixture
+            .change(|config| {
+                config.cache.http_invalidation_allowed_cidrs = vec!["192.0.2.0/24".into()];
+                config.vhosts[0].cache.http_invalidation_allowed_cidrs = Some(Vec::new());
+            })
+            .await;
+        assert_eq!(purge(&fixture).await, StatusCode::FORBIDDEN);
+
+        // A vhost list that does not contain the client replaces the broader global list.
+        fixture
+            .change(|config| {
+                config.vhosts[0].cache.http_invalidation_allowed_cidrs =
+                    Some(vec!["198.51.100.7".into()]);
+            })
+            .await;
+        assert_eq!(purge(&fixture).await, StatusCode::FORBIDDEN);
+
+        // No vhost list: the global allowlist applies (backward compatible).
+        fixture
+            .change(|config| {
+                config.vhosts[0].cache.http_invalidation_allowed_cidrs = None;
+            })
+            .await;
+        assert_eq!(purge(&fixture).await, StatusCode::OK);
+
+        // The security bypass allowlist does not grant BAN/PURGE.
+        fixture
+            .change(|config| {
+                config.cache.http_invalidation_allowed_cidrs = Vec::new();
+                config.vhosts[0].security_bypass_cidrs = vec!["192.0.2.50".into()];
+            })
+            .await;
+        assert_eq!(purge(&fixture).await, StatusCode::FORBIDDEN);
+        fixture.stop().await;
+    }
 }

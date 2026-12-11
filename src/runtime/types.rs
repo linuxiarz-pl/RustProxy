@@ -193,7 +193,9 @@ fn vhost_cache_revision(vhost: &crate::vhost::Vhost) -> u64 {
     view.acl_profile_id = None;
     view.user_agent_blocking = Default::default();
     view.proxy_timeouts = Default::default();
+    view.security_bypass_cidrs.clear();
     view.frontend.listener_ids.clear();
+    view.cache.http_invalidation_allowed_cidrs = None;
     view.cache.expose_only_hits = None;
     view.cache.expose_detailed_status = None;
     view.load_balancing = Default::default();
