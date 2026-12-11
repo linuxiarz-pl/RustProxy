@@ -229,12 +229,40 @@ function uptime(value) {
     return parts.join(" ");
 }
 function rateBytes(value) { value = Math.max(0, Number(value) || 0); if (value === 0) return "0.0 KiB"; value /= 1024; for (const unit of ["KiB", "MiB", "GiB", "TiB"]) { if (value < 1024 || unit === "TiB") { if (unit === "KiB" && value < 0.1) return "<0.1 KiB"; const digits = value < 10 ? 1 : 0; return `${Number(value.toFixed(digits))} ${unit}`; } value /= 1024; } }
+/* "i" info icon with a popover, like other panel sections. Accepts one or
+   more translation keys; each becomes a translated paragraph. */
+function infoTip(...keys) {
+    const details = el("details", undefined, "metric-info rp-help-tip"), summary = el("summary", "i");
+    summary.dataset.i18nAria = "tlsMoreInfo"; summary.setAttribute("aria-label", t("tlsMoreInfo"));
+    const popover = el("div", undefined, "metric-info-popover");
+    for (const key of keys.flat().filter(Boolean)) { const paragraph = el("p", t(key), "fine"); paragraph.dataset.i18n = key; popover.append(paragraph); }
+    details.append(summary, popover);
+    details.addEventListener("click", event => { if (event.target === summary) event.preventDefault(), details.open = !details.open; });
+    return details;
+}
+/* Puts an info icon after the visible title of a label, legend or heading. */
+function withInfo(target, ...keys) {
+    if (!target) return null;
+    const title = target.querySelector(":scope > span, :scope > b, :scope > h2, :scope > h3, :scope > h4") || target;
+    // Translations replace the text of [data-i18n] nodes; keep the text in
+    // its own child so a language switch does not remove the icon.
+    if (title.dataset.i18n) {
+        const text = el("span", title.textContent); text.dataset.i18n = title.dataset.i18n;
+        delete title.dataset.i18n; title.replaceChildren(text);
+    }
+    const tip = infoTip(...keys); title.append(tip); return tip;
+}
 function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function listenerApplyText(errors) {
+    const list = Array.isArray(errors) ? errors : [];
+    if (!list.length) return t("listenerApplyPending");
+    return `${t("listenerApplyFailed")} ${list.map(item => `${item.kind === "stream" ? `${t("streams")} ${item.id}` : item.kind.toUpperCase()} ${item.address}: ${item.error}`).join("; ")}`;
+}
 function appHealthChecks(status) {
     if (!connected || !status) return [{ level: "error", label: t("appHealthApi"), detail: t("appHealthApiError") }];
     const checks = [{ level: "ok", label: t("appHealthApi"), detail: t("appHealthApiOk") }];
     if (status.listeners?.restart_required) {
-        checks.push({ level: "warning", label: t("appHealthListeners"), detail: t("appHealthListenersRestart") });
+        checks.push({ level: "warning", label: t("appHealthListeners"), detail: listenerApplyText(status.listeners.apply_errors) });
     } else {
         checks.push({ level: "ok", label: t("appHealthListeners"), detail: t("appHealthListenersOk") });
     }
@@ -379,6 +407,8 @@ function preserveScrollAnchor(render) {
 function renderStatus(s, systemSample = false) { return preserveScrollAnchor(() => renderStatusNow(s, systemSample)); }
 function renderStatusNow(s, systemSample = false) {
     const firstStatus = latestStatus === null;
+    const previousUptime = Number(latestStatus?.uptime_seconds);
+    if (!firstStatus && Number.isFinite(previousUptime) && Number.isFinite(Number(s.uptime_seconds)) && Number(s.uptime_seconds) + 5 < previousUptime) queueMicrotask(() => { void refresh(true); });
     latestStatus = {
         ...(latestStatus || {}), ...s,
         streams: s.streams ? { ...(latestStatus?.streams || {}), ...s.streams } : latestStatus?.streams,

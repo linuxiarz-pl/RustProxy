@@ -277,6 +277,9 @@ async fn serve_inner(
             },
         }
     }
+    // Release the socket as soon as accepting stops so a live listener
+    // change can rebind the same address while old connections drain.
+    drop(listener);
     let _ = tokio::time::timeout(grace + Duration::from_secs(1), async {
         while tasks.join_next().await.is_some() {}
     })

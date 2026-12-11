@@ -31,7 +31,7 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    net::{TcpListener, UdpSocket},
+    net::TcpListener,
     task::JoinSet,
 };
 use tracing_subscriber::prelude::*;

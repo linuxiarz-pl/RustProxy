@@ -1,6 +1,6 @@
 # Configuration and settings
 
-Most settings are managed in the authenticated panel. Save changes after validation; use **Configuration history** to compare or restore an earlier revision. Some listeners are process-owned and require restart to change. Configuration updates are not a replacement for encrypted full backups.
+Most settings are managed in the authenticated panel. Save changes after validation; use **Configuration history** to compare or restore an earlier revision. HTTP/HTTPS, HTTP/3 and stream listeners apply live; the administration, Prometheus and health listeners still require a restart. Configuration updates are not a replacement for encrypted full backups.
 
 > Cache compatibility: **Settings / Cache / Varnish-compatible cache policy** (`cache.varnish_compatible`) defaults to `true`, also for configurations without the field. Turning it off restores legacy client freshness handling. Implicit grace defaults to **60 seconds** (`cache.varnish_grace_seconds`, editable in Settings / Cache). See [HTTP cache](CACHE.md#varnish-compatible-cache-policy) for semantics and safety exceptions.
 
@@ -31,7 +31,7 @@ Without the panel: [Headless mode](HEADLESS.md) runs from a JSON file only, fill
 
 | Panel area | Main settings | Operational note |
 |---|---|---|
-| **Settings / Listeners** | Named HTTP/HTTPS frontends, addresses, HTTP/2, H2C, HTTP/3, transport limits | The selected Vhost must bind the correct listener. Binding changes may require restart. |
+| **Settings / Listeners** | Named HTTP/HTTPS frontends, addresses, HTTP/2, H2C, HTTP/3, transport limits | The selected Vhost must bind the correct listener. Binding changes apply live. |
 | **Settings / Administration** | Dedicated admin address, HTTPS/certificate, accepted hostnames/public origin | Local HTTP by default. Remote admin requires deliberate security configuration. |
 | **Settings / Security** | Admin sessions, passwords, RO/RW API token creation and revocation, host policies | Administration includes a shortcut to API tokens here; token secret is displayed only once. |
 | **Vhosts** | Domains, certificates, source, backends, health, load balancing, custom locations | The primary place to publish a service. |
@@ -54,7 +54,7 @@ Read the dedicated guide before enabling advanced options: [Vhosts](VHOSTS.md), 
 4. Set the source: HTTP reverse proxy or an existing Web Service. Test DNS, TLS and backend health.
 5. Add HTTP / HTTPS (`308`) or www/non-www redirection if needed. Check routing before turning on caching or restrictions.
 
-Listener bindings set by startup CLI/systemd cannot be removed, disabled or modified through saved configuration. Saved settings may therefore be valid but not active until a service restart. For H3, the `Alt-Svc` lifetime and reductions in runtime transport limits update for new requests/connections without restart; changed UDP binds, protocol toggles and H3 connection-capacity increases still need restart. See [HTTP transport](TRANSPORT.md). Administration and public frontends use different security boundaries.
+Listener bindings set by startup CLI/systemd cannot be removed, disabled or modified through saved configuration. Other listener changes, including UDP binds, protocol toggles and H3 connection-capacity increases, are applied live; a change that cannot be bound is reported with its error and retried. See [HTTP transport](TRANSPORT.md). Administration and public frontends use different security boundaries.
 
 ## Backend protocols
 

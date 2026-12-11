@@ -1106,9 +1106,7 @@
                                 </div>
                             </div>
                             <div class="stream-page-actions"><button class="quiet" data-i18n="streamAddListener"
-                                    id="stream-listener-add" type="button">Add TCP/UDP listener</button><span
-                                    class="fine" data-i18n="streamDedicatedListenerHelp">A stream listener is created
-                                    together with the stream and is separate from HTTP/HTTPS listeners.</span></div>
+                                    id="stream-listener-add" type="button">Add TCP/UDP listener</button><details class="metric-info rp-help-tip"><summary aria-label="More information" data-i18n-aria="tlsMoreInfo">i</summary><div class="metric-info-popover"><p class="fine" data-i18n="streamDedicatedListenerHelp">Create a listener in Stream TCP/UDP mode, then pick it in the stream editor. HTTP/HTTPS listeners cannot carry streams.</p></div></details></div>
                             <p class="pending-note" hidden="" id="stream-restart-banner"></p>
                             <p class="fine" id="stream-active-summary"></p>
                             <div class="entity-list" id="stream-list"></div>
@@ -2610,18 +2608,14 @@
                             data-settings-page="listeners" hidden="" id="settings-page-listeners" role="tabpanel">
                             <form class="card edit-form" id="listeners-form">
                                 <div class="card-heading">
-                                    <h2 data-i18n="listeners">Public listeners</h2><span class="pill"
-                                        data-i18n="restartLabel">RESTART</span>
+                                    <h2><span data-i18n="listeners">Public listeners</span><details class="metric-info rp-help-tip"><summary aria-label="More information" data-i18n-aria="tlsMoreInfo">i</summary><div class="metric-info-popover"><p class="fine" data-i18n="listenersHelp">Named IP and port bindings. Changes apply live without a restart: unchanged listeners keep running, changed ones are switched on the same socket, removed ones stop accepting and drain. The administration endpoint remains separate.</p><p class="fine" data-i18n="listenerScopeHint"></p><p class="fine" data-i18n="lowPortsHelp">Privileged ports may need CAP_NET_BIND_SERVICE. Do not run the whole application as root.</p></div></details></h2><span class="pill live"
+                                        data-i18n="liveLabel">LIVE</span>
                                 </div>
-                                <p class="fine" data-i18n="listenersHelp">Saved in SQLite. Changes take effect on the
-                                    next process start; the administration listener is configured separately.</p>
+                                <p class="fine" data-i18n="listenersShort">Named IP:port bindings for vhosts and streams. Changes apply live, without a restart.</p>
                                 <div class="listener-active-summary" id="listener-active" role="status"></div>
                                 <p class="pending-note" hidden="" id="listener-pending"></p>
                                 <div class="named-listeners" id="named-listener-rows"></div><button class="quiet"
                                     data-i18n="listenerAdd" id="add-named-listener" type="button">Add listener</button>
-                                <p class="fine" data-i18n="listenerScopeHint"></p>
-                                <p class="fine" data-i18n="lowPortsHelp">Privileged ports may need CAP_NET_BIND_SERVICE.
-                                    Do not run the whole application as root.</p>
                                 <div class="form-actions"><button class="primary" data-i18n="saveListeners"
                                         type="submit">Save</button></div>
                             </form>
@@ -2664,7 +2658,7 @@
                                     <form class="edit-form embedded-settings-form" id="http3-form">
                                         <div class="card-heading">
                                             <h3 data-i18n="http3Settings">HTTP/3 / QUIC</h3><span class="pill"
-                                                data-i18n="http3ApplyPolicy">LIVE / RESTART</span>
+                                                data-i18n="http3ApplyPolicy">LIVE</span>
                                         </div>
                                         <p class="fine" data-i18n="http3SettingsHelp">HTTP/3 enablement is controlled in
                                             Listeners. Tune live advertisement/stream limits and startup UDP socket
@@ -4877,9 +4871,7 @@
                                 <label class="sr-only" for="config-editor">JSON</label><textarea id="config-editor"
                                     rows="24" spellcheck="false"></textarea>
                                 <div class="form-actions"><button class="primary" data-i18n="apply"
-                                        id="save-json">Save</button><span class="fine" data-i18n="noRestart">Listener
-                                        changes require restart; other settings apply
-                                        live.</span></div>
+                                        id="save-json">Save</button><span class="fine" data-i18n="noRestart">Routing, response policies and listener changes apply live; only the administration and Prometheus endpoints need a restart.</span></div>
                             </article>
                         </div>
                         <section aria-labelledby="settings-tab-security" class="settings-page"
@@ -6574,7 +6566,6 @@ log_errors = On</code></pre>
                     type="submit">Save</button><button class="quiet" data-i18n="vhReset" id="stream-reset"
                     type="button">Discard changes</button><button class="quiet" data-editor-cancel="stream"
                     data-i18n="vhCancel" type="button">Cancel</button></div>
-            <p class="fine" data-i18n="streamRestartHelp">Changing a stream listener requires a RustProxy restart.</p>
         </form>
     </dialog>
     <dialog aria-labelledby="app-health-title" class="vhost-dialog app-health-dialog" id="app-health-dialog">

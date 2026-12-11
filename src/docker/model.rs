@@ -421,6 +421,7 @@ impl Settings {
         let listener_ids: HashSet<_> = listeners
             .endpoints
             .iter()
+            .filter(|item| item.mode.is_http())
             .map(|item| item.id.as_str())
             .collect();
         let mut ids = HashSet::new();

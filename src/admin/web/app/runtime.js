@@ -906,7 +906,7 @@ function renderDiagnostics(status, appendSample = true, systemSample = appendSam
     if ($("po-sample-age")) { $("po-sample-age").hidden = age == null; if (age != null) $("po-sample-age").textContent = `${fmt(age)} s`; $("po-sample-age").classList.toggle("status-error", age != null && age > 10); }
     const l = status.listeners || {};
     $("listener-pending").hidden = !l.restart_required;
-    $("listener-pending").textContent = t("restartPending");
+    $("listener-pending").textContent = listenerApplyText(l.apply_errors);
     const activeListeners = $("listener-active"), listenerItems = el("div", undefined, "listener-active-items");
     let endpoints = Array.isArray(l.active_endpoints) ? l.active_endpoints : [];
     if (!endpoints.length) {

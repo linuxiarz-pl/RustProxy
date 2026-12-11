@@ -2,6 +2,80 @@ mod tests {
     use super::*;
 
     #[test]
+    fn stream_tls_accepts_explicit_and_default_certificate() {
+        let explicit: StreamTls = serde_json::from_str(r#"{"certificate_id":"site"}"#).unwrap();
+        assert_eq!(explicit.certificate_id.as_deref(), Some("site"));
+        let default: StreamTls = serde_json::from_str("{}").unwrap();
+        assert_eq!(default.certificate_id, None);
+        assert_eq!(serde_json::to_string(&default).unwrap(), "{}");
+        let mut hosts = vec![Host {
+            id: "tls".into(),
+            upstream: "10.0.0.5:22".parse().unwrap(),
+            tls: Some(default),
+            ..Default::default()
+        }];
+        let admin = "127.0.0.1:9090".parse().unwrap();
+        validate(&mut hosts, &crate::settings::Listeners::default(), &[], admin, None).unwrap();
+        hosts[0].tls = Some(StreamTls { certificate_id: Some("bad id".into()) });
+        assert!(validate(&mut hosts, &crate::settings::Listeners::default(), &[], admin, None).is_err());
+    }
+
+    fn named_listener(id: &str, address: &str, mode: crate::settings::ListenerMode) -> crate::settings::NamedListener {
+        crate::settings::NamedListener {
+            id: id.into(),
+            name: id.into(),
+            scope: crate::settings::ListenerScope::Public,
+            mode,
+            enabled: true,
+            binding: crate::vhost::Listener {
+                address: address.parse().unwrap(),
+                tls: false,
+                http2: false,
+                http2_settings: None,
+                h2c: false,
+                http3: None,
+            },
+            additional_addresses: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn stream_listener_reference_supplies_listen_address() {
+        use crate::settings::ListenerMode;
+        let named = crate::settings::Listeners {
+            endpoints: vec![
+                named_listener("ssh", "0.0.0.0:2222", ListenerMode::Stream),
+                named_listener("web", "0.0.0.0:8080", ListenerMode::Http),
+            ],
+        };
+        assert!(named.endpoints[0].bindings().is_empty(), "stream listeners must never bind as HTTP");
+        let admin = "127.0.0.1:9090".parse().unwrap();
+        let mut hosts = vec![Host {
+            id: "ssh".into(),
+            listener_id: Some("ssh".into()),
+            listen: "127.0.0.1:1".parse().unwrap(),
+            upstream: "10.0.0.5:22".parse().unwrap(),
+            ..Default::default()
+        }];
+        validate(&mut hosts, &named, &[], admin, None).unwrap();
+        assert_eq!(hosts[0].listen, "0.0.0.0:2222".parse().unwrap());
+
+        hosts[0].listener_id = Some("web".into());
+        let error = validate(&mut hosts, &named, &[], admin, None).unwrap_err().to_string();
+        assert!(error.contains("HTTP/HTTPS listener"), "{error}");
+
+        hosts[0].listener_id = Some("missing".into());
+        assert!(validate(&mut hosts, &named, &[], admin, None).is_err());
+
+        let http = named.endpoints[1].binding;
+        let clash = crate::settings::Listeners {
+            endpoints: vec![named_listener("ssh", "0.0.0.0:8080", ListenerMode::Stream)],
+        };
+        hosts[0].listener_id = None;
+        assert!(validate(&mut hosts, &clash, &[http], admin, None).is_err());
+    }
+
+    #[test]
     fn validation_allows_tcp_and_udp_on_same_port_but_blocks_transport_conflicts() {
         let http = crate::vhost::Listener {
             address: "127.0.0.1:8443".parse().unwrap(),
@@ -27,9 +101,9 @@ mod tests {
                 ..Default::default()
             },
         ];
-        assert!(validate(&mut hosts, &[http], "127.0.0.1:9090".parse().unwrap(), None).is_ok());
+        assert!(validate(&mut hosts, &crate::settings::Listeners::default(), &[http], "127.0.0.1:9090".parse().unwrap(), None).is_ok());
         hosts[1].listen = "127.0.0.1:8443".parse().unwrap();
-        assert!(validate(&mut hosts, &[http], "127.0.0.1:9090".parse().unwrap(), None).is_err());
+        assert!(validate(&mut hosts, &crate::settings::Listeners::default(), &[http], "127.0.0.1:9090".parse().unwrap(), None).is_err());
     }
 
     #[test]
@@ -95,17 +169,17 @@ mod pool_regression {
         assert_eq!(host.effective_backends()[0].id, "primary");
         assert_eq!(host.effective_backends()[0].address, host.upstream);
         let mut hosts = vec![host];
-        validate(&mut hosts, &[], "127.0.0.1:9090".parse().unwrap(), None).unwrap();
+        validate(&mut hosts, &crate::settings::Listeners::default(), &[], "127.0.0.1:9090".parse().unwrap(), None).unwrap();
     }
 
     #[test]
     fn backend_validation_rejects_duplicate_id_and_listener_loop() {
         let mut hosts = vec![host_with_pool(Protocol::Tcp)];
         hosts[0].backends[1].id = "node-a".into();
-        assert!(validate(&mut hosts, &[], "127.0.0.1:9090".parse().unwrap(), None).is_err());
+        assert!(validate(&mut hosts, &crate::settings::Listeners::default(), &[], "127.0.0.1:9090".parse().unwrap(), None).is_err());
         hosts[0].backends[1].id = "node-b".into();
         hosts[0].backends[1].address = hosts[0].listen;
-        assert!(validate(&mut hosts, &[], "127.0.0.1:9090".parse().unwrap(), None).is_err());
+        assert!(validate(&mut hosts, &crate::settings::Listeners::default(), &[], "127.0.0.1:9090".parse().unwrap(), None).is_err());
     }
 
     #[test]
@@ -265,6 +339,7 @@ mod pool_regression {
             stop.clone(),
             Duration::from_secs(1),
             metrics.clone(),
+            None,
         ));
         let mut client = TcpStream::connect(host.listen).await.unwrap();
         client.write_all(b"PING").await.unwrap();

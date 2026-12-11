@@ -123,7 +123,7 @@ Under **Settings / Appearance / Interface**, **Show on/off settings as switches*
 1. Open the relevant workspace and inspect existing state before editing.
 2. Change a logically related group of settings and review the editor's effective-preview/status where available.
 3. Save against the expected current configuration revision. A stale edit should be reloaded instead of silently overwriting a newer change.
-4. Confirm whether the saved setting is active immediately or requires a process restart (notably listener binds and administration HTTPS).
+4. Confirm whether the saved setting is active immediately or requires a process restart (notably administration HTTPS and the Prometheus listener; public and stream listener binds apply live).
 5. Check the live page and request logs after sending test traffic.
 
 Unfinished editors may be minimized into a draft dock; this is a UI convenience and **not** a durable change or backup until saved.

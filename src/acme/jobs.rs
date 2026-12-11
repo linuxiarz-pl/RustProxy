@@ -84,7 +84,7 @@ impl Manager {
             .await
             .map_err(crate::auth::internal)?
             .map_err(|_| ApiError(StatusCode::CONFLICT, "acme.renewal_profile_missing".into()))?;
-        if issuer.provider == "http01" && !state.active_listeners.iter().any(|l| !l.tls) {
+        if issuer.provider == "http01" && !state.active_listeners.load().iter().any(|l| !l.tls) {
             return Err(ApiError(
                 StatusCode::CONFLICT,
                 "acme.http01_listener_required".into(),

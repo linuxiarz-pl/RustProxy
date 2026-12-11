@@ -157,7 +157,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
             local,
             transport_tls,
             &request_id,
-            &state.active_listeners,
+            &state.active_listeners.load(),
         );
         apply_response_age_rules(
             response.headers_mut(),
@@ -355,7 +355,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
             local,
             transport_tls,
             &request_id,
-            &state.active_listeners,
+            &state.active_listeners.load(),
         );
         if response
             .extensions()
@@ -366,7 +366,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
                 response.headers_mut(),
                 local,
                 transport_tls,
-                &state.active_listeners,
+                &state.active_listeners.load(),
             );
         }
         if response
@@ -378,7 +378,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
                 response.headers_mut(),
                 local,
                 transport_tls,
-                &state.active_listeners,
+                &state.active_listeners.load(),
             );
         }
         let global_compression = &snapshot.envelope.config.compression;

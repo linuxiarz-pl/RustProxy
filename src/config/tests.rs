@@ -486,6 +486,7 @@ mod tests {
             id: "https-a".into(),
             name: "HTTPS A".into(),
             scope: crate::settings::ListenerScope::Internal,
+            mode: crate::settings::ListenerMode::Http,
             enabled: true,
             binding: crate::vhost::Listener {
                 address: "127.0.0.1:8443".parse().unwrap(),
@@ -501,6 +502,7 @@ mod tests {
             id: "https-b".into(),
             name: "HTTPS B".into(),
             scope: crate::settings::ListenerScope::Internal,
+            mode: crate::settings::ListenerMode::Http,
             enabled: true,
             binding: crate::vhost::Listener {
                 address: "127.0.0.1:9443".parse().unwrap(),

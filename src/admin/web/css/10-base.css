@@ -2179,3 +2179,22 @@ html[data-interface-icons="true"] :is(button, a, summary)>svg.ui-icon {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Inline "i" info icon placed after a field label, legend or heading. */
+.rp-help-tip {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 6px;
+  font-weight: normal;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.stream-page-actions > .rp-help-tip {
+  margin-left: 0;
+}
+.rp-help-tip .metric-info-popover .fine + .fine {
+  margin-top: 6px;
+}
+.rp-help-tip > .metric-info-popover {
+  left: 0;
+  right: auto;
+}

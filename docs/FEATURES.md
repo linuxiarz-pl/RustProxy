@@ -21,7 +21,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 | Forwarding headers | `X-Forwarded-*`, `Forwarded`, `X-Real-IP`, trusted proxy ranges, Cloudflare client IP and country |
 | HTTP policies | Optional global, Vhost, Docker-assignment and location policies: named ACLs, nested AND/OR/NOT, typed samples, maps, transaction variables, header/list operations and explicit request/response stages. Shared editor with 40 searchable scenarios built from 54 rules (39 scenarios at location scope), condition builder, JSON view, strict HAProxy subset importer and draft tester. Application/CORS/cache/security/routing presets show their defaults; recipes requiring setup are added disabled. [VCL cooperation](POLICY.md) preserves legacy precedence. |
 | Redirects and pages | Redirect hosts, canonical host and HTTPS redirects, 404 hosts, custom error pages, offline Cloudflare-style status, welcome and placeholder templates with one-click per-scope selection and direct-IP pages |
-| TCP/UDP Streams | Layer-4 forwarding with backend pools, health checks, session limits and idle timeouts |
+| TCP/UDP Streams | Layer-4 forwarding with backend pools, health checks, session limits and idle timeouts; named stream-mode listeners and optional TLS termination for TCP |
 
 ## Frontends and TLS
 

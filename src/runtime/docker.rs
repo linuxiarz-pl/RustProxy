@@ -7,7 +7,7 @@ impl App {
         let observed = self.docker.snapshot().await;
         let policy = self.policy.clone();
         let defaults = self.startup_listeners;
-        let active_listeners = self.active_listeners.clone();
+        let active_listeners = self.active_listeners.load_full();
         let revision = previous.envelope.revision;
         let previous_weak = Arc::downgrade(&previous);
         let applied = self
@@ -58,6 +58,7 @@ impl App {
     fn store_snapshot(&self, prepared: Snapshot, digest: Option<[u8; 32]>) {
         let prepared = Arc::new(prepared);
         self.config.store(prepared.clone());
+        self.listener_changes.notify_one();
         if let Ok(mut slot) = self.docker_applied.lock() {
             *slot = digest.map(|digest| (Arc::downgrade(&prepared), digest));
         }

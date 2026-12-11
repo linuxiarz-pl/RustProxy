@@ -24,6 +24,7 @@
   const setStreamLive = value => { $("stream-live-summary").textContent = value; const tab = $("stream-live-summary-tab"); if (tab) { tab.textContent = value; tab.hidden = !value; } };
   const group = (key, tab) => { const box = el("fieldset", undefined, "vh-group"); box.dataset.tab = tab; box.append(text("legend", key)); const body = el("div", undefined, "vh-grid"); box.append(body); container.append(box); return body; };
   const note = (parent, key) => parent.append(text("p", key, "fine vh-wide"));
+  const legendInfo = (body, ...keys) => withInfo(body.parentElement?.querySelector(":scope > legend"), ...keys);
   const read = name => form.querySelector(`[name="${name}"]`);
   const str = name => read(name).value.trim();
   const num = name => { const value = Number(str(name)); if (!Number.isSafeInteger(value)) throw new Error(t("vhJsonInvalid")); return value; };
@@ -57,13 +58,13 @@
   function updateBackendCount() { const count = document.querySelector("#stream-tabs .stream-backend-count"); if (count && backendList) count.textContent = `/ ${backendList.children.length}`; }
   function socketChipField(parent, value) {
     const wrapper = el("div", undefined, "vh-field vh-wide host-chip-field"); wrapper.append(text("span", "streamListen"));
-    const box = el("div", undefined, "host-chip-editor stream-socket-editor"), input = document.createElement("input"); input.type = "text"; input.maxLength = 128; input.placeholder = "0.0.0.0:10000 / [::]:10000"; input.setAttribute("aria-label", t("streamListenAdd"));
+    const box = el("div", undefined, "host-chip-editor stream-socket-editor"), input = document.createElement("input"); input.type = "text"; input.maxLength = 128; input.placeholder = "0.0.0.0:6788 / [::]:6788"; input.setAttribute("aria-label", t("streamListenAdd"));
     let current = value || "";
     const sync = () => { box.querySelectorAll(".host-chip").forEach(node => node.remove()); if (current) { const chip = el("span", undefined, "host-chip"); chip.append(el("span", current)); const remove = el("button", "×"); remove.type = "button"; remove.setAttribute("aria-label", `${t("remove")} ${current}`); remove.addEventListener("click", () => { current = ""; sync(); changed(); input.focus(); }); chip.append(remove); box.insertBefore(chip, input); } input.hidden = Boolean(current); };
     const commit = () => { const candidate = input.value.trim(); if (!candidate) return; if (candidate.length > 128 || /[\s,]/.test(candidate)) throw new Error(t("streamListenInvalid")); current = candidate; input.value = ""; sync(); changed(); };
     input.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === ",") { event.preventDefault(); try { commit(); } catch (error) { toast(error.message, true); } } });
     input.addEventListener("blur", () => { if (!input.value.trim()) return; try { commit(); } catch (error) { toast(error.message, true); } });
-    box.append(input); wrapper.append(box, text("p", "streamListenHelp", "fine")); parent.append(wrapper); sync();
+    box.append(input); wrapper.append(box); withInfo(wrapper, "streamListenHelp"); parent.append(wrapper); sync();
     return () => { if (input.value.trim()) commit(); if (!current) throw new Error(t("streamListenRequired")); return current; };
   }
 
@@ -174,7 +175,27 @@
     if (new Set(selected.map(b => b.id)).size !== selected.length) throw new Error(t("streamBackendDuplicate"));
     return selected;
   }
-  let readListen = () => "";
+  let readListen = () => "", readListenerId = () => null;
+  const STREAM_TLS_DEFAULT = "__default__";
+  const streamListeners = () => (envelope?.config.listeners?.endpoints || []).filter(endpoint => endpoint.mode === "stream");
+  function listenerChoiceField(parent, value) {
+    const label = el("label", undefined, "vh-field vh-wide stream-listener-choice"), select = document.createElement("select"); select.name = "listener-id";
+    label.append(text("span", "streamListenerSource"), select);
+    const manual = text("option", "streamListenerManual"); manual.value = ""; select.append(manual);
+    const known = streamListeners();
+    for (const endpoint of known) { const option = el("option", `${endpoint.name || endpoint.id} / ${endpoint.binding?.address || "-"}${endpoint.enabled === false ? ` / ${t("vhDisabled")}` : ""}`); option.value = endpoint.id; select.append(option); }
+    if (value.listener_id && !known.some(endpoint => endpoint.id === value.listener_id)) { const option = el("option", `${t("listenerMissing")}: ${value.listener_id}`); option.value = value.listener_id; select.append(option); }
+    select.value = value.listener_id || "";
+    withInfo(label, "streamListenerSourceHelp");
+    const actions = el("div", undefined, "vh-wide stream-listener-actions"); actions.append(button("streamAddListener", openListenerSettings, "quiet"));
+    parent.append(label, text("p", known.length ? "streamListenerShort" : "streamListenerNoneHelp", "fine vh-wide"), actions);
+    return select;
+  }
+  function openListenerSettings() {
+    const go = () => { setPanel("settings"); window.rustProxySettings?.select("listeners"); setTimeout(() => window.rustProxyIntegrations?.addStreamListener?.(), 0); };
+    if (dialog.open) { if (!dirty) { dialog.close(); go(); return; } if (window.rustProxyDrafts.dock("stream")) go(); return; }
+    go();
+  }
   function load(value = defaults(), show = true) {
     editing = value.id || null; revision = envelope?.revision ?? null; dirty = false; initialized = true; container.replaceChildren(); initTabs();
     $("stream-editing").textContent = t(editing ? "streamEditLabel" : "streamNewLabel");
@@ -189,13 +210,32 @@
     const enabledLabel = enabledControl.closest("label");
     enabledLabel?.querySelector(".vh-enable-hint")?.remove();
     enabledLabel?.classList.add("vh-enable-no-hint");
-    note(g, "streamsHelp");
+    note(g, "streamsHelp"); legendInfo(g, "streamRestartHelp");
 
     g = group("streamNetwork", "network");
-    readListen = socketChipField(g, value.listen || "0.0.0.0:10000");
-    field(g, "stream-metrics", "streamDetailMetrics", value.metrics_enabled == null ? "inherit" : String(value.metrics_enabled), "select", { values: [["inherit", "streamMetricsDefaultOff"], ["true", "streamMetricsOn"], ["false", "streamMetricsOff"]] });
-    note(g, "streamMetricsHelp");
-    note(g, "streamDedicatedListenerHelp");
+    const listenerSelect = listenerChoiceField(g, value);
+    const manualListen = socketChipField(g, value.listener_id ? "" : (value.listen || "0.0.0.0:10000"));
+    const manualBox = g.lastElementChild;
+    const syncListenerChoice = () => { manualBox.hidden = Boolean(listenerSelect.value); };
+    listenerSelect.addEventListener("change", () => { syncListenerChoice(); changed(); }); syncListenerChoice();
+    readListenerId = () => listenerSelect.value || null;
+    const certificates = envelope?.config.tls?.certificates || [];
+    const tlsInitial = value.tls ? (value.tls.certificate_id || STREAM_TLS_DEFAULT) : "";
+    const tlsValues = [["", "streamTlsOff"], [STREAM_TLS_DEFAULT, "streamTlsDefault"], ...certificates.map(item => [item.id, item.id])];
+    if (value.tls?.certificate_id && !certificates.some(item => item.id === value.tls.certificate_id)) tlsValues.push([value.tls.certificate_id, value.tls.certificate_id]);
+    const tlsSelect = field(g, "stream-tls", "streamTlsTermination", tlsInitial, "select", { values: tlsValues });
+    const defaultId = envelope?.config.tls?.default_certificate;
+    for (const option of tlsSelect.options) {
+      if (option.value === STREAM_TLS_DEFAULT) { option.textContent = `${t("streamTlsDefault")} (${defaultId || t("streamTlsBuiltIn")})`; delete option.dataset.i18n; continue; }
+      if (!option.value) continue;
+      const cert = certificates.find(item => item.id === option.value); option.textContent = cert ? `${cert.id}${cert.hosts?.length ? ` / ${cert.hosts.slice(0, 3).join(", ")}` : ""}` : `${t("listenerMissing")}: ${option.value}`; delete option.dataset.i18n;
+    }
+    withInfo(tlsSelect.closest("label"), "streamTlsHelp", certificates.length ? null : "streamTlsNoCertificates");
+    note(g, "streamTlsShort");
+    if (!certificates.length) { const manage = el("div", undefined, "vh-wide"); manage.append(button("certManage", async () => { if (dirty && !window.rustProxyDrafts.dock("stream")) return; if (dialog.open) dialog.close(); setPanel("tls"); }, "quiet")); g.append(manage); }
+    readListen = () => { const id = listenerSelect.value; if (!id) return manualListen(); const endpoint = streamListeners().find(item => item.id === id); if (!endpoint) throw new Error(`${t("listenerMissing")}: ${id}`); return endpoint.binding.address; };
+    const metricsSelect = field(g, "stream-metrics", "streamDetailMetrics", value.metrics_enabled == null ? "inherit" : String(value.metrics_enabled), "select", { values: [["inherit", "streamMetricsDefaultOff"], ["true", "streamMetricsOn"], ["false", "streamMetricsOff"]] });
+    withInfo(metricsSelect.closest("label"), "streamMetricsHelp");
 
     g = group("streamBackendPool", "backends");
     { const live = el("p", "", "vh-live-summary vh-live-summary-tab vh-wide"); live.id = "stream-live-summary-tab"; g.append(live); }
@@ -210,13 +250,13 @@
     if (!editing && backendList.children.length === 1) backendList.firstElementChild.open = true;
 
     g = group("streamHealthTab", "health");
-    note(g, "streamHealthUdpHelp"); g.append(healthList); healthSectionsInOrder(); syncBackendRows();
+    legendInfo(g, "streamHealthUdpHelp"); g.append(healthList); healthSectionsInOrder(); syncBackendRows();
 
     g = group("streamLimits", "limits");
     const connectTimeout = field(g, "connect-timeout", "streamConnectTimeout", value.connect_timeout_seconds ?? 5, "number", { min: 1, max: 300, required: true });
     field(g, "idle-timeout", "streamIdleTimeout", value.idle_timeout_seconds ?? 300, "number", { min: 1, max: 86400, required: true });
     field(g, "max-connections", "streamMaxConnections", value.max_connections ?? 1024, "number", { min: 1, max: 65535, required: true });
-    const sync = () => { connectTimeout.disabled = protocol.value !== "tcp"; }; protocol.addEventListener("change", () => {
+    const sync = () => { connectTimeout.disabled = protocol.value !== "tcp"; const tlsControl = read("stream-tls"); if (tlsControl) { if (protocol.value !== "tcp") tlsControl.value = ""; tlsControl.disabled = protocol.value !== "tcp"; } }; protocol.addEventListener("change", () => {
       sync();
       for (const row of backendList.children) {
         const mode = get(row, "backend-health-mode");
@@ -229,7 +269,7 @@
       for (const [val, key] of [["round_robin", "streamRoundRobin"], [protocol.value === "tcp" ? "least_connections" : "least_sessions", "streamLeastSessions"]]) { const option = text("option", key); option.value = val; balance.append(option); }
       changed();
     }); sync();
-    note(g, "streamLimitsHelp");
+    legendInfo(g, "streamLimitsHelp");
     if (show) { activateTab("details"); if (!dialog.open) dialog.showModal(); }
     setStreamLive(editing ? t("streamNoLiveMetrics") : "");
     if (latestStatus) renderStatus(latestStatus);
@@ -240,17 +280,17 @@
     const backends = collectBackends();
     return {
       id: str("id"), name: str("name"), enabled: yes("enabled"), protocol: str("protocol"),
-      listen: readListen(), upstream: backends[0].address, backends, balance: str("balance"),
-      metrics_enabled: optBool(str("stream-metrics")), connect_timeout_seconds: Number(str("connect-timeout") || 5),
+      listener_id: readListenerId(), listen: readListen(), upstream: backends[0].address, backends, balance: str("balance"),
+      metrics_enabled: optBool(str("stream-metrics")), tls: str("protocol") !== "tcp" || !str("stream-tls") ? null : str("stream-tls") === STREAM_TLS_DEFAULT ? {} : { certificate_id: str("stream-tls") }, connect_timeout_seconds: Number(str("connect-timeout") || 5),
       idle_timeout_seconds: num("idle-timeout"), max_connections: num("max-connections")
     };
   }
   function suspendDraft() {
-    const state = { editing, revision, label: $("stream-editing").textContent, fields: window.rustProxyDrafts.takeChildren(container), tabs: window.rustProxyDrafts.takeChildren($("stream-tabs")), readListen, backendList, healthList };
+    const state = { editing, revision, label: $("stream-editing").textContent, fields: window.rustProxyDrafts.takeChildren(container), tabs: window.rustProxyDrafts.takeChildren($("stream-tabs")), readListen, readListenerId, backendList, healthList };
     const title = read("id")?.value.trim() || editing || t("draftUntitled"); editing = null; revision = null; dirty = false; dialog.close(); return { title, state };
   }
   function restoreDraft(state) {
-    window.rustProxyDrafts.restoreChildren(container, state.fields); window.rustProxyDrafts.restoreChildren($("stream-tabs"), state.tabs); readListen = state.readListen; backendList = state.backendList; healthList = state.healthList;
+    window.rustProxyDrafts.restoreChildren(container, state.fields); window.rustProxyDrafts.restoreChildren($("stream-tabs"), state.tabs); readListen = state.readListen; readListenerId = state.readListenerId || (() => null); backendList = state.backendList; healthList = state.healthList;
     editing = state.editing; revision = state.revision; initialized = true; dirty = true; $("stream-editing").textContent = state.label; if (!dialog.open) dialog.showModal(); if (latestStatus) renderStatus(latestStatus);
   }
   function closeEditor() { if (dirty) return window.rustProxyDrafts.dock("stream"); if (dialog.open) dialog.close(); return true; }
@@ -282,11 +322,11 @@
       const head = el("div", undefined, "vhost-card-head"), identity = el("div", undefined, "vhost-card-identity"), title = el("div", undefined, "vhost-title-line");
       const state = liveState(stream), backends = stream.backends?.length ? stream.backends : [backendDefaults(0, stream.upstream)];
       const statePill = el("span", t({ disabled: "vhDisabled", pending: "streamPendingRestart", running: "streamRunning" }[state]), `pill${state === "running" ? " live" : state === "pending" ? " warn" : ""}`); statePill.dataset.streamStatePill = stream.id;
-      title.append(el("strong", stream.name || stream.id, "entity-title"), statePill, el("span", String(stream.protocol || "tcp").toUpperCase(), "pill"));
+      title.append(el("strong", stream.name || stream.id, "entity-title"), statePill, el("span", String(stream.protocol || "tcp").toUpperCase(), "pill")); if (stream.tls) title.append(el("span", `TLS / ${stream.tls.certificate_id || t("streamTlsDefault").toLowerCase()}`, "pill live"));
       const balance = t(stream.balance === "least_connections" || stream.balance === "least_sessions" ? "streamLeastSessions" : "streamRoundRobin");
-      identity.append(title, el("div", `${stream.id} / ${stream.listen || "-"} / ${backends.length} ${t(pluralKey("streamBackendCount", backends.length))} / ${balance}`, "vhost-hosts")); head.append(identity);
+      identity.append(title, el("div", `${stream.id} / ${stream.listener_id ? `${stream.listener_id} (${stream.listen || "-"})` : (stream.listen || "-")} / ${backends.length} ${t(pluralKey("streamBackendCount", backends.length))} / ${balance}`, "vhost-hosts")); head.append(identity);
       const actions = el("div", undefined, "entity-actions");
-      actions.append(button("edit", () => { window.rustProxyDrafts.prepare(); load(structuredClone(stream)); }), button("copyEntry", () => { window.rustProxyDrafts.prepare(); const copy = structuredClone(stream); copy.id = ""; copy.name = ""; copy.listen = ""; load(copy); }), button("remove", async () => {
+      actions.append(button("edit", () => { window.rustProxyDrafts.prepare(); load(structuredClone(stream)); }), button("copyEntry", () => { window.rustProxyDrafts.prepare(); const copy = structuredClone(stream); copy.id = ""; copy.name = ""; copy.listen = ""; copy.listener_id = null; load(copy); }), button("remove", async () => {
         if (busy || !(await appConfirm(t("streamDelete"), { danger: true }))) return; const next = structuredClone(envelope.config); next.streams = (next.streams || []).filter(item => item.id !== stream.id); if (await saveSection("streams", next.streams || [])) { if (editing === stream.id) load(); render(); }
       }));
       const toggle = button(stream.enabled === false ? "redirectEnable" : "redirectDisable", () => toggleEnabled(stream)); if (stream.enabled !== false) toggle.classList.add("danger-quiet"); actions.prepend(toggle);
@@ -331,7 +371,7 @@
   }
   function renderStatus(status) {
     const streamStatus = status.streams || {}, metrics = streamStatus.metrics || {}, active = new Map((streamStatus.active || []).map(item => [item.id, item]));
-    $("stream-restart-banner").hidden = !streamStatus.restart_required; $("stream-restart-banner").textContent = t("streamRestartPending");
+    $("stream-restart-banner").hidden = !streamStatus.restart_required; $("stream-restart-banner").textContent = listenerApplyText(streamStatus.apply_errors);
     const activeList = (streamStatus.active || []).filter(item => item.enabled !== false).map(item => `${String(item.protocol || "tcp").toUpperCase()} ${item.listen} / ${item.upstream}`);
     $("stream-active-summary").textContent = `${t("streamActive")}: ${activeList.join(" | ") || t("streamNone")}`;
     const now = performance.now();
@@ -346,7 +386,8 @@
         if (editing === id && backendList) for (const row of backendList.children) if (row._summary && get(row, "backend-id").value.trim() === backend.id) { row._summary.sumLive.textContent = label; row._summary.sumState.classList.toggle("is-bad", backend.status === "unhealthy"); }
       }
       const stateKey = liveState(desired, status), state = t({ disabled: "vhDisabled", pending: "streamPendingRestart", running: "streamRunning" }[stateKey]);
-      document.querySelectorAll(`[data-stream-state-pill="${CSS.escape(id)}"]`).forEach(node => { node.textContent = state; node.className = `pill${stateKey === "running" ? " live" : stateKey === "pending" ? " warn" : ""}`; });
+      const applyError = (streamStatus.apply_errors || []).find(item => item.id === id);
+      document.querySelectorAll(`[data-stream-state-pill="${CSS.escape(id)}"]`).forEach(node => { node.textContent = applyError ? t("streamApplyFailed") : state; node.title = applyError?.error || ""; node.className = `pill${stateKey === "running" ? " live" : applyError ? " danger" : stateKey === "pending" ? " warn" : ""}`; });
       const set = (suffix, value) => document.querySelectorAll(`[data-${suffix.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}="${CSS.escape(id)}"]`).forEach(node => node.textContent = value);
       set("streamState", state); set("streamActive", data ? fmt(data.active) : "-"); set("streamSessions", data ? fmt(data.sessions_total) : "-"); set("streamErrors", data ? fmt(data.errors) : "-"); set("streamRejected", data ? fmt(data.rejected) : "-"); set("streamTransferred", data ? bytes((Number(data.bytes_in) || 0) + (Number(data.bytes_out) || 0)) : "-");
       if (!data || currentPanel !== "streams") continue;
@@ -381,7 +422,7 @@
     } catch (error) { toast(error.message, true); }
   });
   $("stream-new").addEventListener("click", () => { window.rustProxyDrafts.prepare(); load(); });
-  $("stream-listener-add").addEventListener("click", () => { setPanel("settings"); window.rustProxySettings?.select("listeners"); });
+  $("stream-listener-add").addEventListener("click", openListenerSettings);
   $("stream-search").addEventListener("input", render);
   $("stream-sort")?.addEventListener("change", event => { listPrefs.sort = event.target.value; void saveListPrefs(); render(); });
   $("stream-sort-direction")?.addEventListener("click", () => { listPrefs.descending = !listPrefs.descending; syncSortDirection(); void saveListPrefs(); render(); });

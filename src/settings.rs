@@ -67,12 +67,9 @@ fn ensure_locked_listener(config: &mut crate::config::Config, address: SocketAdd
         return;
     }
     let canonical_id = if tls { "https" } else { "http" };
-    if let Some(endpoint) = config
-        .listeners
-        .endpoints
-        .iter_mut()
-        .find(|endpoint| endpoint.id == canonical_id && endpoint.binding.tls == tls)
-    {
+    if let Some(endpoint) = config.listeners.endpoints.iter_mut().find(|endpoint| {
+        endpoint.id == canonical_id && endpoint.mode.is_http() && endpoint.binding.tls == tls
+    }) {
         endpoint.binding.address = address;
         endpoint.additional_addresses.clear();
         endpoint.enabled = true;
@@ -103,6 +100,7 @@ fn ensure_locked_listener(config: &mut crate::config::Config, address: SocketAdd
         } else {
             ListenerScope::Public
         },
+        mode: ListenerMode::Http,
         enabled: true,
         binding: crate::vhost::Listener {
             address,
@@ -275,6 +273,7 @@ impl Listeners {
             id: "http".into(),
             name: "HTTP".into(),
             scope: ListenerScope::Internal,
+            mode: ListenerMode::Http,
             enabled: true,
             binding: crate::vhost::Listener {
                 address: http,
@@ -291,6 +290,7 @@ impl Listeners {
                 id: "https".into(),
                 name: "HTTPS".into(),
                 scope: ListenerScope::Internal,
+                mode: ListenerMode::Http,
                 enabled: true,
                 binding: crate::vhost::Listener {
                     address,
@@ -322,6 +322,29 @@ impl Listeners {
                 endpoint.additional_addresses.len() <= 15,
                 "listener allows at most 16 bind addresses"
             );
+            if endpoint.is_stream() {
+                let binding = endpoint.binding;
+                ensure!(
+                    !binding.tls && !binding.http2 && !binding.h2c && binding.http3.is_none(),
+                    "stream listener {} cannot enable TLS/HTTP2/h2c/HTTP3; it carries raw TCP/UDP",
+                    endpoint.id
+                );
+                ensure!(
+                    endpoint.additional_addresses.is_empty(),
+                    "stream listener {} supports exactly one bind address",
+                    endpoint.id
+                );
+                ensure!(
+                    binding.address.port() > 0 && !binding.address.ip().is_multicast(),
+                    "stream listener {} needs a nonzero port and a unicast address",
+                    endpoint.id
+                );
+                ensure!(
+                    binding.address.port() != policy.admin_addr.port(),
+                    "listener cannot share administration port"
+                );
+                continue;
+            }
             let bindings = endpoint.bindings();
             let mut addresses = std::collections::HashSet::new();
             for binding in &bindings {
@@ -355,6 +378,22 @@ pub enum ListenerScope {
     Internal,
     Public,
 }
+/// What a named listener is bound for. `http` listeners serve HTTP/HTTPS
+/// frontends; `stream` listeners only reserve a raw TCP/UDP address that
+/// stream hosts reference through `listener_id`. Stream listeners are never
+/// bound as HTTP frontends.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ListenerMode {
+    #[default]
+    Http,
+    Stream,
+}
+impl ListenerMode {
+    pub fn is_http(&self) -> bool {
+        *self == Self::Http
+    }
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NamedListener {
@@ -363,6 +402,8 @@ pub struct NamedListener {
     pub name: String,
     #[serde(default)]
     pub scope: ListenerScope,
+    #[serde(default, skip_serializing_if = "ListenerMode::is_http")]
+    pub mode: ListenerMode,
     #[serde(default = "enabled")]
     pub enabled: bool,
     pub binding: crate::vhost::Listener,
@@ -370,7 +411,15 @@ pub struct NamedListener {
     pub additional_addresses: Vec<SocketAddr>,
 }
 impl NamedListener {
+    pub fn is_stream(&self) -> bool {
+        self.mode == ListenerMode::Stream
+    }
+    /// HTTP/HTTPS frontend bindings. Stream listeners have none: their
+    /// address is used only by stream hosts (see `stream_address`).
     pub fn bindings(&self) -> Vec<crate::vhost::Listener> {
+        if self.is_stream() {
+            return Vec::new();
+        }
         let mut out = Vec::with_capacity(1 + self.additional_addresses.len());
         out.push(self.binding);
         out.extend(self.additional_addresses.iter().map(|address| {
@@ -379,6 +428,9 @@ impl NamedListener {
             binding
         }));
         out
+    }
+    pub fn stream_address(&self) -> Option<SocketAddr> {
+        self.is_stream().then_some(self.binding.address)
     }
 }
 fn enabled() -> bool {

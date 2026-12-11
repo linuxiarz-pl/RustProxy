@@ -482,6 +482,10 @@ impl Frontend {
                 .iter()
                 .find(|item| &item.id == id)
                 .ok_or_else(|| anyhow::anyhow!("unknown named listener: {id}"))?;
+            ensure!(
+                !endpoint.is_stream(),
+                "named listener {id} is a TCP/UDP stream listener and cannot serve HTTP hosts"
+            );
             if endpoint.enabled {
                 result.extend(endpoint.bindings());
             }

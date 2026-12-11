@@ -141,7 +141,7 @@ impl App {
         let defaults = self.startup_listeners;
         let previous = self.config.load_full();
         let previous_config = previous.envelope.config.clone();
-        let active_listeners = self.active_listeners.clone();
+        let active_listeners = self.active_listeners.load_full();
         let observed = self.docker.snapshot().await;
         let desired_vhost_count = update.config.vhosts.len();
         let desired_config = update.config;

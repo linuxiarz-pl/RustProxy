@@ -70,7 +70,7 @@
     function addressTagEditor(parent, initial = [], lockedValues = []) {
         const wrapper = el("div", undefined, "vh-field vh-wide host-chip-field"); wrapper.append(label("span", "listenerAddresses"));
         const box = el("div", undefined, "host-chip-editor listener-address-chip-editor"), input = document.createElement("input");
-        input.type = "text"; input.maxLength = 128; input.placeholder = "[2001:db8::10]:80"; input.setAttribute("aria-label", t("listenerAddressAdd"));
+        input.type = "text"; input.maxLength = 128; input.placeholder = "0.0.0.0:80 / [::]:80 / [2001:db8::10]:80"; input.setAttribute("aria-label", t("listenerAddressAdd"));
         const values = [], locked = new Set(lockedValues);
         const normalize = raw => { const value = raw.trim(); if (!value) return null; if (value.length > 128 || /[\s,]/.test(value)) throw fieldError(input, t("listenerAddressesInvalid")); return value; };
         const sync = () => { box.querySelectorAll(".host-chip").forEach(node => node.remove()); for (const value of values) { const chip = el("span", undefined, "host-chip"); chip.append(el("span", value)); const remove = el("button", "×"); remove.type = "button"; const fixed = locked.has(value); remove.disabled = fixed; remove.title = fixed ? t("listenerStartupLocked") : ""; remove.setAttribute("aria-label", `${t("remove")} ${value}`); remove.addEventListener("click", () => { if (fixed) return; values.splice(values.indexOf(value), 1); sync(); setSettingsDirty("listeners-form"); }); chip.append(remove); box.insertBefore(chip, input); } };
@@ -79,7 +79,7 @@
         input.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === ",") { event.preventDefault(); try { consume(input.value); } catch (error) { toast(error.message, true); } } });
         input.addEventListener("blur", () => { if (!input.value.trim()) return; try { consume(input.value); } catch (error) { toast(error.message, true); } });
         input.addEventListener("paste", event => { const value = event.clipboardData?.getData("text") || ""; if (!/[\s,]/.test(value.trim())) return; event.preventDefault(); try { consume(value); } catch (error) { toast(error.message, true); } });
-        box.append(input); wrapper.append(box, label("p", locked.size ? "listenerStartupLocked" : "listenerAddressesHelp", "fine")); parent.append(wrapper);
+        box.append(input); wrapper.append(box, label("p", "listenerAddressesShort", "fine")); withInfo(wrapper, "listenerAddressesHelp"); parent.append(wrapper);
         for (const value of initial) { try { add(value, false); } catch { } }
         const read = () => { if (input.value.trim()) consume(input.value); return [...values]; }; read.input = input; read.peek = () => [...values]; return read;
     }
@@ -152,8 +152,9 @@
         const grid = el("div", undefined, "vh-grid"); body.append(grid); const b = item.binding || {};
         const id = field(grid, "listener-id", "listenerId", item.id, "text", { required: true, maxLength: 64, pattern: "[A-Za-z0-9_\\-]{1,64}" });
         const name = field(grid, "listener-name", "listenerName", item.name, "text", { maxLength: 96 });
-        window.rustProxyAutoId.attach(id, { elements: [name], taken: () => [...$("named-listener-rows").querySelectorAll('input[name="listener-id"]')].filter(node => node !== id).map(node => node.value.trim()).filter(Boolean), original: fresh ? null : item.id, inUse: value => configReferences(value, ["listener_ids"]), renameKey: "idRenameHelpListener" });
+        window.rustProxyAutoId.attach(id, { elements: [name], taken: () => [...$("named-listener-rows").querySelectorAll('input[name="listener-id"]')].filter(node => node !== id).map(node => node.value.trim()).filter(Boolean), original: fresh ? null : item.id, inUse: value => configReferences(value, ["listener_ids", "listener_id"]), renameKey: "idRenameHelpListener" });
         const scope = field(grid, "listener-scope", "listenerScope", item.scope || "internal", "select", { values: [["internal", "listenerInternal"], ["public", "listenerPublic"]] });
+        const mode = field(grid, "listener-mode", "listenerMode", item.mode === "stream" ? "stream" : "http", "select", { values: [["http", "listenerModeHttp"], ["stream", "listenerModeStream"]] });
         const currentAddresses = [b.address, ...(item.additional_addresses || [])].filter(Boolean);
         const startupAddress = b.tls ? latestStatus?.listeners?.locked_https : latestStatus?.listeners?.locked_http;
         const startupLocked = !!startupAddress && currentAddresses.includes(startupAddress);
@@ -177,6 +178,10 @@
         });
         h3Settings.classList.add("listener-h3-settings-link"); h3Settings.dataset.uiIconName = "settings";
         const sync = () => {
+            const stream = mode.value === "stream";
+            if (stream) { tls.checked = false; h2.checked = false; h2c.checked = false; h3.checked = false; }
+            protocolBox.hidden = stream; streamNote.hidden = !stream; tls.disabled = stream || startupLocked;
+            if (readAddresses.input) readAddresses.input.placeholder = stream ? "0.0.0.0:6788 / [::]:6788" : (tls.checked ? "0.0.0.0:443 / [::]:443" : "0.0.0.0:80 / [::]:80 / [2001:db8::10]:80");
             h2.disabled = !tls.checked; h2c.disabled = tls.checked; h3.disabled = !tls.checked;
             h2Settings.hidden = !((tls.checked && h2.checked) || (!tls.checked && h2c.checked));
             h3Settings.hidden = !tls.checked || !h3.checked;
@@ -187,28 +192,37 @@
             let addresses = []; try { addresses = readAddresses.peek ? readAddresses.peek() : []; } catch { }
             headAddresses.replaceChildren(...addresses.map(value => el("span", value, "certificate-api-chip")));
             const badges = [[scope.value === "public" ? t("listenerPublic") : t("listenerInternal"), scope.value === "public" ? "warn" : ""]];
-            if (tls.checked) badges.push(["TLS", "live"]);
-            badges.push(["H1", ""]);
-            if ((tls.checked && h2.checked) || (!tls.checked && h2c.checked)) badges.push([tls.checked ? "H2" : "h2c", ""]);
-            if (tls.checked && h3.checked) badges.push(["H3", ""]);
+            if (mode.value === "stream") {
+                badges.push(["TCP/UDP", "live"]);
+                const users = (envelope?.config.streams || []).filter(stream => stream.listener_id === id.value.trim()).map(stream => stream.name || stream.id);
+                badges.push([users.length ? `${t("streams")}: ${users.join(", ")}` : t("listenerStreamUnused"), users.length ? "" : "warn"]);
+            } else {
+                if (tls.checked) badges.push(["TLS", "live"]);
+                badges.push(["H1", ""]);
+                if ((tls.checked && h2.checked) || (!tls.checked && h2c.checked)) badges.push([tls.checked ? "H2" : "h2c", ""]);
+                if (tls.checked && h3.checked) badges.push(["H3", ""]);
+            }
             if (!enabled.checked) badges.push([t("vhDisabled"), "danger"]);
             headBadges.replaceChildren(...badges.map(([text, cls]) => el("span", text, `pill ${cls}`.trim())));
         };
         const listenerSection = (key, cls) => { const box = el("section", undefined, `location-card listener-section ${cls}`), heading = el("h4", undefined, "location-card-title"), sectionGrid = el("div", undefined, "vh-grid"); heading.append(label("span", key)); box.append(heading, sectionGrid); return [box, sectionGrid]; };
         const [identityBox, identityGrid] = listenerSection("listenerSectionIdentity", "listener-identity"), [protocolBox, protocolGrid] = listenerSection("listenerSectionProtocols", "listener-protocols");
-        identityGrid.append(...[id, name, scope].map(control => control.closest("label")), grid.querySelector(".host-chip-field"));
+        identityGrid.append(...[id, name, mode, scope].map(control => control.closest("label")), grid.querySelector(".host-chip-field"));
+        withInfo(mode.closest("label"), "listenerModeStreamHelp");
+        const streamNote = label("p", "listenerModeStreamShort", "fine vh-wide listener-stream-note"); identityGrid.append(streamNote);
         protocolGrid.append(...[tls, h2, h2c, h3].map(control => control.closest("label")));
         identityGrid.append(...grid.children);
         protocolBox.append(protocolActions);
         const listenerSections = el("div", undefined, "location-cards listener-sections"); listenerSections.append(identityBox, protocolBox);
         grid.replaceWith(enabled.closest("label"), listenerSections);
-        for (const input of [tls, h2, h2c, h3]) input.addEventListener("change", sync);
+        for (const input of [tls, h2, h2c, h3, mode]) input.addEventListener("change", sync);
         for (const type of ["input", "change", "keyup"]) row.addEventListener(type, syncHead); body.addEventListener("click", () => setTimeout(syncHead));
         sync();
-        const removeButton = button(body, "remove", () => { if (startupLocked) return; const users = (envelope?.config.vhosts || []).filter(v => v.frontend.listener_ids?.includes(id.value.trim())); if (users.length) { toast(`${t("listenerInUse")}: ${users.map(v => v.id).join(", ")}`, true); return; } row.remove(); setSettingsDirty("listeners-form"); });
+        const removeButton = button(body, "remove", () => { if (startupLocked) return; const users = [...(envelope?.config.vhosts || []).filter(v => v.frontend.listener_ids?.includes(id.value.trim())), ...(envelope?.config.streams || []).filter(stream => stream.listener_id === id.value.trim())]; if (users.length) { toast(`${t("listenerInUse")}: ${users.map(v => v.id).join(", ")}`, true); return; } row.remove(); setSettingsDirty("listeners-form"); });
         if (startupLocked) {
             row.classList.add("listener-startup-locked");
             enabled.disabled = true;
+            mode.disabled = true;
             tls.disabled = true;
             removeButton.disabled = true;
             removeButton.title = t("listenerStartupLocked");
@@ -218,13 +232,26 @@
             const addresses = readAddresses();
             if (!addresses.length || addresses.length > 16 || new Set(addresses).size !== addresses.length) throw fieldError(readAddresses.input, t("listenerAddressesInvalid"));
             if (listenerBindAddressesOverlap(addresses)) throw fieldError(readAddresses.input, t("listenerAddressesExplicit"));
+            if (mode.value === "stream") {
+                if (addresses.length !== 1) throw fieldError(readAddresses.input, t("listenerStreamOneAddress"));
+                return { id: id.value.trim(), name: name.value.trim(), scope: scope.value, mode: "stream", enabled: enabled.checked, binding: { address: addresses[0], tls: false, http2: false, http2_settings: null, h2c: false, http3: null } };
+            }
             const http2Enabled = (tls.checked && h2.checked) || (!tls.checked && h2c.checked);
             return { id: id.value.trim(), name: name.value.trim(), scope: scope.value, enabled: enabled.checked, binding: { address: addresses[0], tls: tls.checked, http2: tls.checked && h2.checked, http2_settings: http2Enabled ? preservedHttp2 : null, h2c: !tls.checked && h2c.checked, http3: tls.checked && h3.checked ? (preservedHttp3 || { ...h3Defaults }) : null }, additional_addresses: addresses.slice(1) };
         };
         row.read = () => { try { return readRow(); } catch (error) { expand(true); throw error; } };
         $("named-listener-rows").append(row);
+        return row;
     }
     $("add-named-listener").addEventListener("click", () => { addRow(); setSettingsDirty("listeners-form"); });
+    function addStreamListener() {
+        const taken = new Set([...$("named-listener-rows").querySelectorAll('input[name="listener-id"]')].map(node => node.value.trim()));
+        let index = 1; while (taken.has(`stream-${index}`)) index++;
+        const row = addRow({ id: `stream-${index}`, name: "", scope: "public", mode: "stream", enabled: true, binding: { address: "0.0.0.0:2222", tls: false, http2: false, http2_settings: null, h2c: false, http3: null } });
+        if (!row) return;
+        setSettingsDirty("listeners-form");
+        row.scrollIntoView({ block: "center" }); row.querySelector('[name="listener-name"]')?.focus();
+    }
     function renderListeners() { const items = envelope?.config.listeners?.endpoints || []; $("named-listener-rows").replaceChildren(); for (const item of items) addRow(item); }
     function collectListeners() { const rows = [...$("named-listener-rows").children], endpoints = rows.map(row => row.read()), seen = new Set(); for (let index = 0; index < endpoints.length; index++) { const id = endpoints[index].id; if (seen.has(id)) throw fieldError(rows[index].querySelector('[name="listener-id"]'), t("listenerDuplicate")); seen.add(id); } return { endpoints }; }
     function renderHttp2Settings() {
@@ -291,7 +318,7 @@
     }
     function bindings(parent, selected = [], selectDefault = false) {
         const choices = new Map(), listeners = new Map(), watchers = [], box = el("div", undefined, "listener-choices vh-wide"); parent.append(box); box.append(label("p", "listenerChooseHint", "fine"));
-        const items = envelope?.config.listeners?.endpoints || [], autoIds = new Set();
+        const items = (envelope?.config.listeners?.endpoints || []).filter(endpoint => endpoint.mode !== "stream"), autoIds = new Set();
         if (selectDefault && !selected.length) {
             const hasPort = (endpoint, port) => [endpoint.binding?.address, ...(endpoint.additional_addresses || [])].filter(Boolean).some(address => String(address).match(/:(\d+)$/)?.[1] === String(port));
             const candidates = items.filter(endpoint => endpoint.enabled !== false);
@@ -341,6 +368,6 @@
             });
         } catch (error) { if (epoch === authEpoch) toast(error.message, true); } finally { keyPem = ""; uploadBusy = false; }
     });
-    window.rustProxyIntegrations = { bindings, hostnames, renderListeners, collectListeners, renderHttp2Settings, collectHttp2Listeners, syncHttp2Availability, renderHttp3Settings, collectHttp3Listeners, syncHttp3Availability, reset() { $("certificate-upload-form").reset(); $("named-listener-rows").replaceChildren(); $("http2-listener-rows")?.replaceChildren(); $("http3-listener-rows")?.replaceChildren(); } };
+    window.rustProxyIntegrations = { bindings, addStreamListener, hostnames, renderListeners, collectListeners, renderHttp2Settings, collectHttp2Listeners, syncHttp2Availability, renderHttp3Settings, collectHttp3Listeners, syncHttp3Availability, reset() { $("certificate-upload-form").reset(); $("named-listener-rows").replaceChildren(); $("http2-listener-rows")?.replaceChildren(); $("http3-listener-rows")?.replaceChildren(); } };
     if (envelope) renderSettings();
 })();

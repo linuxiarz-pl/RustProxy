@@ -4,6 +4,20 @@ pub async fn serve_udp(
     shutdown: CancellationToken,
     metrics: Arc<Metrics>,
 ) -> Result<()> {
+    let accept_stop = shutdown.clone();
+    serve_udp_until(host, socket, shutdown, accept_stop, metrics).await
+}
+
+/// Serves a UDP stream until `accept_stop` or `shutdown`. UDP has no
+/// connections to preserve, so both end the per-client sessions; the next
+/// datagram from a client opens a session in the replacement task.
+pub async fn serve_udp_until(
+    host: Host,
+    socket: UdpSocket,
+    shutdown: CancellationToken,
+    accept_stop: CancellationToken,
+    metrics: Arc<Metrics>,
+) -> Result<()> {
     let frontend = Arc::new(socket);
     let sessions: Arc<Mutex<HashMap<SocketAddr, UdpSession>>> =
         Arc::new(Mutex::new(HashMap::new()));
@@ -11,13 +25,14 @@ pub async fn serve_udp(
     let next_id = AtomicU64::new(1);
     let mut tasks = JoinSet::new();
     let pool = Pool::new(&host);
-    let _ = metrics.pool.set(pool.clone());
+    metrics.pool.store(Some(pool.clone()));
     spawn_health(pool.clone(), &mut tasks, shutdown.clone());
     let mut buffer = vec![0u8; 65_535];
     loop {
         tokio::select! {
             biased;
             _ = shutdown.cancelled() => break,
+            _ = accept_stop.cancelled() => break,
             _ = tasks.join_next(), if !tasks.is_empty() => {},
             received = frontend.recv_from(&mut buffer) => {
                 let (length, peer) = received.context("stream UDP receive failed")?;
@@ -139,4 +154,83 @@ async fn udp_session(
     if map.get(&peer).is_some_and(|session| session.id == id) {
         map.remove(&peer);
     }
+}
+
+type CachedKey = (
+    (String, String, Option<std::time::SystemTime>, Option<std::time::SystemTime>),
+    Arc<rustls::sign::CertifiedKey>,
+);
+
+/// Builds the TLS termination config for a TCP stream. The certificate is
+/// resolved by id from the live configuration on each handshake (cached by
+/// file name and mtime), so ACME renewals apply without a restart.
+pub fn tls_config(
+    app: Arc<crate::runtime::App>,
+    host: &Host,
+) -> Result<Option<Arc<rustls::ServerConfig>>> {
+    let Some(tls) = host.tls.clone() else {
+        return Ok(None);
+    };
+    let directory = app
+        .policy
+        .cert_dir
+        .clone()
+        .context("stream TLS requires a certificate directory")?;
+    let cache: Arc<std::sync::Mutex<Option<CachedKey>>> = Arc::new(std::sync::Mutex::new(None));
+    let stream_id = host.id.clone();
+    let lookup = {
+        let app = app.clone();
+        let cache = cache.clone();
+        let directory = directory.clone();
+        move || -> Result<Arc<rustls::sign::CertifiedKey>> {
+            let snapshot = app.config.load();
+            let settings = &snapshot.envelope.config.tls;
+            // No explicit id: same default as HTTPS listeners.
+            let id = tls
+                .certificate_id
+                .as_deref()
+                .or(settings.default_certificate.as_deref());
+            let (cert_file, key_file) = match id {
+                Some(id) => {
+                    let certificate = settings
+                        .certificates
+                        .iter()
+                        .find(|item| item.id == id)
+                        .with_context(|| format!("unknown certificate {id}"))?;
+                    (certificate.cert_file.clone(), certificate.key_file.clone())
+                }
+                None => ("default.pem".to_owned(), "default.key".to_owned()),
+            };
+            let modified = |name: &str| {
+                std::fs::metadata(directory.join(name))
+                    .and_then(|meta| meta.modified())
+                    .ok()
+            };
+            let key = (
+                cert_file.clone(),
+                key_file.clone(),
+                modified(&cert_file),
+                modified(&key_file),
+            );
+            let mut guard = cache.lock().unwrap_or_else(|poison| poison.into_inner());
+            if let Some((cached, pair)) = guard.as_ref() {
+                if *cached == key {
+                    return Ok(pair.clone());
+                }
+            }
+            let pair = crate::tls::load_certificate(&directory, &key.0, &key.1)?;
+            *guard = Some((key, pair.clone()));
+            Ok(pair)
+        }
+    };
+    lookup().with_context(|| format!("stream {stream_id}: cannot load TLS certificate"))?;
+    let fetch: crate::tls::CertificateFetch = Arc::new(move || match lookup() {
+        Ok(pair) => Some(pair),
+        Err(error) => {
+            tracing::warn!(stream = %stream_id, %error, "stream TLS certificate unavailable");
+            None
+        }
+    });
+    let policy = app.config.load().envelope.config.tls.policy.clone();
+    crate::tls::stream_server_config(&policy, fetch).map(Some)
 }

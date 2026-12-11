@@ -46,6 +46,7 @@ pub mod forward_auth;
 pub mod forwarding;
 pub mod geoip;
 pub mod http3;
+pub mod listener_supervisor;
 pub mod oidc;
 pub mod secret_store;
 pub mod security;

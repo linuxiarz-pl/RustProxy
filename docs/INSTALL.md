@@ -84,7 +84,7 @@ Then visit `http://127.0.0.1:9090` on your workstation. For a directly reachable
 - Assign a trusted public certificate to the relevant hosts before exposing them.
 - Configure DNS to reach the intended public listener; check IPv4/IPv6 and firewall rules.
 - HTTP/3 needs UDP on the HTTPS port as well as TCP for normal HTTPS.
-- Listener bindings supplied explicitly via service arguments/systemd are locked against panel changes. Network bind, administration TLS and some monitoring changes take effect after a restart.
+- Listener bindings supplied explicitly via service arguments/systemd are locked against panel changes. Public, HTTP/3 and stream listener changes apply live; the administration listener, administration TLS and the Prometheus exporter listener take effect after a restart.
 - Ports below 1024 need the appropriate OS privileges/capability; use the installed service model rather than running the whole application as root.
 
 ## Linux DEB/RPM: read-only access to external paths

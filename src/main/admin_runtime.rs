@@ -257,57 +257,23 @@ async fn run(
         .prometheus_token_hash
         .store(store.prometheus_token_hash().await?.map(Arc::new));
     state.acme.restore_renewals(renewal_observations);
-    let mut public_listeners = Vec::new();
-    for binding in &state.active_listeners {
+    // HTTP/HTTPS frontends, HTTP/3 endpoints and TCP/UDP streams are bound
+    // by the listener supervisor, which also applies later configuration
+    // changes live. Startup stays fail-fast: any bind error aborts here.
+    let grace = Duration::from_secs(options.shutdown_timeout_secs);
+    let connection_slots =
+        std::sync::Arc::new(tokio::sync::Semaphore::new(options.max_connections));
+    let mut listener_supervisor = rust_proxy::listener_supervisor::Supervisor::new(
+        state.clone(),
+        connection_slots.clone(),
+        grace,
         if options.demo {
-            ensure!(
-                !rust_proxy::vhost::socket_overlap(binding.address, options.demo_listen),
-                "vhost listener conflicts with demo backend"
-            );
-        }
-        let listener = TcpListener::bind(binding.address).await.with_context(|| {
-            format!(
-                "cannot bind frontend {} (TLS={}); check local IP, port permissions and conflicts",
-                binding.address, binding.tls
-            )
-        })?;
-        public_listeners.push((*binding, listener));
-    }
-    let mut quic_listeners = Vec::new();
-    for binding in &state.active_listeners {
-        if binding.http3.is_some() {
-            quic_listeners.push(rust_proxy::http3::bind(*binding, &state)?);
-        }
-    }
-    let mut tcp_stream_listeners = Vec::new();
-    let mut udp_stream_listeners = Vec::new();
-    for stream in state.active_streams.iter().filter(|stream| stream.enabled) {
-        let stream_metrics = state
-            .stream_metrics
-            .get(&stream.id)
-            .cloned()
-            .context("missing stream metrics registry entry")?;
-        if options.demo && stream.protocol == rust_proxy::stream::Protocol::Tcp {
-            ensure!(
-                !rust_proxy::vhost::socket_overlap(stream.listen, options.demo_listen),
-                "TCP stream listener conflicts with demo backend"
-            );
-        }
-        match stream.protocol {
-            rust_proxy::stream::Protocol::Tcp => {
-                let listener = TcpListener::bind(stream.listen).await.with_context(|| {
-                    format!("cannot bind TCP stream {} on {}", stream.id, stream.listen)
-                })?;
-                tcp_stream_listeners.push((stream.clone(), listener, stream_metrics));
-            }
-            rust_proxy::stream::Protocol::Udp => {
-                let socket = UdpSocket::bind(stream.listen).await.with_context(|| {
-                    format!("cannot bind UDP stream {} on {}", stream.id, stream.listen)
-                })?;
-                udp_stream_listeners.push((stream.clone(), socket, stream_metrics));
-            }
-        }
-    }
+            vec![options.demo_listen]
+        } else {
+            Vec::new()
+        },
+    );
+    listener_supervisor.start().await?;
     let metrics_token = if state.active_prometheus.enabled {
         state.active_prometheus.token()?
     } else {
@@ -362,49 +328,8 @@ async fn run(
         state.start_update_check(update_check);
     }
     let shutdown = state.shutdown.clone();
-    let grace = Duration::from_secs(options.shutdown_timeout_secs);
     let mut tasks = JoinSet::new();
-    let connection_slots =
-        std::sync::Arc::new(tokio::sync::Semaphore::new(options.max_connections));
-    for (binding, listener) in public_listeners {
-        tasks.spawn(rust_proxy::server::serve_frontend_with_http2(
-            listener,
-            rust_proxy::proxy::router(state.clone()),
-            shutdown.clone(),
-            connection_slots.clone(),
-            grace,
-            state.metrics.clone(),
-            binding.tls.then(|| (state.clone(), binding.http2)),
-            binding.h2c,
-            Some(state.clone()),
-            binding.http2_settings.unwrap_or_default(),
-        ));
-    }
-    for listener in quic_listeners {
-        tasks.spawn(rust_proxy::http3::serve(
-            listener,
-            rust_proxy::proxy::router(state.clone()),
-            state.clone(),
-            grace,
-        ));
-    }
-    for (stream, listener, metrics) in tcp_stream_listeners {
-        tasks.spawn(rust_proxy::stream::serve_tcp(
-            stream,
-            listener,
-            shutdown.clone(),
-            grace,
-            metrics,
-        ));
-    }
-    for (stream, socket, metrics) in udp_stream_listeners {
-        tasks.spawn(rust_proxy::stream::serve_udp(
-            stream,
-            socket,
-            shutdown.clone(),
-            metrics,
-        ));
-    }
+    tasks.spawn(listener_supervisor.run());
     if let Some(listener) = health_listener {
         tasks.spawn(rust_proxy::server::serve(
             listener,
@@ -475,7 +400,7 @@ async fn run(
         ));
     }
     println!("\n  RustProxy {}\n", env!("CARGO_PKG_VERSION"));
-    for binding in &state.active_listeners {
+    for binding in state.active_listeners.load().iter() {
         println!(
             "  Frontend: {}://{}  ({})",
             if binding.tls { "https" } else { "http" },
@@ -493,12 +418,13 @@ async fn run(
             }
         );
     }
-    for stream in state.active_streams.iter().filter(|stream| stream.enabled) {
+    for stream in state.active_streams.load().iter().filter(|stream| stream.enabled) {
         println!(
             "  Stream: {}://{} -> {}  ({})",
-            match stream.protocol {
-                rust_proxy::stream::Protocol::Tcp => "tcp",
-                rust_proxy::stream::Protocol::Udp => "udp",
+            match (stream.protocol, stream.tls.is_some()) {
+                (rust_proxy::stream::Protocol::Tcp, false) => "tcp",
+                (rust_proxy::stream::Protocol::Tcp, true) => "tcp+tls",
+                (rust_proxy::stream::Protocol::Udp, _) => "udp",
             },
             stream.listen,
             stream.upstream,
@@ -533,7 +459,7 @@ async fn run(
             }
         }
         if !headless_tls.is_empty() {
-            let tls_listener = state.active_listeners.iter().any(|listener| listener.tls);
+            let tls_listener = state.active_listeners.load().iter().any(|listener| listener.tls);
             if !tls_listener {
                 tracing::warn!("headless TLS certificates are configured but no HTTPS listener is active; add --tls-listen 0.0.0.0:443 (or an https listener in the file)");
             }
@@ -555,7 +481,7 @@ async fn run(
                 );
                 println!("  Renew:  rust-proxy --headless tls renew [--force] [--id NAME]");
                 if acme.provider == "http01"
-                    && !state.active_listeners.iter().any(|listener| !listener.tls)
+                    && !state.active_listeners.load().iter().any(|listener| !listener.tls)
                 {
                     tracing::warn!("ACME HTTP-01 needs a plain HTTP listener reachable on port 80");
                 }
@@ -598,6 +524,7 @@ async fn run(
     println!("  Data:   {}\n  Stop:   Ctrl+C\n", data_dir.display());
     if state
         .active_listeners
+        .load()
         .iter()
         .any(|l| !l.address.ip().is_loopback())
     {

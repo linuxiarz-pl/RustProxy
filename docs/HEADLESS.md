@@ -502,7 +502,7 @@ curl -s http://127.0.0.1:9091/certificates | jq '.certificates[] | {id, source, 
 | Circuit breakers (`max_requests`, `max_pending_requests`) | backend `max_concurrent_requests` + `queue_timeout_ms`, vhost `rate_limit` |
 | Sticky sessions / hash policy | `sticky`, `ip_hash`, `hash` (consistent: path, header, cookie, query, IP; `balance_factor` for bounded load) |
 | Admin `/ready`, `/clusters`, `/certs` | `/healthz` (pools), `/certificates` on `--health-listen`; Prometheus `/metrics` |
-| Hot restart | `SIGHUP` reload without dropping connections; listener changes need a restart |
+| Hot restart | `SIGHUP` reload without dropping connections; listener and stream changes are applied live |
 
 ## Validate before starting
 

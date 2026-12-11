@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.48.1",
+    "version": "0.49.0",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -1081,6 +1081,12 @@
                       },
                       "additionalProperties": true
                     },
+                    "mode": {
+                      "type": "string",
+                      "enum": ["http", "stream"],
+                      "default": "http",
+                      "description": "http (default, omitted when serialized) serves HTTP/HTTPS frontends. stream reserves one raw TCP/UDP address for stream hosts that reference it via listener_id; it is never bound as an HTTP frontend and must not enable tls/http2/h2c/http3 or additional_addresses."
+                    },
                     "additional_addresses": {
                       "type": "array",
                       "maxItems": 15,
@@ -1093,7 +1099,7 @@
               }
             },
             "additionalProperties": true,
-            "description": "Named listener endpoints (binding.http3 uses Http3Settings); settings that change UDP binds/socket buffers need service restart."
+            "description": "Named listener endpoints (binding.http3 uses Http3Settings); listener changes are applied live; bind failures are reported in status.listeners.apply_errors and retried."
           },
           "http2": {
             "description": "Legacy HTTP/2 lifecycle fallback for listeners that do not define binding.http2_settings. Prefer listener-scoped settings in config.listeners.",
@@ -1774,7 +1780,7 @@
             "format": "int64"
           },
           "listeners": {
-            "description": "Bound and configured HTTP listener endpoints. restart_required excludes hot HTTP/3 Alt-Svc and per-new-connection QUIC settings, but includes socket/port and startup capacity changes.",
+            "description": "Bound and configured HTTP listener endpoints. Changes are applied live by the listener supervisor; restart_required is true while a change is being applied or could not be bound (see apply_errors, retried every 30 s).",
             "type": "object",
             "properties": {},
             "additionalProperties": true
@@ -2350,6 +2356,19 @@
               "tcp",
               "udp"
             ]
+          },
+          "tls": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": false,
+            "properties": { "certificate_id": { "type": "string", "nullable": true, "pattern": "^[A-Za-z0-9_-]{1,64}$", "description": "Installed certificate id. Omitted or null uses tls.default_certificate, else the built-in default.pem/default.key pair." } },
+            "description": "TCP only: terminate client TLS and forward plain TCP to the backends. {} selects the default certificate. Applies live; renewed certificate files are reloaded on the next handshake."
+          },
+          "listener_id": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "description": "Optional named listener in stream mode. When set, listen is replaced by that listener's address during validation."
           },
           "listen": {
             "type": "string",
@@ -8858,7 +8877,7 @@
       },
       "Http3Settings": {
         "type": "object",
-        "description": "Per-TLS-listener binding.http3 settings. Alt-Svc lifetime updates immediately; stream/idle limits apply to new QUIC handshakes. UDP buffers are applied to new listener sockets after service restart and can be OS-clamped. 0 disables an explicit socket buffer request.",
+        "description": "Per-TLS-listener binding.http3 settings. Alt-Svc lifetime updates immediately; stream/idle limits apply to new QUIC handshakes. Changing UDP buffers or raising the connection cap recreates the QUIC endpoint live; buffers can be OS-clamped. 0 disables an explicit socket buffer request.",
         "properties": {
           "alt_svc_max_age": {
             "type": "integer",

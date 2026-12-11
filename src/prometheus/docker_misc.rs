@@ -15,8 +15,8 @@ fn render_misc(app: &App, snapshot: &crate::config::Snapshot, f: &mut Families) 
                 u8::from(host.enabled),
             );
         }
-        for host in &app.active_streams {
-            let Some(metrics) = app.stream_metrics.get(&host.id) else {
+        for host in app.active_streams.load().iter() {
+            let Some(metrics) = app.stream_metrics.load().get(&host.id).cloned() else {
                 continue;
             };
             let protocol = match host.protocol {

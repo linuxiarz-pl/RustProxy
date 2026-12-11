@@ -235,6 +235,7 @@ pub fn compile_with_active(
     let listeners = crate::vhost::listener_plan(&config, &desired_policy).context("listeners")?;
     crate::stream::validate(
         &mut config.streams,
+        &config.listeners,
         &listeners,
         desired_policy.admin_addr,
         config
@@ -243,6 +244,19 @@ pub fn compile_with_active(
             .then_some(config.prometheus.listen),
     )
     .context("streams")?;
+    for stream in &config.streams {
+        if let Some(id) = stream.tls.as_ref().and_then(|tls| tls.certificate_id.as_deref()) {
+            ensure!(
+                config
+                    .tls
+                    .certificates
+                    .iter()
+                    .any(|certificate| certificate.id == id),
+                "streams: stream {} TLS references unknown certificate {id}",
+                stream.id
+            );
+        }
+    }
     if config.prometheus.enabled {
         ensure!(
             !crate::vhost::socket_overlap(config.prometheus.listen, desired_policy.admin_addr)

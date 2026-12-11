@@ -241,6 +241,19 @@ pub fn advertise(
     }
 }
 pub async fn serve(bound: Bound, router: Router, state: Arc<App>, grace: Duration) -> Result<()> {
+    let stop = state.shutdown.clone();
+    serve_until(bound, router, state, grace, stop).await
+}
+
+/// Like `serve`, but stops (draining connections for `grace`) when `stop`
+/// is cancelled. `stop` should be a child of `state.shutdown`.
+pub async fn serve_until(
+    bound: Bound,
+    router: Router,
+    state: Arc<App>,
+    grace: Duration,
+    stop: tokio_util::sync::CancellationToken,
+) -> Result<()> {
     let slots = Arc::new(Semaphore::new(
         bound.settings.max_concurrent_connections as usize,
     ));
@@ -248,7 +261,7 @@ pub async fn serve(bound: Bound, router: Router, state: Arc<App>, grace: Duratio
     loop {
         tokio::select! {
             biased;
-            _=state.shutdown.cancelled()=>break,
+            _=stop.cancelled()=>break,
             _=tasks.join_next(),if !tasks.is_empty()=>{},
             incoming=bound.endpoint.accept()=>{
                 let Some(incoming)=incoming else {break;};
@@ -303,7 +316,7 @@ pub async fn serve(bound: Bound, router: Router, state: Arc<App>, grace: Duratio
                         continue;
                     }
                 };
-                let router=router.clone();let state=state.clone();let address=bound.address;
+                let router=router.clone();let state=state.clone();let address=bound.address;let stop=stop.clone();
                 let limit=settings.max_concurrent_bidistream as usize;
                 let idle_close=settings.idle_close_without_requests();
                 let early_data=state.config.load().quic_early_data;
@@ -324,7 +337,7 @@ pub async fn serve(bound: Bound, router: Router, state: Arc<App>, grace: Duratio
                         }
                     };
                     let connection=tokio::select! {
-                        _=state.shutdown.cancelled()=>return,
+                        _=stop.cancelled()=>return,
                         result=tokio::time::timeout(Duration::from_secs(10),handshake)=>match result {
                             Ok(Ok(connection))=>connection,
                             Ok(Err(error))=>{
@@ -356,7 +369,7 @@ pub async fn serve(bound: Bound, router: Router, state: Arc<App>, grace: Duratio
                     state.metrics.http3_active_connections.fetch_add(1,Ordering::Relaxed);
                     state.metrics.tls_connections.fetch_add(1,Ordering::Relaxed);
                     let _lease=Lease {_permit:permit,metrics:state.metrics.clone()};
-                    if let Err(error)=connection_loop(connection,local,router,state.clone(),limit,grace,tls_sni.clone(),idle_close,early).await {
+                    if let Err(error)=connection_loop(connection,local,router,state.clone(),limit,grace,tls_sni.clone(),idle_close,early,stop).await {
                         log_protocol_error(
                             &state, "http3_connection_error", &error, peer, local, 0, None, None, tls_sni,
                         );
@@ -383,6 +396,7 @@ async fn connection_loop(
     tls_sni: Option<String>,
     idle_close: Option<Duration>,
     early: crate::tls::early::EarlyData,
+    stop: tokio_util::sync::CancellationToken,
 ) -> Result<()> {
     let mut builder = h3::server::builder();
     builder.max_field_section_size(32 * 1024);
@@ -401,7 +415,7 @@ async fn connection_loop(
     loop {
         tokio::select! {
             biased;
-            _=state.shutdown.cancelled(),if !draining=>{
+            _=stop.cancelled(),if !draining=>{
                 draining=true;deadline.as_mut().reset(tokio::time::Instant::now()+grace);
                 h3.shutdown(0).await?;
             },

@@ -202,6 +202,7 @@ mod tests {
             id: "web".into(),
             name: "Web".into(),
             scope: ListenerScope::Public,
+            mode: ListenerMode::Http,
             enabled: true,
             binding: crate::vhost::Listener {
                 address: "192.0.2.10:443".parse().unwrap(),
@@ -235,6 +236,7 @@ mod tests {
                 id: "web".into(),
                 name: "Web".into(),
                 scope: ListenerScope::Public,
+                mode: ListenerMode::Http,
                 enabled: true,
                 binding: crate::vhost::Listener {
                     address: "0.0.0.0:8080".parse().unwrap(),

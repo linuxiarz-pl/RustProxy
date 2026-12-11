@@ -52,9 +52,10 @@ pub(crate) fn local_metrics_snapshot(state: &App) -> Value {
     let snapshot = state.config.load_full();
     let streams = state
         .active_streams
+        .load()
         .iter()
         .filter_map(|stream| {
-            state.stream_metrics.get(&stream.id).map(|metrics| {
+            state.stream_metrics.load().get(&stream.id).map(|metrics| {
                 let view = metrics.view();
                 (
                     stream.id.clone(),
@@ -170,7 +171,7 @@ pub(crate) fn local_metrics_snapshot(state: &App) -> Value {
         "web_server_metrics": web_server_metrics_payload(&snapshot),
         "vhost_metrics": snapshot.vhost_metrics.iter().map(|(id, metrics)| (id.clone(), metrics.view())).collect::<std::collections::BTreeMap<_, _>>(),
         "streams": {
-            "active": state.active_streams.iter().map(|stream| json!({
+            "active": state.active_streams.load().iter().map(|stream| json!({
                 "id": &stream.id, "protocol": stream.protocol, "enabled": stream.enabled
             })).collect::<Vec<_>>(),
             "metrics": streams
@@ -183,10 +184,12 @@ fn live_status_payload(state: &App) -> Value {
     let snapshot = state.config.load_full();
     let stream_metrics = state
         .active_streams
+        .load()
         .iter()
         .filter_map(|stream| {
             state
                 .stream_metrics
+                .load()
                 .get(&stream.id)
                 .map(|metrics| (stream.id.clone(), metrics.view()))
         })
@@ -196,9 +199,10 @@ fn live_status_payload(state: &App) -> Value {
         "uptime_seconds": state.started.elapsed().as_secs(),
         "revision": snapshot.envelope.revision,
         "listeners": {
-            "active_endpoints": state.active_listeners,
+            "active_endpoints": *state.active_listeners.load_full(),
             "desired_endpoints": snapshot.listeners,
-            "restart_required": crate::http3::listeners_require_restart(&state.active_listeners, &snapshot.listeners)
+            "restart_required": crate::http3::listeners_require_restart(&state.active_listeners.load(), &snapshot.listeners),
+        "apply_errors": state.listener_errors.load().iter().filter(|e| e.kind != "stream").cloned().collect::<Vec<_>>()
         },
         "metrics": state.metrics.view(),
         "web_server_metrics": web_server_metrics_payload(&snapshot),
@@ -211,7 +215,13 @@ fn live_status_payload(state: &App) -> Value {
         "backend_pools": snapshot.pools.iter().map(|p| p.view()).collect::<Vec<_>>(),
         "vhost_metrics": snapshot.vhost_metrics.iter().map(|(id, metrics)| (id.clone(), metrics.view())).collect::<std::collections::BTreeMap<_, _>>(),
         "vhost_cache_totals": state.cache.scope_totals(),
-        "streams": {"metrics": stream_metrics},
+        "streams": {
+            "active": *state.active_streams.load_full(),
+            "desired": snapshot.envelope.config.streams,
+            "restart_required": snapshot.envelope.config.streams != **state.active_streams.load(),
+        "apply_errors": state.listener_errors.load().iter().filter(|e| e.kind == "stream").cloned().collect::<Vec<_>>(),
+            "metrics": stream_metrics
+        },
         "docker": crate::docker::dashboard_summary(&snapshot.envelope.config, &state.docker.latest()),
         "alerts": general_alerts(state),
         "logging": {"sinks": state.logs.stats(), "error_file": crate::logging::error_log_stats()}

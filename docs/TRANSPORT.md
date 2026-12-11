@@ -11,7 +11,7 @@ RustProxy distinguishes **frontend** client protocols from the **upstream** prot
 
 In **Settings / Listeners** the *Currently active* bindings are shown at the top, and every listener is a compact card with its name, ID, bind addresses and badges (Internal/Public, TLS, H1, H2 or h2c, H3, disabled). Click a card to expand its editor; new listeners open expanded, and a listener with an invalid field opens automatically when saving. The **Enable listener** switch is independent of the **Protocols** section and appears above the Identity/Protocols cards. Disabling it does not erase the selected transport settings. Listener changes need a restart (the card shows *RESTART*).
 
-Transport settings attach to **named listeners**, and a Vhost must select the appropriate listener IDs. Addresses locked by CLI/systemd startup cannot be rewritten from the panel. Changing a listener bind or startup-owned TLS option may require a restart.
+Transport settings attach to **named listeners**, and a Vhost must select the appropriate listener IDs. Addresses locked by CLI/systemd startup cannot be rewritten from the panel. Listener changes apply live without a restart; see [Live listener changes](#live-listener-changes).
 
 A named listener accepts up to 16 bind addresses sharing one HTTP/TLS protocol policy. Use bracketed IPv6 notation, for example `0.0.0.0:80` together with `[2001:db8::10]:80`, when the IPv6 address is assigned to the host. An IPv4 wildcard and a **specific** IPv6 address may coexist on the same port because their sockets do not overlap. Overlapping bind addresses on the same port are rejected: `0.0.0.0:80` plus `192.0.2.10:80`, or `[::]:80` plus another address on port 80. The IPv6 wildcard `[::]` is conservatively considered dual-stack; avoid combining it with an IPv4 bind on the same port. Use separate ports or explicit addresses instead. Changes to bind sockets require a service restart. Verify the resulting sockets with `ss -ltn` (TCP) and `ss -lun` (HTTP/3 UDP).
 
@@ -20,7 +20,20 @@ A named listener accepts up to 16 bind addresses sharing one HTTP/TLS protocol p
 - **Immediately after a successful panel save:** H2/H1 TLS responses use the saved `alt_svc_max_age` (`Alt-Svc`), provided a matching UDP listener was actually bound at startup. Origin `Alt-Svc` never passes through. The value `0` publishes `ma=0`.
 - **Disabling H3 on a Vhost or an existing listener:** new H1/H2 responses publish `Alt-Svc: clear` to remove the browser's cached alternative service. A browser may keep an established QUIC connection until it closes; `clear` does not forcibly terminate it.
 - **For new QUIC connections only:** updates to `max_concurrent_bidistream`, `max_concurrent_unistream`, `max_idle_timeout`, `keep_alive_interval`, `keep_alive_mode` and reductions to `max_concurrent_connections` are applied without restart. Existing QUIC connections keep their negotiated limits. If no existing UDP socket matches the saved listener address, no H3 is advertised or accepted on the old address.
-- **Restart needed:** UDP listener enable/disable, changing IP/port/TLS properties, UDP socket buffer sizes, changes to H1/H2 listener settings and increasing `max_concurrent_connections` above the startup bound. The live listener status continues to show `restart_required` for these cases. After a restart, the new connection cap can take effect.
+- **Endpoint recreated live:** enabling/disabling H3, changing UDP socket buffer sizes or raising `max_concurrent_connections` above the value the endpoint was created with stops the old QUIC endpoint (its connections drain for up to the shutdown grace period), then binds the same UDP port again. Clients use HTTP/2 during that window. No process restart is needed.
+
+## Live listener changes
+
+Saving **Settings / Listeners** (or any change that alters the effective listener set, such as Docker reconciliation) is applied by the listener supervisor without restarting the process:
+
+- **Unchanged listeners** keep running untouched.
+- **Changed protocol settings on the same address** (TLS, HTTP/2, h2c, HTTP/2 lifecycle limits) switch to a new accept loop on the *same, already bound socket* (a duplicated descriptor), so the port is never released and no connection is refused. Connections accepted before the change finish under the old settings and are closed gracefully (keep-alive end, HTTP/2 `GOAWAY`) within the shutdown grace period.
+- **Removed or moved addresses** stop accepting immediately and release the socket; their connections drain as above. New addresses are bound right after saving.
+- **Bind failures** (address in use, address not assigned to the host, missing privilege for ports below 1024) do not stop RustProxy. The listener is reported in `status.listeners.apply_errors` / `status.streams.apply_errors`, `restart_required` stays `true`, the panel shows the error, and the supervisor retries every 30 seconds.
+- Only portable socket operations are used (bind, descriptor duplication, close; no `SO_REUSEPORT`), so the behaviour is the same on Linux, FreeBSD, macOS and in containers. Ports below 1024 need the same privilege at runtime as at startup: systemd `AmbientCapabilities=CAP_NET_BIND_SERVICE` (shipped unit), root or `NET_BIND_SERVICE` in Docker (published container ports are unaffected), and on FreeBSD root, `mac_portacl` or `net.inet.ip.portrange.reservedhigh`.
+- At process start binding stays fail-fast: if a listener cannot be bound, RustProxy exits as before.
+- **No per-listener "non-local bind" option (by design).** RustProxy does not set `IP_FREEBIND` / `IP_BINDANY`, so a listener on an IP address that is not assigned to the host fails to bind and is reported. This keeps typos and wrong addresses visible instead of showing a listener as running that never receives traffic. For a VIP or failover address use one of: put the VIP on the loopback interface, listen on `0.0.0.0` / `[::]` (Vhosts are selected by listener ID, not by local IP), or on Linux allow non-local binds system-wide with `sysctl -w net.ipv4.ip_nonlocal_bind=1` and `net.ipv6.ip_nonlocal_bind=1` (persist in `/etc/sysctl.d/`). nginx takes the same approach and has no such `listen` option either.
+- Still restart-only: the administration listener and its TLS, the Prometheus exporter listener and `--health-listen`.
 
 ### QUIC keep-alive (long requests over HTTP/3)
 
@@ -51,8 +64,8 @@ The HTTP/3 settings of each TLS listener include:
 
 | Parameter | Default | Accepted values | Takes effect |
 |---|---:|---|---|
-| `udp_receive_buffer_bytes` | 4194304 (4 MiB) | `0` (OS default) or 65536-16777216 | On listener restart |
-| `udp_send_buffer_bytes` | 4194304 (4 MiB) | `0` (OS default) or 65536-16777216 | On listener restart |
+| `udp_receive_buffer_bytes` | 4194304 (4 MiB) | `0` (OS default) or 65536-16777216 | Live (QUIC endpoint recreated) |
+| `udp_send_buffer_bytes` | 4194304 (4 MiB) | `0` (OS default) or 65536-16777216 | Live (QUIC endpoint recreated) |
 
 Use **Settings / HTTP/3** to edit these as whole MiB values (0-16); the JSON API stores bytes. No global `net.core.*_default` adjustment is necessary: RustProxy explicitly sets its own socket options. An OS limit may still clamp the request. Linux doubles `setsockopt(SO_RCVBUF / SO_SNDBUF)` values for bookkeeping; RustProxy targets the final effective size shown as `rb`/`tb` in `ss`.
 

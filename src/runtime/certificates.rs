@@ -41,7 +41,7 @@ impl App {
         let observed = self.docker.snapshot().await;
         let policy = self.policy.clone();
         let defaults = self.startup_listeners;
-        let active_listeners = self.active_listeners.clone();
+        let active_listeners = self.active_listeners.load_full();
         let revision = previous.envelope.revision;
         let prepared = tokio::task::spawn_blocking(move || {
             let effective = crate::docker::effective_config(desired, &observed)?;

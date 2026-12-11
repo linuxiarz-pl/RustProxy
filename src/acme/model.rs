@@ -327,7 +327,7 @@ impl Manager {
             }
             domains.push(normalized);
         }
-        if provider == "http01" && !state.active_listeners.iter().any(|l| !l.tls) {
+        if provider == "http01" && !state.active_listeners.load().iter().any(|l| !l.tls) {
             return Err(ApiError(
                 StatusCode::CONFLICT,
                 "acme.http01_listener_required".into(),

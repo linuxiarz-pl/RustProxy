@@ -387,7 +387,7 @@ fn snapshot(app: &App) -> Value {
         .streams
         .iter()
         .map(|stream| {
-            let live = app.stream_metrics.get(&stream.id).map(|m| {
+            let live = app.stream_metrics.load().get(&stream.id).map(|m| {
                 let view = m.view();
                 let backends = view
                     .backends
@@ -583,7 +583,7 @@ fn snapshot(app: &App) -> Value {
         "capacity": {
             "requests_limit": app.max_inflight,
             "requests_available": app.inflight.available_permits(),
-            "listeners_active": app.active_listeners.len()
+            "listeners_active": app.active_listeners.load().len()
         }
     });
     detail["summary"] = summary_from_snapshot(&detail, app.metrics.summary_rates());

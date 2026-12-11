@@ -21,10 +21,11 @@ fn status_payload(state: &App) -> Value {
         "default_https":state.startup_listeners.1.map(|v| v.to_string()),
         "locked_http":state.startup_locks.http.map(|v| v.to_string()),
         "locked_https":state.startup_locks.https.map(|v| v.to_string()),
-        "active_endpoints":state.active_listeners,
+        "active_endpoints":*state.active_listeners.load_full(),
         "desired_endpoints":snapshot.listeners,
         "named_endpoints":snapshot.envelope.config.listeners.endpoints,
-        "restart_required":crate::http3::listeners_require_restart(&state.active_listeners, &snapshot.listeners)
+        "restart_required":crate::http3::listeners_require_restart(&state.active_listeners.load(), &snapshot.listeners),
+        "apply_errors": state.listener_errors.load().iter().filter(|e| e.kind != "stream").cloned().collect::<Vec<_>>()
     });
     let mut features = serde_json::Map::new();
     for name in [
@@ -96,7 +97,7 @@ fn status_payload(state: &App) -> Value {
     }
     features.insert(
         "tls_enabled".into(),
-        Value::Bool(state.active_listeners.iter().any(|l| l.tls)),
+        Value::Bool(state.active_listeners.load().iter().any(|l| l.tls)),
     );
     features.insert("docker".into(), Value::Bool(true));
     let mut payload = json!({"version":env!("CARGO_PKG_VERSION"), "project":"RustProxy", "mode":"standalone",
@@ -110,18 +111,21 @@ fn status_payload(state: &App) -> Value {
     payload["listeners"] = listeners;
     let stream_metrics = state
         .active_streams
+        .load()
         .iter()
         .filter_map(|stream| {
             state
                 .stream_metrics
+                .load()
                 .get(&stream.id)
                 .map(|metrics| (stream.id.clone(), metrics.view()))
         })
         .collect::<std::collections::BTreeMap<_, _>>();
     payload["streams"] = json!({
-        "active": state.active_streams,
+        "active": *state.active_streams.load_full(),
         "desired": snapshot.envelope.config.streams,
-        "restart_required": snapshot.envelope.config.streams != state.active_streams,
+        "restart_required": snapshot.envelope.config.streams != **state.active_streams.load(),
+        "apply_errors": state.listener_errors.load().iter().filter(|e| e.kind == "stream").cloned().collect::<Vec<_>>(),
         "metrics": stream_metrics
     });
     payload["prometheus"] = json!({"active": state.active_prometheus,
@@ -259,7 +263,7 @@ async fn backend_status(State(state): State<Arc<App>>) -> Json<Value> {
     let snapshot = state.config.load_full();
     Json(
         json!({"pools":snapshot.pools.iter().map(|p| p.view()).collect::<Vec<_>>(),
-        "active_frontends":state.active_listeners, "desired_frontends":snapshot.listeners}),
+        "active_frontends":*state.active_listeners.load_full(), "desired_frontends":snapshot.listeners}),
     )
 }
 fn sni_certificates(

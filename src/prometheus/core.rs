@@ -225,7 +225,7 @@ fn render_core(app: &App, snapshot: &crate::config::Snapshot, out: &mut String, 
         "gauge",
         "Bound frontend endpoints.",
         "",
-        app.active_listeners.len(),
+        app.active_listeners.load().len(),
     );
     f.add(
         "rust_proxy_restart_required",
@@ -233,7 +233,7 @@ fn render_core(app: &App, snapshot: &crate::config::Snapshot, out: &mut String, 
         "Listener/exporter changes requiring a restart.",
         "",
         u8::from(
-            crate::http3::listeners_require_restart(&app.active_listeners, &snapshot.listeners)
+            crate::http3::listeners_require_restart(&app.active_listeners.load(), &snapshot.listeners)
                 || settings.restart_differs(&app.active_prometheus),
         ),
     );
@@ -260,7 +260,7 @@ fn render_core(app: &App, snapshot: &crate::config::Snapshot, out: &mut String, 
             1,
         );
     }
-    for (index, listener) in app.active_listeners.iter().enumerate() {
+    for (index, listener) in app.active_listeners.load().iter().enumerate() {
         let index = index.to_string();
         let address = listener.address.to_string();
         let l = labels(&[("listener", &index), ("address", &address)]);

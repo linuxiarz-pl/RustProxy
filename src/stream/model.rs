@@ -27,6 +27,18 @@ pub enum Protocol {
     Udp,
 }
 
+/// Optional TLS termination on a TCP stream listener: clients speak TLS to
+/// RustProxy, the backend receives the decrypted byte stream.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StreamTls {
+    /// Installed certificate id. Omitted or `null` uses the default
+    /// certificate (`tls.default_certificate`, else the built-in
+    /// `default.pem` / `default.key` pair), like HTTPS listeners do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate_id: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Host {
@@ -34,6 +46,10 @@ pub struct Host {
     pub name: String,
     pub enabled: bool,
     pub protocol: Protocol,
+    /// Optional named listener (mode `stream`) that supplies `listen`.
+    /// When set, `listen` is overwritten from the listener on validation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub listener_id: Option<String>,
     pub listen: SocketAddr,
     pub upstream: SocketAddr,
     #[serde(default)]
@@ -42,6 +58,8 @@ pub struct Host {
     pub balance: BalanceAlgorithm,
     #[serde(default)]
     pub metrics_enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tls: Option<StreamTls>,
     pub connect_timeout_seconds: u64,
     pub idle_timeout_seconds: u64,
     pub max_connections: usize,
@@ -53,11 +71,13 @@ impl Default for Host {
             name: String::new(),
             enabled: true,
             protocol: Protocol::Tcp,
+            listener_id: None,
             listen: "127.0.0.1:10000".parse().expect("static stream listen"),
             upstream: "127.0.0.1:10001".parse().expect("static stream upstream"),
             backends: Vec::new(),
             balance: BalanceAlgorithm::default(),
             metrics_enabled: None,
+            tls: None,
             connect_timeout_seconds: 5,
             idle_timeout_seconds: 300,
             max_connections: 1024,
@@ -76,7 +96,7 @@ pub struct Metrics {
     pub bytes_out: AtomicU64,
     pub packets_in: AtomicU64,
     pub packets_out: AtomicU64,
-    pub pool: std::sync::OnceLock<Arc<Pool>>,
+    pub pool: arc_swap::ArcSwapOption<Pool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -106,7 +126,7 @@ impl Metrics {
             bytes_out: load(&self.bytes_out),
             packets_in: load(&self.packets_in),
             packets_out: load(&self.packets_out),
-            backends: self.pool.get().map_or_else(Vec::new, |pool| pool.views()),
+            backends: self.pool.load().as_ref().map_or_else(Vec::new, |pool| pool.views()),
         }
     }
 }
@@ -133,17 +153,54 @@ impl Drop for ActiveSession {
 
 pub fn validate(
     hosts: &mut [Host],
+    named: &crate::settings::Listeners,
     http_listeners: &[crate::vhost::Listener],
     admin: SocketAddr,
     prometheus: Option<SocketAddr>,
 ) -> Result<()> {
     ensure!(hosts.len() <= 128, "at most 128 stream hosts");
+    for endpoint in named.endpoints.iter().filter(|item| item.enabled) {
+        let Some(address) = endpoint.stream_address() else {
+            continue;
+        };
+        ensure!(
+            !http_listeners
+                .iter()
+                .any(|listener| crate::vhost::socket_overlap(address, listener.address)),
+            "stream listener {} overlaps an HTTP/TLS listener",
+            endpoint.id
+        );
+        ensure!(
+            prometheus.is_none_or(|metrics| !crate::vhost::socket_overlap(address, metrics)),
+            "stream listener {} overlaps the Prometheus listener",
+            endpoint.id
+        );
+    }
     let mut ids = HashSet::new();
     for host in hosts.iter_mut() {
         ensure!(
             crate::config::valid_id(&host.id) && ids.insert(host.id.clone()),
             "invalid/duplicate stream host id"
         );
+        if let Some(listener_id) = host.listener_id.as_deref() {
+            let endpoint = named
+                .endpoints
+                .iter()
+                .find(|item| item.id == listener_id)
+                .with_context(|| format!("stream {} references unknown listener {listener_id}", host.id))?;
+            let address = endpoint.stream_address().with_context(|| {
+                format!(
+                    "stream {} references listener {listener_id}, which is an HTTP/HTTPS listener; set its mode to stream",
+                    host.id
+                )
+            })?;
+            ensure!(
+                endpoint.enabled || !host.enabled,
+                "stream {} uses disabled listener {listener_id}",
+                host.id
+            );
+            host.listen = address;
+        }
         host.name = host.name.trim().to_owned();
         ensure!(
             host.name.len() <= 96 && !host.name.chars().any(char::is_control),
@@ -162,6 +219,20 @@ pub fn validate(
             (!host.backends.is_empty() || !host.upstream.ip().is_unspecified()),
             "stream upstream must use a concrete IP address"
         );
+        if let Some(tls) = &host.tls {
+            ensure!(
+                host.protocol == Protocol::Tcp,
+                "stream {} TLS termination is available only for TCP",
+                host.id
+            );
+            ensure!(
+                tls.certificate_id
+                    .as_deref()
+                    .is_none_or(crate::config::valid_id),
+                "stream {} TLS has an invalid certificate id",
+                host.id
+            );
+        }
         ensure!(
             host.connect_timeout_seconds >= 1 && host.connect_timeout_seconds <= 300,
             "stream connect timeout must be 1..300 seconds"
@@ -322,16 +393,37 @@ pub async fn serve_tcp(
     shutdown: CancellationToken,
     grace: Duration,
     metrics: Arc<Metrics>,
+    tls: Option<Arc<rustls::ServerConfig>>,
 ) -> Result<()> {
+    let accept_stop = shutdown.clone();
+    serve_tcp_until(host, listener, shutdown, accept_stop, grace, metrics, tls).await
+}
+
+/// Serves a TCP stream until `accept_stop` (a live configuration change) or
+/// `shutdown` (process exit). After `accept_stop` the listener socket is
+/// released at once while established sessions keep running until they end
+/// on their own; `shutdown` drains them for `grace` and then aborts them.
+pub async fn serve_tcp_until(
+    host: Host,
+    listener: TcpListener,
+    shutdown: CancellationToken,
+    accept_stop: CancellationToken,
+    grace: Duration,
+    metrics: Arc<Metrics>,
+    tls: Option<Arc<rustls::ServerConfig>>,
+) -> Result<()> {
+    let acceptor = tls.map(tokio_rustls::TlsAcceptor::from);
     let slots = Arc::new(Semaphore::new(host.max_connections));
     let mut tasks = JoinSet::new();
     let pool = Pool::new(&host);
-    let _ = metrics.pool.set(pool.clone());
-    spawn_health(pool.clone(), &mut tasks, shutdown.clone());
+    metrics.pool.store(Some(pool.clone()));
+    let health_stop = shutdown.child_token();
+    spawn_health(pool.clone(), &mut tasks, health_stop.clone());
     loop {
         tokio::select! {
             biased;
             _ = shutdown.cancelled() => break,
+            _ = accept_stop.cancelled() => break,
             _ = tasks.join_next(), if !tasks.is_empty() => {},
             accepted = listener.accept() => {
                 let (client, peer) = accepted.context("stream TCP accept failed")?;
@@ -349,9 +441,29 @@ pub async fn serve_tcp(
                 let stop = shutdown.clone();
                 let stream_metrics = metrics.clone();
                 let active = ActiveSession::begin(stream_metrics.clone());
+                let acceptor = acceptor.clone();
                 tasks.spawn(async move {
                     let _active = active;
                     let _permit = permit;
+                    let client = match acceptor {
+                        None => StreamClient::Plain(client),
+                        Some(acceptor) => match tokio::time::timeout(
+                            Duration::from_secs(cfg.connect_timeout_seconds.max(5)),
+                            acceptor.accept(client),
+                        ).await {
+                            Ok(Ok(stream)) => StreamClient::Tls(Box::new(stream)),
+                            Ok(Err(error)) => {
+                                stream_metrics.errors.fetch_add(1, Ordering::Relaxed);
+                                tracing::debug!(stream=%cfg.id, %peer, %error, "TCP stream TLS handshake failed");
+                                return;
+                            }
+                            Err(_) => {
+                                stream_metrics.errors.fetch_add(1, Ordering::Relaxed);
+                                tracing::debug!(stream=%cfg.id, %peer, "TCP stream TLS handshake timed out");
+                                return;
+                            }
+                        },
+                    };
                     let target = backend.runtime.address;
                     let upstream = match tokio::time::timeout(
                         Duration::from_secs(cfg.connect_timeout_seconds),
@@ -380,6 +492,14 @@ pub async fn serve_tcp(
             }
         }
     }
+    drop(listener);
+    health_stop.cancel();
+    if !shutdown.is_cancelled() {
+        tokio::select! {
+            _ = async { while tasks.join_next().await.is_some() {} } => {},
+            _ = shutdown.cancelled() => {},
+        }
+    }
     let _ = tokio::time::timeout(grace, async { while tasks.join_next().await.is_some() {} }).await;
     tasks.abort_all();
     while tasks.join_next().await.is_some() {}
@@ -400,7 +520,13 @@ where
     let mut total = 0u64;
     let mut buffer = [0u8; 32 * 1024];
     loop {
-        let read = reader.read(&mut buffer).await?;
+        // A TLS peer that closes without close_notify reports UnexpectedEof;
+        // for a raw byte relay that is an ordinary end of stream.
+        let read = match reader.read(&mut buffer).await {
+            Ok(read) => read,
+            Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => 0,
+            Err(error) => return Err(error),
+        };
         if read == 0 {
             writer.shutdown().await?;
             return Ok(total);
@@ -415,15 +541,44 @@ where
     }
 }
 
+enum StreamClient {
+    Plain(TcpStream),
+    Tls(Box<tokio_rustls::server::TlsStream<TcpStream>>),
+}
+
 async fn relay_tcp(
-    client: TcpStream,
+    client: StreamClient,
     upstream: TcpStream,
     shutdown: CancellationToken,
     idle: Duration,
     metrics: &Metrics,
     backend: &BackendLease,
 ) -> Result<()> {
-    let (client_read, client_write) = client.into_split();
+    match client {
+        StreamClient::Plain(client) => {
+            let (read, write) = client.into_split();
+            relay_halves(read, write, upstream, shutdown, idle, metrics, backend).await
+        }
+        StreamClient::Tls(client) => {
+            let (read, write) = tokio::io::split(*client);
+            relay_halves(read, write, upstream, shutdown, idle, metrics, backend).await
+        }
+    }
+}
+
+async fn relay_halves<R, W>(
+    client_read: R,
+    client_write: W,
+    upstream: TcpStream,
+    shutdown: CancellationToken,
+    idle: Duration,
+    metrics: &Metrics,
+    backend: &BackendLease,
+) -> Result<()>
+where
+    R: AsyncRead + Unpin,
+    W: AsyncWrite + Unpin,
+{
     let (upstream_read, upstream_write) = upstream.into_split();
     let (activity, mut activity_rx) = tokio::sync::watch::channel(Instant::now());
     let c2u = copy_with_activity(

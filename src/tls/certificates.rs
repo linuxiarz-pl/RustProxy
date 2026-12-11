@@ -400,3 +400,39 @@ pub fn validate_acme(
         key_file,
     })
 }
+
+/// Looks up the current key pair for a fixed certificate id on every
+/// handshake, so renewed certificates are served without a restart.
+pub type CertificateFetch = Arc<dyn Fn() -> Option<Arc<CertifiedKey>> + Send + Sync>;
+
+struct DynamicCertificate(CertificateFetch);
+impl std::fmt::Debug for DynamicCertificate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("DynamicCertificate")
+    }
+}
+impl ResolvesServerCert for DynamicCertificate {
+    fn resolve(&self, _: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
+        (self.0)()
+    }
+}
+
+/// TLS termination config for raw TCP streams: one certificate selected by
+/// id (no SNI routing), no ALPN and no 0-RTT.
+pub fn stream_server_config(
+    policy: &ProtocolPolicy,
+    fetch: CertificateFetch,
+) -> Result<Arc<ServerConfig>> {
+    let policy = ProtocolPolicy {
+        early_data: false,
+        ..policy.clone()
+    };
+    let config = server_config(Arc::new(DynamicCertificate(fetch)), &policy, false)?;
+    let mut config = (*config).clone();
+    config.alpn_protocols.clear();
+    Ok(Arc::new(config))
+}
+
+pub fn load_certificate(directory: &Path, cert: &str, key: &str) -> Result<Arc<CertifiedKey>> {
+    Ok(Arc::new(load_pair(directory, cert, key)?))
+}
