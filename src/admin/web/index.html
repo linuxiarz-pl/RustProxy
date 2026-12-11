@@ -3401,6 +3401,24 @@
                                         starting with the prefix (TTL 1 hour, optional X-RustProxy-Ban-Ttl). BAN /
                                         requires X-RustProxy-Confirm-Wide: 1. Only the matched vhost and Host are
                                         affected. Trusted reverse proxies must sanitize forwarding headers.</p>
+                                    <div class="field-grid">
+                                        <div><label data-i18n="cacheInvalidationConcurrency"
+                                                for="cache-invalidation-concurrency">Parallel BAN/PURGE operations</label><input
+                                                id="cache-invalidation-concurrency" max="64" min="1" required=""
+                                                type="number" /></div>
+                                        <div><label data-i18n="cacheInvalidationQueueMax"
+                                                for="cache-invalidation-queue-max">Waiting requests (queue)</label><input
+                                                id="cache-invalidation-queue-max" max="4096" min="0" required=""
+                                                type="number" /></div>
+                                        <div><label data-i18n="cacheInvalidationQueueTimeout"
+                                                for="cache-invalidation-queue-timeout">Queue wait timeout (ms)</label><input
+                                                id="cache-invalidation-queue-timeout" max="60000" min="0" required=""
+                                                type="number" /></div>
+                                    </div>
+                                    <p class="fine" data-i18n="cacheInvalidationQueueHelp">When every slot is busy,
+                                        BAN/PURGE and panel purges wait in a queue instead of failing. A request is
+                                        answered 429 with Retry-After only when the queue is full or the wait times
+                                        out. Timeout 0 = reject immediately.</p>
                                     <p class="fine" data-i18n="cacheAgeHelp">Age is sent on cache hits unless an
                                         explicit response-header rule removes or replaces it. Such Age rules are
                                         wire-only and do not change cache freshness.</p>

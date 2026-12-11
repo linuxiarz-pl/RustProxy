@@ -9,6 +9,7 @@ include!("tickets.rs");
 include!("collapse.rs");
 include!("range.rs");
 include!("invalidation.rs");
+include!("maintenance_gate.rs");
 include!("lookup.rs");
 include!("policy.rs");
 include!("fill.rs");

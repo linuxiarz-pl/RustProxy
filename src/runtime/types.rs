@@ -41,7 +41,7 @@ pub struct App {
     pub auth: Arc<crate::auth::Auth>,
     pub viewer_slots: Arc<Semaphore>,
     pub certificate_slots: Arc<Semaphore>,
-    pub cache_invalidation_slots: Arc<Semaphore>,
+    pub cache_invalidation: Arc<crate::cache::MaintenanceGate>,
     pub metrics: Arc<Metrics>,
     pub transform_metrics: Arc<crate::transform::Metrics>,
     pub traffic: Arc<crate::traffic::Analytics>,
@@ -101,6 +101,9 @@ fn cache_revision(config: &config::Config) -> u64 {
     cache.expose_detailed_status = false;
     cache.via_header = None;
     let neutral = crate::cache::Settings::default();
+    cache.invalidation_concurrency = neutral.invalidation_concurrency;
+    cache.invalidation_queue_max = neutral.invalidation_queue_max;
+    cache.invalidation_queue_timeout_ms = neutral.invalidation_queue_timeout_ms;
     cache.max_bytes = neutral.max_bytes;
     cache.max_object_bytes = neutral.max_object_bytes;
     cache.max_entries = neutral.max_entries;

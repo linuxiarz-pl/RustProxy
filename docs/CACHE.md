@@ -392,11 +392,25 @@ The same limits apply as globally: at most 32 entries, no `/0`, no duplicates. F
 
 Check with `curl -i -X PURGE https://shop.example/path` from `10.0.0.5` (expected `200`) and the same request to `blog.example` (expected `403`). The Vhost [security bypass list](VHOSTS.md#trusted-clients-security-bypass) does **not** grant BAN/PURGE. Changing either list does not purge stored objects.
 
+### BAN/PURGE concurrency and queue (since 0.48.1)
+
+HTTP `BAN`/`PURGE` and the authenticated Cache page/API purge and invalidate operations share a bounded set of maintenance slots. When every slot is busy, a request waits in a first-in-first-out queue instead of failing at once. It is answered `429 Too Many Requests` (`RustProxy: cache maintenance busy`) only when the queue is already full or no slot becomes free within the wait timeout; HTTP responses then carry `Retry-After` (the timeout in whole seconds, at least 1). Allowlisted addresses are not exempt from these limits.
+
+| Setting (global `cache`) | Default | Range | Meaning |
+|---|---|---|---|
+| `invalidation_concurrency` | `8` | 1..64 | Maintenance operations running at the same time. |
+| `invalidation_queue_max` | `64` | 0..4096 | Requests allowed to wait for a slot. |
+| `invalidation_queue_timeout_ms` | `5000` | 0..60000 | Maximum wait for a slot; `0` restores the pre-0.48.1 fail-fast behaviour. |
+
+Panel: **Settings / Cache / HTTP BAN / PURGE**. Changes apply without a restart and never purge stored objects; operations already running finish under the previous limit. A client that disconnects while queued leaves the queue without using a slot. Releases before 0.48.1 used a fixed limit of two slots without a queue, so a burst of parallel `PURGE` requests (for example ten at once from a deploy script) mostly received `429`. Deploy scripts should still treat `429` as retryable and honour `Retry-After`.
+
+Check: send ten parallel requests, for example `for i in $(seq 10); do curl -s -o /dev/null -w '%{http_code}\n' -X PURGE https://shop.example/path & done; wait`, from an allowed address; all should print `200`. A rejected request is logged as `cache HTTP invalidation rejected: maintenance busy` with `busy=QueueFull` or `busy=Timeout`.
+
 Which configuration saves invalidate stored objects:
 
 | Change | Effect on HOT/COLD |
 |---|---|
-| Global cache **tuning**: memory and object limits (`max_bytes`, `max_entries`, `max_object_bytes`, `transient_max_bytes`, `cold_queue_max_bytes`, `hot_eviction_max_objects`), HOT auto-trim, COLD demotion/GC/limits (`cold_after_seconds`, `cold_on_*`, `cold_max_*`, `cold_gc_*`), request coalescing (`collapse_*`), `stale_if_error_*`, proactive refresh, memory/COLD presets, diagnostic headers, `via_header`, bypass paths/query, HTTP invalidation CIDRs | **Nothing is purged** (since 0.39.2). New values apply to the next requests; a lowered memory/entry limit evicts least-recently-used objects immediately. |
+| Global cache **tuning**: memory and object limits (`max_bytes`, `max_entries`, `max_object_bytes`, `transient_max_bytes`, `cold_queue_max_bytes`, `hot_eviction_max_objects`), HOT auto-trim, COLD demotion/GC/limits (`cold_after_seconds`, `cold_on_*`, `cold_max_*`, `cold_gc_*`), request coalescing (`collapse_*`), `stale_if_error_*`, proactive refresh, memory/COLD presets, diagnostic headers, `via_header`, bypass paths/query, HTTP invalidation CIDRs and queue limits (`invalidation_*`) | **Nothing is purged** (since 0.39.2). New values apply to the next requests; a lowered memory/entry limit evicts least-recently-used objects immediately. |
 | Global **representation or privacy** settings: cache on/off, `varnish_compatible`, TTL/grace, static Cookie options and extensions, global cache rules, `cold_enabled`/`cold_path`, transformations, global headers/forwarding, Web Services, PHP-FPM profiles | **All** HOT/COLD objects of every Vhost are invalidated. |
 | Vhost content settings: hosts, routes, backends' URLs, Vhost cache settings and rules | Only that Vhost's objects are invalidated. |
 | Vhost operational settings: TLS, ACL, rate limit, security bypass list, BAN/PURGE allowlist, timeouts, load balancing, weights/health checks, authentication, diagnostic headers | Nothing is purged. |

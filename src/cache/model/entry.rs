@@ -103,6 +103,18 @@ impl Settings {
         }
         self.validate_http_invalidation_allowlist()?;
         ensure!(
+            (1..=64).contains(&self.invalidation_concurrency),
+            "cache.invalidation_concurrency must be 1..64"
+        );
+        ensure!(
+            self.invalidation_queue_max <= 4096,
+            "cache.invalidation_queue_max must be 0..4096"
+        );
+        ensure!(
+            self.invalidation_queue_timeout_ms <= 60_000,
+            "cache.invalidation_queue_timeout_ms must be 0..60000"
+        );
+        ensure!(
             self.static_extensions.len() <= 64,
             "at most 64 static cache extensions"
         );

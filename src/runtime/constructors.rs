@@ -106,6 +106,9 @@ impl App {
             vhost_cache_revisions(&snapshot.envelope.config),
         );
         cache.set_control_revision(snapshot.envelope.revision);
+        let cache_invalidation = Arc::new(crate::cache::MaintenanceGate::new(
+            snapshot.envelope.config.cache.invalidation_concurrency,
+        ));
         let active_listeners = snapshot.listeners.clone();
         let active_streams = snapshot.envelope.config.streams.clone();
         let stream_metrics = active_streams
@@ -180,7 +183,7 @@ impl App {
             auth,
             viewer_slots: Arc::new(Semaphore::new(8)),
             certificate_slots: Arc::new(Semaphore::new(2)),
-            cache_invalidation_slots: Arc::new(Semaphore::new(2)),
+            cache_invalidation,
             metrics: Arc::new(Metrics::default()),
             transform_metrics: Arc::new(crate::transform::Metrics::default()),
             traffic,

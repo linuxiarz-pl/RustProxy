@@ -2,6 +2,12 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.48.1 - Queued BAN/PURGE instead of immediate 429
+
+- **Fix:** parallel HTTP `PURGE`/`BAN` requests no longer fail with `429 cache maintenance busy` as soon as two operations are running. Maintenance requests (including the authenticated Cache page/API purge and invalidate) now wait in a bounded FIFO queue for a free slot; `429` is returned only when the queue is full or the wait times out, and HTTP responses include `Retry-After`. Previously ten parallel `PURGE` requests typically produced eight `429` responses.
+- **New global cache settings:** `invalidation_concurrency` (default `8`, previously a fixed `2`), `invalidation_queue_max` (default `64`) and `invalidation_queue_timeout_ms` (default `5000`; `0` keeps the old fail-fast behaviour). Panel: **Settings / Cache / HTTP BAN / PURGE**. They apply without a restart and do not purge HOT/COLD objects. Existing configurations without these fields use the defaults.
+- Rejected maintenance requests are logged with the reason (`QueueFull` or `Timeout`). OpenAPI schema, panel, translations, documentation and tests updated.
+
 ## 0.48.0 - Per-Vhost BAN/PURGE allowlist and trusted-client bypass
 
 - **Per-Vhost BAN/PURGE allowlist:** new optional Vhost field `cache.http_invalidation_allowed_cidrs` (panel: **Vhosts / Edit / Cache / Use a vhost-specific BAN/PURGE allowlist**). Omitted or `null` inherits the global `cache.http_invalidation_allowed_cidrs`, so existing configurations behave exactly as before; `[]` disables HTTP `BAN`/`PURGE` on that Vhost; a non-empty list replaces the global list for that Vhost only. Same validation as globally (max 32 entries, no `/0`, no duplicates). Previously an allowlisted address could invalidate objects on every Vhost.

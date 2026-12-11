@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.48.0",
+    "version": "0.48.1",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -2773,6 +2773,27 @@
               "maxLength": 64
             },
             "default": []
+          },
+          "invalidation_concurrency": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64,
+            "default": 8,
+            "description": "Cache maintenance operations (HTTP BAN/PURGE and the authenticated purge/invalidate API) that may run at the same time. Applies without a restart."
+          },
+          "invalidation_queue_max": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4096,
+            "default": 64,
+            "description": "Maximum maintenance requests waiting in the FIFO queue for a free slot. A request arriving at a full queue is answered 429 immediately."
+          },
+          "invalidation_queue_timeout_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60000,
+            "default": 5000,
+            "description": "How long a queued maintenance request waits for a slot. After it expires HTTP BAN/PURGE returns 429 with Retry-After (the timeout in whole seconds, at least 1). 0 rejects immediately when all slots are busy (pre-0.48.1 behaviour)."
           },
           "varnish_grace_seconds": {
             "type": "integer",

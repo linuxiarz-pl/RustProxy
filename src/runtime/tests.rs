@@ -162,6 +162,9 @@ mod cache_revision_tests {
         tuning.cache.cold_on_shutdown = !base.cache.cold_on_shutdown;
         tuning.cache.collapse_enabled = !base.cache.collapse_enabled;
         tuning.cache.collapse_wait_timeout_ms += 1;
+        tuning.cache.invalidation_concurrency = 3;
+        tuning.cache.invalidation_queue_max = 7;
+        tuning.cache.invalidation_queue_timeout_ms = 250;
         tuning.cache.stale_if_error_timeout = !base.cache.stale_if_error_timeout;
         tuning.cache.stale_if_error_statuses = vec![503];
         tuning.cache.proactive_refresh_enabled = !base.cache.proactive_refresh_enabled;

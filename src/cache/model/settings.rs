@@ -169,6 +169,14 @@ pub struct Settings {
     pub bypass_query: bool,
     pub bypass_prefixes: Vec<String>,
     pub http_invalidation_allowed_cidrs: Vec<String>,
+    /// Cache maintenance operations (HTTP BAN/PURGE and the admin purge /
+    /// invalidate API) allowed to run at the same time.
+    pub invalidation_concurrency: usize,
+    /// Maximum number of maintenance requests waiting for a free slot.
+    pub invalidation_queue_max: usize,
+    /// How long a queued maintenance request waits for a slot before it is
+    /// answered with 429 and Retry-After. 0 restores the fail-fast behaviour.
+    pub invalidation_queue_timeout_ms: u64,
     pub static_ignore_cookies: bool,
     pub static_ignore_vary_cookie: bool,
     pub static_extensions: Vec<String>,
@@ -230,6 +238,9 @@ impl Default for Settings {
             bypass_query: false,
             bypass_prefixes: Vec::new(),
             http_invalidation_allowed_cidrs: Vec::new(),
+            invalidation_concurrency: 8,
+            invalidation_queue_max: 64,
+            invalidation_queue_timeout_ms: 5_000,
             static_ignore_cookies: true,
             static_ignore_vary_cookie: true,
             static_extensions: vec![

@@ -149,11 +149,27 @@ async fn cache_http_invalidation(
     };
     let method = request.method().clone();
     drop(request);
-    let Ok(permit) = state.cache_invalidation_slots.clone().try_acquire_owned() else {
-        return error(
-            StatusCode::TOO_MANY_REQUESTS,
-            "RustProxy: cache maintenance busy\n",
-        );
+    let limits = crate::cache::MaintenanceLimits::from_settings(&snapshot.envelope.config.cache);
+    let permit = match state.cache_invalidation.acquire(limits).await {
+        Ok(permit) => permit,
+        Err(busy) => {
+            tracing::warn!(
+                ?busy,
+                %client_ip,
+                host,
+                waiting = state.cache_invalidation.waiting(),
+                "cache HTTP invalidation rejected: maintenance busy"
+            );
+            let mut response = error(
+                StatusCode::TOO_MANY_REQUESTS,
+                "RustProxy: cache maintenance busy\n",
+            );
+            response.headers_mut().insert(
+                ::http::header::RETRY_AFTER,
+                HeaderValue::from(limits.retry_after_seconds()),
+            );
+            return response;
+        }
     };
     let detail = format!(
         "client_ip={client_ip}; method={}; host={host}; vhost={}; target={:?}",

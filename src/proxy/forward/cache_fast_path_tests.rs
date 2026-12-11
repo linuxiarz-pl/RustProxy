@@ -1481,4 +1481,116 @@ mod cache_fast_path_tests {
         assert_eq!(purge(&fixture).await, StatusCode::FORBIDDEN);
         fixture.stop().await;
     }
+
+    fn purge_request(app: Arc<App>) -> impl std::future::Future<Output = Received> {
+        send(
+            app,
+            Method::from_bytes(b"PURGE").unwrap(),
+            "/style.css",
+            &[],
+            Body::empty(),
+        )
+    }
+
+    async fn hold_all_maintenance_slots(app: &Arc<App>) -> Vec<tokio::sync::OwnedSemaphorePermit> {
+        let limits = crate::cache::MaintenanceLimits::from_settings(
+            &app.config.load().envelope.config.cache,
+        );
+        let mut held = Vec::new();
+        for _ in 0..limits.slots {
+            held.push(
+                app.cache_invalidation
+                    .acquire(crate::cache::MaintenanceLimits {
+                        wait: Duration::ZERO,
+                        ..limits
+                    })
+                    .await
+                    .unwrap(),
+            );
+        }
+        held
+    }
+
+    #[tokio::test]
+    async fn ten_parallel_purges_queue_for_busy_slots_instead_of_returning_429() {
+        let directory = TempDir::new().unwrap();
+        let mut config = web_config(&directory, true);
+        config.cache.http_invalidation_allowed_cidrs = vec!["192.0.2.50".into()];
+        // The pre-hotfix slot count: only two maintenance operations at a time.
+        config.cache.invalidation_concurrency = 2;
+        let fixture = Fixture::new(config).await;
+        assert_eq!(fixture.get("/style.css", &[]).await.status, StatusCode::OK);
+
+        // Occupy every slot so all ten PURGE requests must queue.
+        let held = hold_all_maintenance_slots(&fixture.app).await;
+        let requests: Vec<_> = (0..10)
+            .map(|_| tokio::spawn(purge_request(fixture.app.clone())))
+            .collect();
+        tokio::time::timeout(Duration::from_secs(2), async {
+            while fixture.app.cache_invalidation.waiting() < 10 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("all ten PURGE requests should be queued");
+        drop(held);
+        for request in requests {
+            let received = request.await.unwrap();
+            assert_eq!(received.status, StatusCode::OK, "{:?}", received.body);
+        }
+        assert_eq!(fixture.app.cache_invalidation.waiting(), 0);
+
+        // Unblocked, ten concurrent PURGE requests also all succeed.
+        let requests: Vec<_> = (0..10)
+            .map(|_| tokio::spawn(purge_request(fixture.app.clone())))
+            .collect();
+        for request in requests {
+            assert_eq!(request.await.unwrap().status, StatusCode::OK);
+        }
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
+    async fn purge_returns_429_with_retry_after_after_wait_timeout_or_full_queue() {
+        let directory = TempDir::new().unwrap();
+        let mut config = web_config(&directory, true);
+        config.cache.http_invalidation_allowed_cidrs = vec!["192.0.2.50".into()];
+        config.cache.invalidation_concurrency = 1;
+        config.cache.invalidation_queue_timeout_ms = 100;
+        let fixture = Fixture::new(config).await;
+        let held = hold_all_maintenance_slots(&fixture.app).await;
+
+        let started = std::time::Instant::now();
+        let received = purge_request(fixture.app.clone()).await;
+        assert_eq!(received.status, StatusCode::TOO_MANY_REQUESTS);
+        assert!(started.elapsed() >= Duration::from_millis(90));
+        assert_eq!(
+            received.headers.get(http::header::RETRY_AFTER).unwrap(),
+            "1"
+        );
+
+        // A full queue is rejected without waiting for the timeout.
+        fixture
+            .change(|config| {
+                config.cache.invalidation_queue_max = 0;
+                config.cache.invalidation_queue_timeout_ms = 5_000;
+            })
+            .await;
+        let started = std::time::Instant::now();
+        let received = purge_request(fixture.app.clone()).await;
+        assert_eq!(received.status, StatusCode::TOO_MANY_REQUESTS);
+        assert!(started.elapsed() < Duration::from_secs(2));
+        assert_eq!(
+            received.headers.get(http::header::RETRY_AFTER).unwrap(),
+            "5"
+        );
+
+        drop(held);
+        assert_eq!(
+            purge_request(fixture.app.clone()).await.status,
+            StatusCode::OK
+        );
+        assert_eq!(fixture.app.cache_invalidation.waiting(), 0);
+        fixture.stop().await;
+    }
 }

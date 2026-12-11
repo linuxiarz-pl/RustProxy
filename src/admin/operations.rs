@@ -70,16 +70,7 @@ async fn cache_purge(
             ));
         }
     }
-    let permit = state
-        .cache_invalidation_slots
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| {
-            ApiError(
-                StatusCode::TOO_MANY_REQUESTS,
-                "cache maintenance busy".into(),
-            )
-        })?;
+    let permit = acquire_cache_maintenance(&state).await?;
     let detail = format!(
         "scope={}; in-flight fills invalidated",
         scope.vhost.as_deref().unwrap_or("all")
@@ -120,16 +111,7 @@ async fn cache_invalidate(
             ));
         }
     }
-    let permit = state
-        .cache_invalidation_slots
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| {
-            ApiError(
-                StatusCode::TOO_MANY_REQUESTS,
-                "cache maintenance busy".into(),
-            )
-        })?;
+    let permit = acquire_cache_maintenance(&state).await?;
     let detail = format!(
         "operation={:?}; selector={:?}; vhost={}; host={}; value={:?}",
         request.operation,
@@ -408,3 +390,19 @@ async fn page_preview(
 
 #[derive(Clone, Copy)]
 struct PagePreview;
+
+/// Shares the bounded HTTP BAN/PURGE maintenance queue so panel and API
+/// operations wait for a slot instead of failing while public invalidations run.
+async fn acquire_cache_maintenance(
+    state: &Arc<App>,
+) -> Result<tokio::sync::OwnedSemaphorePermit, ApiError> {
+    let limits = crate::cache::MaintenanceLimits::from_settings(
+        &state.config.load().envelope.config.cache,
+    );
+    state.cache_invalidation.acquire(limits).await.map_err(|_| {
+        ApiError(
+            StatusCode::TOO_MANY_REQUESTS,
+            "cache maintenance busy".into(),
+        )
+    })
+}
