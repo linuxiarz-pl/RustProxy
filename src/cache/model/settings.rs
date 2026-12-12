@@ -127,12 +127,15 @@ pub enum MemoryPreset {
     Conservative,
     Recommended,
     Performance,
+    Dedicated,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ColdPreset {
+    Light,
     Recommended,
+    Large,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

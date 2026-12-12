@@ -5,6 +5,8 @@ pub const STALE_REASONS: [&str; 4] = [
     "cache_collapse_timeout_stale",
 ];
 pub const REVALIDATED_REASONS: [&str; 2] = ["cache_revalidated", "cache_revalidated_uncached"];
+/// Upper bound for `cache.max_entries` (HOT objects); the index is a hash map + BTree LRU, so this is a RAM sanity cap, not a structural limit.
+pub const MAX_HOT_ENTRIES: usize = 262_144;
 pub fn detailed_outcome(outcome: &'static str, reason: &str) -> &'static str {
     if outcome != "HIT" {
         outcome
@@ -28,8 +30,8 @@ impl Settings {
             "cache.max_object_bytes must be at least 1 KiB and no larger than max_bytes"
         );
         ensure!(
-            (1..=16_384).contains(&self.max_entries),
-            "cache.max_entries must be 1..16384"
+            (1..=MAX_HOT_ENTRIES).contains(&self.max_entries),
+            "cache.max_entries must be 1..262144"
         );
         ensure!(
             self.transient_max_bytes >= 65_536,

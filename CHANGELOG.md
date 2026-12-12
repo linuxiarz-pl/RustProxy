@@ -2,6 +2,15 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.49.1 - Cache memory and COLD presets based on real RAM budget
+
+- **Cache memory presets recalculated:** presets now subtract a reserve for the system and RustProxy itself (10% of effective RAM, at least 384 MiB, at most 4 GiB) and fit HOT RAM, transient RAM, about 2 KiB of bookkeeping per object and allocator slack into the rest, instead of using a fixed 12.5-30% share. Object counts follow an assumed average object size (64/48/40 KiB). Example for 3 GiB: Recommended ≈ 1 GiB HOT / 22.5k objects, Performance ≈ 1.6 GiB / 41k, Dedicated ≈ 2 GiB / 53k.
+- **New memory preset "Dedicated cache server"** (`memory_preset: "dedicated"`) for hosts that mainly run RustProxy.
+- **`cache.max_entries` limit raised from 16384 to 262144.** Existing configurations are unchanged; the previous cap made the HOT tier effectively unusable for many small files on hosts with several GiB of RAM.
+- **COLD presets:** **Light** (2 GiB, 20k objects), **Recommended** (8 GiB, 100k objects) and **Large** (32 GiB, 400k objects) now also set the disk budget, object limit and GC pace (`cold_preset: "light" | "recommended" | "large"`). The COLD object limit is capped to about 10% of RAM because the COLD index stays in memory. All presets leave age-based demotion (`cold_on_age`) off, which remains the default. Free disk space is not detected.
+- Panel: clearer field names and a short description under each cache memory field ("Maximum objects in HOT" instead of "Maximum entries"); the preset card lists the result of every preset for the detected RAM, and the high-memory warning now compares the full footprint with the RAM left after the reserve.
+- OpenAPI schema, translations and documentation updated. Rust changes are limited to the new enum variants and the validation bound; not yet compiled/tested in this source drop.
+
 ## 0.49.0 - Live listener changes, stream listeners and TLS for TCP streams
 
 - **Listeners apply live, without a restart:** a new listener supervisor applies HTTP/HTTPS frontends, HTTP/3 endpoints and TCP/UDP stream listeners after every save (and Docker reconciliation). Unchanged listeners are untouched; a changed listener on the same address switches to a new accept loop on the already bound, duplicated socket, so the port is never released; removed listeners stop accepting at once and drain their connections. TCP stream sessions survive backend/TLS/limit changes and keep their old backend until they end; UDP sessions are re-created on the next datagram. HTTP/3 endpoints are recreated live when socket-level settings change (UDP buffers, higher connection cap). Stream counters survive live changes.

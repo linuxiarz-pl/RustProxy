@@ -7934,3 +7934,7 @@ html[data-button-style=compact] .file-log-tab {
   margin: 0;
   color: var(--notice-text);
 }
+.field-grid .field-help {
+  margin: -4px 0 10px;
+  line-height: 1.5;
+}

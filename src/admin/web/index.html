@@ -3141,10 +3141,10 @@
                                             <span class="pill" id="cache-memory-preset-selected">-</span>
                                             <span class="pill" id="cache-memory-detected">-</span>
                                         </div>
-                                        <p class="fine" data-i18n="cacheMemorySizingHelp">Presets use the effective
-                                            memory available to RustProxy (host RAM capped by cgroup when present). They
-                                            tune HOT, transient RAM, object size, entry count and the demotion queue;
-                                            the COLD disk budget is left unchanged.</p>
+                                        <p class="fine" data-i18n="cacheMemorySizingHelp">Presets start from the
+                                            effective RAM (host RAM capped by cgroup), keep a reserve for the system and
+                                            RustProxy itself, and fit HOT + transient RAM + about 2 KiB of bookkeeping
+                                            per object into the rest. The COLD disk tier is not changed.</p>
                                         <div class="form-actions">
                                             <button class="outline" data-cache-memory-preset="conservative"
                                                 data-i18n="cachePresetConservative" type="button">Conservative</button>
@@ -3152,6 +3152,8 @@
                                                 data-i18n="cachePresetRecommended" type="button">Recommended</button>
                                             <button class="outline" data-cache-memory-preset="performance"
                                                 data-i18n="cachePresetPerformance" type="button">Performance</button>
+                                            <button class="outline" data-cache-memory-preset="dedicated"
+                                                data-i18n="cachePresetDedicated" type="button">Dedicated cache server</button>
                                         </div>
                                         <p class="fine" id="cache-memory-preset-summary">-</p>
                                     </div>
@@ -3159,20 +3161,20 @@
                                     <div class="field-grid">
                                         <div><label data-i18n="cacheMemory" for="cache-memory">HOT allocated budget
                                                 (MiB)</label><input id="cache-memory" min="0.0625" required=""
-                                                step="0.0625" type="number" /></div>
+                                                step="0.0625" type="number" /><p class="fine field-help" data-i18n="cacheMemoryHelp">Maximum RAM for cached objects (bodies, headers and index). This is the main cache size.</p></div>
                                         <div><label data-i18n="cacheTransientLimit"
                                                 for="cache-transient-memory">Transient RAM budget (MiB)</label><input
                                                 id="cache-transient-memory" min="0.0625" required="" step="0.0625"
-                                                type="number" /></div>
+                                                type="number" /><p class="fine field-help" data-i18n="cacheTransientLimitHelp">Extra RAM for responses being downloaded into the cache and for HOT↔COLD transfers. Must be at least the maximum object size.</p></div>
                                         <div><label data-i18n="cacheObject" for="cache-object">Maximum object
                                                 (KiB)</label><input id="cache-object" min="1" required=""
-                                                type="number" /></div>
+                                                type="number" /><p class="fine field-help" data-i18n="cacheObjectHelp">Largest single response stored in the cache. Bigger responses are passed to the client but not cached.</p></div>
                                         <div><label data-i18n="cacheEntries" for="cache-entries">Maximum
-                                                entries</label><input id="cache-entries" max="16384" min="1" required=""
-                                                type="number" /></div>
+                                                entries</label><input id="cache-entries" max="262144" min="1" required=""
+                                                type="number" /><p class="fine field-help" data-i18n="cacheEntriesHelp">How many objects (files/responses) the HOT tier may hold at once. Each costs roughly 2 KiB of RAM for bookkeeping.</p></div>
                                         <div><label data-i18n="cacheEvictionLimit" for="cache-eviction-limit">LRU
                                                 removals per admission</label><input id="cache-eviction-limit"
-                                                max="4096" min="1" required="" type="number" /></div>
+                                                max="4096" min="1" required="" type="number" /><p class="fine field-help" data-i18n="cacheEvictionLimitHelp">When the cache is full, at most this many old objects are removed to make room for one new object.</p></div>
                                         <div><label data-i18n="cacheAutoTrimAfter" for="cache-auto-trim-after">Idle age
                                                 before HOT trim (seconds)</label><input id="cache-auto-trim-after"
                                                 max="86400" min="5" required="" type="number" /></div>
@@ -3259,13 +3261,17 @@
                                             <h3 data-i18n="cacheColdPresetTitle">COLD policy preset</h3>
                                             <span class="pill" id="cache-cold-preset-selected">-</span>
                                         </div>
-                                        <p class="fine" data-i18n="cacheColdPresetHelp">The recommended policy enables
-                                            idle/LRU/shutdown demotion, uses a queue sized from transient RAM and
-                                            conservative GC timings. Disk path, disk budget and object limit are left
-                                            unchanged.</p>
+                                        <p class="fine" data-i18n="cacheColdPresetHelp">Presets enable demotion of idle,
+                                            LRU-evicted and shutdown objects (not age-based), set the disk budget, object
+                                            limit, GC pace and a queue sized from transient RAM. Free disk space is not
+                                            detected – check it before applying. The path is not changed.</p>
                                         <div class="form-actions">
+                                            <button class="outline" data-cache-cold-preset="light"
+                                                data-i18n="cacheColdPresetLight" type="button">Light (2 GiB)</button>
                                             <button class="outline" data-cache-cold-preset="recommended"
-                                                data-i18n="cachePresetRecommended" type="button">Recommended</button>
+                                                data-i18n="cacheColdPresetRecommended" type="button">Recommended (8 GiB)</button>
+                                            <button class="outline" data-cache-cold-preset="large"
+                                                data-i18n="cacheColdPresetLarge" type="button">Large (32 GiB)</button>
                                         </div>
                                     </div>
                                     <label class="check"><input class="switch" id="cache-cold-enabled"

@@ -228,7 +228,7 @@ The cache is controlled globally (`cache`) and enabled per vhost (`vhosts[].cach
 |---|---|---|
 | `max_bytes` | 512 MiB | HOT tier in RAM. Process memory is always larger than this (connections, TLS, allocator); see [Performance: where the memory goes](PERFORMANCE.md#where-the-memory-goes). |
 | `max_object_bytes` | 16 MiB | Larger responses are streamed and not stored. |
-| `max_entries` | 16384 | Upper limit of objects (1..16384). |
+| `max_entries` | 16384 | Maximum number of objects in RAM (1..262144); each costs about 2 KiB of extra RAM. |
 | `cold_enabled`, `cold_path`, `cold_max_bytes` | on, `cache/cold` (inside the data directory), 10 GiB | COLD tier on disk: objects leave RAM after inactivity or under pressure and are read back on the next hit. Survives restarts. |
 | `default_ttl_seconds` | 0 | Only responses that the backend marks cacheable (`Cache-Control`, `Expires`) are stored, unless a rule sets a TTL. |
 | `max_ttl_seconds` | 86400 | Caps any TTL, also from rules. |

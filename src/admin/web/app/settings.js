@@ -66,8 +66,8 @@ function renderSettings() {
         $("cache-status-header").checked = !!c.expose_status; $("cache-hits-header").checked = !!c.expose_hits; $("cache-rfc-header").checked = !!c.expose_cache_status; $("cache-resident-age-header").checked = !!c.expose_resident_age; $("cache-only-hits").checked = !!c.expose_only_hits; $("cache-detailed-status").checked = !!c.expose_detailed_status;
         const viaHeader = c.via_header === undefined ? "RustProxy" : c.via_header;
         $("cache-via-enabled").checked = viaHeader !== null; $("cache-via-value").value = viaHeader || "RustProxy"; syncCacheVia();
-        setCacheMemoryPresetSelection(["conservative", "recommended", "performance"].includes(c.memory_preset) ? c.memory_preset : null);
-        setCacheColdPresetSelection(c.cold_preset === "recommended" ? "recommended" : null);
+        setCacheMemoryPresetSelection(CACHE_MEMORY_PRESETS.includes(c.memory_preset) ? c.memory_preset : null);
+        setCacheColdPresetSelection(CACHE_COLD_PRESETS.includes(c.cold_preset) ? c.cold_preset : null);
         syncColdCachePolicy();
         syncAdvancedCachePolicy();
         updateCacheMemorySizing();
@@ -224,25 +224,62 @@ function cacheMemoryHeadroom() {
     if (Number.isFinite(cgroupMax) && cgroupMax > 0 && Number.isFinite(cgroupCurrent) && cgroupCurrent >= 0) candidates.push(Math.max(0, cgroupMax - cgroupCurrent));
     return candidates.length ? Math.min(...candidates) : null;
 }
+const CACHE_MEMORY_PRESETS = ["conservative", "recommended", "performance", "dedicated"];
+const CACHE_COLD_PRESETS = ["light", "recommended", "large"];
+const CACHE_MAX_ENTRIES = 262144;
+const CACHE_ENTRY_OVERHEAD_KIB = 2;
+const CACHE_FRAGMENTATION = .08;
+// RAM left for the OS, RustProxy runtime, connections/TLS buffers, logs and GeoIP.
+function cacheMemoryReserveMiB(totalMiB) {
+    return Math.min(4096, Math.max(384, totalMiB * .10));
+}
+// RAM that HOT + transient + per-object overhead outside the HOT accounting may use.
+function cacheUsableMiB(totalMiB) {
+    return Math.max(totalMiB - cacheMemoryReserveMiB(totalMiB), totalMiB * .4);
+}
 function cachePresetValues(kind, bytes) {
-    const totalMiB = bytes / 1048576, profile = {
-        conservative: { ratio: .125, objectMiB: 8, eviction: 32 },
-        recommended: { ratio: .20, objectMiB: 16, eviction: 64 },
-        performance: { ratio: .30, objectMiB: 32, eviction: 128 }
-    }[kind] || { ratio: .20, objectMiB: 16, eviction: 64 };
-    const round16 = value => Math.max(16, Math.floor(value / 16) * 16);
-    const hot = Math.max(64, Math.min(round16(totalMiB * profile.ratio), round16(totalMiB * .5)));
-    const transient = Math.max(16, round16(hot * .25));
+    const totalMiB = bytes / 1048576, usable = cacheUsableMiB(totalMiB), profile = {
+        conservative: { hotShare: .20, transientShare: .05, avgObjectKiB: 64, objectMiB: 8, eviction: 32 },
+        recommended: { hotShare: .40, transientShare: .08, avgObjectKiB: 48, objectMiB: 16, eviction: 64 },
+        performance: { hotShare: .60, transientShare: .10, avgObjectKiB: 40, objectMiB: 32, eviction: 128 },
+        dedicated: { hotShare: .78, transientShare: .10, avgObjectKiB: 40, objectMiB: 64, eviction: 256 }
+    }[kind] || { hotShare: .40, transientShare: .08, avgObjectKiB: 48, objectMiB: 16, eviction: 64 };
+    const roundDown = value => value >= 256 ? Math.floor(value / 32) * 32 : Math.max(16, Math.floor(value / 16) * 16);
+    const entriesFor = hotMiB => Math.max(1024, Math.min(CACHE_MAX_ENTRIES, Math.floor(hotMiB * 1024 / profile.avgObjectKiB / 1024) * 1024));
+    const transient = Math.max(16, Math.min(2048, roundDown(usable * profile.transientShare)));
+    let hot = Math.max(64, roundDown(usable * profile.hotShare));
+    let entries = entriesFor(hot);
+    // Keep HOT + transient + bookkeeping outside the HOT estimate (~2 KiB/object) + allocator slack inside usable RAM.
+    const footprint = () => hot * (1 + CACHE_FRAGMENTATION) + transient + entries * CACHE_ENTRY_OVERHEAD_KIB / 1024;
+    if (footprint() > usable) {
+        hot = Math.max(64, roundDown((usable - transient - entries * CACHE_ENTRY_OVERHEAD_KIB / 1024) / (1 + CACHE_FRAGMENTATION)));
+        entries = entriesFor(hot);
+    }
     const queue = Math.max(8, Math.floor((transient * .5) / 8) * 8);
-    const objectMiB = Math.max(1, Math.min(profile.objectMiB, Math.floor(hot / 16)));
-    const entries = Math.max(1024, Math.min(16384, Math.round(hot * 16)));
-    return { hot, transient, queue, objectKiB: objectMiB * 1024, entries, eviction: profile.eviction };
+    const objectMiB = Math.max(1, Math.min(profile.objectMiB, Math.floor(transient / 4), Math.floor(hot / 16)));
+    return { hot, transient, queue, objectKiB: objectMiB * 1024, entries, eviction: profile.eviction, avgObjectKiB: profile.avgObjectKiB, footprint: Math.round(footprint()), usable: Math.round(usable) };
+}
+function cacheColdPresetValues(kind, bytes, transientMiB) {
+    const profile = {
+        light: { diskMiB: 2048, entries: 20000, after: 600, gcInterval: 120, gcDelete: 128, queueShare: .25 },
+        recommended: { diskMiB: 8192, entries: 100000, after: 300, gcInterval: 60, gcDelete: 256, queueShare: .5 },
+        large: { diskMiB: 32768, entries: 400000, after: 180, gcInterval: 30, gcDelete: 1024, queueShare: .5 }
+    }[kind] || null;
+    if (!profile) return null;
+    // The COLD index stays in RAM (~1 KiB per object): keep it below ~10% of effective RAM.
+    const ramCap = bytes ? Math.max(5000, Math.floor(bytes / 1048576 * .10 * 1024 / 1000) * 1000) : profile.entries;
+    const transient = Number.isFinite(transientMiB) && transientMiB > 0 ? transientMiB : 64;
+    const queue = Math.min(transient, Math.max(1, Math.floor(transient * profile.queueShare / 8) * 8 || Math.min(transient, 8)));
+    return { ...profile, entries: Math.min(profile.entries, ramCap), queue };
 }
 function cacheMemoryPresetName(kind) {
-    return kind ? t({ conservative: "cachePresetConservative", recommended: "cachePresetRecommended", performance: "cachePresetPerformance" }[kind]) : t("cachePresetCustom");
+    return kind ? t({ conservative: "cachePresetConservative", recommended: "cachePresetRecommended", performance: "cachePresetPerformance", dedicated: "cachePresetDedicated" }[kind]) : t("cachePresetCustom");
+}
+function cacheColdPresetName(kind) {
+    return kind ? t({ light: "cacheColdPresetLight", recommended: "cachePresetRecommended", large: "cacheColdPresetLarge" }[kind]) : t("cachePresetCustom");
 }
 function setCacheMemoryPresetSelection(kind) {
-    selectedCacheMemoryPreset = ["conservative", "recommended", "performance"].includes(kind) ? kind : null;
+    selectedCacheMemoryPreset = CACHE_MEMORY_PRESETS.includes(kind) ? kind : null;
     document.querySelectorAll("[data-cache-memory-preset]").forEach(button => {
         const active = button.dataset.cacheMemoryPreset === selectedCacheMemoryPreset;
         button.classList.toggle("primary", active); button.classList.toggle("outline", !active);
@@ -252,14 +289,14 @@ function setCacheMemoryPresetSelection(kind) {
     if (badge) badge.textContent = `${t("cachePresetSelected")}: ${cacheMemoryPresetName(selectedCacheMemoryPreset)}`;
 }
 function setCacheColdPresetSelection(kind) {
-    selectedCacheColdPreset = kind === "recommended" ? "recommended" : null;
+    selectedCacheColdPreset = CACHE_COLD_PRESETS.includes(kind) ? kind : null;
     document.querySelectorAll("[data-cache-cold-preset]").forEach(button => {
         const active = button.dataset.cacheColdPreset === selectedCacheColdPreset;
         button.classList.toggle("primary", active); button.classList.toggle("outline", !active);
         button.setAttribute("aria-pressed", String(active));
     });
     const badge = $("cache-cold-preset-selected");
-    if (badge) badge.textContent = `${t("cachePresetSelected")}: ${selectedCacheColdPreset ? t("cachePresetRecommended") : t("cachePresetCustom")}`;
+    if (badge) badge.textContent = `${t("cachePresetSelected")}: ${cacheColdPresetName(selectedCacheColdPreset)}`;
 }
 function updateCacheMemorySizing() {
     window.rustProxySettingsFlow?.renderCache?.();
@@ -278,12 +315,17 @@ function updateCacheMemorySizing() {
     }
     buttons.forEach(button => { button.disabled = false; });
     badge.textContent = `${detected.cgroupLimited ? t("cacheMemoryCgroup") : t("cacheMemoryDetected")}: ${fmtBytes(detected.bytes)}`;
-    const recommended = cachePresetValues("recommended", detected.bytes);
-    $("cache-memory-preset-summary").textContent = `${t("cacheMemoryRecommendedFor")} HOT ${recommended.hot} MiB / ${t("cachePresetTransientShort")} ${recommended.transient} MiB / ${t("cachePresetObjectShort")} ${recommended.objectKiB / 1024} MiB / ${t("cachePresetQueueShort")} ${recommended.queue} MiB`;
+    const summary = CACHE_MEMORY_PRESETS.map(kind => {
+        const preset = cachePresetValues(kind, detected.bytes);
+        return `${cacheMemoryPresetName(kind)}: HOT ${preset.hot} MiB, ${t("cachePresetTransientShort")} ${preset.transient} MiB, ${preset.entries.toLocaleString()} ${t("cachePresetEntriesShort")}, ${t("cachePresetObjectShort")} ${preset.objectKiB / 1024} MiB (~${preset.footprint} MiB ${t("cachePresetTotalShort")})`;
+    });
+    $("cache-memory-preset-summary").textContent = `${t("cacheMemoryPresetBudget")} ${Math.round(cacheUsableMiB(detected.bytes / 1048576))} MiB. ${summary.join(" · ")}`;
     const hot = Number($("cache-memory")?.value) * 1048576, transient = Number($("cache-transient-memory")?.value) * 1048576;
     const queue = Number($("cache-cold-queue-bytes")?.value) * 1048576;
     const object = Number($("cache-object")?.value) * 1024;
-    const high = Number.isFinite(hot + transient) && hot + transient > detected.bytes * .35;
+    const entries = Number($("cache-entries")?.value) || 0;
+    const footprint = hot * (1 + CACHE_FRAGMENTATION) + transient + entries * CACHE_ENTRY_OVERHEAD_KIB * 1024;
+    const high = Number.isFinite(footprint) && footprint > cacheUsableMiB(detected.bytes / 1048576) * 1048576;
     const invalidQueue = Number.isFinite(queue) && Number.isFinite(transient) && queue > transient;
     const objectOverTransient = Number.isFinite(object) && Number.isFinite(transient) && object > transient;
     const headroom = cacheMemoryHeadroom();
@@ -294,7 +336,7 @@ function updateCacheMemorySizing() {
     if (invalidQueue) warning.textContent = t("cacheQueueOverTransientWarning");
     else if (objectOverTransient) warning.textContent = t("cacheObjectOverTransientWarning");
     else if (lowHeadroom) warning.textContent = `${t("cacheMemoryHeadroomWarning")} ${fmtBytes(additionalBudget)} / ${fmtBytes(headroom)}.`;
-    else if (high) warning.textContent = `${t("cacheMemoryHighWarning")} ${fmtBytes(hot + transient)} / ${fmtBytes(detected.bytes)}.`;
+    else if (high) warning.textContent = `${t("cacheMemoryHighWarning")} ~${fmtBytes(footprint)} / ${fmtBytes(detected.bytes)}.`;
 }
 function applyCacheMemoryPreset(kind) {
     const detected = effectiveCacheMemory(); if (!detected || detected.bytes < 256 * 1048576) return;
@@ -309,17 +351,18 @@ function syncCacheVia() {
     const enabled = $("cache-via-enabled")?.checked;
     if ($("cache-via-value")) $("cache-via-value").disabled = !enabled;
 }
-function applyRecommendedColdCachePreset() {
-    const transient = Number($("cache-transient-memory").value);
-    const queue = Number.isFinite(transient) && transient > 0 ? Math.max(0.0625, Math.floor((transient * .5) / 8) * 8 || Math.min(transient, 8)) : 32;
+function applyColdCachePreset(kind) {
+    const preset = cacheColdPresetValues(kind, effectiveCacheMemory()?.bytes, Number($("cache-transient-memory").value));
+    if (!preset) return;
     $("cache-cold-enabled").checked = true;
     if (!$("cache-cold-path").value.trim()) $("cache-cold-path").value = "cache/cold";
     $("cache-cold-on-idle").checked = true; $("cache-cold-on-age").checked = false;
     $("cache-cold-on-lru").checked = true; $("cache-cold-on-shutdown").checked = true;
-    $("cache-cold-after").value = 300; $("cache-cold-max-hot").value = 3600;
-    $("cache-cold-gc-interval").value = 60; $("cache-cold-gc-max-delete").value = 256;
-    $("cache-cold-queue-bytes").value = Math.min(queue, transient || queue);
-    setCacheColdPresetSelection("recommended");
+    $("cache-cold-bytes").value = preset.diskMiB; $("cache-cold-entries").value = preset.entries;
+    $("cache-cold-after").value = preset.after; $("cache-cold-max-hot").value = 3600;
+    $("cache-cold-gc-interval").value = preset.gcInterval; $("cache-cold-gc-max-delete").value = preset.gcDelete;
+    $("cache-cold-queue-bytes").value = preset.queue;
+    setCacheColdPresetSelection(kind);
     syncColdCachePolicy(); setSettingsDirty("cache-form"); updateCacheMemorySizing();
 }
 function transformPresetValues(kind) {
@@ -758,11 +801,11 @@ $("log-file-per-vhost").addEventListener("change", syncLoggingFileMode);
 for (const id of ["cache-cold-enabled", "cache-cold-on-idle", "cache-cold-on-age"]) $(id).addEventListener("change", syncColdCachePolicy);
 $("cache-via-enabled").addEventListener("change", syncCacheVia);
 document.querySelectorAll("[data-cache-memory-preset]").forEach(button => button.addEventListener("click", () => applyCacheMemoryPreset(button.dataset.cacheMemoryPreset)));
-document.querySelectorAll("[data-cache-cold-preset]").forEach(button => button.addEventListener("click", applyRecommendedColdCachePreset));
+document.querySelectorAll("[data-cache-cold-preset]").forEach(button => button.addEventListener("click", () => applyColdCachePreset(button.dataset.cacheColdPreset)));
 document.querySelectorAll("[data-transform-preset]").forEach(button => button.addEventListener("click", () => applyTransformPreset(button.dataset.transformPreset)));
 for (const id of ["cache-memory", "cache-transient-memory", "cache-object", "cache-entries", "cache-eviction-limit"]) $(id).addEventListener("input", () => { setCacheMemoryPresetSelection(null); updateCacheMemorySizing(); });
 $("cache-cold-queue-bytes").addEventListener("input", () => { setCacheMemoryPresetSelection(null); setCacheColdPresetSelection(null); updateCacheMemorySizing(); });
-for (const id of ["cache-cold-enabled", "cache-cold-on-idle", "cache-cold-on-age", "cache-cold-on-lru", "cache-cold-on-shutdown", "cache-cold-after", "cache-cold-max-hot", "cache-cold-gc-interval", "cache-cold-gc-max-delete"]) {
+for (const id of ["cache-cold-enabled", "cache-cold-on-idle", "cache-cold-on-age", "cache-cold-on-lru", "cache-cold-on-shutdown", "cache-cold-bytes", "cache-cold-entries", "cache-cold-after", "cache-cold-max-hot", "cache-cold-gc-interval", "cache-cold-gc-max-delete"]) {
     for (const event of ["input", "change"]) $(id).addEventListener(event, () => setCacheColdPresetSelection(null));
 }
 for (const id of ["transform-memory-budget", "transform-max-body", "transform-max-inflight"]) $(id).addEventListener("input", () => { setTransformPresetSelection(null); updateTransformResourceSizing(); });

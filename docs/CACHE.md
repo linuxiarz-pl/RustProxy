@@ -361,6 +361,8 @@ Server-Timing: proxy;dur=2.31, upstream;dur=1.94, proxy-cache;desc="MISS"
 ## Advanced behavior
 
 - **Budget limits:** HOT RAM capacity, object count/size, transient fill memory and optional COLD byte/object limits. Configure based on real workload and monitor disk/RSS.
+- **Memory presets (Settings / Cache / Memory and limits):** the panel takes the effective RAM (host RAM capped by cgroup), keeps a reserve for the system and RustProxy (10%, min 384 MiB, max 4 GiB) and fits HOT RAM + transient RAM + about 2 KiB per object + ~8% allocator slack into the rest. **Conservative / Recommended / Performance / Dedicated cache server** use roughly 20 / 40 / 60 / 78% of that budget for HOT and assume an average object of 64 / 48 / 40 / 40 KiB to size `max_entries` (max 262144). On 3 GiB RAM, Dedicated gives about 2 GiB HOT and 53k objects. Presets only fill the fields; the numeric values are authoritative.
+- **COLD presets:** **Light** (2 GiB / 20k objects), **Recommended** (8 GiB / 100k) and **Large** (32 GiB / 400k) enable idle, LRU and shutdown demotion and leave age-based demotion (`cold_on_age`) off. The COLD index uses about 1 KiB of RAM per object, so the object limit is capped to ~10% of RAM. Free disk space is not checked.
 - **HOT/COLD movement:** entries may be demoted, recovered or expired; a periodic/explicit COLD cleanup is available. Cache storage is not a permanent archive.
 - **Request collapsing:** eligible concurrent MISS requests can share a bounded fill, limiting origin bursts.
 - **Stale-if-error and refresh:** conditional options can help on eligible backend failures, but are not an unconditional stale-serving guarantee. Web Server local-file validation has a distinct policy.
