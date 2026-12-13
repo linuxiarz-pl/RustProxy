@@ -141,6 +141,42 @@ mod cache_rules_tests {
     }
 
     #[test]
+    fn rule_ttl_counts_from_storage_like_varnish_beresp_ttl() {
+        // Upstream Varnish/CDN answers with Age 583 and s-maxage 1800; a rule (VCL
+        // `set beresp.ttl = 60s; set beresp.grace = 30s;`) must keep the object for 60 s from
+        // now instead of treating it as expired on arrival.
+        let settings = Settings::default();
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            http::header::CACHE_CONTROL,
+            HeaderValue::from_static("max-age=0, public, s-maxage=1800, stale-while-revalidate=600"),
+        );
+        headers.insert(http::header::AGE, HeaderValue::from_static("583"));
+        let rule = ResponseOverrides {
+            ttl: Some(60),
+            grace: Some(30),
+            ..ResponseOverrides::NONE
+        };
+        let planned =
+            plan_with(StatusCode::OK, &headers, &settings, Duration::ZERO, &rule).unwrap();
+        assert_eq!(planned.remaining_ttl(), 60);
+        assert_eq!(planned.grace(), 30);
+
+        // Origin freshness keeps RFC 9111 aging: 1800 - 583 seconds remain.
+        let origin = plan(StatusCode::OK, &headers, &settings, Duration::ZERO).unwrap();
+        assert_eq!(origin.remaining_ttl(), 1800 - 583);
+
+        // The rule TTL stays bounded by max_ttl_seconds, counted from storage.
+        let capped = Settings {
+            max_ttl_seconds: 30,
+            ..Settings::default()
+        };
+        let planned =
+            plan_with(StatusCode::OK, &headers, &capped, Duration::ZERO, &rule).unwrap();
+        assert_eq!(planned.remaining_ttl(), 30);
+    }
+
+    #[test]
     fn response_overrides_force_ttl_and_ignore_cache_control() {
         let settings = Settings::default();
         let mut headers = HeaderMap::new();

@@ -23,8 +23,12 @@ fn annotate_cache_shares(document: &mut Value, previous: &mut CacheCounters) {
         // A counter that went down was reset (restart, statistics reset): count it from zero.
         let delta: [u64; 3] =
             std::array::from_fn(|i| current[i].checked_sub(before[i]).unwrap_or(current[i]));
-        let total = delta.iter().fold(0u64, |sum, value| sum.saturating_add(*value));
-        let Some(fields) = cache.as_object_mut() else { return };
+        let total = delta
+            .iter()
+            .fold(0u64, |sum, value| sum.saturating_add(*value));
+        let Some(fields) = cache.as_object_mut() else {
+            return;
+        };
         let percent = |part: u64, whole: u64| {
             if whole == 0 {
                 Value::Null
@@ -50,7 +54,9 @@ fn annotate_cache_shares(document: &mut Value, previous: &mut CacheCounters) {
         .and_then(Value::as_object_mut)
     {
         for (id, metrics) in vhosts.iter_mut() {
-            let Some(cache) = metrics.get_mut("cache") else { continue };
+            let Some(cache) = metrics.get_mut("cache") else {
+                continue;
+            };
             if let Some(current) = read(cache) {
                 annotate(cache, current, previous.get(id).copied());
                 seen.insert(id.clone(), current);

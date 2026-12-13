@@ -2,6 +2,12 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.49.5 - Rule TTL counted from storage, like Varnish
+
+- **Fix:** a TTL set by a cache rule or an imported `set beresp.ttl` was reduced by the upstream `Age` header. Behind another cache (Varnish, CDN) that answers with a large `Age`, every response with `Age` above TTL + grace was treated as already expired and never stored, so the cache produced only MISS (for example `Age: 583` with `set beresp.ttl = 60s; set beresp.grace = 30s;`). A rule TTL is now the remaining lifetime from the moment RustProxy stores the object, as in Varnish (`beresp.ttl`), Fastly, nginx `proxy_cache_valid` and CDN edge TTLs. It is still bounded by `max_ttl_seconds`.
+- Unchanged: freshness from origin headers (`s-maxage`, `max-age`, `Expires`) and the fallback TTL keep RFC 9111 aging and are reduced by `Age`; the delivered `Age` continues from the upstream value; rule grace is unchanged.
+- Effect after upgrade: such responses are now stored and served as HIT for the rule TTL, so hit ratio rises and backend requests drop for those URLs. Review rules with a long TTL in front of a cache that sends old objects.
+
 ## 0.49.4 - Cache share metrics always listed in Explorer
 
 - **Fix:** `hit_percent`, `miss_percent`, `bypass_percent` and `hit_ratio_percent` (added in 0.49.3) were missing from the Explorer metric list for most vhosts. Explorer lists the fields of the newest and oldest sample in the range, and 0.49.3 left the fields out of a sample when the vhost had no cache decisions in that interval. They are now always stored (from the second sample after start) and are `null` for an interval without cache decisions, which Explorer lists and draws as a gap instead of 0 %.

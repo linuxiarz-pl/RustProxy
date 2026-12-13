@@ -207,7 +207,12 @@ pub fn plan_with(
         Some(v) => httpdate::parse_http_date(v.to_str().ok()?).ok()?,
         None => now,
     };
-    let declared_ttl = if let Some(ttl) = overrides.ttl {
+    // A TTL set by a cache rule / VCL `set beresp.ttl` is the object's remaining lifetime from
+    // the moment it is stored, as in Varnish (VRT_l_beresp_ttl), Fastly, nginx
+    // `proxy_cache_valid` and CDN edge TTLs: the upstream `Age` is added back below. Origin
+    // freshness (s-maxage, max-age, Expires) and the fallback TTL keep RFC 9111 aging.
+    let rule_ttl = overrides.ttl;
+    let declared_ttl = if let Some(ttl) = rule_ttl {
         Some(ttl)
     } else if forced {
         (settings.default_ttl_seconds > 0).then_some(settings.default_ttl_seconds)
@@ -238,6 +243,10 @@ pub fn plan_with(
     let corrected_age_value = Duration::from_secs(age).saturating_add(response_delay);
     let initial_age = apparent_age.max(corrected_age_value);
 
+    let declared_ttl = match rule_ttl {
+        Some(ttl) => Some(ttl.saturating_add(initial_age.as_secs())),
+        None => declared_ttl,
+    };
     let ttl = match declared_ttl {
         Some(value) => value.min(
             initial_age

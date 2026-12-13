@@ -115,7 +115,7 @@ Do **not** use an unanchored regex such as `req.http.Cookie ~ "__cf_bm"` with `u
 
 | Statement | Status | Cache/storage effect |
 |---|---|---|
-| `set beresp.ttl = 30s;` | Supported | Freshness override in seconds, bounded by configured limits; recognized units `ms`, `s`, `m`, `h`, `d`, `w`, `y`, plus bare seconds. Rounded to full seconds. Does **not** rewrite `Cache-Control` for browsers. |
+| `set beresp.ttl = 30s;` | Supported | Freshness override in seconds counted from storage, like Varnish (an upstream `Age` does not shorten it since 0.49.5), bounded by `max_ttl_seconds`; recognized units `ms`, `s`, `m`, `h`, `d`, `w`, `y`, plus bare seconds. Rounded to full seconds. Does **not** rewrite `Cache-Control` for browsers. |
 | `set beresp.grace = 5m;` | Supported | Grace override, within RustProxy limits; not Varnish's complete grace/keep lifecycle. |
 | `set beresp.uncacheable = true;` | Supported | Prohibits shared storage for the matching response. |
 | `set beresp.uncacheable = false;` | Supported, RustProxy-specific | Reverses **an earlier cache-rule-induced** no-store action. Does not nullify origin `private`, `no-store`, `Set-Cookie` or another admission barrier. |

@@ -56,7 +56,10 @@ fn extracts_only_enabled_kinds() {
     );
     assert_eq!(backend.gauges[..2], [Some(3.0), Some(3.0)]);
     let web = find(Kind::Web, "site");
-    assert_eq!(web.counters[..5], [Some(9), Some(1), None, Some(99), Some(900)]);
+    assert_eq!(
+        web.counters[..5],
+        [Some(9), Some(1), None, Some(99), Some(900)]
+    );
     assert!(web.counters[5..].iter().all(Option::is_none));
     let docker = find(Kind::Docker, "d1");
     assert_eq!(docker.counters[0], Some(5));
@@ -123,8 +126,19 @@ fn held_observations_are_folded_into_written_gauge_statistics() {
 
 #[test]
 fn counter_slots_match_extractor_offsets() {
-    assert_eq!(COUNTERS[5..9], ["cache_hits", "cache_misses", "cache_bypasses", "cache_saved_bytes"]);
-    assert_eq!(COUNTERS[9..], ["transform_applied", "transform_saved_bytes"]);
+    assert_eq!(
+        COUNTERS[5..9],
+        [
+            "cache_hits",
+            "cache_misses",
+            "cache_bypasses",
+            "cache_saved_bytes"
+        ]
+    );
+    assert_eq!(
+        COUNTERS[9..],
+        ["transform_applied", "transform_saved_bytes"]
+    );
 }
 
 #[test]
@@ -192,8 +206,7 @@ async fn create_adds_new_counter_columns_to_an_existing_history() {
         .map(|name| format!("{name} INTEGER"))
         .chain(GAUGES.iter().map(|name| format!("{name} REAL")))
         .chain(GAUGES.iter().flat_map(|name| {
-            ["min REAL", "max REAL", "sum REAL", "n INTEGER"]
-                .map(|part| format!("{name}_{part}"))
+            ["min REAL", "max REAL", "sum REAL", "n INTEGER"].map(|part| format!("{name}_{part}"))
         }))
         .collect::<Vec<_>>()
         .join(", ");
@@ -204,10 +217,12 @@ async fn create_adds_new_counter_columns_to_an_existing_history() {
     .execute(&pool)
     .await
     .unwrap();
-    sqlx::query("INSERT INTO entity_samples (kind, id, at, requests) VALUES ('vhost', 'app', 1, 5)")
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "INSERT INTO entity_samples (kind, id, at, requests) VALUES ('vhost', 'app', 1, 5)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     super::create(&pool).await.unwrap();
     super::create(&pool).await.unwrap();
     let columns: Vec<String> =

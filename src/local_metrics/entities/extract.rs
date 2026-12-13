@@ -50,7 +50,9 @@ fn cache_domains(rows: &mut Vec<Row>, status: &Value) {
             // Requests = every cache decision, so generic sorting and sparklines work.
             row.counters[0] = row.counters[CACHE_SLOTS..CACHE_SLOTS + 3]
                 .iter()
-                .try_fold(0i64, |sum, value| value.map(|value| sum.saturating_add(value)));
+                .try_fold(0i64, |sum, value| {
+                    value.map(|value| sum.saturating_add(value))
+                });
             rows.push(row);
         }
     }
