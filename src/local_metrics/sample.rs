@@ -122,8 +122,14 @@ impl SampleBucket {
             "observations": self.observations,
             "gauges": gauges,
         });
+        let entities = entities::extract(&self.last, self.kinds);
+        // Per-domain cache counters can hold thousands of entries; they are stored as
+        // entity rows only and never inflate the global sample document.
+        if let Some(root) = self.last.as_object_mut() {
+            root.remove("vhost_cache_domains");
+        }
         let mut sample = Sample::encode(self.last_at, &self.last)?;
-        sample.entities = entities::extract(&self.last, self.kinds);
+        sample.entities = entities;
         Ok(sample)
     }
 }

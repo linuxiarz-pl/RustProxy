@@ -278,6 +278,13 @@ impl Cache {
     pub fn scope_totals(&self) -> BTreeMap<String, ScopeCacheTotals> {
         self.domain_stats.scope_totals()
     }
+    /// `(saved_body_bytes, stale, revalidated)` summed over every vhost and domain.
+    pub fn effect_totals(&self) -> (u64, u64, u64) {
+        self.domain_stats.effect_totals()
+    }
+    pub fn domain_totals(&self) -> BTreeMap<String, BTreeMap<String, ScopeCacheTotals>> {
+        self.domain_stats.domain_totals()
+    }
     pub fn record(&self, scope: &str, domain: &str, outcome: &str, reason: &'static str) {
         self.domain_stats.record(scope, domain, outcome, reason);
     }

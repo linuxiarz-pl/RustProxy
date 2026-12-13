@@ -193,7 +193,8 @@ window.rustProxyMetricsSeries = (() => {
                     "tls_handshake_errors", "active_connections", "http2_active_connections", "http3_active_connections", "rejected_connections", "rejected_requests",
                     "compression_br", "compression_gzip", "compression_zstd", "compression_deflate"].map(m),
                 ...["hits", "misses", "bypasses", "entries", "cold_entries", "resident_bytes", "hot_limit_bytes", "transient_bytes", "transient_limit_bytes",
-                    "cold_bytes", "cold_limit_bytes", "evictions", "expired", "fill_bytes_active", "cold_write_bytes_active", "cold_read_bytes_active"].map(c),
+                    "cold_bytes", "cold_limit_bytes", "evictions", "expired", "fill_bytes_active", "cold_write_bytes_active", "cold_read_bytes_active",
+                    "stored", "stale", "revalidated", "saved_body_bytes", "cold_hits"].map(c),
                 ...["applied", "cache_hits", "skipped", "errors", "examined", "duration_us", "original_bytes", "transformed_bytes", "saved_bytes"].map(x),
                 ...kinds.map(kind => x(`by_kind/${kind}`)), ...reasons.map(reason => x(`reasons/${reason}`)),
             ],
@@ -233,10 +234,14 @@ window.rustProxyMetricsSeries = (() => {
                         ["BYPASS", points => totalOf(points, c("bypasses")), count],
                         [tr("metricsHistoryHotPeak", "HOT peak"), points => peak(points, p => p.raw(c("resident_bytes"))), size],
                         [tr("metricsHistoryColdPeak", "COLD peak"), points => peak(points, p => p.raw(c("cold_bytes"))), size],
+                        [tr("metricsHistoryCacheSaved", "Saved by cache"), points => totalOf(points, c("saved_body_bytes")), size],
+                        ["STALE", points => totalOf(points, c("stale")), count],
                     ]),
                     charts: [
                         { title: ["localHistoryCacheRates", "HIT / MISS / BYPASS per second"], kind: "rate", values: [["HIT", p => p.rate(c("hits"))], ["MISS", p => p.rate(c("misses"))], ["BYPASS", p => p.rate(c("bypasses"))]] },
                         { title: ["metricsHistoryHitRatio", "Hit ratio"], kind: "percent", values: [["HIT %", hitRatio]] },
+                        { title: ["entityHistoryCacheSaved", "Backend bytes saved by cache"], kind: "bytes-rate", values: [[["metricsHistorySavedShort", "Saved"], p => p.rate(c("saved_body_bytes"))]] },
+                        { title: ["metricsHistoryCacheEffects", "Stored / STALE / REVALIDATED / COLD HIT per second"], kind: "rate", values: [[["metricsHistoryStored", "Stored"], p => p.rate(c("stored"))], ["STALE", p => p.rate(c("stale"))], ["REVALIDATED", p => p.rate(c("revalidated"))], ["COLD HIT", p => p.rate(c("cold_hits"))]] },
                         { title: ["metricsHistoryHotMemory", "HOT memory and limit"], kind: "bytes", values: [["HOT", p => p.raw(c("resident_bytes"))], [["metricsHistoryLimit", "Limit"], p => p.raw(c("hot_limit_bytes"))]] },
                         { title: ["metricsHistoryColdDisk", "COLD disk and limit"], kind: "bytes", values: [["COLD", p => p.raw(c("cold_bytes"))], [["metricsHistoryLimit", "Limit"], p => p.raw(c("cold_limit_bytes"))]] },
                         { title: ["metricsHistoryTransient", "Transient memory and limit"], kind: "bytes", values: [[["metricsHistoryTransientShort", "Transient"], p => p.raw(c("transient_bytes"))], [["metricsHistoryLimit", "Limit"], p => p.raw(c("transient_limit_bytes"))]] },
@@ -497,7 +502,7 @@ window.rustProxyMetricsSeries = (() => {
     const sectionNames = {
         metrics: ["metricsHistorySectionMetrics", "Proxy traffic"], system: ["metricsHistorySectionSystem", "System"], live_system: ["metricsHistorySectionLiveSystem", "System (live sampler)"],
         memory_allocator: ["metricsHistorySectionAllocator", "Memory allocator"], cache: ["metricsHistoryCacheTitle", "Cache"], transform_metrics: ["metricsHistoryTransformTitle", "Transformations"],
-        backend_pools: ["metricsHistoryFilterBackends", "Backends"], vhost_metrics: ["metricsHistoryFilterVhosts", "Vhosts"], web_server_metrics: ["metricsHistoryFilterWeb", "Web Services"],
+        backend_pools: ["metricsHistoryFilterBackends", "Backends"], vhost_metrics: ["metricsHistoryFilterVhosts", "Vhosts"], vhost_cache_totals: ["metricsHistorySectionVhostCache", "Cache per vhost"], vhost_transform_totals: ["metricsHistorySectionVhostTransform", "Transformations per vhost"], web_server_metrics: ["metricsHistoryFilterWeb", "Web Services"],
         docker: ["metricsHistorySectionDocker", "Docker"], streams: ["metricsHistorySectionStreams", "Streams"],
     };
     function parts(path) { return path.slice(1).split("/").map(part => part.startsWith("@") ? unescape(part.slice(1)) : part.startsWith("#") ? `[${part.slice(1)}]` : unescape(part)); }
@@ -523,12 +528,12 @@ window.rustProxyMetricsSeries = (() => {
         const shown = section === "docker" ? rest.filter(part => part !== "agents" && part !== "system") : rest;
         return [label(sectionNames[section] || section), ...shown.map(part => map.get(part) || part)].join(" / ") + peakSuffix(path);
     }
-    const counterPattern = /(^|_)(requests|errors|bytes_in|bytes_out|hits|misses|bypasses|connections|completed|completed_success|applied|skipped|examined|evictions|expired|duration_us|rejected|total|failures|successes|saved_bytes|original_bytes|transformed_bytes|rx_bytes|tx_bytes|cache_hits|by_kind|reasons)$|_total$|^compression_|^http\d_requests$|^tls_|^websocket_(bytes_in|bytes_out|errors|handshake_errors|total|h\d_total)$/;
+    const counterPattern = /(^|_)(requests|errors|bytes_in|bytes_out|hits|misses|bypasses|connections|completed|completed_success|applied|skipped|examined|evictions|expired|duration_us|rejected|total|failures|successes|saved_bytes|saved_body_bytes|stored|stale|revalidated|original_bytes|transformed_bytes|rx_bytes|tx_bytes|cache_hits|by_kind|reasons)$|_total$|^compression_|^http\d_requests$|^tls_|^websocket_(bytes_in|bytes_out|errors|handshake_errors|total|h\d_total)$/;
     function guessRate(path) {
         const [, ...rest] = parts(path);
         const field = rest.at(-1) || "";
         const parent = rest.at(-2) || "";
-        if (/active|percent|per_second|limit|_ms$|latency|load|running|count|bytes$/.test(field) && !/(^|_)(bytes_in|bytes_out|saved_bytes|original_bytes|transformed_bytes|rx_bytes|tx_bytes)$/.test(field)) return false;
+        if (/active|percent|per_second|limit|_ms$|latency|load|running|count|bytes$/.test(field) && !/(^|_)(bytes_in|bytes_out|saved_bytes|saved_body_bytes|original_bytes|transformed_bytes|rx_bytes|tx_bytes)$/.test(field)) return false;
         return counterPattern.test(field) || parent === "by_kind" || parent === "reasons" || parent === "status_classes";
     }
     function guessKind(path, rate) {

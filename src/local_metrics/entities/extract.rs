@@ -1,4 +1,4 @@
-use super::{Kind, Kinds, Row};
+use super::{Kind, Kinds, Row, CACHE_DOMAIN_SEPARATOR};
 use serde_json::Value;
 
 fn counter(value: Option<&Value>) -> Option<i64> {
@@ -26,17 +26,59 @@ fn traffic(row: &mut Row, metrics: &Value) {
     }
 }
 
+/// Cache counter slots (`cache_hits`, `cache_misses`, `cache_bypasses`, `cache_saved_bytes`).
+const CACHE_SLOTS: usize = 5;
+/// Transform counter slots (`transform_applied`, `transform_saved_bytes`).
+const TRANSFORM_SLOTS: usize = 9;
+
+fn cache_counters(row: &mut Row, totals: &Value) {
+    for (offset, field) in ["hits", "misses", "bypasses", "saved_body_bytes"]
+        .iter()
+        .enumerate()
+    {
+        row.counters[CACHE_SLOTS + offset] = counter(totals.get(*field));
+    }
+}
+
+fn cache_domains(rows: &mut Vec<Row>, status: &Value) {
+    let scopes = status.get("vhost_cache_domains").and_then(Value::as_object);
+    for (vhost, domains) in scopes.into_iter().flatten() {
+        for (domain, totals) in domains.as_object().into_iter().flatten() {
+            let id = format!("{vhost}{CACHE_DOMAIN_SEPARATOR}{domain}");
+            let mut row = Row::new(Kind::CacheDomain, &id);
+            cache_counters(&mut row, totals);
+            // Requests = every cache decision, so generic sorting and sparklines work.
+            row.counters[0] = row.counters[CACHE_SLOTS..CACHE_SLOTS + 3]
+                .iter()
+                .try_fold(0i64, |sum, value| value.map(|value| sum.saturating_add(value)));
+            rows.push(row);
+        }
+    }
+}
+
 pub fn extract(status: &Value, kinds: Kinds) -> Vec<Row> {
     let mut rows = Vec::new();
     let vhosts = status.get("vhost_metrics").and_then(Value::as_object);
     if kinds.vhosts {
+        let cache = status.get("vhost_cache_totals");
+        let transform = status.get("vhost_transform_totals");
         for (id, metrics) in vhosts.into_iter().flatten() {
             let mut row = Row::new(Kind::Vhost, id);
             traffic(&mut row, metrics);
             row.gauges[0] = gauge(metrics.get("active"));
             row.gauges[1] = gauge(metrics.get("p95_latency_ms"));
+            if let Some(totals) = cache.and_then(|all| all.get(id)) {
+                cache_counters(&mut row, totals);
+            }
+            if let Some(totals) = transform.and_then(|all| all.get(id)) {
+                row.counters[TRANSFORM_SLOTS] = counter(totals.get("applied"));
+                row.counters[TRANSFORM_SLOTS + 1] = counter(totals.get("saved_bytes"));
+            }
             rows.push(row);
         }
+    }
+    if kinds.cache_domains {
+        cache_domains(&mut rows, status);
     }
     if kinds.backends {
         let pools = status.get("backend_pools").and_then(Value::as_array);

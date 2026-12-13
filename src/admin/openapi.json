@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.49.1",
+    "version": "0.49.2",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -10782,7 +10782,7 @@
               "vhosts": {
                 "type": "boolean",
                 "default": false,
-                "description": "Requests, errors, bytes, active requests and p95 latency per vhost."
+                "description": "Requests, errors, bytes, active requests and p95 latency per vhost, plus cache HIT/MISS/BYPASS, backend bytes saved by the cache, applied transformations and bytes saved by transformations."
               },
               "backends": {
                 "type": "boolean",
@@ -10798,6 +10798,11 @@
                 "type": "boolean",
                 "default": false,
                 "description": "CPU, used memory, network rates and running containers per Docker agent, plus the summed traffic of its published pools."
+              },
+              "cache_domains": {
+                "type": "boolean",
+                "default": false,
+                "description": "Cache HIT/MISS/BYPASS and backend bytes saved per (vhost, domain) pair, stored as kind cache_domain with id \"<vhost id>/<domain>\"; requests holds the number of cache decisions. Limited to the 4096 pairs tracked by the cache statistics. The per-domain values are kept out of the global sample document."
               }
             }
           }
@@ -19081,8 +19086,8 @@
     "/api/metrics/local/entities": {
       "get": {
         "operationId": "get_local_metrics_entities",
-        "summary": "Read stored per-object history (vhost, backend pool, Web Service, Docker agent)",
-        "description": "Without id, lists object ids that have stored rows in the window. With id, returns at most 600 rows, oldest first, one per time bucket: counters (requests, errors, bytes_in, bytes_out, duration_us) are the newest stored values of the bucket and gauges (active, latency_ms, cpu_percent, memory_bytes, rx_bytes_per_second, tx_bytes_per_second) are [min, mean, max, last] over every observation of the bucket (null when the object has no value). Rows exist only where the object changed, so consecutive rows with equal counters mean no traffic. The step follows local_metrics.detail like /api/metrics/local/history. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens. Data stays readable after its collection option is switched off (collecting=false).",
+        "summary": "Read stored per-object history (vhost, backend pool, Web Service, Docker agent, cache domain)",
+        "description": "Without id, lists object ids that have stored rows in the window. With id, returns at most 600 rows, oldest first, one per time bucket: counters (requests, errors, bytes_in, bytes_out, duration_us, cache_hits, cache_misses, cache_bypasses, cache_saved_bytes, transform_applied, transform_saved_bytes; null when not applicable to the kind) are the newest stored values of the bucket and gauges (active, latency_ms, cpu_percent, memory_bytes, rx_bytes_per_second, tx_bytes_per_second) are [min, mean, max, last] over every observation of the bucket (null when the object has no value). Rows exist only where the object changed, so consecutive rows with equal counters mean no traffic. The step follows local_metrics.detail like /api/metrics/local/history. Available only when local_metrics.enabled is true and with an administrator session; not available to General API Bearer tokens. Data stays readable after its collection option is switched off (collecting=false).",
         "tags": [
           "Metrics"
         ],
@@ -19102,7 +19107,8 @@
                 "vhost",
                 "backend",
                 "web",
-                "docker"
+                "docker",
+                "cache_domain"
               ]
             }
           },
@@ -19332,7 +19338,8 @@
                 "vhost",
                 "backend",
                 "web",
-                "docker"
+                "docker",
+                "cache_domain"
               ]
             }
           },

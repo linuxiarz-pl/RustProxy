@@ -38,6 +38,7 @@ fn extracts_only_enabled_kinds() {
         backends: true,
         web: true,
         docker: true,
+        cache_domains: false,
     };
     let rows = extract(&status(42, 9.0), all);
     let find = |kind, id: &str| {
@@ -55,7 +56,8 @@ fn extracts_only_enabled_kinds() {
     );
     assert_eq!(backend.gauges[..2], [Some(3.0), Some(3.0)]);
     let web = find(Kind::Web, "site");
-    assert_eq!(web.counters, [Some(9), Some(1), None, Some(99), Some(900)]);
+    assert_eq!(web.counters[..5], [Some(9), Some(1), None, Some(99), Some(900)]);
+    assert!(web.counters[5..].iter().all(Option::is_none));
     let docker = find(Kind::Docker, "d1");
     assert_eq!(docker.counters[0], Some(5));
     assert_eq!(
@@ -117,4 +119,96 @@ fn held_observations_are_folded_into_written_gauge_statistics() {
     assert_eq!(resumed[0].0, 410);
     assert_eq!(resumed[0].1.aggregates[1].unwrap().sum, 60.0);
     assert_eq!(resumed[1].1.aggregates[1].unwrap().count, 1);
+}
+
+#[test]
+fn counter_slots_match_extractor_offsets() {
+    assert_eq!(COUNTERS[5..9], ["cache_hits", "cache_misses", "cache_bypasses", "cache_saved_bytes"]);
+    assert_eq!(COUNTERS[9..], ["transform_applied", "transform_saved_bytes"]);
+}
+
+#[test]
+fn vhost_rows_carry_cache_and_transform_counters_and_domains_are_opt_in() {
+    let mut value = status(10, 1.0);
+    value["vhost_cache_totals"] = serde_json::json!({
+        "app": {"hits": 7, "misses": 2, "bypasses": 1, "saved_body_bytes": 700}
+    });
+    value["vhost_transform_totals"] = serde_json::json!({
+        "app": {"applied": 4, "cache_hits": 1, "errors": 0, "saved_bytes": 40}
+    });
+    value["vhost_cache_domains"] = serde_json::json!({
+        "app": {
+            "a.example": {"hits": 5, "misses": 1, "bypasses": 0, "saved_body_bytes": 500},
+            "b.example": {"hits": 2, "misses": 1, "bypasses": 1, "saved_body_bytes": 200}
+        }
+    });
+    let vhosts = Kinds {
+        vhosts: true,
+        ..Kinds::default()
+    };
+    let rows = extract(&value, vhosts);
+    let app = rows.iter().find(|row| row.id == "app").unwrap();
+    assert_eq!(
+        app.counters[5..],
+        [Some(7), Some(2), Some(1), Some(700), Some(4), Some(40)]
+    );
+    let pool = rows.iter().find(|row| row.id == "pool-a").unwrap();
+    assert!(pool.counters[5..].iter().all(Option::is_none));
+    assert!(rows.iter().all(|row| row.kind != Kind::CacheDomain));
+
+    let domains = Kinds {
+        cache_domains: true,
+        ..Kinds::default()
+    };
+    let rows = extract(&value, domains);
+    assert_eq!(rows.len(), 2);
+    let a = rows.iter().find(|row| row.id == "app/a.example").unwrap();
+    assert_eq!(a.kind, Kind::CacheDomain);
+    assert_eq!(a.counters[0], Some(6));
+    assert_eq!(a.counters[5..9], [Some(5), Some(1), Some(0), Some(500)]);
+}
+
+#[tokio::test]
+async fn create_adds_new_counter_columns_to_an_existing_history() {
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    let legacy = COUNTERS[..5]
+        .iter()
+        .map(|name| format!("{name} INTEGER"))
+        .chain(GAUGES.iter().map(|name| format!("{name} REAL")))
+        .chain(GAUGES.iter().flat_map(|name| {
+            ["min REAL", "max REAL", "sum REAL", "n INTEGER"]
+                .map(|part| format!("{name}_{part}"))
+        }))
+        .collect::<Vec<_>>()
+        .join(", ");
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TABLE entity_samples (kind TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, \
+         {legacy}, PRIMARY KEY (kind, id, at)) WITHOUT ROWID"
+    )))
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO entity_samples (kind, id, at, requests) VALUES ('vhost', 'app', 1, 5)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    super::create(&pool).await.unwrap();
+    super::create(&pool).await.unwrap();
+    let columns: Vec<String> =
+        sqlx::query_scalar("SELECT name FROM pragma_table_info('entity_samples')")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    for name in COUNTERS {
+        assert!(columns.iter().any(|column| column == name), "{name}");
+    }
+    let kept: i64 = sqlx::query_scalar("SELECT requests FROM entity_samples WHERE id = 'app'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(kept, 5);
 }

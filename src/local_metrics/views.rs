@@ -30,6 +30,10 @@ const PROXY_SECTIONS: &[(&str, &[&str])] = &[
             "transient_bytes",
             "cold_bytes",
             "evictions",
+            "stored",
+            "stale",
+            "revalidated",
+            "saved_body_bytes",
         ],
     ),
     (
@@ -74,7 +78,16 @@ pub(super) fn history_view(status: Value, view: HistoryView) -> Value {
         HistoryView::Proxy => return proxy_history_view(status),
         HistoryView::Cache => (
             "cache",
-            &["hits", "misses", "bypasses", "resident_bytes", "cold_bytes"],
+            &[
+                "hits",
+                "misses",
+                "bypasses",
+                "resident_bytes",
+                "cold_bytes",
+                "stale",
+                "revalidated",
+                "saved_body_bytes",
+            ],
         ),
         HistoryView::Transform => (
             "transform_metrics",

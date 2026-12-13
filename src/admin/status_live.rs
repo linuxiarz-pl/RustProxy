@@ -159,17 +159,28 @@ pub(crate) fn local_metrics_snapshot(state: &App) -> Value {
     if let Some(view) = docker.as_mut().and_then(Value::as_object_mut) {
         view.remove("alerts");
     }
+    let mut cache = json!(state.cache.view());
+    let (saved_body_bytes, stale, revalidated) = state.cache.effect_totals();
+    if let Some(fields) = cache.as_object_mut() {
+        fields.insert("saved_body_bytes".into(), json!(saved_body_bytes));
+        fields.insert("stale".into(), json!(stale));
+        fields.insert("revalidated".into(), json!(revalidated));
+    }
     json!({
         "revision": snapshot.envelope.revision,
         "metrics": state.metrics.view(),
         "system": system_charts,
         "memory_allocator": crate::diagnostics::allocator_stats(),
         "live_system": live_chart_system_payload(state),
-        "cache": state.cache.view(),
+        "cache": cache,
         "transform_metrics": state.transform_metrics.total(),
         "backend_pools": backend_pools,
         "web_server_metrics": web_server_metrics_payload(&snapshot),
         "vhost_metrics": snapshot.vhost_metrics.iter().map(|(id, metrics)| (id.clone(), metrics.view())).collect::<std::collections::BTreeMap<_, _>>(),
+        "vhost_cache_totals": state.cache.scope_totals(),
+        "vhost_transform_totals": state.transform_metrics.scope_totals(),
+        // Removed again before the sample document is stored; see local_metrics::sample.
+        "vhost_cache_domains": if snapshot.envelope.config.local_metrics.entities.cache_domains { json!(state.cache.domain_totals()) } else { Value::Null },
         "streams": {
             "active": state.active_streams.load().iter().map(|stream| json!({
                 "id": &stream.id, "protocol": stream.protocol, "enabled": stream.enabled

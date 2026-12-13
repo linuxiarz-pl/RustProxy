@@ -2,6 +2,14 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.49.2 - Cache and transformation history per vhost and per domain
+
+- **Per-vhost cache and transformation history:** the per-object **Vhost traffic** option now also stores cache HIT/MISS/BYPASS, backend bytes saved by the cache, applied transformations and bytes saved by transformations. **Metrics history / Objects** shows, for a vhost with that activity, HIT/MISS/BYPASS per second, hit ratio, saved-bytes charts and hit-ratio/saved tiles with the change against the previous period.
+- **New opt-in option "Cache per domain"** (`local_metrics.entities.cache_domains`, off by default): HIT/MISS/BYPASS and saved bytes for every domain served by a vhost (kind `cache_domain`, id `<vhost id>/<domain>`, at most the 4096 pairs tracked by the cache statistics). The vhost view lists its domains in a **Cache per domain** table (decisions, HIT, MISS, BYPASS, hit ratio, saved bytes, trend); each domain has its own charts and a **Cache domains** filter. These rows are stored only as entity rows and never enlarge the global sample document.
+- **Server-wide cache history:** the proxy view adds backend bytes saved by the cache, stored objects, STALE, REVALIDATED and COLD HIT rates, plus **Saved by cache** and **STALE** tiles. The values are added to the stored `cache` section (`saved_body_bytes`, `stale`, `revalidated`) and are also available in the Explorer.
+- **Upgrade:** new `entity_samples` counter columns are added in place, so existing metrics history is kept. API: `GET /api/metrics/local/entities` and `/entities/summary` accept `kind=cache_domain` and return the new counter columns (null where not applicable).
+- OpenAPI schema, panel, translations, documentation and tests updated. Source-only change: not yet compiled or tested against a running binary in this drop.
+
 ## 0.49.1 - Cache memory and COLD presets based on real RAM budget
 
 - **Cache memory presets recalculated:** presets now subtract a reserve for the system and RustProxy itself (10% of effective RAM, at least 384 MiB, at most 4 GiB) and fit HOT RAM, transient RAM, about 2 KiB of bookkeeping per object and allocator slack into the rest, instead of using a fixed 12.5-30% share. Object counts follow an assumed average object size (64/48/40 KiB). Example for 3 GiB: Recommended ≈ 1 GiB HOT / 22.5k objects, Performance ≈ 1.6 GiB / 41k, Dedicated ≈ 2 GiB / 53k.

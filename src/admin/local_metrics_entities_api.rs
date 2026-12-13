@@ -86,6 +86,7 @@ async fn local_metrics_entities(
             crate::local_metrics::entities::Kind::Backend => settings.entities.backends,
             crate::local_metrics::entities::Kind::Web => settings.entities.web,
             crate::local_metrics::entities::Kind::Docker => settings.entities.docker,
+            crate::local_metrics::entities::Kind::CacheDomain => settings.entities.cache_domains,
         },
         "until": until,
         "complete": complete,
@@ -145,6 +146,7 @@ async fn local_metrics_entity_summary(
         Kind::Backend => settings.entities.backends,
         Kind::Web => settings.entities.web,
         Kind::Docker => settings.entities.docker,
+        Kind::CacheDomain => settings.entities.cache_domains,
     };
     Ok(Json(json!({
         "kind": query.kind,

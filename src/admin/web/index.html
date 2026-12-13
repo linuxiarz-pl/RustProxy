@@ -1752,6 +1752,28 @@
                             </div>
                             <div class="mh-kpis" id="mh-kpis"></div>
                             <div class="mh-charts" id="mh-charts"></div>
+                            <div class="card mh-top mh-domains" id="mh-domains" hidden>
+                                <div class="mh-top-head">
+                                    <h3 id="mh-domains-title" data-i18n="metricsHistoryDomainsTitle">Cache per domain</h3>
+                                </div>
+                                <div class="table-scroll">
+                                    <table class="mh-top-table">
+                                        <thead>
+                                            <tr>
+                                                <th data-i18n="metricsHistoryDomain">Domain</th>
+                                                <th class="mh-num" data-i18n="metricsHistoryCacheDecisions">Cache decisions</th>
+                                                <th class="mh-num">HIT</th>
+                                                <th class="mh-num">MISS</th>
+                                                <th class="mh-num">BYPASS</th>
+                                                <th class="mh-num" data-i18n="metricsHistoryHitRatio">Hit ratio</th>
+                                                <th class="mh-num" data-i18n="metricsHistoryCacheSaved">Saved by cache</th>
+                                                <th data-i18n="metricsHistoryTrend">Trend</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="mh-domains-body"></tbody>
+                                    </table>
+                                </div>
+                            </div>
                             <div class="card mh-top">
                                 <div class="mh-top-head">
                                     <h3 data-i18n="metricsHistoryTop">Most active in this range</h3>
@@ -3703,6 +3725,16 @@
                                                             data-i18n="localMetricsEntityDockerNote">CPU, memory,
                                                             network, containers and published-service traffic per agent
                                                             / Docker tab</small></span>
+                                                </label>
+                                                <label class="check local-metrics-switch"
+                                                    for="local-metrics-entity-cache_domains">
+                                                    <input type="checkbox" class="switch"
+                                                        id="local-metrics-entity-cache_domains" />
+                                                    <span><strong data-i18n="localMetricsEntityCacheDomains">Cache per
+                                                            domain</strong><small
+                                                            data-i18n="localMetricsEntityCacheDomainsNote">HIT, MISS,
+                                                            BYPASS and saved bytes for every domain inside a vhost
+                                                            (up to 4096) / Metrics history / Objects</small></span>
                                                 </label>
                                                 <small data-i18n="localMetricsEntitiesNote">Optional, off by default. A
                                                     row is written only while an object changes,

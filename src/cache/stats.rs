@@ -204,6 +204,52 @@ impl DomainStatsStore {
         counters
     }
 
+    /// Server-wide sums of the per-domain effect counters: (saved body bytes, stale, revalidated).
+    fn effect_totals(&self) -> (u64, u64, u64) {
+        let published = self.domains.load();
+        let (mut saved, mut stale, mut revalidated) = (0u64, 0u64, 0u64);
+        for stats in published.index.values().flat_map(BTreeMap::values) {
+            saved = saved.saturating_add(stats.saved_body_bytes.load(Ordering::Relaxed));
+            let reasons = stats.reasons.load();
+            for (label, counter) in reasons.iter() {
+                let value = counter.load(Ordering::Relaxed);
+                if STALE_REASONS.contains(label) {
+                    stale = stale.saturating_add(value);
+                } else if REVALIDATED_REASONS.contains(label) {
+                    revalidated = revalidated.saturating_add(value);
+                }
+            }
+        }
+        (saved, stale, revalidated)
+    }
+
+    /// Cheap per-(vhost, domain) totals for the metrics history sampler (no reason maps).
+    fn domain_totals(&self) -> BTreeMap<String, BTreeMap<String, ScopeCacheTotals>> {
+        let published = self.domains.load();
+        let load = |value: &AtomicU64| value.load(Ordering::Relaxed);
+        published
+            .index
+            .iter()
+            .map(|(scope, domains)| {
+                let domains = domains
+                    .iter()
+                    .map(|(domain, stats)| {
+                        (
+                            domain.clone(),
+                            ScopeCacheTotals {
+                                hits: load(&stats.hits),
+                                misses: load(&stats.misses),
+                                bypasses: load(&stats.bypasses),
+                                saved_body_bytes: load(&stats.saved_body_bytes),
+                            },
+                        )
+                    })
+                    .collect();
+                (scope.clone(), domains)
+            })
+            .collect()
+    }
+
     fn scope_totals(&self) -> BTreeMap<String, ScopeCacheTotals> {
         let published = self.domains.load();
         let load = |value: &AtomicU64| value.load(Ordering::Relaxed);

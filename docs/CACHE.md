@@ -46,7 +46,7 @@ To avoid unnecessary variants, RustProxy normalizes optional whitespace around c
 
 The corrected key algorithm uses a new internal variant-key domain. On upgrading an existing installation to the updated **0.38.7** sources, previously persisted COLD variants keyed by the older algorithm will miss and be repopulated; unvaried cached responses do not change. These cold misses are intentional to avoid unsafe cross-version reuse. No configuration changes or cache clearing are required.
 
-When **Settings / Local metrics** history is enabled, the Cache panel offers a **Metrics** button that opens **Metrics history / Proxy / Cache**: stored HIT/MISS/BYPASS rates, hit ratio, HOT/transient/COLD size against limits, entries, evictions and disk I/O for a retention-bounded range. Historical rates use actual elapsed seconds and handle counter resets. Saved snapshots contain only global cache counters, not per-Vhost ones. See [Local metrics](LOCAL_METRICS.md).
+When **Settings / Local metrics** history is enabled, the Cache panel offers a **Metrics** button that opens **Metrics history / Proxy / Cache**: stored HIT/MISS/BYPASS rates, hit ratio, HOT/transient/COLD size against limits, entries, evictions and disk I/O for a retention-bounded range. Historical rates use actual elapsed seconds and handle counter resets. The proxy view also charts backend bytes saved by the cache, stored objects, STALE/REVALIDATED answers and COLD hits. With the per-object **Vhost traffic** option, each vhost gets its own HIT/MISS/BYPASS, hit-ratio and saved-bytes history, and the opt-in **Cache per domain** option adds the same per domain inside a vhost (Metrics history / Objects). See [Local metrics](LOCAL_METRICS.md).
 
 ## Enable caching safely
 

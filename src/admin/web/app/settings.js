@@ -17,7 +17,7 @@ function renderSettings() {
         $("local-metrics-step").value = String(localMetrics.manual_step_seconds ?? 60);
         const detail = ["low", "standard", "high"].includes(localMetrics.detail) ? localMetrics.detail : "standard";
         for (const radio of document.querySelectorAll('input[name="local-metrics-detail"]')) radio.checked = radio.value === detail;
-        for (const key of ["vhosts", "backends", "web", "docker"]) $(`local-metrics-entity-${key}`).checked = localMetrics.entities?.[key] === true;
+        for (const key of ["vhosts", "backends", "web", "docker", "cache_domains"]) $(`local-metrics-entity-${key}`).checked = localMetrics.entities?.[key] === true;
     }
     syncLocalMetricsMode();
     const badge = $("local-metrics-runtime-badge");
@@ -540,7 +540,7 @@ bindSettingsForm("local-metrics-form", next => {
         downsampling: $("local-metrics-fixed-step").checked ? "manual" : "auto",
         manual_step_seconds: Number($("local-metrics-step").value),
         detail: document.querySelector('input[name="local-metrics-detail"]:checked')?.value || "standard",
-        entities: Object.fromEntries(["vhosts", "backends", "web", "docker"].map(key => [key, $(`local-metrics-entity-${key}`).checked])),
+        entities: Object.fromEntries(["vhosts", "backends", "web", "docker", "cache_domains"].map(key => [key, $(`local-metrics-entity-${key}`).checked])),
     };
 }, "local-metrics", next => next.local_metrics);
 bindSettingsForm("listeners-form", next => { next.listeners = window.rustProxyIntegrations.collectListeners(); }, "listeners");

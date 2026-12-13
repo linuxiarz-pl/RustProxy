@@ -53,6 +53,19 @@ pub async fn create(pool: &SqlitePool) -> Result<()> {
     )))
     .execute(pool)
     .await?;
+    let existing: Vec<String> =
+        sqlx::query_scalar("SELECT name FROM pragma_table_info('entity_samples')")
+            .fetch_all(pool)
+            .await?;
+    for name in COUNTERS {
+        if !existing.iter().any(|column| column == name) {
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "ALTER TABLE entity_samples ADD COLUMN {name} INTEGER"
+            )))
+            .execute(pool)
+            .await?;
+        }
+    }
     sqlx::query("CREATE INDEX IF NOT EXISTS entity_samples_at ON entity_samples (at)")
         .execute(pool)
         .await?;

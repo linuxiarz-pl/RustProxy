@@ -285,6 +285,14 @@ impl Counters {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct ScopeTotals {
+    pub applied: u64,
+    pub cache_hits: u64,
+    pub errors: u64,
+    pub saved_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct ScopeCounters {
     pub vhost: String,
     #[serde(flatten)]
@@ -364,6 +372,26 @@ impl Metrics {
             .unwrap_or_else(|e| e.into_inner())
             .total
             .clone()
+    }
+
+    /// Small per-vhost summary for the metrics history sampler.
+    pub fn scope_totals(&self) -> BTreeMap<String, ScopeTotals> {
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        inner
+            .scopes
+            .iter()
+            .map(|(vhost, counters)| {
+                (
+                    vhost.clone(),
+                    ScopeTotals {
+                        applied: counters.applied,
+                        cache_hits: counters.cache_hits,
+                        errors: counters.errors,
+                        saved_bytes: counters.saved_bytes,
+                    },
+                )
+            })
+            .collect()
     }
 
     pub fn view(&self) -> MetricsView {

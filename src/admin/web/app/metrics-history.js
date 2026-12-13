@@ -1,21 +1,29 @@
 window.rustProxyMetricsHistory = (() => {
     "use strict";
     const ranges = [3600, 21600, 86400, 604800, 2592000, 7776000, 31536000];
-    const kinds = ["vhost", "backend", "web"];
+    const kinds = ["vhost", "backend", "web", "cache_domain"];
     const tabs = ["objects", "proxy", "servers", "explorer"];
     const seriesTabs = ["proxy", "servers", "explorer"];
-    const settingKey = { vhost: "vhosts", backend: "backends", web: "web", docker: "docker" };
+    const settingKey = { vhost: "vhosts", backend: "backends", web: "web", docker: "docker", cache_domain: "cache_domains" };
     const filters = [
         { id: "all", label: ["metricsHistoryFilterAll", "All"] },
         { id: "vhost", label: ["metricsHistoryFilterVhosts", "Vhosts"], kind: "vhost", docker: false },
         { id: "service", label: ["metricsHistoryFilterServices", "Docker services"], kind: "vhost", docker: true },
         { id: "web", label: ["metricsHistoryFilterWeb", "Web Services"], kind: "web" },
         { id: "backend", label: ["metricsHistoryFilterBackends", "Backends"], kind: "backend" },
+        { id: "domain", label: ["metricsHistoryFilterDomains", "Cache domains"], kind: "cache_domain" },
     ];
     const typeLabel = {
         vhost: ["metricsHistoryTypeVhost", "Vhost"], service: ["metricsHistoryTypeService", "Docker service"],
         web: ["metricsHistoryTypeWeb", "Web Service"], backend: ["metricsHistoryTypeBackend", "Backend pool"],
+        cache_domain: ["metricsHistoryTypeDomain", "Cache domain"],
     };
+    const cacheCounters = ["cache_hits", "cache_misses", "cache_bypasses", "cache_saved_bytes"];
+    const transformCounters = ["transform_applied", "transform_saved_bytes"];
+    const hasCache = item => finite(item?.cache_hits) !== null || finite(item?.cache_misses) !== null || finite(item?.cache_bypasses) !== null;
+    const hasTransform = item => finite(item?.transform_applied) !== null;
+    const splitDomain = id => { const index = id.indexOf("/"); return index < 0 ? [id, ""] : [id.slice(0, index), id.slice(index + 1)]; };
+    const hitRatio = (hits, misses) => hits === null && misses === null ? null : (hits ?? 0) + (misses ?? 0) > 0 ? (hits ?? 0) / ((hits ?? 0) + (misses ?? 0)) * 100 : null;
     const maxCompared = 4;
     const storageKey = "rustproxy.metricsHistory";
     const tr = (key, fallback) => typeof t === "function" && t(key) !== key ? t(key) : fallback;
@@ -68,8 +76,19 @@ window.rustProxyMetricsHistory = (() => {
     const size = value => value === null ? "-" : bytes(value);
     const percent = value => value === null ? "-" : `${fmt(value, 1)} %`;
 
-    function objectsFrom(kind, data) {
+    function objectsFrom(kind, data, vhostCatalog = null) {
         const config = typeof envelope !== "undefined" ? envelope?.config : null;
+        if (kind === "cache_domain") {
+            const vhosts = new Map((vhostCatalog || []).map(entry => [entry.id, entry]));
+            return (data?.items || []).map(item => {
+                const [vhost, domain] = splitDomain(item.id);
+                const owner = vhosts.get(vhost);
+                const spark = sparkValues(kind, item.spark || [], data.spark_step_seconds || 3600);
+                return { key: `${kind}:${item.id}`, kind, id: item.id, vhost, domain, docker: false, type: kind,
+                    removed: vhosts.size > 0 && !owner, label: domain || item.id, owner: owner?.label || vhost, item, spark, hosts: [domain],
+                    value: percent(hitRatio(finite(item.cache_hits), finite(item.cache_misses))) };
+            });
+        }
         const catalog = new Map((data?.catalog || []).map(entry => [entry.id, entry]));
         const names = new Map();
         if (kind === "web") for (const service of config?.web_services || []) names.set(service.id, service.name || service.id);
@@ -112,7 +131,8 @@ window.rustProxyMetricsHistory = (() => {
     const find = key => allObjects().find(object => object.key === key) || null;
     function matchesFilter(object, filterId = state.filter) {
         const filter = filters.find(item => item.id === filterId);
-        if (!filter || filter.id === "all") return true;
+        // Cache domains are reached through their vhost or the dedicated filter.
+        if (!filter || filter.id === "all") return object.kind !== "cache_domain";
         return object.kind === filter.kind && (filter.docker === undefined || object.docker === filter.docker);
     }
     function visibleObjects() {
@@ -126,7 +146,8 @@ window.rustProxyMetricsHistory = (() => {
         const results = await Promise.all(active.map(kind =>
             api(`/api/metrics/local/entities/summary?kind=${kind}&seconds=${state.range}`, { signal })
                 .then(data => [kind, data]).catch(error => { if (signal?.aborted) throw error; return [kind, null]; })));
-        state.summaries = new Map(results.filter(([, data]) => data).map(([kind, data]) => [kind, { data, objects: objectsFrom(kind, data) }]));
+        const vhostCatalog = results.find(([kind, data]) => kind === "vhost" && data)?.[1]?.catalog || null;
+        state.summaries = new Map(results.filter(([, data]) => data).map(([kind, data]) => [kind, { data, objects: objectsFrom(kind, data, vhostCatalog) }]));
     }
     async function loadSeries(object, seconds, signal, step = 0, until = null) {
         const query = new URLSearchParams({ kind: object.kind, id: object.id, seconds: String(Math.max(60, seconds)), step: String(step) });
@@ -150,7 +171,7 @@ window.rustProxyMetricsHistory = (() => {
     function grid(result, start, end) {
         const step = Number(result.step_seconds) || 60;
         const column = name => result.columns.indexOf(name);
-        const counters = ["requests", "errors", "bytes_in", "bytes_out", "duration_us"];
+        const counters = ["requests", "errors", "bytes_in", "bytes_out", "duration_us", ...cacheCounters, ...transformCounters];
         const gauges = ["active", "latency_ms", "cpu_percent", "memory_bytes", "rx_bytes_per_second", "tx_bytes_per_second"];
         const buckets = new Map();
         for (const row of result.rows || []) {
@@ -187,7 +208,22 @@ window.rustProxyMetricsHistory = (() => {
         }
         return { step, points: out };
     }
-    function chartDefinitions(type) {
+    function cacheCharts() {
+        return [
+            { title: ["entityHistoryCacheRates", "Cache HIT / MISS / BYPASS per second"], kind: "rate", values: [["HIT", p => p.rates.cache_hits], ["MISS", p => p.rates.cache_misses], ["BYPASS", p => p.rates.cache_bypasses]] },
+            { title: ["metricsHistoryHitRatio", "Hit ratio"], kind: "percent", values: [["HIT %", p => hitRatio(p.rates.cache_hits, p.rates.cache_misses)]] },
+            { title: ["entityHistoryCacheSaved", "Backend bytes saved by cache"], kind: "bytes-rate", values: [[tr("metricsHistorySavedShort", "Saved"), p => p.rates.cache_saved_bytes]] },
+        ];
+    }
+    function chartDefinitions(type, item = null) {
+        if (type === "cache_domain") return cacheCharts();
+        const extra = [
+            ...(type !== "backend" && type !== "web" && hasCache(item) ? cacheCharts() : []),
+            ...(type !== "backend" && type !== "web" && hasTransform(item) ? [
+                { title: ["entityHistoryTransform", "Transformations applied per second"], kind: "rate", values: [[tr("metricsHistoryApplied", "Applied"), p => p.rates.transform_applied]] },
+                { title: ["entityHistoryTransformSaved", "Bytes saved by transformations"], kind: "bytes-rate", values: [[tr("metricsHistorySavedShort", "Saved"), p => p.rates.transform_saved_bytes]] },
+            ] : []),
+        ];
         if (type === "web") return [
             { title: ["entityHistoryRequests5xx", "Requests / 5xx per second"], kind: "rate", values: [[tr("metricsHistoryRequests", "Requests"), p => p.rates.requests], ["5xx", p => p.rates.errors]] },
             { title: ["entityHistoryBody", "Response body bytes"], kind: "bytes-rate", values: [["OUT", p => p.rates.bytes_out]] },
@@ -199,11 +235,12 @@ window.rustProxyMetricsHistory = (() => {
             { title: ["entityHistoryTraffic", "Traffic in / out"], kind: "bytes-rate", values: [["IN", p => p.rates.bytes_in], ["OUT", p => p.rates.bytes_out]] },
             { title: ["entityHistoryActive", "Active requests"], kind: "count", values: [[tr("metricsHistoryActive", "Active"), p => p.gauges.active]] },
             { title: type === "backend" ? ["entityHistoryLatencyProbe", "Probe latency"] : ["entityHistoryLatencyP95", "Latency p95"], kind: "ms", values: [["ms", p => p.gauges.latency_ms]] },
+            ...extra,
         ];
     }
     function buildPlots(series) {
         const [main, ...others] = series;
-        const definitions = chartDefinitions(main.object.type);
+        const definitions = chartDefinitions(main.object.type, main.object.item);
         return definitions.map(definition => {
             const title = tr(...definition.title);
             if (others.length) {
@@ -230,6 +267,8 @@ window.rustProxyMetricsHistory = (() => {
         const avg = pick => { const values = grid.points.map(point => mean(pick(point))).filter(value => value !== null); return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null; };
         const requests = sum("requests");
         return { requests, errors: sum("errors"), out: sum("bytes_out"), in: sum("bytes_in"),
+            hits: sum("cache_hits"), misses: sum("cache_misses"), bypasses: sum("cache_bypasses"), saved: sum("cache_saved_bytes"),
+            transformApplied: sum("transform_applied"), transformSaved: sum("transform_saved_bytes"),
             peakRate: peak(p => p.rates.requests), active: peak(p => p.gauges.active), latency: peak(p => p.gauges.latency_ms ?? p.latencyFromCounters),
             cpuAvg: avg(p => p.gauges.cpu_percent), cpuPeak: peak(p => p.gauges.cpu_percent), memory: peak(p => p.gauges.memory_bytes),
             rx: peak(p => p.gauges.rx_bytes_per_second), tx: peak(p => p.gauges.tx_bytes_per_second), containers: peak(p => p.gauges.active),
@@ -245,6 +284,19 @@ window.rustProxyMetricsHistory = (() => {
         };
         const errorRate = x => x.requests > 0 ? x.errors / x.requests * 100 : null;
         const p = previous || {};
+        const ratioOf = x => hitRatio(x.hits ?? null, x.misses ?? null);
+        const cacheTiles = [
+            [tr("metricsHistoryHitRatio", "Hit ratio"), percent(ratioOf(current)), delta(ratioOf(current), ratioOf(p), "points")],
+            ["HIT", count(current.hits ?? null), delta(current.hits, p.hits)],
+            ["MISS", count(current.misses ?? null), delta(current.misses, p.misses)],
+            ["BYPASS", count(current.bypasses ?? null), delta(current.bypasses, p.bypasses)],
+            [tr("metricsHistoryCacheSaved", "Saved by cache"), size(current.saved ?? null), delta(current.saved, p.saved)],
+        ];
+        if (type === "cache_domain") return [[tr("metricsHistoryCacheDecisions", "Cache decisions"), count(current.requests), delta(current.requests, p.requests)], ...cacheTiles];
+        const extra = [
+            ...(current.cache ? cacheTiles.slice(0, 1).concat([cacheTiles[4]]) : []),
+            ...(current.transform ? [[tr("metricsHistoryTransformSaved", "Saved by transformations"), size(current.transformSaved ?? null), delta(current.transformSaved, p.transformSaved)]] : []),
+        ];
         return [
             [tr("metricsHistoryRequests", "Requests"), count(current.requests), delta(current.requests, p.requests)],
             [tr("metricsHistoryAverage", "Average"), rate(current.seconds ? current.requests / current.seconds : null), delta(current.requests, p.requests)],
@@ -253,6 +305,7 @@ window.rustProxyMetricsHistory = (() => {
             [type === "web" ? tr("metricsHistoryBody", "Body bytes") : tr("metricsHistoryOut", "Traffic out"), size(current.out), delta(current.out, p.out)],
             [type === "backend" ? tr("metricsHistoryProbe", "Probe latency peak") : type === "web" ? tr("metricsHistoryHeaders", "Time to headers peak") : tr("metricsHistoryP95", "p95 peak"),
                 current.latency === null ? "-" : `${fmt(current.latency, current.latency < 10 ? 1 : 0)} ms`, delta(current.latency, p.latency)],
+            ...extra,
         ];
     }
 
@@ -299,7 +352,7 @@ window.rustProxyMetricsHistory = (() => {
                 const button = el("button", undefined, "mh-object"); button.type = "button"; button.dataset.uiIconName = "none";
                 button.setAttribute("aria-pressed", String(object.key === state.selected));
                 const text = el("span", undefined, "mh-object-text");
-                text.append(el("b", object.label), el("small", object.id));
+                text.append(el("b", object.label), el("small", object.kind === "cache_domain" ? object.owner : object.id));
                 if (state.compared.includes(object.key)) button.classList.add("is-compared");
                 button.append(text, sparkSvg(object.spark), el("span", object.value, "mh-object-value"));
                 button.addEventListener("click", () => select(object.key));
@@ -314,7 +367,7 @@ window.rustProxyMetricsHistory = (() => {
             note.hidden = disabled.length === 0;
             note.replaceChildren();
             if (disabled.length) {
-                const names = disabled.map(kind => tr(...({ vhost: ["localMetricsEntityVhosts", "Vhost traffic"], backend: ["localMetricsEntityBackends", "Backend pools"], web: ["localMetricsEntityWeb", "Web Services"] }[kind]))).join(", ");
+                const names = disabled.map(kind => tr(...({ vhost: ["localMetricsEntityVhosts", "Vhost traffic"], backend: ["localMetricsEntityBackends", "Backend pools"], web: ["localMetricsEntityWeb", "Web Services"], cache_domain: ["localMetricsEntityCacheDomains", "Cache per domain"] }[kind]))).join(", ");
                 const link = el("button", tr("metricsHistoryEnable", "Enable in settings"), "quiet mh-link"); link.type = "button";
                 link.addEventListener("click", openSettings);
                 note.append(document.createTextNode(`${tr("metricsHistoryNotCollected", "Not collected")}: ${names}. `), link);
@@ -340,10 +393,36 @@ window.rustProxyMetricsHistory = (() => {
         }));
         byId("mh-top-empty").hidden = rows.length > 0;
     }
+    function domainsOf(object) {
+        if (!object) return [];
+        const vhost = object.kind === "cache_domain" ? object.vhost : object.kind === "vhost" ? object.id : null;
+        if (vhost === null) return [];
+        return (state.summaries.get("cache_domain")?.objects || []).filter(item => item.vhost === vhost);
+    }
+    function renderDomains(object) {
+        const card = byId("mh-domains"), body = byId("mh-domains-body");
+        if (!card || !body) return;
+        const domains = domainsOf(object);
+        card.hidden = domains.length === 0;
+        if (!domains.length) { body.replaceChildren(); return; }
+        const title = byId("mh-domains-title");
+        if (title) title.textContent = `${tr("metricsHistoryDomainsTitle", "Cache per domain")}: ${object.kind === "cache_domain" ? object.owner : object.label}`;
+        body.replaceChildren(...domains.sort((a, b) => (b.item.requests ?? 0) - (a.item.requests ?? 0)).map(domain => {
+            const item = domain.item;
+            const row = el("tr"); if (domain.key === state.selected) row.classList.add("is-selected");
+            const nameCell = el("td"); const name = el("button", domain.label, "mh-top-name"); name.type = "button"; name.dataset.uiIconName = "none";
+            name.addEventListener("click", () => select(domain.key)); nameCell.append(name);
+            const trend = el("td"); trend.append(sparkSvg(domain.spark, "mh-spark-accent"));
+            row.append(nameCell, el("td", count(finite(item.requests)), "mh-num"), el("td", count(finite(item.cache_hits)), "mh-num"),
+                el("td", count(finite(item.cache_misses)), "mh-num"), el("td", count(finite(item.cache_bypasses)), "mh-num"),
+                el("td", percent(hitRatio(finite(item.cache_hits), finite(item.cache_misses))), "mh-num"), el("td", size(finite(item.cache_saved_bytes)), "mh-num"), trend);
+            return row;
+        }));
+    }
     function renderHead(object) {
         byId("mh-title").textContent = object ? object.label : tr("metricsHistoryPick", "Select an object");
         const type = byId("mh-type"); type.hidden = !object; if (object) type.textContent = tr(...typeLabel[object.type]);
-        byId("mh-sub").textContent = object ? `${object.id} / ${tr("metricsHistoryDataFrom", "data from")} ${new Date(object.item.first_at * 1000).toLocaleString(typeof locale === "function" ? locale() : undefined, { dateStyle: "short", timeStyle: "short" })}` : "";
+        byId("mh-sub").textContent = object ? `${object.kind === "cache_domain" ? `${object.owner} / ${object.domain}` : object.id} / ${tr("metricsHistoryDataFrom", "data from")} ${new Date(object.item.first_at * 1000).toLocaleString(typeof locale === "function" ? locale() : undefined, { dateStyle: "short", timeStyle: "short" })}` : "";
         byId("mh-open-tab").disabled = !object;
         const add = byId("mh-add-compare");
         add.disabled = !object || state.compared.length >= maxCompared - 1;
@@ -366,7 +445,7 @@ window.rustProxyMetricsHistory = (() => {
         renderExplorer();
         renderTop();
         const kpiTarget = byId("mh-kpis"), charts = byId("mh-charts");
-        if (!object) { kpiTarget.replaceChildren(); charts.replaceChildren(); return; }
+        if (!object) { kpiTarget.replaceChildren(); charts.replaceChildren(); renderDomains(null); return; }
         const token = ++state.generation;
         state.controller?.abort();
         const controller = new AbortController(); state.controller = controller;
@@ -380,6 +459,10 @@ window.rustProxyMetricsHistory = (() => {
             for (const name of ["requests", "errors"]) if (finite(object.item[name]) !== null) current[name] = object.item[name];
             if (finite(object.item.bytes_out) !== null) current.out = object.item.bytes_out;
             if (finite(object.item.bytes_in) !== null) current.in = object.item.bytes_in;
+            for (const [key, name] of [["hits", "cache_hits"], ["misses", "cache_misses"], ["bypasses", "cache_bypasses"], ["saved", "cache_saved_bytes"], ["transformApplied", "transform_applied"], ["transformSaved", "transform_saved_bytes"]])
+                if (finite(object.item[name]) !== null) current[key] = object.item[name];
+            current.cache = hasCache(object.item); current.transform = hasTransform(object.item);
+            renderDomains(object);
             kpiTarget.replaceChildren(...kpis(object.type, current, before).map(([label, value, change]) => {
                 const tile = el("div", undefined, "mh-kpi");
                 tile.append(el("span", label), el("strong", value));
@@ -475,7 +558,7 @@ window.rustProxyMetricsHistory = (() => {
         setPanel(target[0]);
         const input = byId(target[1]);
         if (!input) return;
-        input.value = object.docker ? object.hosts[0] || object.id : object.id;
+        input.value = object.kind === "cache_domain" ? object.vhost : object.docker ? object.hosts[0] || object.id : object.id;
         input.dispatchEvent(new Event("input", { bubbles: true }));
     }
     function renumberNav() {
