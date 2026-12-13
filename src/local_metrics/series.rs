@@ -14,6 +14,14 @@ const SKIPPED_FIELDS: &[&str] = &[
     "upstream_client_generation",
 ];
 const IDENTIFIERS: &[&str] = &["id", "name", "key", "address"];
+/// Numeric fields that are `null` while undefined (cache shares of an interval without
+/// cache decisions); listed in the catalog anyway so they can always be selected.
+pub const NULLABLE_FIELDS: &[&str] = &[
+    "hit_percent",
+    "miss_percent",
+    "bypass_percent",
+    "hit_ratio_percent",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Segment {
@@ -93,6 +101,14 @@ pub fn flatten(value: &Value, paths: &mut BTreeSet<String>) {
         }
         match value {
             Value::Number(_) => {
+                paths.insert(prefix.clone());
+            }
+            Value::Null
+                if prefix
+                    .rsplit('/')
+                    .next()
+                    .is_some_and(|field| NULLABLE_FIELDS.contains(&field)) =>
+            {
                 paths.insert(prefix.clone());
             }
             Value::Object(object) => {

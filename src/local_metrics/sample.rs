@@ -10,8 +10,9 @@ type CacheCounters = HashMap<String, [u64; 3]>;
 /// Adds per-interval cache shares to `cache` objects of the sample document:
 /// `hit_percent`, `miss_percent`, `bypass_percent` (shares of all cache decisions) and
 /// `hit_ratio_percent` (HIT / (HIT + MISS)). Computed from the counter increase since the
-/// previous stored sample, only in the background sampler; omitted for the first sample
-/// and for intervals without cache decisions.
+/// previous stored sample, only in the background sampler. Omitted for the first sample;
+/// `null` for intervals without cache decisions (HIT/MISS for `hit_ratio_percent`), so the
+/// fields stay listed in the Explorer catalog and charts show a gap instead of a fake 0 %.
 fn annotate_cache_shares(document: &mut Value, previous: &mut CacheCounters) {
     fn read(cache: &Value) -> Option<[u64; 3]> {
         let field = |name: &str| cache.get(name).and_then(Value::as_u64);
@@ -24,17 +25,18 @@ fn annotate_cache_shares(document: &mut Value, previous: &mut CacheCounters) {
             std::array::from_fn(|i| current[i].checked_sub(before[i]).unwrap_or(current[i]));
         let total = delta.iter().fold(0u64, |sum, value| sum.saturating_add(*value));
         let Some(fields) = cache.as_object_mut() else { return };
-        if total == 0 {
-            return;
-        }
-        let percent = |part: u64, whole: u64| part as f64 * 100.0 / whole as f64;
-        fields.insert("hit_percent".into(), percent(delta[0], total).into());
-        fields.insert("miss_percent".into(), percent(delta[1], total).into());
-        fields.insert("bypass_percent".into(), percent(delta[2], total).into());
+        let percent = |part: u64, whole: u64| {
+            if whole == 0 {
+                Value::Null
+            } else {
+                Value::from(part as f64 * 100.0 / whole as f64)
+            }
+        };
+        fields.insert("hit_percent".into(), percent(delta[0], total));
+        fields.insert("miss_percent".into(), percent(delta[1], total));
+        fields.insert("bypass_percent".into(), percent(delta[2], total));
         let lookups = delta[0].saturating_add(delta[1]);
-        if lookups > 0 {
-            fields.insert("hit_ratio_percent".into(), percent(delta[0], lookups).into());
-        }
+        fields.insert("hit_ratio_percent".into(), percent(delta[0], lookups));
     }
     let mut seen = CacheCounters::new();
     if let Some(cache) = document.get_mut("cache") {
@@ -341,11 +343,16 @@ mod tests {
 
         let mut idle = sample(16, 12, 12);
         annotate_cache_shares(&mut idle, &mut previous);
-        assert!(idle["cache"].get("hit_percent").is_none());
+        assert!(idle["cache"]["hit_percent"].is_null());
+        assert!(idle["cache"]["hit_ratio_percent"].is_null());
+        let mut paths = std::collections::BTreeSet::new();
+        super::super::series::flatten(&idle, &mut paths);
+        assert!(paths.contains("/vhost_metrics/app/cache/hit_percent"));
+        assert!(paths.contains("/cache/hit_ratio_percent"));
 
         let mut restarted = sample(0, 0, 4);
         annotate_cache_shares(&mut restarted, &mut previous);
         assert_eq!(restarted["cache"]["bypass_percent"], 100.0);
-        assert!(restarted["cache"].get("hit_ratio_percent").is_none());
+        assert!(restarted["cache"]["hit_ratio_percent"].is_null());
     }
 }

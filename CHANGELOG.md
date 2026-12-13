@@ -2,6 +2,11 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.49.4 - Cache share metrics always listed in Explorer
+
+- **Fix:** `hit_percent`, `miss_percent`, `bypass_percent` and `hit_ratio_percent` (added in 0.49.3) were missing from the Explorer metric list for most vhosts. Explorer lists the fields of the newest and oldest sample in the range, and 0.49.3 left the fields out of a sample when the vhost had no cache decisions in that interval. They are now always stored (from the second sample after start) and are `null` for an interval without cache decisions, which Explorer lists and draws as a gap instead of 0 %.
+- No panel change; source-only change, not yet compiled or tested against a running binary in this drop.
+
 ## 0.49.3 - Cache HIT/MISS/BYPASS shares in metrics history
 
 - **New Explorer metrics:** the stored `cache` section and every `vhost_metrics/<vhost>/cache` folder now carry `hit_percent`, `miss_percent` and `bypass_percent` (shares of all cache decisions, summing to 100 %) and `hit_ratio_percent` (HIT / (HIT + MISS), bypasses excluded), for example `/vhost_metrics/<vhost>/cache/hit_percent`.
