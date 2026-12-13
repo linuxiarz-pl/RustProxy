@@ -33,7 +33,7 @@ window.rustProxyStatusPicker = (() => {
       host.replaceChildren(picker);
       picker.setDisabled(input.disabled);
     };
-    const refresh = () => { writing = true; try { build(); } finally { writing = false; } };
+    const refresh = () => { if (picker && normalize(picker.read()).join() === normalize(parse(input.value)).join()) { picker.setDisabled(input.disabled); return; } writing = true; try { build(); } finally { writing = false; } };
     refresh();
     new MutationObserver(() => picker?.setDisabled(input.disabled)).observe(input, { attributes: true, attributeFilter: ["disabled"] });
     const api = { refresh, host }; instances.set(input, api); return api;

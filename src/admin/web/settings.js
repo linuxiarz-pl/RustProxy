@@ -132,7 +132,7 @@
       if (node.badge) step.append(el("span", node.badge, `pill${node.badgeClass ? ` ${node.badgeClass}` : ""}`));
       row.append(step);
     });
-    container.replaceChildren(row, ...(container._extra || []));
+    replaceChildrenIfChanged(container, row, ...(container._extra || []));
   }
   const num = id => Number($(id)?.value) || 0, on = id => $(id)?.checked === true;
   const mib = value => value >= 1024 ? `${(value / 1024).toFixed(value % 1024 ? 1 : 0)} GiB` : `${Math.round(value)} MiB`;
@@ -166,7 +166,8 @@
     const sie = [["cache-sie-timeout", "cacheFlowSieTimeout"], ["cache-sie-connection", "cacheFlowSieConnection"], ["cache-sie-dns", "DNS"], ["cache-sie-tls", "TLS"]].filter(([id]) => on(id)).map(([, key]) => key.startsWith("cache") ? t(key) : key);
     const statuses = ($("cache-sie-statuses")?.value || "").split(/[\s,]+/).filter(Boolean);
     steps.push(["cacheTimelineBackendDown", sie.length || statuses.length ? `stale-if-error: ${[...sie, ...statuses].join(", ")}` : t("cacheFlowNoStale"), "bad"]);
-    box.replaceChildren(...steps.map(([title, line, tone]) => { const step = el("div", undefined, `settings-timeline-step is-${tone}`); step.append(el("b", title.startsWith("cache") ? t(title) : title), el("small", line.startsWith("cache") ? t(line) : line)); return step; }));
+    const nodes = steps.map(([title, line, tone]) => { const step = el("div", undefined, `settings-timeline-step is-${tone}`); step.append(el("b", title.startsWith("cache") ? t(title) : title), el("small", line.startsWith("cache") ? t(line) : line)); return step; });
+    replaceChildrenIfChanged(box, ...nodes);
   }
   $("cache-form")?.addEventListener("input", renderCacheFlow); $("cache-form")?.addEventListener("change", renderCacheFlow);
   const TRANSFORM_EXAMPLES = {

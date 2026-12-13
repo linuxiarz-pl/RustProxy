@@ -29,6 +29,11 @@ Before editing, read [README.md](README.md), the relevant [documentation guide](
 - Preserve administrator session, CSRF, Host/Origin, certificate-scoped credentials and the authenticated offline documentation/OpenAPI assets. Do not expose private API routes without updating access tests.
 - Preserve safe deployment/upgrade behavior: stop or reject incompatible legacy layouts, validate changes before activation, respect data/secrets outside the source tree, and keep full encrypted recovery usable.
 
+## Panel rendering
+
+- Periodic renders (status refresh, live views) must not rebuild unchanged DOM: use `replaceChildrenIfChanged(node, ...children)` from `app/core.js` instead of `replaceChildren` for content refreshed on a timer, and refresh pickers only when their value changes. Status renders go through `preserveScrollAnchor`, which keeps the element in the middle of the viewport in place even when the browser's own scroll anchoring misbehaves (WebKit/Safari).
+- After panel layout changes, run `python3 scripts/panel_scroll_check.py` against a running instance (`RP_URL`, `RP_USER`, `RP_PASSWORD`; needs Playwright WebKit). It opens every panel and Settings tab on a phone viewport and fails on any scroll movement without user input.
+
 ## Verification and delivery
 
 - Run `python3 scripts/preflight.py` and documentation/link checks after restructuring documentation. When Rust is available, run `./dev.sh check` and `./dev.sh test`; run platform/protocol and restore tests before claiming production readiness.

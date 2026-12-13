@@ -377,25 +377,31 @@ window.rustProxyOverviewSamples.onChange(() => {
 });
 
 const nativeScrollAnchoring = typeof CSS !== "undefined" && CSS.supports?.("overflow-anchor", "auto");
+function scrollAnchorAt(y) {
+    const probe = document.elementFromPoint(window.innerWidth / 2, y);
+    return probe?.closest?.("article, tr, .mini-live-chart, .network-interface-row, .card, form, section") || probe;
+}
 function preserveScrollAnchor(render) {
     if (window.scrollY <= 0) return render();
-    if (nativeScrollAnchoring) {
-        const scroller = document.scrollingElement || document.documentElement, before = window.scrollY, height = scroller.scrollHeight;
-        scroller.style.minHeight = `${height}px`;
-        let result;
-        try { result = render(); } finally { requestAnimationFrame(() => { scroller.style.minHeight = ""; }); }
-        if (window.scrollY < before - 1 && scroller.scrollHeight - window.innerHeight >= before - 1) window.scrollTo(window.scrollX, before);
-        return result;
-    }
-    const probe = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
-    const anchor = probe?.closest?.("article, tr, .mini-live-chart, .network-interface-row") || probe;
-    const before = anchor?.isConnected ? anchor.getBoundingClientRect().top : null;
-    const result = render();
-    if (before !== null && anchor.isConnected) {
-        const shift = anchor.getBoundingClientRect().top - before;
-        if (Math.abs(shift) >= 1) window.scrollBy(0, shift);
+    const before = window.scrollY, anchor = scrollAnchorAt(window.innerHeight / 2);
+    const anchorTop = anchor?.isConnected ? anchor.getBoundingClientRect().top + before : null;
+    const scroller = document.scrollingElement || document.documentElement;
+    if (nativeScrollAnchoring) scroller.style.minHeight = `${scroller.scrollHeight}px`;
+    let result;
+    try { result = render(); }
+    finally {
+        if (nativeScrollAnchoring) requestAnimationFrame(() => { scroller.style.minHeight = ""; });
+        const shift = anchorTop !== null && anchor.isConnected ? anchor.getBoundingClientRect().top + window.scrollY - anchorTop : 0;
+        const target = Math.max(0, Math.min(before + shift, scroller.scrollHeight - window.innerHeight));
+        if (Math.abs(window.scrollY - target) >= 1) window.scrollTo(window.scrollX, target);
     }
     return result;
+}
+function replaceChildrenIfChanged(node, ...children) {
+    if (!node) return false;
+    const signature = children.map(child => child?.outerHTML ?? String(child ?? "")).join("\u0000");
+    if (node._renderSignature === signature && node.childNodes.length === children.length) return false;
+    node._renderSignature = signature; node.replaceChildren(...children); return true;
 }
 function renderStatus(s, systemSample = false) { return preserveScrollAnchor(() => renderStatusNow(s, systemSample)); }
 function renderStatusNow(s, systemSample = false) {

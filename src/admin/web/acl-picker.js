@@ -256,7 +256,7 @@ window.rustProxyCountryPicker = (() => {
       host.replaceChildren(picker);
       picker.setDisabled(textarea.disabled);
     };
-    const refresh = () => { writing = true; try { build(); } finally { writing = false; } };
+    const refresh = () => { if (picker && JSON.stringify(picker.read()) === JSON.stringify(parse(textarea.value))) { picker.setDisabled(textarea.disabled); return; } writing = true; try { build(); } finally { writing = false; } };
     refresh();
     new MutationObserver(() => picker?.setDisabled(textarea.disabled)).observe(textarea, { attributes: true, attributeFilter: ["disabled"] });
     return { refresh, host };
@@ -295,7 +295,7 @@ window.rustProxyMethodPicker = (() => {
       host.replaceChildren(picker);
       picker.setDisabled(textarea.disabled);
     };
-    const refresh = () => { writing = true; try { build(); } finally { writing = false; } };
+    const refresh = () => { if (picker && JSON.stringify(picker.read()) === JSON.stringify(parse(textarea.value))) { picker.setDisabled(textarea.disabled); return; } writing = true; try { build(); } finally { writing = false; } };
     refresh();
     new MutationObserver(() => picker?.setDisabled(textarea.disabled)).observe(textarea, { attributes: true, attributeFilter: ["disabled"] });
     return { refresh, host };

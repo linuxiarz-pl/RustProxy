@@ -7934,14 +7934,14 @@ html[data-button-style=compact] .file-log-tab {
   margin: 0;
   color: var(--notice-text);
 }
+.field-help,
 .field-grid .field-help {
-  margin: -4px 0 10px;
+  margin: 6px 0 14px;
   line-height: 1.5;
+  max-width: 72ch;
 }
 
-/* Cache settings: help text under full-width fields. */
-#cache-form .field-help {
-  margin: -4px 0 10px;
-  line-height: 1.5;
+.field-help:last-child {
+  margin-bottom: 4px;
 }
 
