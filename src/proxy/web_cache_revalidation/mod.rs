@@ -68,7 +68,8 @@ pub(super) fn finish_web_revalidation(
         &crate::cache::ResponseOverrides::NONE,
     );
     let origin_safe =
-        crate::cache::plan(StatusCode::OK, &origin_merged, settings, elapsed).is_some();
+        crate::cache::plan(crate::cache::cached_status(&origin_merged), &origin_merged, settings, elapsed)
+            .is_some();
     let mut merged = origin_merged;
     apply_rules(&mut merged);
     crate::cache::normalize_static_cookie_vary(

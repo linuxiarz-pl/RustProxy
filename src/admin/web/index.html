@@ -3149,6 +3149,10 @@
                                     <label data-i18n="cacheDefaultTtl" for="cache-default-ttl">Fallback TTL (seconds):
                                         public, or headerless/no-cache in compatibility mode (0 = off)</label><input
                                         id="cache-default-ttl" max="604800" min="0" required="" type="number" />
+                                    <label data-i18n="cacheCacheableStatuses" for="cache-cacheable-statuses">Cacheable
+                                        HTTP statuses (non-200 need s-maxage, max-age or Expires)</label><input
+                                        id="cache-cacheable-statuses" maxlength="127" placeholder="200, 301, 404, 410"
+                                        required="" />
                                     <label class="check"><input class="switch" id="cache-query" type="checkbox" /><span
                                             data-i18n="bypassQuery">Bypass URLs with a query string</span></label>
                                     <label data-i18n="cachePrefixes" for="cache-prefixes">Bypass path prefixes, one per

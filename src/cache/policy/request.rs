@@ -394,6 +394,10 @@ fn single_if_none_match_matches(headers: &HeaderMap, etag: &str) -> bool {
         && weak_etag(token).is_some_and(|candidate| candidate == target)
 }
 pub fn conditional_not_modified(request: &HeaderMap, response: &HeaderMap) -> bool {
+    // RFC 9110 13.2.1: preconditions are ignored when the response would not be 2xx.
+    if cached_status(response) != StatusCode::OK {
+        return false;
+    }
     if request.contains_key(::http::header::IF_NONE_MATCH) {
         return response
             .get(::http::header::ETAG)
@@ -430,7 +434,7 @@ pub fn merge_revalidated_headers(cached: &HeaderMap, validation: &HeaderMap) -> 
     for name in validation.keys() {
         if matches!(
             name.as_str(),
-            "content-length" | "content-range" | "transfer-encoding"
+            "content-length" | "content-range" | "transfer-encoding" | CACHED_STATUS_HEADER
         ) {
             continue;
         }
@@ -475,7 +479,7 @@ pub fn response_reason(
     headers: &HeaderMap,
     settings: &Settings,
 ) -> &'static str {
-    if status != StatusCode::OK {
+    if !settings.caches_status(status) {
         return "response_status";
     }
     if headers.contains_key(::http::header::SET_COOKIE) {

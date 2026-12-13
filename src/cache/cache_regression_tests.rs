@@ -35,4 +35,5 @@ mod tests {
     include!("regression/static_cookie.rs");
     include!("regression/storage.rs");
     include!("regression/transforms.rs");
+    include!("regression/statuses_and_tags.rs");
 }

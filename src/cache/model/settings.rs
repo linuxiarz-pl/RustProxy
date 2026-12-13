@@ -191,6 +191,10 @@ pub struct Settings {
     pub stale_if_error_dns: bool,
     pub stale_if_error_tls: bool,
     pub stale_if_error_statuses: Vec<u16>,
+    /// Origin statuses that may be stored. 200 is always cacheable; other statuses (for example
+    /// 301, 404, 410) are stored only with explicit freshness (s-maxage, max-age, Expires or a
+    /// cache rule TTL), never with the fallback TTL.
+    pub cacheable_statuses: Vec<u16>,
     pub proactive_refresh_enabled: bool,
     pub proactive_refresh_before_expiry_seconds: u64,
     pub proactive_refresh_percent: u8,
@@ -264,6 +268,7 @@ impl Default for Settings {
             stale_if_error_dns: true,
             stale_if_error_tls: true,
             stale_if_error_statuses: vec![500, 502, 503, 504],
+            cacheable_statuses: vec![200],
             proactive_refresh_enabled: false,
             proactive_refresh_before_expiry_seconds: 15,
             proactive_refresh_percent: 10,

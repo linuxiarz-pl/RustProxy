@@ -90,6 +90,7 @@ impl Cache {
 
                 let mut response = Response::new(Body::from(body.clone()));
                 *response.headers_mut() = headers.as_ref().clone();
+                restore_cached_status(&mut response);
                 if transformed {
                     response
                         .extensions_mut()
@@ -287,6 +288,7 @@ impl Cache {
         }
         let mut response = Response::new(Body::from(body.clone()));
         *response.headers_mut() = metadata.headers;
+        restore_cached_status(&mut response);
         if entry.transformed {
             response
                 .extensions_mut()

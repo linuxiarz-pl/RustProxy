@@ -4,6 +4,11 @@ pub const STALE_REASONS: [&str; 4] = [
     "cache_max_stale",
     "cache_collapse_timeout_stale",
 ];
+/// Statuses `cache.cacheable_statuses` may list: RFC 9110 heuristically cacheable codes plus
+/// 302/307, which still need explicit freshness like every non-200 status.
+pub const CACHEABLE_STATUS_CHOICES: [u16; 14] = [
+    200, 203, 204, 300, 301, 302, 307, 308, 404, 405, 410, 414, 451, 501,
+];
 pub const REVALIDATED_REASONS: [&str; 2] = ["cache_revalidated", "cache_revalidated_uncached"];
 /// Upper bound for `cache.max_entries` (HOT objects); the index is a hash map + BTree LRU, so this is a RAM sanity cap, not a structural limit.
 pub const MAX_HOT_ENTRIES: usize = 262_144;
@@ -153,6 +158,25 @@ impl Settings {
             );
         }
         ensure!(
+            self.cacheable_statuses.len() <= 16,
+            "cache.cacheable_statuses supports at most 16 statuses"
+        );
+        ensure!(
+            self.cacheable_statuses.contains(&200),
+            "cache.cacheable_statuses must include 200"
+        );
+        let mut cacheable = std::collections::HashSet::new();
+        for status in &self.cacheable_statuses {
+            ensure!(
+                CACHEABLE_STATUS_CHOICES.contains(status),
+                "cache.cacheable_statuses supports 200, 203, 204, 300, 301, 302, 307, 308, 404, 405, 410, 414, 451 and 501"
+            );
+            ensure!(
+                cacheable.insert(*status),
+                "duplicate cacheable HTTP status"
+            );
+        }
+        ensure!(
             (1..=604_800).contains(&self.proactive_refresh_before_expiry_seconds),
             "cache.proactive_refresh_before_expiry_seconds must be 1..604800"
         );
@@ -185,6 +209,10 @@ impl Settings {
             StaleErrorClass::Dns => self.stale_if_error_dns,
             StaleErrorClass::Tls => self.stale_if_error_tls,
         }
+    }
+    /// Whether a response with this origin status may be stored (see `cacheable_statuses`).
+    pub fn caches_status(&self, status: StatusCode) -> bool {
+        status == StatusCode::OK || self.cacheable_statuses.contains(&status.as_u16())
     }
     pub fn allows_stale_error_status(&self, status: StatusCode) -> bool {
         self.stale_if_error_statuses.contains(&status.as_u16())
@@ -478,6 +506,9 @@ pub struct Overrides {
     pub static_ignore_cookies: Option<bool>,
     pub static_ignore_vary_cookie: Option<bool>,
     pub static_extensions: Option<Vec<String>>,
+    /// `None` inherits the global `cache.cacheable_statuses`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cacheable_statuses: Option<Vec<u16>>,
     pub expose_status: Option<bool>,
     pub expose_hits: Option<bool>,
     pub expose_cache_status: Option<bool>,
@@ -530,6 +561,9 @@ impl Overrides {
         }
         if let Some(value) = &self.static_extensions {
             result.static_extensions = value.clone();
+        }
+        if let Some(value) = &self.cacheable_statuses {
+            result.cacheable_statuses = value.clone();
         }
         if let Some(value) = self.expose_status {
             result.expose_status = value;

@@ -2,6 +2,18 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.50.0 - Tag invalidation and optional caching of non-200 statuses
+
+- **New: tag invalidation compatible with xkey and Surrogate-Key.**
+  - Stored objects now take tags from `Cache-Tag`, `Cache-Tags`, `Surrogate-Key` and `xkey` response headers (before: `Cache-Tag` only). Same limits as before: at most 64 tags per object, 1..128 characters `A-Z a-z 0-9 _ - . : /`.
+  - HTTP `PURGE`/`BAN` from an allowlisted address accept `xkey-purge` or `Surrogate-Key` request headers with one or more tags (at most 64). The URL path is then ignored and each tag is cleared on all hosts of the matched Vhost only. `PURGE` removes tagged HOT/COLD objects; `BAN` adds a tag ban per tag (`X-RustProxy-Ban-TTL` as for URL bans). The answer lists one result per tag plus `affected_entries`. URL PURGE/BAN requests and their answers are unchanged.
+  - Use case: one change on the origin (for example a forum thread) clears every page carrying its tag, instead of sending a PURGE for each URL.
+- **New setting `cache.cacheable_statuses`** (Settings / Cache, and per Vhost with inherit): statuses that may be stored, default `[200]`, so nothing changes until it is edited. Allowed: 200, 203, 204, 300, 301, 302, 307, 308, 404, 405, 410, 414, 451, 501; 200 is required.
+  - Non-200 responses are stored only with explicit freshness: `s-maxage`, `max-age`, `Expires` or a cache rule TTL (an imported `if (beresp.status == 404) { set beresp.ttl = ...; }` now works when 404 is listed). The fallback TTL, the Varnish `no-cache` override and store-and-revalidate entries never apply to them.
+  - A cached non-200 object keeps its status, headers (for example `Location`) and body through HOT, COLD and revalidation. It is always served whole: `Range` is ignored and conditional requests never get `304` (RFC 9110 §13.2.1). Background refresh accepts the listed statuses.
+  - Changing the list clears the cache once, like other cache policy changes.
+- Panel (global and Vhost cache settings), OpenAPI schema, Polish and English translations, documentation and tests updated. Tested with the unit and end-to-end proxy tests of this source tree; not yet run on a production edge.
+
 ## 0.49.6 - Upstream Age is authoritative in Varnish-compatible mode
 
 - **Fix:** behind another cache (Varnish, CDN) that keeps the origin's original `Date` but reports its residence in `Age`, RustProxy computed the age from `Date` (RFC 9111 takes the larger of both) and treated fresh objects as expired, so pages that follow origin freshness (for example `s-maxage=1800` with `Age: 1412` and a 54-minute-old `Date`) were never stored. With `varnish_compatible=true` an explicit `Age` header is now authoritative, as in Varnish and CDN edges; `Date` is used only when the response has no `Age`.

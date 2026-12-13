@@ -101,7 +101,8 @@
             if let Some(mut hit) = state.cache.get_tiered(ticket, cache_settings).await {
                 if hit.stale {
                 } else {
-                let conditional = crate::cache::conditional_not_modified(
+                let conditional = hit.response.status() == StatusCode::OK
+                    && crate::cache::conditional_not_modified(
                     &request_headers, hit.response.headers());
                 if !conditional {
                     if let crate::cache::RangeSelection::Single(requested) = range {

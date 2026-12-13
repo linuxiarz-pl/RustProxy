@@ -177,7 +177,7 @@ pub fn shared_static_response_reason(
     headers: &HeaderMap,
     settings: &Settings,
 ) -> Option<&'static str> {
-    if status != StatusCode::OK {
+    if !settings.caches_status(status) {
         return Some("response_status");
     }
     if headers.contains_key(::http::header::SET_COOKIE) {

@@ -8,10 +8,11 @@ if let Some(ticket) = &cache_ticket {
         if let Some(mut hit) = state.cache.get_tiered(ticket, cache_settings).await.filter(|hit| {
             only_cached || !hit.background_revalidate || !cache_refresh_requires_request
         }) {
-            let conditional = crate::cache::conditional_not_modified(
-                &client_conditionals,
-                hit.response.headers(),
-            );
+            let conditional = hit.response.status() == StatusCode::OK
+                && crate::cache::conditional_not_modified(
+                    &client_conditionals,
+                    hit.response.headers(),
+                );
             if !conditional {
                 if let crate::cache::RangeSelection::Single(range) = range_selection {
                     hit = hit.apply_range(range, if_range.as_ref());
@@ -203,10 +204,11 @@ if handshake.is_none()
                     if let Some(mut hit) = state.cache.get_tiered(ticket, cache_settings).await.filter(|hit| {
                         !hit.background_revalidate || !cache_refresh_requires_request
                     }) {
-                        let conditional = crate::cache::conditional_not_modified(
-                            &client_conditionals,
-                            hit.response.headers(),
-                        );
+                        let conditional = hit.response.status() == StatusCode::OK
+                            && crate::cache::conditional_not_modified(
+                                &client_conditionals,
+                                hit.response.headers(),
+                            );
                         let reason = if conditional {
                             "cache_collapsed_conditional_hit"
                         } else {

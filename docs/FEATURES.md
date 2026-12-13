@@ -71,6 +71,8 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Graphical [cache rules](CACHE.md#cache-rules-vcl-style) with global and per-Vhost precedence, terminal VCL pass/hash behavior, ordered safe request-header/cookie/query rewrites, vcl_hash variants, reversible rule-only no-store decisions, backend-response header edits before cache policy, and delivery header overrides; includes a shared, responsive two-section tester in global, ordinary vhost and Docker vhost editors, a scope-aware in-panel VCL guide, and a warning-reporting VCL subset importer. The exact VCL syntax, backend vs deliver `Vary`/header mutations and safety restrictions are listed in [VCL compatibility](VCL.md); the [traffic cookbook](VCL_TRAFFIC_COOKBOOK.md) includes ready-to-import examples and expected live request outcomes.
 - RFC 9211 `Cache-Status` and optional `X-Cache` diagnostics.
 - Purge and ban from the panel, the API or HTTP PURGE/BAN from allowlisted addresses, with an optional per-Vhost allowlist that replaces the global one.
+- Tag invalidation: objects keep tags from `Cache-Tag`, `Cache-Tags`, `Surrogate-Key` and `xkey`; HTTP PURGE/BAN with `xkey-purge` or `Surrogate-Key` clears every tagged object of the Vhost.
+- Optional caching of selected non-200 statuses (301, 308, 404, 410 and others) with explicit freshness only.
 - Bounded BAN/PURGE queue: configurable parallel maintenance slots (default 8); bursts wait up to a configurable timeout (default 5 s) before `429` with `Retry-After`.
 - Live compression with gzip, Brotli, Zstandard and deflate.
 - Optional minification of JavaScript, CSS, HTML, SVG and JSON with memory budgets.

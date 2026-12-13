@@ -235,7 +235,7 @@ Disable **Ignore request cookies for static files** (globally or per Vhost) to r
 - Reuse is scoped by frontend scheme, Host, exact client URL, Vhost/content policy and eligible `Vary` dimensions. HTTP and HTTPS objects do not cross-share.
 - GET and suitable HEAD requests may reuse a full object; changing request methods do not silently invalidate all cached GET results.
 - Authorization, dynamic cookies, `Set-Cookie`, sticky-affinity cookies, Tinyauth and other private signals normally cause **BYPASS**. The static-extension exception may ignore `Vary: Cookie` only if the explicitly public response is otherwise safe to store and the global/vhost option is on. It never overrides `private`, `no-store` or `Set-Cookie`; the origin must guarantee that the complete asset response is not session-dependent. A static fill fetched with a Cookie must also pass the [shared-static guard](#public-static-assets-with-a-session-cookie).
-- Only status **200 OK** responses can be stored in HOT/COLD. A cache-rule `ttl` targeting `404`, `301` or `302` cannot override this storage restriction; the older 404 TTL rule template was removed because it never produced HIT. Other response sizes, TTL, unsupported metadata, range/conditional semantics and request/client cache directives can prevent fill or require validation.
+- By default only status **200 OK** is stored in HOT/COLD. Since 0.50.0 **Cacheable HTTP statuses** (`cache.cacheable_statuses`, default `[200]`, per-Vhost override with `null` = inherit) can add `203`, `204`, `300`, `301`, `302`, `307`, `308`, `404`, `405`, `410`, `414`, `451` and `501`. A non-200 response is stored only with **explicit freshness**: `s-maxage`, `max-age`, `Expires` or a cache-rule `ttl` (for example an imported `if (beresp.status == 404) { set beresp.ttl = 30s; }`). The fallback TTL, the Varnish `no-cache` override and store-and-revalidate entries never apply to them, so a 404 without cache headers is still not stored. A cached non-200 object keeps its status, `Location` and body, is served whole (no `Range`/`206`) and never answers a conditional request with `304` (RFC 9110 §13.2.1). Its status survives COLD storage and revalidation. Changing the list clears the cache like other cache-policy changes. Other response sizes, TTL, unsupported metadata and request/client cache directives can prevent fill or require validation.
 - A Web Service selected as a Vhost source uses the same cache policy for eligible local files. File changes can be checked with `ETag` / `Last-Modified`; a 304 validation may refresh a stored body without downloading it again.
 
 ## Freshness and diagnostics
@@ -371,6 +371,23 @@ Server-Timing: proxy;dur=2.31, upstream;dur=1.94, proxy-cache;desc="MISS"
 ## Clear or invalidate content
 
 Authenticated Cache page/API operations can purge selected entries, domains or larger scopes. The optional public HTTP `PURGE`/`BAN` interface is **disabled by default**. Enable it only by listing trusted client IPs/CIDRs under **Settings / Cache / HTTP BAN / PURGE IP allowlist**; operations are additionally subject to Vhost binding and normal access controls. `PURGE` addresses an exact URL; `BAN` applies the supported bounded matching rules. Never allow untrusted Internet clients to purge all tenants' objects.
+
+### Tag invalidation: Cache-Tag, Surrogate-Key, xkey (since 0.50.0)
+
+Every stored object keeps the tags from the origin response headers `Cache-Tag` (Cloudflare style), `Cache-Tags`, `Surrogate-Key` (Fastly) and `xkey` (Varnish xkey module): space- or comma-separated, at most 64 tags of 1..128 characters `A-Z a-z 0-9 _ - . : /` per object; other values are ignored. Before 0.50.0 only `Cache-Tag` was read.
+
+HTTP `PURGE` and `BAN` from an allowlisted address select tags with the request header `xkey-purge` or `Surrogate-Key` (several tags separated by spaces or commas, at most 64 per request):
+
+```
+curl -X PURGE -H 'xkey-purge: thread:17 forum:3' https://forum.example/
+curl -X BAN   -H 'Surrogate-Key: product:42' -H 'X-RustProxy-Ban-TTL: 600' https://shop.example/
+```
+
+- With a tag header the URL path is ignored and each tag is invalidated across **all hosts of the matched Vhost** (other Vhosts are never touched). `PURGE` removes tagged HOT and COLD objects at once; `BAN` adds one tag ban per tag that hides tagged objects stored before the ban, as in Varnish; `X-RustProxy-Ban-TTL` (default 3600 s) sets how long the ban is checked.
+- `X-RustProxy-Confirm-Wide` is rejected with tags. A request body, an invalid tag or more than 64 tags return `400`.
+- The answer is `{"results": [...], "affected_entries": N}` with one result per tag (`200` for PURGE, `202` for BAN); URL PURGE/BAN keep the single `{"result": ...}` answer.
+- The authenticated API `POST /api/cache/invalidate` already accepted `"selector": "tag"`; it now also matches tags read from the new headers.
+- Same allowlist, queue and audit (`tags=...`) as URL PURGE/BAN.
 
 ### Per-Vhost BAN/PURGE allowlist (since 0.48.0)
 

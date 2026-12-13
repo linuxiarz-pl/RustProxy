@@ -1593,4 +1593,107 @@ mod cache_fast_path_tests {
         assert_eq!(fixture.app.cache_invalidation.waiting(), 0);
         fixture.stop().await;
     }
+
+    #[tokio::test]
+    async fn listed_non_200_statuses_hit_and_tag_purge_clears_them() {
+        use std::collections::HashMap;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let counts = Arc::new(std::sync::Mutex::new(HashMap::<String, u64>::new()));
+        let seen = counts.clone();
+        let app = Router::new().fallback(move |request: Request| {
+            let seen = seen.clone();
+            async move {
+                let path = request.uri().path().to_owned();
+                *seen.lock().unwrap().entry(path.clone()).or_default() += 1;
+                let mut response = Response::new(Body::from(format!("body {path}")));
+                let headers = response.headers_mut();
+                headers.insert("content-type", HeaderValue::from_static("text/plain"));
+                headers.insert("etag", HeaderValue::from_static("\"v1\""));
+                match path.as_str() {
+                    "/moved" => {
+                        *response.status_mut() = StatusCode::MOVED_PERMANENTLY;
+                        let headers = response.headers_mut();
+                        headers.insert("location", HeaderValue::from_static("/new"));
+                        headers.insert("cache-control", HeaderValue::from_static("public, max-age=86400, s-maxage=600"));
+                        headers.insert("surrogate-key", HeaderValue::from_static("page:moved home"));
+                    }
+                    "/gone" => {
+                        *response.status_mut() = StatusCode::NOT_FOUND;
+                        response.headers_mut().insert("cache-control", HeaderValue::from_static("public, s-maxage=600"));
+                    }
+                    "/bare404" => {
+                        *response.status_mut() = StatusCode::NOT_FOUND;
+                        response.headers_mut().insert("cache-control", HeaderValue::from_static("public"));
+                    }
+                    "/teapot" => {
+                        *response.status_mut() = StatusCode::GONE;
+                        response.headers_mut().insert("cache-control", HeaderValue::from_static("public, s-maxage=600"));
+                    }
+                    _ => {
+                        response.headers_mut().insert("cache-control", HeaderValue::from_static("public, s-maxage=600"));
+                        response.headers_mut().insert("cache-tags", HeaderValue::from_static("home"));
+                    }
+                }
+                response
+            }
+        });
+        let task = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        let mut config = config_for(addr, true);
+        config.cache.default_ttl_seconds = 300;
+        config.cache.cacheable_statuses = vec![200, 301, 404];
+        config.cache.http_invalidation_allowed_cidrs = vec!["192.0.2.50".into()];
+        let fixture = Fixture::new(config).await;
+        let count = |path: &str| counts.lock().unwrap().get(path).copied().unwrap_or(0);
+
+        for _ in 0..2 {
+            let moved = fixture.get("/moved", &[("if-none-match", "\"v1\""), ("range", "bytes=0-1")]).await;
+            assert_eq!(moved.status, StatusCode::MOVED_PERMANENTLY);
+            assert_eq!(moved.headers["location"], "/new");
+            assert_eq!(moved.body, Bytes::from_static(b"body /moved"));
+            assert!(!moved.headers.contains_key(crate::cache::CACHED_STATUS_HEADER));
+            assert_eq!(fixture.get("/gone", &[]).await.status, StatusCode::NOT_FOUND);
+            assert_eq!(fixture.get("/bare404", &[]).await.status, StatusCode::NOT_FOUND);
+            assert_eq!(fixture.get("/teapot", &[]).await.status, StatusCode::GONE);
+            assert_eq!(fixture.get("/page", &[]).await.status, StatusCode::OK);
+        }
+        assert_eq!(count("/moved"), 1, "301 with s-maxage is a HIT");
+        assert_eq!(count("/gone"), 1, "404 with s-maxage is a HIT");
+        assert_eq!(count("/bare404"), 2, "404 without explicit freshness is not stored");
+        assert_eq!(count("/teapot"), 2, "410 is not in cacheable_statuses");
+        assert_eq!(count("/page"), 1);
+
+        let purge = send(
+            fixture.app.clone(),
+            Method::from_bytes(b"PURGE").unwrap(),
+            "/",
+            &[("xkey-purge", "page:moved")],
+            Body::empty(),
+        )
+        .await;
+        assert_eq!(purge.status, StatusCode::OK);
+        let answer: serde_json::Value = serde_json::from_slice(&purge.body).unwrap();
+        assert_eq!(answer["affected_entries"], 1);
+        assert_eq!(fixture.get("/moved", &[]).await.status, StatusCode::MOVED_PERMANENTLY);
+        assert_eq!(fixture.get("/page", &[]).await.status, StatusCode::OK);
+        assert_eq!(count("/moved"), 2, "tag purge removed the 301");
+        assert_eq!(count("/page"), 1, "other tags stay cached");
+
+        let purge = send(
+            fixture.app.clone(),
+            Method::from_bytes(b"PURGE").unwrap(),
+            "/anything",
+            &[("surrogate-key", "home")],
+            Body::empty(),
+        )
+        .await;
+        let answer: serde_json::Value = serde_json::from_slice(&purge.body).unwrap();
+        assert_eq!(answer["affected_entries"], 2, "home tag from Surrogate-Key and Cache-Tags");
+        fixture.get("/page", &[]).await;
+        assert_eq!(count("/page"), 2);
+        task.abort();
+        fixture.stop().await;
+    }
 }

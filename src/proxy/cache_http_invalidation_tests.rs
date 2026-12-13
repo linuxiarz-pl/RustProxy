@@ -107,4 +107,69 @@ mod http_invalidation_request_tests {
         )
         .is_err());
     }
+
+    fn tagged(method: &str, header: &str, value: &str) -> Request {
+        Request::builder()
+            .method(method)
+            .uri("/ignored/path")
+            .header(header, value)
+            .body(Body::empty())
+            .unwrap()
+    }
+
+    fn parse_tags(
+        method: &str,
+        request: &Request,
+    ) -> Result<Option<Vec<crate::cache::InvalidationRequest>>, &'static str> {
+        cache_http_tag_invalidation_requests(
+            &Method::from_bytes(method.as_bytes()).unwrap(),
+            "frontend-1",
+            request,
+        )
+    }
+
+    #[test]
+    fn tag_purge_and_ban_cover_the_whole_vhost() {
+        assert!(parse_tags("PURGE", &request("PURGE", "/a")).unwrap().is_none());
+        let purge = parse_tags("PURGE", &tagged("PURGE", "xkey-purge", "thread:1, home thread:1"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            purge.iter().map(|r| r.value.as_str()).collect::<Vec<_>>(),
+            ["thread:1", "home"]
+        );
+        for item in &purge {
+            assert_eq!(item.operation, crate::cache::InvalidationOperation::Purge);
+            assert_eq!(item.selector, crate::cache::InvalidationSelector::Tag);
+            assert_eq!(item.host, None);
+            assert_eq!(item.vhost.as_deref(), Some("frontend-1"));
+        }
+        let mut ban = tagged("BAN", "surrogate-key", "product:42");
+        ban.headers_mut()
+            .insert("x-rustproxy-ban-ttl", "600".parse().unwrap());
+        let ban = parse_tags("BAN", &ban).unwrap().unwrap();
+        assert_eq!(ban.len(), 1);
+        assert_eq!(ban[0].operation, crate::cache::InvalidationOperation::Ban);
+        assert_eq!(ban[0].ttl_seconds, Some(600));
+    }
+
+    #[test]
+    fn tag_requests_reject_bad_input() {
+        assert!(parse_tags("PURGE", &tagged("PURGE", "xkey-purge", "bad tag!")).is_err());
+        assert!(parse_tags("PURGE", &tagged("PURGE", "xkey-purge", " , ")).is_err());
+        let many = (0..65).map(|i| format!("t{i}")).collect::<Vec<_>>().join(" ");
+        assert!(parse_tags("PURGE", &tagged("PURGE", "xkey-purge", &many)).is_err());
+        let mut wide = tagged("BAN", "xkey-purge", "a");
+        wide.headers_mut()
+            .insert("x-rustproxy-confirm-wide", "1".parse().unwrap());
+        assert!(parse_tags("BAN", &wide).is_err());
+        let mut ttl = tagged("PURGE", "xkey-purge", "a");
+        ttl.headers_mut()
+            .insert("x-rustproxy-ban-ttl", "60".parse().unwrap());
+        assert!(parse_tags("PURGE", &ttl).is_err());
+        let mut body = tagged("PURGE", "xkey-purge", "a");
+        body.headers_mut()
+            .insert("content-length", "3".parse().unwrap());
+        assert!(parse_tags("PURGE", &body).is_err());
+    }
 }

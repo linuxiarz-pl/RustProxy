@@ -133,6 +133,35 @@ fn cache_status_ttl(ttl: u64, age: u64) -> i64 {
     (i128::from(ttl) - i128::from(age)).clamp(-MAX, MAX) as i64
 }
 
+/// Internal header that keeps a stored non-200 origin status inside the cached header map, so
+/// HOT, COLD and revalidated copies carry it without a separate on-disk field. It never leaves
+/// RustProxy: `restore_cached_status` removes it when a cached response is built.
+pub const CACHED_STATUS_HEADER: &str = "x-rustproxy-cached-status";
+
+/// The origin status a cached header map was stored with (200 when no marker is present).
+pub fn cached_status(headers: &HeaderMap) -> StatusCode {
+    headers
+        .get(CACHED_STATUS_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u16>().ok())
+        .filter(|code| *code != 200 && CACHEABLE_STATUS_CHOICES.contains(code))
+        .and_then(|code| StatusCode::from_u16(code).ok())
+        .unwrap_or(StatusCode::OK)
+}
+
+fn mark_cached_status(headers: &mut HeaderMap, status: StatusCode) {
+    headers.remove(CACHED_STATUS_HEADER);
+    if status != StatusCode::OK {
+        headers.insert(CACHED_STATUS_HEADER, HeaderValue::from(status.as_u16()));
+    }
+}
+
+fn restore_cached_status(response: &mut Response) {
+    let status = cached_status(response.headers());
+    response.headers_mut().remove(CACHED_STATUS_HEADER);
+    *response.status_mut() = status;
+}
+
 pub struct Hit {
     pub response: Response,
     body: Bytes,
@@ -304,6 +333,7 @@ impl Revalidation {
     pub fn response(&self, headers: HeaderMap) -> Response {
         let mut response = Response::new(Body::from(self.body.clone()));
         *response.headers_mut() = headers;
+        restore_cached_status(&mut response);
         if self.transformed {
             response
                 .extensions_mut()

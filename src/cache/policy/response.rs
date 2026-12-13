@@ -144,7 +144,7 @@ pub fn plan_with(
     {
         return None;
     }
-    if status != StatusCode::OK
+    if !settings.caches_status(status)
         || headers.contains_key(::http::header::SET_COOKIE)
         || headers.contains_key(::http::header::CONTENT_RANGE)
         || headers.contains_key(::http::header::TRAILER)
@@ -196,6 +196,17 @@ pub fn plan_with(
     };
     let mut stale_while_revalidate = parse_window("stale-while-revalidate")?;
     let stale_if_error = parse_window("stale-if-error")?;
+    // Non-200 statuses are stored only with explicit freshness from the origin or a cache rule:
+    // no fallback TTL, no `no-cache` override and no store-and-revalidate entries.
+    let explicit_freshness = overrides.ttl.is_some()
+        || (!forced
+            && !override_no_cache
+            && (control.contains_key("s-maxage")
+                || control.contains_key("max-age")
+                || headers.contains_key(::http::header::EXPIRES)));
+    if status != StatusCode::OK && (!explicit_freshness || requires_revalidation) {
+        return None;
+    }
     if requires_revalidation
         && !headers.contains_key(::http::header::ETAG)
         && !headers.contains_key(::http::header::LAST_MODIFIED)

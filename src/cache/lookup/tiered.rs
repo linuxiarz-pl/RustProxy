@@ -87,7 +87,7 @@ impl Cache {
         client_hit: bool,
     ) -> Option<Hit> {
         let plan = plan_with(
-            StatusCode::OK,
+            cached_status(&headers),
             &headers,
             settings,
             response_delay,
@@ -224,7 +224,12 @@ impl Cache {
             return response;
         };
         let (parts, body) = response.into_parts();
-        let headers = parts.headers.clone();
+        if !settings.caches_status(parts.status) {
+            self.counters.rejected_fills.fetch_add(1, Ordering::Relaxed);
+            return Response::from_parts(parts, body);
+        }
+        let mut headers = parts.headers.clone();
+        mark_cached_status(&mut headers, parts.status);
         let origin_validators = parts
             .extensions
             .get::<crate::transform::OriginValidators>()

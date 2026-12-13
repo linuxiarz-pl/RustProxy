@@ -377,7 +377,7 @@ async fn refresh_cache_once(
             started.elapsed(),
         );
     }
-    if origin.status() != StatusCode::OK {
+    if !context.cache_settings.caches_status(origin.status()) {
         return false;
     }
     let rule_overrides = context
