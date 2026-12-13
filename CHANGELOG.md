@@ -6,6 +6,11 @@ Release history focused on **features, settings, default behavior, compatibility
 
 - **Fix:** behind another cache (Varnish, CDN) that keeps the origin's original `Date` but reports its residence in `Age`, RustProxy computed the age from `Date` (RFC 9111 takes the larger of both) and treated fresh objects as expired, so pages that follow origin freshness (for example `s-maxage=1800` with `Age: 1412` and a 54-minute-old `Date`) were never stored. With `varnish_compatible=true` an explicit `Age` header is now authoritative, as in Varnish and CDN edges; `Date` is used only when the response has no `Age`.
 - Strict mode (`varnish_compatible=false`) keeps RFC 9111 behavior. Rule TTLs (0.49.5) are unaffected.
+- **Fix:** no forced `Vary: Cookie` on cookieless static assets after a Varnish-compatible rule lookup.
+  - In Varnish-compatible mode a cache rule with `lookup` (for example an imported `unset req.http.Cookie; return(hash)`) always partitioned the cache by Cookie and added `Vary: Cookie`, also for static files whose Cookie had already been removed. Browsers then keyed CSS, JS and images on cookies and refetched them when any cookie changed (for example `__cf_bm`), and `static_ignore_vary_cookie` had no effect there.
+  - Now, when the path has a configured static extension, `static_ignore_cookies` is on and no Cookie is left after request rules, the request uses the ordinary static path: no forced `Vary: Cookie`, and `static_ignore_vary_cookie` applies as for any static asset.
+  - Unchanged: HTML and other non-static paths, static requests that still carry a Cookie after rules, forced cache (`unsafe_force`), strict mode (`varnish_compatible=false`) and vhosts with `static_ignore_cookies=false`. Request bypass decisions do not change.
+  - Effect after upgrade: affected static objects are stored under the regular static key, so they are fetched once from the backend (one MISS per object).
 
 ## 0.49.5 - Rule TTL counted from storage, like Varnish
 

@@ -244,7 +244,9 @@ let cache_plan = cache_plan::CachePlan::new(policy_reason, cache_settings, &path
         .frontend
         .as_ref()
         .is_some_and(|frontend| frontend.force_cache.matches(&path, &public_suffix))
-}).with_vcl_cookie_lookup(cache_rule_lookup && cache_settings.varnish_compatible);
+}).with_vcl_cookie_lookup(cache_plan::vcl_cookie_lookup_allowed(
+    cache_rule_lookup, cache_settings, &path, request.headers(),
+));
 let force_cache = cache_plan.force_cache();
 let ignore_static_cookie = cache_plan.ignore_cookie() && !cache_plan.vcl_cookie_lookup();
 let original_policy = cache_plan.request_policy(
