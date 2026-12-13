@@ -86,6 +86,10 @@ async fn stored_non_200_keeps_status_location_and_skips_range_and_304() {
     assert_eq!(hit.response.status(), StatusCode::MOVED_PERMANENTLY);
     assert_eq!(hit.response.headers()["location"], "/new");
     assert!(!hit.response.headers().contains_key(CACHED_STATUS_HEADER));
+    let dashboard = cache.dashboard(None, 0, 10);
+    assert_eq!(dashboard.domains.len(), 1);
+    assert_eq!(dashboard.domains[0].status_counts.get(&301), Some(&1));
+    assert_eq!(dashboard.domains[0].status_counts.get(&200), None);
     let ranged = hit.apply_range(
         ByteRange {
             start: Some(0),

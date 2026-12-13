@@ -139,6 +139,35 @@
         for (const host of staticData?.vhosts || []) { const item = el("option", host.label || `${host.id} / ${(host.hosts || []).join(", ")}`); item.value = host.id; item.title = host.id; items.push(item); }
         $("cache-scope").replaceChildren(...items); $("cache-scope").value = items.some(e => e.value === selected) ? selected : "*";
     }
+    const statusChip = (code, count) => {
+        const chip = el("span", undefined, `cache-status-chip status-chip-${String(code)[0]}xx`);
+        chip.append(el("b", String(code)), el("span", `× ${number(count)}`)); chip.title = `${code}: ${number(count)}`; return chip;
+    };
+    const nonOkCounts = row => Object.entries(row.status_counts || {}).map(([code, count]) => [Number(code), Number(count) || 0]).filter(([code, count]) => code !== 200 && count > 0).sort((a, b) => a[0] - b[0]);
+    function renderStatusSummary(data, rows) {
+        const box = $("cache-status-summary");
+        if (!box) return;
+        const listsNonOk = list => Array.isArray(list) && list.some(code => Number(code) !== 200);
+        const enabled = listsNonOk(data.settings?.cacheable_statuses) || (data.vhosts || []).some(vhost => listsNonOk(vhost.settings?.cacheable_statuses));
+        box.hidden = !enabled;
+        if (!enabled) return;
+        const totals = new Map(), perDomain = [];
+        for (const row of rows) {
+            const counts = nonOkCounts(row);
+            if (!counts.length) continue;
+            counts.forEach(([code, count]) => totals.set(code, (totals.get(code) || 0) + count));
+            perDomain.push([row, counts]);
+        }
+        const chips = $("cache-status-summary-chips"), sorted = [...totals].sort((a, b) => a[0] - b[0]);
+        chips.replaceChildren(...(sorted.length ? sorted.map(([code, count]) => statusChip(code, count)) : [el("span", t("cacheStatusNone"), "cache-status-none")]));
+        $("cache-status-domains").replaceChildren(...perDomain.sort((a, b) => b[1].reduce((n, [, c]) => n + c, 0) - a[1].reduce((n, [, c]) => n + c, 0)).map(([row, counts]) => {
+            const line = el("div", undefined, "cache-status-domain");
+            const name = el("span", row.domain || "-", "cache-status-domain-name"); name.title = row.vhost || t("cacheLegacy");
+            const list = el("span", undefined, "cache-status-chips"); counts.forEach(([code, count]) => list.append(statusChip(code, count)));
+            const ok = Number(row.status_counts?.["200"]) || 0;
+            line.append(name, list, el("small", `200 × ${number(ok)}`, "fine")); return line;
+        }));
+    }
     function render(data) {
         const m = data.metrics || {}, d = data.dashboard || { domains: [], objects: [], matching_objects: 0 }, groups = d.domains || [], shownGroups = visibleDomains(data, groups);
         const total = field => groups.reduce((n, row) => n + (row[field] || 0), 0), all = scope() === "*";
@@ -188,6 +217,7 @@
             tr.append(outcomes, ratio);
             tr.append(reasonsCell(row.reasons, `${row.vhost || ""}\u0000${row.domain || ""}`)); return tr;
         }));
+        renderStatusSummary(data, shownGroups);
         const domainEmpty = $("cache-domains-empty");
         domainEmpty.textContent = groups.length ? t("cacheNoDomainsFiltered") : t("cacheNoDomains");
         domainEmpty.hidden = !!shownGroups.length;

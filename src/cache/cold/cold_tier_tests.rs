@@ -1030,6 +1030,7 @@ mod cold_tier_tests {
             generation: 1,
             skip_compression: false,
             requires_revalidation: false,
+            status: 200,
             pinned_reads: 1,
         };
         cache

@@ -269,6 +269,7 @@ impl Cache {
                     generation: sequence,
                     skip_compression: draft.entry.skip_compression,
                     requires_revalidation: draft.entry.requires_revalidation,
+                    status: cached_status(&draft.entry.headers).as_u16(),
                     pinned_reads: 0,
                 };
                 cold.bytes = cold.bytes.saturating_add(disk_bytes);

@@ -1929,3 +1929,70 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 #panel-traffic .traffic-card-head {
   margin: 0 0 10px;
 }
+/* /cache: collapsed summary of stored non-200 objects under "Domains and effectiveness". */
+.cache-status-summary {
+  margin: 10px 0 0;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-control, 6px);
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.cache-status-summary>summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.cache-status-summary[open]>summary {
+  margin-bottom: 6px;
+}
+
+.cache-status-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cache-status-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--pill-line);
+  border-radius: 999px;
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+
+.cache-status-chip b {
+  font-weight: 600;
+}
+
+.cache-status-none {
+  font-style: italic;
+}
+
+.cache-status-domains {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.cache-status-domain {
+  display: grid;
+  grid-template-columns: minmax(140px, 260px) 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  border-top: 1px solid var(--row-line);
+}
+
+.cache-status-domain-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

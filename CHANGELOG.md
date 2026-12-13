@@ -2,6 +2,14 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## Unreleased - Cache settings usability
+
+- **Panel, Settings / Cache:** every cache setting now has a short description under its field (general, resilience, COLD and diagnostics pages).
+- **Panel:** cacheable HTTP statuses (`cache.cacheable_statuses`, global and per-Vhost override) are chosen with checkboxes for the 14 allowed statuses instead of a free-text list; 200 is always on. The stored JSON value is unchanged.
+- **Panel, Cache page:** when any non-200 status is cacheable (globally or in a Vhost), "Domains and effectiveness" shows a collapsed summary of stored non-200 objects by status (for example `404 × 12`, `301 × 3`), expandable per domain.
+- **API:** `GET /api/cache` `dashboard.domains[]` gains `status_counts`, an object mapping origin status to the number of HOT+COLD objects currently stored for that domain. COLD objects keep their status in the in-memory index; the on-disk COLD format is unchanged.
+- Source change only; the Rust build and tests must be run before deployment.
+
 ## 0.50.0 - Tag invalidation, caching of non-200 statuses and X-Accel-Redirect
 
 - **New: tag invalidation compatible with xkey and Surrogate-Key.**

@@ -642,7 +642,8 @@ function load(value = defaults(), migrationIds = [], show = true) {
   const statusFields = el("div", undefined, "vh-wide vh-override-fields"); cacheOptions.append(statusFields);
   const customStatuses = field(statusFields, "vh-cache-statuses-custom", "vhCacheStatusesCustom", cache.cacheable_statuses != null, "checkbox", { switch: true });
   const cacheableStatuses = field(statusFields, "vh-cache-statuses", "cacheCacheableStatuses", (cache.cacheable_statuses || envelope?.config.cache?.cacheable_statuses || [200]).join(", "), "text", { maxLength: 127 });
-  const syncStatuses = () => { cacheableStatuses.disabled = !customStatuses.checked; }; customStatuses.addEventListener("change", syncStatuses); syncStatuses();
+  window.rustProxyStatusPicker?.mount(cacheableStatuses);
+  const syncStatuses = () => { cacheableStatuses.disabled = !customStatuses.checked; window.rustProxyStatusPicker?.sync(cacheableStatuses); }; customStatuses.addEventListener("change", syncStatuses); syncStatuses(); note(statusFields, "cacheCacheableStatusesHelp");
   tri(cacheOptions, "vh-cache-status", "cacheStatusHeader", cache.expose_status); tri(cacheOptions, "vh-cache-hits", "cacheHitsHeader", cache.expose_hits); tri(cacheOptions, "vh-cache-rfc", "cacheRfcHeader", cache.expose_cache_status); tri(cacheOptions, "vh-cache-resident-age", "cacheResidentAge", cache.expose_resident_age); tri(cacheOptions, "vh-cache-only-hits", "cacheOnlyHits", cache.expose_only_hits); tri(cacheOptions, "vh-cache-detailed-status", "cacheDetailedStatus", cache.expose_detailed_status);
   const bypassFields = el("div", undefined, "vh-wide vh-override-fields"); cacheOptions.append(bypassFields);
   const customCachePrefixes = field(bypassFields, "vh-cache-prefix-custom", "vhCacheCustomPrefixes", cache.bypass_prefixes != null, "checkbox", { switch: true });

@@ -7938,3 +7938,67 @@ html[data-button-style=compact] .file-log-tab {
   margin: -4px 0 10px;
   line-height: 1.5;
 }
+
+/* Cache settings: help text under full-width fields and the cacheable status picker. */
+#cache-form .field-help {
+  margin: -4px 0 10px;
+  line-height: 1.5;
+}
+
+.status-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+  user-select: none;
+}
+
+.status-chip input {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.status-chip b {
+  font: 600 12px var(--mono);
+  color: var(--text);
+}
+
+.status-chip:hover,
+.status-chip:has(input:focus-visible) {
+  border-color: var(--border-hover);
+}
+
+.status-chip:has(input:checked) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.status-chip.is-locked {
+  cursor: default;
+  opacity: .75;
+}
+
+.status-picker.is-disabled .status-chip {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.status-chip-2xx b { color: var(--green); }
+.status-chip-3xx b { color: var(--blue); }
+.status-chip-4xx b { color: var(--notice-text); }
+.status-chip-5xx b { color: var(--red); }

@@ -2250,6 +2250,7 @@
             }
           },
           "dashboard": {
+            "description": "Domain rows and paginated objects. Each domains[] row includes status_counts: origin HTTP status (string key) to number of HOT+COLD objects currently stored for that domain.",
             "type": "object",
             "properties": {},
             "additionalProperties": true

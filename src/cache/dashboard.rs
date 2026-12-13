@@ -310,6 +310,7 @@ impl Cache {
                         hot_entries: 0,
                         cold_entries: 0,
                         cold_bytes: 0,
+                        status_counts: BTreeMap::new(),
                         hit_ratio: if counters.hits + counters.misses > 0 {
                             counters.hits as f64 / (counters.hits + counters.misses) as f64
                         } else {
@@ -340,6 +341,7 @@ impl Cache {
                     hot_entries: 0,
                     cold_entries: 0,
                     cold_bytes: 0,
+                    status_counts: BTreeMap::new(),
                     hit_ratio: 0.0,
                     counters: DomainCounters::default(),
                 });
@@ -347,6 +349,10 @@ impl Cache {
             row.hot_entries += 1;
             row.logical_bytes += e.body.len();
             row.resident_bytes += e.cost;
+            *row
+                .status_counts
+                .entry(cached_status(&e.headers).as_u16())
+                .or_default() += 1;
             objects.push(ObjectView {
                 vhost: e.scope.clone(),
                 scheme: e.scheme.clone(),
@@ -388,12 +394,14 @@ impl Cache {
                     hot_entries: 0,
                     cold_entries: 0,
                     cold_bytes: 0,
+                    status_counts: BTreeMap::new(),
                     hit_ratio: 0.0,
                     counters: DomainCounters::default(),
                 });
             row.entries += 1;
             row.cold_entries += 1;
             row.cold_bytes = row.cold_bytes.saturating_add(e.disk_bytes);
+            *row.status_counts.entry(e.status).or_default() += 1;
             objects.push(ObjectView {
                 vhost: e.scope.clone(),
                 scheme: e.scheme.clone(),

@@ -1935,6 +1935,14 @@
                                 <tbody id="cache-domain-rows"></tbody>
                             </table>
                         </div>
+                        <details class="cache-status-summary" id="cache-status-summary" hidden>
+                            <summary><span class="cache-status-summary-title" data-i18n="cacheStatusSummary">Non-200
+                                    responses in cache</span><span class="cache-status-chips"
+                                    id="cache-status-summary-chips"></span></summary>
+                            <p class="fine" data-i18n="cacheStatusSummaryHint">Objects currently stored in HOT and COLD,
+                                by origin status.</p>
+                            <div class="cache-status-domains" id="cache-status-domains"></div>
+                        </details>
                         <p class="empty" data-i18n="cacheNoDomains" id="cache-domains-empty">No cache decisions yet.
                             Send traffic to a configured host.</p>
                     </article>
@@ -3144,20 +3152,19 @@
                                         <label for="cache-varnish-grace" data-i18n="cacheVarnishGrace">Default grace
                                             (seconds, 0 = off)</label>
                                         <input id="cache-varnish-grace" type="number" min="0" max="604800" step="1"
-                                            required />
+                                            required /><p class="fine field-help" data-i18n="cacheVarnishGraceHelp">How long an expired object may still be served while RustProxy fetches a fresh copy in the background (Varnish-compatible mode). 0 turns implicit grace off.</p>
                                     </div>
                                     <label data-i18n="cacheDefaultTtl" for="cache-default-ttl">Fallback TTL (seconds):
                                         public, or headerless/no-cache in compatibility mode (0 = off)</label><input
-                                        id="cache-default-ttl" max="604800" min="0" required="" type="number" />
-                                    <label data-i18n="cacheCacheableStatuses" for="cache-cacheable-statuses">Cacheable
-                                        HTTP statuses (non-200 need s-maxage, max-age or Expires)</label><input
+                                        id="cache-default-ttl" max="604800" min="0" required="" type="number" /><p class="fine field-help" data-i18n="cacheDefaultTtlHelp">Used when the origin sends public without max-age, or (in compatibility mode) no cache headers or no-cache. 0 = store only what the origin explicitly allows. Never applies to non-200 statuses.</p>
+                                    <label data-i18n="cacheCacheableStatuses" for="cache-cacheable-statuses">Cacheable HTTP statuses</label><input
                                         id="cache-cacheable-statuses" maxlength="127" placeholder="200, 301, 404, 410"
-                                        required="" />
+                                        required="" /><p class="fine field-help" data-i18n="cacheCacheableStatusesHelp">200 is always stored. Other selected statuses are stored only when the response has s-maxage, max-age, Expires or a cache rule TTL. Changing the list clears the cache once.</p>
                                     <label class="check"><input class="switch" id="cache-query" type="checkbox" /><span
-                                            data-i18n="bypassQuery">Bypass URLs with a query string</span></label>
+                                            data-i18n="bypassQuery">Bypass URLs with a query string</span></label><p class="fine field-help" data-i18n="bypassQueryHelp">When on, URLs with ?parameters always go to the origin (useful when query strings carry sessions or search terms).</p>
                                     <label data-i18n="cachePrefixes" for="cache-prefixes">Bypass path prefixes, one per
                                         line</label><textarea id="cache-prefixes" placeholder="/api/private" rows="3"
-                                        spellcheck="false"></textarea>
+                                        spellcheck="false"></textarea><p class="fine field-help" data-i18n="cachePrefixesHelp">Requests whose path starts with one of these prefixes are never cached, e.g. /admin, /api/private, /cart.</p>
 
                                     <h3 class="subheading cache-section-title" data-i18n="cacheSectionMemory">Memory and
                                         limits</h3>
@@ -3203,13 +3210,13 @@
                                                 max="4096" min="1" required="" type="number" /><p class="fine field-help" data-i18n="cacheEvictionLimitHelp">When the cache is full, at most this many old objects are removed to make room for one new object.</p></div>
                                         <div><label data-i18n="cacheAutoTrimAfter" for="cache-auto-trim-after">Idle age
                                                 before HOT trim (seconds)</label><input id="cache-auto-trim-after"
-                                                max="86400" min="5" required="" type="number" /></div>
+                                                max="86400" min="5" required="" type="number" /><p class="fine field-help" data-i18n="cacheAutoTrimAfterHelp">An object must be unused at least this long before automatic trim may release it from RAM.</p></div>
                                         <div><label data-i18n="cacheAutoTrimTarget" for="cache-auto-trim-target">HOT
                                                 trim target (%)</label><input id="cache-auto-trim-target" max="95"
-                                                min="10" required="" type="number" /></div>
+                                                min="10" required="" type="number" /><p class="fine field-help" data-i18n="cacheAutoTrimTargetHelp">Trim runs only while HOT memory use is above this share of the HOT budget and aims to bring it down to this level.</p></div>
                                         <div><label data-i18n="cacheMaxTtl" for="cache-ttl">Maximum TTL
                                                 (seconds)</label><input id="cache-ttl" max="604800" min="1" required=""
-                                                type="number" /></div>
+                                                type="number" /><p class="fine field-help" data-i18n="cacheMaxTtlHelp">Upper limit for how long any object stays fresh. Longer max-age, s-maxage or Expires values from the origin are shortened to this.</p></div>
                                     </div>
                                     <label class="check"><input class="switch" id="cache-auto-trim-enabled"
                                             type="checkbox" /><span data-i18n="cacheAutoTrimEnabled">Automatically
@@ -3231,7 +3238,7 @@
                                         <div><label data-i18n="cacheCollapseTimeout"
                                                 for="cache-collapse-timeout">Follower wait timeout (ms)</label><input
                                                 id="cache-collapse-timeout" max="60000" min="10" required=""
-                                                type="number" /></div>
+                                                type="number" /><p class="fine field-help" data-i18n="cacheCollapseTimeoutHelp">When many clients ask for the same uncached object, one request goes to the origin and the others wait for it at most this long.</p></div>
                                         <div><label data-i18n="cacheCollapseFallback"
                                                 for="cache-collapse-fallback">Timeout fallback</label><select
                                                 id="cache-collapse-fallback">
@@ -3239,7 +3246,7 @@
                                                 </option>
                                                 <option data-i18n="cacheCollapseFallbackStale"
                                                     value="stale_if_available">Stale if available</option>
-                                            </select></div>
+                                            </select><p class="fine field-help" data-i18n="cacheCollapseFallbackHelp">What waiting clients do after the timeout: contact the origin themselves, or receive the stale copy if one exists.</p></div>
                                     </div>
                                     <h3 class="subheading" data-i18n="cacheStaleErrorTitle">Stale-if-error policy</h3>
                                     <div class="switch-grid">
@@ -3258,7 +3265,7 @@
                                     </div>
                                     <label data-i18n="cacheSieStatuses" for="cache-sie-statuses">HTTP 5xx statuses
                                         eligible for stale fallback</label><input id="cache-sie-statuses"
-                                        maxlength="127" placeholder="500, 502, 503, 504" required="" />
+                                        maxlength="127" placeholder="500, 502, 503, 504" required="" /><p class="fine field-help" data-i18n="cacheSieStatusesHelp">When the origin answers with one of these statuses (or fails as selected above), an expired copy allowed by stale-if-error is served instead of the error.</p>
                                     <h3 class="subheading" data-i18n="cacheProactiveTitle">Proactive refresh</h3>
                                     <label class="check"><input class="switch" id="cache-proactive-enabled"
                                             type="checkbox" /><span data-i18n="cacheProactiveEnable">Refresh sampled
@@ -3268,15 +3275,15 @@
                                         <div><label data-i18n="cacheProactiveBefore"
                                                 for="cache-proactive-before">Refresh before expiry
                                                 (seconds)</label><input id="cache-proactive-before" max="604800" min="1"
-                                                required="" type="number" /></div>
+                                                required="" type="number" /><p class="fine field-help" data-i18n="cacheProactiveBeforeHelp">A sampled object is refreshed in the background once its remaining TTL drops below this value.</p></div>
                                         <div><label data-i18n="cacheProactivePercent"
                                                 for="cache-proactive-percent">Sampled objects (%)</label><input
                                                 id="cache-proactive-percent" max="100" min="0" required=""
-                                                type="number" /></div>
+                                                type="number" /><p class="fine field-help" data-i18n="cacheProactivePercentHelp">Share of objects selected for early refresh; the rest expire normally. Lower values mean less origin load.</p></div>
                                         <div><label data-i18n="cacheProactiveInflight"
                                                 for="cache-proactive-inflight">Maximum concurrent
                                                 refreshes</label><input id="cache-proactive-inflight" max="64" min="1"
-                                                required="" type="number" /></div>
+                                                required="" type="number" /><p class="fine field-help" data-i18n="cacheProactiveInflightHelp">Global limit of background refreshes running at the same time.</p></div>
                                     </div>
                                     <p class="fine" data-i18n="cacheProactiveHelp">Uses validator revalidation,
                                         deterministic sampling and a global concurrency cap to avoid refresh storms.</p>
@@ -3325,29 +3332,29 @@
                                     <div class="field-grid">
                                         <div><label data-i18n="cacheColdPath" for="cache-cold-path">Cold path (inside
                                                 data directory)</label><input id="cache-cold-path" maxlength="256"
-                                                placeholder="cache/cold" required="" /></div>
+                                                placeholder="cache/cold" required="" /><p class="fine field-help" data-i18n="cacheColdPathHelp">Directory for COLD files, relative to the RustProxy data directory.</p></div>
                                         <div><label data-i18n="cacheColdBytes" for="cache-cold-bytes">Cold disk budget
                                                 (MiB)</label><input id="cache-cold-bytes" max="1048576" min="0.0625"
-                                                required="" step="0.0625" type="number" /></div>
+                                                required="" step="0.0625" type="number" /><p class="fine field-help" data-i18n="cacheColdBytesHelp">Maximum disk space for COLD bodies and metadata. When full, the least recently used COLD objects are removed.</p></div>
                                         <div><label data-i18n="cacheColdEntries" for="cache-cold-entries">Cold object
                                                 limit</label><input id="cache-cold-entries" max="1000000" min="1"
-                                                required="" type="number" /></div>
+                                                required="" type="number" /><p class="fine field-help" data-i18n="cacheColdEntriesHelp">Maximum number of objects on disk. The COLD index keeps about 1 KiB of RAM per object.</p></div>
                                         <div><label data-i18n="cacheColdAfter" for="cache-cold-after">Demote after idle
                                                 seconds</label><input id="cache-cold-after" max="604800" min="5"
-                                                required="" type="number" /></div>
+                                                required="" type="number" /><p class="fine field-help" data-i18n="cacheColdAfterHelp">With moving idle objects on, a HOT object unused this long is moved to disk.</p></div>
                                         <div><label data-i18n="cacheColdMaxHot" for="cache-cold-max-hot">Maximum
                                                 hot-tier age (seconds)</label><input id="cache-cold-max-hot"
-                                                max="2592000" min="5" required="" type="number" /></div>
+                                                max="2592000" min="5" required="" type="number" /><p class="fine field-help" data-i18n="cacheColdMaxHotHelp">With moving after maximum hot-tier age on, objects go to disk after this long in RAM, even if still used.</p></div>
                                         <div><label data-i18n="cacheColdGcInterval" for="cache-cold-gc-interval">GC
                                                 interval (seconds)</label><input id="cache-cold-gc-interval" max="86400"
-                                                min="5" required="" type="number" /></div>
+                                                min="5" required="" type="number" /><p class="fine field-help" data-i18n="cacheColdGcIntervalHelp">How often expired and over-limit COLD files are cleaned up.</p></div>
                                         <div><label data-i18n="cacheColdGcMaxDelete"
                                                 for="cache-cold-gc-max-delete">Maximum deletes per GC pass</label><input
                                                 id="cache-cold-gc-max-delete" max="10000" min="1" required=""
-                                                type="number" /></div>
+                                                type="number" /><p class="fine field-help" data-i18n="cacheColdGcMaxDeleteHelp">Upper limit of files removed in one cleanup pass; keeps disk I/O spikes small.</p></div>
                                         <div><label data-i18n="cacheColdQueueLimit" for="cache-cold-queue-bytes">COLD
                                                 queue RAM budget (MiB)</label><input id="cache-cold-queue-bytes"
-                                                min="0.0625" required="" step="0.0625" type="number" /></div>
+                                                min="0.0625" required="" step="0.0625" type="number" /><p class="fine field-help" data-i18n="cacheColdQueueLimitHelp">RAM for objects waiting to be written to disk. When it is full, further moves to COLD are skipped.</p></div>
                                     </div>
                                     <p class="fine" data-i18n="cacheColdPolicyHelp">Idle age measures time since the
                                         last access. Maximum hot-tier age measures total RAM residency even for
@@ -3365,7 +3372,7 @@
                                             Vary: Cookie for public static assets</span></label>
                                     <label data-i18n="cacheStaticExtensions" for="cache-static-extensions">Global static
                                         extensions</label><textarea id="cache-static-extensions" rows="5"
-                                        spellcheck="false"></textarea>
+                                        spellcheck="false"></textarea><p class="fine field-help" data-i18n="cacheStaticExtensionsHelp">File extensions treated as static assets by the two options above, e.g. css, js, png, woff2.</p>
                                     <p class="fine cache-static-guidance" data-i18n="cacheStaticHelp">Use only for
                                         static assets that never depend on user sessions. Cookie is removed from Vary
                                         only for explicitly public, cacheable responses; private, no-store and
@@ -3431,15 +3438,15 @@
                                         <div><label data-i18n="cacheInvalidationConcurrency"
                                                 for="cache-invalidation-concurrency">Parallel BAN/PURGE operations</label><input
                                                 id="cache-invalidation-concurrency" max="64" min="1" required=""
-                                                type="number" /></div>
+                                                type="number" /><p class="fine field-help" data-i18n="cacheInvalidationConcurrencyHelp">How many BAN/PURGE and panel purge operations may run at the same time.</p></div>
                                         <div><label data-i18n="cacheInvalidationQueueMax"
                                                 for="cache-invalidation-queue-max">Waiting requests (queue)</label><input
                                                 id="cache-invalidation-queue-max" max="4096" min="0" required=""
-                                                type="number" /></div>
+                                                type="number" /><p class="fine field-help" data-i18n="cacheInvalidationQueueMaxHelp">How many more operations may wait for a free slot. 0 = no queue.</p></div>
                                         <div><label data-i18n="cacheInvalidationQueueTimeout"
                                                 for="cache-invalidation-queue-timeout">Queue wait timeout (ms)</label><input
                                                 id="cache-invalidation-queue-timeout" max="60000" min="0" required=""
-                                                type="number" /></div>
+                                                type="number" /><p class="fine field-help" data-i18n="cacheInvalidationQueueTimeoutHelp">How long a queued operation waits before it is answered with 429.</p></div>
                                     </div>
                                     <p class="fine" data-i18n="cacheInvalidationQueueHelp">When every slot is busy,
                                         BAN/PURGE and panel purges wait in a queue instead of failing. A request is

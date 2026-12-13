@@ -107,9 +107,9 @@ impl Cache {
                 if path.file_stem().and_then(|v| v.to_str()) != Some(file.key.as_str()) {
                     continue;
                 }
-                if pairs_to_headers(&file.headers).is_none() {
+                let Some(stored_headers) = pairs_to_headers(&file.headers) else {
                     continue;
-                }
+                };
                 if body_path.parent() != Some(shard.as_path()) {
                     continue;
                 }
@@ -197,6 +197,7 @@ impl Cache {
                         generation: 0,
                         skip_compression: file.skip_compression,
                         requires_revalidation: file.requires_revalidation,
+                        status: cached_status(&stored_headers).as_u16(),
                         pinned_reads: 0,
                     },
                 ));
