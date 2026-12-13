@@ -2,6 +2,11 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.49.6 - Upstream Age is authoritative in Varnish-compatible mode
+
+- **Fix:** behind another cache (Varnish, CDN) that keeps the origin's original `Date` but reports its residence in `Age`, RustProxy computed the age from `Date` (RFC 9111 takes the larger of both) and treated fresh objects as expired, so pages that follow origin freshness (for example `s-maxage=1800` with `Age: 1412` and a 54-minute-old `Date`) were never stored. With `varnish_compatible=true` an explicit `Age` header is now authoritative, as in Varnish and CDN edges; `Date` is used only when the response has no `Age`.
+- Strict mode (`varnish_compatible=false`) keeps RFC 9111 behavior. Rule TTLs (0.49.5) are unaffected.
+
 ## 0.49.5 - Rule TTL counted from storage, like Varnish
 
 - **Fix:** a TTL set by a cache rule or an imported `set beresp.ttl` was reduced by the upstream `Age` header. Behind another cache (Varnish, CDN) that answers with a large `Age`, every response with `Age` above TTL + grace was treated as already expired and never stored, so the cache produced only MISS (for example `Age: 583` with `set beresp.ttl = 60s; set beresp.grace = 30s;`). A rule TTL is now the remaining lifetime from the moment RustProxy stores the object, as in Varnish (`beresp.ttl`), Fastly, nginx `proxy_cache_valid` and CDN edge TTLs. It is still bounded by `max_ttl_seconds`.

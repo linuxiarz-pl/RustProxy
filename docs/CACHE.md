@@ -247,7 +247,7 @@ Disable **Ignore request cookies for static files** (globally or per Vhost) to r
 | `BYPASS` | Cache was disabled or a policy intentionally skipped it (for example authorization, cookies or a path exclusion). |
 | Revalidated | An existing representation was checked against the origin; a `304` can retain the body. |
 
-`Age` is total HTTP age, not only the time spent in RustProxy. The optional `X-Cache-Resident-Age` reports the cache residency interval. Debug headers such as `X-Cache`, `X-Cache-Hits` and reason labels are optional and should be enabled deliberately. With `varnish_compatible=true`, browser hard reloads do not force revalidation while an object remains fresh. In strict mode hard reloads can force origin revalidation; compare with `curl` when investigating.
+`Age` is total HTTP age, not only the time spent in RustProxy. How the age of an incoming response is measured: with `varnish_compatible=true` an upstream `Age` header is authoritative, as in Varnish and CDN edges, so a cache behind RustProxy that keeps the origin's old `Date` does not make a fresh object look expired; `Date` is used only when there is no `Age` (since 0.49.6). Strict mode (`varnish_compatible=false`) follows RFC 9111 and uses the larger of `Age` and the `Date`-based apparent age. The optional `X-Cache-Resident-Age` reports the cache residency interval. Debug headers such as `X-Cache`, `X-Cache-Hits` and reason labels are optional and should be enabled deliberately. With `varnish_compatible=true`, browser hard reloads do not force revalidation while an object remains fresh. In strict mode hard reloads can force origin revalidation; compare with `curl` when investigating.
 
 Example, replacing the listener and Host values with yours:
 

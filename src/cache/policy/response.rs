@@ -236,12 +236,20 @@ pub fn plan_with(
         None
     };
     let age = match headers.get(::http::header::AGE) {
-        Some(v) => v.to_str().ok()?.parse::<u64>().ok()?,
-        None => 0,
+        Some(v) => Some(v.to_str().ok()?.parse::<u64>().ok()?),
+        None => None,
     };
     let apparent_age = now.duration_since(date).unwrap_or_default();
-    let corrected_age_value = Duration::from_secs(age).saturating_add(response_delay);
-    let initial_age = apparent_age.max(corrected_age_value);
+    let corrected_age_value =
+        Duration::from_secs(age.unwrap_or(0)).saturating_add(response_delay);
+    // RFC 9111 takes the larger of the Date-based apparent age and the Age header. A cache in
+    // front of the origin (Varnish, CDN) may keep the origin's old Date while its Age shows the
+    // real residence, so in Varnish-compatible mode an explicit Age is authoritative, as in
+    // Varnish and CDN edges; Date is used only when the response carries no Age.
+    let initial_age = match age {
+        Some(_) if settings.varnish_compatible => corrected_age_value,
+        _ => apparent_age.max(corrected_age_value),
+    };
 
     let declared_ttl = match rule_ttl {
         Some(ttl) => Some(ttl.saturating_add(initial_age.as_secs())),
