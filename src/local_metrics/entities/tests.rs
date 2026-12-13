@@ -154,6 +154,18 @@ fn vhost_rows_carry_cache_and_transform_counters_and_domains_are_opt_in() {
     );
     let pool = rows.iter().find(|row| row.id == "pool-a").unwrap();
     assert!(pool.counters[5..].iter().all(Option::is_none));
+    let mut nested = status(10, 1.0);
+    nested["vhost_metrics"]["app"]["cache"] =
+        serde_json::json!({"hits": 3, "misses": 1, "bypasses": 0, "saved_body_bytes": 30});
+    nested["vhost_metrics"]["app"]["transform"] =
+        serde_json::json!({"applied": 2, "cache_hits": 0, "errors": 0, "saved_bytes": 20});
+    let rows = extract(&nested, vhosts);
+    let app = rows.iter().find(|row| row.id == "app").unwrap();
+    assert_eq!(
+        app.counters[5..],
+        [Some(3), Some(1), Some(0), Some(30), Some(2), Some(20)]
+    );
+    let rows = extract(&value, vhosts);
     assert!(rows.iter().all(|row| row.kind != Kind::CacheDomain));
 
     let domains = Kinds {

@@ -5022,8 +5022,6 @@
         "localMetricsEntityWebNote": "Requests, 5xx, body bytes and time to headers per service / Metrics history / Objects",
         "localMetricsEntityDocker": "Docker hosts",
         "localMetricsEntityDockerNote": "Published-service traffic per agent / Metrics history / Servers (node CPU, memory and disk need no option)",
-        "metricsHistorySectionVhostTransform": "Transformations per vhost",
-        "metricsHistorySectionVhostCache": "Cache per vhost",
         "metricsHistoryStored": "Stored",
         "metricsHistoryCacheEffects": "Stored / STALE / REVALIDATED / COLD HIT per second",
         "localMetricsEntityCacheDomainsNote": "HIT, MISS, BYPASS and saved bytes for every domain inside a vhost (up to 4096) / Metrics history / Objects",

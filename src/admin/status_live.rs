@@ -159,6 +159,26 @@ pub(crate) fn local_metrics_snapshot(state: &App) -> Value {
     if let Some(view) = docker.as_mut().and_then(Value::as_object_mut) {
         view.remove("alerts");
     }
+    // Cache and transformation counters are nested under each vhost (`cache` / `transform`)
+    // so the Explorer shows them as folders of the vhost and entity rows read them from there.
+    let cache_totals = state.cache.scope_totals();
+    let transform_totals = state.transform_metrics.scope_totals();
+    let vhost_metrics = snapshot
+        .vhost_metrics
+        .iter()
+        .map(|(id, metrics)| {
+            let mut view = json!(metrics.view());
+            if let Some(fields) = view.as_object_mut() {
+                if let Some(totals) = cache_totals.get(id) {
+                    fields.insert("cache".into(), json!(totals));
+                }
+                if let Some(totals) = transform_totals.get(id) {
+                    fields.insert("transform".into(), json!(totals));
+                }
+            }
+            (id.clone(), view)
+        })
+        .collect::<std::collections::BTreeMap<_, _>>();
     let mut cache = json!(state.cache.view());
     let (saved_body_bytes, stale, revalidated) = state.cache.effect_totals();
     if let Some(fields) = cache.as_object_mut() {
@@ -176,9 +196,7 @@ pub(crate) fn local_metrics_snapshot(state: &App) -> Value {
         "transform_metrics": state.transform_metrics.total(),
         "backend_pools": backend_pools,
         "web_server_metrics": web_server_metrics_payload(&snapshot),
-        "vhost_metrics": snapshot.vhost_metrics.iter().map(|(id, metrics)| (id.clone(), metrics.view())).collect::<std::collections::BTreeMap<_, _>>(),
-        "vhost_cache_totals": state.cache.scope_totals(),
-        "vhost_transform_totals": state.transform_metrics.scope_totals(),
+        "vhost_metrics": vhost_metrics,
         // Removed again before the sample document is stored; see local_metrics::sample.
         "vhost_cache_domains": if snapshot.envelope.config.local_metrics.entities.cache_domains { json!(state.cache.domain_totals()) } else { Value::Null },
         "streams": {

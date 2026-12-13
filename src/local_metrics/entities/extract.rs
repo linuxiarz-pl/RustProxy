@@ -60,6 +60,8 @@ pub fn extract(status: &Value, kinds: Kinds) -> Vec<Row> {
     let mut rows = Vec::new();
     let vhosts = status.get("vhost_metrics").and_then(Value::as_object);
     if kinds.vhosts {
+        // Nested `cache` / `transform` (local metrics snapshot); the top-level maps of the
+        // live status payload are accepted as a fallback.
         let cache = status.get("vhost_cache_totals");
         let transform = status.get("vhost_transform_totals");
         for (id, metrics) in vhosts.into_iter().flatten() {
@@ -67,10 +69,16 @@ pub fn extract(status: &Value, kinds: Kinds) -> Vec<Row> {
             traffic(&mut row, metrics);
             row.gauges[0] = gauge(metrics.get("active"));
             row.gauges[1] = gauge(metrics.get("p95_latency_ms"));
-            if let Some(totals) = cache.and_then(|all| all.get(id)) {
+            if let Some(totals) = metrics
+                .get("cache")
+                .or_else(|| cache.and_then(|all| all.get(id)))
+            {
                 cache_counters(&mut row, totals);
             }
-            if let Some(totals) = transform.and_then(|all| all.get(id)) {
+            if let Some(totals) = metrics
+                .get("transform")
+                .or_else(|| transform.and_then(|all| all.get(id)))
+            {
                 row.counters[TRANSFORM_SLOTS] = counter(totals.get("applied"));
                 row.counters[TRANSFORM_SLOTS + 1] = counter(totals.get("saved_bytes"));
             }

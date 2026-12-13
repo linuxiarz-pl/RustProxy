@@ -502,7 +502,7 @@ window.rustProxyMetricsSeries = (() => {
     const sectionNames = {
         metrics: ["metricsHistorySectionMetrics", "Proxy traffic"], system: ["metricsHistorySectionSystem", "System"], live_system: ["metricsHistorySectionLiveSystem", "System (live sampler)"],
         memory_allocator: ["metricsHistorySectionAllocator", "Memory allocator"], cache: ["metricsHistoryCacheTitle", "Cache"], transform_metrics: ["metricsHistoryTransformTitle", "Transformations"],
-        backend_pools: ["metricsHistoryFilterBackends", "Backends"], vhost_metrics: ["metricsHistoryFilterVhosts", "Vhosts"], vhost_cache_totals: ["metricsHistorySectionVhostCache", "Cache per vhost"], vhost_transform_totals: ["metricsHistorySectionVhostTransform", "Transformations per vhost"], web_server_metrics: ["metricsHistoryFilterWeb", "Web Services"],
+        backend_pools: ["metricsHistoryFilterBackends", "Backends"], vhost_metrics: ["metricsHistoryFilterVhosts", "Vhosts"], web_server_metrics: ["metricsHistoryFilterWeb", "Web Services"],
         docker: ["metricsHistorySectionDocker", "Docker"], streams: ["metricsHistorySectionStreams", "Streams"],
     };
     function parts(path) { return path.slice(1).split("/").map(part => part.startsWith("@") ? unescape(part.slice(1)) : part.startsWith("#") ? `[${part.slice(1)}]` : unescape(part)); }
