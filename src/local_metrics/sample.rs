@@ -2,6 +2,61 @@ use super::database::{Aggregate, GAUGES};
 use super::entities;
 use anyhow::Result;
 use serde_json::Value;
+use std::collections::HashMap;
+
+/// Last cumulative cache counters `[hits, misses, bypasses]` per scope ("" = whole proxy).
+type CacheCounters = HashMap<String, [u64; 3]>;
+
+/// Adds per-interval cache shares to `cache` objects of the sample document:
+/// `hit_percent`, `miss_percent`, `bypass_percent` (shares of all cache decisions) and
+/// `hit_ratio_percent` (HIT / (HIT + MISS)). Computed from the counter increase since the
+/// previous stored sample, only in the background sampler; omitted for the first sample
+/// and for intervals without cache decisions.
+fn annotate_cache_shares(document: &mut Value, previous: &mut CacheCounters) {
+    fn read(cache: &Value) -> Option<[u64; 3]> {
+        let field = |name: &str| cache.get(name).and_then(Value::as_u64);
+        Some([field("hits")?, field("misses")?, field("bypasses")?])
+    }
+    fn annotate(cache: &mut Value, current: [u64; 3], before: Option<[u64; 3]>) {
+        let Some(before) = before else { return };
+        // A counter that went down was reset (restart, statistics reset): count it from zero.
+        let delta: [u64; 3] =
+            std::array::from_fn(|i| current[i].checked_sub(before[i]).unwrap_or(current[i]));
+        let total = delta.iter().fold(0u64, |sum, value| sum.saturating_add(*value));
+        let Some(fields) = cache.as_object_mut() else { return };
+        if total == 0 {
+            return;
+        }
+        let percent = |part: u64, whole: u64| part as f64 * 100.0 / whole as f64;
+        fields.insert("hit_percent".into(), percent(delta[0], total).into());
+        fields.insert("miss_percent".into(), percent(delta[1], total).into());
+        fields.insert("bypass_percent".into(), percent(delta[2], total).into());
+        let lookups = delta[0].saturating_add(delta[1]);
+        if lookups > 0 {
+            fields.insert("hit_ratio_percent".into(), percent(delta[0], lookups).into());
+        }
+    }
+    let mut seen = CacheCounters::new();
+    if let Some(cache) = document.get_mut("cache") {
+        if let Some(current) = read(cache) {
+            annotate(cache, current, previous.get("").copied());
+            seen.insert(String::new(), current);
+        }
+    }
+    if let Some(vhosts) = document
+        .get_mut("vhost_metrics")
+        .and_then(Value::as_object_mut)
+    {
+        for (id, metrics) in vhosts.iter_mut() {
+            let Some(cache) = metrics.get_mut("cache") else { continue };
+            if let Some(current) = read(cache) {
+                annotate(cache, current, previous.get(id).copied());
+                seen.insert(id.clone(), current);
+            }
+        }
+    }
+    *previous = seen;
+}
 
 pub(super) struct Sample {
     pub(super) at: i64,
@@ -99,7 +154,7 @@ impl SampleBucket {
         self.last = value;
     }
 
-    fn finish(mut self) -> Result<Sample> {
+    fn finish(mut self, cache_previous: &mut CacheCounters) -> Result<Sample> {
         let gauges = self
             .gauges
             .iter()
@@ -122,6 +177,7 @@ impl SampleBucket {
             "observations": self.observations,
             "gauges": gauges,
         });
+        annotate_cache_shares(&mut self.last, cache_previous);
         let entities = entities::extract(&self.last, self.kinds);
         // Per-domain cache counters can hold thousands of entries; they are stored as
         // entity rows only and never inflate the global sample document.
@@ -138,6 +194,7 @@ impl SampleBucket {
 pub(super) struct DiskSampler {
     pending: Option<SampleBucket>,
     pub(super) kinds: entities::Kinds,
+    cache_previous: CacheCounters,
 }
 
 impl DiskSampler {
@@ -152,7 +209,11 @@ impl DiskSampler {
             Some(bucket)
                 if bucket.index != index || bucket.interval != interval || at < bucket.last_at =>
             {
-                self.pending.take().map(SampleBucket::finish).transpose()?
+                let previous = &mut self.cache_previous;
+                self.pending
+                    .take()
+                    .map(|bucket| bucket.finish(previous))
+                    .transpose()?
             }
             _ => None,
         };
@@ -169,10 +230,15 @@ impl DiskSampler {
 
     pub(super) fn clear(&mut self) {
         self.pending = None;
+        self.cache_previous.clear();
     }
 
     pub(super) fn finish(&mut self) -> Result<Option<Sample>> {
-        self.pending.take().map(SampleBucket::finish).transpose()
+        let previous = &mut self.cache_previous;
+        self.pending
+            .take()
+            .map(|bucket| bucket.finish(previous))
+            .transpose()
     }
 }
 
@@ -245,5 +311,41 @@ mod tests {
             serde_json::from_slice::<Value>(&latest.document).unwrap()["metrics"]["requests"],
             6
         );
+    }
+
+    #[test]
+    fn cache_shares_are_computed_per_interval_and_survive_counter_resets() {
+        let sample = |hits: u64, misses: u64, bypasses: u64| {
+            serde_json::json!({
+                "cache": {"hits": hits, "misses": misses, "bypasses": bypasses},
+                "vhost_metrics": {
+                    "app": {"requests": 1, "cache": {"hits": hits, "misses": misses, "bypasses": bypasses}},
+                    "plain": {"requests": 1}
+                }
+            })
+        };
+        let mut previous = CacheCounters::new();
+        let mut first = sample(10, 10, 10);
+        annotate_cache_shares(&mut first, &mut previous);
+        assert!(first["cache"].get("hit_percent").is_none());
+
+        let mut second = sample(16, 12, 12);
+        annotate_cache_shares(&mut second, &mut previous);
+        for cache in [&second["cache"], &second["vhost_metrics"]["app"]["cache"]] {
+            assert_eq!(cache["hit_percent"], 60.0);
+            assert_eq!(cache["miss_percent"], 20.0);
+            assert_eq!(cache["bypass_percent"], 20.0);
+            assert_eq!(cache["hit_ratio_percent"], 75.0);
+        }
+        assert!(second["vhost_metrics"]["plain"].get("cache").is_none());
+
+        let mut idle = sample(16, 12, 12);
+        annotate_cache_shares(&mut idle, &mut previous);
+        assert!(idle["cache"].get("hit_percent").is_none());
+
+        let mut restarted = sample(0, 0, 4);
+        annotate_cache_shares(&mut restarted, &mut previous);
+        assert_eq!(restarted["cache"]["bypass_percent"], 100.0);
+        assert!(restarted["cache"].get("hit_ratio_percent").is_none());
     }
 }

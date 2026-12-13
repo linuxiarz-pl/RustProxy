@@ -2,6 +2,12 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.49.3 - Cache HIT/MISS/BYPASS shares in metrics history
+
+- **New Explorer metrics:** the stored `cache` section and every `vhost_metrics/<vhost>/cache` folder now carry `hit_percent`, `miss_percent` and `bypass_percent` (shares of all cache decisions, summing to 100 %) and `hit_ratio_percent` (HIT / (HIT + MISS), bypasses excluded), for example `/vhost_metrics/<vhost>/cache/hit_percent`.
+- The values describe each sampling interval (counter increase since the previous stored sample), not the time since process start. They are omitted for the first sample after start or after history collection is switched on, and for intervals without cache decisions; a counter reset (restart, statistics reset) is counted from zero. On thinned older history a point shows the last interval of its bucket.
+- Computed only by the background metrics sampler from counters it already reads; proxy request handling is unchanged. Source-only change: not yet compiled or tested against a running binary in this drop.
+
 ## 0.49.2 - Cache and transformation history per vhost and per domain
 
 - **Per-vhost cache and transformation history:** the per-object **Vhost traffic** option now also stores cache HIT/MISS/BYPASS, backend bytes saved by the cache, applied transformations and bytes saved by transformations. **Metrics history / Objects** shows, for a vhost with that activity, HIT/MISS/BYPASS per second, hit ratio, saved-bytes charts and hit-ratio/saved tiles with the change against the previous period.
