@@ -25,6 +25,18 @@ impl FilesystemRoot {
     }
 }
 
+impl FilesystemRoot {
+    /// Root of an internal location alias, with the service's symlink policy.
+    pub(super) fn for_alias(service: &CompiledService, alias: &super::config::CompiledAlias) -> Self {
+        Self {
+            root: alias.directory.clone(),
+            symlink_policy: service.symlink_policy,
+            #[cfg(unix)]
+            root_handle: alias.handle.clone(),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct Opened {
     pub(super) file: File,

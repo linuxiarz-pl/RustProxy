@@ -314,6 +314,45 @@ impl Service {
             "Web Service download extension",
         )?;
 
+        ensure!(
+            self.internal_locations.len() <= MAX_INTERNAL_LOCATIONS,
+            "Web Service allows at most 32 internal locations"
+        );
+        let mut prefixes = HashSet::new();
+        for location in &mut self.internal_locations {
+            location.prefix = location.prefix.trim().to_owned();
+            let prefix = &location.prefix;
+            ensure!(
+                prefix.len() > 2
+                    && prefix.len() <= 256
+                    && prefix.starts_with('/')
+                    && prefix.ends_with('/')
+                    && !prefix.contains("//")
+                    && prefix.bytes().all(|byte| byte.is_ascii_graphic() && byte != b'\\' && byte != b'%')
+                    && prefix
+                        .trim_matches('/')
+                        .split('/')
+                        .all(|part| part != "." && part != ".."),
+                "Web Service internal location prefix must look like /path/ (no dot segments, %, backslash or spaces)"
+            );
+            ensure!(
+                prefixes.insert(prefix.clone()),
+                "duplicate Web Service internal location prefix"
+            );
+            if let Some(alias) = &location.alias {
+                ensure!(
+                    alias.is_absolute(),
+                    "Web Service internal location alias must be an absolute directory path"
+                );
+            }
+        }
+        if self.accel_redirect {
+            ensure!(
+                !self.internal_locations.is_empty(),
+                "X-Accel-Redirect needs at least one internal location"
+            );
+        }
+
         self.php.validate()?;
         if let Some(id) = &self.php_profile_id {
             ensure!(
@@ -367,6 +406,46 @@ impl Service {
                 self.id
             )
         })?);
+        let mut internal_locations = Vec::with_capacity(self.internal_locations.len());
+        for location in &self.internal_locations {
+            let alias = match &location.alias {
+                None => None,
+                Some(alias) => {
+                    let directory = std::fs::canonicalize(alias).with_context(|| {
+                        format!(
+                            "Web Service {} internal location {} alias {} is not accessible",
+                            self.id,
+                            location.prefix,
+                            alias.display()
+                        )
+                    })?;
+                    ensure!(
+                        std::fs::metadata(&directory)?.is_dir(),
+                        "Web Service {} internal location {} alias is not a directory",
+                        self.id,
+                        location.prefix
+                    );
+                    #[cfg(unix)]
+                    let handle = Arc::new(open_root_directory(&directory).with_context(|| {
+                        format!(
+                            "Web Service {} internal location {} alias could not be opened safely",
+                            self.id, location.prefix
+                        )
+                    })?);
+                    Some(CompiledAlias {
+                        directory,
+                        #[cfg(unix)]
+                        handle,
+                    })
+                }
+            };
+            internal_locations.push(CompiledInternalLocation {
+                prefix: location.prefix.clone(),
+                alias,
+            });
+        }
+        // longest prefix first, so nested locations pick the most specific alias
+        internal_locations.sort_by_key(|location| std::cmp::Reverse(location.prefix.len()));
         let mut htaccess = htaccess::compile(&root, &self.htaccess)?;
         if let Some(compiled) = &mut htaccess {
             if htaccess::rewrites_to_php(Some(compiled))
@@ -492,6 +571,8 @@ impl Service {
             compression: self.compression.clone(),
             download_extensions: self.download_extensions.iter().cloned().collect(),
             symlink_policy: self.symlink_policy,
+            accel_redirect: self.accel_redirect,
+            internal_locations,
             script_extensions,
             php,
             htaccess,

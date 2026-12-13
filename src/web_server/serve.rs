@@ -3,7 +3,7 @@ use super::{
     fastcgi::{
         method_not_allowed_response, php_for_path, php_response, protected_script_without_handler,
     },
-    filesystem::{list_directory_sync, path_components, FilesystemRoot},
+    filesystem::{list_directory_sync, path_components, secure_open_sync, FilesystemRoot},
     htaccess,
     response::{
         add_service_headers, builtin_error_response, directory_listing, directory_redirect,
@@ -76,6 +76,10 @@ async fn serve_inner(
     if hardening_denied_method(service, &method) || hardening_denied_path(service, path) {
         return builtin_error_response(StatusCode::FORBIDDEN, &method);
     }
+    // internal locations are reachable only through X-Accel-Redirect
+    if service.internal_location(path).is_some() {
+        return builtin_error_response(StatusCode::NOT_FOUND, &method);
+    }
     if method != Method::GET && method != Method::HEAD && service.php.is_none() {
         return method_not_allowed_response();
     }
@@ -128,6 +132,9 @@ async fn serve_inner(
             );
         }
     };
+    if service.internal_location(&rewritten_path).is_some() {
+        return builtin_error_response(StatusCode::NOT_FOUND, &method);
+    }
     if crate::acl::validate_decoded_routing_path(&rewritten_path).is_err()
         || hardening_denied_path(service, &rewritten_path)
         || path_components(&rewritten_path)
@@ -188,6 +195,9 @@ async fn serve_inner(
             }
         };
 
+    if service.internal_location(&effective_path).is_some() {
+        return builtin_error_response(StatusCode::NOT_FOUND, &method);
+    }
     let components = match path_components(&effective_path) {
         Ok(components) => components,
         Err(error) => return io_response(&error),
@@ -429,6 +439,111 @@ async fn serve_inner(
     response
 }
 
+const ACCEL_REDIRECT: &str = "x-accel-redirect";
+/// Headers of the FastCGI answer kept on the file served for `X-Accel-Redirect`, as nginx does.
+/// Content-Type, length, validators and ranges come from the file itself.
+const ACCEL_KEPT_HEADERS: [&str; 5] = [
+    "content-disposition",
+    "cache-control",
+    "expires",
+    "set-cookie",
+    "content-language",
+];
+
+/// Serve the internal file named by a FastCGI `X-Accel-Redirect` answer.
+async fn accel_redirect_response(
+    service: &CompiledService,
+    method: &Method,
+    client_headers: &HeaderMap,
+    backend: Response,
+) -> Response {
+    let reject = |status: StatusCode, detail: &'static str, target: &str| {
+        tracing::warn!(service = %service.id, target, detail, "X-Accel-Redirect rejected");
+        builtin_error_response(status, method)
+    };
+    let Some(raw) = backend
+        .headers()
+        .get(ACCEL_REDIRECT)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned)
+    else {
+        return reject(StatusCode::INTERNAL_SERVER_ERROR, "target is not valid text", "");
+    };
+    let raw_path = raw.split('?').next().unwrap_or_default();
+    let Ok(decoded) = crate::acl::routing_path_view(raw_path) else {
+        return reject(StatusCode::INTERNAL_SERVER_ERROR, "ambiguous target path", &raw);
+    };
+    let decoded = decoded.into_owned();
+    if crate::acl::validate_decoded_routing_path(&decoded).is_err() {
+        return reject(StatusCode::INTERNAL_SERVER_ERROR, "invalid target path", &raw);
+    }
+    let Some(location) = service.internal_location(&decoded) else {
+        return reject(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "target is outside the internal locations",
+            &raw,
+        );
+    };
+    let Ok(components) = path_components(&decoded) else {
+        return reject(StatusCode::INTERNAL_SERVER_ERROR, "invalid target path", &raw);
+    };
+    if components
+        .iter()
+        .any(|component| htaccess::protected_component(service.htaccess.as_ref(), component))
+    {
+        return builtin_error_response(StatusCode::NOT_FOUND, method);
+    }
+    let (root, relative) = match &location.alias {
+        Some(alias) => {
+            let skip = location.prefix.trim_matches('/').split('/').count();
+            (
+                FilesystemRoot::for_alias(service, alias),
+                components.iter().skip(skip).cloned().collect::<Vec<_>>(),
+            )
+        }
+        None => (FilesystemRoot::for_service(service), components.clone()),
+    };
+    if relative.is_empty() {
+        return builtin_error_response(StatusCode::NOT_FOUND, method);
+    }
+    let opened = match tokio::task::spawn_blocking(move || secure_open_sync(&root, &relative)).await {
+        Ok(Ok(opened)) if opened.metadata.is_file() => opened,
+        Ok(Ok(_)) => return builtin_error_response(StatusCode::NOT_FOUND, method),
+        Ok(Err(error)) => return io_response(&error),
+        Err(_) => {
+            return status_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "RustProxy: Web Server file task failed\n",
+            )
+        }
+    };
+    // like nginx, the internal redirect is a GET (HEAD stays HEAD)
+    let file_method = if *method == Method::HEAD { Method::HEAD } else { Method::GET };
+    let mut response = file_response(
+        service,
+        opened,
+        &PathBuf::from(&decoded),
+        &file_method,
+        client_headers,
+        None,
+    )
+    .await;
+    for name in ACCEL_KEPT_HEADERS {
+        let values = backend.headers().get_all(name).iter().cloned().collect::<Vec<_>>();
+        if values.is_empty() {
+            continue;
+        }
+        response.headers_mut().remove(name);
+        for value in values {
+            response.headers_mut().append(
+                http::HeaderName::from_static(name),
+                value,
+            );
+        }
+    }
+    response
+}
+
 pub async fn serve(
     service: &CompiledService,
     method: Method,
@@ -446,7 +561,26 @@ pub async fn serve(
     let error_request = ((request_method == Method::GET || request_method == Method::HEAD)
         && htaccess::has_error_documents(service.htaccess.as_ref()))
     .then(|| (headers.clone(), context.clone()));
+    let accel_headers = service.accel_redirect.then(|| headers.clone());
     let mut response = serve_inner(service, method, headers, uri, path, body, context).await;
+    if response.headers().contains_key(ACCEL_REDIRECT)
+        && crate::web_server::metrics::ResponseKind::is_fastcgi(
+            response
+                .extensions()
+                .get::<crate::web_server::metrics::ResponseKind>(),
+        )
+    {
+        response = match &accel_headers {
+            Some(client_headers) => {
+                accel_redirect_response(service, &request_method, client_headers, response).await
+            }
+            None => {
+                // feature off: never leak the internal target to clients
+                response.headers_mut().remove(ACCEL_REDIRECT);
+                response
+            }
+        };
+    }
     let original_status = response.status();
     let mut used_local_error_document = false;
     if (original_status.is_client_error() || original_status.is_server_error())

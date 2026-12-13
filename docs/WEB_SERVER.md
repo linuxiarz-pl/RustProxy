@@ -101,6 +101,35 @@ Since 0.42.3, **Settings / Pages** and **Vhost / Pages** can also select a pre-g
 
 Vhosts can intercept selected application error bodies in **Pages** and return a configured HTML error page while preserving the status. Internal location `error_fallback` is different: it routes the error to a named internal handler. Error-page replacements are marked uncacheable. PHP/FastCGI responses and explicit `.htaccess ErrorDocument` bodies are preserved unless Vhost `intercept_statuses` explicitly includes their status. RustProxy-generated filesystem and Web Server error responses instead use Vhost then global error pages when configured, falling back to the built-in HTML body; `intercept_statuses` is not required for generated errors.
 
+## Protected downloads: X-Accel-Redirect and internal locations (since 0.50.0)
+
+The application checks permissions and lets RustProxy send the file, as with nginx `internal` + `X-Accel-Redirect`. PHP keeps no worker busy for the transfer and the file gets the normal static delivery: `Range`, `ETag`/`Last-Modified` conditionals, MIME types, `sendfile` and compression rules.
+
+Configure on the Web Service (**File serving** section, or JSON):
+
+```json
+"accel_redirect": true,
+"internal_locations": [
+  { "prefix": "/protected/", "alias": "/srv/files" },
+  { "prefix": "/private-in-root/" }
+]
+```
+
+- **Internal location**: URL prefix (starts and ends with `/`, no dot segments, `%`, backslash or spaces; at most 32). Requests from clients under it, and rewrite or `try_files` targets under it, return **404**. With `alias` the prefix maps to that absolute directory (checked and opened at configuration time); without it files come from the document root. The service `symlink_policy` applies inside the alias too. The longest matching prefix wins.
+- **`accel_redirect`** (off by default, needs at least one internal location): when a FastCGI/PHP answer of this service carries `X-Accel-Redirect: /protected/2026/manual.pdf`, RustProxy drops the PHP body and serves that file. The target is percent-decoded, its query string is ignored, and it must fall under an internal location: other targets, traversal or ambiguous paths answer **500** and are logged; a missing file answers **404**.
+- The file response is a GET (HEAD stays HEAD), so a POST to the script can return a file. Content-Type, length and validators come from the file. From the PHP answer RustProxy keeps `Content-Disposition`, `Cache-Control`, `Expires`, `Set-Cookie` and `Content-Language`. Other `X-Accel-*` controls (`X-Accel-Limit-Rate`, `X-Accel-Buffering`, `X-Accel-Expires`, `X-Accel-Charset`) are not supported and are ignored.
+- With `accel_redirect` off, RustProxy removes `X-Accel-Redirect` from PHP answers so internal paths never reach clients.
+- PHP example:
+
+```php
+if (!user_may_download($id)) { http_response_code(403); exit; }
+header('Content-Disposition: attachment; filename="manual.pdf"');
+header('X-Accel-Redirect: /protected/2026/manual.pdf');
+exit;
+```
+
+Limitations: only FastCGI answers of the same Web Service are honoured. An `X-Accel-Redirect` from a reverse-proxied HTTP backend of a Vhost is passed through unchanged.
+
 ## Monitoring and issues
 
 A Web Service's dashboard shows request rate, status/error counts, response-header timing, delivered bytes and PHP permit usage (when PHP is configured). These are application observations, not proof of external PHP worker count or final compressed network bytes.

@@ -23,6 +23,7 @@ mod hardening_metrics;
 mod htaccess_rules;
 mod php_fastcgi;
 mod static_files;
+mod accel_redirect;
 
 fn service(root: &Path, listing: bool) -> CompiledService {
     Service {

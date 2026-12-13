@@ -64,6 +64,8 @@ pub struct CompiledService {
     pub compression: crate::compression::Overrides,
     pub(super) download_extensions: HashSet<String>,
     pub(super) symlink_policy: SymlinkPolicy,
+    pub(super) accel_redirect: bool,
+    pub(super) internal_locations: Vec<CompiledInternalLocation>,
     pub(super) script_extensions: HashSet<String>,
     pub(crate) php: Option<CompiledPhp>,
     pub(super) htaccess: Option<htaccess::Compiled>,
@@ -72,7 +74,28 @@ pub struct CompiledService {
     pub(super) root_handle: Arc<File>,
 }
 
+#[derive(Debug, Clone)]
+pub(super) struct CompiledAlias {
+    pub(super) directory: PathBuf,
+    #[cfg(unix)]
+    pub(super) handle: Arc<File>,
+}
+
+#[derive(Debug, Clone)]
+pub(super) struct CompiledInternalLocation {
+    pub(super) prefix: String,
+    pub(super) alias: Option<CompiledAlias>,
+}
+
 impl CompiledService {
+    /// The internal location a decoded request path falls under, if any.
+    pub(super) fn internal_location(&self, path: &str) -> Option<&CompiledInternalLocation> {
+        self.internal_locations.iter().find(|location| {
+            path.starts_with(&location.prefix)
+                || path == location.prefix.trim_end_matches('/')
+        })
+    }
+
     pub fn htaccess_diagnostics(&self) -> Option<(usize, &[String])> {
         self.htaccess.as_ref().map(|compiled| (compiled.files_loaded, compiled.warnings.as_slice()))
     }

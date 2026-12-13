@@ -7061,6 +7061,26 @@
             },
             "description": "Extensions served with Content-Disposition: attachment."
           },
+          "accel_redirect": {
+            "type": "boolean",
+            "default": false,
+            "description": "Honour X-Accel-Redirect from this service's FastCGI/PHP answers: the named file under an internal location is served instead of the PHP body (Range, conditionals, sendfile). Content-Disposition, Cache-Control, Expires, Set-Cookie and Content-Language of the PHP answer are kept. Needs at least one internal location. When off, the header is removed from PHP answers."
+          },
+          "internal_locations": {
+            "type": "array",
+            "maxItems": 32,
+            "default": [],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["prefix"],
+              "properties": {
+                "prefix": { "type": "string", "maxLength": 256, "description": "URL prefix such as /protected/ (starts and ends with /, no dot segments, % or spaces). Direct client requests, rewrites and try_files targets under it get 404." },
+                "alias": { "type": "string", "description": "Absolute directory the prefix maps to (like nginx alias). Omitted: files are taken from the document root." }
+              }
+            },
+            "description": "Internal locations reachable only through X-Accel-Redirect, like nginx internal."
+          },
           "symlink_policy": {
             "type": "string",
             "enum": [

@@ -10,7 +10,8 @@ mod security;
 mod serve;
 
 pub use config::{
-    CacheRule, CompiledService, FastCgiHandler, Hardening, Php, PhpFpmProfile, Precompressed,
+    CacheRule, CompiledService, FastCgiHandler, Hardening, InternalLocation, Php, PhpFpmProfile,
+    Precompressed,
     RewriteRule, SendfileMode, Service, SymlinkPolicy,
 };
 pub use htaccess::Config as HtaccessConfig;

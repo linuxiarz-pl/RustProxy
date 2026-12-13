@@ -330,6 +330,8 @@
     $("web-service-precompressed-br").checked = item.precompressed?.brotli !== false;
     $("web-service-precompressed-gzip").checked = item.precompressed?.gzip !== false;
     $("web-service-download-extensions").value = (item.download_extensions || []).join("\n");
+    $("web-service-accel-redirect").checked = item.accel_redirect === true;
+    $("web-service-internal-locations").value = (item.internal_locations || []).map(location => location.alias ? `${location.prefix} ${location.alias}` : location.prefix).join("\n");
     refreshProfileSelect(item.php_profile_id || "");
     $("web-service-php-enabled").checked = item.php?.enabled === true;
     $("web-service-php-path-info").checked = item.php?.path_info === true;
@@ -598,6 +600,8 @@
         },
         precompressed: { enabled: $("web-service-precompressed").checked, brotli: $("web-service-precompressed-br").checked, gzip: $("web-service-precompressed-gzip").checked },
         download_extensions: lines($("web-service-download-extensions").value).map(value => value.replace(/^\./, "").toLowerCase()),
+        accel_redirect: $("web-service-accel-redirect").checked,
+        internal_locations: lines($("web-service-internal-locations").value).map(line => { const [prefix, ...rest] = line.trim().split(/\s+/); const alias = rest.join(" "); return alias ? { prefix, alias } : { prefix }; }),
         symlink_policy: $("web-service-symlink-policy").value,
         htaccess: {
           enabled: $("web-service-htaccess-enabled").checked,

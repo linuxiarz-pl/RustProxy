@@ -5831,6 +5831,15 @@ curl -sS -D - -o /dev/null \
                                     class="fine" data-i18n="webServiceDownloadExtensionsHelp">Files with these
                                     extensions receive
                                     Content-Disposition: attachment.</small></label>
+                            <label class="check vh-wide"><input class="switch" id="web-service-accel-redirect"
+                                    type="checkbox" /><span data-i18n="webServiceAccelRedirect">Honour
+                                    X-Accel-Redirect from PHP/FastCGI</span></label>
+                            <label class="vh-wide"><span data-i18n="webServiceInternalLocations">Internal
+                                    locations</span><textarea id="web-service-internal-locations" maxlength="16384"
+                                    rows="3" spellcheck="false" placeholder="/protected/ /srv/files"></textarea><small
+                                    class="fine" data-i18n="webServiceInternalLocationsHelp">One per line: URL prefix
+                                    and optional directory (alias). Clients get 404 there; only X-Accel-Redirect from
+                                    the PHP backend can serve these files.</small></label>
                             <p class="fine vh-wide" data-i18n="webServiceRangeHelp">Static and precompressed
                                 representations
                                 keep validators, single-range requests, 206/416 and streaming delivery.</p>
