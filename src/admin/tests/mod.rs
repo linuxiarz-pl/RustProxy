@@ -1,5 +1,3 @@
-//! Tests for the admin API, access controls and panel HTTP delivery.
-
 use super::*;
 use crate::{
     config::{self, Config, ValidationPolicy},

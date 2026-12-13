@@ -257,9 +257,6 @@ async fn forward_request(
                 Some(context.client_ip.to_string());
         }
     }
-    // Per-vhost security bypass: a trusted client IP/CIDR skips this vhost's
-    // own restrictions. Global security, host policies, authentication and
-    // the BAN/PURGE allowlist are evaluated independently.
     let security_bypass =
         frontend.is_some_and(|frontend| frontend.security_bypassed(context.client_ip));
     if !security_bypass {

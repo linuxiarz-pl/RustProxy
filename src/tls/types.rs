@@ -44,12 +44,8 @@ pub struct ProtocolPolicy {
     pub cipher_suites: Vec<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub post_quantum: bool,
-    /// None enables P-384 for global/legacy policies and inherits the global
-    /// setting in per-vhost overrides. Some(false) removes the ECDHE group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secp384r1: Option<bool>,
-    /// Allowlist of classical ECDHE groups. Empty means provider defaults;
-    /// PQC X25519MLKEM768 is controlled separately by post_quantum.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub key_exchange_groups: Vec<String>,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -77,7 +73,6 @@ impl ProtocolPolicy {
         self.secp384r1.unwrap_or(true)
     }
 
-    /// Resolve a missing vhost P-384 setting against the global policy.
     pub fn with_inherited_p384(&self, global: &Self) -> Self {
         let mut policy = self.clone();
         policy.secp384r1 = Some(self.secp384r1.unwrap_or(global.p384_enabled()));
@@ -243,9 +238,6 @@ fn base_provider(post_quantum: bool) -> rustls::crypto::CryptoProvider {
     provider
 }
 
-/// Keep P-384 first among classical groups when permitted. When a classical
-/// allowlist is configured, remove other groups from the actual rustls provider.
-/// The separate PQC switch retains the hybrid X25519MLKEM768 in first place.
 fn configure_groups(provider: &mut rustls::crypto::CryptoProvider, policy: &ProtocolPolicy) {
     let p384 = rustls::NamedGroup::secp384r1;
     provider.kx_groups.retain(|group| {

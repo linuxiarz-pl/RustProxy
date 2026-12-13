@@ -185,19 +185,14 @@ fn vcl_cookie_lookup_skips_cookieless_static_assets() {
     let none = HeaderMap::new();
     let mut with_cookie = HeaderMap::new();
     with_cookie.insert(http::header::COOKIE, HeaderValue::from_static("a=b"));
-    // static asset, no Cookie left after rules: ordinary static path, no Vary: Cookie
     assert!(!vcl_cookie_lookup_allowed(true, &settings, "/build/assets/app.css", &none));
     assert!(!vcl_cookie_lookup_allowed(true, &settings, "/img/logo.PNG", &none));
-    // static asset that still carries a Cookie keeps the partitioned lookup
     assert!(vcl_cookie_lookup_allowed(true, &settings, "/build/assets/app.css", &with_cookie));
-    // HTML and other non-static paths keep the VCL lookup and its Vary: Cookie
     assert!(vcl_cookie_lookup_allowed(true, &settings, "/forum", &none));
     assert!(vcl_cookie_lookup_allowed(true, &settings, "/download.php", &none));
-    // no rule lookup or strict (non-Varnish) mode: unchanged
     assert!(!vcl_cookie_lookup_allowed(false, &settings, "/forum", &none));
     let strict = Settings { varnish_compatible: false, ..Default::default() };
     assert!(!vcl_cookie_lookup_allowed(true, &strict, "/forum", &none));
-    // static cookie handling switched off: unchanged
     let no_static = Settings { static_ignore_cookies: false, ..Default::default() };
     assert!(vcl_cookie_lookup_allowed(true, &no_static, "/build/assets/app.css", &none));
 }

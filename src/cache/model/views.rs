@@ -14,8 +14,6 @@ fn default_cache_scheme() -> String {
     "http".to_owned()
 }
 
-/// Origin response headers whose values become object tags for tag PURGE/BAN: `Cache-Tag`
-/// (Cloudflare), `Cache-Tags`, `Surrogate-Key` (Fastly) and `xkey` (Varnish xkey module).
 pub const CACHE_TAG_RESPONSE_HEADERS: [&str; 4] = ["cache-tag", "cache-tags", "surrogate-key", "xkey"];
 
 fn cache_tags(headers: &HeaderMap) -> Vec<String> {

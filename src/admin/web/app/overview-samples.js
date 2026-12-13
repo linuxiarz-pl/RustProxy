@@ -1,6 +1,3 @@
-// The legacy sample-count preference remains unchanged when disk history is off.
-// With history on the same picker selects a time window; in-memory charts are
-// bounded to 600 points irrespective of the selected retention period.
 window.rustProxyOverviewSamples = (() => {
     const allowed = new Set([60, 120, 300, 600]);
     const storageKey = "rustproxy.overview.liveChartSamples";
@@ -10,15 +7,13 @@ window.rustProxyOverviewSamples = (() => {
     let range = 600;
     let historyEnabled = false;
     let retention = 86400;
-    // Points in the loaded history window; every chart trims to this so new
-    // buckets slide the window instead of growing it.
     let historyLimit = 600;
     try {
         const stored = Number(localStorage.getItem(storageKey));
         if (allowed.has(stored)) preference = stored;
         const savedRange = Number(localStorage.getItem(rangeKey));
         if (Number.isInteger(savedRange) && savedRange >= 60) range = savedRange;
-    } catch { /* localStorage may be unavailable */ }
+    } catch { }
     const callbacks = new Set();
     const getLimit = () => historyEnabled ? historyLimit : preference;
     const setHistoryLimit = value => {

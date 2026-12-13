@@ -4,15 +4,8 @@ use anyhow::Result;
 use serde_json::Value;
 use std::collections::HashMap;
 
-/// Last cumulative cache counters `[hits, misses, bypasses]` per scope ("" = whole proxy).
 type CacheCounters = HashMap<String, [u64; 3]>;
 
-/// Adds per-interval cache shares to `cache` objects of the sample document:
-/// `hit_percent`, `miss_percent`, `bypass_percent` (shares of all cache decisions) and
-/// `hit_ratio_percent` (HIT / (HIT + MISS)). Computed from the counter increase since the
-/// previous stored sample, only in the background sampler. Omitted for the first sample;
-/// `null` for intervals without cache decisions (HIT/MISS for `hit_ratio_percent`), so the
-/// fields stay listed in the Explorer catalog and charts show a gap instead of a fake 0 %.
 fn annotate_cache_shares(document: &mut Value, previous: &mut CacheCounters) {
     fn read(cache: &Value) -> Option<[u64; 3]> {
         let field = |name: &str| cache.get(name).and_then(Value::as_u64);
@@ -20,7 +13,6 @@ fn annotate_cache_shares(document: &mut Value, previous: &mut CacheCounters) {
     }
     fn annotate(cache: &mut Value, current: [u64; 3], before: Option<[u64; 3]>) {
         let Some(before) = before else { return };
-        // A counter that went down was reset (restart, statistics reset): count it from zero.
         let delta: [u64; 3] =
             std::array::from_fn(|i| current[i].checked_sub(before[i]).unwrap_or(current[i]));
         let total = delta
@@ -187,8 +179,6 @@ impl SampleBucket {
         });
         annotate_cache_shares(&mut self.last, cache_previous);
         let entities = entities::extract(&self.last, self.kinds);
-        // Per-domain cache counters can hold thousands of entries; they are stored as
-        // entity rows only and never inflate the global sample document.
         if let Some(root) = self.last.as_object_mut() {
             root.remove("vhost_cache_domains");
         }

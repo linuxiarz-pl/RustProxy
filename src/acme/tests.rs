@@ -10,7 +10,6 @@ mod renewal_regressions {
         let input_cert = source.join(format!("fixture-{name}.pem"));
         let input_key = source.join(format!("fixture-{name}.key"));
         if algorithm == AcmeCertificateKeyType::Rsa2048 {
-            // Generate test material at runtime, never commit an RSA private key.
             let result = std::process::Command::new("openssl")
                 .args(["req", "-x509", "-newkey", "rsa:2048", "-sha256", "-nodes",
                     "-days", "7", "-subj", "/CN=example.org", "-addext",

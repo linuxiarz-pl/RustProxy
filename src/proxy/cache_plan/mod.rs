@@ -130,10 +130,6 @@ impl CachePlan {
     }
 }
 
-/// VCL-compatible cookie lookup partitions the cache by the Cookie left after rules and adds
-/// `Vary: Cookie`. A static asset whose request carries no Cookie after the rules (the client sent
-/// none or a rule removed it) has nothing to partition: it uses the ordinary static path instead,
-/// so `static_ignore_vary_cookie` applies and browsers/CDNs do not key the asset on cookies.
 pub(super) fn vcl_cookie_lookup_allowed(
     rule_lookup: bool,
     settings: &Settings,

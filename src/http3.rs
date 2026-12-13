@@ -245,8 +245,6 @@ pub async fn serve(bound: Bound, router: Router, state: Arc<App>, grace: Duratio
     serve_until(bound, router, state, grace, stop).await
 }
 
-/// Like `serve`, but stops (draining connections for `grace`) when `stop`
-/// is cancelled. `stop` should be a child of `state.shutdown`.
 pub async fn serve_until(
     bound: Bound,
     router: Router,

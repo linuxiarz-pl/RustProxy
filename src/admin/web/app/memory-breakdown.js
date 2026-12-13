@@ -79,7 +79,6 @@ window.rustProxyMemoryBreakdown = (() => {
         }
 
         if (appendSample) {
-            // Convert the replay's synthetic monotonic clock into epoch time.
             const replayClock = rustProxyRateSampling.now();
             const capturedAt = Date.now() - (performance.now() - replayClock);
             samples.push({ t: capturedAt, v: data.outside });

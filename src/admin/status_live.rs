@@ -159,8 +159,6 @@ pub(crate) fn local_metrics_snapshot(state: &App) -> Value {
     if let Some(view) = docker.as_mut().and_then(Value::as_object_mut) {
         view.remove("alerts");
     }
-    // Cache and transformation counters are nested under each vhost (`cache` / `transform`)
-    // so the Explorer shows them as folders of the vhost and entity rows read them from there.
     let cache_totals = state.cache.scope_totals();
     let transform_totals = state.transform_metrics.scope_totals();
     let vhost_metrics = snapshot
@@ -197,7 +195,6 @@ pub(crate) fn local_metrics_snapshot(state: &App) -> Value {
         "backend_pools": backend_pools,
         "web_server_metrics": web_server_metrics_payload(&snapshot),
         "vhost_metrics": vhost_metrics,
-        // Removed again before the sample document is stored; see local_metrics::sample.
         "vhost_cache_domains": if snapshot.envelope.config.local_metrics.entities.cache_domains { json!(state.cache.domain_totals()) } else { Value::Null },
         "streams": {
             "active": state.active_streams.load().iter().map(|stream| json!({

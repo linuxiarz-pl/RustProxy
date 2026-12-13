@@ -76,7 +76,6 @@ async fn serve_inner(
     if hardening_denied_method(service, &method) || hardening_denied_path(service, path) {
         return builtin_error_response(StatusCode::FORBIDDEN, &method);
     }
-    // internal locations are reachable only through X-Accel-Redirect
     if service.internal_location(path).is_some() {
         return builtin_error_response(StatusCode::NOT_FOUND, &method);
     }
@@ -440,8 +439,6 @@ async fn serve_inner(
 }
 
 const ACCEL_REDIRECT: &str = "x-accel-redirect";
-/// Headers of the FastCGI answer kept on the file served for `X-Accel-Redirect`, as nginx does.
-/// Content-Type, length, validators and ranges come from the file itself.
 const ACCEL_KEPT_HEADERS: [&str; 5] = [
     "content-disposition",
     "cache-control",
@@ -450,7 +447,6 @@ const ACCEL_KEPT_HEADERS: [&str; 5] = [
     "content-language",
 ];
 
-/// Serve the internal file named by a FastCGI `X-Accel-Redirect` answer.
 async fn accel_redirect_response(
     service: &CompiledService,
     method: &Method,
@@ -517,7 +513,6 @@ async fn accel_redirect_response(
             )
         }
     };
-    // like nginx, the internal redirect is a GET (HEAD stays HEAD)
     let file_method = if *method == Method::HEAD { Method::HEAD } else { Method::GET };
     let mut response = file_response(
         service,
@@ -575,7 +570,6 @@ pub async fn serve(
                 accel_redirect_response(service, &request_method, client_headers, response).await
             }
             None => {
-                // feature off: never leak the internal target to clients
                 response.headers_mut().remove(ACCEL_REDIRECT);
                 response
             }

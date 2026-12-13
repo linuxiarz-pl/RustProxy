@@ -328,7 +328,6 @@ pub struct CompiledFrontend {
     pub security_bypass: Vec<ipnet::IpNet>,
 }
 impl CompiledFrontend {
-    /// True when `client` is on this Vhost's security bypass allowlist.
     pub fn security_bypassed(&self, client: std::net::IpAddr) -> bool {
         crate::acl::trusted_network_matches(&self.security_bypass, client)
     }

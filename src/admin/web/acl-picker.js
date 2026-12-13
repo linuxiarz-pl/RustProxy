@@ -46,8 +46,6 @@ window.rustProxyAclPicker = (() => {
       const titleText = el("span", undefined, "acl-picker-option-title");
       titleText.append(name, identity);
       headingRow.append(titleText, badge);
-      // Align the checkbox to the badge-bearing title, not to the title +
-      // multi-line rule preview. Both stay centered at different UI scales.
       topRow.append(check, headingRow);
       content.append(topRow, el("small", preview(profile), "acl-picker-rule-preview"));
       label.append(content); options.append(label); checks.set(profile.id, check);

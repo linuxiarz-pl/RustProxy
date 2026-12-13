@@ -675,7 +675,6 @@ function cacheOutcomeMix(outcomes) {
 }
 function fitCacheMixLabels() {
     const bar = $("cache-mix-bar");
-    // Measuring forces a layout; replayed history only needs the final frame.
     if (!bar || window.rustProxyLocalHistory?.paintDeferred?.()) return;
     bar.querySelectorAll(":scope > span").forEach(segment => {
         segment.classList.remove("is-tight");
@@ -873,7 +872,6 @@ function renderDiagnostics(status, appendSample = true, systemSample = appendSam
     window.rustProxyMemoryBreakdown?.render(status, appendSample);
     window.rustProxyOverviewRows?.schedule();
     window.rustProxyOverviewRows?.dataReady?.();
-    // Settings cache sizing only reflects the live state, not replayed history.
     if (!window.rustProxyLocalHistory?.isReplaying?.()) updateCacheMemorySizing();
     const networkRateSupported = live.network_rx_bytes_per_second != null && live.network_tx_bytes_per_second != null;
     if (systemSample) setOptionalMetric("system-network", d.network_rx_bytes_per_second != null && d.network_tx_bytes_per_second != null, `${fmtBytes(d.network_rx_bytes_per_second)} / ${fmtBytes(d.network_tx_bytes_per_second)}`);

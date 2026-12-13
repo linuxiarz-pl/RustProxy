@@ -133,12 +133,8 @@ fn cache_status_ttl(ttl: u64, age: u64) -> i64 {
     (i128::from(ttl) - i128::from(age)).clamp(-MAX, MAX) as i64
 }
 
-/// Internal header that keeps a stored non-200 origin status inside the cached header map, so
-/// HOT, COLD and revalidated copies carry it without a separate on-disk field. It never leaves
-/// RustProxy: `restore_cached_status` removes it when a cached response is built.
 pub const CACHED_STATUS_HEADER: &str = "x-rustproxy-cached-status";
 
-/// The origin status a cached header map was stored with (200 when no marker is present).
 pub fn cached_status(headers: &HeaderMap) -> StatusCode {
     headers
         .get(CACHED_STATUS_HEADER)

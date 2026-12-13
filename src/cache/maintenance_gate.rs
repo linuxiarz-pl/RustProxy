@@ -1,14 +1,3 @@
-/// Bounded admission for cache maintenance (HTTP BAN/PURGE and the
-/// authenticated purge/invalidate API).
-///
-/// At most `invalidation_concurrency` operations run at once. Further
-/// requests wait in a FIFO queue (Tokio semaphores are fair) for up to
-/// `invalidation_queue_timeout_ms`; at most `invalidation_queue_max`
-/// requests may wait at the same time. Only a full queue or an expired wait
-/// is reported as busy. Limits are read from the live configuration on every
-/// request, so a configuration change applies without a restart: a changed
-/// slot count swaps in a fresh semaphore while operations admitted by the
-/// previous one finish on their own permits.
 pub struct MaintenanceGate {
     state: std::sync::Mutex<MaintenanceGateState>,
     waiting: std::sync::atomic::AtomicUsize,
@@ -35,7 +24,6 @@ impl MaintenanceLimits {
         }
     }
 
-    /// Seconds a rejected client should wait before retrying (at least 1).
     pub fn retry_after_seconds(&self) -> u64 {
         self.wait.as_secs().clamp(1, 60)
     }
@@ -43,9 +31,7 @@ impl MaintenanceLimits {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MaintenanceBusy {
-    /// `invalidation_queue_max` requests are already waiting.
     QueueFull,
-    /// No slot became free within `invalidation_queue_timeout_ms`.
     Timeout,
 }
 
@@ -82,21 +68,15 @@ impl MaintenanceGate {
         state.semaphore.clone()
     }
 
-    /// Number of requests currently waiting for a slot.
     pub fn waiting(&self) -> usize {
         self.waiting.load(std::sync::atomic::Ordering::Acquire)
     }
 
-    /// Takes a slot immediately, or waits in the bounded queue. Dropping the
-    /// returned future (for example when the client disconnects) leaves the
-    /// queue without consuming a slot.
     pub async fn acquire(
         &self,
         limits: MaintenanceLimits,
     ) -> Result<tokio::sync::OwnedSemaphorePermit, MaintenanceBusy> {
         let semaphore = self.semaphore(limits.slots);
-        // Do not jump ahead of requests already queued: try_acquire fails
-        // while there are waiters because the semaphore is fair.
         if let Ok(permit) = semaphore.clone().try_acquire_owned() {
             return Ok(permit);
         }
@@ -154,12 +134,10 @@ mod maintenance_gate_tests {
     async fn wait_times_out_and_full_queue_is_rejected_immediately() {
         let gate = MaintenanceGate::new(1);
         let held = gate.acquire(limits(1, 1, 50)).await.unwrap();
-        // No waiting allowed: old fail-fast behaviour.
         assert_eq!(
             gate.acquire(limits(1, 1, 0)).await.unwrap_err(),
             MaintenanceBusy::Timeout
         );
-        // One waiter fits in the queue; it times out because the slot stays held.
         let started = std::time::Instant::now();
         let first = gate.acquire(limits(1, 1, 200));
         let second = async {

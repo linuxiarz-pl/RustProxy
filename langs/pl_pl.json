@@ -5371,6 +5371,11 @@
         "cacheStatusSummary": "Odpowiedzi inne niż 200 w cache",
         "cacheStatusSummaryHint": "Obiekty obecnie zapisane w HOT i COLD według statusu z backendu.",
         "cacheStatusNone": "Brak zapisanych obiektów innych niż 200.",
-        "cacheStatusAll": "Wszystkie domeny"
+        "cacheStatusAll": "Wszystkie domeny",
+        "statusPickerChoose": "Wybierz statusy HTTP",
+        "statusPickerSelected": "Wybrane statusy: {count}",
+        "statusPickerNone": "Tylko 200 OK",
+        "statusPickerSearch": "Szukaj statusu",
+        "statusPickerEmpty": "Brak statusów"
     }
 }

@@ -2,14 +2,6 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
-## Unreleased - Cache settings usability
-
-- **Panel, Settings / Cache:** every cache setting now has a short description under its field (general, resilience, COLD and diagnostics pages).
-- **Panel:** cacheable HTTP statuses (`cache.cacheable_statuses`, global and per-Vhost override) are chosen with checkboxes for the 14 allowed statuses instead of a free-text list; 200 is always on. The stored JSON value is unchanged.
-- **Panel, Cache page:** when any non-200 status is cacheable (globally or in a Vhost), "Domains and effectiveness" shows a collapsed summary of stored non-200 objects by status (for example `404 × 12`, `301 × 3`), expandable per domain.
-- **API:** `GET /api/cache` `dashboard.domains[]` gains `status_counts`, an object mapping origin status to the number of HOT+COLD objects currently stored for that domain. COLD objects keep their status in the in-memory index; the on-disk COLD format is unchanged.
-- Source change only; the Rust build and tests must be run before deployment.
-
 ## 0.50.0 - Tag invalidation, caching of non-200 statuses and X-Accel-Redirect
 
 - **New: tag invalidation compatible with xkey and Surrogate-Key.**
@@ -25,6 +17,11 @@ Release history focused on **features, settings, default behavior, compatibility
   - With `accel_redirect` on, a PHP/FastCGI answer with `X-Accel-Redirect: /prefix/path` is replaced by that file, served with the normal static delivery (Range, conditionals, MIME types, sendfile). `Content-Disposition`, `Cache-Control`, `Expires`, `Set-Cookie` and `Content-Language` of the PHP answer are kept; the PHP body is dropped. Targets outside internal locations, traversal or ambiguous paths answer 500 and are logged.
   - Both are off by default. **Change:** with `accel_redirect` off, `X-Accel-Redirect` is now removed from PHP answers instead of being passed to clients.
   - Not supported: other `X-Accel-*` controls, and `X-Accel-Redirect` from reverse-proxied HTTP backends.
+- **Cache panel usability:**
+  - **Panel, Settings / Cache:** every cache setting now has a short description under its field (general, resilience, COLD and diagnostics pages).
+  - **Panel:** cacheable HTTP statuses (`cache.cacheable_statuses`, global and per-Vhost override) are chosen with the same dropdown picker as HTTP methods (searchable list of the 14 allowed statuses, selected ones shown as tags) instead of a free-text list; 200 is always kept. The stored JSON value is unchanged.
+  - **Panel, Cache page:** when any non-200 status is cacheable (globally or in a Vhost), "Domains and effectiveness" shows a collapsed summary of stored non-200 objects by status (for example `404 × 12`, `301 × 3`), expandable per domain.
+  - **API:** `GET /api/cache` `dashboard.domains[]` gains `status_counts`, an object mapping origin status to the number of HOT+COLD objects currently stored for that domain. COLD objects keep their status in the in-memory index; the on-disk COLD format is unchanged.
 - Panel (global and Vhost cache settings, Web Service file serving section; see the [Web Server guide](docs/WEB_SERVER.md#protected-downloads-x-accel-redirect-and-internal-locations-since-0500)), OpenAPI schema, Polish and English translations, documentation and tests updated. Tested with the unit and end-to-end proxy tests of this source tree; not yet run on a production edge.
 
 ## 0.49.6 - Upstream Age is authoritative in Varnish-compatible mode

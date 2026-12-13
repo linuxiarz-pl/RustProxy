@@ -131,7 +131,6 @@ window.rustProxyMetricsHistory = (() => {
     const find = key => allObjects().find(object => object.key === key) || null;
     function matchesFilter(object, filterId = state.filter) {
         const filter = filters.find(item => item.id === filterId);
-        // Cache domains are reached through their vhost or the dedicated filter.
         if (!filter || filter.id === "all") return object.kind !== "cache_domain";
         return object.kind === filter.kind && (filter.docker === undefined || object.docker === filter.docker);
     }

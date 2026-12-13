@@ -121,7 +121,6 @@ fn resolve_byte_range(range: ByteRange, len: usize) -> Option<(usize, usize)> {
 
 impl Hit {
     pub fn apply_range(mut self, range: ByteRange, if_range: Option<&HeaderValue>) -> Self {
-        // Ranges apply to 200 representations only; a cached 301/404 is served whole.
         if self.response.status() != StatusCode::OK {
             return self;
         }

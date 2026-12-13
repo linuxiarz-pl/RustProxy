@@ -113,7 +113,6 @@ pub struct GlobalPages {
 pub struct VhostPages {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub intercept_statuses: Vec<u16>,
-    /// None preserves legacy configurations where locally configured pages were active.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub override_global_errors: Option<bool>,
     pub response: Option<Page>,

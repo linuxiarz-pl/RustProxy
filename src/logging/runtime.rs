@@ -545,7 +545,7 @@ async fn loki_loop(
             config.server_id.as_deref(),
             &mut jsonl,
         );
-        jsonl.pop(); // strip the JSONL line terminator; the same redaction is applied
+        jsonl.pop();
         let line = String::from_utf8(jsonl).expect("valid JSON serialization");
         let size = line.len() + 40;
         if !batch.is_empty() && batch_bytes + size > LOKI_BATCH_BYTES {

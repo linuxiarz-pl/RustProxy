@@ -1,24 +1,3 @@
-//! Live (no-restart) management of HTTP/HTTPS frontends, HTTP/3 endpoints
-//! and TCP/UDP stream listeners.
-//!
-//! After every configuration snapshot change the supervisor compares the
-//! desired listeners with the running ones and applies the difference:
-//!
-//! * unchanged listeners are not touched;
-//! * a listener whose settings changed but whose socket stays the same is
-//!   restarted on a duplicate of the already bound socket, so the port is
-//!   never released and no connection attempt is refused;
-//! * removed listeners stop accepting immediately and release their socket;
-//!   established connections drain (HTTP: graceful close within the
-//!   shutdown grace period; TCP streams: until the session ends);
-//! * new sockets are bound; a bind failure (port in use, missing privilege
-//!   for ports below 1024, address not present on the host) is reported in
-//!   the status API instead of stopping the process, and retried later.
-//!
-//! Only portable socket operations are used (bind, `try_clone`, close), so
-//! the behaviour is the same on Linux, FreeBSD, macOS and inside containers.
-//! No `SO_REUSEPORT` is required.
-
 use crate::{runtime::App, stream, vhost::Listener};
 use anyhow::{Context, Result};
 use serde::Serialize;
@@ -31,17 +10,12 @@ use std::{
 use tokio::{sync::Semaphore, task::JoinHandle};
 use tokio_util::sync::CancellationToken;
 
-/// How long a failed listener waits before the supervisor retries it.
 const RETRY_AFTER: Duration = Duration::from_secs(30);
-/// Rebinding an address that was released in the same pass can race with
-/// the old task closing its socket; retry `AddrInUse` for this long.
 const RELEASE_WAIT: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct ApplyError {
-    /// `http`, `http3` or `stream`.
     pub kind: &'static str,
-    /// Socket address for HTTP/HTTP3, stream id for streams.
     pub id: String,
     pub address: String,
     pub error: String,
@@ -84,7 +58,6 @@ pub struct Supervisor {
     app: Arc<App>,
     slots: Arc<Semaphore>,
     grace: Duration,
-    /// Addresses RustProxy must never bind for listeners (demo origin).
     reserved: Vec<SocketAddr>,
     http: HashMap<SocketAddr, HttpRunning>,
     quic: HashMap<SocketAddr, QuicRunning>,
@@ -108,8 +81,6 @@ fn addr_in_use(error: &anyhow::Error) -> bool {
     })
 }
 
-/// HTTP/3 settings that are fixed when the UDP endpoint is created; other
-/// HTTP/3 settings are read live by the running endpoint.
 fn quic_needs_rebind(running: &Listener, desired: &Listener) -> bool {
     match (running.http3, desired.http3) {
         (Some(old), Some(new)) => {
@@ -197,14 +168,10 @@ impl Supervisor {
         }
     }
 
-    /// Binds everything from the current snapshot. Used at process start:
-    /// any failure is returned, matching the previous fail-fast startup.
     pub async fn start(&mut self) -> Result<()> {
         self.reconcile_inner(true).await
     }
 
-    /// Applies configuration changes until process shutdown, then waits for
-    /// every listener task to drain.
     pub async fn run(mut self) -> Result<()> {
         let shutdown = self.app.shutdown.clone();
         loop {
@@ -334,8 +301,6 @@ impl Supervisor {
     }
 
     async fn spawn_quic(&self, binding: Listener, wait: bool) -> Result<Task> {
-        // quinn releases the UDP socket from its driver task shortly after
-        // the old endpoint is closed, so a same-port rebind may need to wait.
         let deadline = Instant::now() + RELEASE_WAIT;
         let bound = loop {
             match crate::http3::bind(binding, &self.app) {
@@ -418,8 +383,6 @@ impl Supervisor {
         let desired_http: Vec<Listener> = snapshot.listeners.clone();
         let desired_streams: Vec<stream::Host> = snapshot.envelope.config.streams.clone();
 
-        // Tasks that died on their own are dropped (their socket closes) and
-        // retried after a pause.
         let dead: Vec<SocketAddr> = self
             .http
             .iter()
@@ -470,7 +433,6 @@ impl Supervisor {
             }
         }
 
-        // Phase 1: release sockets that are no longer wanted at all.
         let mut released = false;
         let removed: Vec<SocketAddr> = self
             .http
@@ -542,7 +504,6 @@ impl Supervisor {
             }
         });
 
-        // Phase 2: HTTP/HTTPS frontends.
         for binding in &desired_http {
             let key = format!("http:{}", binding.address);
             if let Some(running) = self.http.get(&binding.address) {
@@ -624,8 +585,6 @@ impl Supervisor {
             }
         }
 
-        // Phase 3: HTTP/3 endpoints. Stopped endpoints that are rebound on
-        // the same UDP port must finish closing first.
         let quic_released = !quic_waits.is_empty();
         if quic_released {
             let grace = self.grace + Duration::from_secs(2);
@@ -639,7 +598,6 @@ impl Supervisor {
         for binding in desired_http.iter().filter(|item| item.http3.is_some()) {
             let key = format!("http3:{}", binding.address);
             if let Some(running) = self.quic.get_mut(&binding.address) {
-                // Remaining differences are read live by the endpoint.
                 running.binding = *binding;
                 self.errors.remove(&key);
                 continue;
@@ -677,7 +635,6 @@ impl Supervisor {
             }
         }
 
-        // Phase 4: streams.
         let mut metric_ids: Vec<String> =
             desired_streams.iter().map(|host| host.id.clone()).collect();
         metric_ids.sort();
@@ -713,9 +670,6 @@ impl Supervisor {
             if !strict && !self.may_retry(&key) {
                 continue;
             }
-            // New socket: bind it before stopping a previous socket of this
-            // stream so a failed change keeps the old listener working. If
-            // the old socket itself occupies the address, release it first.
             let mut wait = released;
             let mut socket = self.bind_stream(host, wait).await;
             if let Err(error) = &socket {
@@ -782,8 +736,6 @@ impl Supervisor {
         Ok(())
     }
 
-    /// Publishes what is actually running, in desired order, so that
-    /// "pending" in the status API means "could not be applied".
     fn publish(&self, desired_http: &[Listener], desired_streams: &[stream::Host]) {
         let mut active = Vec::with_capacity(desired_http.len());
         for desired in desired_http {
@@ -865,8 +817,6 @@ mod tests {
         let address = socket.local_addr().unwrap();
         let first = tokio_tcp(&socket).unwrap();
         drop(first);
-        // The supervisor's copy still owns the port: a connection succeeds
-        // and is accepted by a replacement listener on the same socket.
         let client = tokio::spawn(async move { tokio::net::TcpStream::connect(address).await });
         let second = tokio_tcp(&socket).unwrap();
         let (_accepted, _) = tokio::time::timeout(Duration::from_secs(2), second.accept())
@@ -876,7 +826,6 @@ mod tests {
         assert!(client.await.unwrap().is_ok());
         drop(second);
         drop(socket);
-        // After the last copy is closed the port can be bound again.
         assert!(bind_tcp(address, true).await.is_ok());
     }
 }

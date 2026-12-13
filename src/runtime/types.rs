@@ -33,15 +33,10 @@ pub struct App {
     pub config: ArcSwap<Snapshot>,
     pub store: Store,
     pub policy: ValidationPolicy,
-    /// HTTP/HTTPS frontends that are actually bound right now. Updated by
-    /// the listener supervisor after every configuration change.
     pub active_listeners: ArcSwap<Vec<crate::vhost::Listener>>,
-    /// Stream hosts in their applied form (bound, or disabled).
     pub active_streams: ArcSwap<Vec<crate::stream::Host>>,
     pub stream_metrics: ArcSwap<HashMap<String, Arc<crate::stream::Metrics>>>,
-    /// Listener/stream sockets that could not be applied live.
     pub listener_errors: ArcSwap<Vec<crate::listener_supervisor::ApplyError>>,
-    /// Wakes the listener supervisor after a configuration snapshot change.
     pub listener_changes: tokio::sync::Notify,
     pub startup_listeners: (std::net::SocketAddr, Option<std::net::SocketAddr>),
     pub startup_locks: crate::settings::StartupLocks,

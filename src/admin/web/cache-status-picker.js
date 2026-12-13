@@ -1,6 +1,4 @@
 "use strict";
-// Checkbox picker for cache.cacheable_statuses. The original text input stays the source of
-// truth (hidden), so loading, saving and dirty tracking keep working unchanged.
 window.rustProxyStatusPicker = (() => {
   const CHOICES = [
     [200, "OK"], [203, "Non-Authoritative Information"], [204, "No Content"],
@@ -8,41 +6,39 @@ window.rustProxyStatusPicker = (() => {
     [404, "Not Found"], [405, "Method Not Allowed"], [410, "Gone"], [414, "URI Too Long"], [451, "Unavailable For Legal Reasons"],
     [501, "Not Implemented"]
   ];
-  const KNOWN = new Set(CHOICES.map(([code]) => code));
-  const parse = value => String(value || "").split(/[\s,]+/).filter(Boolean).map(Number).filter(Number.isInteger);
-  const pickers = new WeakMap();
-  function sync(input) { pickers.get(input)?.(); }
-  function mount(input) {
-    if (!input) return input;
-    if (pickers.has(input)) { sync(input); return input; }
-    const root = el("div", undefined, "status-picker");
-    root.setAttribute("role", "group");
-    root.setAttribute("aria-label", t("cacheCacheableStatuses"));
-    const boxes = new Map();
-    const write = () => {
-      const extra = parse(input.value).filter(code => !KNOWN.has(code));
-      const chosen = [...boxes].filter(([, box]) => box.checked).map(([code]) => code);
-      input.value = [...new Set([200, ...chosen, ...extra])].sort((a, b) => a - b).join(", ");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    };
-    for (const [code, name] of CHOICES) {
-      const label = el("label", undefined, `status-chip status-chip-${String(code)[0]}xx`);
-      const box = el("input"); box.type = "checkbox"; box.value = String(code);
-      label.append(box, el("b", String(code)), el("span", name));
-      if (code === 200) { box.checked = true; box.disabled = true; label.classList.add("is-locked"); label.title = t("cacheStatus200Required"); }
-      else { label.title = `${code} ${name}`; box.addEventListener("change", write); }
-      boxes.set(code, box); root.append(label);
-    }
-    const refresh = () => {
-      const selected = new Set(parse(input.value));
-      for (const [code, box] of boxes) if (code !== 200) { box.checked = selected.has(code); box.disabled = input.disabled; }
-      root.classList.toggle("is-disabled", input.disabled);
-    };
+  const parse = value => [...new Set(String(value || "").split(/[\s,;]+/).filter(Boolean).map(Number).filter(Number.isInteger))];
+  const normalize = ids => [...new Set([200, ...ids.map(Number)])].sort((a, b) => a - b);
+  const instances = new WeakMap();
+  function attach(input) {
     input.hidden = true; input.required = false;
-    (input.closest("label.vh-field") || input).after(root);
-    pickers.set(input, refresh); refresh();
-    return input;
+    const wrapper = input.parentElement;
+    if (wrapper?.tagName === "LABEL") { const box = el("div", undefined, wrapper.className); box.append(...wrapper.childNodes); wrapper.replaceWith(box); }
+    const host = el("div", undefined, "status-picker-host"); input.after(host);
+    let picker = null, writing = false;
+    const build = () => {
+      picker = window.rustProxyChoicePicker.create({
+        className: "status-picker", selected: normalize(parse(input.value)).map(String), limit: CHOICES.length,
+        items: CHOICES.map(([code, name]) => ({ id: String(code), title: `${code} ${name}`, detail: code === 200 ? t("cacheStatus200Required") : "" })),
+        labels: { choose: "statusPickerChoose", selected: "statusPickerSelected", none: "statusPickerNone", search: "statusPickerSearch", empty: "statusPickerEmpty" },
+      });
+      picker.addEventListener("choicechange", event => {
+        if (writing) return;
+        const ids = (event.detail || []).map(Number);
+        if (!ids.includes(200)) { writing = true; try { picker.select(normalize(ids).map(String)); } finally { writing = false; } }
+        const value = normalize(ids).join(", ");
+        if (value === input.value) return;
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      host.replaceChildren(picker);
+      picker.setDisabled(input.disabled);
+    };
+    const refresh = () => { writing = true; try { build(); } finally { writing = false; } };
+    refresh();
+    new MutationObserver(() => picker?.setDisabled(input.disabled)).observe(input, { attributes: true, attributeFilter: ["disabled"] });
+    const api = { refresh, host }; instances.set(input, api); return api;
   }
-  return { mount, sync };
+  function mount(input) { if (!input) return null; const existing = instances.get(input); if (existing) { existing.refresh(); return existing; } return attach(input); }
+  function sync(input) { instances.get(input)?.refresh(); }
+  return { mount, sync, statuses: CHOICES.map(([code]) => code) };
 })();

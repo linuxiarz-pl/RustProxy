@@ -186,9 +186,6 @@
   }
   function vhostEditor(outer, values = {}, options = {}) {
     const vhostId = options.vhostId || "";
-    // Keep the Vhost error-page inheritance control first, as with the TLS override.
-    // Only status-specific pages inherit this setting; static-host and fallback
-    // responses and origin-error interception are independent features.
     const overrideSection = el("section", undefined, "page-vhost-override");
     const overrideControl = el("label", undefined, "check page-global-override"), overrideErrors = document.createElement("input");
     overrideErrors.type = "checkbox"; overrideErrors.className = "switch";
@@ -231,9 +228,6 @@
     const hint = label("p", "vhostInterceptOriginErrorsHelp", "fine");
     const sync = () => { statuses.disabled = !enabled.checked; };
     enabled.addEventListener("change", () => {
-      // Interception is useful together with local error-page editing: enable
-      // the Vhost override once, while retaining the administrator's ability
-      // to switch back to inherited global pages afterwards.
       if (enabled.checked && !overrideErrors.checked) {
         overrideErrors.checked = true;
         overrideErrors.dispatchEvent(new Event("change", { bubbles: true }));

@@ -371,7 +371,7 @@ mod tests {
             "tls12": true, "tls13": true, "cipher_suites": []
         }))
         .unwrap();
-        assert_eq!(policy.secp384r1, None); // preserve pre-0.47.4 configs
+        assert_eq!(policy.secp384r1, None);
         assert!(policy.p384_enabled());
         assert_eq!(policy.key_exchange_groups().first().map(String::as_str), Some("secp384r1"));
         policy.secp384r1 = Some(false);

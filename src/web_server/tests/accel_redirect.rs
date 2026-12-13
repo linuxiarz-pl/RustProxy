@@ -1,6 +1,5 @@
 use super::*;
 
-/// FastCGI responder answering every request with the given CGI header block and body.
 async fn accel_fixture(head: &'static str) -> std::net::SocketAddr {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -102,7 +101,6 @@ async fn accel_redirect_serves_alias_file_with_range_and_kept_headers() {
     assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
     assert_eq!(body_of(response).await, Bytes::from_static(b"234"));
 
-    // POST to the script still gets the file (internal redirect is a GET)
     let response = serve_request(&service, &request(Method::POST, "/download.php"), "/download.php").await;
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(body_of(response).await, Bytes::from_static(b"0123456789"));

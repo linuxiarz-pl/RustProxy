@@ -257,9 +257,6 @@ async fn run(
         .prometheus_token_hash
         .store(store.prometheus_token_hash().await?.map(Arc::new));
     state.acme.restore_renewals(renewal_observations);
-    // HTTP/HTTPS frontends, HTTP/3 endpoints and TCP/UDP streams are bound
-    // by the listener supervisor, which also applies later configuration
-    // changes live. Startup stays fail-fast: any bind error aborts here.
     let grace = Duration::from_secs(options.shutdown_timeout_secs);
     let connection_slots =
         std::sync::Arc::new(tokio::sync::Semaphore::new(options.max_connections));

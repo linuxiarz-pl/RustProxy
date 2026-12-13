@@ -9,8 +9,6 @@
         return { actual: actual || (configured === "ecdsa_p384" ? "ECDSA P-384" : configured === "ecdsa_p256" ? "ECDSA P-256" : configured === "rsa_2048" ? "RSA 2048" : t("certificateKeyUnknown")), choice };
     };
     const picker = $("certificate-provider");
-    // Suggest the certificate ID from the first requested SAN, but allow a
-    // deliberate manual ID and avoid IDs already present in the TLS store.
     function attachAcmeCertificateId() {
         window.rustProxyAutoId.attach($("acme-name"), {
             elements: [$("acme-domains")],
@@ -203,13 +201,9 @@
     function renderRenewals(values = {}, logs = {}) {
         renewalLogs = logs || {};
         const list = $("renewal-list");
-        // Poll every three seconds, but never destroy the key-algorithm menu while
-        // the administrator is choosing a replacement for an existing certificate.
         if (list.contains(document.activeElement) &&
             document.activeElement.tagName === "SELECT" &&
             document.activeElement.closest(".certificate-key-change")) return;
-        // Refresh the list without collapsing disclosures the operator opened.
-        // A newly loaded certificate still starts with its algorithm editor closed.
         const expandedKeyChanges = new Set([...list.querySelectorAll(".certificate-key-change[open]")]
             .map(node => node.dataset.certificateId));
         list.replaceChildren();
@@ -239,9 +233,6 @@
                 if (!envelope || busy) return;
                 const epoch = authEpoch;
                 try {
-                    // Renewal may have published a new configuration revision since
-                    // the last poll. Never save a stale TLS list: it would also
-                    // restore the previous certificate paths/key algorithm.
                     const latest = await api("/api/config");
                     if (!authenticated || epoch !== authEpoch || busy) return;
                     const nextTls = structuredClone(latest.config.tls || {});
@@ -272,8 +263,6 @@
                 node.disabled = job?.status === "running" || !runtimeAvailable;
             }
             entry.append(controls);
-            // Keep the less common key migration collapsed by default. Normal and
-            // forced renewals remain immediately available in the actions above.
             const change = el("details", undefined, "certificate-key-change");
             change.dataset.certificateId = cert.id;
             change.open = expandedKeyChanges.has(cert.id);
@@ -328,8 +317,6 @@
 
     async function syncLiveCertificates({ signal, isCurrent, epoch }) {
         if (!envelope || busy) return;
-        // Unlike /api/acme, this endpoint includes the configuration revision
-        // and freshly inspected PEM metadata (expiry, key algorithm, renewal status).
         let snapshot = await api("/api/certificates", { signal });
         const stillCurrent = () => isCurrent() && epoch === authEpoch && authenticated && !busy;
         if (!stillCurrent()) return;
@@ -337,8 +324,6 @@
         if (snapshot.revision > envelope.revision) {
             latestConfig = await api("/api/config", { signal });
             if (!stillCurrent() || latestConfig.revision < envelope.revision) return;
-            // A second renewal may have completed between the two requests.
-            // Avoid displaying metadata from a different configuration revision.
             if (snapshot.revision !== latestConfig.revision) {
                 snapshot = await api("/api/certificates", { signal });
                 if (!stillCurrent()) return;

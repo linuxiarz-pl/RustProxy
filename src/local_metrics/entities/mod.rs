@@ -21,7 +21,6 @@ pub struct Kinds {
     pub backends: bool,
     pub web: bool,
     pub docker: bool,
-    /// Cache HIT/MISS/BYPASS and saved bytes per configured domain inside a vhost.
     pub cache_domains: bool,
 }
 
@@ -53,8 +52,6 @@ impl Kind {
     }
 }
 
-/// Cumulative counters. New names must only be appended: `store::create` adds missing
-/// columns to an existing history so upgrades keep the stored samples.
 pub const COUNTERS: [&str; 11] = [
     "requests",
     "errors",
@@ -69,7 +66,6 @@ pub const COUNTERS: [&str; 11] = [
     "transform_saved_bytes",
 ];
 
-/// Separator between the vhost id and the domain in `cache_domain` entity ids.
 pub const CACHE_DOMAIN_SEPARATOR: char = '/';
 
 pub const GAUGES: [&str; 6] = [

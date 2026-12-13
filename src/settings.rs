@@ -378,10 +378,6 @@ pub enum ListenerScope {
     Internal,
     Public,
 }
-/// What a named listener is bound for. `http` listeners serve HTTP/HTTPS
-/// frontends; `stream` listeners only reserve a raw TCP/UDP address that
-/// stream hosts reference through `listener_id`. Stream listeners are never
-/// bound as HTTP frontends.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ListenerMode {
@@ -414,8 +410,6 @@ impl NamedListener {
     pub fn is_stream(&self) -> bool {
         self.mode == ListenerMode::Stream
     }
-    /// HTTP/HTTPS frontend bindings. Stream listeners have none: their
-    /// address is used only by stream hosts (see `stream_address`).
     pub fn bindings(&self) -> Vec<crate::vhost::Listener> {
         if self.is_stream() {
             return Vec::new();

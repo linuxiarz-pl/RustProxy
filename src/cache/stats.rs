@@ -204,7 +204,6 @@ impl DomainStatsStore {
         counters
     }
 
-    /// Server-wide sums of the per-domain effect counters: (saved body bytes, stale, revalidated).
     fn effect_totals(&self) -> (u64, u64, u64) {
         let published = self.domains.load();
         let (mut saved, mut stale, mut revalidated) = (0u64, 0u64, 0u64);
@@ -223,7 +222,6 @@ impl DomainStatsStore {
         (saved, stale, revalidated)
     }
 
-    /// Cheap per-(vhost, domain) totals for the metrics history sampler (no reason maps).
     fn domain_totals(&self) -> BTreeMap<String, BTreeMap<String, ScopeCacheTotals>> {
         let published = self.domains.load();
         let load = |value: &AtomicU64| value.load(Ordering::Relaxed);

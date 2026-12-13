@@ -8,9 +8,6 @@ pub async fn serve_udp(
     serve_udp_until(host, socket, shutdown, accept_stop, metrics).await
 }
 
-/// Serves a UDP stream until `accept_stop` or `shutdown`. UDP has no
-/// connections to preserve, so both end the per-client sessions; the next
-/// datagram from a client opens a session in the replacement task.
 pub async fn serve_udp_until(
     host: Host,
     socket: UdpSocket,
@@ -161,9 +158,6 @@ type CachedKey = (
     Arc<rustls::sign::CertifiedKey>,
 );
 
-/// Builds the TLS termination config for a TCP stream. The certificate is
-/// resolved by id from the live configuration on each handshake (cached by
-/// file name and mtime), so ACME renewals apply without a restart.
 pub fn tls_config(
     app: Arc<crate::runtime::App>,
     host: &Host,
@@ -185,7 +179,6 @@ pub fn tls_config(
         move || -> Result<Arc<rustls::sign::CertifiedKey>> {
             let snapshot = app.config.load();
             let settings = &snapshot.envelope.config.tls;
-            // No explicit id: same default as HTTPS listeners.
             let id = tls
                 .certificate_id
                 .as_deref()

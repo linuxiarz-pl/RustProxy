@@ -1,4 +1,3 @@
-// 0.50.0: optional non-200 storage (cacheable_statuses) and tag headers.
 fn status_settings(statuses: &[u16]) -> Settings {
     Settings {
         cacheable_statuses: statuses.to_vec(),
@@ -46,20 +45,17 @@ fn non_200_needs_listed_status_and_explicit_freshness() {
         httpdate::fmt_http_date(SystemTime::now() + Duration::from_secs(120)).parse().unwrap(),
     );
     assert!(plan(StatusCode::MOVED_PERMANENTLY, &expires, &allowed, Duration::ZERO).is_some());
-    // fallback TTL never stores a non-200 object
     let fallback = Settings {
         default_ttl_seconds: 300,
         ..allowed.clone()
     };
     assert!(plan(StatusCode::NOT_FOUND, &headers("public"), &fallback, Duration::ZERO).is_none());
     assert!(plan(StatusCode::OK, &headers("public"), &fallback, Duration::ZERO).is_some());
-    // a cache rule TTL counts as explicit freshness
     let rule = ResponseOverrides {
         ttl: Some(30),
         ..ResponseOverrides::NONE
     };
     assert!(plan_with(StatusCode::NOT_FOUND, &headers("public"), &allowed, Duration::ZERO, &rule).is_some());
-    // no store-and-revalidate entries for non-200
     let mut no_cache = headers("no-cache, max-age=60");
     no_cache.insert("etag", "\"a\"".parse().unwrap());
     assert!(plan(StatusCode::NOT_FOUND, &no_cache, &allowed, Duration::ZERO).is_none());
@@ -73,7 +69,7 @@ async fn stored_non_200_keeps_status_location_and_skips_range_and_304() {
     let mut h = headers("public, s-maxage=60");
     h.insert("location", "/new".parse().unwrap());
     h.insert("etag", "\"r1\"".parse().unwrap());
-    h.insert(CACHED_STATUS_HEADER, "404".parse().unwrap()); // spoofed by origin, must be replaced
+    h.insert(CACHED_STATUS_HEADER, "404".parse().unwrap());
     let p = plan(StatusCode::MOVED_PERMANENTLY, &h, &s, Duration::ZERO).unwrap();
     let mut r = Response::new(Body::from("moved"));
     *r.status_mut() = StatusCode::MOVED_PERMANENTLY;
@@ -166,7 +162,6 @@ async fn tag_purge_removes_objects_tagged_by_surrogate_key() {
         })
         .unwrap();
     assert_eq!(result.affected_entries, 1);
-    // a purge retires older tickets, so look up with fresh ones
     let fresh = |authority: &str, target: &str| {
         cache
             .ticket_scoped(1, "app", "https", authority, "/", target, &HeaderMap::new())

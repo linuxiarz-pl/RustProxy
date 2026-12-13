@@ -578,7 +578,6 @@ mod tests {
             ..VhostPages::default()
         };
         vhost.errors.insert(404, local);
-        // Missing key: older saved configurations with local errors keep their overrides.
         assert_eq!(vhost.override_global_errors, None);
         assert_eq!(vhost.error_page(&global, 404).unwrap().html, "local");
         assert_eq!(vhost.error_page(&global, 502).unwrap().redirect_to, "https://public.example/error");

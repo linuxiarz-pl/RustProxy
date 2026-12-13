@@ -394,7 +394,6 @@ fn single_if_none_match_matches(headers: &HeaderMap, etag: &str) -> bool {
         && weak_etag(token).is_some_and(|candidate| candidate == target)
 }
 pub fn conditional_not_modified(request: &HeaderMap, response: &HeaderMap) -> bool {
-    // RFC 9110 13.2.1: preconditions are ignored when the response would not be 2xx.
     if cached_status(response) != StatusCode::OK {
         return false;
     }

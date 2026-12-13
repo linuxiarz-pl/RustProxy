@@ -1932,67 +1932,77 @@ html[data-table-density=ultra] .file-log-inline-detail pre {
 /* /cache: collapsed summary of stored non-200 objects under "Domains and effectiveness". */
 .cache-status-summary {
   margin: 10px 0 0;
-  border: 1px solid var(--line);
-  border-radius: var(--rp-radius-control, 6px);
-  padding: 6px 10px;
+  border-top: 1px solid var(--row-line);
+  padding: 8px 0 0;
   font-size: 12px;
 }
 
 .cache-status-summary>summary {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  gap: 4px 10px;
   cursor: pointer;
   color: var(--muted);
 }
 
 .cache-status-summary[open]>summary {
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
-.cache-status-chips {
+.cache-status-list {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
-}
-
-.cache-status-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 1px 6px;
-  border: 1px solid var(--pill-line);
-  border-radius: 999px;
+  gap: 2px 12px;
+  font: 12px var(--mono);
   color: var(--muted);
-  font: 11px var(--mono);
 }
 
-.cache-status-chip b {
+.cache-status-item {
+  white-space: nowrap;
+}
+
+.cache-status-item b {
   font-weight: 600;
+  color: var(--text);
+}
+
+.cache-status-item.is-ok {
+  opacity: .7;
 }
 
 .cache-status-none {
   font-style: italic;
 }
 
-.cache-status-domains {
-  display: grid;
-  gap: 4px;
-  margin-top: 4px;
+.cache-status-summary>.fine {
+  margin: 0 0 4px;
 }
 
 .cache-status-domain {
-  display: grid;
-  grid-template-columns: minmax(140px, 260px) 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 5px 0;
   border-top: 1px solid var(--row-line);
 }
 
 .cache-status-domain-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cache-status-summary>summary::-webkit-details-marker {
+  display: none;
+}
+
+.cache-status-summary>summary::before {
+  content: "▸";
+  width: 10px;
+}
+
+.cache-status-summary[open]>summary::before {
+  content: "▾";
 }

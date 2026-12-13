@@ -26,9 +26,7 @@ fn traffic(row: &mut Row, metrics: &Value) {
     }
 }
 
-/// Cache counter slots (`cache_hits`, `cache_misses`, `cache_bypasses`, `cache_saved_bytes`).
 const CACHE_SLOTS: usize = 5;
-/// Transform counter slots (`transform_applied`, `transform_saved_bytes`).
 const TRANSFORM_SLOTS: usize = 9;
 
 fn cache_counters(row: &mut Row, totals: &Value) {
@@ -47,7 +45,6 @@ fn cache_domains(rows: &mut Vec<Row>, status: &Value) {
             let id = format!("{vhost}{CACHE_DOMAIN_SEPARATOR}{domain}");
             let mut row = Row::new(Kind::CacheDomain, &id);
             cache_counters(&mut row, totals);
-            // Requests = every cache decision, so generic sorting and sparklines work.
             row.counters[0] = row.counters[CACHE_SLOTS..CACHE_SLOTS + 3]
                 .iter()
                 .try_fold(0i64, |sum, value| {
@@ -62,8 +59,6 @@ pub fn extract(status: &Value, kinds: Kinds) -> Vec<Row> {
     let mut rows = Vec::new();
     let vhosts = status.get("vhost_metrics").and_then(Value::as_object);
     if kinds.vhosts {
-        // Nested `cache` / `transform` (local metrics snapshot); the top-level maps of the
-        // live status payload are accepted as a fallback.
         let cache = status.get("vhost_cache_totals");
         let transform = status.get("vhost_transform_totals");
         for (id, metrics) in vhosts.into_iter().flatten() {

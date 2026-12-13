@@ -391,8 +391,6 @@ async fn page_preview(
 #[derive(Clone, Copy)]
 struct PagePreview;
 
-/// Shares the bounded HTTP BAN/PURGE maintenance queue so panel and API
-/// operations wait for a slot instead of failing while public invalidations run.
 async fn acquire_cache_maintenance(
     state: &Arc<App>,
 ) -> Result<tokio::sync::OwnedSemaphorePermit, ApiError> {

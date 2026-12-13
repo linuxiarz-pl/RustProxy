@@ -107,14 +107,9 @@ fn cache_http_invalidation_request(
     })
 }
 
-/// Request headers that select cache tags for HTTP PURGE/BAN, compatible with the Varnish xkey
-/// module (`xkey-purge`) and Fastly (`Surrogate-Key`). Values are space- or comma-separated tags.
 const CACHE_HTTP_TAG_HEADERS: [&str; 2] = ["xkey-purge", "surrogate-key"];
 const CACHE_HTTP_MAX_TAGS: usize = 64;
 
-/// PURGE/BAN by cache tag: returns `None` when the request carries no tag header (then the URL
-/// target is used as before). With tags the target path is ignored and every tag is invalidated
-/// across all hosts of the vhost: PURGE removes tagged objects now, BAN adds one tag ban each.
 fn cache_http_tag_invalidation_requests(
     method: &Method,
     vhost: &str,
@@ -234,8 +229,6 @@ async fn cache_http_invalidation(
             "RustProxy: missing trusted proxy client identity\n",
         );
     }
-    // The resolved vhost cache settings carry the per-vhost allowlist when
-    // configured, otherwise the inherited global allowlist.
     if !frontend.cache.permits_http_invalidation(client_ip) {
         return error(
             StatusCode::FORBIDDEN,

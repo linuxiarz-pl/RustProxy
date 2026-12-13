@@ -229,11 +229,9 @@ const CACHE_COLD_PRESETS = ["light", "recommended", "large"];
 const CACHE_MAX_ENTRIES = 262144;
 const CACHE_ENTRY_OVERHEAD_KIB = 2;
 const CACHE_FRAGMENTATION = .08;
-// RAM left for the OS, RustProxy runtime, connections/TLS buffers, logs and GeoIP.
 function cacheMemoryReserveMiB(totalMiB) {
     return Math.min(4096, Math.max(384, totalMiB * .10));
 }
-// RAM that HOT + transient + per-object overhead outside the HOT accounting may use.
 function cacheUsableMiB(totalMiB) {
     return Math.max(totalMiB - cacheMemoryReserveMiB(totalMiB), totalMiB * .4);
 }
@@ -249,7 +247,6 @@ function cachePresetValues(kind, bytes) {
     const transient = Math.max(16, Math.min(2048, roundDown(usable * profile.transientShare)));
     let hot = Math.max(64, roundDown(usable * profile.hotShare));
     let entries = entriesFor(hot);
-    // Keep HOT + transient + bookkeeping outside the HOT estimate (~2 KiB/object) + allocator slack inside usable RAM.
     const footprint = () => hot * (1 + CACHE_FRAGMENTATION) + transient + entries * CACHE_ENTRY_OVERHEAD_KIB / 1024;
     if (footprint() > usable) {
         hot = Math.max(64, roundDown((usable - transient - entries * CACHE_ENTRY_OVERHEAD_KIB / 1024) / (1 + CACHE_FRAGMENTATION)));
@@ -266,7 +263,6 @@ function cacheColdPresetValues(kind, bytes, transientMiB) {
         large: { diskMiB: 32768, entries: 400000, after: 180, gcInterval: 30, gcDelete: 1024, queueShare: .5 }
     }[kind] || null;
     if (!profile) return null;
-    // The COLD index stays in RAM (~1 KiB per object): keep it below ~10% of effective RAM.
     const ramCap = bytes ? Math.max(5000, Math.floor(bytes / 1048576 * .10 * 1024 / 1000) * 1000) : profile.entries;
     const transient = Number.isFinite(transientMiB) && transientMiB > 0 ? transientMiB : 64;
     const queue = Math.min(transient, Math.max(1, Math.floor(transient * profile.queueShare / 8) * 8 || Math.min(transient, 8)));
@@ -764,7 +760,6 @@ document.querySelectorAll("[data-logging-format-open]").forEach(button => {
         selectLoggingFormatScope(button.dataset.loggingFormatOpen);
     });
 });
-// Keep the overview in sync with unsaved edits, including fields entered in the advanced editor.
 for (const id of ["log-format-fields", "log-format-static"]) {
     $(id).addEventListener("input", () => {
         stashLoggingFormatScope();

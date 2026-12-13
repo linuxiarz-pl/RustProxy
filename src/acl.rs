@@ -178,8 +178,6 @@ impl CompiledAcl {
     }
 }
 
-/// Compile a bounded list of trusted client IP/CIDR entries used by
-/// per-Vhost allowlists. Rejects `/0`, duplicates and oversized lists.
 pub fn compile_trusted_networks(values: &[String], field: &str) -> Result<Vec<IpNet>> {
     ensure!(values.len() <= 32, "{field} allows at most 32 entries");
     let mut networks: Vec<IpNet> = Vec::with_capacity(values.len());
@@ -205,7 +203,6 @@ pub fn compile_trusted_networks(values: &[String], field: &str) -> Result<Vec<Ip
     Ok(networks)
 }
 
-/// True when the canonical client address is inside one of `networks`.
 pub fn trusted_network_matches(networks: &[IpNet], client: IpAddr) -> bool {
     if networks.is_empty() {
         return false;

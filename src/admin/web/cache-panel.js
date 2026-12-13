@@ -139,9 +139,10 @@
         for (const host of staticData?.vhosts || []) { const item = el("option", host.label || `${host.id} / ${(host.hosts || []).join(", ")}`); item.value = host.id; item.title = host.id; items.push(item); }
         $("cache-scope").replaceChildren(...items); $("cache-scope").value = items.some(e => e.value === selected) ? selected : "*";
     }
-    const statusChip = (code, count) => {
-        const chip = el("span", undefined, `cache-status-chip status-chip-${String(code)[0]}xx`);
-        chip.append(el("b", String(code)), el("span", `× ${number(count)}`)); chip.title = `${code}: ${number(count)}`; return chip;
+    const statusList = counts => {
+        const list = el("span", undefined, "cache-status-list");
+        counts.forEach(([code, count]) => { const item = el("span", undefined, "cache-status-item"); item.append(el("b", String(code)), document.createTextNode(` × ${number(count)}`)); list.append(item); });
+        return list;
     };
     const nonOkCounts = row => Object.entries(row.status_counts || {}).map(([code, count]) => [Number(code), Number(count) || 0]).filter(([code, count]) => code !== 200 && count > 0).sort((a, b) => a[0] - b[0]);
     function renderStatusSummary(data, rows) {
@@ -158,14 +159,14 @@
             counts.forEach(([code, count]) => totals.set(code, (totals.get(code) || 0) + count));
             perDomain.push([row, counts]);
         }
-        const chips = $("cache-status-summary-chips"), sorted = [...totals].sort((a, b) => a[0] - b[0]);
-        chips.replaceChildren(...(sorted.length ? sorted.map(([code, count]) => statusChip(code, count)) : [el("span", t("cacheStatusNone"), "cache-status-none")]));
+        const sorted = [...totals].sort((a, b) => a[0] - b[0]);
+        $("cache-status-summary-chips").replaceChildren(sorted.length ? statusList(sorted) : el("span", t("cacheStatusNone"), "cache-status-none"));
         $("cache-status-domains").replaceChildren(...perDomain.sort((a, b) => b[1].reduce((n, [, c]) => n + c, 0) - a[1].reduce((n, [, c]) => n + c, 0)).map(([row, counts]) => {
             const line = el("div", undefined, "cache-status-domain");
             const name = el("span", row.domain || "-", "cache-status-domain-name"); name.title = row.vhost || t("cacheLegacy");
-            const list = el("span", undefined, "cache-status-chips"); counts.forEach(([code, count]) => list.append(statusChip(code, count)));
-            const ok = Number(row.status_counts?.["200"]) || 0;
-            line.append(name, list, el("small", `200 × ${number(ok)}`, "fine")); return line;
+            const ok = Number(row.status_counts?.["200"]) || 0, list = statusList(counts), okItem = el("span", undefined, "cache-status-item is-ok");
+            okItem.append(el("b", "200"), document.createTextNode(` × ${number(ok)}`)); list.append(okItem);
+            line.append(name, list); return line;
         }));
     }
     function render(data) {

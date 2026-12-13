@@ -142,7 +142,6 @@ mod cache_rules_tests {
 
     #[test]
     fn varnish_compatible_age_header_wins_over_old_date() {
-        // An upstream Varnish keeps the origin's old Date (54 min ago) but reports Age 1412.
         let mut headers = HeaderMap::new();
         headers.insert(
             http::header::CACHE_CONTROL,
@@ -160,7 +159,6 @@ mod cache_rules_tests {
         assert_eq!(planned.remaining_ttl(), 1800 - 1412);
         assert_eq!(planned.grace(), 600);
 
-        // Strict RFC 9111 mode keeps the larger Date-based age (3240 s): already expired.
         let strict = Settings {
             varnish_compatible: false,
             ..Settings::default()
@@ -168,7 +166,6 @@ mod cache_rules_tests {
         let planned = plan(StatusCode::OK, &headers, &strict, Duration::ZERO).unwrap();
         assert_eq!(planned.remaining_ttl(), 0);
 
-        // Without an Age header the Date-based apparent age still applies in both modes.
         headers.remove(http::header::AGE);
         let planned = plan(StatusCode::OK, &headers, &compatible, Duration::ZERO).unwrap();
         assert_eq!(planned.remaining_ttl(), 0);
@@ -176,9 +173,6 @@ mod cache_rules_tests {
 
     #[test]
     fn rule_ttl_counts_from_storage_like_varnish_beresp_ttl() {
-        // Upstream Varnish/CDN answers with Age 583 and s-maxage 1800; a rule (VCL
-        // `set beresp.ttl = 60s; set beresp.grace = 30s;`) must keep the object for 60 s from
-        // now instead of treating it as expired on arrival.
         let settings = Settings::default();
         let mut headers = HeaderMap::new();
         headers.insert(
@@ -196,11 +190,9 @@ mod cache_rules_tests {
         assert_eq!(planned.remaining_ttl(), 60);
         assert_eq!(planned.grace(), 30);
 
-        // Origin freshness keeps RFC 9111 aging: 1800 - 583 seconds remain.
         let origin = plan(StatusCode::OK, &headers, &settings, Duration::ZERO).unwrap();
         assert_eq!(origin.remaining_ttl(), 1800 - 583);
 
-        // The rule TTL stays bounded by max_ttl_seconds, counted from storage.
         let capped = Settings {
             max_ttl_seconds: 30,
             ..Settings::default()

@@ -5,8 +5,6 @@ window.rustProxyTlsConfigurator = (() => {
     "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384", "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256", "TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256",
     "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256", "TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256",
   ];
-  // Indicative, first-handshake capabilities. Legacy CBC-only clients cannot be
-  // served by rustls even when they support TLS 1.2 (as on mf.gov.pl).
   const CLIENTS = [
     { id: "modern", tls13: true, tls12: () => true },
     { id: "safari_new", tls13: true, tls12: () => true },
@@ -25,19 +23,12 @@ window.rustProxyTlsConfigurator = (() => {
     { id: "legacy", impossible: true },
   ];
   const CLASSIC = ["secp384r1", "X25519", "secp256r1"];
-  // ChaCha20-Poly1305 also uses a 256-bit symmetric key. Keep it in both
-  // 256-bit profiles to preserve compatible clients without losing cipher points.
   const ONLY_256_BIT = names => names.filter(name => /AES_256_GCM|CHACHA20_POLY1305/.test(name));
   const PRESETS = {
     modern: { tls12: false, tls13: true, suites: [] },
     compatibility: { tls12: true, tls13: true, suites: [], groups: CLASSIC, pqc: false, early: false },
-    // Security enables all modern AEAD suites and classical groups, including
-    // AES-128-GCM for compatibility. Only replay-prone 0-RTT is disabled.
     recommended: { tls12: true, tls13: true, suites: [], groups: CLASSIC, pqc: true, early: false },
-    // Matches the user's potential 100/100/100 setup: hybrid PQC, P-384,
-    // all supported 256-bit AEAD suites and no 0-RTT. P-384 limits older clients.
     maximum: { tls12: true, tls13: true, suites: ONLY_256_BIT, groups: ["secp384r1"], pqc: true, early: false },
-    // Literal 256-bit cipher selection; independent of the SSL Labs score goal.
     strong: { tls12: true, tls13: true, suites: ONLY_256_BIT, groups: CLASSIC, pqc: true, early: false },
     ecdsa: { tls12: true, tls13: true, suites: names => names.filter(name => name.startsWith("TLS13_") || name.includes("_ECDSA_")) },
     rsa: { tls12: true, tls13: true, suites: names => names.filter(name => name.startsWith("TLS13_") || name.includes("_RSA_")) },
@@ -60,17 +51,12 @@ window.rustProxyTlsConfigurator = (() => {
     return { name, tls13, auth, cipher, bits, gcm: cipher.includes("GCM"), hash: (name.match(/SHA(\d+)$/) || [])[1] ? `SHA-${name.match(/SHA(\d+)$/)[1]}` : "" };
   }
   function certCapsForP384(key) {
-    // Unknown keys do not rule out 100%; the preview remains explicitly potential.
     return key == null || key === "ECDSA P-384" || /^RSA\s+(?:4096|[5-9]\d{3}|\d{5,})$/.test(key);
   }
   function effectiveHsts(globalHsts, localHsts, override = false) {
     return (override || localHsts?.enabled === true) ? (localHsts || { enabled: false }) : (globalHsts || { enabled: false });
   }
   function estimateGrade({ suites, tls12: allow12, tls13: allow13, pqc: usePqc, p384 = true, keyExchangeGroups = null, certificateKey = null, hsts: policy }) {
-    // Local estimate, not the authoritative SSL Labs grade: live scans can
-    // return A even without HSTS, although published guidelines may cap A-.
-    // Keep an HSTS warning but reserve A+ for >= 6 months (15,768,000 s).
-    // TLS 1.3 remains a prerequisite for A/A+ in this simplified model.
     const maxAge = Number(policy?.max_age_seconds);
     const validHsts = policy?.enabled === true && Number.isFinite(maxAge) && maxAge > 0 && maxAge <= 63072000;
     const longHsts = validHsts && maxAge >= 15768000;
@@ -80,9 +66,6 @@ window.rustProxyTlsConfigurator = (() => {
     const strongest = active.length ? Math.max(...active.map(info => info.bits)) : 0;
     const cipherPercent = bits => bits >= 256 ? 100 : bits >= 128 ? 80 : 0;
     const groups = keyExchangeGroups || CLASSIC.filter(name => name !== "secp384r1" || p384);
-    // 100% key exchange can be observed with hybrid PQC and RSA 2048,
-    // even when other classical groups are offered (cf. SSL Labs mf.gov.pl).
-    // This is a potential score, not a reconstruction of actual handshakes.
     const onlyP384 = groups.length === 1 && groups[0] === "secp384r1";
     const strongExchange = (tls13 && usePqc) || (onlyP384 && certCapsForP384(certificateKey));
     const certCaps = certificateKey === "ECDSA P-384" || /^RSA\s+(?:4096|[5-9]\d{3}|\d{5,})$/.test(certificateKey || "") ? 100
@@ -315,7 +298,6 @@ window.rustProxyTlsConfigurator = (() => {
       custom.hidden = !!match;
     }
     function render() {
-      // Periodic TLS refreshes must not collapse expanded certificate ID lists.
       const expandedCertAlgorithms = new Set([...side.querySelectorAll(".tls-config-cert-row[open]")].map(row => row.dataset.algorithm));
       tableWrap.replaceChildren(suiteTable());
       side.replaceChildren(...summary(expandedCertAlgorithms));

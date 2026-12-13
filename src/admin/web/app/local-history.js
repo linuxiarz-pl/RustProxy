@@ -16,9 +16,9 @@ window.rustProxyLocalHistory = (() => {
         if (steps.includes(storedStep)) stepOverride = storedStep;
         const storedStat = localStorage.getItem(statKey);
         if (stats.includes(storedStat)) stat = storedStat;
-    } catch { /* Storage can be disabled; controls still work for this session. */ }
+    } catch { }
 
-    let loaded = null; // { signature, seconds, step, sampling, limit, last }
+    let loaded = null;
     let currentStep = 3;
     let recordFlag = true;
     let replaying = false;

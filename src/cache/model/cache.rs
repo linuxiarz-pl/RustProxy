@@ -8,7 +8,6 @@ pub struct DomainView {
     pub hot_entries: usize,
     pub cold_entries: usize,
     pub cold_bytes: u64,
-    /// Stored HOT+COLD objects of this domain by origin status (200, 301, 404, ...).
     pub status_counts: BTreeMap<u16, usize>,
     pub hit_ratio: f64,
     #[serde(flatten)]
@@ -274,7 +273,6 @@ struct ColdEntry {
     generation: u64,
     skip_compression: bool,
     requires_revalidation: bool,
-    /// Origin status the object was stored with (see `cached_status`).
     status: u16,
     pinned_reads: usize,
 }

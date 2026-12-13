@@ -88,7 +88,6 @@ pub(super) struct CompiledInternalLocation {
 }
 
 impl CompiledService {
-    /// The internal location a decoded request path falls under, if any.
     pub(super) fn internal_location(&self, path: &str) -> Option<&CompiledInternalLocation> {
         self.internal_locations.iter().find(|location| {
             path.starts_with(&location.prefix)

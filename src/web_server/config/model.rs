@@ -337,15 +337,10 @@ pub struct Hardening {
     pub strip_unnecessary_headers: bool,
 }
 
-/// A URL prefix that clients can never request directly (404), reachable only through an
-/// `X-Accel-Redirect` answer of this service's FastCGI/PHP backend, like nginx `internal`.
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct InternalLocation {
-    /// URL prefix such as `/protected/`: starts and ends with `/`.
     pub prefix: String,
-    /// Optional directory the prefix maps to, like nginx `alias`; `None` serves the prefix
-    /// from the document root.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alias: Option<PathBuf>,
 }
@@ -370,7 +365,6 @@ pub struct Service {
     pub compression: crate::compression::Overrides,
     pub download_extensions: Vec<String>,
     pub symlink_policy: SymlinkPolicy,
-    /// Honour `X-Accel-Redirect` from FastCGI/PHP responses (off by default).
     pub accel_redirect: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub internal_locations: Vec<InternalLocation>,

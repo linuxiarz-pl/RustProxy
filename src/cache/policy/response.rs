@@ -196,8 +196,6 @@ pub fn plan_with(
     };
     let mut stale_while_revalidate = parse_window("stale-while-revalidate")?;
     let stale_if_error = parse_window("stale-if-error")?;
-    // Non-200 statuses are stored only with explicit freshness from the origin or a cache rule:
-    // no fallback TTL, no `no-cache` override and no store-and-revalidate entries.
     let explicit_freshness = overrides.ttl.is_some()
         || (!forced
             && !override_no_cache
@@ -218,10 +216,6 @@ pub fn plan_with(
         Some(v) => httpdate::parse_http_date(v.to_str().ok()?).ok()?,
         None => now,
     };
-    // A TTL set by a cache rule / VCL `set beresp.ttl` is the object's remaining lifetime from
-    // the moment it is stored, as in Varnish (VRT_l_beresp_ttl), Fastly, nginx
-    // `proxy_cache_valid` and CDN edge TTLs: the upstream `Age` is added back below. Origin
-    // freshness (s-maxage, max-age, Expires) and the fallback TTL keep RFC 9111 aging.
     let rule_ttl = overrides.ttl;
     let declared_ttl = if let Some(ttl) = rule_ttl {
         Some(ttl)
@@ -253,10 +247,6 @@ pub fn plan_with(
     let apparent_age = now.duration_since(date).unwrap_or_default();
     let corrected_age_value =
         Duration::from_secs(age.unwrap_or(0)).saturating_add(response_delay);
-    // RFC 9111 takes the larger of the Date-based apparent age and the Age header. A cache in
-    // front of the origin (Varnish, CDN) may keep the origin's old Date while its Age shows the
-    // real residence, so in Varnish-compatible mode an explicit Age is authoritative, as in
-    // Varnish and CDN edges; Date is used only when the response carries no Age.
     let initial_age = match age {
         Some(_) if settings.varnish_compatible => corrected_age_value,
         _ => apparent_age.max(corrected_age_value),

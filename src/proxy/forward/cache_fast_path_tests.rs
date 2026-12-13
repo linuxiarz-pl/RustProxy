@@ -1334,7 +1334,6 @@ mod cache_fast_path_tests {
             StatusCode::FORBIDDEN
         );
 
-        // The test peer 192.0.2.50 is trusted: every per-vhost restriction is skipped.
         fixture
             .change(|config| {
                 let vhost = &mut config.vhosts[0];
@@ -1358,7 +1357,6 @@ mod cache_fast_path_tests {
             StatusCode::OK
         );
 
-        // A non-matching allowlist leaves the vhost restrictions in force.
         fixture
             .change(|config| {
                 config.vhosts[0].security_bypass_cidrs = vec!["198.51.100.0/24".into()];
@@ -1374,8 +1372,6 @@ mod cache_fast_path_tests {
         let denied = fixture.get("/style.css", &[]).await;
         assert_eq!(denied.status, StatusCode::FORBIDDEN);
 
-        // Global security is never bypassed by a vhost allowlist (the vhost
-        // ACL is removed so only the global ACL can deny).
         fixture
             .change(|config| {
                 config.vhosts[0].security_bypass_cidrs = vec!["192.0.2.50".into()];
@@ -1442,10 +1438,8 @@ mod cache_fast_path_tests {
                 .status
             }
         };
-        // Vhost list allows the client although the global list is empty.
         assert_eq!(purge(&fixture).await, StatusCode::OK);
 
-        // An empty vhost list disables BAN/PURGE here even if the global list allows the client.
         fixture
             .change(|config| {
                 config.cache.http_invalidation_allowed_cidrs = vec!["192.0.2.0/24".into()];
@@ -1454,7 +1448,6 @@ mod cache_fast_path_tests {
             .await;
         assert_eq!(purge(&fixture).await, StatusCode::FORBIDDEN);
 
-        // A vhost list that does not contain the client replaces the broader global list.
         fixture
             .change(|config| {
                 config.vhosts[0].cache.http_invalidation_allowed_cidrs =
@@ -1463,7 +1456,6 @@ mod cache_fast_path_tests {
             .await;
         assert_eq!(purge(&fixture).await, StatusCode::FORBIDDEN);
 
-        // No vhost list: the global allowlist applies (backward compatible).
         fixture
             .change(|config| {
                 config.vhosts[0].cache.http_invalidation_allowed_cidrs = None;
@@ -1471,7 +1463,6 @@ mod cache_fast_path_tests {
             .await;
         assert_eq!(purge(&fixture).await, StatusCode::OK);
 
-        // The security bypass allowlist does not grant BAN/PURGE.
         fixture
             .change(|config| {
                 config.cache.http_invalidation_allowed_cidrs = Vec::new();
@@ -1516,12 +1507,10 @@ mod cache_fast_path_tests {
         let directory = TempDir::new().unwrap();
         let mut config = web_config(&directory, true);
         config.cache.http_invalidation_allowed_cidrs = vec!["192.0.2.50".into()];
-        // The pre-hotfix slot count: only two maintenance operations at a time.
         config.cache.invalidation_concurrency = 2;
         let fixture = Fixture::new(config).await;
         assert_eq!(fixture.get("/style.css", &[]).await.status, StatusCode::OK);
 
-        // Occupy every slot so all ten PURGE requests must queue.
         let held = hold_all_maintenance_slots(&fixture.app).await;
         let requests: Vec<_> = (0..10)
             .map(|_| tokio::spawn(purge_request(fixture.app.clone())))
@@ -1540,7 +1529,6 @@ mod cache_fast_path_tests {
         }
         assert_eq!(fixture.app.cache_invalidation.waiting(), 0);
 
-        // Unblocked, ten concurrent PURGE requests also all succeed.
         let requests: Vec<_> = (0..10)
             .map(|_| tokio::spawn(purge_request(fixture.app.clone())))
             .collect();
@@ -1569,7 +1557,6 @@ mod cache_fast_path_tests {
             "1"
         );
 
-        // A full queue is rejected without waiting for the timeout.
         fixture
             .change(|config| {
                 config.cache.invalidation_queue_max = 0;

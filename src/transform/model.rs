@@ -374,7 +374,6 @@ impl Metrics {
             .clone()
     }
 
-    /// Small per-vhost summary for the metrics history sampler.
     pub fn scope_totals(&self) -> BTreeMap<String, ScopeTotals> {
         let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         inner

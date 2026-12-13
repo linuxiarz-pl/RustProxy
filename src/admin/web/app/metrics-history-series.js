@@ -48,7 +48,6 @@ window.rustProxyMetricsSeries = (() => {
     }
     async function loadRows(paths, seconds, signal, step = 0, until = null) {
         const chunks = [];
-        // Bound both path count and encoded URL length, since object names may be long.
         for (let index = 0; index < paths.length;) {
             const offset = index, chunk = [];
             while (index < paths.length && chunk.length < maxPaths) {

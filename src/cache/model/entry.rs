@@ -4,13 +4,10 @@ pub const STALE_REASONS: [&str; 4] = [
     "cache_max_stale",
     "cache_collapse_timeout_stale",
 ];
-/// Statuses `cache.cacheable_statuses` may list: RFC 9110 heuristically cacheable codes plus
-/// 302/307, which still need explicit freshness like every non-200 status.
 pub const CACHEABLE_STATUS_CHOICES: [u16; 14] = [
     200, 203, 204, 300, 301, 302, 307, 308, 404, 405, 410, 414, 451, 501,
 ];
 pub const REVALIDATED_REASONS: [&str; 2] = ["cache_revalidated", "cache_revalidated_uncached"];
-/// Upper bound for `cache.max_entries` (HOT objects); the index is a hash map + BTree LRU, so this is a RAM sanity cap, not a structural limit.
 pub const MAX_HOT_ENTRIES: usize = 262_144;
 pub fn detailed_outcome(outcome: &'static str, reason: &str) -> &'static str {
     if outcome != "HIT" {
@@ -210,7 +207,6 @@ impl Settings {
             StaleErrorClass::Tls => self.stale_if_error_tls,
         }
     }
-    /// Whether a response with this origin status may be stored (see `cacheable_statuses`).
     pub fn caches_status(&self, status: StatusCode) -> bool {
         status == StatusCode::OK || self.cacheable_statuses.contains(&status.as_u16())
     }
@@ -498,15 +494,11 @@ pub struct Overrides {
     pub max_object_bytes: Option<usize>,
     pub bypass_query: Option<bool>,
     pub bypass_prefixes: Option<Vec<String>>,
-    /// Per-vhost BAN/PURGE client allowlist. `None` inherits the global
-    /// `cache.http_invalidation_allowed_cidrs`; `Some([])` disables HTTP
-    /// invalidation on this vhost; a non-empty list replaces the global list.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub http_invalidation_allowed_cidrs: Option<Vec<String>>,
     pub static_ignore_cookies: Option<bool>,
     pub static_ignore_vary_cookie: Option<bool>,
     pub static_extensions: Option<Vec<String>>,
-    /// `None` inherits the global `cache.cacheable_statuses`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cacheable_statuses: Option<Vec<u16>>,
     pub expose_status: Option<bool>,

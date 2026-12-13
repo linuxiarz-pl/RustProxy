@@ -408,10 +408,6 @@ pub struct Vhost {
     pub user_agent_blocking: crate::user_agent::Policy,
     #[serde(default)]
     pub proxy_timeouts: ProxyTimeouts,
-    /// Trusted client IP/CIDR entries that bypass this Vhost's own security
-    /// restrictions (rate limits, ACL/country access, method, Content-Type and
-    /// User-Agent policies, location ACLs). Global security, host policies,
-    /// authentication and the cache BAN/PURGE allowlist still apply.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub security_bypass_cidrs: Vec<String>,
     #[serde(skip)]

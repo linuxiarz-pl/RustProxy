@@ -401,8 +401,6 @@ pub fn validate_acme(
     })
 }
 
-/// Looks up the current key pair for a fixed certificate id on every
-/// handshake, so renewed certificates are served without a restart.
 pub type CertificateFetch = Arc<dyn Fn() -> Option<Arc<CertifiedKey>> + Send + Sync>;
 
 struct DynamicCertificate(CertificateFetch);
@@ -417,8 +415,6 @@ impl ResolvesServerCert for DynamicCertificate {
     }
 }
 
-/// TLS termination config for raw TCP streams: one certificate selected by
-/// id (no SNI routing), no ALPN and no 0-RTT.
 pub fn stream_server_config(
     policy: &ProtocolPolicy,
     fetch: CertificateFetch,

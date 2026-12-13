@@ -257,7 +257,6 @@ function uiIconForTarget(target) {
     }
     return "command";
 }
-// Disclosure headings use their own chevron; only actionable controls get SVG icons.
 const UI_ICON_TARGET_SELECTOR = "button, a.primary, a.outline, a.quiet, #logs-menu > summary";
 function uiIconTargetIsEligible(target) {
     return target instanceof Element && target.matches(UI_ICON_TARGET_SELECTOR);

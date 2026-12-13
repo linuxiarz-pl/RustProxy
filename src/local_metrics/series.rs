@@ -14,8 +14,6 @@ const SKIPPED_FIELDS: &[&str] = &[
     "upstream_client_generation",
 ];
 const IDENTIFIERS: &[&str] = &["id", "name", "key", "address"];
-/// Numeric fields that are `null` while undefined (cache shares of an interval without
-/// cache decisions); listed in the catalog anyway so they can always be selected.
 pub const NULLABLE_FIELDS: &[&str] = &[
     "hit_percent",
     "miss_percent",

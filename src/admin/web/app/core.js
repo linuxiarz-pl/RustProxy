@@ -173,8 +173,6 @@ function apiErrorMessage(path, response, value) {
     return area ? t("errorContext").replace("{area}", t(area)).replace("{message}", detail) : detail;
 }
 new MutationObserver(records => { if (!records.some(r => r.target.tagName === "DIALOG")) return; const node = toastNode(); if (!node.hidden) raiseToast(); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
-// Dashboard cards are looked up for every rendered (and replayed) sample;
-// cache the element and re-query only when it left the document.
 const dashboardWidgetNodes = new Map();
 function dashboardWidget(id) {
     const cached = dashboardWidgetNodes.get(id);
@@ -229,8 +227,6 @@ function uptime(value) {
     return parts.join(" ");
 }
 function rateBytes(value) { value = Math.max(0, Number(value) || 0); if (value === 0) return "0.0 KiB"; value /= 1024; for (const unit of ["KiB", "MiB", "GiB", "TiB"]) { if (value < 1024 || unit === "TiB") { if (unit === "KiB" && value < 0.1) return "<0.1 KiB"; const digits = value < 10 ? 1 : 0; return `${Number(value.toFixed(digits))} ${unit}`; } value /= 1024; } }
-/* "i" info icon with a popover, like other panel sections. Accepts one or
-   more translation keys; each becomes a translated paragraph. */
 function infoTip(...keys) {
     const details = el("details", undefined, "metric-info rp-help-tip"), summary = el("summary", "i");
     summary.dataset.i18nAria = "tlsMoreInfo"; summary.setAttribute("aria-label", t("tlsMoreInfo"));
@@ -240,12 +236,9 @@ function infoTip(...keys) {
     details.addEventListener("click", event => { if (event.target === summary) event.preventDefault(), details.open = !details.open; });
     return details;
 }
-/* Puts an info icon after the visible title of a label, legend or heading. */
 function withInfo(target, ...keys) {
     if (!target) return null;
     const title = target.querySelector(":scope > span, :scope > b, :scope > h2, :scope > h3, :scope > h4") || target;
-    // Translations replace the text of [data-i18n] nodes; keep the text in
-    // its own child so a language switch does not remove the icon.
     if (title.dataset.i18n) {
         const text = el("span", title.textContent); text.dataset.i18n = title.dataset.i18n;
         delete title.dataset.i18n; title.replaceChildren(text);
@@ -488,8 +481,6 @@ function resetOverviewHistory() {
     window.rustProxyMemoryBreakdown?.reset?.();
     window.rustProxyChartScale?.reset?.();
 }
-// `record === false` only re-establishes rate baselines (incremental history
-// loads prime with the previous bucket) without appending chart points.
 function replayOverviewSample(s, record = true) {
     if (!s?.metrics || currentPanel !== "overview") return;
     const m = s.metrics, transformed = s.transform_metrics || {};
@@ -592,8 +583,6 @@ async function refreshCertificateInventory() {
     try {
         const value = await api("/api/certificates");
         if (!authenticated || epoch !== authEpoch) return;
-        // Ignore an older response when ACME (or a user save) has already
-        // published a newer configuration while this request was in flight.
         if (envelope && value.revision < envelope.revision) return;
         certificateInventory = new Map((value.certificates || []).map(cert => [cert.id, cert]));
     } catch (e) {

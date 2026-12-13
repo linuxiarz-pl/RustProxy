@@ -6,8 +6,6 @@ use serde::{Deserialize, Serialize};
 #[serde(default, deny_unknown_fields)]
 pub struct SecurityHeaders {
     pub hsts: Hsts,
-    /// Per-vhost opt-out of an inherited global HSTS header. Enabled local HSTS
-    /// always overrides the global value for backward compatibility.
     #[serde(default, skip_serializing_if = "is_false")]
     pub hsts_override: bool,
     pub nosniff: bool,
@@ -116,7 +114,6 @@ impl CompiledSecurity {
         } else if let Some(value) = &self.hsts {
             headers.insert(::http::header::STRICT_TRANSPORT_SECURITY, value.clone());
         } else if self.hsts_override {
-            // A vhost can explicitly disable an inherited global HSTS policy.
             headers.remove(::http::header::STRICT_TRANSPORT_SECURITY);
         }
     }

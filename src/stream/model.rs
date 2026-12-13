@@ -27,14 +27,9 @@ pub enum Protocol {
     Udp,
 }
 
-/// Optional TLS termination on a TCP stream listener: clients speak TLS to
-/// RustProxy, the backend receives the decrypted byte stream.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StreamTls {
-    /// Installed certificate id. Omitted or `null` uses the default
-    /// certificate (`tls.default_certificate`, else the built-in
-    /// `default.pem` / `default.key` pair), like HTTPS listeners do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub certificate_id: Option<String>,
 }
@@ -46,8 +41,6 @@ pub struct Host {
     pub name: String,
     pub enabled: bool,
     pub protocol: Protocol,
-    /// Optional named listener (mode `stream`) that supplies `listen`.
-    /// When set, `listen` is overwritten from the listener on validation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub listener_id: Option<String>,
     pub listen: SocketAddr,
@@ -399,10 +392,6 @@ pub async fn serve_tcp(
     serve_tcp_until(host, listener, shutdown, accept_stop, grace, metrics, tls).await
 }
 
-/// Serves a TCP stream until `accept_stop` (a live configuration change) or
-/// `shutdown` (process exit). After `accept_stop` the listener socket is
-/// released at once while established sessions keep running until they end
-/// on their own; `shutdown` drains them for `grace` and then aborts them.
 pub async fn serve_tcp_until(
     host: Host,
     listener: TcpListener,
@@ -520,8 +509,6 @@ where
     let mut total = 0u64;
     let mut buffer = [0u8; 32 * 1024];
     loop {
-        // A TLS peer that closes without close_notify reports UnexpectedEof;
-        // for a raw byte relay that is an ordinary end of stream.
         let read = match reader.read(&mut buffer).await {
             Ok(read) => read,
             Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => 0,

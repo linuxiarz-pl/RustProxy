@@ -444,7 +444,6 @@ impl Service {
                 alias,
             });
         }
-        // longest prefix first, so nested locations pick the most specific alias
         internal_locations.sort_by_key(|location| std::cmp::Reverse(location.prefix.len()));
         let mut htaccess = htaccess::compile(&root, &self.htaccess)?;
         if let Some(compiled) = &mut htaccess {

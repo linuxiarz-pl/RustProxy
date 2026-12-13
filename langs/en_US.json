@@ -5371,6 +5371,11 @@
         "cacheStatusSummary": "Non-200 responses in cache",
         "cacheStatusSummaryHint": "Objects currently stored in HOT and COLD, by origin status.",
         "cacheStatusNone": "No non-200 objects stored yet.",
-        "cacheStatusAll": "All domains"
+        "cacheStatusAll": "All domains",
+        "statusPickerChoose": "Choose HTTP statuses",
+        "statusPickerSelected": "Selected statuses: {count}",
+        "statusPickerNone": "Only 200 OK",
+        "statusPickerSearch": "Search statuses",
+        "statusPickerEmpty": "No statuses"
     }
 }
