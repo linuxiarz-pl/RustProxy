@@ -7052,6 +7052,93 @@ html[data-button-style=compact] .file-log-tab {
   }
 }
 
+/* Selected-metric chips: wrap inside the card on phones instead of overflowing. */
+.mh-selected-panel,
+.mh-selected-body,
+.mh-compare-chips {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 760px) {
+  .mh-selected-panel {
+    overflow: hidden;
+  }
+
+  .mh-selected-body {
+    gap: 10px;
+  }
+
+  .mh-selected-body>.mh-actions {
+    justify-content: stretch;
+  }
+
+  .mh-selected-body>.mh-actions>button {
+    flex: 1 1 auto;
+  }
+
+  .mh-compare-chips {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mh-compare-chips[hidden] {
+    display: none;
+  }
+
+  .mh-chip {
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    padding: 6px 0 6px 8px;
+    row-gap: 6px;
+  }
+
+  .mh-chip i {
+    flex: 0 0 auto;
+    align-self: flex-start;
+    margin-top: 4px;
+  }
+
+  .mh-chip span {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .mh-chip .mh-chip-mode {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .mh-chip .mh-chip-chart {
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+
+  .mh-views {
+    min-width: 0;
+  }
+
+  .mh-view-pick {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .mh-view-pick select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .mh-views input[type=text] {
+    flex: 1 1 100%;
+    width: auto;
+  }
+}
+
 .local-panel-history-plot figcaption {
   display: flex;
   align-items: center;
