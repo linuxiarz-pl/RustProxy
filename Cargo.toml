@@ -2,7 +2,7 @@
 name = "rust-proxy"
 version = "0.51.1"
 edition = "2021"
-rust-version = "1.100.1"
+rust-version = "1.99.1"
 description = "RustProxy - independent reverse proxy with local administration"
 authors = ["Mateusz Gruszczyński"]
 license = "AGPL-3.0-or-later"
@@ -61,7 +61,8 @@ flate2 = "1.1.11"
 brotli = "9.1.6"
 zstd = "0.14.5"
 
-h3 = { package = "hpx-h3", version = "=3.0.2", features = ["quinn"] }
+h3 = "=0.0.9"
+h3-quinn = "=0.0.12"
 quinn = { version = "0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
 quinn-proto = { version = "0.11.19", default-features = false, features = ["bloom"] }
 socket2 = "0.6.7"

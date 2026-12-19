@@ -80,14 +80,11 @@ sudo ss -uapm | grep -A1 rust-proxy
 
 Read the `HTTP/3 UDP effective socket buffers` startup log message. `ss` should show approximately `rb4194304,tb4194304` (or larger if the OS adjusts values) when the requested size is granted. Changes to the OS maxima alone do not resize an existing socket; the configured buffer size is applied when a QUIC listener starts. High default/maxima for every program are not recommended as a substitute for explicit per-socket configuration. No specific throughput gain is guaranteed; compare H2/H3 at matched traffic before/after.
 
-### QPACK header compression (since 0.51.1)
+### HTTP/3 library and QPACK (since 0.51.1)
 
-0.51.1 moves the HTTP/3 stack to `hpx-h3` 3.x. RustProxy keeps the QPACK behavior of earlier versions:
+Since 0.51.1 the HTTP/3 server uses the official `h3` and `h3-quinn` crates (hyperium) instead of the `hpx-h3` fork. Header compression is unchanged from earlier versions: QPACK uses the static table and literals only, in both directions (RustProxy advertises `QPACK_MAX_TABLE_CAPACITY = 0` and sends no encoder or decoder instructions). Request bodies (uploads, WebSocket over HTTP/3 per RFC 9220) are read in parallel with sending the response.
 
-- **Request headers** sent by clients are decoded with the static table only (RustProxy advertises `QPACK_MAX_TABLE_CAPACITY = 0`). `hpx-h3` 3.0.2 nevertheless writes a QPACK *Section Acknowledgment* for every request, which RFC 9204 forbids for header blocks without dynamic references. Chrome (also on iOS) and curl answer with `QPACK_DECODER_STREAM_ERROR` and close the whole connection, seen as `ERR_CONNECTION_CLOSED` and as `http3_navigation_interrupted` (`phase=response_headers`, `body_bytes_sent=0`) in the error log. RustProxy drops these instructions on its QPACK decoder stream; at capacity 0 no decoder instruction is ever required.
-- **Response headers** are encoded with the static table and literals only, as in 2.6.1: the client's `QPACK_MAX_TABLE_CAPACITY` is presented to the encoder as 0, so the dynamic table added in 3.x stays unused until it has been tested against browsers.
-
-Request bodies (uploads, WebSocket over HTTP/3) are still read in parallel with sending the response, so streaming behavior is unchanged. To check a server, run `curl --http3-only -sv -o /dev/null https://<host>/` with an HTTP/3-capable curl: a `QPACK_DECODER_STREAM_ERROR` points to this class of problem. If a client fails only over HTTP/3, disable HTTP/3 on the listener to confirm (clients may remember the `Alt-Svc` advertisement for up to `alt_svc_max_age`; a private tab forgets it), then check `journalctl -u rustproxy` and the stored `http3_*` protocol errors.
+An intermediate 0.51.1 build used `hpx-h3` 3.0.2, which sends a QPACK Section Acknowledgment for every request. RFC 9204 forbids this, and Chrome (also on iOS) and curl close the connection with `QPACK_DECODER_STREAM_ERROR` (`ERR_CONNECTION_CLOSED`; error log `http3_navigation_interrupted` with `phase=response_headers` and `body_bytes_sent=0`). To check a server after any change to the HTTP/3 stack, run `curl --http3-only -sv -o /dev/null https://<host>/` with an HTTP/3-capable curl (nghttp3): it must print a status line, not `QPACK_DECODER_STREAM_ERROR`. If a client fails only over HTTP/3, disable HTTP/3 on the listener to confirm (clients may remember the `Alt-Svc` advertisement for up to `alt_svc_max_age`; a private tab forgets it), then check `journalctl -u rustproxy` and the stored `http3_*` protocol errors.
 
 ## Backend protocol selection
 

@@ -29,6 +29,13 @@ Before editing, read [README.md](README.md), the relevant [documentation guide](
 - Preserve administrator session, CSRF, Host/Origin, certificate-scoped credentials and the authenticated offline documentation/OpenAPI assets. Do not expose private API routes without updating access tests.
 - Preserve safe deployment/upgrade behavior: stop or reject incompatible legacy layouts, validate changes before activation, respect data/secrets outside the source tree, and keep full encrypted recovery usable.
 
+## HTTP/3 library
+
+- The HTTP/3 server uses the official `h3` and `h3-quinn` crates (hyperium), pinned to exact versions. Do not switch back to the `hpx-h3` fork: its 3.0.2 release sends QPACK Section Acknowledgments for every request (RFC 9204 §4.4.1 violation), and Chrome (also on iOS) and curl then close every HTTP/3 connection with `QPACK_DECODER_STREAM_ERROR`.
+- `src/http3.rs` splits each request stream into `H3SendStream` / `H3RecvStream` so request bodies (uploads, WebSocket over HTTP/3) are read while the response is sent. Keep a library version whose send methods work on the split send half.
+- `src/http3/interop_tests.rs` must keep passing after any `h3`/`h3-quinn`/`quinn` bump: it checks parallel upload/response and that the server's QPACK decoder/encoder streams carry no instructions.
+- Before a release that touches the HTTP/3 stack, check the real server: `curl --http3-only -sv -o /dev/null https://<host>/` with an nghttp3 curl must print a status line, not `QPACK_DECODER_STREAM_ERROR`.
+
 ## Panel rendering
 
 - Periodic renders (status refresh, live views) must not rebuild unchanged DOM: use `replaceChildrenIfChanged(node, ...children)` from `app/core.js` instead of `replaceChildren` for content refreshed on a timer, and refresh pickers only when their value changes. Status renders go through `preserveScrollAnchor`, which keeps the element in the middle of the viewport in place even when the browser's own scroll anchoring misbehaves (WebKit/Safari).

@@ -26,8 +26,10 @@ use tokio::{
 };
 use tower::ServiceExt;
 include!("http3/settings.rs");
-include!("http3/quic_split.rs");
-pub use quic_split::{ServerRecv as H3RecvStream, ServerSend as H3SendStream};
+/// Send half of a server request stream (response headers, body, trailers).
+pub type H3SendStream = h3::server::RequestStream<h3_quinn::SendStream<Bytes>, Bytes>;
+/// Receive half of a server request stream (request body, WebSocket client frames).
+pub type H3RecvStream = h3::server::RequestStream<h3_quinn::RecvStream, Bytes>;
 pub fn crypto(
     tls: &Arc<rustls::ServerConfig>,
     policy: &crate::tls::ProtocolPolicy,
@@ -402,7 +404,7 @@ async fn connection_loop(
     builder.max_field_section_size(32 * 1024);
     builder.enable_extended_connect(state.config.load().websocket_rfc9220_on(local));
     let mut h3 = builder
-        .build(quic_split::SplitConnection::new(connection.clone()))
+        .build(h3_quinn::Connection::new(connection.clone()))
         .await?;
     let mut requests = JoinSet::new();
     let mut draining = false;
@@ -633,4 +635,4 @@ include!("http3/body.rs");
 #[cfg(test)]
 include!("http3/tests.rs");
 #[cfg(test)]
-include!("http3/quic_split_tests.rs");
+include!("http3/interop_tests.rs");

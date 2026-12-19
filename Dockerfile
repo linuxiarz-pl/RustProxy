@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM rust:1.100.1-trixie AS build
+FROM rust:1.99.1-trixie AS build
 
 WORKDIR /build
 COPY . .

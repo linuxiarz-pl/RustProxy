@@ -1,5 +1,4 @@
-mod quic_split_tests {
-    use super::quic_split::SplitConnection;
+mod interop_tests {
     use bytes::{Buf, Bytes};
     use std::{net::SocketAddr, sync::Arc, time::Duration};
 
@@ -41,12 +40,12 @@ mod quic_split_tests {
     /// Client-side QUIC connection that records every byte the server sends on its
     /// unidirectional streams, keyed by stream type.
     struct RecordingClient {
-        inner: h3::quinn::Connection,
+        inner: h3_quinn::Connection,
         seen: Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
     }
 
     struct RecordingRecv {
-        inner: h3::quinn::RecvStream,
+        inner: h3_quinn::RecvStream,
         index: usize,
         seen: Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
     }
@@ -73,7 +72,7 @@ mod quic_split_tests {
 
     impl h3::quic::Connection<Bytes> for RecordingClient {
         type RecvStream = RecordingRecv;
-        type OpenStreams = h3::quinn::OpenStreams;
+        type OpenStreams = h3_quinn::OpenStreams;
         fn poll_accept_recv(
             &mut self,
             cx: &mut std::task::Context<'_>,
@@ -94,14 +93,14 @@ mod quic_split_tests {
         ) -> std::task::Poll<Result<Self::BidiStream, h3::quic::ConnectionErrorIncoming>> {
             h3::quic::Connection::<Bytes>::poll_accept_bidi(&mut self.inner, cx)
         }
-        fn opener(&self) -> h3::quinn::OpenStreams {
+        fn opener(&self) -> h3_quinn::OpenStreams {
             h3::quic::Connection::<Bytes>::opener(&self.inner)
         }
     }
 
     impl h3::quic::OpenStreams<Bytes> for RecordingClient {
-        type BidiStream = h3::quinn::BidiStream<Bytes>;
-        type SendStream = h3::quinn::SendStream<Bytes>;
+        type BidiStream = h3_quinn::BidiStream<Bytes>;
+        type SendStream = h3_quinn::SendStream<Bytes>;
         fn poll_open_bidi(
             &mut self,
             cx: &mut std::task::Context<'_>,
@@ -119,9 +118,10 @@ mod quic_split_tests {
         }
     }
 
-    // The send half of a split request stream must keep working with hpx-h3 3.x: the response
-    // is written while the request body is still being read in another task, and repeated
-    // header values go through the dynamic QPACK table the client allows.
+    // The HTTP/3 server splits each request stream: the response is written while the request
+    // body is still being read in another task (uploads, WebSocket over HTTP/3). The server
+    // must send no QPACK decoder or encoder instructions (a regression seen with the hpx-h3
+    // 3.0.2 fork, which made Chrome and curl close connections with QPACK_DECODER_STREAM_ERROR).
     #[tokio::test]
     async fn split_request_stream_sends_while_the_body_is_still_uploading() {
         let (server_config, client_config) = tls_pair();
@@ -134,7 +134,7 @@ mod quic_split_tests {
         let server_task = tokio::spawn(async move {
             let connection = server.accept().await.unwrap().await.unwrap();
             let mut h3 = h3::server::builder()
-                .build(SplitConnection::new(connection))
+                .build(h3_quinn::Connection::new(connection))
                 .await
                 .unwrap();
             while let Ok(Some(resolver)) = h3.accept().await {
@@ -170,10 +170,8 @@ mod quic_split_tests {
         let connection = client.connect(address, "localhost").unwrap().await.unwrap();
         let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let (mut driver, mut sender) = h3::client::builder()
-            .qpack_max_table_capacity(4096)
-            .qpack_blocked_streams(16)
             .build::<_, _, Bytes>(RecordingClient {
-                inner: h3::quinn::Connection::new(connection),
+                inner: h3_quinn::Connection::new(connection),
                 seen: seen.clone(),
             })
             .await
@@ -218,44 +216,18 @@ mod quic_split_tests {
         }
         // RFC 9204 4.4.1: no Section Acknowledgment for header blocks without dynamic references.
         // The server advertises a table capacity of 0, so its decoder stream (type 0x03) must
-        // carry nothing but the stream type. hpx-h3 3.0.2 alone sent one ack per request here.
+        // carry nothing but the stream type. The hpx-h3 3.0.2 fork sent one ack per request here.
         tokio::time::sleep(Duration::from_millis(100)).await;
         let streams = seen.lock().unwrap().clone();
         let decoder: Vec<_> = streams.iter().filter(|bytes| bytes.first() == Some(&0x03)).collect();
         assert_eq!(decoder.len(), 1, "server QPACK decoder stream: {streams:?}");
         assert_eq!(decoder[0].as_slice(), &[0x03], "decoder instructions sent: {streams:?}");
-        // With the client's table capacity hidden, the encoder stream carries no inserts either.
+        // Responses use the static table and literals only: no encoder instructions either.
         let encoder: Vec<_> = streams.iter().filter(|bytes| bytes.first() == Some(&0x02)).collect();
         assert!(encoder.iter().all(|bytes| bytes.len() == 1), "encoder instructions: {streams:?}");
         drop(sender);
         client.close(0u32.into(), b"done");
         let _ = tokio::time::timeout(Duration::from_secs(2), drive).await;
         server_task.abort();
-    }
-
-    #[test]
-    fn peer_qpack_table_capacity_is_rewritten_to_zero_in_place() {
-        use super::quic_split::{rewrite_control_prefix, Prefix};
-        // control stream type 0x00, SETTINGS frame 0x04, length 10:
-        //   QPACK_MAX_TABLE_CAPACITY (0x01) = 65536 (4-byte varint),
-        //   MAX_FIELD_SECTION_SIZE (0x06) = 16383 (2-byte varint),
-        //   QPACK_BLOCKED_STREAMS (0x07) = 0 (1 byte)
-        let original = vec![
-            0x00, 0x04, 0x0a, 0x01, 0x80, 0x01, 0x00, 0x00, 0x06, 0x7f, 0xff, 0x07, 0x00,
-        ];
-        let mut frame = original.clone();
-        assert_eq!(rewrite_control_prefix(&mut frame), Prefix::Rewritten);
-        assert_eq!(frame.len(), original.len());
-        assert_eq!(&frame[3..8], &[0x01, 0x80, 0x00, 0x00, 0x00]);
-        assert_eq!(&frame[8..], &original[8..]);
-        // Split delivery: incomplete until the whole SETTINGS payload is there.
-        for cut in 0..original.len() {
-            let mut partial = original[..cut].to_vec();
-            assert_eq!(rewrite_control_prefix(&mut partial), Prefix::Incomplete, "cut {cut}");
-        }
-        // QPACK encoder (0x02) and other unidirectional streams are untouched.
-        let mut encoder_stream = vec![0x02, 0x3f, 0xe1, 0x1f];
-        assert_eq!(rewrite_control_prefix(&mut encoder_stream), Prefix::PassThrough);
-        assert_eq!(encoder_stream, vec![0x02, 0x3f, 0xe1, 0x1f]);
     }
 }
