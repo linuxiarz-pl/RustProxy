@@ -37,6 +37,88 @@ mod quic_split_tests {
         )
     }
 
+
+    /// Client-side QUIC connection that records every byte the server sends on its
+    /// unidirectional streams, keyed by stream type.
+    struct RecordingClient {
+        inner: h3::quinn::Connection,
+        seen: Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
+    }
+
+    struct RecordingRecv {
+        inner: h3::quinn::RecvStream,
+        index: usize,
+        seen: Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
+    }
+
+    impl h3::quic::RecvStream for RecordingRecv {
+        type Buf = Bytes;
+        fn poll_data(
+            &mut self,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<Option<Bytes>, h3::quic::StreamErrorIncoming>> {
+            let polled = h3::quic::RecvStream::poll_data(&mut self.inner, cx);
+            if let std::task::Poll::Ready(Ok(Some(chunk))) = &polled {
+                self.seen.lock().unwrap()[self.index].extend_from_slice(chunk);
+            }
+            polled
+        }
+        fn stop_sending(&mut self, error_code: u64) {
+            h3::quic::RecvStream::stop_sending(&mut self.inner, error_code)
+        }
+        fn recv_id(&self) -> h3::quic::StreamId {
+            h3::quic::RecvStream::recv_id(&self.inner)
+        }
+    }
+
+    impl h3::quic::Connection<Bytes> for RecordingClient {
+        type RecvStream = RecordingRecv;
+        type OpenStreams = h3::quinn::OpenStreams;
+        fn poll_accept_recv(
+            &mut self,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<RecordingRecv, h3::quic::ConnectionErrorIncoming>> {
+            h3::quic::Connection::<Bytes>::poll_accept_recv(&mut self.inner, cx).map_ok(|inner| {
+                let mut seen = self.seen.lock().unwrap();
+                seen.push(Vec::new());
+                RecordingRecv {
+                    inner,
+                    index: seen.len() - 1,
+                    seen: self.seen.clone(),
+                }
+            })
+        }
+        fn poll_accept_bidi(
+            &mut self,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<Self::BidiStream, h3::quic::ConnectionErrorIncoming>> {
+            h3::quic::Connection::<Bytes>::poll_accept_bidi(&mut self.inner, cx)
+        }
+        fn opener(&self) -> h3::quinn::OpenStreams {
+            h3::quic::Connection::<Bytes>::opener(&self.inner)
+        }
+    }
+
+    impl h3::quic::OpenStreams<Bytes> for RecordingClient {
+        type BidiStream = h3::quinn::BidiStream<Bytes>;
+        type SendStream = h3::quinn::SendStream<Bytes>;
+        fn poll_open_bidi(
+            &mut self,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<Self::BidiStream, h3::quic::StreamErrorIncoming>> {
+            h3::quic::OpenStreams::<Bytes>::poll_open_bidi(&mut self.inner, cx)
+        }
+        fn poll_open_send(
+            &mut self,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<Result<Self::SendStream, h3::quic::StreamErrorIncoming>> {
+            h3::quic::OpenStreams::<Bytes>::poll_open_send(&mut self.inner, cx)
+        }
+        fn close(&mut self, code: h3::error::Code, reason: &[u8]) {
+            h3::quic::OpenStreams::<Bytes>::close(&mut self.inner, code, reason)
+        }
+    }
+
     // The send half of a split request stream must keep working with hpx-h3 3.x: the response
     // is written while the request body is still being read in another task, and repeated
     // header values go through the dynamic QPACK table the client allows.
@@ -86,10 +168,14 @@ mod quic_split_tests {
         let mut client = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
         client.set_default_client_config(client_config);
         let connection = client.connect(address, "localhost").unwrap().await.unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
         let (mut driver, mut sender) = h3::client::builder()
             .qpack_max_table_capacity(4096)
             .qpack_blocked_streams(16)
-            .build::<_, _, Bytes>(h3::quinn::Connection::new(connection))
+            .build::<_, _, Bytes>(RecordingClient {
+                inner: h3::quinn::Connection::new(connection),
+                seen: seen.clone(),
+            })
             .await
             .unwrap();
         let drive = tokio::spawn(async move { driver.wait_idle().await });
@@ -130,6 +216,17 @@ mod quic_split_tests {
             }
             assert_eq!(String::from_utf8(body).unwrap(), "started;received=3000");
         }
+        // RFC 9204 4.4.1: no Section Acknowledgment for header blocks without dynamic references.
+        // The server advertises a table capacity of 0, so its decoder stream (type 0x03) must
+        // carry nothing but the stream type. hpx-h3 3.0.2 alone sent one ack per request here.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let streams = seen.lock().unwrap().clone();
+        let decoder: Vec<_> = streams.iter().filter(|bytes| bytes.first() == Some(&0x03)).collect();
+        assert_eq!(decoder.len(), 1, "server QPACK decoder stream: {streams:?}");
+        assert_eq!(decoder[0].as_slice(), &[0x03], "decoder instructions sent: {streams:?}");
+        // With the client's table capacity hidden, the encoder stream carries no inserts either.
+        let encoder: Vec<_> = streams.iter().filter(|bytes| bytes.first() == Some(&0x02)).collect();
+        assert!(encoder.iter().all(|bytes| bytes.len() == 1), "encoder instructions: {streams:?}");
         drop(sender);
         client.close(0u32.into(), b"done");
         let _ = tokio::time::timeout(Duration::from_secs(2), drive).await;

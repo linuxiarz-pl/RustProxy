@@ -16,6 +16,15 @@
 // iOS clients closing HTTP/3 connections. `SplitRecv` therefore rewrites the peer's
 // SETTINGS_QPACK_MAX_TABLE_CAPACITY on its control stream to 0 (same varint width), so responses
 // are encoded with the static table and literals only, exactly as before the upgrade.
+//
+// hpx-h3 3.0.2 also writes a QPACK Section Acknowledgment to the decoder stream after every
+// decoded request header block, even when the block referenced no dynamic table entry. RFC 9204
+// section 4.4.1 forbids that; Chrome (QUICHE) and curl (nghttp3) close the whole connection with
+// QPACK_DECODER_STREAM_ERROR (seen as ERR_CONNECTION_CLOSED on iOS). RustProxy advertises a
+// dynamic table capacity of 0, so no decoder instruction is ever required (Section Acknowledgment
+// needs a dynamic reference, Insert Count Increment needs an insert, and Stream Cancellation may be
+// omitted at capacity 0, section 4.4.2). `UniSend` keeps the decoder stream open but drops every
+// instruction written after its stream type.
 mod quic_split {
     use bytes::{Buf, Bytes};
     use h3::quic::{self, ConnectionErrorIncoming, StreamErrorIncoming, StreamId, WriteBuf};
@@ -72,7 +81,7 @@ mod quic_split {
 
     impl<B: Buf> quic::OpenStreams<B> for SplitConnection {
         type BidiStream = SplitBidi<B>;
-        type SendStream = h3::quinn::SendStream<B>;
+        type SendStream = UniSend<h3::quinn::SendStream<B>>;
 
         fn poll_open_bidi(
             &mut self,
@@ -85,7 +94,7 @@ mod quic_split {
             &mut self,
             cx: &mut Context<'_>,
         ) -> Poll<Result<Self::SendStream, StreamErrorIncoming>> {
-            quic::OpenStreams::<B>::poll_open_send(&mut self.0, cx)
+            quic::OpenStreams::<B>::poll_open_send(&mut self.0, cx).map_ok(UniSend::new)
         }
 
         fn close(&mut self, code: h3::error::Code, reason: &[u8]) {
@@ -95,7 +104,7 @@ mod quic_split {
 
     impl<B: Buf> quic::OpenStreams<B> for SplitOpenStreams {
         type BidiStream = SplitBidi<B>;
-        type SendStream = h3::quinn::SendStream<B>;
+        type SendStream = UniSend<h3::quinn::SendStream<B>>;
 
         fn poll_open_bidi(
             &mut self,
@@ -108,7 +117,7 @@ mod quic_split {
             &mut self,
             cx: &mut Context<'_>,
         ) -> Poll<Result<Self::SendStream, StreamErrorIncoming>> {
-            quic::OpenStreams::<B>::poll_open_send(&mut self.0, cx)
+            quic::OpenStreams::<B>::poll_open_send(&mut self.0, cx).map_ok(UniSend::new)
         }
 
         fn close(&mut self, code: h3::error::Code, reason: &[u8]) {
@@ -347,6 +356,67 @@ mod quic_split {
 
         fn recv_id(&self) -> StreamId {
             quic::RecvStream::recv_id(&self.inner)
+        }
+    }
+
+    /// Unidirectional stream type of the QPACK decoder stream (RFC 9204 section 4.2).
+    const STREAM_TYPE_QPACK_DECODER: u8 = 0x03;
+
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    enum UniKind {
+        Unknown,
+        Decoder,
+        Other,
+    }
+
+    /// Locally opened unidirectional stream (control, QPACK encoder, QPACK decoder). Writes after
+    /// the QPACK decoder stream type are dropped; see the module comment.
+    pub struct UniSend<S> {
+        inner: S,
+        kind: UniKind,
+    }
+
+    impl<S> UniSend<S> {
+        pub(super) fn new(inner: S) -> Self {
+            Self {
+                inner,
+                kind: UniKind::Unknown,
+            }
+        }
+    }
+
+    impl<B: Buf, S: quic::SendStream<B>> quic::SendStream<B> for UniSend<S> {
+        fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), StreamErrorIncoming>> {
+            self.inner.poll_ready(cx)
+        }
+
+        fn send_data<T: Into<WriteBuf<B>>>(&mut self, data: T) -> Result<(), StreamErrorIncoming> {
+            let data: WriteBuf<B> = data.into();
+            match self.kind {
+                UniKind::Decoder => return Ok(()),
+                UniKind::Other => {}
+                UniKind::Unknown => {
+                    // The stream type is always the first write on a new unidirectional stream.
+                    self.kind = if data.chunk().first() == Some(&STREAM_TYPE_QPACK_DECODER) {
+                        UniKind::Decoder
+                    } else {
+                        UniKind::Other
+                    };
+                }
+            }
+            self.inner.send_data(data)
+        }
+
+        fn poll_finish(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), StreamErrorIncoming>> {
+            self.inner.poll_finish(cx)
+        }
+
+        fn reset(&mut self, reset_code: u64) {
+            self.inner.reset(reset_code)
+        }
+
+        fn send_id(&self) -> StreamId {
+            self.inner.send_id()
         }
     }
 }
