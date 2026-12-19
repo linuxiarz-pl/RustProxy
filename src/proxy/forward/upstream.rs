@@ -38,7 +38,10 @@ if let Some(handshake) = &handshake {
 if let Some(auth) = frontend.and_then(|f| f.basic_auth.as_ref()) {
     auth.apply_upstream(request.headers_mut(), basic_identity);
 }
-if range_requested || transform_settings.is_some_and(|settings| settings.enabled) {
+if range_requested
+    || transform_settings.is_some_and(|settings| settings.enabled)
+    || (cache_ticket.is_some() && cache_settings.store_compression.active())
+{
     request.headers_mut().remove(::http::header::ACCEPT_ENCODING);
 }
 let mut revalidation_sent = false;

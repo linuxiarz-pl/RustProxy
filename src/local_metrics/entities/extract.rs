@@ -28,6 +28,7 @@ fn traffic(row: &mut Row, metrics: &Value) {
 
 const CACHE_SLOTS: usize = 5;
 const TRANSFORM_SLOTS: usize = 9;
+const STORE_SLOTS: usize = 11;
 
 fn cache_counters(row: &mut Row, totals: &Value) {
     for (offset, field) in ["hits", "misses", "bypasses", "saved_body_bytes"]
@@ -35,6 +36,12 @@ fn cache_counters(row: &mut Row, totals: &Value) {
         .enumerate()
     {
         row.counters[CACHE_SLOTS + offset] = counter(totals.get(*field));
+    }
+    for (offset, field) in ["store_saved_bytes", "hit_encoded_passthrough", "hit_decoded"]
+        .iter()
+        .enumerate()
+    {
+        row.counters[STORE_SLOTS + offset] = counter(totals.get(*field));
     }
 }
 

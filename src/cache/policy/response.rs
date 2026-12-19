@@ -1,4 +1,7 @@
 impl Plan {
+    pub fn store_compression(&self) -> Option<crate::compression::StoreEncoding> {
+        self.store_compression
+    }
     pub fn ttl(&self) -> u64 {
         self.ttl
     }
@@ -39,6 +42,7 @@ impl Plan {
         self.vary.sort();
         self.vary.dedup();
         self.expected_length = transformed.expected_length;
+        self.store_compression = transformed.store_compression.or(self.store_compression);
         if transformed.received >= self.received {
             let carried = self
                 .initial_age
@@ -304,5 +308,6 @@ pub fn plan_with(
         expected_length,
         requires_revalidation,
         vary,
+        store_compression: overrides.store_compression,
     })
 }

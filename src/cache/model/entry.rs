@@ -107,6 +107,18 @@ impl Settings {
         }
         self.validate_http_invalidation_allowlist()?;
         ensure!(
+            self.store_compression_level <= self.store_compression.max_level()
+                || !self.store_compression.active()
+                || self.store_compression.codec().is_none(),
+            "cache.store_compression_level must be 0 (codec default) or 1..{} for {}",
+            self.store_compression.max_level(),
+            self.store_compression.as_str()
+        );
+        ensure!(
+            self.store_compression_level <= 19,
+            "cache.store_compression_level must be 0..19"
+        );
+        ensure!(
             (1..=64).contains(&self.invalidation_concurrency),
             "cache.invalidation_concurrency must be 1..64"
         );
@@ -507,6 +519,10 @@ pub struct Overrides {
     pub expose_resident_age: Option<bool>,
     pub expose_only_hits: Option<bool>,
     pub expose_detailed_status: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub store_compression: Option<crate::compression::StoreEncoding>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub store_compression_level: Option<u8>,
     pub unsafe_force: UnsafeForce,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<Rule>,
@@ -575,6 +591,12 @@ impl Overrides {
         if let Some(value) = self.expose_detailed_status {
             result.expose_detailed_status = value;
         }
+        if let Some(value) = self.store_compression {
+            result.store_compression = value;
+        }
+        if let Some(value) = self.store_compression_level {
+            result.store_compression_level = value;
+        }
         result.validate()?;
         let compiled = CompiledRules::compile(
             vhost_id,
@@ -621,6 +643,13 @@ struct Counters {
     proactive_scheduled: AtomicU64,
     proactive_started: AtomicU64,
     proactive_skipped: AtomicU64,
+    store_encoded: AtomicU64,
+    store_decoded: AtomicU64,
+    store_saved_bytes: AtomicU64,
+    store_encode_busy: AtomicU64,
+    store_encode_errors: AtomicU64,
+    hit_encoded_passthrough: AtomicU64,
+    hit_decoded: AtomicU64,
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct View {
@@ -670,6 +699,13 @@ pub struct View {
     pub cold_write_bytes_active: u64,
     pub cold_read_bytes_active: u64,
     pub transient_bytes: u64,
+    pub store_encoded: u64,
+    pub store_decoded: u64,
+    pub store_saved_bytes: u64,
+    pub store_encode_busy: u64,
+    pub store_encode_errors: u64,
+    pub hit_encoded_passthrough: u64,
+    pub hit_decoded: u64,
     pub hit_ratio: f64,
 }
 #[derive(Debug, Clone, Default, Serialize)]
@@ -681,6 +717,10 @@ pub struct DomainCounters {
     pub saved_body_bytes: u64,
     pub stale: u64,
     pub revalidated: u64,
+    pub store_encoded: u64,
+    pub store_saved_bytes: u64,
+    pub hit_encoded_passthrough: u64,
+    pub hit_decoded: u64,
     pub reasons: BTreeMap<String, u64>,
 }
 #[derive(Debug, Clone, Copy, Default, Serialize, PartialEq, Eq)]
@@ -689,4 +729,8 @@ pub struct ScopeCacheTotals {
     pub misses: u64,
     pub bypasses: u64,
     pub saved_body_bytes: u64,
+    pub store_encoded: u64,
+    pub store_saved_bytes: u64,
+    pub hit_encoded_passthrough: u64,
+    pub hit_decoded: u64,
 }

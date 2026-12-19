@@ -3,6 +3,30 @@ mod cache_revision_tests {
     use super::*;
 
     #[test]
+    fn stored_compression_mode_rotates_cache_but_level_does_not() {
+        let base = config::demo_config("127.0.0.1:9000".parse().unwrap());
+        let identity = cache_revision(&base);
+        let mut level = base.clone();
+        level.cache.store_compression_level = 9;
+        assert_eq!(cache_revision(&level), identity);
+        let mut mode = base.clone();
+        mode.cache.store_compression = crate::compression::StoreEncoding::Gzip;
+        assert_ne!(cache_revision(&mode), identity);
+        let mut vhost_level = base.clone();
+        vhost_level.vhosts[0].cache.store_compression_level = Some(4);
+        assert_eq!(
+            vhost_cache_revision(&vhost_level.vhosts[0]),
+            vhost_cache_revision(&base.vhosts[0])
+        );
+        let mut vhost_mode = base.clone();
+        vhost_mode.vhosts[0].cache.store_compression = Some(crate::compression::StoreEncoding::Br);
+        assert_ne!(
+            vhost_cache_revision(&vhost_mode.vhosts[0]),
+            vhost_cache_revision(&base.vhosts[0])
+        );
+    }
+
+    #[test]
     fn operational_saves_keep_cache_identity_but_cache_affecting_saves_rotate_it() {
         let base = config::demo_config("127.0.0.1:9000".parse().unwrap());
         let identity = cache_revision(&base);

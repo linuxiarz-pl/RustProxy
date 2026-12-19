@@ -1429,8 +1429,57 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 }
 
 :is(#cache-form, #transform-form) .field-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
-  column-gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  column-gap: 18px;
+}
+
+:is(#cache-form, #transform-form) .field-grid .field-help {
+  margin: 4px 0 10px;
+  max-width: none;
+}
+
+.cache-ttl-grid>.cache-varnish-grace-field {
+  width: auto;
+  margin-top: 0;
+}
+
+.cache-ttl-grid {
+  margin-top: 12px;
+}
+
+.cache-ttl-grid :is(input, select) {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+#panel-settings :is(#cache-form, #transform-form) .field-grid .help-clamp:not(.is-open) {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.cache-preset-values {
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.cache-preset-values>p {
+  margin: 6px 0 2px;
+}
+
+.cache-preset-values>ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+  gap: 0 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cache-preset-values strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 #transform-form .switch-grid {
@@ -1439,7 +1488,7 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 
 #cache-form #cache-default-ttl {
   display: block;
-  max-width: 320px;
+  max-width: none;
 }
 
 .acl-picker.is-disabled .acl-picker-summary,

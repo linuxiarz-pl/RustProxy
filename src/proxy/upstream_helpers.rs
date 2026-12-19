@@ -90,6 +90,10 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         } else {
             HeaderMap::new()
         };
+    let mut client_accept_encoding = HeaderMap::new();
+    for value in request.headers().get_all(::http::header::ACCEPT_ENCODING) {
+        client_accept_encoding.append(::http::header::ACCEPT_ENCODING, value.clone());
+    }
     let method = request.method().clone();
     let is_head = method == Method::HEAD;
     let ws_attempt = request
@@ -379,6 +383,24 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
                 local,
                 transport_tls,
                 &state.active_listeners.load(),
+            );
+        }
+        let (negotiated, decoded) = crate::compression::negotiate_cached(
+            response,
+            &client_accept_encoding,
+            snapshot.envelope.config.cache.max_object_bytes,
+        )
+        .await;
+        response = negotiated;
+        if let Some(decoded) = decoded {
+            let scope = exchange
+                .cache_scope
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone();
+            state.cache.record_hit_encoding(
+                scope.as_ref().map(|(scope, host)| (scope.as_str(), host.as_str())),
+                decoded,
             );
         }
         let global_compression = &snapshot.envelope.config.compression;

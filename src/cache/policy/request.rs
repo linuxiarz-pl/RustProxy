@@ -430,11 +430,14 @@ pub fn merge_revalidated_headers(cached: &HeaderMap, validation: &HeaderMap) -> 
     if !validation.contains_key(::http::header::AGE) {
         merged.remove(::http::header::AGE);
     }
+    let normalized = cached.contains_key(crate::compression::STORED_ENCODING_HEADER);
     for name in validation.keys() {
         if matches!(
             name.as_str(),
             "content-length" | "content-range" | "transfer-encoding" | CACHED_STATUS_HEADER
-        ) {
+        ) || name.as_str() == crate::compression::STORED_ENCODING_HEADER
+            || (normalized && matches!(name.as_str(), "content-encoding" | "vary"))
+        {
             continue;
         }
         merged.remove(name);
@@ -525,4 +528,5 @@ pub struct Plan {
     expected_length: Option<usize>,
     requires_revalidation: bool,
     vary: Vec<String>,
+    store_compression: Option<crate::compression::StoreEncoding>,
 }

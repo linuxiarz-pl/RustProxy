@@ -154,6 +154,9 @@ pub enum RuleAction {
     AllowStore,
     IgnoreCacheControl,
     StripSetCookie,
+    StoreCompression {
+        encoding: crate::compression::StoreEncoding,
+    },
     SetBackendHeader {
         name: String,
         value: String,
@@ -193,6 +196,7 @@ impl RuleAction {
             | Self::AllowStore
             | Self::IgnoreCacheControl
             | Self::StripSetCookie
+            | Self::StoreCompression { .. }
             | Self::SetBackendHeader { .. }
             | Self::RemoveBackendHeader { .. } => RuleStage::Response,
             Self::SetHeader { .. } | Self::RemoveHeader { .. } | Self::DefaultHeader { .. } => {
@@ -208,6 +212,7 @@ impl RuleAction {
             Self::Ttl { .. } => Some("ttl"),
             Self::Grace { .. } => Some("grace"),
             Self::NoStore | Self::AllowStore => Some("store"),
+            Self::StoreCompression { .. } => Some("store_compression"),
             _ => None,
         }
     }

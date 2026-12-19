@@ -632,6 +632,8 @@ function load(value = defaults(), migrationIds = [], show = true) {
   field(cacheOptions, "vh-cache-ttl", "vhCacheTtl", cache.max_ttl_seconds ?? "", "number", { min: 1, max: 604800 });
   field(cacheOptions, "vh-cache-default", "vhCacheDefault", cache.default_ttl_seconds ?? "", "number", { min: 0, max: 604800 });
   field(cacheOptions, "vh-cache-object", "vhCacheObject", cache.max_object_bytes == null ? "" : cache.max_object_bytes / 1024, "number", { min: 1, step: "any", max: (envelope?.config.cache?.max_object_bytes ?? 1048576) / 1024 });
+  field(cacheOptions, "vh-cache-store-compression", "cacheStoreCompression", cache.store_compression ?? "", "select", { values: [["", "inherit"], ["off", "cacheStoreEncodingOff"], ["gzip", "cacheStoreEncodingGzip"], ["br", "cacheStoreEncodingBr"], ["zstd", "cacheStoreEncodingZstd"], ["identity", "cacheStoreEncodingIdentity"]] });
+  field(cacheOptions, "vh-cache-store-compression-level", "cacheStoreCompressionLevel", cache.store_compression_level ?? "", "number", { min: 0, max: 19 });
   tri(cacheOptions, "vh-cache-query", "cacheBypassQuery", cache.bypass_query);
   tri(cacheOptions, "vh-cache-static-cookie", "vhCacheStaticCookie", cache.static_ignore_cookies);
   tri(cacheOptions, "vh-cache-static-vary-cookie", "vhCacheStaticVaryCookie", cache.static_ignore_vary_cookie);

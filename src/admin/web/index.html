@@ -1897,6 +1897,8 @@
                                 config revision</small></article>
                         <article class="stat"><span data-i18n="cacheTierMoves">Tier moves</span><strong
                                 id="cp-tier-moves">-</strong><small id="cp-tier-errors">-</small></article>
+                        <article class="stat"><span data-i18n="cacheStoreStatTitle">Stored compression</span><strong
+                                id="cp-store-saved">-</strong><small id="cp-store-detail">-</small></article>
                         <article class="stat" id="cache-extra-stat" hidden><span data-i18n="cacheEvictions">Evicted /
                                 expired</span><strong id="cp-expired">-</strong><small id="cp-rejected">-</small>
                         </article>
@@ -3148,18 +3150,24 @@
                                             </div>
                                         </details>
                                     </div>
+                                    <div class="field-grid cache-ttl-grid">
                                     <div class="cache-varnish-grace-field">
                                         <label for="cache-varnish-grace" data-i18n="cacheVarnishGrace">Default grace
                                             (seconds, 0 = off)</label>
                                         <input id="cache-varnish-grace" type="number" min="0" max="604800" step="1"
                                             required /><p class="fine field-help" data-i18n="cacheVarnishGraceHelp">How long an expired object may still be served while RustProxy fetches a fresh copy in the background (Varnish-compatible mode). 0 turns implicit grace off.</p>
                                     </div>
+                                    <div>
                                     <label data-i18n="cacheDefaultTtl" for="cache-default-ttl">Fallback TTL (seconds):
                                         public, or headerless/no-cache in compatibility mode (0 = off)</label><input
                                         id="cache-default-ttl" max="604800" min="0" required="" type="number" /><p class="fine field-help" data-i18n="cacheDefaultTtlHelp">Used when the origin sends public without max-age, or (in compatibility mode) no cache headers or no-cache. 0 = store only what the origin explicitly allows. Never applies to non-200 statuses.</p>
+                                    </div>
+                                    <div>
                                     <label data-i18n="cacheCacheableStatuses" for="cache-cacheable-statuses">Cacheable HTTP statuses</label><input
                                         id="cache-cacheable-statuses" maxlength="127" placeholder="200, 301, 404, 410"
                                         required="" /><p class="fine field-help" data-i18n="cacheCacheableStatusesHelp">200 is always stored. Other selected statuses are stored only when the response has s-maxage, max-age, Expires or a cache rule TTL. Changing the list clears the cache once.</p>
+                                    </div>
+                                    </div>
                                     <label class="check"><input class="switch" id="cache-query" type="checkbox" /><span
                                             data-i18n="bypassQuery">Bypass URLs with a query string</span></label><p class="fine field-help" data-i18n="bypassQueryHelp">When on, URLs with ?parameters always go to the origin (useful when query strings carry sessions or search terms).</p>
                                     <label data-i18n="cachePrefixes" for="cache-prefixes">Bypass path prefixes, one per
@@ -3188,7 +3196,7 @@
                                             <button class="outline" data-cache-memory-preset="dedicated"
                                                 data-i18n="cachePresetDedicated" type="button">Dedicated cache server</button>
                                         </div>
-                                        <p class="fine" id="cache-memory-preset-summary">-</p>
+                                        <div class="cache-preset-values" id="cache-memory-preset-summary">-</div>
                                     </div>
                                     <p class="fine" id="cache-memory-warning" hidden></p>
                                     <div class="field-grid">
@@ -3225,6 +3233,22 @@
                                     <p class="fine" data-i18n="cacheAutoTrimHelp">When HOT memory is above the target,
                                         only entries idle for the configured age are removed in bounded passes. Active
                                         objects are not purged.</p>
+                                    <h3 class="subheading" data-i18n="cacheStoreCompressionTitle">Stored compression</h3>
+                                    <div class="field-grid">
+                                        <div><label data-i18n="cacheStoreCompression"
+                                                for="cache-store-compression">Compress objects in cache</label><select
+                                                id="cache-store-compression">
+                                                <option data-i18n="cacheStoreEncodingOff" value="off">Off (store as received)</option>
+                                                <option data-i18n="cacheStoreEncodingGzip" value="gzip">gzip (Varnish do_gzip)</option>
+                                                <option data-i18n="cacheStoreEncodingBr" value="br">Brotli</option>
+                                                <option data-i18n="cacheStoreEncodingZstd" value="zstd">Zstandard</option>
+                                                <option data-i18n="cacheStoreEncodingIdentity" value="identity">Uncompressed (Varnish do_gunzip)</option>
+                                            </select><p class="fine field-help" data-i18n="cacheStoreCompressionHelp">The backend is asked for an uncompressed body, which is compressed once before storage. Clients that accept the stored encoding receive cached bytes unchanged; other clients get a decoded copy. One object replaces per-Accept-Encoding variants.</p></div>
+                                        <div><label data-i18n="cacheStoreCompressionLevel"
+                                                for="cache-store-compression-level">Compression level (0 = default)</label><input
+                                                id="cache-store-compression-level" max="19" min="0" required=""
+                                                type="number" /><p class="fine field-help" data-i18n="cacheStoreCompressionLevelHelp">0 uses the codec default (gzip 6, Brotli 5, Zstandard 6). Maximum: gzip 9, Brotli 11, Zstandard 19. Higher levels cost more CPU once per fill.</p></div>
+                                    </div>
 
                                 </div>
                                 <div data-cache-settings-page="resilience" hidden>

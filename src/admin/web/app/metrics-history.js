@@ -20,6 +20,8 @@ window.rustProxyMetricsHistory = (() => {
     };
     const cacheCounters = ["cache_hits", "cache_misses", "cache_bypasses", "cache_saved_bytes"];
     const transformCounters = ["transform_applied", "transform_saved_bytes"];
+    const storeCounters = ["cache_store_saved_bytes", "cache_hit_encoded", "cache_hit_decoded"];
+    const hasStore = item => storeCounters.some(name => finite(item?.[name]) !== null && finite(item?.[name]) > 0);
     const hasCache = item => finite(item?.cache_hits) !== null || finite(item?.cache_misses) !== null || finite(item?.cache_bypasses) !== null;
     const hasTransform = item => finite(item?.transform_applied) !== null;
     const splitDomain = id => { const index = id.indexOf("/"); return index < 0 ? [id, ""] : [id.slice(0, index), id.slice(index + 1)]; };
@@ -170,7 +172,7 @@ window.rustProxyMetricsHistory = (() => {
     function grid(result, start, end) {
         const step = Number(result.step_seconds) || 60;
         const column = name => result.columns.indexOf(name);
-        const counters = ["requests", "errors", "bytes_in", "bytes_out", "duration_us", ...cacheCounters, ...transformCounters];
+        const counters = ["requests", "errors", "bytes_in", "bytes_out", "duration_us", ...cacheCounters, ...transformCounters, ...storeCounters];
         const gauges = ["active", "latency_ms", "cpu_percent", "memory_bytes", "rx_bytes_per_second", "tx_bytes_per_second"];
         const buckets = new Map();
         for (const row of result.rows || []) {
@@ -207,17 +209,21 @@ window.rustProxyMetricsHistory = (() => {
         }
         return { step, points: out };
     }
-    function cacheCharts() {
+    function cacheCharts(item = null) {
         return [
+            ...(hasStore(item) ? [
+                { title: ["entityHistoryStoreHits", "Stored compression: HITs per second"], kind: "rate", values: [[tr("entityHistoryStoreEncoded", "Sent compressed"), p => p.rates.cache_hit_encoded], [tr("entityHistoryStoreDecoded", "Decoded"), p => p.rates.cache_hit_decoded]] },
+                { title: ["entityHistoryStoreSaved", "Memory saved by stored compression"], kind: "bytes-rate", values: [[tr("metricsHistorySavedShort", "Saved"), p => p.rates.cache_store_saved_bytes]] },
+            ] : []),
             { title: ["entityHistoryCacheRates", "Cache HIT / MISS / BYPASS per second"], kind: "rate", values: [["HIT", p => p.rates.cache_hits], ["MISS", p => p.rates.cache_misses], ["BYPASS", p => p.rates.cache_bypasses]] },
             { title: ["metricsHistoryHitRatio", "Hit ratio"], kind: "percent", values: [["HIT %", p => hitRatio(p.rates.cache_hits, p.rates.cache_misses)]] },
             { title: ["entityHistoryCacheSaved", "Backend bytes saved by cache"], kind: "bytes-rate", values: [[tr("metricsHistorySavedShort", "Saved"), p => p.rates.cache_saved_bytes]] },
         ];
     }
     function chartDefinitions(type, item = null) {
-        if (type === "cache_domain") return cacheCharts();
+        if (type === "cache_domain") return cacheCharts(item);
         const extra = [
-            ...(type !== "backend" && type !== "web" && hasCache(item) ? cacheCharts() : []),
+            ...(type !== "backend" && type !== "web" && hasCache(item) ? cacheCharts(item) : []),
             ...(type !== "backend" && type !== "web" && hasTransform(item) ? [
                 { title: ["entityHistoryTransform", "Transformations applied per second"], kind: "rate", values: [[tr("metricsHistoryApplied", "Applied"), p => p.rates.transform_applied]] },
                 { title: ["entityHistoryTransformSaved", "Bytes saved by transformations"], kind: "bytes-rate", values: [[tr("metricsHistorySavedShort", "Saved"), p => p.rates.transform_saved_bytes]] },

@@ -230,6 +230,23 @@ impl Cache {
         }
         let mut headers = parts.headers.clone();
         mark_cached_status(&mut headers, parts.status);
+        headers.remove(crate::compression::STORED_ENCODING_HEADER);
+        let store_mode = plan
+            .store_compression()
+            .unwrap_or(settings.store_compression);
+        let store = (store_mode.active()
+            && !crate::compression::no_transform(&headers)
+            && !headers.contains_key(::http::header::CONTENT_RANGE)
+            && crate::compression::content_encoding(&headers).is_ok())
+        .then(|| StoreJob {
+            mode: store_mode,
+            level: settings.store_compression_level,
+            compressible: crate::compression::store_compressible(&headers),
+        });
+        let mut plan = plan;
+        if store.is_some() {
+            plan = plan.without_vary("accept-encoding");
+        }
         let origin_validators = parts
             .extensions
             .get::<crate::transform::OriginValidators>()
@@ -279,6 +296,7 @@ impl Cache {
             origin_etag,
             origin_last_modified,
             transformed,
+            store,
             _permit: permit,
             _fill_leader: fill_leader,
         };

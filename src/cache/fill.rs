@@ -84,9 +84,32 @@ struct Candidate {
     origin_etag: Option<HeaderValue>,
     origin_last_modified: Option<HeaderValue>,
     transformed: bool,
+    store: Option<StoreJob>,
     _permit: OwnedSemaphorePermit,
     _fill_leader: Option<FillLeaderGuard>,
 }
+
+#[derive(Clone, Copy)]
+struct StoreJob {
+    mode: crate::compression::StoreEncoding,
+    level: u8,
+    compressible: bool,
+}
+
+/// Fills waiting for a compression slot; beyond this the body is stored as received.
+const STORE_ENCODE_QUEUE: usize = 64;
+static STORE_ENCODE_QUEUED: AtomicU64 = AtomicU64::new(0);
+
+fn store_encode_slots() -> Arc<Semaphore> {
+    static SLOTS: std::sync::OnceLock<Arc<Semaphore>> = std::sync::OnceLock::new();
+    SLOTS
+        .get_or_init(|| {
+            let cpus = std::thread::available_parallelism().map_or(2, |n| n.get());
+            Arc::new(Semaphore::new((cpus / 2).clamp(1, 8)))
+        })
+        .clone()
+}
+
 impl Candidate {
     fn finish(mut self) {
         if self.plan.expected_length.is_some_and(|length| {
@@ -105,6 +128,155 @@ impl Candidate {
                 .fetch_add(1, Ordering::Relaxed);
             return;
         }
+        let Some(job) = self.store.take() else {
+            self.commit();
+            return;
+        };
+        let current = crate::compression::content_encoding(&self.headers).ok().flatten();
+        let target = if job.compressible { job.mode.codec() } else { None };
+        let body_len = self.shared.as_ref().map_or(self.data.len(), Bytes::len);
+        let needs_work = current != target
+            && (current.is_some() || body_len >= crate::compression::STORE_MIN_BYTES);
+        if !needs_work {
+            self.apply_stored(crate::compression::StoredBody {
+                body: Vec::new(),
+                encoding: current,
+                changed: false,
+            }, body_len);
+            self.commit();
+            return;
+        }
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            self.normalize(job, current);
+            return;
+        };
+        let slots = store_encode_slots();
+        if let Ok(permit) = slots.clone().try_acquire_owned() {
+            handle.spawn_blocking(move || {
+                let _permit = permit;
+                self.normalize(job, current);
+            });
+            return;
+        }
+        let queued = STORE_ENCODE_QUEUED.fetch_add(1, Ordering::AcqRel);
+        if queued < STORE_ENCODE_QUEUE as u64 {
+            handle.spawn(async move {
+                let permit = slots.acquire_owned().await;
+                STORE_ENCODE_QUEUED.fetch_sub(1, Ordering::AcqRel);
+                let Ok(permit) = permit else {
+                    return;
+                };
+                let _ = tokio::task::spawn_blocking(move || {
+                    let _permit = permit;
+                    self.normalize(job, current);
+                })
+                .await;
+            });
+            return;
+        }
+        STORE_ENCODE_QUEUED.fetch_sub(1, Ordering::AcqRel);
+        self.cache
+            .counters
+            .store_encode_busy
+            .fetch_add(1, Ordering::Relaxed);
+        self.apply_stored(
+            crate::compression::StoredBody {
+                body: Vec::new(),
+                encoding: current,
+                changed: false,
+            },
+            body_len,
+        );
+        self.commit();
+    }
+
+    fn apply_stored(&mut self, stored: crate::compression::StoredBody, original_len: usize) {
+        let header_view = crate::compression::StoredBody {
+            body: Vec::new(),
+            encoding: stored.encoding,
+            changed: stored.changed,
+        };
+        if stored.changed {
+            let new_len = stored.body.len();
+            if stored.encoding.is_some() {
+                self.cache
+                    .counters
+                    .store_encoded
+                    .fetch_add(1, Ordering::Relaxed);
+                let saved = original_len.saturating_sub(new_len) as u64;
+                self.cache
+                    .counters
+                    .store_saved_bytes
+                    .fetch_add(saved, Ordering::Relaxed);
+                self.cache.domain_stats.store_encoded(
+                    &self.ticket.scope,
+                    &self.ticket.domain,
+                    saved,
+                );
+            } else {
+                self.cache
+                    .counters
+                    .store_decoded
+                    .fetch_add(1, Ordering::Relaxed);
+            }
+            self.shared = None;
+            self.shared_allocated = 0;
+            self.data = stored.body;
+        }
+        let length = self.shared.as_ref().map_or(self.data.len(), Bytes::len);
+        crate::compression::apply_stored_headers(&mut self.headers, &header_view);
+        self.headers
+            .insert(::http::header::CONTENT_LENGTH, HeaderValue::from(length));
+    }
+
+    fn normalize(mut self, job: StoreJob, current: Option<crate::compression::AppliedEncoding>) {
+        let original_len = self.shared.as_ref().map_or(self.data.len(), Bytes::len);
+        let result = {
+            let body: &[u8] = match self.shared.as_ref() {
+                Some(bytes) => bytes,
+                None => &self.data,
+            };
+            crate::compression::normalize_for_store(
+                body,
+                current,
+                job.mode,
+                job.level,
+                job.compressible,
+                self.settings.max_object_bytes,
+            )
+        };
+        match result {
+            Ok(stored) if stored.body.len() <= self.settings.max_object_bytes => {
+                self.apply_stored(stored, original_len);
+                self.commit();
+            }
+            Ok(_) => {
+                self.cache
+                    .record_reason(&self.ticket.scope, &self.ticket.domain, "object_too_large");
+                self.cache
+                    .counters
+                    .rejected_fills
+                    .fetch_add(1, Ordering::Relaxed);
+            }
+            Err(_) => {
+                self.cache.record_reason(
+                    &self.ticket.scope,
+                    &self.ticket.domain,
+                    "store_compression_failed",
+                );
+                self.cache
+                    .counters
+                    .store_encode_errors
+                    .fetch_add(1, Ordering::Relaxed);
+                self.cache
+                    .counters
+                    .rejected_fills
+                    .fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    }
+
+    fn commit(mut self) {
         if !self.headers.contains_key(::http::header::DATE) {
             if let Ok(value) = httpdate::fmt_http_date(SystemTime::now()).parse() {
                 self.headers.insert(::http::header::DATE, value);

@@ -23,6 +23,10 @@ struct DomainStats {
     bypasses: AtomicU64,
     stored: AtomicU64,
     saved_body_bytes: AtomicU64,
+    store_encoded: AtomicU64,
+    store_saved_bytes: AtomicU64,
+    hit_encoded_passthrough: AtomicU64,
+    hit_decoded: AtomicU64,
     fast_reasons: [AtomicU64; FAST_REASONS.len()],
     reasons: ArcSwap<ReasonIndex>,
     register_reason: Mutex<()>,
@@ -36,6 +40,10 @@ impl Default for DomainStats {
             bypasses: AtomicU64::new(0),
             stored: AtomicU64::new(0),
             saved_body_bytes: AtomicU64::new(0),
+            store_encoded: AtomicU64::new(0),
+            store_saved_bytes: AtomicU64::new(0),
+            hit_encoded_passthrough: AtomicU64::new(0),
+            hit_decoded: AtomicU64::new(0),
             fast_reasons: std::array::from_fn(|_| AtomicU64::new(0)),
             reasons: ArcSwap::from_pointee(ReasonIndex::new()),
             register_reason: Mutex::new(()),
@@ -108,6 +116,10 @@ impl DomainStats {
             bypasses: load(&self.bypasses),
             stored: load(&self.stored),
             saved_body_bytes: load(&self.saved_body_bytes),
+            store_encoded: load(&self.store_encoded),
+            store_saved_bytes: load(&self.store_saved_bytes),
+            hit_encoded_passthrough: load(&self.hit_encoded_passthrough),
+            hit_decoded: load(&self.hit_decoded),
             reasons,
         }
     }
@@ -185,6 +197,24 @@ impl DomainStatsStore {
         });
     }
 
+    fn store_encoded(&self, scope: &str, domain: &str, saved: u64) {
+        self.with(scope, domain, |counters| {
+            counters.store_encoded.fetch_add(1, Ordering::Relaxed);
+            counters.store_saved_bytes.fetch_add(saved, Ordering::Relaxed);
+        });
+    }
+
+    fn hit_encoding(&self, scope: &str, domain: &str, decoded: bool) {
+        self.with(scope, domain, |counters| {
+            if decoded {
+                &counters.hit_decoded
+            } else {
+                &counters.hit_encoded_passthrough
+            }
+            .fetch_add(1, Ordering::Relaxed);
+        });
+    }
+
     fn clear(&self) {
         let _guard = self.register.lock().unwrap_or_else(|e| e.into_inner());
         self.domains.store(Arc::new(PublishedDomains::default()));
@@ -239,6 +269,10 @@ impl DomainStatsStore {
                                 misses: load(&stats.misses),
                                 bypasses: load(&stats.bypasses),
                                 saved_body_bytes: load(&stats.saved_body_bytes),
+                                store_encoded: load(&stats.store_encoded),
+                                store_saved_bytes: load(&stats.store_saved_bytes),
+                                hit_encoded_passthrough: load(&stats.hit_encoded_passthrough),
+                                hit_decoded: load(&stats.hit_decoded),
                             },
                         )
                     })
@@ -263,6 +297,16 @@ impl DomainStatsStore {
                     totals.saved_body_bytes = totals
                         .saved_body_bytes
                         .saturating_add(load(&stats.saved_body_bytes));
+                    totals.store_encoded =
+                        totals.store_encoded.saturating_add(load(&stats.store_encoded));
+                    totals.store_saved_bytes = totals
+                        .store_saved_bytes
+                        .saturating_add(load(&stats.store_saved_bytes));
+                    totals.hit_encoded_passthrough = totals
+                        .hit_encoded_passthrough
+                        .saturating_add(load(&stats.hit_encoded_passthrough));
+                    totals.hit_decoded =
+                        totals.hit_decoded.saturating_add(load(&stats.hit_decoded));
                 }
                 (scope.clone(), totals)
             })

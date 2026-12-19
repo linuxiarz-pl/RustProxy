@@ -369,6 +369,23 @@ fn vcl_actions(
                 "beresp.uncacheable" if value.eq_ignore_ascii_case("false") => {
                     Ok(vec![RuleAction::AllowStore])
                 }
+                "beresp.do_gzip" | "beresp.do_gunzip" | "beresp.do_brotli" => {
+                    use crate::compression::StoreEncoding;
+                    let enabled = if value.eq_ignore_ascii_case("true") {
+                        true
+                    } else if value.eq_ignore_ascii_case("false") {
+                        false
+                    } else {
+                        return Err(format!("set {target} requires true or false"));
+                    };
+                    let encoding = match (target.as_str(), enabled) {
+                        (_, false) => StoreEncoding::Off,
+                        ("beresp.do_gzip", true) => StoreEncoding::Gzip,
+                        ("beresp.do_brotli", true) => StoreEncoding::Br,
+                        _ => StoreEncoding::Identity,
+                    };
+                    Ok(vec![RuleAction::StoreCompression { encoding }])
+                }
                 name if name.starts_with("beresp.http.") => {
                     if let (Some(VclToken::Str(value)), 4) = (tokens.get(3), tokens.len()) {
                         Ok(vec![RuleAction::SetBackendHeader {

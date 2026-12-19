@@ -223,6 +223,10 @@ fn render_misc(app: &App, snapshot: &crate::config::Snapshot, f: &mut Families) 
                 ("bypasses", domain.counters.bypasses),
                 ("stored", domain.counters.stored),
                 ("saved_body_bytes", domain.counters.saved_body_bytes),
+                ("store_encoded", domain.counters.store_encoded),
+                ("store_saved_bytes", domain.counters.store_saved_bytes),
+                ("hit_encoded_passthrough", domain.counters.hit_encoded_passthrough),
+                ("hit_decoded", domain.counters.hit_decoded),
             ] {
                 f.add(
                     &format!("rust_proxy_cache_domain_{name}"),

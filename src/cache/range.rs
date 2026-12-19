@@ -119,6 +119,9 @@ fn resolve_byte_range(range: ByteRange, len: usize) -> Option<(usize, usize)> {
     }
 }
 
+/// Upper bound for decoding a normalized cache body to serve a byte range.
+const RANGE_DECODE_LIMIT: usize = 1 << 30;
+
 impl Hit {
     pub fn apply_range(mut self, range: ByteRange, if_range: Option<&HeaderValue>) -> Self {
         if self.response.status() != StatusCode::OK {
@@ -126,6 +129,36 @@ impl Hit {
         }
         if !if_range_matches(self.response.headers(), if_range) {
             return self;
+        }
+        let normalized = self
+            .response
+            .extensions()
+            .get::<crate::compression::CachedRepresentation>()
+            .is_some_and(|marker| marker.normalized);
+        if normalized {
+            match crate::compression::content_encoding(self.response.headers()) {
+                Ok(None) => {}
+                Ok(Some(encoding)) => {
+                    let Ok(decoded) =
+                        crate::compression::decode_bytes(&self.body, encoding, RANGE_DECODE_LIMIT)
+                    else {
+                        self.response
+                            .extensions_mut()
+                            .insert(crate::compression::Skip);
+                        return self;
+                    };
+                    self.body = Bytes::from(decoded);
+                    *self.response.body_mut() = Body::from(self.body.clone());
+                    self.response
+                        .headers_mut()
+                        .remove(::http::header::CONTENT_ENCODING);
+                    self.response.headers_mut().insert(
+                        ::http::header::CONTENT_LENGTH,
+                        HeaderValue::from(self.body.len()),
+                    );
+                }
+                Err(_) => return self,
+            }
         }
         let full_len = self.body.len();
         self.response

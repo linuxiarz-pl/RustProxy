@@ -198,6 +198,10 @@ pub struct Settings {
     pub expose_only_hits: bool,
     pub expose_detailed_status: bool,
     pub via_header: Option<String>,
+    #[serde(skip_serializing_if = "crate::compression::StoreEncoding::is_off")]
+    pub store_compression: crate::compression::StoreEncoding,
+    #[serde(skip_serializing_if = "crate::compression::is_default_level")]
+    pub store_compression_level: u8,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub rules: Vec<Rule>,
     #[serde(skip)]
@@ -272,6 +276,8 @@ impl Default for Settings {
             expose_only_hits: false,
             expose_detailed_status: false,
             via_header: Some("RustProxy".into()),
+            store_compression: crate::compression::StoreEncoding::Off,
+            store_compression_level: 0,
             rules: Vec::new(),
             compiled_rules: None,
         }

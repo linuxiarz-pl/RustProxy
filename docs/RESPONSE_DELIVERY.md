@@ -16,6 +16,8 @@ Open **Settings / Response / Compression** to configure the global codec ceiling
 
 RustProxy negotiates encoding against the request's `Accept-Encoding` values and quality weights. An eligible reply with a preexisting `Content-Encoding` is **not compressed again**. Compression is skipped for range responses, HEAD/204/304, upgrades, event streams, `Cache-Control: no-transform` and other ineligible cases. Unknown-length streams are handled without buffering the whole body merely to compress it.
 
+Cached objects are compressed again for every HIT unless **stored compression** is enabled: with `cache.store_compression` (Varnish `do_gzip`) a body is compressed once before storage and sent unchanged to clients that accept that encoding. See [Stored compression](CACHE.md#stored-compression-do_gzip-since-0510).
+
 The Web Server can additionally use precompressed `.br`/`.gz` file sidecars when eligible. Sidecar delivery is distinct from live response compression. Do not manually force a `Content-Encoding` header that does not match the actual body.
 
 ## Static response transformations

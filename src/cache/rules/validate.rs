@@ -435,7 +435,8 @@ fn validate_action(action: &RuleAction) -> Result<()> {
         | RuleAction::NoStore
         | RuleAction::AllowStore
         | RuleAction::IgnoreCacheControl
-        | RuleAction::StripSetCookie => {}
+        | RuleAction::StripSetCookie
+        | RuleAction::StoreCompression { .. } => {}
     }
     Ok(())
 }

@@ -52,7 +52,7 @@ impl Kind {
     }
 }
 
-pub const COUNTERS: [&str; 11] = [
+pub const COUNTERS: [&str; 14] = [
     "requests",
     "errors",
     "bytes_in",
@@ -64,6 +64,9 @@ pub const COUNTERS: [&str; 11] = [
     "cache_saved_bytes",
     "transform_applied",
     "transform_saved_bytes",
+    "cache_store_saved_bytes",
+    "cache_hit_encoded",
+    "cache_hit_decoded",
 ];
 
 pub const CACHE_DOMAIN_SEPARATOR: char = '/';

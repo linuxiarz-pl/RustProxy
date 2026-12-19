@@ -136,8 +136,16 @@ fn counter_slots_match_extractor_offsets() {
         ]
     );
     assert_eq!(
-        COUNTERS[9..],
+        COUNTERS[9..11],
         ["transform_applied", "transform_saved_bytes"]
+    );
+    assert_eq!(
+        COUNTERS[11..],
+        [
+            "cache_store_saved_bytes",
+            "cache_hit_encoded",
+            "cache_hit_decoded"
+        ]
     );
 }
 
@@ -145,14 +153,16 @@ fn counter_slots_match_extractor_offsets() {
 fn vhost_rows_carry_cache_and_transform_counters_and_domains_are_opt_in() {
     let mut value = status(10, 1.0);
     value["vhost_cache_totals"] = serde_json::json!({
-        "app": {"hits": 7, "misses": 2, "bypasses": 1, "saved_body_bytes": 700}
+        "app": {"hits": 7, "misses": 2, "bypasses": 1, "saved_body_bytes": 700,
+                "store_saved_bytes": 900, "hit_encoded_passthrough": 6, "hit_decoded": 1}
     });
     value["vhost_transform_totals"] = serde_json::json!({
         "app": {"applied": 4, "cache_hits": 1, "errors": 0, "saved_bytes": 40}
     });
     value["vhost_cache_domains"] = serde_json::json!({
         "app": {
-            "a.example": {"hits": 5, "misses": 1, "bypasses": 0, "saved_body_bytes": 500},
+            "a.example": {"hits": 5, "misses": 1, "bypasses": 0, "saved_body_bytes": 500,
+                "store_saved_bytes": 300, "hit_encoded_passthrough": 4, "hit_decoded": 1},
             "b.example": {"hits": 2, "misses": 1, "bypasses": 1, "saved_body_bytes": 200}
         }
     });
@@ -164,7 +174,17 @@ fn vhost_rows_carry_cache_and_transform_counters_and_domains_are_opt_in() {
     let app = rows.iter().find(|row| row.id == "app").unwrap();
     assert_eq!(
         app.counters[5..],
-        [Some(7), Some(2), Some(1), Some(700), Some(4), Some(40)]
+        [
+            Some(7),
+            Some(2),
+            Some(1),
+            Some(700),
+            Some(4),
+            Some(40),
+            Some(900),
+            Some(6),
+            Some(1)
+        ]
     );
     let pool = rows.iter().find(|row| row.id == "pool-a").unwrap();
     assert!(pool.counters[5..].iter().all(Option::is_none));
@@ -176,9 +196,10 @@ fn vhost_rows_carry_cache_and_transform_counters_and_domains_are_opt_in() {
     let rows = extract(&nested, vhosts);
     let app = rows.iter().find(|row| row.id == "app").unwrap();
     assert_eq!(
-        app.counters[5..],
+        app.counters[5..11],
         [Some(3), Some(1), Some(0), Some(30), Some(2), Some(20)]
     );
+    assert!(app.counters[11..].iter().all(Option::is_none));
     let rows = extract(&value, vhosts);
     assert!(rows.iter().all(|row| row.kind != Kind::CacheDomain));
 
@@ -192,6 +213,7 @@ fn vhost_rows_carry_cache_and_transform_counters_and_domains_are_opt_in() {
     assert_eq!(a.kind, Kind::CacheDomain);
     assert_eq!(a.counters[0], Some(6));
     assert_eq!(a.counters[5..9], [Some(5), Some(1), Some(0), Some(500)]);
+    assert_eq!(a.counters[11..], [Some(300), Some(4), Some(1)]);
 }
 
 #[tokio::test]

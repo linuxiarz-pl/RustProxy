@@ -124,7 +124,10 @@ Do **not** use an unanchored regex such as `req.http.Cookie ~ "__cf_bm"` with `u
 | `unset beresp.http.Set-Cookie;` | Supported, dedicated dangerous exception | Removes upstream `Set-Cookie` before storage policy. Do not use for session-dependent responses. |
 | `return(pass);`, `return(hit_for_pass);`, `return(uncacheable);` | Restricted conversion | Prevents storage; **no Varnish hit-for-pass object** is created. |
 | `return(deliver);` | Supported | Stops later rules in the backend-response hook. |
-| `beresp.keep`, `beresp.do_stream`, `beresp.do_gzip`, `beresp.storage`, `beresp.backend`, `beresp.status`, `beresp.reason`, `beresp.http.Set-Cookie = ...` | Not implemented as VCL assignments | No equivalent imported instruction. HTTP storage/encoding and upstream selection have separate RustProxy controls. |
+| `set beresp.do_gzip = true;` / `= false;` | Supported (since 0.51.0) | Rule action `store_compression{gzip}` / `{off}`: the response is stored gzip-compressed (or as received), see [Stored compression](CACHE.md#stored-compression-do_gzip-since-0510). Clients without gzip get a decoded copy. |
+| `set beresp.do_gunzip = true;` | Supported (since 0.51.0) | Rule action `store_compression{identity}`: a compressed backend body is decoded before storage. |
+| `set beresp.do_brotli = true;` | RustProxy extension (since 0.51.0) | Rule action `store_compression{br}`. |
+| `beresp.keep`, `beresp.do_stream`, `beresp.storage`, `beresp.backend`, `beresp.status`, `beresp.reason`, `beresp.http.Set-Cookie = ...` | Not implemented as VCL assignments | No equivalent imported instruction. HTTP storage/encoding and upstream selection have separate RustProxy controls. |
 | `return(retry)`, `return(abandon)`, `return(error)`, `return(synth)` | Not implemented | Unsupported return warning. |
 
 The shared cache stores **HTTP status 200** responses only in this release. A positive TTL for `404`, `301`, `302` or `500` does **not** enable negative/redirect/error-response caching. Requests with `Authorization`, no-store signals, disallowed methods, access restrictions or invalid response headers are not made cacheable simply by a VCL lookup decision.

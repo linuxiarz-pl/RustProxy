@@ -27,3 +27,6 @@ include!("rules_tests.rs");
 
 #[cfg(test)]
 include!("policy/decision_tests.rs");
+
+#[cfg(test)]
+include!("store_compression_tests.rs");

@@ -42,6 +42,8 @@ pub struct ResponseOverrides {
     pub no_store: bool,
     pub ignore_cache_control: bool,
     pub strip_set_cookie: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub store_compression: Option<crate::compression::StoreEncoding>,
     pub header_edits: Vec<BackendHeaderEdit>,
 }
 
@@ -52,6 +54,7 @@ impl ResponseOverrides {
         no_store: false,
         ignore_cache_control: false,
         strip_set_cookie: false,
+        store_compression: None,
         header_edits: Vec::new(),
     };
     pub fn is_none(&self) -> bool {
@@ -326,6 +329,9 @@ impl CompiledRules {
                     RuleAction::NoStore => outcome.overrides.no_store = true,
                     RuleAction::AllowStore => outcome.overrides.no_store = false,
                     RuleAction::IgnoreCacheControl => outcome.overrides.ignore_cache_control = true,
+                    RuleAction::StoreCompression { encoding } => {
+                        outcome.overrides.store_compression = Some(*encoding)
+                    }
                     RuleAction::StripSetCookie => {
                         if header_owners.get("set-cookie") != Some(&RuleOrigin::Vhost)
                             || rule.origin == RuleOrigin::Vhost

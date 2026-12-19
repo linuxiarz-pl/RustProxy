@@ -102,6 +102,7 @@ fn cache_revision(config: &config::Config) -> u64 {
     cache.expose_only_hits = false;
     cache.expose_detailed_status = false;
     cache.via_header = None;
+    cache.store_compression_level = 0;
     let neutral = crate::cache::Settings::default();
     cache.invalidation_concurrency = neutral.invalidation_concurrency;
     cache.invalidation_queue_max = neutral.invalidation_queue_max;
@@ -203,6 +204,7 @@ fn vhost_cache_revision(vhost: &crate::vhost::Vhost) -> u64 {
     view.cache.http_invalidation_allowed_cidrs = None;
     view.cache.expose_only_hits = None;
     view.cache.expose_detailed_status = None;
+    view.cache.store_compression_level = None;
     view.load_balancing = Default::default();
     for member in &mut view.backends {
         member.weight = 1;

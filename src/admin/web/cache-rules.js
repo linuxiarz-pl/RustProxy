@@ -19,10 +19,10 @@ window.rustProxyCacheRules = (() => {
   };
   const ACTIONS = {
     request: ["pass", "cookie_pass", "lookup", "strip_cookies", "remove_named_cookies", "strip_query", "hash_header", "hash_cookie", "set_request_header", "remove_request_header"],
-    response: ["ttl", "grace", "no_store", "allow_store", "ignore_cache_control", "strip_set_cookie", "set_backend_header", "remove_backend_header"],
+    response: ["ttl", "grace", "no_store", "allow_store", "ignore_cache_control", "strip_set_cookie", "store_compression", "set_backend_header", "remove_backend_header"],
     deliver: ["set_header", "default_header", "remove_header"],
   };
-  const ASPECTS = { pass: "request_routing", cookie_pass: "request_routing", lookup: "request_routing", strip_cookies: "request_cookies", remove_named_cookies: "request_cookies", strip_query: "request_query", ttl: "ttl", grace: "grace", no_store: "store", allow_store: "store" };
+  const ASPECTS = { pass: "request_routing", cookie_pass: "request_routing", lookup: "request_routing", strip_cookies: "request_cookies", remove_named_cookies: "request_cookies", strip_query: "request_query", ttl: "ttl", grace: "grace", no_store: "store", allow_store: "store", store_compression: "store_compression" };
   const tk = (prefix, value) => t(`${prefix}${String(value).split("_").map(part => part[0].toUpperCase() + part.slice(1)).join("")}`);
   const fieldLabel = field => tk("cacheRuleField", field);
   const opLabel = op => tk("cacheRuleOp", op);
@@ -151,6 +151,7 @@ window.rustProxyCacheRules = (() => {
         case "allow_store": return "set beresp.uncacheable = false;";
         case "ignore_cache_control": return "unset beresp.http.Cache-Control;";
         case "strip_set_cookie": return "unset beresp.http.Set-Cookie;";
+        case "store_compression": return ({ gzip: "set beresp.do_gzip = true;", br: "set beresp.do_brotli = true;", identity: "set beresp.do_gunzip = true;", off: "set beresp.do_gzip = false;" })[a.encoding] || `# store ${a.encoding} (RustProxy extension)`;
         case "set_backend_header": return `set beresp.http.${a.name} = "${esc(a.value ?? "")}";`;
         case "remove_backend_header": return `unset beresp.http.${a.name};`;
         case "set_header": return `set resp.http.${a.name} = "${esc(a.value ?? "")}";`;
@@ -175,6 +176,8 @@ window.rustProxyCacheRules = (() => {
       limits.push("One or more graphical conditions have no guaranteed VCL import round-trip.");
     if (rule.actions.some(a => ["hash_cookie", "strip_query", "strip_cookies", "default_header", "ignore_cache_control"].includes(a.type)))
       limits.push("One or more graphical actions are only approximated in this VCL display.");
+    if (rule.actions.some(a => a.type === "store_compression" && ["br", "zstd"].includes(a.encoding)))
+      limits.push("Brotli/Zstandard storage is a RustProxy extension; stock Varnish only has do_gzip/do_gunzip.");
     if (rule.actions.some(a => a.type === "remove_named_cookies"))
       limits.push("remove_req_cookies() is a RustProxy extension, not standard Varnish VCL.");
     if (rule.actions.some(a => a.type === "cookie_pass"))
@@ -206,6 +209,7 @@ window.rustProxyCacheRules = (() => {
   function summary(rule) {
     const actions = rule.actions.map(a => {
       if (a.type === "ttl" || a.type === "grace") return `${actionLabel(a.type)} ${fmtDuration(a.seconds)}`;
+      if (a.type === "store_compression") return `${actionLabel(a.type)}: ${t(`cacheStoreEncoding${(a.encoding || "gzip")[0].toUpperCase()}${(a.encoding || "gzip").slice(1)}`)}`;
       if (a.type === "strip_query") return `${actionLabel(a.type)}${a.params?.length ? `: ${a.params.join(", ")}` : ""}`;
       if (a.type === "remove_named_cookies") return `${actionLabel(a.type)}: ${(a.names || []).join(", ")}`;
       if (a.type === "set_header" || a.type === "default_header" || a.type === "set_backend_header" || a.type === "set_request_header") return `${actionLabel(a.type)}: ${a.name || "-"}${a.value ? ` = ${a.value}` : ""}`;
@@ -723,6 +727,12 @@ window.rustProxyCacheRules = (() => {
           const keepOnly = el("label", undefined, "check"), box = el("input", undefined, "switch"); box.type = "checkbox"; box.checked = !!action.keep_only; keepOnly.append(box, el("span", t("cacheRuleKeepOnly")));
           box.addEventListener("change", () => { action.keep_only = box.checked; changed(); });
           params.append(listInput("params", t("cacheRuleQueryParams")), keepOnly); break;
+        }
+        case "store_compression": {
+          if (!action.encoding) action.encoding = "gzip";
+          const encoding = select([["gzip", t("cacheStoreEncodingGzip")], ["br", t("cacheStoreEncodingBr")], ["zstd", t("cacheStoreEncodingZstd")], ["identity", t("cacheStoreEncodingIdentity")], ["off", t("cacheStoreEncodingOff")]], action.encoding, t("cacheStoreCompression"));
+          encoding.addEventListener("change", () => { action.encoding = encoding.value; changed(); });
+          params.append(encoding); break;
         }
         case "hash_header": params.append(nameInput("Accept-Language")); break;
         case "hash_cookie": params.append(nameInput("lang")); break;

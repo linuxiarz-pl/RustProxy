@@ -40,7 +40,7 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 
 ## Performance and delivery
 
-- [Cache](CACHE.md): scope-aware Cache & VCL help modal from global/Vhost/Docker editors, a compact rule tester, HOT/COLD cache, RFC 9111 `Vary` matching/normalization, safe static-asset cookie exceptions, freshness, `Cache-Status` and invalidation, including per-Vhost BAN/PURGE allowlists.
+- [Cache](CACHE.md): scope-aware Cache & VCL help modal from global/Vhost/Docker editors, a compact rule tester, HOT/COLD cache, RFC 9111 `Vary` matching/normalization, safe static-asset cookie exceptions, stored compression (`do_gzip`), freshness, `Cache-Status` and invalidation, including per-Vhost BAN/PURGE allowlists.
 - [Quick rules template library](CACHE_TEMPLATE_LIBRARY.md). Searchable grouped scenarios for sessions, CDN/parent cookies, frameworks, public APIs, assets, no-store and security headers; defaults, risks and smoke tests.
 - [VCL traffic cookbook](VCL_TRAFFIC_COOKBOOK.md): 12 cookbook recipes plus a Drupal 6 prefix-cookie example, separate parent-domain and CDN cookie rules, Cookie/`Vary` variants, `curl` verification and failure modes.
 - [Complete VCL support matrix](VCL_SUPPORT_MATRIX.md): line-by-line supported, restricted, graphical-only, intentionally excluded and missing instructions, with test scenarios.

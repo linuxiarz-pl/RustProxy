@@ -1,4 +1,17 @@
 impl Cache {
+    /// Records how a cached compressed body was delivered: `decoded` for a client
+    /// that did not accept the stored encoding, otherwise sent unchanged.
+    pub fn record_hit_encoding(&self, scope: Option<(&str, &str)>, decoded: bool) {
+        if decoded {
+            &self.counters.hit_decoded
+        } else {
+            &self.counters.hit_encoded_passthrough
+        }
+        .fetch_add(1, Ordering::Relaxed);
+        if let Some((scope, domain)) = scope {
+            self.domain_stats.hit_encoding(scope, domain, decoded);
+        }
+    }
     pub fn view(&self) -> View {
         let settings = self
             .tier_settings
@@ -62,6 +75,13 @@ impl Cache {
             cold_write_bytes_active,
             cold_read_bytes_active,
             transient_bytes,
+            store_encoded: n(&self.counters.store_encoded),
+            store_decoded: n(&self.counters.store_decoded),
+            store_saved_bytes: n(&self.counters.store_saved_bytes),
+            store_encode_busy: n(&self.counters.store_encode_busy),
+            store_encode_errors: n(&self.counters.store_encode_errors),
+            hit_encoded_passthrough: n(&self.counters.hit_encoded_passthrough),
+            hit_decoded: n(&self.counters.hit_decoded),
             hit_ratio: if hits + misses > 0 {
                 hits as f64 / (hits + misses) as f64
             } else {
@@ -107,6 +127,17 @@ impl Cache {
             ("proactive_started_total", "counter", view.proactive_started),
             ("proactive_skipped_total", "counter", view.proactive_skipped),
             ("proactive_inflight", "gauge", view.proactive_inflight),
+            ("store_encoded_total", "counter", view.store_encoded),
+            ("store_decoded_total", "counter", view.store_decoded),
+            ("store_saved_bytes_total", "counter", view.store_saved_bytes),
+            ("store_encode_busy_total", "counter", view.store_encode_busy),
+            ("store_encode_errors_total", "counter", view.store_encode_errors),
+            (
+                "hit_encoded_passthrough_total",
+                "counter",
+                view.hit_encoded_passthrough,
+            ),
+            ("hit_decoded_total", "counter", view.hit_decoded),
             ("entries", "gauge", view.entries as u64),
             ("resident_bytes", "gauge", view.resident_bytes as u64),
             ("hot_logical_bytes", "gauge", view.hot_logical_bytes as u64),

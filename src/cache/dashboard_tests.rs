@@ -586,7 +586,7 @@ mod dashboard_tests {
         let totals = cache.scope_totals();
         assert_eq!(
             totals["alpha"],
-            ScopeCacheTotals { hits: 2, misses: 1, bypasses: 0, saved_body_bytes: 1000 }
+            ScopeCacheTotals { hits: 2, misses: 1, bypasses: 0, saved_body_bytes: 1000, ..Default::default() }
         );
         assert_eq!(totals["beta"].bypasses, 1);
     }

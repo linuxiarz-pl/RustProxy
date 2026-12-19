@@ -76,6 +76,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Optional caching of selected non-200 statuses (301, 308, 404, 410 and others) with explicit freshness only.
 - Bounded BAN/PURGE queue: configurable parallel maintenance slots (default 8); bursts wait up to a configurable timeout (default 5 s) before `429` with `Retry-After`.
 - Live compression with gzip, Brotli, Zstandard and deflate.
+- Stored compression in the cache (Varnish `beresp.do_gzip` / `do_gunzip`): bodies are compressed once with gzip, Brotli or Zstandard before HOT/COLD storage, one object serves every `Accept-Encoding`, compressed HITs are sent without CPU work and clients without support get a decoded copy. Global, per-Vhost and per-rule (see [Stored compression](CACHE.md#stored-compression-do_gzip-since-0510)).
 - Optional minification of JavaScript, CSS, HTML, SVG and JSON with memory budgets.
 
 - Searchable **quick-rule template gallery** in global/Vhost/Docker cache editors: grouped ready-made session/privacy, CMS/framework, CDN/parent-cookie, API/GraphQL, public TTL, static assets and response-header scenarios. Risky cache-acceleration templates are disabled until reviewed; examples are documented in [Quick rules library](CACHE_TEMPLATE_LIBRARY.md).

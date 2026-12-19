@@ -34,6 +34,10 @@ const PROXY_SECTIONS: &[(&str, &[&str])] = &[
             "stale",
             "revalidated",
             "saved_body_bytes",
+            "store_encoded",
+            "store_saved_bytes",
+            "hit_encoded_passthrough",
+            "hit_decoded",
         ],
     ),
     (
@@ -87,6 +91,9 @@ pub(super) fn history_view(status: Value, view: HistoryView) -> Value {
                 "stale",
                 "revalidated",
                 "saved_body_bytes",
+                "store_saved_bytes",
+                "hit_encoded_passthrough",
+                "hit_decoded",
             ],
         ),
         HistoryView::Transform => (

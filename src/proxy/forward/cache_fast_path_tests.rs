@@ -1683,4 +1683,130 @@ mod cache_fast_path_tests {
         task.abort();
         fixture.stop().await;
     }
+
+    #[tokio::test]
+    async fn stored_compression_fills_once_and_negotiates_every_client() {
+        use crate::compression::{decode_bytes, encode_bytes, AppliedEncoding, StoreEncoding};
+        let mut page = String::new();
+        for index in 0..300 {
+            page.push_str(&format!("<li>stored compression end-to-end row {index}</li>\n"));
+        }
+        let page = Bytes::from(page);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let requests = Arc::new(AtomicU64::new(0));
+        let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let (count, seen_inner, body) = (requests.clone(), seen.clone(), page.clone());
+        let app = Router::new().fallback(move |request: Request| {
+            let (count, seen, body) = (count.clone(), seen_inner.clone(), body.clone());
+            async move {
+                count.fetch_add(1, Ordering::Relaxed);
+                let accept = request
+                    .headers()
+                    .get("accept-encoding")
+                    .and_then(|value| value.to_str().ok())
+                    .unwrap_or("")
+                    .to_owned();
+                seen.lock().unwrap().push(accept.clone());
+                let gzip = accept.contains("gzip");
+                let payload = if gzip {
+                    Bytes::from(encode_bytes(&body, AppliedEncoding::Gzip, 6).unwrap())
+                } else {
+                    body
+                };
+                let mut response = Response::new(Body::from(payload));
+                let headers = response.headers_mut();
+                headers.insert("cache-control", HeaderValue::from_static("public, max-age=600"));
+                headers.insert("content-type", HeaderValue::from_static("text/html; charset=utf-8"));
+                headers.insert("vary", HeaderValue::from_static("Accept-Encoding"));
+                headers.insert("etag", HeaderValue::from_static("\"page-v1\""));
+                if gzip {
+                    headers.insert("content-encoding", HeaderValue::from_static("gzip"));
+                }
+                response
+            }
+        });
+        let task = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        let mut config = config_for(addr, true);
+        config.cache.store_compression = StoreEncoding::Br;
+        let fixture = Fixture::new(config).await;
+        let decode = |received: &Received| -> Vec<u8> {
+            match received.headers.get("content-encoding").map(|v| v.to_str().unwrap()) {
+                None => received.body.to_vec(),
+                Some("gzip") => decode_bytes(&received.body, AppliedEncoding::Gzip, 1 << 24).unwrap(),
+                Some("br") => decode_bytes(&received.body, AppliedEncoding::Brotli, 1 << 24).unwrap(),
+                Some("zstd") => decode_bytes(&received.body, AppliedEncoding::Zstd, 1 << 24).unwrap(),
+                Some(other) => panic!("unexpected encoding {other}"),
+            }
+        };
+
+        let miss = fixture.get("/page", &[("accept-encoding", "gzip, br")]).await;
+        assert_eq!(miss.status, StatusCode::OK);
+        assert_eq!(miss.headers["x-cache"], "MISS");
+        assert_eq!(decode(&miss), page.to_vec());
+        assert_eq!(seen.lock().unwrap().as_slice(), [String::new()]);
+
+        let mut stored = None;
+        for _ in 0..200 {
+            let hit = fixture.get("/page", &[("accept-encoding", "br")]).await;
+            if hit.headers["x-cache"] == "HIT" {
+                stored = Some(hit);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let br = stored.expect("stored compressed object");
+        assert_eq!(br.headers["content-encoding"], "br");
+        assert!(br.body.len() < page.len() / 4);
+        assert_eq!(decode(&br), page.to_vec());
+        assert!(br
+            .headers
+            .get_all("vary")
+            .iter()
+            .any(|value| value.to_str().unwrap().to_ascii_lowercase().contains("accept-encoding")));
+        assert!(!br.headers.contains_key(crate::compression::STORED_ENCODING_HEADER));
+
+        let identity = fixture.get("/page", &[]).await;
+        assert_eq!(identity.headers["x-cache"], "HIT");
+        assert!(!identity.headers.contains_key("content-encoding"));
+        assert_eq!(identity.body, page);
+        assert_eq!(
+            identity.headers["content-length"].to_str().unwrap(),
+            page.len().to_string()
+        );
+
+        let gzip = fixture.get("/page", &[("accept-encoding", "gzip")]).await;
+        assert_eq!(gzip.headers["x-cache"], "HIT");
+        assert_eq!(gzip.headers["content-encoding"], "gzip");
+        assert_eq!(decode(&gzip), page.to_vec());
+
+        let ranged = fixture
+            .get("/page", &[("accept-encoding", "br"), ("range", "bytes=0-3")])
+            .await;
+        assert_eq!(ranged.status, StatusCode::PARTIAL_CONTENT);
+        assert!(!ranged.headers.contains_key("content-encoding"));
+        assert_eq!(ranged.body, page.slice(..4));
+
+        assert_eq!(requests.load(Ordering::Relaxed), 1);
+        let view = fixture.app.cache.view();
+        assert_eq!(view.store_encoded, 1);
+        assert!(view.hit_decoded >= 2);
+        assert!(view.hit_encoded_passthrough >= 1);
+        assert!(fixture.app.cache.prometheus().contains("store_encoded_total"));
+        let scopes = fixture.app.cache.scope_totals();
+        assert_eq!(scopes.len(), 1);
+        let scope = scopes.values().next().unwrap();
+        assert_eq!(scope.store_encoded, 1);
+        assert!(scope.store_saved_bytes > 0);
+        assert!(scope.hit_decoded >= 2);
+        assert!(scope.hit_encoded_passthrough >= 1);
+        let domains = fixture.app.cache.domain_totals();
+        let domain = domains.values().flat_map(std::collections::BTreeMap::values).next().unwrap();
+        assert_eq!(domain.store_encoded, 1);
+        assert!(domain.hit_decoded >= 2);
+        task.abort();
+        fixture.stop().await;
+    }
 }

@@ -208,6 +208,8 @@
         $("cp-saved").textContent = fmtBytes(total("saved_body_bytes"));
         $("cp-tier-moves").textContent = `${number(m.hot_demotions)} ↓ / ${number(m.cold_promotions)} ↑`;
         $("cp-tier-errors").textContent = `${number(m.cold_hits)} ${t("cacheColdHits")} / ${number(m.cold_errors)} ${t("errors")} / ${number(m.cold_queue_dropped)} ${t("loggingDropped")}`;
+        $("cp-store-saved").textContent = fmtBytes(Number(m.store_saved_bytes) || 0);
+        $("cp-store-detail").textContent = `${t("cacheStoreStatCompressed")}: ${number(m.store_encoded || 0)} / ${t("cacheStoreStatPassthrough")}: ${number(m.hit_encoded_passthrough || 0)} / ${t("cacheStoreStatDecoded")}: ${number(m.hit_decoded || 0)}`;
         $("cp-expired").textContent = `${number(m.evictions)} / ${number(m.expired)}`;
         $("cp-rejected").textContent = `${t("cacheRejected")}: ${number(m.rejected_fills)} / ${t("cacheMemoryPressureShort")}: ${number(m.memory_pressure_rejections)} / ${t("cacheNukeLimitShort")}: ${number(m.hot_eviction_limited)}`;
         $("cache-domain-rows").replaceChildren(...shownGroups.map(row => {

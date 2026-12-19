@@ -332,6 +332,7 @@ async fn refresh_cache_once(
         .transform
         .as_ref()
         .is_some_and(|settings| settings.enabled)
+        || context.cache_settings.store_compression.active()
     {
         refresh_headers.remove(::http::header::ACCEPT_ENCODING);
     }

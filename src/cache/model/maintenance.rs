@@ -155,6 +155,13 @@ fn mark_cached_status(headers: &mut HeaderMap, status: StatusCode) {
 fn restore_cached_status(response: &mut Response) {
     let status = cached_status(response.headers());
     response.headers_mut().remove(CACHED_STATUS_HEADER);
+    let normalized = response
+        .headers_mut()
+        .remove(crate::compression::STORED_ENCODING_HEADER)
+        .is_some();
+    response
+        .extensions_mut()
+        .insert(crate::compression::CachedRepresentation { normalized });
     *response.status_mut() = status;
 }
 
