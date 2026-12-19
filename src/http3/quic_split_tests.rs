@@ -135,4 +135,30 @@ mod quic_split_tests {
         let _ = tokio::time::timeout(Duration::from_secs(2), drive).await;
         server_task.abort();
     }
+
+    #[test]
+    fn peer_qpack_table_capacity_is_rewritten_to_zero_in_place() {
+        use super::quic_split::{rewrite_control_prefix, Prefix};
+        // control stream type 0x00, SETTINGS frame 0x04, length 10:
+        //   QPACK_MAX_TABLE_CAPACITY (0x01) = 65536 (4-byte varint),
+        //   MAX_FIELD_SECTION_SIZE (0x06) = 16383 (2-byte varint),
+        //   QPACK_BLOCKED_STREAMS (0x07) = 0 (1 byte)
+        let original = vec![
+            0x00, 0x04, 0x0a, 0x01, 0x80, 0x01, 0x00, 0x00, 0x06, 0x7f, 0xff, 0x07, 0x00,
+        ];
+        let mut frame = original.clone();
+        assert_eq!(rewrite_control_prefix(&mut frame), Prefix::Rewritten);
+        assert_eq!(frame.len(), original.len());
+        assert_eq!(&frame[3..8], &[0x01, 0x80, 0x00, 0x00, 0x00]);
+        assert_eq!(&frame[8..], &original[8..]);
+        // Split delivery: incomplete until the whole SETTINGS payload is there.
+        for cut in 0..original.len() {
+            let mut partial = original[..cut].to_vec();
+            assert_eq!(rewrite_control_prefix(&mut partial), Prefix::Incomplete, "cut {cut}");
+        }
+        // QPACK encoder (0x02) and other unidirectional streams are untouched.
+        let mut encoder_stream = vec![0x02, 0x3f, 0xe1, 0x1f];
+        assert_eq!(rewrite_control_prefix(&mut encoder_stream), Prefix::PassThrough);
+        assert_eq!(encoder_stream, vec![0x02, 0x3f, 0xe1, 0x1f]);
+    }
 }

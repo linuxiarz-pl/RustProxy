@@ -82,7 +82,9 @@ Read the `HTTP/3 UDP effective socket buffers` startup log message. `ss` should 
 
 ### QPACK header compression (since 0.51.1)
 
-Since 0.51.1 the HTTP/3 stack (`hpx-h3` 3.x) uses the **dynamic QPACK table for response headers** when the client allows it in its SETTINGS (browsers do). Repeated response headers on one connection (`cache-control`, `content-type`, `server`, security headers, `alt-svc`) are then sent as short references instead of full strings. Request headers sent by clients are still decoded with the static table only: RustProxy advertises `QPACK_MAX_TABLE_CAPACITY = 0`, as before, so clients cannot make the proxy keep per-connection header state. Request bodies (uploads, WebSocket over HTTP/3) are still read in parallel with sending the response, so streaming behavior is unchanged. If a client reports `QPACK_DECOMPRESSION_FAILED`, check the [Troubleshooting](TROUBLESHOOTING.md) HTTP/3 entries and report the client version.
+0.51.1 moves the HTTP/3 stack to `hpx-h3` 3.x. That library would encode response headers with the **dynamic QPACK table** whenever the client allows it in its SETTINGS. Because iOS clients (Safari and Chrome on iOS) were seen closing HTTP/3 connections (`ERR_CONNECTION_CLOSED`) with that change, RustProxy keeps the behavior of earlier versions: it treats the client's `QPACK_MAX_TABLE_CAPACITY` as 0, so response headers use the static table and literals only. Request headers sent by clients are also decoded with the static table only (RustProxy advertises a capacity of 0, as before). Request bodies (uploads, WebSocket over HTTP/3) are still read in parallel with sending the response, so streaming behavior is unchanged.
+
+If an iOS or other client still fails only over HTTP/3, disable HTTP/3 on the listener to confirm (clients may remember the `Alt-Svc` advertisement for up to `alt_svc_max_age`), then check `journalctl -u rustproxy` and the stored protocol errors (`http3_*`).
 
 ## Backend protocol selection
 
