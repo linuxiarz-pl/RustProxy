@@ -91,6 +91,7 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/app/memory-breakdown.js"),
             include_str!("web/app/runtime.js"),
             include_str!("web/app/settings.js"),
+            include_str!("web/app/cache-sliders.js"),
             include_str!("web/app/local-metrics-storage.js"),
             include_str!("web/management.js"),
             include_str!("web/drafts.js"),

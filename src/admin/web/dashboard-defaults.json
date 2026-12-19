@@ -86,6 +86,7 @@
     "connection_chart",
     "wide_transform_activity",
     "wide_compression_activity",
+    "wide_cache_store_compression",
     "cache_diagnostics",
     "extra_cold_queue_memory",
     "process_diagnostics",
@@ -194,7 +195,8 @@
     "extra_cert_expiry",
     "backend_tiny",
     "process_simple",
-    "memory_breakdown"
+    "memory_breakdown",
+    "wide_cache_store_compression"
   ],
   "dashboard_density": "compact",
   "overview_samples": 600

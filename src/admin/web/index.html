@@ -3168,11 +3168,18 @@
                                         required="" /><p class="fine field-help" data-i18n="cacheCacheableStatusesHelp">200 is always stored. Other selected statuses are stored only when the response has s-maxage, max-age, Expires or a cache rule TTL. Changing the list clears the cache once.</p>
                                     </div>
                                     </div>
+                                    <h3 class="subheading cache-section-title" data-i18n="cacheSectionBypass">Cache bypass</h3>
+                                    <div class="cache-bypass-grid">
+                                    <div class="cache-bypass-item">
                                     <label class="check"><input class="switch" id="cache-query" type="checkbox" /><span
                                             data-i18n="bypassQuery">Bypass URLs with a query string</span></label><p class="fine field-help" data-i18n="bypassQueryHelp">When on, URLs with ?parameters always go to the origin (useful when query strings carry sessions or search terms).</p>
+                                    </div>
+                                    <div class="cache-bypass-item">
                                     <label data-i18n="cachePrefixes" for="cache-prefixes">Bypass path prefixes, one per
                                         line</label><textarea id="cache-prefixes" placeholder="/api/private" rows="3"
                                         spellcheck="false"></textarea><p class="fine field-help" data-i18n="cachePrefixesHelp">Requests whose path starts with one of these prefixes are never cached, e.g. /admin, /api/private, /cart.</p>
+                                    </div>
+                                    </div>
 
                                     <h3 class="subheading cache-section-title" data-i18n="cacheSectionMemory">Memory and
                                         limits</h3>
@@ -3354,7 +3361,7 @@
                                             cold storage during
                                             graceful shutdown</span></label>
                                     <div class="field-grid">
-                                        <div><label data-i18n="cacheColdPath" for="cache-cold-path">Cold path (inside
+                                        <div class="cache-cold-path-field"><label data-i18n="cacheColdPath" for="cache-cold-path">Cold path (inside
                                                 data directory)</label><input id="cache-cold-path" maxlength="256"
                                                 placeholder="cache/cold" required="" /><p class="fine field-help" data-i18n="cacheColdPathHelp">Directory for COLD files, relative to the RustProxy data directory.</p></div>
                                         <div><label data-i18n="cacheColdBytes" for="cache-cold-bytes">Cold disk budget

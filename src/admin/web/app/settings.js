@@ -50,7 +50,7 @@ function renderSettings() {
         $("cache-auto-trim-enabled").checked = c.hot_auto_trim_enabled !== false;
         $("cache-auto-trim-after").value = c.hot_auto_trim_after_seconds ?? 300;
         $("cache-auto-trim-target").value = c.hot_auto_trim_target_percent ?? 80;
-        $("cache-cold-enabled").checked = !!c.cold_enabled; $("cache-cold-path").value = c.cold_path || "cache/cold";
+        $("cache-cold-enabled").checked = !!c.cold_enabled; $("cache-cold-path").value = c.cold_path || "cache/cold"; attachColdPathField();
         $("cache-cold-bytes").value = (c.cold_max_bytes ?? 4294967296) / 1048576; $("cache-cold-entries").value = c.cold_max_entries ?? 50000; $("cache-cold-after").value = c.cold_after_seconds ?? 300;
         $("cache-cold-queue-bytes").value = (c.cold_queue_max_bytes ?? 33554432) / 1048576;
         $("cache-cold-gc-interval").value = c.cold_gc_interval_seconds ?? 60; $("cache-cold-gc-max-delete").value = c.cold_gc_max_delete ?? 256;
@@ -296,6 +296,7 @@ function setCacheColdPresetSelection(kind) {
 }
 function updateCacheMemorySizing() {
     window.rustProxySettingsFlow?.renderCache?.();
+    window.rustProxyCacheSliders?.refresh();
     const detected = effectiveCacheMemory(), badge = $("cache-memory-detected"), warning = $("cache-memory-warning");
     if (!badge || !warning) return;
     const buttons = document.querySelectorAll("[data-cache-memory-preset]");
@@ -346,6 +347,9 @@ function applyCacheMemoryPreset(kind) {
     $("cache-eviction-limit").value = preset.eviction; $("cache-cold-queue-bytes").value = preset.queue;
     setCacheMemoryPresetSelection(kind);
     setSettingsDirty("cache-form"); updateCacheMemorySizing();
+}
+function attachColdPathField() {
+    window.rustProxyAutoId?.attach($("cache-cold-path"), { suggest: () => "cache/cold", resettable: true, keys: { badge: "coldPathDefaultBadge", hint: "coldPathDefaultHint", reset: "coldPathDefaultReset", pending: "coldPathDefaultBadge" } });
 }
 function syncCacheVia() {
     const enabled = $("cache-via-enabled")?.checked;

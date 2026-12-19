@@ -967,6 +967,18 @@
     "bars": true
   },
   {
+    "id": "wide_cache_store_compression",
+    "label_key": "overviewWideCacheStoreCompression",
+    "description_key": "overviewWideCacheStoreCompressionDescription",
+    "element_selector": "[data-dashboard-widget=\"wide_cache_store_compression\"]",
+    "data_source": "status_metrics",
+    "no_data": "neutral_dash",
+    "category": "panels",
+    "default_hidden": true,
+    "display_type": "chart",
+    "bars": true
+  },
+  {
     "id": "traffic_chart",
     "label_key": "requestsPerSecond",
     "description_key": "overviewPanelTrafficDescription",

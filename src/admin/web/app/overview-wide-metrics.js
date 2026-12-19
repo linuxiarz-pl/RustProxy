@@ -49,6 +49,11 @@ window.rustProxyWideOverview = (() => {
             counters: s => [s.metrics?.compression_gzip, s.metrics?.compression_br,
             s.metrics?.compression_zstd, s.metrics?.compression_deflate]
         },
+        wide_cache_store_compression: {
+            unit: "rate", names: ["hit_encoded", "hit_decoded", "store_encoded"],
+            counters: s => [s.cache?.hit_encoded_passthrough, s.cache?.hit_decoded, s.cache?.store_encoded],
+            summary: s => { const saved = finite(s.cache?.store_saved_bytes); return saved === null ? "-" : `${t("overviewStoreSaved")} ${fmtBytes(saved)}`; }
+        },
     };
     const history = new Map(), baselines = new Map(), last = new Map();
     let revision = null;
@@ -109,7 +114,7 @@ window.rustProxyWideOverview = (() => {
             window.rustProxyChartScale.axes(`overview-wide-${id}-${config.names[0]}-line`,
                 peak, config.unit, series[0].length, { top: 17 / 150, bottom: 137 / 150 });
             const summary = $(`overview-wide-${id}-summary`);
-            if (summary) summary.textContent = config.total
+            if (summary) summary.textContent = config.summary ? config.summary(status) : config.total
                 ? format(values.every(value => value !== null) ? values.reduce((sum, value) => sum + value, 0) : null, config.unit)
                 : format(values[0], config.unit);
         }

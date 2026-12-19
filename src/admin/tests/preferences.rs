@@ -38,6 +38,7 @@ fn overview_factory_preset_matches_registry_and_operator_visibility() {
         "stream_traffic",
         "wide_cache_activity",
         "cache_outcomes",
+        "wide_cache_store_compression",
         "www_status",
         "www_requests",
         "www_top_services",

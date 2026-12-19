@@ -862,17 +862,18 @@ const rustProxyAutoId = (() => {
         return base;
     }
     const locked = input => input.readOnly || input.disabled;
-    function suggestion(state) { return unique(slugify(state.text()), state.taken()); }
+    function suggestion(state) { return state.suggest ? state.suggest() : unique(slugify(state.text()), state.taken()); }
     function paint(input, state) {
         const isLocked = locked(input), wanted = suggestion(state), value = input.value.trim(), compact = !state.open || isLocked;
         state.holder.classList.toggle("is-compact", compact);
-        state.value.textContent = value || t("autoIdPending");
+        const keys = state.keys || {};
+        state.value.textContent = value || t(keys.pending || "autoIdPending");
         state.value.classList.toggle("is-pending", !value);
-        state.badge.hidden = !state.auto || !value; state.badge.textContent = t("autoIdBadge");
+        state.badge.hidden = !state.auto || !value; state.badge.textContent = t(keys.badge || "autoIdBadge");
         state.change.hidden = isLocked; state.change.textContent = t("autoIdChange");
         state.row.hidden = !compact;
-        state.hint.hidden = compact || !state.auto; state.hint.textContent = t("autoIdHint");
-        state.reset.hidden = compact || state.auto || state.resettable === false || !wanted || wanted === value; state.reset.textContent = t("autoIdReset");
+        state.hint.hidden = compact || !state.auto; state.hint.textContent = t(keys.hint || "autoIdHint");
+        state.reset.hidden = compact || state.auto || state.resettable === false || !wanted || wanted === value; state.reset.textContent = t(keys.reset || "autoIdReset");
         const reason = typeof state.lockedReason === "function" ? state.lockedReason() : state.lockedReason;
         state.lock.hidden = !reason; state.lock.textContent = reason || "";
         state.renameNote.hidden = !state.renameKey || !state.open || isLocked; state.renameNote.textContent = state.renameKey ? t(state.renameKey) : "";
@@ -886,7 +887,9 @@ const rustProxyAutoId = (() => {
             state.holder.classList.add("auto-id-field");
             state.hint.className = "fine auto-id-hint"; state.reset.type = "button"; state.reset.className = "quiet auto-id-reset";
             state.row.className = "auto-id-row"; state.value.className = "auto-id-value"; state.badge.className = "auto-id-badge"; state.change.type = "button"; state.change.className = "quiet auto-id-change";
-            state.row.append(state.value, state.badge, state.change, state.lock); state.holder.append(state.row, state.hint, state.reset, state.renameNote);
+            state.row.append(state.value, state.badge, state.change, state.lock);
+            const help = state.holder.querySelector(":scope > .field-help");
+            if (help) help.before(state.row, state.hint, state.reset, state.renameNote); else state.holder.append(state.row, state.hint, state.reset, state.renameNote);
             input.addEventListener("input", event => { if (!event.isTrusted) return; state.auto = input.value.trim() === ""; if (state.auto) regenerate(input, state); else paint(input, state); });
             input.addEventListener("invalid", () => { if (!state.open) { state.open = true; paint(input, state); } });
             input.addEventListener("blur", () => { if (input.value.trim() && input.validity.valid) { state.open = false; paint(input, state); } });
@@ -897,14 +900,14 @@ const rustProxyAutoId = (() => {
             for (const source of options.elements || []) source.addEventListener("input", () => { const current = states.get(input); if (current) regenerate(input, current); });
         }
         state.text = options.text || (() => (options.elements || []).map(node => node.value).find(value => value.trim()) || "");
-        state.taken = options.taken || (() => []); state.resettable = options.resettable;
+        state.taken = options.taken || (() => []); state.resettable = options.resettable; state.suggest = options.suggest || null; state.keys = options.keys || null;
         if (options.original) {
             const refs = options.inUse ? options.inUse(options.original) : [];
             if (refs.length) { input.readOnly = true; state.lockedByRefs = true; } else if (state.lockedByRefs) { input.readOnly = false; state.lockedByRefs = false; }
             state.lockedReason = refs.length ? () => `${t("idRenameLocked")}: ${refs.slice(0, 4).join(", ")}${refs.length > 4 ? ` +${refs.length - 4}` : ""}` : null;
             state.renameKey = refs.length ? null : (options.renameKey || "idRenameHelp");
         } else { state.lockedReason = null; state.renameKey = null; if (state.lockedByRefs) { input.readOnly = false; state.lockedByRefs = false; } }
-        state.auto = !locked(input) && input.value.trim() === ""; state.open = false;
+        state.auto = !locked(input) && (input.value.trim() === "" || (!!state.suggest && input.value.trim() === state.suggest())); state.open = false;
         paint(input, state);
         return { refresh() { const current = states.get(input); if (current) regenerate(input, current); } };
     }
