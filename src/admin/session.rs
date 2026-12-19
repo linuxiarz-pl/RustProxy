@@ -389,6 +389,14 @@ async fn guard(State(state): State<Arc<App>>, mut request: Request, next: Next) 
     request.extensions_mut().insert(admin_origin);
     request.extensions_mut().insert(transport);
     let mut response = secure(next.run(request).await);
+    // The running version is only disclosed to an authenticated session or API credential,
+    // never on the login page or anonymous responses (the panel may be published on a Vhost).
+    if session.is_some() {
+        response.headers_mut().insert(
+            "x-rustproxy-version",
+            HeaderValue::from_static(env!("CARGO_PKG_VERSION")),
+        );
+    }
     let refresh_session_cookie = !matches!(
         path.as_str(),
         "/api/auth/logout" | "/api/auth/logout-all" | "/api/auth/password"

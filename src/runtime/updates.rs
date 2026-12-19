@@ -293,6 +293,7 @@ impl App {
             this.rate_limiter.reset();
             this.logs.configure(envelope.config.logging.clone());
             crate::logging::configure_error_log(envelope.config.error_log.clone());
+            crate::logging::configure_backend_log(envelope.config.backend_log.clone());
             this.store_snapshot(prepared, digest);
             crate::acl::dynamic::config_changed();
             tracing::info!(revision, "configuration applied");

@@ -46,7 +46,7 @@ Before 0.41.1 redirect and 404 hosts were logged to `_unmatched.jsonl` (or the s
 RustProxy now notices external rotation: about once per second it checks whether the configured path still names the open file and reopens it after `logrotate` (`create` mode), `mv` or deletion. A standard policy is enough: no `postrotate` signal and no `copytruncate` is needed:
 
 ```text
-/var/log/rustproxy/*.jsonl /var/log/rustproxy/vhosts/*.jsonl /var/log/rustproxy/error.log {
+/var/log/rustproxy/*.jsonl /var/log/rustproxy/vhosts/*.jsonl /var/log/rustproxy/error.log /var/log/rustproxy/backends.log {
     daily
     rotate 14
     compress
@@ -75,6 +75,38 @@ Plain words search stored values; quotes allow spaces, `!` negates a clause, `*`
 RustProxy can persist warnings/errors and selected protocol failures separately from access traffic. Set output level, sink and optional retention/rotation under **Settings / Logging** and related error-log controls. Access logs may use the global structured file or per-Vhost locations. Log paths must be writable by the service identity, including when running inside a container/systemd sandbox.
 
 **DNS/DDNS ACL diagnostics:** a failed DNS refresh logs `ACL DDNS resolution failed` with `hostname` and `reason` (timeout, OS resolver failure, empty or invalid A/AAAA answer). The error-file sink records this warning when enabled. Successful DNS refreshes and changes to the resolver inventory are informational events normally found via `journalctl -u rustproxy`, not warning/error records. For both successful and failed lookups, use **ACL profiles / DNS/DDNS ACL resolver status** or authenticated `GET /api/acl/dns-status` to see the last query result, permitted addresses and refresh time. A resolved name with the wrong client IP is an ACL mismatch, not a DNS error; see [Access](ACCESS.md#diagnose-dynamic-dns-access).
+
+## Backend log (`backends.log`, since 0.51.1)
+
+Backend events in the panel (for example `read_error`, `send_error`, `timeout`, HTTP 5xx) show only the latest failure per backend. To find out **why** they happen, enable the separate backend log under **Settings / Logging / Backend log**. It is off by default and configured independently from the error log:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` | write backend events to the file |
+| `path` | `/var/log/rustproxy/backends.log` | absolute or relative file path, writable by the service account |
+| `format` | `json` | `json` (one object per line) or `raw` (`timestamp level backend message key=value…`) |
+| `http_5xx` | `true` | also record responses where the backend itself returned HTTP 5xx |
+| `active_probe_failures` | `false` | also record every failed active health probe (can be noisy) |
+
+In the API and config the settings live in the `logging` section as an optional `backend_log` object next to `logging` and `error_log`; omitting it in a PUT keeps the current value.
+
+Every record carries `backend`, `origin` and, when the event belongs to a request, `request_id`, `vhost`, `method`, `host` and `path` (without the query string). Error records add `event`/`class` (`read_error`, `send_error`, `connect_error`, `timeout`, …), `detail` with the **full error chain** of the underlying cause, `elapsed_ms` and, for body errors, `phase` (`response_body` or `request_body`), `upstream_status`, `request_bytes`, `response_bytes` and `http_version`. Ejections from passive health and changes between healthy/excluded are also written. Values pass through the same secret redaction as the error log.
+
+Example of a mid-response read error:
+
+```json
+{"timestamp":"2026-12-19T10:21:07.412Z","level":"WARN","target":"backend","message":"backend error","event":"read_error","class":"read_error","detail":"read_error: error reading a body from connection: Connection reset by peer (os error 104)","elapsed_ms":"3021","phase":"response_body","upstream_status":"200","request_bytes":"0","response_bytes":"1835008","http_version":"HTTP/1.1","backend":"app-1","origin":"http://10.0.0.12:8080","request_id":"…","vhost":"shop","method":"GET","host":"shop.example.com","path":"/media/video.mp4"}
+```
+
+How to read the common causes of `read_error`:
+
+- **`Connection reset by peer`** after some bytes: the backend (or a firewall/NAT/load balancer in between) closed the connection mid-response. Check backend worker restarts/OOM kills, its own timeouts and connection limits.
+- **`connection closed before message completed`** / incomplete message: the backend promised a `Content-Length` or chunked body and ended early. Typical for crashed workers, PHP-FPM/uWSGI `max_execution_time`, or proxies with short idle timeouts.
+- **`response_bytes` = 0 with a low `elapsed_ms`**: the reused keep-alive connection had already been closed by the backend. Shorten the pooled idle timeout below the backend keep-alive timeout.
+- **Long `elapsed_ms` close to a configured limit**: a timeout on the backend side or between; compare with backend/upstream timeouts.
+- **`phase` = `request_body`**: the failure happened while sending the client upload, usually a client abort or backend upload limit.
+
+Correlate the `request_id` with **Logs / Stored Logs** and with the backend's own logs at the same timestamp. The default installer logrotate policy (`/var/log/rustproxy/*.log`) already covers `backends.log`; with your own policy, add the file as shown above. Restart the service once after upgrading to 0.51.1 so the backend log writer is started.
 
 The installed Linux deployment may configure `logrotate` for durable logs; check the installed policy rather than assuming all platforms rotate automatically. Logging is bounded/asynchronous where practical, and some records can be dropped under saturation; inspect sink drop/error counters in monitoring.
 

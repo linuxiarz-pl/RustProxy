@@ -1,13 +1,15 @@
 impl Cache {
     fn cold_root_for(&self, settings: &Settings) -> Option<PathBuf> {
-        settings
-            .cold_enabled
-            .then(|| {
-                self.data_root
-                    .as_ref()
-                    .map(|root| root.join(&settings.cold_path))
-            })
-            .flatten()
+        if !settings.cold_enabled {
+            return None;
+        }
+        let data_root = self.data_root.as_ref()?;
+        let path = Path::new(&settings.cold_path);
+        if path.is_absolute() {
+            external_cold_root(path)
+        } else {
+            Some(data_root.join(path))
+        }
     }
     fn load_cold_startup(&self) {
         let settings = self
@@ -232,4 +234,81 @@ impl Cache {
             cold.entries.insert(key, entry);
         }
     }
+}
+
+/// Marker written into a COLD directory outside the data directory. RustProxy deletes `.json`,
+/// `.body` and `.tmp` files in its COLD root, so it only adopts an external directory that is
+/// empty or already carries this marker.
+pub const COLD_DIRECTORY_MARKER: &str = ".rustproxy-cold";
+const COLD_DIRECTORY_RETRY: std::time::Duration = std::time::Duration::from_secs(30);
+
+fn external_cold_root(path: &Path) -> Option<PathBuf> {
+    static VERIFIED: std::sync::LazyLock<
+        std::sync::Mutex<HashMap<PathBuf, Result<(), std::time::Instant>>>,
+    > = std::sync::LazyLock::new(Default::default);
+    let mut verified = VERIFIED.lock().unwrap_or_else(|e| e.into_inner());
+    match verified.get(path) {
+        Some(Ok(())) => return Some(path.to_path_buf()),
+        Some(Err(at)) if at.elapsed() < COLD_DIRECTORY_RETRY => return None,
+        _ => {}
+    }
+    match prepare_external_cold_root(path) {
+        Ok(()) => {
+            verified.insert(path.to_path_buf(), Ok(()));
+            Some(path.to_path_buf())
+        }
+        Err(error) => {
+            tracing::warn!(
+                path = %path.display(),
+                %error,
+                "COLD cache directory is not usable; COLD tier stays inactive (retried every 30 s)"
+            );
+            verified.insert(path.to_path_buf(), Err(std::time::Instant::now()));
+            None
+        }
+    }
+}
+
+fn prepare_external_cold_root(path: &Path) -> std::io::Result<()> {
+    let marker = path.join(COLD_DIRECTORY_MARKER);
+    if marker.is_file() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(path)?;
+    if std::fs::read_dir(path)?.next().is_some() {
+        return Err(std::io::Error::other(format!(
+            "directory is not empty and has no {COLD_DIRECTORY_MARKER} marker; use an empty directory"
+        )));
+    }
+    std::fs::write(
+        &marker,
+        b"RustProxy COLD cache directory. Files here are managed and deleted by RustProxy.\n",
+    )
+}
+
+/// Removes everything in a COLD root. An external root (with marker) keeps the directory itself
+/// and its marker, so a mount point and its permissions survive a cache purge.
+async fn purge_cold_directory(path: &Path) -> std::io::Result<()> {
+    if !tokio::fs::try_exists(path.join(COLD_DIRECTORY_MARKER))
+        .await
+        .unwrap_or(false)
+    {
+        return tokio::fs::remove_dir_all(path).await;
+    }
+    let mut items = tokio::fs::read_dir(path).await?;
+    let mut result = Ok(());
+    while let Some(item) = items.next_entry().await? {
+        if item.file_name() == COLD_DIRECTORY_MARKER {
+            continue;
+        }
+        let outcome = if item.file_type().await?.is_dir() {
+            tokio::fs::remove_dir_all(item.path()).await
+        } else {
+            tokio::fs::remove_file(item.path()).await
+        };
+        if let Err(error) = outcome {
+            result = Err(error);
+        }
+    }
+    result
 }

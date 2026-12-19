@@ -851,4 +851,44 @@ mod tests {
         let json = serde_json::to_value(entry()).unwrap();
         assert!(json.get("redirect_host").is_none() && json.get("local_host").is_none());
     }
+
+    #[test]
+    fn error_chain_lists_sources_once_and_backend_log_defaults_stay_off() {
+        #[derive(Debug)]
+        struct Outer(std::io::Error);
+        impl std::fmt::Display for Outer {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("error reading a body from connection")
+            }
+        }
+        impl std::error::Error for Outer {
+            fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+                Some(&self.0)
+            }
+        }
+        let error = Outer(std::io::Error::other("connection closed before message completed"));
+        assert_eq!(
+            error_chain(&error),
+            "error reading a body from connection: connection closed before message completed"
+        );
+        let settings = BackendLogSettings::default();
+        assert!(!settings.enabled && settings.http_5xx && !settings.active_probe_failures);
+        assert_eq!(settings.path, "/var/log/rustproxy/backends.log");
+        assert!(settings.is_default());
+        let invalid = BackendLogSettings { enabled: true, path: " ".into(), ..settings };
+        assert!(invalid.validate().is_err());
+        let line = format_error_event(
+            &ErrorEvent {
+                timestamp: "2026-12-19T00:00:00.000Z".into(),
+                level: "WARN".into(),
+                target: "backend".into(),
+                message: "backend error".into(),
+                fields: BTreeMap::from([("class".into(), "read_error".into())]),
+            },
+            ErrorLogFormat::Json,
+        );
+        let value: Value = serde_json::from_slice(&line).unwrap();
+        assert_eq!(value["target"], "backend");
+        assert_eq!(value["class"], "read_error");
+    }
 }

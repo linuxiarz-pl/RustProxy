@@ -305,7 +305,7 @@ if let Some(pool) = &route.pool {
 if let Some(lease) = &backend_lease {
     lease.started();
     if let Some(exchange) = &exchange {
-        *exchange.backend.lock().unwrap_or_else(|e| e.into_inner()) = Some(lease.clone());
+        exchange.attach_backend(lease);
     }
 }
     (serve_stale, fill_leader)

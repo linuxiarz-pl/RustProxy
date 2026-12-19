@@ -1,4 +1,25 @@
 impl Lease {
+    pub fn set_context(&self, context: LeaseContext) {
+        let _ = self.context.set(context);
+    }
+    /// Writes a backend event with backend, origin and request fields to the backend log.
+    fn log_backend_event(
+        &self,
+        level: tracing::Level,
+        message: &str,
+        mut fields: Vec<(&'static str, String)>,
+    ) {
+        fields.push(("backend", self.member.definition.id.clone()));
+        fields.push(("origin", self.member.backend.origin.to_string()));
+        if let Some(context) = self.context.get() {
+            fields.push(("request_id", context.request_id.clone()));
+            fields.push(("vhost", context.vhost.clone()));
+            fields.push(("method", context.method.clone()));
+            fields.push(("host", context.host.clone()));
+            fields.push(("path", context.path.clone()));
+        }
+        crate::logging::backend_event(level, message, fields);
+    }
     pub fn started(&self) {
         self.member.state.requests.fetch_add(1, Ordering::Relaxed);
     }
@@ -18,6 +39,17 @@ impl Lease {
             self.member
                 .state
                 .record_failure("http_5xx", &format!("status={status}"));
+            if crate::logging::backend_log_filter().is_some_and(|filter| filter.http_5xx) {
+                self.log_backend_event(
+                    tracing::Level::WARN,
+                    "backend returned HTTP 5xx",
+                    vec![
+                        ("event", "http_5xx".into()),
+                        ("status", status.to_string()),
+                        ("elapsed_ms", elapsed.as_millis().to_string()),
+                    ],
+                );
+            }
         }
         let reason = if is_5xx
             && (!is_slow
@@ -56,6 +88,7 @@ impl Lease {
                 first_error_at_ms = first.at_ms, first_error_detail = %first.detail,
                 trigger_error_detail = %detail, failures,
                 "backend excluded from traffic");
+            self.log_ejection(reason, &first, detail, failures);
         }
         let after = self.member.state.healthy();
         if before != after {
@@ -66,12 +99,39 @@ impl Lease {
                 reason,
                 "backend health changed"
             );
+            self.log_health_change(after, reason);
         }
     }
     pub fn error(&self, reason: &'static str, elapsed: Duration) {
         self.error_detail(reason, reason, elapsed);
     }
     pub fn error_detail(&self, class: &'static str, detail: &str, elapsed: Duration) {
+        self.error_detail_with(class, detail, elapsed, Vec::new());
+    }
+    /// Like [`Self::error_detail`], with extra fields for the backend log (for example bytes
+    /// already received when a response body failed).
+    pub fn error_detail_with(
+        &self,
+        class: &'static str,
+        detail: &str,
+        elapsed: Duration,
+        extra: Vec<(&'static str, String)>,
+    ) {
+        if crate::logging::backend_log_filter().is_some() {
+            let graceful = matches!(class, "h2_graceful_goaway" | "h2_graceful_close");
+            let mut fields = vec![
+                ("event", "error".to_owned()),
+                ("class", class.to_owned()),
+                ("detail", detail.to_owned()),
+                ("elapsed_ms", elapsed.as_millis().to_string()),
+            ];
+            fields.extend(extra);
+            self.log_backend_event(
+                if graceful { tracing::Level::INFO } else { tracing::Level::WARN },
+                "backend error",
+                fields,
+            );
+        }
         if !self.error_recorded.swap(true, Ordering::Relaxed) {
             self.member.state.errors.fetch_add(1, Ordering::Relaxed);
         }
@@ -103,6 +163,7 @@ impl Lease {
                 first_error_at_ms = first.at_ms, first_error_detail = %first.detail,
                 trigger_error_detail = %detail, failures,
                 "backend excluded from traffic");
+            self.log_ejection(passive_reason, &first, detail, failures);
         }
         let after = self.member.state.healthy();
         if before != after {
@@ -113,7 +174,43 @@ impl Lease {
                 reason = passive_reason,
                 "backend health changed"
             );
+            self.log_health_change(after, passive_reason);
         }
+    }
+    fn log_ejection(&self, reason: &str, first: &FailureObservation, detail: &str, failures: u16) {
+        if crate::logging::backend_log_filter().is_none() {
+            return;
+        }
+        self.log_backend_event(
+            tracing::Level::WARN,
+            "backend excluded from traffic",
+            vec![
+                ("event", "excluded".into()),
+                ("source", "passive".into()),
+                ("reason", reason.into()),
+                ("first_error_class", first.class.into()),
+                ("first_error_at_ms", first.at_ms.to_string()),
+                ("first_error_detail", first.detail.clone()),
+                ("trigger_error_detail", detail.into()),
+                ("failures", failures.to_string()),
+            ],
+        );
+    }
+    fn log_health_change(&self, healthy: bool, reason: &str) {
+        if crate::logging::backend_log_filter().is_none() {
+            return;
+        }
+        crate::logging::backend_event(
+            if healthy { tracing::Level::INFO } else { tracing::Level::WARN },
+            "backend health changed",
+            vec![
+                ("event", if healthy { "recovered" } else { "unhealthy" }.into()),
+                ("source", "passive".into()),
+                ("reason", reason.into()),
+                ("backend", self.member.definition.id.clone()),
+                ("origin", self.member.backend.origin.to_string()),
+            ],
+        );
     }
     pub fn bytes(&self, count: u64, incoming: bool) {
         if incoming {
@@ -383,6 +480,27 @@ async fn probe(member: Arc<Member>, settings: Arc<HealthCheck>) {
     let before = member.state.healthy();
     member.state.observe_active(&settings, result, elapsed);
     let after = member.state.healthy();
+    let backend_log = crate::logging::backend_log_filter();
+    let probe_fields = |event: &'static str| {
+        vec![
+            ("event", event.to_owned()),
+            ("source", "active".to_owned()),
+            ("result", result.to_owned()),
+            ("elapsed_ms", elapsed.as_millis().to_string()),
+            ("backend", member.definition.id.clone()),
+            ("origin", member.backend.origin.to_string()),
+        ]
+    };
+    if result != "ok" && backend_log.as_ref().is_some_and(|filter| filter.active_probe_failures) {
+        crate::logging::backend_event(tracing::Level::WARN, "backend active probe failed", probe_fields("probe_failed"));
+    }
+    if backend_log.is_some() && before != after {
+        crate::logging::backend_event(
+            if after { tracing::Level::INFO } else { tracing::Level::WARN },
+            if after { "backend health changed" } else { "backend excluded from traffic" },
+            probe_fields(if after { "recovered" } else { "excluded" }),
+        );
+    }
     if before && !after {
         let first = member.state.first_active_failure();
         tracing::warn!(backend = %member.definition.id, origin = %member.backend.origin, source = "active",

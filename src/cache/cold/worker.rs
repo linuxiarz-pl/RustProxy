@@ -13,7 +13,7 @@ impl Cache {
                 }
             }
             ColdCommand::PurgeDirectory(path) => {
-                if let Err(error) = tokio::fs::remove_dir_all(&path).await {
+                if let Err(error) = purge_cold_directory(&path).await {
                     if error.kind() != std::io::ErrorKind::NotFound {
                         self.counters.cold_errors.fetch_add(1, Ordering::Relaxed);
                     }

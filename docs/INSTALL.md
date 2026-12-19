@@ -161,6 +161,8 @@ DNS SAN entries into the legacy SNI field; this does not read the private key
 or save the certificate. Manual name edits are preserved by background reads.
 See [Certificates](CERTIFICATES.md#permission-commands-and-automatic-sni-names).
 
+An absolute COLD cache directory outside `/var/lib/rustproxy` (Settings / Cache / COLD) also needs its own `ReadWritePaths=` drop-in and ownership by the service account; see [Cache](CACHE.md#cold-directory-on-another-disk-since-0510) and [deploy/README](../deploy/README.md#cold-cache-on-another-disk).
+
 To diagnose unresolved errors, run `systemctl cat rustproxy` and
 `systemctl show rustproxy -p ProtectHome -p ProtectSystem -p User -p Group`,
 check parent permissions with `namei -l /path/to/file`, and examine
@@ -251,6 +253,7 @@ docker exec rustproxy rust-proxy admin setup-token
 Inside the image the HTTP frontend binds `0.0.0.0:8080` and administration binds `127.0.0.1:9090`, so publishing port 9090 alone does not expose the panel. For remote administration, enable administration HTTPS with a certificate and an explicit non-loopback listener first, and restrict access with firewall rules.
 
 - Mount `/var/lib/rustproxy` persistently: it holds SQLite, private keys, certificate profiles and the optional COLD cache.
+- To keep COLD on another disk, mount it as a separate volume (for example `-v /mnt/disk2/rustproxy-cold:/cold`), make it writable for the image user and set the COLD path to `/cold/rustproxy` in the panel; see [Cache](CACHE.md#cold-directory-on-another-disk-since-0510).
 - Publish the HTTP/HTTPS TCP ports you use, and the matching **UDP** port when HTTP/3 is enabled.
 - The image runs without root; map low host ports with port forwarding or deliberate capabilities.
 - To discover containers on other hosts, install the separate [Docker agent](DOCKER_DISCOVERY.md).

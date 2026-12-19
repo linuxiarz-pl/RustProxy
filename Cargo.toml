@@ -1,8 +1,8 @@
 [package]
 name = "rust-proxy"
-version = "0.51.0"
+version = "0.51.1"
 edition = "2021"
-rust-version = "1.99.1"
+rust-version = "1.100.1"
 description = "RustProxy - independent reverse proxy with local administration"
 authors = ["Mateusz Gruszczyński"]
 license = "AGPL-3.0-or-later"
@@ -28,43 +28,43 @@ fs2 = "0.4.3"
 http = "1.6.0"
 http-body = "1.1.0"
 http-body-util = "0.1.5"
-hyper = { version = "1.13.0", features = ["client", "server", "http1", "http2"] }
-hyper-util = { version = "0.1.21", features = ["client-legacy", "server-auto", "http1", "http2", "tokio"] }
-rand = "0.10.4"
+hyper = { version = "1.13.1", features = ["client", "server", "http1", "http2"] }
+hyper-util = { version = "0.1.22", features = ["client-legacy", "server-auto", "http1", "http2", "tokio"] }
+rand = "0.10.5"
 regex = "1.13.2"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.154", features = ["raw_value"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
 libsqlite3-sys = { version = "0.40.0", default-features = false }
 subtle = "2.6.1"
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net", "signal", "time", "sync", "fs", "io-util", "process"] }
+tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "net", "signal", "time", "sync", "fs", "io-util", "process"] }
 tokio-util = { version = "0.7.20", features = ["rt", "io"] }
 tower = { version = "0.5.3", features = ["util"] }
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "fmt"] }
 url = "2.5.9"
 
 base64 = "0.23.1"
 sha1 = "0.11.0"
-rustls = { version = "0.23.48", default-features = false, features = ["ring", "aws_lc_rs", "std", "tls12"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "aws_lc_rs", "std", "tls12"] }
 rustls-webpki = { version = "0.103.17", default-features = false }
 ring = "0.17.14"
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
-hyper-rustls = { version = "0.27.10", default-features = false, features = ["ring", "http1", "http2", "tls12"] }
+hyper-rustls = { version = "0.27.11", default-features = false, features = ["ring", "http1", "http2", "tls12"] }
 rustls-pemfile = "2.2.0"
 webpki-roots = "1.0.12"
-rcgen = { version = "0.14.11", default-features = false, features = ["crypto", "pem", "ring"] }
+rcgen = { version = "0.14.12", default-features = false, features = ["crypto", "pem", "ring"] }
 
-httpdate = "1.0.3"
+httpdate = "1.0.4"
 tower-http = { version = "0.7.1", default-features = false, features = ["compression-gzip", "compression-br", "compression-zstd", "compression-deflate"] }
 flate2 = "1.1.11"
-brotli = "9.1.5"
+brotli = "9.1.6"
 zstd = "0.14.5"
 
-h3 = { package = "hpx-h3", version = "=2.6.1", features = ["quinn"] }
+h3 = { package = "hpx-h3", version = "=3.0.2", features = ["quinn"] }
 quinn = { version = "0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
 quinn-proto = { version = "0.11.19", default-features = false, features = ["bloom"] }
-socket2 = "0.6.5"
+socket2 = "0.6.7"
 
 metrics-process = { version = "=2.4.3", default-features = false, features = ["dummy"] }
 sysinfo = { version = "0.40.5", default-features = false, features = ["network", "system"] }
@@ -77,7 +77,7 @@ default = []
 mimalloc = ["dep:mimalloc"]
 
 [build-dependencies]
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 
 [dev-dependencies]
 tempfile = "3.27.0"

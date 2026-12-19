@@ -341,9 +341,10 @@
     if (!loggingTabs.some(button => button.dataset.loggingSettingsTab === name)) return;
     for (const button of loggingTabs) { const chosen = button.dataset.loggingSettingsTab === name; button.setAttribute("aria-selected", String(chosen)); button.tabIndex = chosen ? 0 : -1; if (chosen && focus) button.focus(); }
     document.querySelectorAll("[data-logging-settings-page]").forEach(page => page.hidden = page.dataset.loggingSettingsPage !== name);
-    const loggingForm = $("logging-form"), errorLogForm = $("error-log-form");
-    if (loggingForm) loggingForm.hidden = name === "errors";
+    const loggingForm = $("logging-form"), errorLogForm = $("error-log-form"), backendLogForm = $("backend-log-form");
+    if (loggingForm) loggingForm.hidden = name === "errors" || name === "backends";
     if (errorLogForm) errorLogForm.hidden = name !== "errors";
+    if (backendLogForm) backendLogForm.hidden = name !== "backends";
   }
   for (const button of loggingTabs) {
     button.addEventListener("click", () => selectLoggingTab(button.dataset.loggingSettingsTab));

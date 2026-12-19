@@ -197,6 +197,7 @@ async fn run(
         );
     }
     rust_proxy::logging::configure_error_log(snapshot.envelope.config.error_log.clone());
+    rust_proxy::logging::configure_backend_log(snapshot.envelope.config.backend_log.clone());
     let admin_tls_config = if headless {
         None
     } else {

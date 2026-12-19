@@ -22,7 +22,7 @@ fn invalid_headers(headers: &HeaderMap) -> bool {
         })
 }
 struct ReceiveBody {
-    stream: h3::server::RequestStream<h3::quinn::RecvStream, Bytes>,
+    stream: H3RecvStream,
     expected: Option<u64>,
     received: u64,
     data_done: bool,

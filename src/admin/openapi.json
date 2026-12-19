@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.51.0",
+    "version": "0.51.1",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -1468,6 +1468,40 @@
             },
             "description": "Optional asynchronous ERROR-only file sink. Rotation and retention are handled externally by logrotate."
           },
+          "backend_log": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "default": false
+              },
+              "path": {
+                "type": "string",
+                "default": "/var/log/rustproxy/backends.log",
+                "maxLength": 1024
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "JSON",
+                  "RAW"
+                ],
+                "default": "JSON"
+              },
+              "http_5xx": {
+                "type": "boolean",
+                "default": true,
+                "description": "Also write backend responses with status 500..599."
+              },
+              "active_probe_failures": {
+                "type": "boolean",
+                "default": false,
+                "description": "Write every failed active health probe, not only exclusions and recoveries."
+              }
+            },
+            "description": "Since 0.51.1: separate asynchronous file for backend failures with detail (read_error/send_error with the underlying error chain, timeouts, connect/TLS/DNS errors, passive exclusions, health transitions; fields backend, origin, request_id, vhost, method, host, path without query, elapsed_ms, upstream_status, request_bytes, response_bytes). Rotation is handled externally by logrotate."
+          },
           "web_services": {
             "type": "array",
             "maxItems": 128,
@@ -2601,7 +2635,9 @@
           },
           "cold_path": {
             "type": "string",
-            "default": "cache/cold"
+            "default": "cache/cold",
+            "maxLength": 256,
+            "description": "COLD directory. A relative path is inside the data directory. Since 0.51.0 an absolute path (at least two levels, not under /bin, /boot, /dev, /etc, /lib*, /proc, /root, /run, /sbin, /sys, /tmp, /usr) is also accepted, for example a separate disk. RustProxy creates it if missing and only uses it when it is empty or carries the .rustproxy-cold marker it writes on first use; otherwise the COLD tier stays inactive and a warning is logged. The service user needs write access (with systemd ProtectSystem=strict also add it to ReadWritePaths)."
           },
           "cold_max_bytes": {
             "type": "integer",
@@ -14072,7 +14108,7 @@
             }
           }
         },
-        "description": "Replaces the named section in one revision-checked, validated, durable configuration update; unrelated sections are preserved. This is a full section replacement, not a merge/patch. Use GET /api/config/{section} to read the exact value shape before PUT. logging requires {logging, error_log}; response requires {server_header, diagnostic_headers, compression}; global-security requires one GlobalSecurity object containing user_agent_blocking. The legacy standalone user-agent-blocking section and standalone error_log are not writable. Global revision conflicts return 409, even for writes to different sections; retry after fetching a new revision. PUT returns the complete updated {revision, config} envelope so the UI can refresh all sections. Origin-dependent cache policy changes still invalidate incompatible cached objects; unrelated logging/listener/administration updates do not purge the cache. See x-rustproxy-section-fields for canonical JSON field mapping. The policy section stores HttpPolicy settings.",
+        "description": "Replaces the named section in one revision-checked, validated, durable configuration update; unrelated sections are preserved. This is a full section replacement, not a merge/patch. Use GET /api/config/{section} to read the exact value shape before PUT. logging requires {logging, error_log} and accepts optional backend_log (kept unchanged when omitted); response requires {server_header, diagnostic_headers, compression}; global-security requires one GlobalSecurity object containing user_agent_blocking. The legacy standalone user-agent-blocking section and standalone error_log are not writable. Global revision conflicts return 409, even for writes to different sections; retry after fetching a new revision. PUT returns the complete updated {revision, config} envelope so the UI can refresh all sections. Origin-dependent cache policy changes still invalidate incompatible cached objects; unrelated logging/listener/administration updates do not purge the cache. See x-rustproxy-section-fields for canonical JSON field mapping. The policy section stores HttpPolicy settings.",
         "parameters": [
           {
             "name": "section",
@@ -14219,7 +14255,8 @@
           ],
           "logging": [
             "logging",
-            "error_log"
+            "error_log",
+            "backend_log"
           ],
           "global-security": [
             "global_security"
@@ -14396,7 +14433,8 @@
           ],
           "logging": [
             "logging",
-            "error_log"
+            "error_log",
+            "backend_log"
           ],
           "global-security": [
             "global_security"

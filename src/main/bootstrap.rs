@@ -425,6 +425,9 @@ fn resolve_installed_data_dir(configured: PathBuf, explicitly_configured: bool) 
 async fn application() -> Result<()> {
     let error_log = rust_proxy::logging::ErrorLogController::start();
     rust_proxy::logging::install_error_log_controller(error_log.clone())?;
+    rust_proxy::logging::install_backend_log_controller(
+        rust_proxy::logging::ErrorLogController::start(),
+    )?;
     let console_router = error_log.clone();
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| "rust_proxy=info,warn".into());

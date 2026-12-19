@@ -274,6 +274,7 @@ async fn anonymous_operational_paths_fail_closed_before_extractors() {
             .headers()
             .contains_key("access-control-allow-origin"));
         assert!(!response.headers().contains_key("server"));
+        assert!(!response.headers().contains_key("x-rustproxy-version"));
         assert_eq!(
             json_body(response).await,
             json!({"error":"auth.required"}),
@@ -371,6 +372,10 @@ async fn docs_require_the_same_session_and_do_not_redirect_schema_fetches() {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK, "{path}");
         assert_eq!(response.headers()["x-frame-options"], "DENY");
+        assert_eq!(
+            response.headers()["x-rustproxy-version"],
+            env!("CARGO_PKG_VERSION")
+        );
         assert_eq!(
             response.headers()["cache-control"],
             "private, no-store, no-cache, no-transform"

@@ -303,6 +303,7 @@ impl Pool {
                 health: member.health_settings.clone(),
                 passive_health: member.passive_settings.clone(),
                 error_recorded: AtomicBool::new(false),
+                context: std::sync::OnceLock::new(),
             }),
             cookie: None,
         })
@@ -331,6 +332,7 @@ impl Pool {
                     health: member.health_settings.clone(),
                     passive_health: member.passive_settings.clone(),
                     error_recorded: AtomicBool::new(false),
+                context: std::sync::OnceLock::new(),
                 }),
                 cookie: None,
             });
@@ -383,6 +385,7 @@ impl Pool {
                 health: selected.health_settings.clone(),
                 passive_health: selected.passive_settings.clone(),
                 error_recorded: AtomicBool::new(false),
+                context: std::sync::OnceLock::new(),
             }),
             cookie,
         })

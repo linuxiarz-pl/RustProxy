@@ -105,7 +105,17 @@ function renderSettings() {
         $("error-log-format").value = ["JSON", "RAW"].includes(errorLog.format) ? errorLog.format : "JSON";
         syncErrorLogMode();
     }
-    const sink = latestStatus?.logging?.sinks, errorSink = latestStatus?.logging?.error_file;
+    if (!settingsDirty.has("backend-log-form")) {
+        const backendLog = config.backend_log || {};
+        $("backend-log-enabled").checked = !!backendLog.enabled;
+        $("backend-log-path").value = backendLog.path || "/var/log/rustproxy/backends.log";
+        $("backend-log-format").value = ["JSON", "RAW"].includes(backendLog.format) ? backendLog.format : "JSON";
+        $("backend-log-http-5xx").checked = backendLog.http_5xx !== false;
+        $("backend-log-active-probes").checked = !!backendLog.active_probe_failures;
+        syncBackendLogMode();
+    }
+    const sink = latestStatus?.logging?.sinks, errorSink = latestStatus?.logging?.error_file, backendSink = latestStatus?.logging?.backend_file;
+    $("backend-log-status").textContent = backendSink ? `${t("loggingQueue")}: ${fmt(backendSink.queue_dropped)} ${t("loggingDropped")} / ${fmt(backendSink.written)} ${t("loggingSent")} / ${fmt(backendSink.errors)} ${t("errors")} / ${t("loggingCapacity")}: ${fmt(backendSink.queue_capacity)}` : "";
     $("logging-status").textContent = sink ? `${t("loggingFileLogstash")}: ${fmt(sink.queue_dropped)} ${t("loggingDropped")} / ${fmt(sink.sent)} ${t("loggingSent")} / ${fmt(sink.errors)} ${t("errors")} / ${t("loggingCapacity")}: ${fmt(sink.queue_capacity)}` : "";
     $("logging-loki-status").textContent = sink && sink.loki_sent !== undefined
         ? `${t("loggingLokiQueue")}: ${fmt(sink.loki_queue_dropped)} ${t("loggingDropped")} / ${fmt(sink.loki_sent)} ${t("loggingSent")} / ${fmt(sink.loki_errors)} ${t("errors")}${sink.loki_last_error ? ` / ${t("loggingLastError")}: ${sink.loki_last_error}` : ""}`
@@ -420,6 +430,10 @@ function syncLoggingFileMode() {
     $("log-file-path").disabled = !enabled || perVhost;
     $("log-file-directory").disabled = !enabled || !perVhost;
 }
+function syncBackendLogMode() {
+    const disabled = !$("backend-log-enabled").checked;
+    for (const id of ["backend-log-path", "backend-log-format", "backend-log-http-5xx", "backend-log-active-probes"]) $(id).disabled = disabled;
+}
 function syncErrorLogMode() {
     const disabled = !$("error-log-enabled").checked;
     $("error-log-path").disabled = disabled;
@@ -428,7 +442,7 @@ function syncErrorLogMode() {
 
 function syncColdCachePolicy() {
     const enabled = $("cache-cold-enabled").checked;
-    for (const id of ["cache-cold-path", "cache-cold-bytes", "cache-cold-entries", "cache-cold-queue-bytes", "cache-cold-gc-interval", "cache-cold-gc-max-delete", "cache-cold-on-idle", "cache-cold-on-age", "cache-cold-on-lru", "cache-cold-on-shutdown"]) $(id).disabled = !enabled;
+    for (const id of ["cache-cold-bytes", "cache-cold-entries", "cache-cold-queue-bytes", "cache-cold-gc-interval", "cache-cold-gc-max-delete", "cache-cold-on-idle", "cache-cold-on-age", "cache-cold-on-lru", "cache-cold-on-shutdown"]) $(id).disabled = !enabled;
     $("cache-cold-after").disabled = !enabled || !$("cache-cold-on-idle").checked;
     $("cache-cold-max-hot").disabled = !enabled || !$("cache-cold-on-age").checked;
 }
@@ -734,7 +748,7 @@ function applyLoggingPreset(name) {
     stashLoggingFormatScope();
     renderLoggingFormatOverview();
 }
-const selectLoggingSection = next => ({ logging: next.logging, error_log: next.error_log });
+const selectLoggingSection = next => ({ logging: next.logging, error_log: next.error_log, backend_log: next.backend_log });
 bindSettingsForm("logging-form", next => {
     const parseObject = id => parseJsonObjectValue($(id).value, $(id));
     const formats = collectLoggingFormats();
@@ -754,6 +768,15 @@ bindSettingsForm("error-log-form", next => {
         enabled: $("error-log-enabled").checked,
         path: $("error-log-path").value.trim(),
         format: $("error-log-format").value
+    };
+}, "logging", selectLoggingSection);
+bindSettingsForm("backend-log-form", next => {
+    next.backend_log = {
+        enabled: $("backend-log-enabled").checked,
+        path: $("backend-log-path").value.trim(),
+        format: $("backend-log-format").value,
+        http_5xx: $("backend-log-http-5xx").checked,
+        active_probe_failures: $("backend-log-active-probes").checked
     };
 }, "logging", selectLoggingSection);
 bindSettingsForm("forwarding-form", next => { next.forwarding = { trusted_proxies: $("trusted-proxies").value.split(/[\n,]/).map(s => s.trim()).filter(Boolean), trust_forwarded_proto: $("trusted-proto").checked }; }, "forwarding");
@@ -794,6 +817,7 @@ $("log-format-override").addEventListener("change", event => {
 });
 $("log-format-preset").addEventListener("change", event => applyLoggingPreset(event.target.value));
 $("error-log-enabled").addEventListener("change", syncErrorLogMode);
+$("backend-log-enabled").addEventListener("change", syncBackendLogMode);
 $("log-format-open").addEventListener("click", openLoggingBuilder);
 $("logging-format-close").addEventListener("click", () => $("logging-format-dialog").close());
 $("logging-format-cancel").addEventListener("click", () => $("logging-format-dialog").close());

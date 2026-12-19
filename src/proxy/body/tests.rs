@@ -305,6 +305,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn response_body_errors_keep_the_underlying_cause_for_the_backend() {
+        let cfg = serde_json::from_value(serde_json::json!({
+            "listeners":{"endpoints":[{"id":"http","binding":{"address":"127.0.0.1:8080"}}]},
+            "vhosts":[{
+                "id":"app","frontend":{"hosts":["app.localhost"],"listener_ids":["http"]},
+                "backends":[{"id":"only","url":"http://127.0.0.1:9000","allow_private":true}],
+                "load_balancing":{"health_check":{"mode":"off"}}
+            }]
+        }))
+        .unwrap();
+        let policy = crate::config::ValidationPolicy {
+            proxy_addr: "127.0.0.1:8080".parse().unwrap(),
+            admin_addr: "127.0.0.1:9090".parse().unwrap(),
+            tls_addr: None,
+            cert_dir: None,
+            data_dir: None,
+        };
+        let pool = crate::config::compile(cfg, 0, &policy).unwrap().pools[0].clone();
+        let lease = pool
+            .select("127.0.0.1".parse().unwrap(), &http::HeaderMap::new(), false)
+            .unwrap()
+            .lease;
+        let (exchange, _slots) = observation().await;
+        exchange.attach_backend(&lease);
+        let context = lease.context.get().expect("request context for the backend log");
+        assert_eq!((context.method.as_str(), context.path.as_str()), ("POST", "/echo"));
+        let inner = Body::from_stream(futures_util::stream::once(async {
+            Err::<Bytes, _>(std::io::Error::new(
+                std::io::ErrorKind::ConnectionReset,
+                "Connection reset by peer (os error 104)",
+            ))
+        }));
+        let mut body = MeteredBody::new(inner, exchange, Direction::Response, Duration::from_secs(1));
+        assert!(body.frame().await.unwrap().is_err());
+        let view = pool.view();
+        let member = &view["members"][0];
+        assert_eq!(member["last_failure_class"], "read_error");
+        let detail = member["last_failure_detail"].as_str().unwrap();
+        assert!(detail.starts_with("read_error: "), "{detail}");
+        assert!(detail.contains("Connection reset by peer"), "{detail}");
+    }
+
+    #[tokio::test]
     async fn completion_moves_owned_fields_but_preserves_log_identity() {
         let (exchange, slots) = observation().await;
         let logs = exchange.logs.clone();

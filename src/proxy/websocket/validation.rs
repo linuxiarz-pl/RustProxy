@@ -130,7 +130,7 @@ fn h3_io_error(error: impl std::fmt::Display) -> io::Error {
 }
 
 async fn h3_client_to_backend<W>(
-    receive: &mut h3::server::RequestStream<h3::quinn::RecvStream, Bytes>,
+    receive: &mut crate::http3::H3RecvStream,
     upstream: &mut W,
     exchange: &Exchange,
     activity: &AtomicU64,
@@ -163,7 +163,7 @@ where
 
 async fn backend_to_h3<R>(
     upstream: &mut R,
-    send: &mut h3::server::RequestStream<h3::quinn::SendStream<Bytes>, Bytes>,
+    send: &mut crate::http3::H3SendStream,
     exchange: &Exchange,
     activity: &AtomicU64,
     started: Instant,
@@ -189,8 +189,8 @@ where
 
 pub async fn run_h3(
     state: Arc<App>,
-    send: &mut h3::server::RequestStream<h3::quinn::SendStream<Bytes>, Bytes>,
-    receive: &mut h3::server::RequestStream<h3::quinn::RecvStream, Bytes>,
+    send: &mut crate::http3::H3SendStream,
+    receive: &mut crate::http3::H3RecvStream,
     tunnel: H3Tunnel,
 ) -> io::Result<()> {
     let Some(H3TunnelState {

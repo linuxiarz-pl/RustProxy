@@ -282,8 +282,7 @@ let upstream_result = loop {
     retries = retries.saturating_add(1);
     selection.lease.started();
     if let Some(exchange) = &exchange {
-        *exchange.backend.lock().unwrap_or_else(|e| e.into_inner()) =
-            Some(selection.lease.clone());
+        exchange.attach_backend(&selection.lease);
     }
     tracing::info!(
         previous_backend = %active_backend.id,

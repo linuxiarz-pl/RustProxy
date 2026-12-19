@@ -367,6 +367,56 @@ mod cold_tier_tests {
         shutdown.cancel();
     }
 
+    #[test]
+    fn cold_path_accepts_relative_and_safe_absolute_directories() {
+        for ok in ["cache/cold", "/mnt/cold", "/srv/rustproxy/cold", "/var/cache/rustproxy-cold"] {
+            assert!(valid_cold_cache_path(ok), "{ok}");
+        }
+        for bad in [
+            "", "/", "/mnt", "/etc/rustproxy", "/usr/local/cold", "/proc/x", "/root/cold",
+            "/mnt/../etc", "/mnt/./cold", "/mnt/cold/", "/tmp/cold", "../cold", "cache/../cold",
+        ] {
+            assert!(!valid_cold_cache_path(bad), "{bad}");
+        }
+    }
+
+    #[tokio::test]
+    async fn external_cold_directory_requires_empty_or_marked_directory_and_survives_purge() {
+        let data = tempfile::tempdir().unwrap();
+        let external = tempfile::tempdir().unwrap();
+        let foreign = external.path().join("foreign");
+        std::fs::create_dir_all(&foreign).unwrap();
+        std::fs::write(foreign.join("notes.json"), b"{}").unwrap();
+        assert!(external_cold_root(&foreign).is_none());
+        assert!(foreign.join("notes.json").exists(), "foreign files must never be touched");
+
+        let root = external.path().join("cold");
+        let mut settings = cold_settings();
+        settings.cold_path = root.to_string_lossy().into_owned();
+        assert!(Path::new(&settings.cold_path).is_absolute());
+        let shutdown = CancellationToken::new();
+        let cache = Cache::start(11, Some(data.path().to_path_buf()), settings.clone(), shutdown.clone());
+        let first = fill(&cache, &settings, "/one", "first-payload").await;
+        let _second = fill(&cache, &settings, "/two", "second-payload").await;
+        wait_for_cold(&cache, 1).await;
+        assert!(root.join(COLD_DIRECTORY_MARKER).is_file());
+        assert!(!data.path().join("cache").exists(), "nothing is written to the data directory");
+        shutdown.cancel();
+        drop(cache);
+
+        let restart_shutdown = CancellationToken::new();
+        let restarted = Cache::start(11, Some(data.path().to_path_buf()), settings.clone(), restart_shutdown.clone());
+        assert_eq!(restarted.view().cold_entries, 1);
+        let hit = restarted.get_tiered(&first, &settings).await.expect("cold object after restart");
+        let payload = hit.response.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(payload, Bytes::from_static(b"first-payload"));
+
+        purge_cold_directory(&root).await.unwrap();
+        assert!(root.join(COLD_DIRECTORY_MARKER).is_file(), "purge keeps the marker");
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
+        restart_shutdown.cancel();
+    }
+
     #[tokio::test]
     async fn lru_demotion_persists_and_survives_restart() {
         let dir = tempfile::tempdir().unwrap();

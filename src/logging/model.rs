@@ -371,6 +371,49 @@ impl ErrorLogSettings {
     }
 }
 
+/// Separate file for backend failures with full detail (since 0.51.1): `read_error` and other
+/// body/connection errors with the underlying error chain, timeouts, HTTP 5xx, passive ejections,
+/// health transitions and optionally failed active probes, each with backend, origin, request id,
+/// vhost, method, host and path (without query string).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct BackendLogSettings {
+    pub enabled: bool,
+    pub path: String,
+    pub format: ErrorLogFormat,
+    /// Log responses with HTTP status 500..599 from backends.
+    pub http_5xx: bool,
+    /// Log every failed active health probe (not only health transitions).
+    pub active_probe_failures: bool,
+}
+impl Default for BackendLogSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            path: "/var/log/rustproxy/backends.log".into(),
+            format: ErrorLogFormat::Json,
+            http_5xx: true,
+            active_probe_failures: false,
+        }
+    }
+}
+impl BackendLogSettings {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+    pub fn validate(&self) -> Result<()> {
+        if self.enabled {
+            ensure!(
+                !self.path.trim().is_empty()
+                    && self.path.len() <= 1024
+                    && !self.path.chars().any(char::is_control),
+                "backend_log.path must be 1..1024 bytes without controls"
+            );
+        }
+        Ok(())
+    }
+}
+
 const ERROR_LOG_QUEUE: usize = 512;
 const ERROR_LOG_RETRY: Duration = Duration::from_secs(30);
 
@@ -464,6 +507,83 @@ pub fn configure_error_log(settings: ErrorLogSettings) {
 }
 pub fn error_log_stats() -> Option<ErrorLogStats> {
     ERROR_LOG.get().map(|controller| controller.stats())
+}
+
+static BACKEND_LOG: OnceLock<Arc<ErrorLogController>> = OnceLock::new();
+static BACKEND_LOG_SETTINGS: OnceLock<ArcSwap<BackendLogSettings>> = OnceLock::new();
+
+fn backend_log_settings() -> &'static ArcSwap<BackendLogSettings> {
+    BACKEND_LOG_SETTINGS.get_or_init(|| ArcSwap::from_pointee(BackendLogSettings::default()))
+}
+pub fn install_backend_log_controller(controller: Arc<ErrorLogController>) -> Result<()> {
+    BACKEND_LOG
+        .set(controller)
+        .map_err(|_| anyhow::anyhow!("backend logger already initialized"))
+}
+pub fn configure_backend_log(settings: BackendLogSettings) {
+    if let Some(controller) = BACKEND_LOG.get() {
+        controller.configure(ErrorLogSettings {
+            enabled: settings.enabled,
+            path: settings.path.clone(),
+            format: settings.format,
+        });
+    }
+    backend_log_settings().store(Arc::new(settings));
+}
+pub fn backend_log_stats() -> Option<ErrorLogStats> {
+    BACKEND_LOG.get().map(|controller| controller.stats())
+}
+/// Which backend events are written; `None` when the backend log is off (cheap check before
+/// building an event).
+pub fn backend_log_filter() -> Option<Arc<BackendLogSettings>> {
+    BACKEND_LOG.get()?;
+    let settings = backend_log_settings().load_full();
+    settings.enabled.then_some(settings)
+}
+/// Writes one backend event. Values are redacted like the error log; callers pass paths without
+/// query strings.
+pub fn backend_event(level: Level, message: &str, fields: Vec<(&'static str, String)>) {
+    let Some(controller) = BACKEND_LOG.get() else {
+        return;
+    };
+    let fields = fields
+        .into_iter()
+        .map(|(key, value)| {
+            let value = if is_secret_field(key) {
+                "[REDACTED]".into()
+            } else {
+                redact_text(&value)
+            };
+            (key.to_owned(), value)
+        })
+        .collect();
+    controller.push(ErrorEvent {
+        timestamp: rfc3339_now(),
+        level: level.as_str().to_owned(),
+        target: "backend".into(),
+        message: message.to_owned(),
+        fields,
+    });
+}
+/// Formats an error with its `source()` chain, e.g.
+/// `error reading a body from connection: Connection reset by peer (os error 104)`.
+pub fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    let mut depth = 0;
+    while let Some(cause) = source {
+        let cause_text = cause.to_string();
+        if !text.ends_with(&cause_text) {
+            text.push_str(": ");
+            text.push_str(&cause_text);
+        }
+        source = cause.source();
+        depth += 1;
+        if depth >= 8 {
+            break;
+        }
+    }
+    text
 }
 
 #[derive(Clone)]

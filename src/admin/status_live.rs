@@ -250,7 +250,7 @@ fn live_status_payload(state: &App) -> Value {
         },
         "docker": crate::docker::dashboard_summary(&snapshot.envelope.config, &state.docker.latest()),
         "alerts": general_alerts(state),
-        "logging": {"sinks": state.logs.stats(), "error_file": crate::logging::error_log_stats()}
+        "logging": {"sinks": state.logs.stats(), "error_file": crate::logging::error_log_stats(), "backend_file": crate::logging::backend_log_stats()}
     })
 }
 

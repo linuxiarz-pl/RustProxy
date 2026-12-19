@@ -19,6 +19,7 @@ pub fn compile_with_active(
         .context("administration")?;
     config.logging.validate().context("logging")?;
     config.error_log.validate().context("error_log")?;
+    config.backend_log.validate().context("backend_log")?;
     let desired_admin = config.administration.resolved_listen(policy.admin_addr);
     ensure!(
         config.administration.listen.is_none()

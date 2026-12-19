@@ -30,6 +30,11 @@ pub struct Config {
     pub logging: crate::logging::Settings,
     #[serde(default)]
     pub error_log: crate::logging::ErrorLogSettings,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::logging::BackendLogSettings::is_default"
+    )]
+    pub backend_log: crate::logging::BackendLogSettings,
     #[serde(default)]
     pub prometheus: crate::prometheus::Settings,
     #[serde(default)]

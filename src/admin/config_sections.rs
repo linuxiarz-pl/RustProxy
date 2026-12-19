@@ -93,6 +93,7 @@ impl ConfigSection {
             Self::Logging => json!({
                 "logging": &config.logging,
                 "error_log": &config.error_log,
+                "backend_log": &config.backend_log,
             }),
             Self::GlobalSecurity => json!(&config.global_security),
             Self::Alerts => json!(&config.alerts),
@@ -206,6 +207,9 @@ impl ConfigSection {
                     serde_json::from_value(value).map_err(|error| invalid_section(name, error))?;
                 config.logging = part.logging;
                 config.error_log = part.error_log;
+                if let Some(backend_log) = part.backend_log {
+                    config.backend_log = backend_log;
+                }
             }
             Self::GlobalSecurity => {
                 let part: crate::config::GlobalSecurity =

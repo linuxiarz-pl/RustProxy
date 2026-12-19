@@ -81,8 +81,8 @@ impl Settings {
             "cache.cold_max_hot_seconds must be 5..2592000"
         );
         ensure!(
-            valid_relative_cache_path(&self.cold_path),
-            "cache.cold_path must be a simple relative path inside the data directory"
+            valid_cold_cache_path(&self.cold_path),
+            "cache.cold_path must be a simple relative path inside the data directory or an absolute path outside system directories (/, /etc, /usr, /proc, ...)"
         );
         ensure!(
             self.varnish_grace_seconds <= 604_800,
@@ -443,6 +443,38 @@ fn insert_cache_diagnostic(
     }
     headers.insert(name, value);
 }
+/// System trees that must never become a COLD root (RustProxy deletes files in its COLD root).
+const COLD_FORBIDDEN_ROOTS: &[&str] = &[
+    "bin", "boot", "dev", "etc", "lib", "lib32", "lib64", "libx32", "proc", "root", "run", "sbin",
+    "sys", "tmp", "usr",
+];
+
+fn valid_cold_cache_path(value: &str) -> bool {
+    if valid_relative_cache_path(value) {
+        return true;
+    }
+    if value.len() > 256 || !value.starts_with('/') {
+        return false;
+    }
+    if value[1..]
+        .split('/')
+        .any(|part| part.is_empty() || part == "." || part == "..")
+    {
+        return false;
+    }
+    let path = Path::new(value);
+    let mut parts = path.components();
+    if parts.next() != Some(Component::RootDir) {
+        return false;
+    }
+    let normal: Vec<_> = parts.collect();
+    if normal.len() < 2 || !normal.iter().all(|part| matches!(part, Component::Normal(_))) {
+        return false;
+    }
+    let first = normal[0].as_os_str().to_string_lossy();
+    !COLD_FORBIDDEN_ROOTS.contains(&first.as_ref())
+}
+
 fn valid_relative_cache_path(value: &str) -> bool {
     if value.is_empty() || value.len() > 256 {
         return false;

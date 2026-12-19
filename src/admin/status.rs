@@ -249,6 +249,7 @@ fn status_payload(state: &App) -> Value {
         "settings": &snapshot.envelope.config.logging,
         "sinks": state.logs.stats(),
         "error_file": crate::logging::error_log_stats(),
+        "backend_file": crate::logging::backend_log_stats(),
     });
     payload["tls"] = json!({
         "policy": &snapshot.envelope.config.tls.policy,
@@ -624,6 +625,9 @@ struct ResponseSection {
 struct LoggingSection {
     logging: crate::logging::Settings,
     error_log: crate::logging::ErrorLogSettings,
+    /// Optional so older clients that only send `logging` + `error_log` keep the backend log.
+    #[serde(default)]
+    backend_log: Option<crate::logging::BackendLogSettings>,
 }
 
 fn invalid_section(section: &str, error: serde_json::Error) -> ApiError {

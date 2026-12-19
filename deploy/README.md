@@ -49,6 +49,25 @@ bind can prevent startup; preserve a pre-change database backup and consult
 production deployment. This packaging environment did not run systemd or bind
 privileged ports through this unit.
 
+## COLD cache on another disk
+
+The unit only allows writes to `/var/lib/rustproxy`, `/var/log/rustproxy` and `/etc/rustproxy`. To move the COLD cache tier to another disk (for example `/mnt/disk2/rustproxy-cold`), prepare an empty directory owned by the service account and add it to the sandbox with a drop-in:
+
+```bash
+sudo mkdir -p /mnt/disk2/rustproxy-cold
+sudo chown rustproxy:rustproxy /mnt/disk2/rustproxy-cold
+sudo chmod 700 /mnt/disk2/rustproxy-cold
+sudo systemctl edit rustproxy   # add the lines below
+sudo systemctl restart rustproxy
+```
+
+```ini
+[Service]
+ReadWritePaths=/mnt/disk2/rustproxy-cold
+```
+
+Then set the absolute path in **Settings / Cache / COLD / COLD path** (*Change*). `ProtectHome=read-only` keeps paths under `/home` unwritable; use a mount outside `/home`. If the mount can be absent at boot, add `RequiresMountsFor=/mnt/disk2` under `[Unit]`. See [Cache](../docs/CACHE.md#cold-directory-on-another-disk-since-0510) for the safety rules.
+
 ## Optional JSON backing file (`--config`)
 
 Use `sudo systemctl edit rustproxy` to override the startup command, **not** to edit the packaged unit directly. For the `/usr/bin` installation requested below (switch to `/opt/rustproxy/current/rust-proxy` on the managed deployment), configure:

@@ -3361,9 +3361,8 @@
                                             cold storage during
                                             graceful shutdown</span></label>
                                     <div class="field-grid">
-                                        <div class="cache-cold-path-field"><label data-i18n="cacheColdPath" for="cache-cold-path">Cold path (inside
-                                                data directory)</label><input id="cache-cold-path" maxlength="256"
-                                                placeholder="cache/cold" required="" /><p class="fine field-help" data-i18n="cacheColdPathHelp">Directory for COLD files, relative to the RustProxy data directory.</p></div>
+                                        <div class="cache-cold-path-field"><label data-i18n="cacheColdPath" for="cache-cold-path">COLD path</label><input id="cache-cold-path" maxlength="256"
+                                                placeholder="cache/cold" required="" /><p class="fine field-help" data-i18n="cacheColdPathHelp">Relative path = inside the RustProxy data directory. An absolute path (for example /mnt/disk2/rustproxy-cold) puts COLD on another disk: the directory must be empty or already used by RustProxy, the service user (rustproxy) needs write access, and with the systemd unit it must be added to ReadWritePaths.</p></div>
                                         <div><label data-i18n="cacheColdBytes" for="cache-cold-bytes">Cold disk budget
                                                 (MiB)</label><input id="cache-cold-bytes" max="1048576" min="0.0625"
                                                 required="" step="0.0625" type="number" /><p class="fine field-help" data-i18n="cacheColdBytesHelp">Maximum disk space for COLD bodies and metadata. When full, the least recently used COLD objects are removed.</p></div>
@@ -3908,6 +3907,8 @@
                                         data-logging-settings-tab="format" type="button">JSON format</button>
                                     <button aria-selected="false" data-i18n="loggingTabErrors"
                                         data-logging-settings-tab="errors" type="button">Error log</button>
+                                    <button aria-selected="false" data-i18n="loggingTabBackends"
+                                        data-logging-settings-tab="backends" type="button">Backend log</button>
                                 </nav>
                                 <form class="logging-settings-subform" id="logging-form">
                                     <div data-logging-settings-page="outputs">
@@ -4138,6 +4139,30 @@
                                             </select></label>
                                     </div>
                                     <p class="fine" id="error-log-status" role="status"></p>
+                                    <div class="form-actions"><button class="primary" data-i18n="apply"
+                                            type="submit">Save</button></div>
+                                </form>
+                                <form class="logging-settings-subform" data-logging-settings-page="backends" hidden
+                                    id="backend-log-form">
+                                    <h3 class="subheading" data-i18n="backendLogTitle">Backend log</h3>
+                                    <label class="check"><input class="switch" id="backend-log-enabled"
+                                            type="checkbox" /><span data-i18n="enableSetting">Enable</span></label>
+                                    <p class="fine" data-i18n="backendLogHelp">Backend failures with full detail in a separate file: read_error and other connection or body errors with the underlying cause (for example a connection reset by the backend), timeouts, exclusions from traffic and recoveries. Each line has the backend, origin, request id, vhost, method, host and path (without query string), elapsed time and bytes already transferred.</p>
+                                    <div class="field-grid">
+                                        <label><span data-i18n="backendLogPath">Backend log path</span><input
+                                                id="backend-log-path" maxlength="1024"
+                                                placeholder="/var/log/rustproxy/backends.log" /></label>
+                                        <label><span data-i18n="errorLogFormat">Format</span><select
+                                                id="backend-log-format">
+                                                <option value="JSON">JSON</option>
+                                                <option value="RAW">RAW</option>
+                                            </select></label>
+                                    </div>
+                                    <label class="check"><input class="switch" id="backend-log-http-5xx"
+                                            type="checkbox" /><span data-i18n="backendLogHttp5xx">Also log HTTP 5xx responses from backends</span></label>
+                                    <label class="check"><input class="switch" id="backend-log-active-probes"
+                                            type="checkbox" /><span data-i18n="backendLogActiveProbes">Log every failed active health probe (not only exclusions and recoveries)</span></label>
+                                    <p class="fine" id="backend-log-status" role="status"></p>
                                     <div class="form-actions"><button class="primary" data-i18n="apply"
                                             type="submit">Save</button></div>
                                 </form>

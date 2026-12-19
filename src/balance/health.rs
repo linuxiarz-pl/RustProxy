@@ -474,4 +474,15 @@ pub struct Lease {
     health: Arc<HealthCheck>,
     passive_health: Arc<PassiveHealth>,
     error_recorded: AtomicBool,
+    /// Request that uses this lease, for the backend log (set once by the proxy).
+    pub context: std::sync::OnceLock<LeaseContext>,
+}
+/// Request identity written with backend events (path without query string).
+#[derive(Debug, Clone, Default)]
+pub struct LeaseContext {
+    pub request_id: String,
+    pub vhost: String,
+    pub method: String,
+    pub host: String,
+    pub path: String,
 }

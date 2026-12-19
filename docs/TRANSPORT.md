@@ -80,6 +80,10 @@ sudo ss -uapm | grep -A1 rust-proxy
 
 Read the `HTTP/3 UDP effective socket buffers` startup log message. `ss` should show approximately `rb4194304,tb4194304` (or larger if the OS adjusts values) when the requested size is granted. Changes to the OS maxima alone do not resize an existing socket; the configured buffer size is applied when a QUIC listener starts. High default/maxima for every program are not recommended as a substitute for explicit per-socket configuration. No specific throughput gain is guaranteed; compare H2/H3 at matched traffic before/after.
 
+### QPACK header compression (since 0.51.1)
+
+Since 0.51.1 the HTTP/3 stack (`hpx-h3` 3.x) uses the **dynamic QPACK table for response headers** when the client allows it in its SETTINGS (browsers do). Repeated response headers on one connection (`cache-control`, `content-type`, `server`, security headers, `alt-svc`) are then sent as short references instead of full strings. Request headers sent by clients are still decoded with the static table only: RustProxy advertises `QPACK_MAX_TABLE_CAPACITY = 0`, as before, so clients cannot make the proxy keep per-connection header state. Request bodies (uploads, WebSocket over HTTP/3) are still read in parallel with sending the response, so streaming behavior is unchanged. If a client reports `QPACK_DECOMPRESSION_FAILED`, check the [Troubleshooting](TROUBLESHOOTING.md) HTTP/3 entries and report the client version.
+
 ## Backend protocol selection
 
 | Backend mode | HTTPS origin | Plain HTTP origin |

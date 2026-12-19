@@ -188,6 +188,45 @@ impl Exchange {
             backend.error(reason, self.started.elapsed());
         }
     }
+    /// Records a body failure with the underlying error chain (for example
+    /// `error reading a body from connection: Connection reset by peer (os error 104)`), so the
+    /// backend log and the backend's last error show the cause, not only `read_error`.
+    fn backend_error_detail(&self, reason: &'static str, error: &axum::Error) {
+        let Some(backend) = self
+            .backend
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+        else {
+            return;
+        };
+        let detail = format!("{reason}: {}", crate::logging::error_chain(error));
+        let upstream_status = self.upstream_status.load(Ordering::Relaxed);
+        backend.error_detail_with(
+            reason,
+            &detail,
+            self.started.elapsed(),
+            vec![
+                ("phase", if reason == "read_error" { "response_body" } else { "request_body" }.into()),
+                ("upstream_status", upstream_status.to_string()),
+                ("request_bytes", self.request_bytes.load(Ordering::Relaxed).to_string()),
+                ("response_bytes", self.response_bytes.load(Ordering::Relaxed).to_string()),
+                ("http_version", self.http_version.into()),
+            ],
+        );
+    }
+    /// Stores the backend lease of this request and gives it the request identity for the
+    /// backend log.
+    pub fn attach_backend(&self, lease: &Arc<crate::balance::Lease>) {
+        lease.set_context(crate::balance::LeaseContext {
+            request_id: self.request_id.clone(),
+            vhost: self.vhost.clone().unwrap_or_default(),
+            method: self.method.clone(),
+            host: self.host.clone(),
+            path: self.path.split('?').next().unwrap_or_default().to_owned(),
+        });
+        *self.backend.lock().unwrap_or_else(|e| e.into_inner()) = Some(lease.clone());
+    }
 }
 impl Drop for Exchange {
     fn drop(&mut self) {
@@ -486,10 +525,13 @@ impl HttpBody for MeteredBody {
             Poll::Ready(Some(Err(error))) => {
                 if let Some(exchange) = &this.exchange {
                     exchange.failed.store(true, Ordering::Relaxed);
-                    exchange.backend_error(match this.direction {
-                        Direction::Request => "send_error",
-                        Direction::Response => "read_error",
-                    });
+                    exchange.backend_error_detail(
+                        match this.direction {
+                            Direction::Request => "send_error",
+                            Direction::Response => "read_error",
+                        },
+                        &error,
+                    );
                 }
                 this.finish();
                 Poll::Ready(Some(Err(error)))
