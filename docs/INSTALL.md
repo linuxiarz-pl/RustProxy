@@ -40,6 +40,8 @@ bash dev.sh test
 bash dev.sh release
 ```
 
+Since 0.51.1 `dev.sh` compares `rustc` with `rust-version` in `Cargo.toml` before building and runs `rustup update stable` automatically when the installed compiler is older (set `RUST_PROXY_SKIP_TOOLCHAIN_CHECK=1` to skip). `update.sh` refuses a binary whose `--version` differs from the source tree, so a forgotten or failed `dev.sh release` after `git pull` cannot install the previous build again.
+
 `dev.sh release` builds the application; it is not equivalent to a successful production rollout. Cargo dependencies must be available to the build environment; Swagger UI 5.33.1 is vendored in `third_party/swagger-ui-5.33.1/` and needs no download (set `SWAGGER_UI_DOWNLOAD_URL` or `SWAGGER_UI_ARCHIVE_SHA256` to build from an explicit archive instead). An example systemd unit is in `deploy/`.
 
 For a first Linux/systemd installation:

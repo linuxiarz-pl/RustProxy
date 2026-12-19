@@ -89,6 +89,32 @@ This script does not install system software or run sudo automatically.
 MISSING
     exit 127
 fi
+ensure_rust_toolchain() {
+    # Cargo.toml rust-version is the minimum compiler; dependency updates can raise it.
+    local required installed
+    required="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"].get("rust-version",""))')"
+    [[ -n "$required" ]] || return 0
+    installed="$(rustc --version 2>/dev/null | awk '$1 == "rustc" { sub(/-.*/, "", $2); print $2; exit }')"
+    if [[ -n "$installed" ]] && python3 scripts/rust_version_at_least.py "$installed" "$required"; then
+        return 0
+    fi
+    printf 'Rust %s is older than the required %s.\n' "${installed:-?}" "$required" >&2
+    if ! command -v rustup >/dev/null 2>&1; then
+        printf 'Update Rust to %s or newer (rustup is not installed; see https://rustup.rs).\n' "$required" >&2
+        exit 1
+    fi
+    printf 'Running: rustup update stable\n' >&2
+    rustup update stable
+    installed="$(rustc --version 2>/dev/null | awk '$1 == "rustc" { sub(/-.*/, "", $2); print $2; exit }')"
+    if [[ -z "$installed" ]] || ! python3 scripts/rust_version_at_least.py "$installed" "$required"; then
+        printf 'Rust is still %s after rustup update stable; %s is required. Check rust-toolchain.toml and rustup default.\n' "${installed:-?}" "$required" >&2
+        exit 1
+    fi
+    printf 'Rust updated to %s.\n' "$installed" >&2
+}
+if [[ "$mode" != "fmt" && "${RUST_PROXY_SKIP_TOOLCHAIN_CHECK:-0}" != "1" ]]; then
+    ensure_rust_toolchain
+fi
 export RUST_PROXY_DATA_DIR="${RUST_PROXY_DATA_DIR:-$ROOT/data}"
 export RUST_PROXY_PROXY_LISTEN="${RUST_PROXY_PROXY_LISTEN:-127.0.0.1:8080}"
 export RUST_PROXY_ADMIN_LISTEN="${RUST_PROXY_ADMIN_LISTEN:-127.0.0.1:9090}"

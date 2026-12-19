@@ -148,6 +148,7 @@ fi
 
 prefix="/opt/rustproxy"
 plan=0
+binary="$ROOT/target/release/rust-proxy"
 
 args=("$@")
 
@@ -165,8 +166,28 @@ for ((i = 0; i < ${#args[@]}; i++)); do
         --plan)
             plan=1
             ;;
+        --binary)
+            if ((i + 1 < ${#args[@]})); then
+                binary="${args[i + 1]}"
+                i=$((i + 1))
+            fi
+            ;;
+        --binary=*)
+            binary="${args[i]#--binary=}"
+            ;;
     esac
 done
+
+# Refuse a stale binary: after `git pull` the source version must match what was built.
+if [[ -x "$binary" && ! -L "$binary" ]]; then
+    source_version="$(python3 "$ROOT/scripts/version.py")"
+    binary_version="$("$binary" --version 2>/dev/null | awk '{ print $2; exit }' || true)"
+    if [[ "$binary_version" != "$source_version" ]]; then
+        printf 'Binary %s is version %s, but the source tree is %s.\n' "$binary" "${binary_version:-unknown}" "$source_version" >&2
+        printf 'Build it first: bash dev.sh release (checks Rust and runs rustup update stable when needed).\n' >&2
+        exit 1
+    fi
+fi
 
 python3 "$ROOT/scripts/deploy/deploy.py" update "$@"
 if ((plan)); then
