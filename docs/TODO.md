@@ -26,3 +26,61 @@ Steps:
 3. Server: reconcile backends from `upstream_address`; private-address policy; Prometheus/alerts unchanged.
 4. Panel: runtime badge, hide Docker-only actions, tag/label help.
 5. Docs: `docs/DOCKER_DISCOVERY.md` Proxmox section (token role, tags, networking), FEATURES, CHANGELOG.
+
+## Request-path performance (proxy and Web Server)
+
+State after 0.53.0 (one core, `tools/bench/bench.sh --pin`, `wrk -t1 -c64`, 6-core VM; PGO build, see [Performance](PERFORMANCE.md#profile-guided-build-pgo-0530)):
+
+| req/s | RustProxy (PGO) | Nginx 1.26.3 | HAProxy 3.0.11 |
+|---|---:|---:|---:|
+| static HTTP | 43,121 | 77,941 | - |
+| static HTTPS | 39,569 | 51,348 | - |
+| proxy HTTP | 32,609 | 38,846 | 41,339 |
+| proxy HTTPS | 30,677 | 38,704 | 40,170 |
+
+Where one static request spends its time (`perf`, one core): about 42% in the kernel (TCP, mostly `read`/`write` on the two sockets), 20-25% in RustProxy's own code, the rest in Hyper and Tokio. A static request makes 7 system calls and about 47 heap allocations; opening the file is 10-12% of the CPU. Source changes alone moved nothing measurable (mimalloc, fewer allocations, a shared per-connection context, skipping log/analytics/request-id work, larger upstream pools, `Box::pin` on nested futures: all within the roughly +-7% noise); the gain so far comes from PGO.
+
+Rules for every item below:
+
+- Measure against the previous release **built the same way** (PGO against PGO). Accept a change only when it is clearly outside the noise on the standard scenarios and does not regress any other scenario in `tools/bench/bench.sh`.
+- Behavior must not change: the path-traversal, `.ht*`, symlink, ACL and policy checks stay exactly as they are; add a test for each shortcut that skips a check.
+- Do the work in one branch and test after the whole set, not per item (single changes are below the noise).
+
+### 1. Static files (largest gap to Nginx, 55% of its speed)
+
+- **File open and metadata (10-12% CPU, most of the 7 system calls).** `src/web_server/routing.rs` `open_components` walks the path component by component, then `src/web_server/serve.rs` (calls near lines 211, 253, 304, 500) uses `opened.metadata`. Options: one `openat2` with `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS` (Linux 5.6+, fall back to the current walk on `ENOSYS`/`EPERM` so older kernels and containers keep working); a short-TTL cache of directory descriptors and file metadata (validated by `mtime`/`ino`, invalidated on reload); skipping the second `stat` when the open already returned the metadata.
+- **Small hot files from memory.** Serve files below a small size (for example 64 KiB) from a bounded in-memory cache with `mtime` revalidation instead of open + read + close per request. `InlineFileStream` (`src/web_server/response/file_body/mod.rs`) already reads small bodies inline; this removes the syscalls too. Needs an invalidation story (`mtime` granularity, `.htaccess` changes) and a memory budget in the config.
+- **`sendfile` for plain HTTP** (for large files; TLS stays on userspace rustls, kTLS was ruled out as too risky). Measure first: large files are bound by the kernel network stack and gained least from PGO (+19%).
+- **Per-request strings.** `take_routing_identity` (`src/proxy/identity.rs`) returns owned `String`s for host, original host and decoded path; `serve.rs` and `filesystem.rs` still call `to_string`/`format!`/`to_owned` on the hot path (about 7 and 4 sites). Use `Cow`/borrowed slices and `HeaderValue::from_static` for fixed headers.
+
+### 2. Request pipeline shared by proxy and Web Server
+
+- **Shrink the request future (11-13 KB).** `forward_request` in `src/proxy/forward_entry.rs` is one `async fn` of about 780 lines that keeps many locals alive across `await`. Move the synchronous prelude (CONNECT/WebSocket validation, routing identity, snapshot and policy lookup) into plain functions that return a small struct, drop big locals before the first `await`, and split the upstream part (`src/proxy/forward/upstream.rs`, `success_prepare.rs`, `success_finish.rs`) so the live state at each `await` is small. Check with `-Zprint-type-sizes` or `size_of_val` in a test. `Box::pin` on the nested futures was tried and was neutral to slightly slower.
+- **Skip cache planning when the Vhost has the cache off** (`src/proxy/forward/cache_lookup.rs`, `src/proxy/cache_helpers.rs`, `src/proxy/forward/route_cache.rs`): decide once per compiled Vhost and avoid building cache keys, Vary lists and freshness state per request. Web Server revalidation headers already do this since 0.52.0.
+- **Allocations (about 47 per request, target below 30).** Candidates: the `Exchange` (`src/proxy/body/mod.rs`) and its request id (moved, no longer cloned, since 0.53.0), header map rebuilds in `src/proxy/upstream_helpers.rs` (27 `clone()` calls), `Arc<Snapshot>` and `Arc<App>` clones per request, the `Arc<Mutex<HttpPolicyTransaction>>` created per request in `src/proxy/policy.rs` (create it lazily, only when a policy can fire), `InternalFallbackRoute` and `HttpPolicy` extensions that could move into the per-connection `ConnectionExt` (`src/server/http.rs`). First add a counting-allocator test (allocations per static and per proxied request) so the number cannot grow unnoticed.
+- **HTTP/3 and the old extension types.** HTTP/3 and the tests still insert the separate peer/local/transport/lease extensions instead of `ConnectionExt` (`src/server/http.rs`); convert them and then delete the fallback readers.
+
+### 3. Kernel and sockets (42% of the time)
+
+- Check that a small response is written with one `writev` (headers + body) and that `TCP_NODELAY` is set on accepted and upstream sockets; count segments per request against Nginx (the 0.51.2 analysis found the same count for proxied requests, so expect only small gains here).
+- Per-core accept loops with `SO_REUSEPORT` were not tried; worth a measurement with more than one core, where accept contention can show up (the current benchmark is one pinned core and cannot show it).
+
+### 4. Logging, statistics, TLS
+
+- **Statistics, access log and traffic analytics.** Removing all three entirely gave only +5% (static) and +7% (proxy), so they are low priority; if touched, use per-thread or sharded counters and a lock-free ring for the in-memory log history instead of shared locks.
+- **TLS.** HTTPS static is 8% below HTTP at keep-alive. New-connection cost (handshake, session tickets, resumption) is not measured at all, see below.
+
+### 5. Build and packaging
+
+- Train the PGO profile on more paths (WAF, ACL, authentication, WebSocket, HTTP/3, compression, large files, many Vhosts): `tools/pgo/build.sh` currently covers static, proxy, HTTPS, cache off/on and HTTP/2; HTTP/2 gained only +24%.
+- Measure PGO under the low-memory settings used by `install-debian13.sh` (no LTO, 8 codegen units); the +50-80% figures are for thin LTO with one codegen unit.
+- Evaluate LLVM BOLT (post-link layout, for example through `cargo-pgo`) on top of PGO for the packages; not measured, adds a build dependency and time.
+- Keep both packages (`rustproxy`, `rustproxy-mimalloc`) in the benchmark: record req/s and RSS for each release in `docs/PERFORMANCE.md`.
+
+### 6. Measurement gaps (do these before choosing the next optimization)
+
+- New connections per second (`wrk` with `Connection: close`, `h2load -n` with many connections) for HTTP and HTTPS against Nginx and HAProxy: only keep-alive is measured today.
+- HTTP/2 and HTTP/3 against Nginx (RustProxy HTTP/2 static: 25.7k req/s with PGO, no Nginx figure yet).
+- Production-like configuration: WAF, ACL, rate limits, compression and access log on, many Vhosts (route lookup scaling), not only the stripped-down benchmark configuration.
+- More than one core: scaling from 1 to 6 cores, to see lock and accept contention.
+- A fresh `perf` profile of the PGO binary (the current one is of a normal build) to see what is left after PGO.

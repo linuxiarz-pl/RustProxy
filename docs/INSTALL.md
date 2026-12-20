@@ -43,7 +43,13 @@ wget -qO- https://git.linuxiarz.pl/gru/RustProxy/raw/branch/master/install-debia
 
 # Explicit managed update
 wget -qO- https://git.linuxiarz.pl/gru/RustProxy/raw/branch/master/install-debian13.sh | bash -s -- update
+
+# Without the profile-guided build (quick plain build, no wrk installation), install or update
+wget -qO- https://git.linuxiarz.pl/gru/RustProxy/raw/branch/master/install-debian13.sh | RUSTPROXY_PGO=0 bash
+wget -qO- https://git.linuxiarz.pl/gru/RustProxy/raw/branch/master/install-debian13.sh | RUSTPROXY_PGO=0 bash -s -- update
 ```
+
+`RUSTPROXY_PGO=0` has to be set for the `bash` that runs the script (right before `bash`, as above; with `sudo` write `sudo RUSTPROXY_PGO=0 bash`, because `sudo` drops the environment of the calling shell). It applies to both install and update; the default is `1` (PGO). Use it on small servers, where the default single build job makes the two builds of the PGO build very slow, or when the training run cannot use the local ports 18081, 18444, 19101 and 19444.
 
 The script installs dependencies (including `wrk`), builds as an unprivileged build user, then uses the local deployment scripts. Since 0.53.0 the build is profile-guided by default (`tools/pgo/build.sh`: instrumented build, training run on 127.0.0.1, optimised build), so it compiles twice and takes about 20 minutes on 6 cores, much longer with the default single build job on a small server. If the PGO build fails, the script falls back to the plain `cargo build --release --locked`; set `RUSTPROXY_PGO=0` to skip PGO (and the `wrk` installation) from the start. Run it only on Debian 13+ and with access to its required repositories. Installing from a moving `master` branch does **not** pin a specific audited release; use a reviewed commit when reproducibility matters.
 
