@@ -374,8 +374,8 @@ pub fn rewrites_to_php(compiled: Option<&Compiled>) -> bool {
 }
 
 pub fn protected_component(compiled: Option<&Compiled>, value: &str) -> bool {
-    let lower = value.to_ascii_lowercase();
-    if lower == ".htaccess" || lower == ".htpasswd" || lower.starts_with(".ht") { return true; }
+    // ".htaccess", ".htpasswd" and every other ".ht*" name, compared without allocating.
+    if value.as_bytes().get(..3).is_some_and(|prefix| prefix.eq_ignore_ascii_case(b".ht")) { return true; }
     compiled.is_some_and(|compiled| value.eq_ignore_ascii_case(&compiled.filename))
 }
 
@@ -534,7 +534,7 @@ async fn file_test(service: &CompiledService, value: &str, kind: FileTest) -> bo
             _ => return false,
         }
     }
-    match open_components(service, components).await {
+    match open_components(service, &components).await {
         Ok(opened) => match kind { FileTest::File => opened.metadata.is_file(), FileTest::Directory => opened.metadata.is_dir(), FileTest::NonEmptyFile => opened.metadata.is_file() && opened.metadata.len() > 0 },
         Err(_) => false,
     }

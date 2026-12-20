@@ -33,12 +33,12 @@ impl ErrorFallbackRequest {
             uri: request.uri().clone(),
             version: request.version(),
             headers: request.headers().clone(),
-            transport: request.extensions().get::<Transport>().copied(),
+            transport: crate::server::conn_transport(request.extensions()),
             snapshot: snapshot.clone(),
             exchange: request.extensions().get::<Arc<Exchange>>().cloned(),
             http_policy: request.extensions().get::<HttpPolicy>().cloned(),
-            connection_lease: request.extensions().get::<Arc<ConnectionLease>>().cloned(),
-            stop: request.extensions().get::<ServerShutdown>().cloned(),
+            connection_lease: crate::server::conn_lease(request.extensions()).cloned(),
+            stop: crate::server::conn_shutdown(request.extensions()).cloned(),
             depth: request
                 .extensions()
                 .get::<InternalFallbackRoute>()

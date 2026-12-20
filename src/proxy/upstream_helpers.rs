@@ -76,11 +76,8 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
     let frontend_context = selected.frontend.clone();
     let route_context = selected.route.clone();
     request.extensions_mut().insert(selected);
-    let local = request.extensions().get::<LocalAddr>().map(|v| v.0);
-    let transport_tls = request
-        .extensions()
-        .get::<Transport>()
-        .copied()
+    let local = crate::server::conn_local(request.extensions()).map(|v| v.0);
+    let transport_tls = crate::server::conn_transport(request.extensions())
         .unwrap_or_default()
         .tls;
     request.extensions_mut().insert(snapshot.clone());
@@ -183,10 +180,8 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
             .unwrap_or_else(|| request.uri().authority().map(|v| v.as_str()).unwrap_or("")),
         253,
     );
-    let initial_client_ip = request.extensions().get::<PeerAddr>().map(|peer| {
-        request
-            .extensions()
-            .get::<Arc<crate::forwarding::PeerFormatting>>()
+    let initial_client_ip = crate::server::conn_peer(request.extensions()).map(|peer| {
+        crate::server::conn_peer_formatting(request.extensions())
             .and_then(|formatting| formatting.raw_peer_text())
             .map(str::to_owned)
             .unwrap_or_else(|| peer.0.ip().to_string())
@@ -226,7 +221,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         transform_effective_enabled: AtomicU8::new(0),
         backend: Mutex::new(None),
         id,
-        request_id: request_id.clone(),
+        request_id,
         method: request.method().to_string(),
         host,
         path: log_prefix(request.uri().path(), 256),
@@ -256,7 +251,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         traffic: state.traffic.clone(),
         _permit: permit,
     });
-    if let Ok(value) = crate::headers::header_value(&request_id) {
+    if let Ok(value) = crate::headers::header_value(&exchange.request_id) {
         request.headers_mut().insert("x-request-id", value);
     }
     request.extensions_mut().insert(exchange.clone());
@@ -358,7 +353,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
             frontend_context.as_deref(),
             local,
             transport_tls,
-            &request_id,
+            &exchange.request_id,
             &state.active_listeners.load(),
         );
         if response

@@ -1,11 +1,11 @@
 pub(crate) fn encode_lower(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut encoded = vec![0u8; bytes.len() * 2];
-    for (i, &byte) in bytes.iter().enumerate() {
-        encoded[2 * i] = HEX[(byte >> 4) as usize];
-        encoded[2 * i + 1] = HEX[(byte & 0x0f) as usize];
+    let mut encoded = String::with_capacity(bytes.len() * 2);
+    for &byte in bytes {
+        encoded.push(HEX[(byte >> 4) as usize] as char);
+        encoded.push(HEX[(byte & 0x0f) as usize] as char);
     }
-    String::from_utf8(encoded).expect("hex digits are always valid UTF-8")
+    encoded
 }
 
 #[cfg(test)]

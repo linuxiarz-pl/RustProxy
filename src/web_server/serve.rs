@@ -3,7 +3,7 @@ use super::{
     fastcgi::{
         method_not_allowed_response, php_for_path, php_response, protected_script_without_handler,
     },
-    filesystem::{list_directory_sync, path_components, secure_open_sync, FilesystemRoot},
+    filesystem::{any_component_matches, list_directory_sync, path_components, secure_open_sync, FilesystemRoot},
     htaccess,
     response::{
         add_service_headers, builtin_error_response, directory_listing, directory_redirect,
@@ -48,7 +48,7 @@ async fn resolve_script_path_info(
         }) {
             continue;
         }
-        match open_components(service, components[..=script_end].to_vec()).await {
+        match open_components(service, &components[..=script_end]).await {
             Ok(opened) if opened.metadata.is_file() => {
                 return Some((script_path, path_info.to_owned()));
             }
@@ -83,10 +83,8 @@ async fn serve_inner(
         return method_not_allowed_response();
     }
 
-    if path_components(path).ok().is_some_and(|components| {
-        components
-            .iter()
-            .any(|component| htaccess::protected_component(service.htaccess.as_ref(), component))
+    if any_component_matches(path, |component| {
+        htaccess::protected_component(service.htaccess.as_ref(), component)
     }) || htaccess::denied(service.htaccess.as_ref(), path, context.client_ip)
     {
         return builtin_error_response(StatusCode::FORBIDDEN, &method);
@@ -136,13 +134,9 @@ async fn serve_inner(
     }
     if crate::acl::validate_decoded_routing_path(&rewritten_path).is_err()
         || hardening_denied_path(service, &rewritten_path)
-        || path_components(&rewritten_path)
-            .ok()
-            .is_some_and(|components| {
-                components.iter().any(|component| {
-                    htaccess::protected_component(service.htaccess.as_ref(), component)
-                })
-            })
+        || any_component_matches(&rewritten_path, |component| {
+            htaccess::protected_component(service.htaccess.as_ref(), component)
+        })
         || htaccess::denied(
             service.htaccess.as_ref(),
             &rewritten_path,
@@ -214,7 +208,7 @@ async fn serve_inner(
         return builtin_error_response(StatusCode::FORBIDDEN, &method);
     }
     let mut request_body = Some(body);
-    let opened = match open_components(service, components.clone()).await {
+    let opened = match open_components(service, &components).await {
         Ok(opened) => opened,
         Err(error)
             if matches!(
@@ -307,7 +301,7 @@ async fn serve_inner(
     for index in htaccess::index_files(service.htaccess.as_ref(), &components, &service.index) {
         let mut candidate = components.clone();
         candidate.push(index.clone());
-        match open_components(service, candidate.clone()).await {
+        match open_components(service, &candidate).await {
             Ok(index_opened) if index_opened.metadata.is_file() => {
                 let mut script_path = effective_path.trim_end_matches('/').to_owned();
                 script_path.push('/');

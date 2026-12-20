@@ -237,3 +237,24 @@ async fn read_fastcgi_request(stream: &mut tokio::net::TcpStream) -> (Vec<u8>, V
         }
     }
 }
+
+#[test]
+fn allocation_free_component_checks_match_the_vector_based_ones() {
+    use super::filesystem::{any_component_matches, path_components};
+    let protected = |name: &str| htaccess::protected_component(None, name);
+    for path in [
+        "/", "/a", "/a/b.txt", "/.htaccess", "/a/.htpasswd", "/a/.HTAccess", "/.ht", "/a/.hX/b",
+        "/a/./b", "/a/../b", "/a\\b", "/a\0b", "a/b", "", "//a//b//", "/.h", "/.html", "/x/.ht/..",
+    ] {
+        let expected = path_components(path)
+            .ok()
+            .is_some_and(|parts| parts.iter().any(|part| protected(part)));
+        assert_eq!(any_component_matches(path, protected), expected, "path {path:?}");
+    }
+    assert!(htaccess::protected_component(None, ".HtAccess"));
+    assert!(htaccess::protected_component(None, ".htpasswd"));
+    assert!(htaccess::protected_component(None, ".htanything"));
+    assert!(!htaccess::protected_component(None, ".h"));
+    assert!(!htaccess::protected_component(None, "ht"));
+    assert!(!htaccess::protected_component(None, "index.html"));
+}

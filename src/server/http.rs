@@ -168,6 +168,57 @@ fn log_protocol_error(
 }
 #[derive(Clone)]
 pub struct ServerShutdown(pub CancellationToken);
+
+/// Per-connection request context stored as ONE request extension (one allocation per
+/// request instead of one per value). Readers go through the `conn_*` helpers below, which
+/// fall back to the individual extensions used by HTTP/2, HTTP/3 and tests.
+#[derive(Clone)]
+pub(crate) struct ConnectionExt {
+    pub peer: PeerAddr,
+    pub local: LocalAddr,
+    pub transport: Transport,
+    pub(crate) formatted_peer: Option<Arc<crate::forwarding::PeerFormatting>>,
+    pub lease: Arc<ConnectionLease>,
+    pub stop: ServerShutdown,
+}
+pub fn conn_peer(extensions: &http::Extensions) -> Option<PeerAddr> {
+    match extensions.get::<ConnectionExt>() {
+        Some(conn) => Some(conn.peer),
+        None => extensions.get::<PeerAddr>().copied(),
+    }
+}
+pub fn conn_local(extensions: &http::Extensions) -> Option<LocalAddr> {
+    match extensions.get::<ConnectionExt>() {
+        Some(conn) => Some(conn.local),
+        None => extensions.get::<LocalAddr>().copied(),
+    }
+}
+pub fn conn_transport(extensions: &http::Extensions) -> Option<Transport> {
+    match extensions.get::<ConnectionExt>() {
+        Some(conn) => Some(conn.transport),
+        None => extensions.get::<Transport>().copied(),
+    }
+}
+pub(crate) fn conn_peer_formatting(
+    extensions: &http::Extensions,
+) -> Option<&Arc<crate::forwarding::PeerFormatting>> {
+    match extensions.get::<ConnectionExt>() {
+        Some(conn) => conn.formatted_peer.as_ref(),
+        None => extensions.get::<Arc<crate::forwarding::PeerFormatting>>(),
+    }
+}
+pub fn conn_lease(extensions: &http::Extensions) -> Option<&Arc<ConnectionLease>> {
+    match extensions.get::<ConnectionExt>() {
+        Some(conn) => Some(&conn.lease),
+        None => extensions.get::<Arc<ConnectionLease>>(),
+    }
+}
+pub fn conn_shutdown(extensions: &http::Extensions) -> Option<&ServerShutdown> {
+    match extensions.get::<ConnectionExt>() {
+        Some(conn) => Some(&conn.stop),
+        None => extensions.get::<ServerShutdown>(),
+    }
+}
 #[derive(Clone)]
 enum TlsMode {
     Frontend(Arc<App>, bool),
@@ -207,9 +258,7 @@ pub fn early_data_pending<B>(request: &http::Request<B>) -> bool {
         .extensions()
         .get::<crate::tls::early::EarlyData>()
         .is_some_and(crate::tls::early::EarlyData::pending)
-        || request
-            .extensions()
-            .get::<Arc<ConnectionLease>>()
+        || conn_lease(request.extensions())
             .is_some_and(|lease| lease.early_data_pending())
 }
 impl Drop for ConnectionLease {

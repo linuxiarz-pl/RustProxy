@@ -49,16 +49,18 @@ async fn connection<I>(
         let sendfile_slots = sendfile_slots.clone();
         async move {
             let extensions = request.extensions_mut();
-            extensions.insert(PeerAddr(peer));
-            extensions.insert(LocalAddr(local));
-            extensions.insert(transport);
-            extensions.insert(formatted_peer);
-            extensions.insert(request_lease.clone());
+            extensions.insert(ConnectionExt {
+                peer: PeerAddr(peer),
+                local: LocalAddr(local),
+                transport,
+                formatted_peer: Some(formatted_peer),
+                lease: request_lease.clone(),
+                stop: ServerShutdown(request_stop.clone()),
+            });
             #[cfg(target_os = "linux")]
             if let Some(slots) = sendfile_slots {
                 extensions.insert(slots);
             }
-            extensions.insert(ServerShutdown(request_stop.clone()));
             if let Some(response) = early_data_guard(&mut request) {
                 return Ok::<_, Infallible>(response);
             }

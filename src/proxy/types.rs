@@ -59,8 +59,8 @@ async fn entry(State(state): State<Arc<App>>, request: Request) -> Response {
 }
 
 async fn dispatch(state: Arc<App>, request: Request) -> Response {
-    let peer = request.extensions().get::<PeerAddr>().copied();
-    let local = request.extensions().get::<LocalAddr>().copied();
+    let peer = crate::server::conn_peer(request.extensions());
+    let local = crate::server::conn_local(request.extensions());
     let (Some(peer), Some(local)) = (peer, local) else {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,

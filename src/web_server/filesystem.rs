@@ -122,6 +122,20 @@ pub(super) fn open_root_directory(path: &Path) -> io::Result<File> {
     }
 }
 
+/// Allocation-free equivalent of
+/// `path_components(path).ok().is_some_and(|c| c.iter().any(protected))`: an ambiguous or
+/// relative path is never reported as protected here (the caller rejects it elsewhere).
+pub(super) fn any_component_matches(path: &str, protected: impl FnMut(&str) -> bool) -> bool {
+    if !path.starts_with('/') {
+        return false;
+    }
+    let parts = || path.split('/').filter(|part| !part.is_empty());
+    if parts().any(|part| part == "." || part == ".." || part.contains('\\') || part.contains('\0')) {
+        return false;
+    }
+    parts().any(protected)
+}
+
 pub(super) fn path_components(path: &str) -> io::Result<Vec<String>> {
     if !path.starts_with('/') {
         return Err(io::Error::new(
@@ -129,7 +143,7 @@ pub(super) fn path_components(path: &str) -> io::Result<Vec<String>> {
             "path is not absolute",
         ));
     }
-    let mut result = Vec::new();
+    let mut result = Vec::with_capacity(path.bytes().filter(|byte| *byte == b'/').count());
     for part in path.split('/').filter(|part| !part.is_empty()) {
         if part == "." || part == ".." || part.contains('\\') || part.contains('\0') {
             return Err(io::Error::new(
