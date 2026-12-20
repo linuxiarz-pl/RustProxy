@@ -47,6 +47,10 @@ RustProxy ${RUSTPROXY_VERSION}
   ./dev.sh test                Check all Rust targets and run Rust tests
   ./dev.sh build               Build the development binary only
   ./dev.sh release             Build an optimized binary (target/release/rust-proxy)
+  ./dev.sh release-pgo [--features mimalloc] [--duration S]
+                              Profile-guided release build (builds twice and trains with
+                              traffic, about 20 minutes); installs the result as
+                              target/release/rust-proxy. Needs wrk, openssl, curl
   ./dev.sh fmt                 Format Rust sources with rustfmt
   ./dev.sh check               Cargo check for all targets
 
@@ -57,7 +61,7 @@ Set RUST_PROXY_DEMO=1 to explicitly start a diagnostic origin and seed a NEW dat
 Configuration options: .env.example, README.md, docs/API.md, ./dev.sh run --help.
 HELP
         exit 0 ;;
-    run|admin|token|config|tls|doctor|backup|test|build|release|fmt|check|acme) ;;
+    run|admin|token|config|tls|doctor|backup|test|build|release|release-pgo|fmt|check|acme) ;;
     *) printf 'Unknown command: %s. Use ./dev.sh help\n' "$mode" >&2; exit 2 ;;
 esac
 if [[ "$mode" == "backup" ]]; then
@@ -135,6 +139,14 @@ fi
 case "$mode" in
     check) exec cargo check --locked --all-targets "$@" ;;
     release) exec cargo build --locked --release "$@" ;;
+    release-pgo)
+        # Instrumented build, training run, profile merge, final build (tools/pgo/build.sh).
+        if command -v rustup >/dev/null 2>&1 && ! rustup component list --installed 2>/dev/null | grep -q '^llvm-tools'; then
+            printf 'Running: rustup component add llvm-tools-preview\n' >&2
+            rustup component add llvm-tools-preview
+        fi
+        export PGO_DIR="${PGO_DIR:-$CARGO_TARGET_DIR/pgo}"
+        exec tools/pgo/build.sh --out "$CARGO_TARGET_DIR/release/rust-proxy" "$@" ;;
 esac
 if [[ "$mode" == "test" ]]; then
     printf 'Checking all Rust targets before tests...\n' >&2

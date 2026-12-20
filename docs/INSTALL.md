@@ -6,7 +6,7 @@ Use maintained packages whenever possible. For custom installations, use the scr
 
 | Installation | Recommended starting point |
 | --- | --- |
-| Linux DEB/RPM (RustProxy server) | <https://re.linuxiarz.pl/> |
+| Linux DEB/RPM (RustProxy server) | <https://re.linuxiarz.pl/>; two variants, `rustproxy` and `rustproxy-mimalloc`, see [Package variants](#package-variants-rustproxy-and-rustproxy-mimalloc) |
 | Docker host discovery agent (independent DEB/RPM)po | `sudo apt install rustproxy-docker-agent` or `sudo dnf install rustproxy-docker-agent`; see [Docker discovery](DOCKER_DISCOVERY.md) |
 | OPNsense plugin | <https://rustproxy-opn.linuxiarz.pl/> |
 | Debian 13+ source bootstrap | `install-debian13.sh` from the project repository |
@@ -14,6 +14,24 @@ Use maintained packages whenever possible. For custom installations, use the scr
 | OCI container | Included `Dockerfile`; see [Docker / OCI container](#docker--oci-container) |
 
 Package/plugin instructions and maintenance policies are maintained separately from the source archive. The optional Docker agent is packaged independently of RustProxy's main service for **Linux amd64/x86_64 only**, not FreeBSD pkg. On a Docker host, the agent can also be installed manually from `docker-agent/install.sh`; the installer and packages preserve existing tokens and TLS keys. See [Docker discovery](DOCKER_DISCOVERY.md) and [agent operations](../docker-agent/README.md).
+
+## Package variants: rustproxy and rustproxy-mimalloc
+
+Since 0.53.0 the Linux repository (DEB, RPM, SUSE and Arch) publishes two packages of the same RustProxy version, both built with profile guidance (PGO, see [Performance](PERFORMANCE.md#profile-guided-build-pgo-0530)):
+
+| Package | Memory allocator | Choose it when |
+| --- | --- | --- |
+| `rustproxy` | system allocator (glibc) | the default for almost every server: lowest memory use, same speed in the standard scenarios |
+| `rustproxy-mimalloc` | [mimalloc](https://github.com/microsoft/mimalloc), compiled in (`--features mimalloc`) | the HOT cache holds many objects that are replaced constantly and the server has at least 30% RAM headroom (about 25% more memory, much higher throughput under cache turnover; see [Memory allocator](PERFORMANCE.md#memory-allocator)) |
+
+Both install the same service (`rustproxy.service`), user, `/etc/rustproxy` and `/var/lib/rustproxy`, so they **conflict** and only one can be installed. Switching keeps the configuration and data; the package manager removes the other variant and the service restarts on the new binary:
+
+```bash
+sudo apt install rustproxy-mimalloc      # or: sudo dnf install ... / sudo zypper install ... / sudo pacman -S ...
+sudo apt install rustproxy               # back to the system allocator
+```
+
+On a mimalloc build `memory_allocator` in `GET /api/status` is `null`, because the glibc statistics do not exist there. The OPNsense and FreeBSD packages have only the default allocator.
 
 ## Debian 13+ source bootstrap
 
@@ -41,6 +59,8 @@ bash dev.sh release
 ```
 
 Since 0.51.1 `dev.sh` compares `rustc` with `rust-version` in `Cargo.toml` before building and runs `rustup update stable` automatically when the installed compiler is older (set `RUST_PROXY_SKIP_TOOLCHAIN_CHECK=1` to skip). `update.sh` refuses a binary whose `--version` differs from the source tree, so a forgotten or failed `dev.sh release` after `git pull` cannot install the previous build again.
+
+For a profile-guided build, like the one used for the packages, run `bash dev.sh release-pgo` instead (add `--features mimalloc` for the mimalloc variant). It builds an instrumented binary, trains it with local traffic, rebuilds with the profile and installs the result as `target/release/rust-proxy`, so `update.sh` picks it up. It needs `wrk`, `openssl` and `curl` (and optionally `h2load`), installs the `llvm-tools-preview` rustup component when it is missing, and takes about 20 minutes on 6 cores because it compiles twice. The binary behaves exactly like a normal release build and is about 50-80% faster per core on the request path (see [Performance](PERFORMANCE.md#profile-guided-build-pgo-0530)).
 
 `dev.sh release` builds the application; it is not equivalent to a successful production rollout. Cargo dependencies must be available to the build environment; Swagger UI 5.33.1 is vendored in `third_party/swagger-ui-5.33.1/` and needs no download (set `SWAGGER_UI_DOWNLOAD_URL` or `SWAGGER_UI_ARCHIVE_SHA256` to build from an explicit archive instead). An example systemd unit is in `deploy/`.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Profile-guided optimisation (PGO) build of RustProxy.
 #
-#   tools/pgo/build.sh [--duration SECONDS]
+#   tools/pgo/build.sh [--duration SECONDS] [--features LIST] [--out FILE]
 #
 # 1. builds an instrumented binary,
 # 2. trains it with a realistic request mix on 127.0.0.1 (static files and reverse proxying,
@@ -10,21 +10,29 @@
 #
 # Result: target/pgo/use/release/rust-proxy (same features and configuration as a normal
 # release build; the profile only changes how the compiler lays out and inlines code).
+# --features LIST (or CARGO_FEATURES) builds both binaries with those Cargo features, for
+# example `--features mimalloc`; train and final build must use the same list, so one profile
+# is never shared between variants. --out FILE also copies the final binary to FILE.
 # Measured gain on one core: roughly +60..80% requests per second, see docs/PERFORMANCE.md.
 #
 # Needs: cargo with the `llvm-tools-preview` component (rustup component add
 # llvm-tools-preview), wrk, openssl, curl; h2load (nghttp2-client) is optional.
 # A full run takes about 20 minutes on 6 cores, mostly the two release builds.
-# Environment: PGO_DIR (default target/pgo), RUSTFLAGS (extra flags, kept), TRAIN_CONNS.
+# Environment: PGO_DIR (default target/pgo), RUSTFLAGS (extra flags, kept), TRAIN_CONNS,
+# CARGO_FEATURES. A toolchain other than the default is selected with RUSTUP_TOOLCHAIN.
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
 DURATION=10
+FEATURES=${CARGO_FEATURES:-}
+OUT=
 while [ $# -gt 0 ]; do
     case "$1" in
         --duration) DURATION=$2; shift 2 ;;
-        -h|--help) sed -n 2,20p "$0"; exit 0 ;;
+        --features) FEATURES=$2; shift 2 ;;
+        --out) OUT=$2; shift 2 ;;
+        -h|--help) sed -n 2,25p "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -34,6 +42,8 @@ fi
 PGO_DIR=${PGO_DIR:-$ROOT/target/pgo}
 CONNS=${TRAIN_CONNS:-64}
 EXTRA_FLAGS=${RUSTFLAGS:-}
+FEAT=()
+if [ -n "$FEATURES" ]; then FEAT=(--features "$FEATURES"); fi
 
 for tool in cargo wrk openssl curl; do
     command -v "$tool" >/dev/null 2>&1 || { echo "missing tool: $tool" >&2; exit 1; }
@@ -53,7 +63,7 @@ mkdir -p "$RAW"
 
 echo "== 1/3 instrumented build" >&2
 RUSTFLAGS="$EXTRA_FLAGS -Cprofile-generate=$RAW" \
-    cargo build --release --locked --target-dir "$PGO_DIR/gen" >&2
+    cargo build --release --locked ${FEAT[@]+"${FEAT[@]}"} --target-dir "$PGO_DIR/gen" >&2
 GEN=$PGO_DIR/gen/release/rust-proxy
 
 echo "== 2/3 training run (${DURATION}s per phase)" >&2
@@ -150,5 +160,10 @@ COUNT=$(find "$RAW" -name '*.profraw' | wc -l)
 
 echo "== 3/3 optimised build" >&2
 RUSTFLAGS="$EXTRA_FLAGS -Cprofile-use=$PGO_DIR/merged.profdata" \
-    cargo build --release --locked --target-dir "$PGO_DIR/use" >&2
+    cargo build --release --locked ${FEAT[@]+"${FEAT[@]}"} --target-dir "$PGO_DIR/use" >&2
 echo "PGO binary: $PGO_DIR/use/release/rust-proxy" >&2
+if [ -n "$OUT" ]; then
+    mkdir -p "$(dirname -- "$OUT")"
+    install -m 0755 "$PGO_DIR/use/release/rust-proxy" "$OUT"
+    echo "copied to: $OUT" >&2
+fi

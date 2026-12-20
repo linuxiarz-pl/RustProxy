@@ -27,7 +27,7 @@ The complete list is in [Feature list](docs/FEATURES.md); a 90%-scale gallery of
 
 | Platform | Method |
 | --- | --- |
-| Debian, Ubuntu, RHEL, Rocky, Alma, Fedora | DEB/RPM packages from [repo.linuxiarz.pl](https://repo.linuxiarz.pl/) |
+| Debian, Ubuntu, RHEL, Rocky, Alma, Fedora | DEB/RPM packages from [repo.linuxiarz.pl](https://repo.linuxiarz.pl/): `rustproxy` (default) or `rustproxy-mimalloc`, see [Package variants](docs/INSTALL.md#package-variants-rustproxy-and-rustproxy-mimalloc) |
 | OPNsense | Plugin from [repo.linuxiarz.pl](https://repo.linuxiarz.pl/) |
 | Debian 13+ from source | `install-debian13.sh` bootstrap script |
 | Any Linux with systemd | `cargo build --release`, then `install.sh` |
@@ -61,11 +61,12 @@ RustProxy streams requests and responses asynchronously on Tokio and Hyper. On o
 ./dev.sh check     # cargo check for all targets
 ./dev.sh test      # complete test suite
 ./dev.sh release   # optimized binary in target/release/rust-proxy
+./dev.sh release-pgo   # same, profile-guided (about 20 min, about 50-80% faster per core)
 ```
 
 Rust stable (see `rust-version` in `Cargo.toml`), a C compiler and Python 3.10+ are required. The build embeds the panel, the documentation and Swagger UI, so the binary has no runtime web dependencies.
 
-Optional memory allocator: `cargo build --release --features mimalloc` handles heavy HOT cache turnover faster but uses about 25% more memory; see [Performance](docs/PERFORMANCE.md#memory-allocator).
+Optional memory allocator: `cargo build --release --features mimalloc` (or the `rustproxy-mimalloc` package) handles heavy HOT cache turnover faster but uses about 25% more memory; see [Performance](docs/PERFORMANCE.md#memory-allocator).
 
 ## License
 

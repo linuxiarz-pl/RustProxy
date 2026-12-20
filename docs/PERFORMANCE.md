@@ -126,10 +126,15 @@ Large files are bound by the kernel network stack, so they gain least.
 
 Usage and caveats:
 
-- `tools/pgo/build.sh` needs `wrk`, `openssl`, `curl` and the `llvm-tools-preview` rustup
-  component; it takes about 20 minutes on 6 cores (two release builds). The profile is not
-  committed: it is tied to the exact source and compiler version, so build it in the same
-  pipeline that produces the release packages.
+- `./dev.sh release-pgo` runs `tools/pgo/build.sh` and installs the result as
+  `target/release/rust-proxy` (`--features mimalloc` builds the mimalloc variant; both the
+  instrumented and the final binary use the same feature list). It needs `wrk`, `openssl`, `curl`
+  and the `llvm-tools-preview` rustup component (added automatically when rustup is present);
+  it takes about 20 minutes on 6 cores (two release builds). The profile is not committed: it
+  is tied to the exact source and compiler version.
+- **The published Linux packages (`rustproxy`, `rustproxy-mimalloc`) are built this way** since
+  0.53.0, each with its own profile, so the figures above apply to them. A plain
+  `cargo build --release` or `./dev.sh release` is not profile-guided.
 - Paths that the training does not exercise (WAF rules, ACL, authentication, WebSocket,
   HTTP/3) keep working identically; they are compiled as usual and may gain less.
 - Behavior is unchanged. Run the normal test suite on the sources, and smoke-test the PGO
@@ -158,6 +163,8 @@ Choose mimalloc only when all of these apply:
 - the HOT cache holds many objects that are replaced constantly (high eviction rate on the **Cache** page);
 - throughput under that turnover matters more than memory;
 - the server has at least 30% RAM headroom above the configured HOT cache size.
+
+The repository publishes both variants as separate packages, `rustproxy` (system allocator) and `rustproxy-mimalloc`; they conflict, share the service and data directories, and can be switched without losing configuration (see [Package variants](INSTALL.md#package-variants-rustproxy-and-rustproxy-mimalloc)). Both are profile-guided builds.
 
 Otherwise keep the default. The system allocator returns memory from evicted cache entries to the operating system shortly after eviction, so process memory stays close to the configured cache size.
 
