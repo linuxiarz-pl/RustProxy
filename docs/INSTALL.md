@@ -45,7 +45,7 @@ wget -qO- https://git.linuxiarz.pl/gru/RustProxy/raw/branch/master/install-debia
 wget -qO- https://git.linuxiarz.pl/gru/RustProxy/raw/branch/master/install-debian13.sh | bash -s -- update
 ```
 
-The script installs dependencies, builds with `cargo build --release --locked` as an unprivileged build user, then uses the local deployment scripts. Run it only on Debian 13+ and with access to its required repositories. Installing from a moving `master` branch does **not** pin a specific audited release; use a reviewed commit when reproducibility matters.
+The script installs dependencies (including `wrk`), builds as an unprivileged build user, then uses the local deployment scripts. Since 0.53.0 the build is profile-guided by default (`tools/pgo/build.sh`: instrumented build, training run on 127.0.0.1, optimised build), so it compiles twice and takes about 20 minutes on 6 cores, much longer with the default single build job on a small server. If the PGO build fails, the script falls back to the plain `cargo build --release --locked`; set `RUSTPROXY_PGO=0` to skip PGO (and the `wrk` installation) from the start. Run it only on Debian 13+ and with access to its required repositories. Installing from a moving `master` branch does **not** pin a specific audited release; use a reviewed commit when reproducibility matters.
 
 ## Build from the source
 

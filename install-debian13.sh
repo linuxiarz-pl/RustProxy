@@ -25,6 +25,11 @@ Environment:
   RUSTPROXY_ALLOW_REMOTE_ADMIN  Set to 1 only to permit plain-HTTP non-loopback admin on first install
   RUSTPROXY_PREFIX         Managed install prefix (default /opt/rustproxy)
   RUSTPROXY_BUILD_JOBS     Cargo jobs for low-memory builds (default 1)
+  RUSTPROXY_PGO            1 (default) builds with profile-guided optimisation (PGO): the
+                           release build runs twice with a local training run in between, so
+                           it takes much longer (about 20 minutes on 6 cores) and installs wrk.
+                           Set 0 for a plain release build. If the PGO build fails, the
+                           bootstrap falls back to the plain build.
 
 The bootstrap installs/updates the builder Rust toolchain only when required
 by Cargo.toml (and respects rust-toolchain.toml, if present).
@@ -74,7 +79,18 @@ echo "RustProxy bootstrap mode: $MODE"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y build-essential gcc git ca-certificates python3 python3-venv python3-pip pkg-config wget sudo logrotate
+apt-get install -y build-essential gcc git ca-certificates python3 python3-venv python3-pip pkg-config wget sudo logrotate curl openssl
+PGO="${RUSTPROXY_PGO:-1}"
+if [[ "$PGO" != "0" && "$PGO" != "1" ]]; then
+  echo "RUSTPROXY_PGO must be 0 or 1." >&2
+  exit 1
+fi
+if [[ "$PGO" == "1" ]]; then
+  # wrk drives the training run of the profile-guided build; h2load (nghttp2-client) is optional.
+  apt-get install -y wrk || echo "WARNING: wrk could not be installed; building without PGO." >&2
+  apt-get install -y nghttp2-client || true
+  command -v wrk >/dev/null 2>&1 || PGO=0
+fi
 created_builder=0
 if [[ -n ${SUDO_USER:-} && ${SUDO_USER} != root ]] && id "${SUDO_USER}" >/dev/null 2>&1; then
   builder=${SUDO_USER}
@@ -206,11 +222,30 @@ if [[ "$builder" == rustproxy-build ]]; then
   run_builder rm -rf -- "$builder_home/.cargo/registry/src" "$builder_home/.cargo/git/checkouts"
 fi
 
-run_builder env RUSTUP_TOOLCHAIN="$build_toolchain" \
-  CARGO_BUILD_JOBS="$BUILD_JOBS" \
-  CARGO_PROFILE_RELEASE_LTO=false \
-  CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8 \
-  bash -c 'cd "$1" && exec cargo build --release --locked' _ "$work/RustProxy"
+build_env=(
+  RUSTUP_TOOLCHAIN="$build_toolchain"
+  CARGO_BUILD_JOBS="$BUILD_JOBS"
+  CARGO_PROFILE_RELEASE_LTO=false
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS=8
+)
+pgo_done=0
+if [[ "$PGO" == "1" ]]; then
+  # Profile-guided build: instrumented build, training run on 127.0.0.1, optimised build.
+  # It installs target/release/rust-proxy itself; any failure falls back to the plain build.
+  echo "Building with PGO (two release builds and a training run; this takes a while)."
+  if run_builder rustup component add llvm-tools-preview --toolchain "$build_toolchain" \
+     && run_builder env "${build_env[@]}" \
+        bash -c 'cd "$1" && exec tools/pgo/build.sh --out target/release/rust-proxy' _ "$work/RustProxy"; then
+    pgo_done=1
+  else
+    echo "WARNING: the PGO build failed; falling back to the plain release build." >&2
+    run_builder rm -rf -- "$work/RustProxy/target"
+  fi
+fi
+if [[ "$pgo_done" != "1" ]]; then
+  run_builder env "${build_env[@]}" \
+    bash -c 'cd "$1" && exec cargo build --release --locked' _ "$work/RustProxy"
+fi
 
 cd "$work/RustProxy"
 if [[ "$MODE" == install ]]; then
