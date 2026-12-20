@@ -189,4 +189,30 @@ mod tests {
         settings.user_agent_limits[1].pattern = "other".into();
         assert!(settings.validate().is_ok());
     }
+
+    #[test]
+    fn location_buckets_are_independent_from_vhost_and_each_other() {
+        let settings = Settings {
+            enabled: true,
+            requests: 1,
+            burst: 0,
+            ..Default::default()
+        };
+        let limiter = Limiter::new();
+        let ip = "192.0.2.7".parse().unwrap();
+        let login = "\u{1f}location\u{1f}site/login";
+        let api = "\u{1f}location\u{1f}site/api";
+        assert!(limiter.check(1, login, ip, None, &settings).is_ok());
+        assert!(limiter.check(1, login, ip, None, &settings).is_err());
+        assert!(limiter.check(1, api, ip, None, &settings).is_ok());
+        assert!(limiter.check(1, "site", ip, None, &settings).is_ok());
+    }
+
+    #[test]
+    fn default_settings_are_inactive_and_overrides_make_them_active() {
+        let mut settings = Settings::default();
+        assert!(settings.is_default() && !settings.is_active());
+        settings.country_limits.push(CountryLimit::default());
+        assert!(!settings.is_default() && settings.is_active());
+    }
 }

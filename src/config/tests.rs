@@ -1580,4 +1580,63 @@ mod tests {
             vec!["external.example.test".to_string()]
         );
     }
+
+    fn limited_route(requests: u32) -> crate::vhost::PathRoute {
+        crate::vhost::PathRoute {
+            id: "login".into(),
+            path_prefix: "/login".into(),
+            rate_limit: crate::rate_limit::Settings {
+                enabled: true,
+                requests,
+                window_seconds: 60,
+                burst: 0,
+                ..Default::default()
+            },
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn location_rate_limit_is_compiled_only_for_that_location() {
+        let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        config.vhosts[0].routes = vec![limited_route(5)];
+        let snapshot = compile(config, 1, &policy()).unwrap();
+        let login = snapshot.select("localhost", "/login").unwrap();
+        let other = snapshot.select("localhost", "/other").unwrap();
+        assert!(login.rate_limit.is_active());
+        assert_eq!(login.rate_limit.requests, 5);
+        assert!(!other.rate_limit.is_active());
+    }
+
+    #[test]
+    fn location_rate_limit_is_validated_and_survives_json_round_trip() {
+        let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        config.vhosts[0].routes = vec![limited_route(0)];
+        assert!(compile(config, 1, &policy()).is_err());
+
+        let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        let mut route = limited_route(5);
+        route.rate_limit.country_access.mode = crate::rate_limit::CountryMode::Block;
+        route.rate_limit.country_access.countries = vec!["PL".into()];
+        config.vhosts[0].routes = vec![route];
+        assert!(compile(config, 1, &policy()).is_err());
+
+        let json = serde_json::to_value(limited_route(7)).unwrap();
+        assert_eq!(json["rate_limit"]["requests"], 7);
+        let restored: crate::vhost::PathRoute = serde_json::from_value(json).unwrap();
+        assert!(restored.rate_limit.enabled && restored.rate_limit.requests == 7);
+        // Old configurations without the field and default limits stay compact.
+        let plain = serde_json::to_value(crate::vhost::PathRoute::default()).unwrap();
+        assert!(plain.get("rate_limit").is_none());
+        let old: crate::vhost::PathRoute = serde_json::from_value(plain).unwrap();
+        assert!(old.rate_limit.is_default());
+    }
+
+    #[test]
+    fn root_location_with_rate_limit_is_not_dropped_as_legacy_fallback() {
+        let mut route = crate::vhost::PathRoute::default();
+        assert!(route.is_legacy_main_fallback());
+        route.rate_limit.enabled = true;
+        assert!(!route.is_legacy_main_fallback());
+    }
 }

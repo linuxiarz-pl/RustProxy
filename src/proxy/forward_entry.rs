@@ -615,6 +615,38 @@ async fn forward_request(
                 "RustProxy: denied by location access policy\n",
             );
         }
+        if internal_dispatch.is_none() && route.rate_limit.is_active() {
+            if route.rate_limit.needs_geoip() && !country_resolved && country.is_none() {
+                country = cloudflare_country
+                    .take()
+                    .or_else(|| state.geoip.load().country(context.client_ip));
+            }
+            // One bucket per location (and per User-Agent override) and client; the Vhost and
+            // global limits above were already checked and still apply.
+            let bucket = format!("\u{1f}location\u{1f}{}", route.id);
+            if let Err(limited) = state.rate_limiter.check_with_user_agent(
+                snapshot.envelope.revision,
+                &bucket,
+                context.client_ip,
+                country.as_deref(),
+                request
+                    .headers()
+                    .get(::http::header::USER_AGENT)
+                    .and_then(|value| value.to_str().ok()),
+                &route.rate_limit,
+            ) {
+                let mut response = error(
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "RustProxy: location request rate limit exceeded\n",
+                );
+                if let Ok(value) = crate::headers::header_value(&limited.retry_after_seconds.to_string()) {
+                    response
+                        .headers_mut()
+                        .insert(::http::header::RETRY_AFTER, value);
+                }
+                return response;
+            }
+        }
     }
     let fallback_request = selected
         .filter(|route| route.error_fallback.is_some())

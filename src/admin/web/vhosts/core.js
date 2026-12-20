@@ -362,7 +362,7 @@ function memberRow(parent, value = { id: `origin-${parent.children.length + 1}`,
   syncIdentity(); syncRisk(false); parent.append(row); backendHealthEditorControl?.refresh();
 }
 
-function countryRateEditor(parent, values = []) {
+function countryRateEditor(parent, values = [], onChange = changed) {
   const rows = el("div", undefined, "vh-wide vh-country-rates"); parent.append(rows);
   const add = (value = {}) => {
     if (rows.children.length >= 64) { toast(t("vhCountryRateLimit"), true); return; }
@@ -371,10 +371,10 @@ function countryRateEditor(parent, values = []) {
     field(row, "country-rate-requests", "vhRateRequests", value.requests ?? 120, "number", { required: true, min: 1, max: 1000000 });
     field(row, "country-rate-window", "vhRateWindow", value.window_seconds ?? 60, "number", { required: true, min: 1, max: 3600 });
     field(row, "country-rate-burst", "vhRateBurst", value.burst ?? 30, "number", { required: true, min: 0, max: 1000000 });
-    row.append(button("remove", () => { row.remove(); changed(); })); rows.append(row);
+    row.append(button("remove", () => { row.remove(); onChange(); })); rows.append(row);
   };
   for (const value of values) add(value);
-  parent.append(button("vhAddCountryRate", () => { add(); changed(); }));
+  parent.append(button("vhAddCountryRate", () => { add(); onChange(); }));
   return () => [...rows.children].map(row => ({
     country: str("country-rate-country", row).toUpperCase(), requests: num("country-rate-requests", row),
     window_seconds: num("country-rate-window", row), burst: num("country-rate-burst", row)
@@ -501,6 +501,7 @@ function locationsEditor(parent, values, onChange = changed) {
         acl: r.readAcl(),
         country_access: { mode: str("location-country-mode", r), countries: lines(str("location-country-list", r)).map(value => value.toUpperCase()) },
         method_policy: { mode: str("location-method-mode", r), methods: lines(str("location-method-list", r)).map(value => value.toUpperCase()) },
+        rate_limit: internal ? { enabled: false } : r.readRate(),
         headers: r.readHeaders(),
         policy: r.readPolicy(),
         rewrite: { mode: handled ? rewriteMode : "preserve", value: handled && rewriteMode !== "preserve" ? read("location-rewrite-value", r).value.trim() : "" },
@@ -542,7 +543,7 @@ function locationsEditor(parent, values, onChange = changed) {
       for (const [key, item] of tabs) { const on = item === target; if (on) activeTab = key; item.tab.setAttribute("aria-selected", String(on)); item.tab.classList.toggle("active", on); item.panel.hidden = !on; }
     };
     const setTabAvailable = (name, available) => { const item = tabs.get(name); item.tab.hidden = !available; if (!available && activeTab === name) selectTab("access"); else if (activeTab === name) selectTab(name); };
-    const accessPanel = optionTab("access", "locationTabAccess"), headersPanel = optionTab("headers", "locationTabHeaders"), cachePanel = optionTab("cache", "locationTabCache");
+    const accessPanel = optionTab("access", "locationTabAccess"), ratePanel = optionTab("rate", "locationTabRate"), headersPanel = optionTab("headers", "locationTabHeaders"), cachePanel = optionTab("cache", "locationTabCache");
     const errorsPanel = optionTab("errors", "locationTabErrors"), backendPanel = optionTab("backend", "locationBalancing"), policyPanel = optionTab("policy", "policyTitle");
     row.addEventListener("invalid", event => {
       const panel = event.target.closest?.(".location-tab-panel"), entry = panel && [...tabs].find(([, item]) => item.panel === panel);
@@ -625,6 +626,18 @@ function locationsEditor(parent, values, onChange = changed) {
     note(locationCountries, "locationCountryHelp");
     const locationAcl = subsection(accessBody, "vhLocationIpAclSection");
     const acl = aclEditor(locationAcl, value.acl, sync); row.readAcl = () => acl.read();
+    const rateValue = value.rate_limit || {}, onRateChange = () => { syncUi(); sync(); };
+    const rateMain = subsection(ratePanel, "locationRateSection");
+    const rateOn = field(rateMain, "location-rate-enabled", "locationRateEnabled", rateValue.enabled === true, "checkbox", { switch: true });
+    const rateInputs = [["location-rate-requests", "vhRateRequests", rateValue.requests ?? 120, 1, 1000000], ["location-rate-window", "vhRateWindow", rateValue.window_seconds ?? 60, 1, 3600], ["location-rate-burst", "vhRateBurst", rateValue.burst ?? 30, 0, 1000000]]
+      .map(([name, key, initial, min, max]) => field(rateMain, name, key, initial, "number", { required: true, min, max }));
+    note(rateMain, "locationRateHelp");
+    note(ratePanel, "locationRateOverridesHelp");
+    const readRateCountries = countryRateEditor(subsection(ratePanel, "vhTrafficCountryRatesSection"), rateValue.country_limits || [], onRateChange);
+    const readRateAgents = userAgentRateEditor(subsection(ratePanel, "vhUaRateTitle"), rateValue.user_agent_limits || [], false, onRateChange);
+    row.readRate = () => ({ enabled: rateOn.checked, requests: Number(rateInputs[0].value), window_seconds: Number(rateInputs[1].value), burst: Number(rateInputs[2].value), country_limits: readRateCountries(), user_agent_limits: readRateAgents() });
+    const syncRate = () => { for (const input of rateInputs) input.disabled = !rateOn.checked; };
+    rateOn.addEventListener("change", syncRate); syncRate();
     const headerBody = headersPanel; headerBody.classList.add("location-header-editor");
     const headerToolbar = el("div", undefined, "vh-wide location-header-toolbar"), visualPane = el("div", undefined, "vh-wide vh-grid"), jsonPane = el("div", undefined, "vh-wide vh-grid"); jsonPane.hidden = true;
     const visualButton = button("headersVisualBuilder", () => { visualPane.hidden = false; jsonPane.hidden = true; }), jsonButton = button("headersAdvancedJson", () => { visualPane.hidden = true; jsonPane.hidden = false; }), docsButton = button("documentation", () => openLocationHelp("headers"));
@@ -640,7 +653,7 @@ function locationsEditor(parent, values, onChange = changed) {
     preview.append(text("h4", "locationPreviewTitle"));
     const previewStatus = text("p", "locationPreviewDisabled", "fine location-preview-disabled"); preview.append(previewStatus);
     const previewGrid = el("dl", undefined, "location-preview-grid"), previewValues = {};
-    for (const [name, key] of [["match", "locationPreviewMatch"], ["handling", "locationPreviewHandling"], ["rewrite", "locationPreviewRewrite"], ["cache", "locationPreviewCache"], ["access", "locationPreviewAccess"], ["headers", "locationPreviewHeaders"]]) {
+    for (const [name, key] of [["match", "locationPreviewMatch"], ["handling", "locationPreviewHandling"], ["rewrite", "locationPreviewRewrite"], ["cache", "locationPreviewCache"], ["access", "locationPreviewAccess"], ["rate", "locationPreviewRate"], ["headers", "locationPreviewHeaders"]]) {
       const item = el("div"); item.append(text("dt", key)); const output = el("dd", "-"); previewValues[name] = output; item.append(output); previewGrid.append(item);
     }
     preview.append(previewGrid); body.append(preview);
@@ -711,6 +724,12 @@ function locationsEditor(parent, values, onChange = changed) {
       const countryMode = str("location-country-mode", row); if (countryMode !== "off") accessParts.push(`${t("locationCountryMode")}: ${t(countryMode === "allow" ? "vhCountryAllow" : "vhCountryBlock")} ${lines(str("location-country-list", row)).join(", ")}`);
       if (yes("acl-use", row)) accessParts.push(t("locationPreviewCustomAcl"));
       previewValues.access.textContent = accessParts.length ? accessParts.join(" / ") : t("locationPreviewVhostAcl");
+      const rateNow = row.readRate(), rateOverrides = rateNow.country_limits.length + rateNow.user_agent_limits.length, rateParts = [];
+      if (rateNow.enabled) rateParts.push(t("locationRateSummary").replace("{requests}", String(rateNow.requests)).replace("{window}", String(rateNow.window_seconds)).replace("{burst}", String(rateNow.burst)));
+      if (rateOverrides) rateParts.push(t("locationRateOverrides").replace("{count}", String(rateOverrides)));
+      const rateState = internal.checked ? "" : rateNow.enabled ? `${rateNow.requests}/${rateNow.window_seconds}s` : rateOverrides ? String(rateOverrides) : "";
+      previewValues.rate.textContent = rateParts.length && !internal.checked ? rateParts.join(" / ") : t("locationPreviewNoRate");
+      setTabAvailable("rate", !internal.checked);
       let headerCount = 0;
       try {
         const headerValue = editor.read(), requestRules = headerValue.request?.length || 0, responseRules = headerValue.response?.length || 0;
@@ -721,10 +740,11 @@ function locationsEditor(parent, values, onChange = changed) {
       const visualRules = policyBody.querySelector(".policy-visual:not([hidden]) .policy-rules"); if (visualRules) policyCount = visualRules.querySelectorAll(":scope > .policy-rule").length;
       const cacheLabel = isProxy && !conditional ? t(cache.value === "on" ? "enabled" : cache.value === "off" ? "notEnabled" : "inherit") : "-";
       const ownLb = isProxy && balancingAvailable && (ownBalancing.checked || isGroup);
-      const states = { access: accessParts.length ? String(accessParts.length) : "", headers: headerCount ? String(headerCount) : "", cache: isProxy && cache.value ? cacheLabel : "", errors: fallbackTarget ? `@${fallbackTarget}` : "", backend: isGroup ? t("locationChipGroup").replace("{count}", String(groupSelected.size)) : ownLb ? t("locationChipBalancing") : "", policy: policyCount ? String(policyCount) : "" };
+      const states = { access: accessParts.length ? String(accessParts.length) : "", headers: headerCount ? String(headerCount) : "", cache: isProxy && cache.value ? cacheLabel : "", errors: fallbackTarget ? `@${fallbackTarget}` : "", backend: isGroup ? t("locationChipGroup").replace("{count}", String(groupSelected.size)) : ownLb ? t("locationChipBalancing") : "", policy: policyCount ? String(policyCount) : "", rate: rateState };
       for (const [name, item] of tabs) { item.state.textContent = states[name] ? ` / ${states[name]}` : ""; item.tab.classList.toggle("is-set", Boolean(states[name])); }
       const chips = [];
       if (accessParts.length) chips.push(t("locationTabAccess"));
+      if (rateState) chips.push(`${t("locationTabRate")} ${rateState}`);
       if (headerCount) chips.push(`${t("locationTabHeaders")} ${headerCount}`);
       if (isProxy && !conditional && cache.value) chips.push(`Cache: ${cacheLabel}`);
       if (states.backend) chips.push(states.backend);

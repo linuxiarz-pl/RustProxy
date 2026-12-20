@@ -277,6 +277,7 @@ pub struct CompiledRoute {
     pub acl: Option<CompiledAcl>,
     pub country_access: crate::rate_limit::CountryAccess,
     pub method_policy: crate::vhost::MethodPolicy,
+    pub rate_limit: crate::rate_limit::Settings,
     pub headers: CompiledHeaders,
     pub policy: Arc<crate::policy::CompiledPolicy>,
     pub unavailable: bool,

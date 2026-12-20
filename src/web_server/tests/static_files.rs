@@ -1210,3 +1210,35 @@ fn sendfile_mode_is_backward_compatible_and_rejects_unknown_values() {
         SendfileMode::Off
     );
 }
+
+#[tokio::test]
+async fn missing_document_root_serves_404_and_recovers_when_recreated() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path().join("site");
+    std::fs::create_dir(&root).unwrap();
+    std::fs::write(root.join("index.html"), b"ok").unwrap();
+    let service = service(&root, false);
+
+    let response = serve_request(&service, &request(Method::GET, "/"), "/").await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    std::fs::remove_dir_all(&root).unwrap();
+    let response = serve_request(&service, &request(Method::GET, "/"), "/").await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+    std::fs::create_dir(&root).unwrap();
+    std::fs::write(root.join("index.html"), b"back").unwrap();
+    let response = serve_request(&service, &request(Method::GET, "/"), "/").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.into_body().collect().await.unwrap().to_bytes(),
+        "back"
+    );
+}
+
+#[test]
+fn service_compiles_when_document_root_is_missing() {
+    let tmp = TempDir::new().unwrap();
+    let service = service(&tmp.path().join("gone"), false);
+    assert!(service.htaccess_diagnostics().is_none());
+}

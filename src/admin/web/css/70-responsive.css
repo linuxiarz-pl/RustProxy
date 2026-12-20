@@ -100,8 +100,15 @@
   }
 
   .vh-grid,
-  .acme-card .vh-grid {
+  .acme-card .vh-grid,
+  .location-tab-panel :is(.vh-country-rates, .vh-ua-rates)>.vh-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .location-tab-panel :is(.vh-country-rates, .vh-ua-rates)>.vh-row>button {
+    grid-column: auto;
+    grid-row: auto;
+    justify-self: start;
   }
 
   .docker-acl-grid,

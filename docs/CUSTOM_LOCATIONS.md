@@ -142,7 +142,11 @@ Host and path received by the origin.
 
 ## Headers, access and method rules
 
-Each location can add request/response header operations (`set`, `append`, `remove`; values may use variables such as `%[srv_id]`. See [Variables in header values](RESPONSE_DELIVERY.md#variables-in-header-values-diagnostic-headers)), reusable ACL profiles, inline IP/CIDR rules, country access and HTTP-method allow/block lists. Every applicable host and Vhost policy must still pass; a location cannot remove a higher-level denial. Transport/forwarded-identity headers are protected from unsafe overrides. Authentication, rate limits, WebSocket policy and other Vhost settings continue to apply.
+Each location can add request/response header operations (`set`, `append`, `remove`; values may use variables such as `%[srv_id]`. See [Variables in header values](RESPONSE_DELIVERY.md#variables-in-header-values-diagnostic-headers)), reusable ACL profiles, inline IP/CIDR rules, country access and HTTP-method allow/block lists. Every applicable host and Vhost policy must still pass; a location cannot remove a higher-level denial. Transport/forwarded-identity headers are protected from unsafe overrides. Authentication, Vhost and global rate limits, WebSocket policy and other Vhost settings continue to apply.
+
+### Rate limit per location (since 0.51.2)
+
+The **Rate limit** tab of a location limits requests to that location per client IP, for example `/login`, `/search`, `/api/` or a download path, without affecting the rest of the Vhost. It uses the same fields as the Vhost limit (requests per window, window in seconds, burst) and the same optional **country** and **User-Agent** overrides. The counter is separate for each location and client IP, and it is checked after the location is selected and its access rules passed. The global and Vhost limits are still counted first, so a location can only tighten the limit, never relax it. Exceeding it returns `429` with `Retry-After`. Country and User-Agent overrides also work while the base limit is off. The tab is hidden for internal locations (they are reached only by error fallback). Counters are kept in memory per process and reset on every configuration reload. In JSON the setting is `rate_limit` on the location; it is omitted when unused, so existing configurations do not change.
 
 ## Internal error fallback
 

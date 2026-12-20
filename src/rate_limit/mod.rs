@@ -211,6 +211,22 @@ impl Settings {
     pub fn needs_geoip(&self) -> bool {
         self.country_access.mode != CountryMode::Off || !self.country_limits.is_empty()
     }
+    /// True when the settings equal `Settings::default()`; such values are not serialized
+    /// where the section is optional (for example a location without its own limit).
+    pub fn is_default(&self) -> bool {
+        !self.enabled
+            && self.requests == default_requests()
+            && self.window_seconds == default_window()
+            && self.burst == default_burst()
+            && self.country_access.mode == CountryMode::Off
+            && self.country_access.countries.is_empty()
+            && self.country_limits.is_empty()
+            && self.user_agent_limits.is_empty()
+    }
+    /// True when a request can be limited by these settings at all (base limit or an override).
+    pub fn is_active(&self) -> bool {
+        self.enabled || !self.country_limits.is_empty() || !self.user_agent_limits.is_empty()
+    }
     pub fn country_allowed(&self, country: Option<&str>) -> bool {
         self.country_access.allows(country)
     }

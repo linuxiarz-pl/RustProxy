@@ -1800,6 +1800,11 @@ html[data-dashboard-density=ultra] #panel-overview .dashboard-overview-grid>.car
   justify-content: flex-start;
 }
 
+.acl-policy-step-head>button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .acl-policy-preview-head>span,
 .acl-policy-step-head strong {
   display: block;
@@ -1885,6 +1890,7 @@ html[data-dashboard-density=ultra] #panel-overview .dashboard-overview-grid>.car
   min-height: var(--ui-field-min-height);
   padding: 7px 9px;
   border: 1px solid var(--line);
+  border-radius: var(--rp-radius-control, 3px);
   background: var(--panel);
   font-size: 11px;
   font-weight: 700;
@@ -2453,6 +2459,18 @@ html.app-loading,
 .vh-ua-rates .vh-row>button {
   align-self: end;
   justify-self: start;
+}
+
+.location-tab-panel :is(.vh-country-rates, .vh-ua-rates)>.vh-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: end;
+}
+
+.location-tab-panel :is(.vh-country-rates, .vh-ua-rates)>.vh-row>button {
+  grid-column: 5;
+  grid-row: 1 / span 2;
+  align-self: end;
+  justify-self: end;
 }
 
 .editor-identity-section .check,

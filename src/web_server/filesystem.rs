@@ -11,7 +11,57 @@ pub(super) struct FilesystemRoot {
     root: PathBuf,
     symlink_policy: SymlinkPolicy,
     #[cfg(unix)]
-    root_handle: Arc<File>,
+    root_handle: Arc<RootHandle>,
+}
+
+/// Lazily opened document-root directory descriptor.
+///
+/// The descriptor is opened when the configuration is compiled when possible, but a
+/// missing directory is not a fatal error: requests get `404` (like nginx) and the
+/// directory is re-opened on demand once it is created again. A descriptor of a
+/// removed directory (`st_nlink == 0`) is dropped and re-resolved from the path.
+#[cfg(unix)]
+#[derive(Debug)]
+pub(super) struct RootHandle {
+    path: PathBuf,
+    current: arc_swap::ArcSwapOption<File>,
+}
+
+#[cfg(unix)]
+impl RootHandle {
+    pub(super) fn new(path: &Path) -> Self {
+        let current = open_root_directory(path).ok().map(Arc::new);
+        Self {
+            path: path.to_path_buf(),
+            current: arc_swap::ArcSwapOption::new(current),
+        }
+    }
+
+    pub(super) fn get(&self) -> io::Result<Arc<File>> {
+        if let Some(handle) = self.current.load_full() {
+            let removed = handle
+                .metadata()
+                .map(|metadata| {
+                    use std::os::unix::fs::MetadataExt;
+                    metadata.nlink() == 0
+                })
+                .unwrap_or(true);
+            if !removed {
+                return Ok(handle);
+            }
+        }
+        match open_root_directory(&self.path) {
+            Ok(file) => {
+                let file = Arc::new(file);
+                self.current.store(Some(file.clone()));
+                Ok(file)
+            }
+            Err(error) => {
+                self.current.store(None);
+                Err(error)
+            }
+        }
+    }
 }
 
 impl FilesystemRoot {
@@ -96,11 +146,12 @@ pub(super) fn path_components(path: &str) -> io::Result<Vec<String>> {
 pub(super) fn secure_open_sync(root: &FilesystemRoot, components: &[String]) -> io::Result<Opened> {
     use std::os::unix::io::{AsRawFd, FromRawFd};
 
+    let root_file = root.root_handle.get()?;
     if components.is_empty() {
         let dot = cstring_component(".")?;
         let fd = unsafe {
             libc::openat(
-                root.root_handle.as_raw_fd(),
+                root_file.as_raw_fd(),
                 dot.as_ptr(),
                 libc::O_RDONLY | libc::O_CLOEXEC | libc::O_DIRECTORY | libc::O_NOFOLLOW,
             )
@@ -128,7 +179,7 @@ pub(super) fn secure_open_sync(root: &FilesystemRoot, components: &[String]) -> 
         } else {
             flags |= libc::O_NONBLOCK;
         }
-        let parent = current.as_ref().unwrap_or(root.root_handle.as_ref());
+        let parent = current.as_ref().unwrap_or(root_file.as_ref());
         let fd = unsafe { libc::openat(parent.as_raw_fd(), name.as_ptr(), flags) };
         if fd < 0 {
             return Err(io::Error::last_os_error());

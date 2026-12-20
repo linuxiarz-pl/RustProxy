@@ -565,6 +565,9 @@ pub struct PathRoute {
     pub country_access: crate::rate_limit::CountryAccess,
     #[serde(default)]
     pub method_policy: MethodPolicy,
+    /// Request rate limit applied to this location in addition to the Vhost and global limits.
+    #[serde(default, skip_serializing_if = "crate::rate_limit::Settings::is_default")]
+    pub rate_limit: crate::rate_limit::Settings,
     #[serde(default)]
     pub headers: HeaderRules,
     #[serde(default, skip_serializing_if = "crate::policy::Settings::is_empty")]

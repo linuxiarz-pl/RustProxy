@@ -383,55 +383,78 @@ impl Service {
     }
 
     pub fn compile(&self) -> Result<CompiledService> {
-        let root = std::fs::canonicalize(&self.document_root).with_context(|| {
-            format!(
-                "Web Service {} document root {} is not accessible",
-                self.id,
-                self.document_root.display()
-            )
-        })?;
-        ensure!(
-            std::fs::metadata(&root)?.is_dir(),
-            "Web Service {} document root is not a directory",
-            self.id
-        );
+        // A missing document root is not fatal: like nginx, the service starts and answers
+        // 404 until the directory exists again (the descriptor is re-opened on demand).
+        let root = match std::fs::canonicalize(&self.document_root) {
+            Ok(root) => {
+                ensure!(
+                    std::fs::metadata(&root)?.is_dir(),
+                    "Web Service {} document root is not a directory",
+                    self.id
+                );
+                root
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                tracing::warn!(
+                    service = %self.id,
+                    root = %self.document_root.display(),
+                    "Web Service document root does not exist; requests return 404 until it is created"
+                );
+                self.document_root.clone()
+            }
+            Err(error) => {
+                return Err(error).with_context(|| {
+                    format!(
+                        "Web Service {} document root {} is not accessible",
+                        self.id,
+                        self.document_root.display()
+                    )
+                });
+            }
+        };
         #[cfg(not(unix))]
         anyhow::bail!(
             "Web Service secure filesystem confinement currently requires a Unix platform"
         );
         #[cfg(unix)]
-        let root_handle = Arc::new(open_root_directory(&root).with_context(|| {
-            format!(
-                "Web Service {} document root could not be opened safely",
-                self.id
-            )
-        })?);
+        let root_handle = Arc::new(RootHandle::new(&root));
         let mut internal_locations = Vec::with_capacity(self.internal_locations.len());
         for location in &self.internal_locations {
             let alias = match &location.alias {
                 None => None,
                 Some(alias) => {
-                    let directory = std::fs::canonicalize(alias).with_context(|| {
-                        format!(
-                            "Web Service {} internal location {} alias {} is not accessible",
-                            self.id,
-                            location.prefix,
-                            alias.display()
-                        )
-                    })?;
-                    ensure!(
-                        std::fs::metadata(&directory)?.is_dir(),
-                        "Web Service {} internal location {} alias is not a directory",
-                        self.id,
-                        location.prefix
-                    );
+                    let directory = match std::fs::canonicalize(alias) {
+                        Ok(directory) => {
+                            ensure!(
+                                std::fs::metadata(&directory)?.is_dir(),
+                                "Web Service {} internal location {} alias is not a directory",
+                                self.id,
+                                location.prefix
+                            );
+                            directory
+                        }
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                            tracing::warn!(
+                                service = %self.id,
+                                prefix = %location.prefix,
+                                alias = %alias.display(),
+                                "internal location alias does not exist; requests return 404 until it is created"
+                            );
+                            alias.clone()
+                        }
+                        Err(error) => {
+                            return Err(error).with_context(|| {
+                                format!(
+                                    "Web Service {} internal location {} alias {} is not accessible",
+                                    self.id,
+                                    location.prefix,
+                                    alias.display()
+                                )
+                            });
+                        }
+                    };
                     #[cfg(unix)]
-                    let handle = Arc::new(open_root_directory(&directory).with_context(|| {
-                        format!(
-                            "Web Service {} internal location {} alias could not be opened safely",
-                            self.id, location.prefix
-                        )
-                    })?);
+                    let handle = Arc::new(RootHandle::new(&directory));
                     Some(CompiledAlias {
                         directory,
                         #[cfg(unix)]
@@ -445,7 +468,14 @@ impl Service {
             });
         }
         internal_locations.sort_by_key(|location| std::cmp::Reverse(location.prefix.len()));
-        let mut htaccess = htaccess::compile(&root, &self.htaccess)?;
+        let mut htaccess = if root.is_dir() {
+            htaccess::compile(&root, &self.htaccess)?
+        } else {
+            if self.htaccess.enabled {
+                tracing::warn!(service = %self.id, ".htaccess rules are not loaded because the document root is missing; re-apply the Web Service after creating it");
+            }
+            None
+        };
         if let Some(compiled) = &mut htaccess {
             if htaccess::rewrites_to_php(Some(compiled))
                 && (!self.php.enabled || !self.php.extensions.iter().any(|extension| extension == "php"))

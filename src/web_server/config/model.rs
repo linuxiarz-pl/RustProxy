@@ -1,5 +1,5 @@
 #[cfg(unix)]
-use super::filesystem::open_root_directory;
+use super::filesystem::RootHandle;
 use super::htaccess;
 use super::htaccess::Config as HtaccessConfig;
 use anyhow::{ensure, Context, Result};
@@ -8,7 +8,6 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashSet},
-    fs::File,
     path::PathBuf,
     str::FromStr,
     sync::Arc,

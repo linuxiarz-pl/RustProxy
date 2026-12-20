@@ -16,6 +16,7 @@ impl Default for PathRoute {
             acl: None,
             country_access: crate::rate_limit::CountryAccess::default(),
             method_policy: MethodPolicy::default(),
+            rate_limit: crate::rate_limit::Settings::default(),
             headers: HeaderRules::default(),
             policy: crate::policy::Settings::default(),
             rewrite: PathRewrite::default(),
@@ -43,6 +44,7 @@ impl PathRoute {
             && self.country_access.mode == crate::rate_limit::CountryMode::Off
             && self.country_access.countries.is_empty()
             && self.method_policy == MethodPolicy::default()
+            && self.rate_limit.is_default()
             && self.headers.is_empty()
             && self.policy.is_empty()
             && self.rewrite.mode == RewriteMode::Preserve
@@ -186,6 +188,12 @@ impl Vhost {
             }
             route.country_access.validate()?;
             route.method_policy.validate()?;
+            route.rate_limit.validate()?;
+            ensure!(
+                route.rate_limit.country_access.mode == crate::rate_limit::CountryMode::Off,
+                "location {}: rate_limit.country_access is not used by locations; use the location country access",
+                route.id
+            );
             ensure!(
                 route.source.is_reverse_proxy()
                     || (route.backend_id.is_none()

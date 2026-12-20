@@ -1303,6 +1303,37 @@ mod cache_fast_path_tests {
         fixture.stop().await;
     }
 
+    #[tokio::test]
+    async fn location_rate_limit_applies_only_to_its_location_and_stacks_with_vhost_limit() {
+        let directory = TempDir::new().unwrap();
+        std::fs::write(directory.path().join("other.css"), CSS).unwrap();
+        let mut config = web_config(&directory, false);
+        let source = config.vhosts[0].source.clone();
+        config.vhosts[0].routes = vec![crate::vhost::PathRoute {
+            id: "styles".into(),
+            path_prefix: "/style.css".into(),
+            source,
+            rate_limit: crate::rate_limit::Settings {
+                enabled: true,
+                requests: 1,
+                burst: 0,
+                window_seconds: 3600,
+                ..Default::default()
+            },
+            ..Default::default()
+        }];
+        let fixture = Fixture::new(config).await;
+        assert_eq!(fixture.get("/style.css", &[]).await.status, StatusCode::OK);
+        assert_eq!(
+            fixture.get("/style.css", &[]).await.status,
+            StatusCode::TOO_MANY_REQUESTS
+        );
+        // The same client is still served on the Vhost's other paths.
+        assert_eq!(fixture.get("/other.css", &[]).await.status, StatusCode::OK);
+        assert_eq!(fixture.get("/other.css", &[]).await.status, StatusCode::OK);
+        fixture.stop().await;
+    }
+
     fn deny_all_acl() -> crate::acl::Acl {
         crate::acl::Acl {
             default: crate::acl::Action::Deny,

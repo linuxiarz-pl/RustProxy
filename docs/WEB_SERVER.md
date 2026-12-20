@@ -35,7 +35,7 @@ For PHP applications, the separate **PHP-FPM pool user** needs its own access to
 
 | Feature | Behavior / caution |
 |---|---|
-| **Document root** | Files are served only through the configured root; keep private keys, source secrets and writable control files outside it. |
+| **Document root** | A missing directory is not fatal: the service answers `404` until it exists. Files are served only through the configured root; keep private keys, source secrets and writable control files outside it. |
 | **Indexes / listing** | Configurable index priority; directory listing is disabled by default. |
 | **`try_files`** | Try requested paths, then a fallback such as `/index.html` or the PHP front controller. Useful for SPAs and frameworks. |
 | **Rewrites** | Bounded regex internal rewrites or supported redirect statuses; evaluated in the Web Service routing pipeline. |
@@ -47,7 +47,7 @@ For PHP applications, the separate **PHP-FPM pool user** needs its own access to
 | **Hardening** | Optional checks for common sensitive/attack paths and removal of selected server-identifying headers; not a full WAF. |
 
 ### Static delivery (`sendfile`)
-In **Web Server / Edit service / Delivery**, `sendfile` supports `off` (default) and `auto`. On **Linux**, eligible full static **GET** responses of at least **64 KiB** over **unencrypted HTTP/1.1** may use a kernel file-transfer path. TLS, HTTP/2, HTTP/3, ranged or transformed content, compressed responses and active object-cache responses keep the normal streaming path. This transport choice should not invalidate otherwise compatible cached objects. Measure on your own hardware before enabling it; see [Performance](PERFORMANCE.md).
+In **Web Server / Edit service / Delivery**, `sendfile` supports `off` (default) and `auto`. On **Linux**, eligible full static **GET** responses of at least **64 KiB** over **unencrypted HTTP/1.1** may use a kernel file-transfer path. TLS, HTTP/2, HTTP/3, ranged or transformed content, compressed responses and active object-cache responses keep the normal streaming path. This transport choice should not invalidate otherwise compatible cached objects. Measure on your own hardware before enabling it; see [Performance](PERFORMANCE.md). `sendfile` is intentionally not available over TLS: the kernel can only skip the copy to user space when it also encrypts the data (kTLS), which RustProxy does not use, so TLS responses are always encrypted in user space. Serving the same files over HTTPS through a second, cleartext Vhost does not avoid that encryption step.
 
 ## Rewrites and application presets
 

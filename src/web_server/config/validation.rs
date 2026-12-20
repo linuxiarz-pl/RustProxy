@@ -71,14 +71,14 @@ pub struct CompiledService {
     pub(super) htaccess: Option<htaccess::Compiled>,
     pub(super) hardening: Hardening,
     #[cfg(unix)]
-    pub(super) root_handle: Arc<File>,
+    pub(super) root_handle: Arc<super::filesystem::RootHandle>,
 }
 
 #[derive(Debug, Clone)]
 pub(super) struct CompiledAlias {
     pub(super) directory: PathBuf,
     #[cfg(unix)]
-    pub(super) handle: Arc<File>,
+    pub(super) handle: Arc<super::filesystem::RootHandle>,
 }
 
 #[derive(Debug, Clone)]
