@@ -21,13 +21,14 @@ async fn http2_connection<I>(
     let service_activity = activity.clone();
     let service = service_fn(move |mut request: Request<Incoming>| {
         let stream_lease = H2StreamLease::begin(service_activity.clone());
-        request.extensions_mut().insert(PeerAddr(peer));
-        request.extensions_mut().insert(LocalAddr(local));
-        request.extensions_mut().insert(transport);
-        request.extensions_mut().insert(lease.clone());
-        request
-            .extensions_mut()
-            .insert(ServerShutdown(request_stop.clone()));
+        request.extensions_mut().insert(ConnectionExt {
+            peer: PeerAddr(peer),
+            local: LocalAddr(local),
+            transport,
+            formatted_peer: None,
+            lease: lease.clone(),
+            stop: ServerShutdown(request_stop.clone()),
+        });
         let early = early_data_guard(&mut request);
         let router = router.clone();
         async move {

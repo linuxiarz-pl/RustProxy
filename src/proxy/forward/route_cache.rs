@@ -277,8 +277,8 @@ let Some(uri) = upstream_uri(&backend, &origin_suffix) else {
     );
 };
 let exchange = request.extensions().get::<Arc<Exchange>>().cloned();
-let lease = request.extensions().get::<Arc<ConnectionLease>>().cloned();
-let stop = request.extensions().get::<ServerShutdown>().cloned();
+let lease = crate::server::conn_lease(request.extensions()).cloned();
+let stop = crate::server::conn_shutdown(request.extensions()).cloned();
 if handshake.is_some() {
     if let Some(exchange) = &exchange {
         exchange.websocket_phase("upstream_handshake");

@@ -1,4 +1,6 @@
-use crate::{runtime::App, server::PeerAddr};
+use crate::runtime::App;
+#[cfg(test)]
+use crate::server::PeerAddr;
 use anyhow::{ensure, Context, Result};
 use axum::{
     extract::{Request, State},
@@ -148,7 +150,7 @@ async fn scrape(State(exporter): State<Arc<Exporter>>, request: Request) -> Resp
     if request.method() != http::Method::GET {
         return (StatusCode::METHOD_NOT_ALLOWED, [("allow", "GET")]).into_response();
     }
-    let allowed = request.extensions().get::<PeerAddr>().is_some_and(|peer| {
+    let allowed = crate::server::conn_peer(request.extensions()).is_some_and(|peer| {
         let peer = crate::vhost::canonical_ip(peer.0.ip());
         settings
             .allowed_cidrs

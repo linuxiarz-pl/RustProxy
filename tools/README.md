@@ -4,6 +4,9 @@ These files are not required by the running RustProxy proxy process.
 
 - [VCL fixtures](dev/fixtures/vcl_regression/README.md) contain source examples
   and importer snapshots for regression investigation.
+- `bench/bench.sh` compares RustProxy with Nginx and HAProxy on one machine
+  (see [Performance](../docs/PERFORMANCE.md)); `pgo/build.sh` produces a profile-guided
+  release binary, about 60-80% faster on the request path.
 - `legacy/backup.py` retains the SQLite snapshot helper used by offline tests.
   Operator backups use `rust-proxy backup create`; see [Backup and recovery](../docs/BACKUP.md).
 

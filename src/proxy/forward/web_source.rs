@@ -76,17 +76,21 @@
     let cached_revalidation = if let Some(ticket) = cache_ticket.as_ref() {
         state.cache.revalidation_tiered(ticket).await
     } else { None };
-    let (needs_validation, request_forces_validation) = {
+    let (needs_validation, request_forces_validation) = if let Some(cached) = cached_revalidation.as_ref() {
         let freshness_headers = crate::cache::request_freshness_headers(
             &request_headers, cache_settings,
         );
-        let freshness_revalidation_requested = cached_revalidation.as_ref().is_some_and(|cached|
-            cached.request_freshness_revalidation_reason(&freshness_headers).is_some());
+        let freshness_revalidation_requested =
+            cached.request_freshness_revalidation_reason(&freshness_headers).is_some();
         let needs_validation = policy.revalidation_reason().is_some()
-            || cached_revalidation.as_ref().is_some_and(|cached|
-                !cached.reusable_for_request(&freshness_headers));
+            || !cached.reusable_for_request(&freshness_headers);
         (needs_validation,
             policy.revalidation_reason().is_some() || freshness_revalidation_requested)
+    } else {
+        // Nothing cached: the request headers cannot change the outcome, so the freshness
+        // headers are not built (the common case for uncached and cache-disabled hosts).
+        let revalidation = policy.revalidation_reason().is_some();
+        (revalidation, revalidation)
     };
     if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {
         let reason = if !enabled { "cache_disabled" }

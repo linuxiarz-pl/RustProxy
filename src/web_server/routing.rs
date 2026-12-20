@@ -10,10 +10,10 @@ use std::io;
 
 pub(super) async fn open_components(
     service: &CompiledService,
-    components: Vec<String>,
+    components: &[String],
 ) -> io::Result<Opened> {
     let root = FilesystemRoot::for_service(service);
-    secure_open_sync(&root, &components)
+    secure_open_sync(&root, components)
 }
 
 fn target_path_and_query(
@@ -108,7 +108,7 @@ pub(super) async fn resolve_try_files(
             });
         }
         let components = path_components(&candidate)?;
-        if open_components(service, components).await.is_ok() {
+        if open_components(service, &components).await.is_ok() {
             return Ok(TryFilesOutcome::Path {
                 path: candidate,
                 query: candidate_query,
@@ -146,7 +146,7 @@ pub(super) async fn select_precompressed(
             continue;
         };
         last.push_str(suffix);
-        if let Ok(opened) = open_components(service, sidecar).await {
+        if let Ok(opened) = open_components(service, &sidecar).await {
             if opened.metadata.is_file() {
                 return Some((opened, encoding));
             }

@@ -176,14 +176,11 @@ fn encoded_origin_path(path: &str) -> Option<String> {
     Some(url.path().to_owned())
 }
 fn response_context(snapshot: &crate::config::Snapshot, request: &Request) -> SelectedRouteContext {
-    let tls = request
-        .extensions()
-        .get::<Transport>()
-        .copied()
+    let tls = crate::server::conn_transport(request.extensions())
         .unwrap_or_default()
         .tls;
     let selected = (|| {
-        let local = request.extensions().get::<LocalAddr>()?.0;
+        let local = crate::server::conn_local(request.extensions())?.0;
         let original_host = effective_host(request, tls).ok()?;
         let host = request_host(original_host.to_str().ok()?).ok()?;
         let frontend = snapshot.frontend(&host, local, tls).cloned();

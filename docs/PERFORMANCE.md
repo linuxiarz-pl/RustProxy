@@ -46,6 +46,95 @@ Reading the results:
 
 Throughput scales with additional CPU cores; RustProxy uses all available cores automatically.
 
+## Comparison with Nginx and HAProxy (0.51.2)
+
+Measured with the reproducible script [`tools/bench/bench.sh`](../tools/bench/bench.sh) against Nginx 1.31.11 and HAProxy 3.5.1 built from source. Every server runs alone on one pinned CPU core (the origin and `wrk` share the other one), `wrk -t1 -c64`, HTTP/1.1 keep-alive, 1 KiB body, three 3-second rounds, median. A server must answer `200` before the measurement starts and a round with any non-2xx answer is discarded. Cache and access logs are off for all servers (`wrk` sends no `Accept-Encoding`, so nothing is compressed); only RustProxy's built-in request statistics, traffic analytics and in-memory log history cannot be switched off. Proxy scenarios go to the same local Nginx origin. HAProxy cannot serve files.
+
+| Requests per second, one core | Static HTTP | Static HTTPS | Proxy HTTP | Proxy HTTPS |
+|---|---:|---:|---:|---:|
+| RustProxy 0.51.2 | 53,200 | 46,800 | 29,300 | 26,400 |
+| RustProxy 0.51.2 + `mimalloc` | 55,900 | 43,100 | 31,700 | 27,600 |
+| Nginx 1.31.11 | 102,100 | 82,900 | 86,500 | 76,600 |
+| HAProxy 3.5.1 | - | - | 88,500 | 69,200 |
+
+On one core RustProxy therefore reaches about 50% of Nginx for static files and about one third of Nginx and HAProxy for reverse proxying. The gap is not in the kernel: the system calls and TCP segments per request are the same as Nginx's (two writes and six segments per proxied request). A bare Hyper server returning 1 KiB on the same core reaches about 300,000 requests per second, so the remaining time is spent in RustProxy's own request pipeline (about 19 µs per static request against about 10 µs for Nginx).
+
+What was tried and did **not** produce a measurable gain on this machine (differences within the roughly ±7% run-to-run noise):
+
+- the optional `mimalloc` allocator (see [Memory allocator](#memory-allocator));
+- removing the access-log entry, the traffic-analytics sample and the request ID generation completely (static HTTP +5%, proxy HTTP +7%);
+- a larger upstream keep-alive pool (`max_idle_per_host`) at 128 and 256 concurrent connections: fewer new upstream connections, same throughput;
+- `SO_REUSEPORT`, a different number of worker threads and kTLS were not pursued: they do not address a per-request CPU cost.
+
+Where the time goes (sampling profile of the static path, one core): about 28% in the kernel for `read`/`write` on the two sockets, about 40% in RustProxy's own code (routing, policy and cache planning, header rewriting, response context, metered bodies) and the rest in Hyper and Tokio. The request future is 11-13 KB because `forward_request` keeps a large set of locals alive across `await` points. Reducing it, and skipping cache planning when the cache is off for a Vhost, are the next candidates, each worth a few percent; there is no single dominant cost.
+
+Measure on your own hardware with `tools/bench/bench.sh --pin LABEL=/path/to/rust-proxy` (needs `wrk`, `nginx`, `haproxy`, `openssl`, `curl`). Without `--pin`, results on a 2 vCPU machine vary by 30% or more between runs because the load generator, the origin and the server compete for the same two cores.
+
+### 0.53.0 branch experiments
+
+Same build profile for both sides (no LTO, 16 codegen units, so it fits CI-less sandboxes), one pinned core, `wrk -t1 -c64`, median of 3x3 s, requests per second:
+
+| Build | static HTTP | static HTTPS | proxy HTTP | proxy HTTPS |
+|---|---:|---:|---:|---:|
+| 0.52.0 | 36,355 | 27,733 | 21,832 | 19,002 |
+| 0.53.0 branch (single connection context, no request-id clone) | 34,905 | 28,516 | 22,745 | 18,342 |
+| same plus `Box::pin` on the nested request futures | 43,660 | 33,171 | 24,166 | 17,147 |
+
+The shared host was noisy (identical binaries moved 10-20% between runs), so differences below that are not evidence. Boxing the nested futures was not kept: its static gain did not repeat and HTTPS proxying was lower.
+
+### Profile-guided build (PGO), 0.53.0
+
+The request path is a long chain of small steps (parsing, routing, policy, headers, logging)
+with many branches and a large async state machine, which is where a profile-guided build
+helps most. `tools/pgo/build.sh` builds an instrumented binary, trains it with a mix of static
+and proxied requests (HTTP and HTTPS, cache off and on, plus HTTP/2 when `h2load` is
+installed), then builds the final binary with that profile. The source and the Cargo
+configuration are unchanged; only inlining and code layout differ.
+
+Measured on a 6-core Debian 13 VM, server pinned to one core, `wrk -t1`, 3 rounds, median
+requests per second, normal release build (thin LTO) against the PGO build of the same sources:
+
+| Workload | Normal | PGO | Gain |
+|---|---:|---:|---:|
+| static HTTP, 64 connections | 25,312 | 43,121 | +70% |
+| static HTTPS | 22,116 | 39,569 | +79% |
+| proxy HTTP | 20,460 | 32,609 | +59% |
+| proxy HTTPS | 18,175 | 30,677 | +69% |
+
+(The PGO column is the binary produced by `tools/pgo/build.sh`.)
+
+Workloads the profile was not tuned for improve too, so the gain is not an artifact of
+training on the benchmark itself (measured on an earlier build made by the same procedure):
+
+| Workload | Normal | PGO | Gain |
+|---|---:|---:|---:|
+| static HTTP, 8 connections | 26,171 | 43,999 | +68% |
+| static HTTP, 256 connections | 24,300 | 36,930 | +52% |
+| proxy HTTP, 256 connections | 16,825 | 24,707 | +47% |
+| static 200 KB file | 9,916 | 11,817 | +19% |
+| proxy 200 KB file | 8,702 | 11,162 | +28% |
+| HTTPS, 256 connections | 19,323 | 33,061 | +71% |
+| cache hit, static vhost | 21,933 | 33,942 | +55% |
+| cache hit, proxy vhost | 17,621 | 26,464 | +50% |
+| cache hit, proxy vhost over TLS | 14,909 | 25,033 | +68% |
+| HTTP/2 static (`h2load`, 16 clients x 8 streams) | 20,758 | 25,744 | +24% |
+
+For reference, Nginx 1.26.3 and HAProxy 3.0.11 in the same run reached 78k (static HTTP) and
+39k-41k req/s (proxying, one core); the PGO build brings proxying to within 15-20% of them
+(33k against 39k and 41k) and static files to about 55% of Nginx (43k against 78k).
+Large files are bound by the kernel network stack, so they gain least.
+
+Usage and caveats:
+
+- `tools/pgo/build.sh` needs `wrk`, `openssl`, `curl` and the `llvm-tools-preview` rustup
+  component; it takes about 20 minutes on 6 cores (two release builds). The profile is not
+  committed: it is tied to the exact source and compiler version, so build it in the same
+  pipeline that produces the release packages.
+- Paths that the training does not exercise (WAF rules, ACL, authentication, WebSocket,
+  HTTP/3) keep working identically; they are compiled as usual and may gain less.
+- Behavior is unchanged. Run the normal test suite on the sources, and smoke-test the PGO
+  binary before shipping it, exactly like any other build.
+
 ## Memory allocator
 
 Release builds use the operating system's allocator (glibc on most Linux distributions). An alternative allocator, [mimalloc](https://github.com/microsoft/mimalloc), can be compiled in as an optional feature:

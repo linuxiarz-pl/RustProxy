@@ -2,6 +2,20 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.53.0 - Profile-guided build and request-path trimming (experimental branch)
+
+- **New: `tools/pgo/build.sh`, a profile-guided (PGO) release build.** It builds an instrumented binary, trains it with static and proxied traffic (HTTP, HTTPS, cache off and on, HTTP/2 when `h2load` is present) and rebuilds with the profile. On a 6-core VM, one pinned core, the same sources ran about 60-80% more requests per second for static and proxied HTTP and HTTPS (for example static HTTP 25.3k to 43.1k, proxy HTTP 20.5k to 32.6k req/s), and paths outside the training (cache hits, HTTP/2, 256 connections, 200 KB files) gained 19-71%. No configuration, API or behavior change; the normal `cargo build --release` is unchanged. Details and caveats in `docs/PERFORMANCE.md`.
+- **Internal: fewer allocations on the Web Server path.** The protected-name check (`.ht*`) no longer lowercases each path component, path components are collected with the right capacity, the protected-component scan does not build a vector, and opening a file no longer clones the component list.
+
+- **Internal: per-connection request context.** HTTP/1 and HTTP/2 requests now carry one shared connection context (peer, local address, transport, peer formatting, connection lease, shutdown token) instead of five or six separate request extensions, so each request makes fewer allocations and hash-map inserts. HTTP/3 and internal fallbacks keep the old extensions; readers use both. The request ID is no longer cloned into the exchange. No configuration, API or behavior change.
+- **Measured effect of the source changes alone: within noise** (static HTTP about 25-26k and proxy HTTP about 21k req/s for both 0.52.0 and this branch on the 6-core VM). Boxing the nested request futures was tried and rejected (neutral to slightly slower). The large gain comes from the PGO build above.
+
+## 0.52.0 - Performance baseline against Nginx and HAProxy
+
+- **New: reproducible benchmark `tools/bench/bench.sh`** comparing RustProxy with Nginx and HAProxy (static and reverse-proxy, HTTP and HTTPS, one pinned core). Results and method are in `docs/PERFORMANCE.md`: on one core RustProxy 0.51.2 reaches about half of Nginx on static files and about a third on proxying, while offering a much larger feature set (cache, WAF, ACL, auth, transformations).
+- **Small request-path savings, no behavior change:** request IDs are hex-encoded without per-byte formatting, and Web Server requests no longer build cache freshness headers when nothing is cached for them. The gain is small (single-digit percent at most) and was not separately measured; repeat `tools/bench/bench.sh` on your hardware to compare.
+- Experiments that gave no measurable gain (mimalloc, larger keep-alive pools, skipping log and traffic samples) were not adopted.
+
 ## 0.51.2 - Web Service starts without its document root
 
 - **Fix: a missing Web Service document root no longer stops RustProxy.** Before, removing the website directory made startup (and every config reload) fail with "document root is not accessible". Now the service starts, logs a warning and answers `404` like nginx; the directory descriptor is re-opened on demand, so the site works again as soon as the directory is recreated, without a restart. The same applies to internal-location `alias` directories. `.htaccess` rules are loaded at compile time, so re-apply the Web Service after recreating a root that was missing at that moment. Other errors (permission denied, path is a file) still fail. Covered by unit tests (removal and re-creation of the root while serving); not yet run on a production edge.

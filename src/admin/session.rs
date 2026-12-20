@@ -111,12 +111,8 @@ fn invalid_admin_origin(
 }
 
 async fn guard(State(state): State<Arc<App>>, mut request: Request, next: Next) -> Response {
-    let transport = request
-        .extensions()
-        .get::<Transport>()
-        .copied()
-        .unwrap_or_default();
-    let peer = request.extensions().get::<PeerAddr>().copied();
+    let transport = crate::server::conn_transport(request.extensions()).unwrap_or_default();
+    let peer = crate::server::conn_peer(request.extensions());
     let raw_host = match admin_request_authority(&request, transport.tls) {
         Ok(value) => value,
         Err(()) => return secure(reject(StatusCode::FORBIDDEN, "auth.invalid_host")),

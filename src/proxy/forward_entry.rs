@@ -36,10 +36,7 @@ async fn forward_request(
             "RustProxy: CONNECT is not supported\n",
         );
     }
-    let tls = request
-        .extensions()
-        .get::<Transport>()
-        .copied()
+    let tls = crate::server::conn_transport(request.extensions())
         .unwrap_or_default()
         .tls;
     let (selected_context, original_host, host, decoded_path, host_already_validated) =
@@ -225,10 +222,7 @@ async fn forward_request(
         &original_host,
         request.uri(),
         frontend.is_some_and(|frontend| frontend.auth_provider.is_some()),
-        request
-            .extensions()
-            .get::<Arc<crate::forwarding::PeerFormatting>>()
-            .map(Arc::as_ref),
+        crate::server::conn_peer_formatting(request.extensions()).map(Arc::as_ref),
         host_already_validated,
     ) {
         Ok(context) => context,
@@ -526,10 +520,7 @@ async fn forward_request(
                 &original_host,
                 &routing_uri,
                 frontend.is_some_and(|frontend| frontend.auth_provider.is_some()),
-                request
-                    .extensions()
-                    .get::<Arc<crate::forwarding::PeerFormatting>>()
-                    .map(Arc::as_ref),
+                crate::server::conn_peer_formatting(request.extensions()).map(Arc::as_ref),
                 true,
             ) {
                 Ok(context) => context,
