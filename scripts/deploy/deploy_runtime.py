@@ -5,7 +5,8 @@ from deploy_core import *
 
 ACME_RUNTIME_NAMES = frozenset({'acme-python', 'acme-python.installing', 'acme-python.virtualenv-bootstrap'})
 RUNTIME_STATE_NAMES = frozenset({'.geoip-update.lock'})
-CERTBOT_PACKAGES = ('certbot==5.8.0', 'certbot-dns-cloudflare==5.8.0', 'certbot-dns-ovh==5.8.0', 'certbot-dns-rfc2136==5.8.0')
+# No versions: pip installs the newest release that supports the local Python.
+CERTBOT_PACKAGES = ('certbot', 'certbot-dns-cloudflare', 'certbot-dns-ovh', 'certbot-dns-rfc2136')
 
 def _under_acme_runtime(source: Path, path: Path) -> bool:
     relative = path.relative_to(source)

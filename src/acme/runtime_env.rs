@@ -8,11 +8,12 @@ use std::{
 };
 use tokio::{io::AsyncWriteExt, process::Command};
 
+// No versions: pip installs the newest release that supports the local Python.
 const CERTBOT_PACKAGES: &[&str] = &[
-    "certbot==5.8.0",
-    "certbot-dns-cloudflare==5.8.0",
-    "certbot-dns-ovh==5.8.0",
-    "certbot-dns-rfc2136==5.8.0",
+    "certbot",
+    "certbot-dns-cloudflare",
+    "certbot-dns-ovh",
+    "certbot-dns-rfc2136",
 ];
 
 #[derive(Debug, Clone, Serialize)]
@@ -93,18 +94,62 @@ fn find_on_path(name: &str) -> Option<PathBuf> {
     None
 }
 
+/// Minor version of a `python3.N` executable name (not `python3.12-config` and the like).
+fn versioned_python_minor(name: &str) -> Option<u16> {
+    let digits = name.strip_prefix("python3.")?;
+    digits
+        .bytes()
+        .all(|byte| byte.is_ascii_digit())
+        .then(|| digits.parse().ok())
+        .flatten()
+}
+
+/// Every `python3.N` in the directories, newest first; the first directory wins for equal versions.
+/// Listing them avoids a fixed set of names: FreeBSD's versioned packages install no `python3`.
+fn versioned_pythons(directories: impl Iterator<Item = PathBuf>) -> Vec<PathBuf> {
+    let mut found: Vec<(u16, PathBuf)> = Vec::new();
+    for directory in directories {
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Some(minor) = entry.file_name().to_str().and_then(versioned_python_minor) else {
+                continue;
+            };
+            let path = entry.path();
+            if path.is_file() && !found.iter().any(|(known, _)| *known == minor) {
+                found.push((minor, path));
+            }
+        }
+    }
+    found.sort_by_key(|(minor, _)| std::cmp::Reverse(*minor));
+    found.into_iter().map(|(_, path)| path).collect()
+}
+
 fn python_candidates() -> impl Iterator<Item = PathBuf> {
-    [
-        "python3",
-        "python3.14",
-        "python3.13",
-        "python3.12",
-        "python3.11",
-        "python3.10",
-        "python",
-    ]
-    .into_iter()
-    .filter_map(find_on_path)
+    let paths = env::var_os("PATH").unwrap_or_default();
+    find_on_path("python3")
+        .into_iter()
+        .chain(versioned_pythons(env::split_paths(&paths)))
+        .chain(find_on_path("python"))
+}
+
+/// How to get Certbot when no managed environment exists yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RuntimePlan {
+    BuildManaged,
+    UseSystem,
+    InstallSystemPackages,
+}
+
+/// PyPI has no FreeBSD wheels for cffi and cryptography, so pip has to compile them and cannot
+/// without a Rust compiler. There the packaged Certbot comes first and a hopeless build is skipped.
+fn runtime_plan(freebsd: bool, system_certbot: bool, rust_compiler: bool) -> RuntimePlan {
+    match (freebsd, system_certbot, rust_compiler) {
+        (false, _, _) | (true, false, true) => RuntimePlan::BuildManaged,
+        (true, true, _) => RuntimePlan::UseSystem,
+        (true, false, false) => RuntimePlan::InstallSystemPackages,
+    }
 }
 
 #[cfg(windows)]
@@ -152,6 +197,70 @@ async fn command_success(
         result = tokio::time::timeout(timeout, child.wait()) => {
             matches!(result, Ok(Ok(status)) if status.success())
         }
+    }
+}
+
+const FAILURE_LOG_BYTES: usize = 4096;
+
+/// Last part of a tool's output as one printable log value.
+fn output_tail(output: &[u8]) -> String {
+    let start = output.len().saturating_sub(FAILURE_LOG_BYTES);
+    String::from_utf8_lossy(&output[start..])
+        .lines()
+        .map(|line| {
+            line.chars()
+                .filter(|value| !value.is_control())
+                .collect::<String>()
+        })
+        .map(|line| line.trim().to_owned())
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// Like `command_success`, but returns the end of stderr when the command fails.
+async fn command_success_or_tail(
+    mut command: Command,
+    timeout: Duration,
+    shutdown: &tokio_util::sync::CancellationToken,
+) -> Result<(), String> {
+    use tokio::io::AsyncReadExt;
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let mut child = command.spawn().map_err(|error| error.to_string())?;
+    let mut stderr = child.stderr.take();
+    let mut tail = Vec::new();
+    let work = async {
+        if let Some(stderr) = stderr.as_mut() {
+            let mut chunk = [0u8; 4096];
+            while let Ok(read) = stderr.read(&mut chunk).await {
+                if read == 0 {
+                    break;
+                }
+                tail.extend_from_slice(&chunk[..read]);
+                if tail.len() > 2 * FAILURE_LOG_BYTES {
+                    tail.drain(..tail.len() - FAILURE_LOG_BYTES);
+                }
+            }
+        }
+        child.wait().await
+    };
+    let result = tokio::select! {
+        _ = shutdown.cancelled() => return Err("cancelled".into()),
+        result = tokio::time::timeout(timeout, work) => result,
+    };
+    match result {
+        Ok(Ok(status)) if status.success() => Ok(()),
+        Ok(Ok(status)) => Err(format!("{status}: {}", output_tail(&tail))),
+        Ok(Err(error)) => Err(error.to_string()),
+        Err(_) => Err(format!(
+            "timed out after {} s: {}",
+            timeout.as_secs(),
+            output_tail(&tail)
+        )),
     }
 }
 
@@ -279,6 +388,41 @@ async fn ensure_runtime(state: &App) -> Result<RuntimeLaunch, String> {
             .as_deref()
             .filter(|_| distro_certbot_available),
     );
+    let plan = runtime_plan(
+        cfg!(target_os = "freebsd"),
+        distro_certbot_available,
+        find_on_path("rustc").is_some(),
+    );
+    if plan != RuntimePlan::BuildManaged {
+        let ready = plan == RuntimePlan::UseSystem;
+        let message = if ready {
+            "acme.runtime_system"
+        } else {
+            tracing::info!("Certbot is not installed; it is optional and only needed for ACME certificates: pkg install security/py-certbot, then restart RustProxy");
+            "acme.runtime_freebsd_packages_missing"
+        };
+        state.acme.set_runtime(RuntimeStatus {
+            status: if ready { "ready" } else { "unavailable" },
+            mode: if ready { "system" } else { "none" },
+            message,
+            managed_directory,
+            python: true,
+            pip: system_pip,
+            certbot: ready,
+            python_version: system_versions.python,
+            pip_version: system_versions.pip,
+            certbot_version: system_versions.certbot,
+        });
+        return if ready {
+            Ok(RuntimeLaunch {
+                python,
+                prepend_path: None,
+                managed_certbot_executable: None,
+            })
+        } else {
+            Err(message.into())
+        };
+    }
     state.acme.set_runtime(RuntimeStatus {
         status: "initializing",
         mode: "managed",

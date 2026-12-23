@@ -50,6 +50,29 @@ The reserved HTTP-01 challenge path is available only during eligible issuance/r
 
 RustProxy prefers a **private Certbot/Python environment** under the application data directory (typically `/var/lib/rustproxy/acme-python`), with support for the Cloudflare, OVH and RFC2136 plugins. A working system Certbot may be used as fallback; systems without a usable runtime can still import or reference PEM files. The application does not run system-wide `sudo` to install plugins or modify distribution-owned Python packages.
 
+### Updating the managed Certbot
+
+RustProxy does not prescribe a Certbot version: when the managed environment is created, pip installs the newest release that supports the local Python. Later starts keep the environment as it is. To update Certbot, stop the service, move the environment away and start it again; the environment is created anew, which needs access to PyPI. Certificates, ACME accounts and renewal profiles are stored elsewhere and are not affected.
+
+```sh
+systemctl stop rustproxy
+mv /var/lib/rustproxy/acme-python /var/lib/rustproxy/acme-python.old
+systemctl start rustproxy     # delete acme-python.old once the panel shows the new version
+```
+
+### Certbot on FreeBSD
+
+On FreeBSD RustProxy uses the packaged Certbot and does not build its own environment, because PyPI has no FreeBSD wheels for some of Certbot's dependencies. Install it together with RustProxy, by origin, which selects the current Python version (without Certbot everything except ACME works):
+
+```sh
+pkg install rustproxy security/py-certbot        # HTTP-01
+pkg install security/py-certbot-dns-cloudflare   # DNS-01: the plugin of your provider only
+pkg install security/py-certbot-dns-ovh
+pkg install security/py-certbot-dns-rfc2136
+```
+
+The Certbot version is the one in the FreeBSD packages and is updated with `pkg upgrade`. If Certbot was missing when RustProxy started, run `service rustproxy restart` after installing it, because the panel keeps ACME disabled until then; a plugin installed later works without a restart. A managed environment is built only if no system Certbot exists and `rustc` is in the service's `PATH`. The same applies to OPNsense, where certificates can also come from its ACME client plugin (see the [integration](../integrations/opnsense-acme/README.md)).
+
 Provider tokens and TSIG secrets are security credentials: use least privilege, protect files and the data directory, rotate compromised values and restrict backups. ACME DNS credentials may be stored in private provider/Certbot files; do not assume they are stored in the same way as RustProxy administration Secret Store records.
 
 ## Automatic renewal

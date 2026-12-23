@@ -105,7 +105,8 @@ async fn build_managed_environment(
         "30",
     ]);
     pip.args(CERTBOT_PACKAGES.iter().copied());
-    if !command_success(pip, Duration::from_secs(600), shutdown).await {
+    if let Err(detail) = command_success_or_tail(pip, Duration::from_secs(600), shutdown).await {
+        tracing::warn!(%detail, "pip could not install Certbot into the managed ACME runtime");
         let _ = tokio::fs::remove_dir_all(target).await;
         return Err(BuildFailure::InstallPackages);
     }

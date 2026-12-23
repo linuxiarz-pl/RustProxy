@@ -8,6 +8,7 @@ Use maintained packages whenever possible. For custom installations, use the scr
 | --- | --- |
 | Linux DEB/RPM (RustProxy server) | <https://re.linuxiarz.pl/>; two variants, `rustproxy` and `rustproxy-mimalloc`, see [Package variants](#package-variants-rustproxy-and-rustproxy-mimalloc) |
 | Docker host discovery agent (independent DEB/RPM)po | `sudo apt install rustproxy-docker-agent` or `sudo dnf install rustproxy-docker-agent`; see [Docker discovery](DOCKER_DISCOVERY.md) |
+| FreeBSD 15 package | <https://repo.linuxiarz.pl/>, `pkg install rustproxy security/py-certbot`; see [ACME prerequisites](#acme-prerequisites) |
 | OPNsense plugin | <https://rustproxy-opn.linuxiarz.pl/> |
 | Debian 13+ source bootstrap | `install-debian13.sh` from the project repository |
 | Manual Linux/systemd install | Compile the application; use `install.sh` and `update.sh` |
@@ -345,6 +346,8 @@ Managed updates preserve the saved configuration, create a private backup, switc
 ## ACME prerequisites
 
 The managed certificate service can create a private Python/Certbot environment in the data directory; a usable system Certbot may be used as fallback. DNS-01 providers need credentials and appropriate permissions. HTTP-01 needs incoming public TCP `80`. On systems without an available Python/Certbot runtime, PEM import and external certificate references can still be used. See [Certificates](CERTIFICATES.md).
+
+**FreeBSD:** install RustProxy together with Certbot: `pkg install rustproxy security/py-certbot`. Certbot is not a dependency of the package, because `pkg` would need its exact name, which contains the Python version. For DNS-01 add the plugin package of your DNS provider. If you install Certbot later, restart RustProxy. The commands are also shown after installation and by `pkg info -D rustproxy`. Details: [Certbot on FreeBSD](CERTIFICATES.md#certbot-on-freebsd).
 
 ## After installation
 

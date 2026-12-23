@@ -2,6 +2,14 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.53.2 - Certbot without fixed versions, ACME on FreeBSD
+
+- **Fix (FreeBSD): Certbot from the FreeBSD packages is used directly.** Before, every start, issuance and renewal first tried to build the managed environment with pip. PyPI has no FreeBSD wheels for `cffi` and `cryptography`, so this failed without a Rust compiler and logged `managed ACME runtime setup failed` before falling back to the same system Certbot. Now a working `certbot` in `PATH` is used at once; its version comes from the FreeBSD packages and may be older than the newest Certbot release. An existing valid managed environment is still preferred. Certbot stays optional: without it (and without `rustc`) the build is skipped, everything except ACME works, and the panel and log say what to install (`pkg install security/py-certbot`). See [Certbot on FreeBSD](docs/CERTIFICATES.md#certbot-on-freebsd).
+- **Changed (Linux): the managed ACME environment installs the current Certbot.** The version is no longer fixed in RustProxy; pip selects the newest Certbot and DNS plugins that support the local Python. Two servers prepared at different times can therefore have different versions. An existing environment is not touched; to update it, see [Updating the managed Certbot](docs/CERTIFICATES.md#updating-the-managed-certbot).
+- **Fix: any `python3.N` is found.** The interpreter search no longer stops at Python 3.14. This matters on FreeBSD, where the versioned packages install no plain `python3`.
+- **New: a missing DNS plugin is reported as such.** When a system Certbot lacks the Cloudflare, OVH or RFC2136 plugin, a failed issuance or renewal returns `acme.certbot_plugin_missing` instead of the general Certbot error.
+- **New: the reason of a failed pip installation is logged** (the end of pip's error output) when the managed environment cannot be prepared.
+
 ## 0.53.1 - Server header hidden by default
 
 - **Changed: the `Server` response header is hidden by default.** The global `server_header` policy now defaults to *Hide completely* (`"mode": "hide"`) for new installations and for configurations or imports where the field (or its `mode`) is missing; before, new installations sent `Server: RustProxy` and a missing field kept the backend's value. A stored choice is not changed: an existing installation that already has *Replace / add custom value* or *Preserve origin value* saved keeps sending the header until you select *Hide completely* in the **Client response** settings. A Vhost override still takes precedence.

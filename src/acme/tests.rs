@@ -622,3 +622,71 @@ mod forced_renewal {
         }
     }
 }
+
+mod runtime_plan_tests {
+    use super::*;
+
+    #[test]
+    fn freebsd_prefers_packaged_certbot_and_skips_hopeless_builds() {
+        for certbot in [false, true] {
+            for rustc in [false, true] {
+                assert_eq!(runtime_plan(false, certbot, rustc), RuntimePlan::BuildManaged);
+            }
+        }
+        assert_eq!(runtime_plan(true, true, false), RuntimePlan::UseSystem);
+        assert_eq!(runtime_plan(true, true, true), RuntimePlan::UseSystem);
+        assert_eq!(runtime_plan(true, false, true), RuntimePlan::BuildManaged);
+        assert_eq!(
+            runtime_plan(true, false, false),
+            RuntimePlan::InstallSystemPackages
+        );
+    }
+
+    #[test]
+    fn versioned_pythons_are_found_without_a_fixed_list() {
+        let temp = tempfile::tempdir().unwrap();
+        let (first, second) = (temp.path().join("a"), temp.path().join("b"));
+        for directory in [&first, &second] {
+            std::fs::create_dir(directory).unwrap();
+        }
+        for name in ["python3.9", "python3.12", "python3.12-config", "python3", "python3."] {
+            std::fs::write(first.join(name), "").unwrap();
+        }
+        for name in ["python3.12", "python3.27"] {
+            std::fs::write(second.join(name), "").unwrap();
+        }
+        let missing = temp.path().join("missing");
+        let found = versioned_pythons([missing, first.clone(), second.clone()].into_iter());
+        assert_eq!(
+            found,
+            [
+                second.join("python3.27"),
+                first.join("python3.12"),
+                first.join("python3.9")
+            ]
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_command_reports_the_end_of_its_stderr() {
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        let run = |script: &str| {
+            let mut command = Command::new("/bin/sh");
+            command.args(["-c", script]);
+            command
+        };
+        let timeout = Duration::from_secs(20);
+        assert_eq!(
+            command_success_or_tail(run("echo noise >&2"), timeout, &shutdown).await,
+            Ok(())
+        );
+        let script = "i=0; while [ $i -lt 5000 ]; do echo filler-line >&2; i=$((i+1)); done; \
+                      printf 'Rust not found\\n\\033[31merror\\n' >&2; exit 3";
+        let detail = command_success_or_tail(run(script), timeout, &shutdown)
+            .await
+            .unwrap_err();
+        assert!(detail.contains("Rust not found | [31merror"), "{detail}");
+        assert!(detail.len() < 2 * FAILURE_LOG_BYTES);
+    }
+}

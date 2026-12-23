@@ -171,6 +171,20 @@ def certbot_prefix(executable: str | None = None) -> list[str]:
         return [discovered]
     raise AcmeError("acme.certbot_not_installed")
 
+def certbot_failure(command_prefix: list[str], provider: str, work: Path) -> AcmeError:
+    """Tell a missing DNS plugin (a system Certbot has them in separate packages) from other failures."""
+    if provider != "http01":
+        try:
+            result = subprocess.run([*command_prefix, "plugins", "--non-interactive",
+                                     "--config-dir", str(work / "config"), "--work-dir", str(work / "work"),
+                                     "--logs-dir", str(work / "logs")], stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60, check=False)
+            if result.returncode == 0 and ("dns-" + provider).encode() not in result.stdout:
+                return AcmeError("acme.certbot_plugin_missing")
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return AcmeError("acme.certbot_failed_check_private_log")
+
 def certbot_key_args(key_type: str) -> list[str]:
     """Set key type and size explicitly on both issuance and managed renewal."""
     if key_type == "rsa_2048":
@@ -260,7 +274,7 @@ def issue(raw: dict, certificate_directory: Path, executable: str | None = None)
             except subprocess.TimeoutExpired:
                 raise AcmeError("acme.provider_timeout") from None
             if result.returncode:
-                raise AcmeError("acme.certbot_failed_check_private_log")
+                raise certbot_failure(command_prefix, value["provider"], work)
         finally:
             if value["provider"] != "http01":
                 credential_file.unlink(missing_ok=True)
@@ -435,7 +449,7 @@ def renew(raw: dict, certificate_directory: Path, executable: str | None = None)
             except subprocess.TimeoutExpired:
                 raise AcmeError("acme.provider_timeout") from None
             if result.returncode:
-                raise AcmeError("acme.certbot_failed_check_private_log")
+                raise certbot_failure(command_prefix, value["provider"], work)
         finally:
             if value["provider"] != "http01":
                 credential_file.unlink(missing_ok=True)
