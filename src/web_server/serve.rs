@@ -67,6 +67,7 @@ async fn serve_inner(
     body: Body,
     context: RequestContext,
 ) -> Response {
+    let hide_server = context.hide_server;
     if crate::acl::validate_decoded_routing_path(path).is_err() {
         return status_response(
             StatusCode::BAD_REQUEST,
@@ -408,7 +409,7 @@ async fn serve_inner(
         };
         !hardening_denied_path(service, &child_path)
     });
-    let listing = directory_listing(&effective_path, &entries);
+    let listing = directory_listing(&effective_path, &entries, hide_server);
     let listing_bytes = listing.len();
     let mut response = Response::new(if method == Method::HEAD {
         Body::empty()

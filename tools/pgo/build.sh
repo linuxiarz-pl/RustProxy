@@ -78,8 +78,9 @@ stop_all() {
 trap 'stop_all; rm -rf "$W"' EXIT
 mkdir -p "$W/www" "$W/gw/certs" "$W/origin"
 chmod 700 "$W/gw" "$W/gw/certs" "$W/origin"
-head -c 768 /dev/urandom | base64 -w0 | head -c 1024 > "$W/www/small.txt"
-head -c 65536 /dev/urandom | base64 -w0 | head -c 65536 > "$W/www/medium.txt"
+# 768 and 49152 random bytes give exactly 1024 and 65536 base64 characters (portable: no `base64 -w0`).
+head -c 768 /dev/urandom | base64 | tr -d '\n' > "$W/www/small.txt"
+head -c 49152 /dev/urandom | base64 | tr -d '\n' > "$W/www/medium.txt"
 printf '<!doctype html><title>t</title><p>PGO training page</p>\n' > "$W/www/index.html"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 \
     -subj "/CN=static.test" -addext "subjectAltName=DNS:static.test,DNS:proxy.test" \

@@ -653,6 +653,48 @@ async fn empty_index_can_go_directly_to_directory_listing() {
 }
 
 #[tokio::test]
+async fn listing_omits_software_name_and_version_when_server_header_is_hidden() {
+    let tmp = TempDir::new().unwrap();
+    std::fs::write(tmp.path().join("file.txt"), b"x").unwrap();
+    let service = Service {
+        id: "hidden-listing".into(),
+        name: "Hidden listing".into(),
+        document_root: tmp.path().to_path_buf(),
+        index: Vec::new(),
+        directory_listing: true,
+        ..Default::default()
+    }
+    .compile()
+    .unwrap();
+    let response = serve(
+        &service,
+        Method::GET,
+        HeaderMap::new(),
+        "/".parse().unwrap(),
+        "/",
+        Body::empty(),
+        RequestContext {
+            client_ip: "127.0.0.1".parse().unwrap(),
+            client_port: None,
+            server_name: "example.test".into(),
+            server_port: 80,
+            tls: false,
+            version: Version::HTTP_11,
+            authenticated_user: None,
+            hide_server: true,
+        },
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let body = std::str::from_utf8(&body).unwrap();
+    assert!(body.contains("file.txt"));
+    assert!(body.contains("<title>Index of /</title>"));
+    assert!(!body.to_ascii_lowercase().contains("rustproxy"));
+    assert!(!body.contains(env!("CARGO_PKG_VERSION")));
+}
+
+#[tokio::test]
 async fn traversal_and_symlink_escape_are_not_served() {
     let tmp = TempDir::new().unwrap();
     std::fs::write(tmp.path().join("ok.txt"), b"ok").unwrap();

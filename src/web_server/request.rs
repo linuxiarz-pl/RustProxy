@@ -10,6 +10,8 @@ pub struct RequestContext {
     pub tls: bool,
     pub version: Version,
     pub authenticated_user: Option<String>,
+    /// The effective Server header policy is Hide: generated listings must not name the software.
+    pub hide_server: bool,
 }
 
 pub(super) fn server_protocol(version: http::Version) -> &'static str {

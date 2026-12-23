@@ -97,7 +97,7 @@ function headersPreview(parent) {
     if (safe(() => yes("backend-header")) && vars.srv_id !== "-") response.push({ name: "X-Rust-Proxy-Backend", value: `${vars.vhost}/${vars.srv_id}`, source: "diagnostics" });
     if (safe(() => yes("backend-timing-header")) && vars.backend_time !== "-") response.push({ name: "X-RustProxy-Backend-Time", value: vars.backend_time, source: "diagnostics" });
     const serverMode = safe(() => str("server-mode")) || "inherit";
-    const globalServer = envelope?.config?.server_header || { mode: "custom", value: "RustProxy" };
+    const globalServer = envelope?.config?.server_header || { mode: "hide", value: "RustProxy" };
     const effectiveServer = serverMode === "inherit" ? globalServer : { mode: serverMode, value: safe(() => str("server-value")) };
     if (effectiveServer.mode === "custom") response.push({ name: "Server", value: effectiveServer.value || "RustProxy", source: serverMode === "inherit" ? "global" : "vhost" });
     else if (effectiveServer.mode === "preserve") response.push({ name: "Server", value: t("hdrServerPreserved"), source: "system", system: true });

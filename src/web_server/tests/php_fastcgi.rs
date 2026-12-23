@@ -237,6 +237,7 @@ fn fastcgi_never_forwards_proxy_header_as_http_proxy() {
             tls: false,
             version: Version::HTTP_11,
             authenticated_user: None,
+            hide_server: false,
         },
     )
     .unwrap();
@@ -289,6 +290,7 @@ fn php_custom_fastcgi_params_and_php_values_are_validated() {
             tls: true,
             version: Version::HTTP_2,
             authenticated_user: None,
+            hide_server: false,
         },
     )
     .unwrap();
@@ -345,6 +347,7 @@ fn fastcgi_path_info_keeps_script_filename_separate() {
             tls: false,
             version: Version::HTTP_11,
             authenticated_user: None,
+            hide_server: false,
         },
     )
     .unwrap();
@@ -478,6 +481,7 @@ fn php_admin_values_are_operator_only_and_serialized() {
             tls: false,
             version: Version::HTTP_11,
             authenticated_user: None,
+            hide_server: false,
         },
     )
     .unwrap();
@@ -536,6 +540,7 @@ fn fastcgi_always_sets_http_host_for_http2_http3_wordpress_requests() {
                 tls: true,
                 version,
                 authenticated_user: None,
+                hide_server: false,
             },
         )
         .unwrap();
@@ -586,6 +591,7 @@ fn fastcgi_http_host_keeps_explicit_host_and_port() {
             tls: true,
             version: Version::HTTP_11,
             authenticated_user: None,
+            hide_server: false,
         },
     )
     .unwrap();

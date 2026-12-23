@@ -449,8 +449,8 @@ impl DiagnosticHeaders {
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ServerMode {
-    #[default]
     Preserve,
+    #[default]
     Hide,
     Custom,
 }
@@ -465,23 +465,18 @@ pub struct ServerHeader {
 fn legacy_server_header_value() -> String {
     format!("RustProxy/v{}", env!("CARGO_PKG_VERSION"))
 }
-impl ServerHeader {
-    pub(crate) fn legacy_compat_default() -> Self {
-        Self {
-            mode: ServerMode::Preserve,
-            value: legacy_server_header_value(),
-        }
-    }
-}
 impl Default for ServerHeader {
     fn default() -> Self {
         Self {
-            mode: ServerMode::Custom,
+            mode: ServerMode::Hide,
             value: "RustProxy".into(),
         }
     }
 }
 impl ServerHeader {
+    pub fn hidden(&self) -> bool {
+        matches!(self.mode, ServerMode::Hide)
+    }
     pub fn validate(&self) -> Result<()> {
         ensure!(
             self.value.len() <= 256,

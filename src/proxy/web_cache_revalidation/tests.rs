@@ -82,6 +82,7 @@ async fn serve_file(
             tls: true,
             version: http::Version::HTTP_2,
             authenticated_user: None,
+            hide_server: false,
         },
     )
     .await

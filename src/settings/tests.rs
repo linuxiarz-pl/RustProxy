@@ -40,13 +40,22 @@ mod tests {
         .is_err());
     }
     #[test]
-    fn new_install_server_header_defaults_to_rustproxy_without_changing_legacy_missing_field() {
+    fn server_header_is_hidden_by_default_and_explicit_choices_are_kept() {
         let fresh = crate::config::Config::default();
-        assert!(matches!(fresh.server_header.mode, ServerMode::Custom));
+        assert!(fresh.server_header.hidden());
         assert_eq!(fresh.server_header.value, "RustProxy");
 
-        let legacy: crate::config::Config = serde_json::from_str("{}").unwrap();
-        assert!(matches!(legacy.server_header.mode, ServerMode::Preserve));
+        for missing in ["{}", r#"{"server_header":{}}"#] {
+            let config: crate::config::Config = serde_json::from_str(missing).unwrap();
+            assert!(config.server_header.hidden(), "{missing}");
+        }
+        for (mode, hidden) in [("preserve", false), ("custom", false), ("hide", true)] {
+            let config: crate::config::Config = serde_json::from_value(serde_json::json!({
+                "server_header": {"mode": mode, "value": "RustProxy"}
+            }))
+            .unwrap();
+            assert_eq!(config.server_header.hidden(), hidden, "{mode}");
+        }
     }
 
     #[test]

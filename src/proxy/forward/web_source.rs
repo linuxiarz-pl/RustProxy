@@ -161,6 +161,8 @@
             tls,
             version: request_version,
             authenticated_user,
+            hide_server: frontend.map(|f| &f.server_header)
+                .unwrap_or(&snapshot.envelope.config.server_header).hidden(),
         }).await;
     if let Some(fallback) = execute_error_fallback(
         state.clone(), peer, local, &snapshot, &host, tls, route,

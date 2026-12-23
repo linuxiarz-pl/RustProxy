@@ -918,6 +918,7 @@ mod tests {
     #[test]
     fn invalid_section_is_named_in_the_error_and_non_ascii_server_header_loads() {
         let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        config.server_header.mode = crate::settings::ServerMode::Custom;
         config.server_header.value = "RustProxy 🍆 zażółć".into();
         assert!(compile(config.clone(), 1, &policy()).is_ok());
         config.server_header.value = "bad\r\nx: y".into();

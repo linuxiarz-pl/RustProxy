@@ -75,6 +75,7 @@ async fn serve_body_request(
             tls: false,
             version: Version::HTTP_11,
             authenticated_user: None,
+            hide_server: false,
         },
     )
     .await

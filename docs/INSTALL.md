@@ -79,6 +79,50 @@ sudo bash install.sh --binary target/release/rust-proxy
 
 Use `--plan` to inspect changes first. The installer refuses existing unmanaged/nonempty state rather than overwriting it. Common options include `--prefix`, `--data-dir`, `--http`, `--https`, `--no-https`, `--admin`, `--allow-remote-admin` and `--no-start` (see `install.sh --help`).
 
+## Building on FreeBSD (with PGO)
+
+The FreeBSD package (`rustproxy`) and the OPNsense plugin (`os-rustproxy`) are cross-compiled on Linux. A profile-guided (PGO) build has to run the instrumented binary for its training, which is not possible in a cross build, so **those packages are not PGO builds**. To get the profile-guided speed-up (see [Performance](PERFORMANCE.md#profile-guided-build-pgo-0530)), build the binary on a FreeBSD machine and install it over the package binary. The figures in the Performance guide were measured on Linux; they have not been measured on FreeBSD, and this procedure has not been tested there, so check it on a test machine first.
+
+Requirements:
+
+```sh
+pkg install bash python3 git curl openssl wrk-luajit      # wrk is the port benchmarks/wrk; build it from ports if there is no package for your release
+pkg install nghttp2                                       # optional: h2load, used for the HTTP/2 part of the training
+```
+
+Install Rust with [rustup](https://rustup.rs) (`rustup component add llvm-tools-preview` adds `llvm-profdata`; `dev.sh release-pgo` does this itself). If you use the system `rust` package instead, it may not ship `llvm-profdata`: then install an `llvm` package with the same LLVM major version as `rustc -vV` reports and make sure `llvm-profdata` is in `PATH`; a profile from a different LLVM version can be rejected. The build needs Rust at least as new as `rust-version` in `Cargo.toml`, `bash` (not `/bin/sh`) and a C compiler (the base `clang` is enough).
+
+Build (about 20 minutes on 6 cores; the training run uses `127.0.0.1` ports 18081, 18444, 19101 and 19444):
+
+| Variant | Command | Result |
+| --- | --- | --- |
+| PGO, system allocator (like package `rustproxy`) | `bash dev.sh release-pgo` | `target/release/rust-proxy` |
+| PGO, mimalloc (like package `rustproxy-mimalloc`) | `bash dev.sh release-pgo --features mimalloc` | `target/release/rust-proxy` |
+| PGO, shorter training | `bash dev.sh release-pgo --duration 5` | `target/release/rust-proxy` |
+| PGO, without `dev.sh` | `tools/pgo/build.sh --features mimalloc --out /tmp/rust-proxy` | the file given by `--out` |
+| no PGO (plain release build) | `bash dev.sh release` | `target/release/rust-proxy` |
+
+```sh
+git clone https://git.linuxiarz.pl/gru/RustProxy.git && cd RustProxy
+bash dev.sh release-pgo
+target/release/rust-proxy --version
+```
+
+Install the result over the package binary (`rustproxy` package: the binary is `/usr/local/sbin/rust-proxy`, the service is `rustproxy`, enabled with `rustproxy_enable="YES"` in `/etc/rc.conf`):
+
+```sh
+service rustproxy stop
+install -m 0555 target/release/rust-proxy /usr/local/sbin/rust-proxy
+service rustproxy start
+```
+
+Notes:
+
+- Build on the same FreeBSD major version as the machine that runs the binary (a binary built on FreeBSD 15 is for FreeBSD 15 and later 15.x releases).
+- The next `pkg upgrade` of `rustproxy` (or an OPNsense update of the plugin) replaces the binary with the non-PGO one, and `pkg check -s` reports the changed checksum. Repeat the installation after upgrading, or `pkg lock rustproxy` to hold the package. On OPNsense the binary is at the same path; restart the service the usual way after replacing it.
+- Configuration and data are not touched; the behavior is the same as with the package binary.
+- Choose the mimalloc variant only for the cache workload described in [Memory allocator](PERFORMANCE.md#memory-allocator).
+
 ## Defaults and administrator setup
 
 For the standard managed Linux installation:

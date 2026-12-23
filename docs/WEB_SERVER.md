@@ -36,7 +36,7 @@ For PHP applications, the separate **PHP-FPM pool user** needs its own access to
 | Feature | Behavior / caution |
 |---|---|
 | **Document root** | A missing directory is not fatal: the service answers `404` until it exists. Files are served only through the configured root; keep private keys, source secrets and writable control files outside it. |
-| **Indexes / listing** | Configurable index priority; directory listing is disabled by default. |
+| **Indexes / listing** | Configurable index priority; directory listing is disabled by default. The listing page shows the RustProxy name and version only when the effective `Server` header policy (global or Vhost) is not *Hide completely*, which is the default. |
 | **`try_files`** | Try requested paths, then a fallback such as `/index.html` or the PHP front controller. Useful for SPAs and frameworks. |
 | **Rewrites** | Bounded regex internal rewrites or supported redirect statuses; evaluated in the Web Service routing pipeline. |
 | **MIME / downloads** | Built-in type mapping with extensions and explicit attachment options. |

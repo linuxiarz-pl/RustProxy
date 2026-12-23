@@ -8,6 +8,7 @@ RustProxy provides several security controls, but it is not a complete Web Appli
 - Create the first administrator locally. There are **no default passwords**. Protect CLI recovery operations, sessions, session revocation and API token creation.
 - Keep the SQLite database, Secret Store encryption material, certificate keys, `.env`, ACME profiles, external credentials and backups readable only by trusted operators. `.env` and service configuration may be trusted executable/input material.
 - Authenticated administration responses (panel session or API token) carry `X-RustProxy-Version: <version>` since 0.51.1, so the running build can be checked, for example with `curl -s -o /dev/null -D - -H 'Authorization: Bearer <token>' http://127.0.0.1:9090/api/status | grep -i x-rustproxy-version` or in the browser's network tab. The login page, anonymous assets and `401` responses do not reveal the version, also when the panel is published through a Vhost. `Server` stays removed on the admin listener.
+- Public responses carry no `Server` header by default (*Hide completely*), and generated directory listings then omit the RustProxy name and version. Installations with a previously saved *Custom* or *Preserve* policy keep it; change it in the **Client response** settings or per Vhost.
 - Never expose stored logs, OpenAPI, detailed status, full config or backup files anonymously. Keep public Vhosts away from the administration listener except in a carefully reviewed explicit-risk topology.
 
 ## Origin and request trust
