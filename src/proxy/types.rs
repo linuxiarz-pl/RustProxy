@@ -58,7 +58,7 @@ async fn entry(State(state): State<Arc<App>>, request: Request) -> Response {
     observe(state, request).await
 }
 
-async fn dispatch(state: Arc<App>, request: Request) -> Response {
+async fn dispatch(state: Arc<App>, request: Request, attempt: Option<lean::Attempt>) -> Response {
     let peer = crate::server::conn_peer(request.extensions());
     let local = crate::server::conn_local(request.extensions());
     let (Some(peer), Some(local)) = (peer, local) else {
@@ -68,7 +68,7 @@ async fn dispatch(state: Arc<App>, request: Request) -> Response {
         )
             .into_response();
     };
-    forward(state, peer, local, request).await
+    forward(state, peer, local, request, attempt).await
 }
 const MAX_UPSTREAM_ERROR_DETAIL: usize = 2048;
 
@@ -222,6 +222,50 @@ fn upstream_request_version(
     } else {
         Version::HTTP_11
     }
+}
+
+/// Answer when no pool member can take the request and the cache has no usable copy.
+#[allow(clippy::too_many_arguments)]
+async fn no_backend_response(
+    failure: crate::balance::SelectionFailure,
+    state: Arc<App>,
+    peer: PeerAddr,
+    local: LocalAddr,
+    snapshot: &Arc<crate::config::Snapshot>,
+    host: &str,
+    tls: bool,
+    route: &crate::config::CompiledRoute,
+    fallback_request: &Option<ErrorFallbackRequest>,
+    fallback_body: &ErrorFallbackBody,
+) -> Response {
+    let mut response = error(
+        StatusCode::SERVICE_UNAVAILABLE,
+        match failure {
+            crate::balance::SelectionFailure::Unavailable => {
+                "RustProxy: no healthy backend in this vhost pool\n"
+            }
+            crate::balance::SelectionFailure::Capacity => {
+                "RustProxy: backend concurrency limit reached\n"
+            }
+        },
+    );
+    response
+        .headers_mut()
+        .insert(::http::header::RETRY_AFTER, HeaderValue::from_static("1"));
+    execute_error_fallback(
+        state,
+        peer,
+        local,
+        snapshot,
+        host,
+        tls,
+        route,
+        response.status(),
+        fallback_request,
+        fallback_body,
+    )
+    .await
+    .unwrap_or(response)
 }
 
 fn retry_request(

@@ -15,6 +15,14 @@
             if let Some(session) = h2_direct_session.take() {
                 session.cancellation().cancel();
             }
+            if exchange.as_ref().is_some_and(|exchange| exchange.client_body_broken()) {
+                // The client broke off the upload, which also ends the upstream request. Not a
+                // backend failure: no error count, health observation, stale copy or fallback.
+                return error(
+                    StatusCode::BAD_REQUEST,
+                    "RustProxy: invalid or incomplete request body\n",
+                );
+            }
             let elapsed = upstream_started.elapsed();
             let connect_failure = cause.is_connect();
             let detail = upstream_failure_detail(&cause, &active_backend, elapsed, connect_failure);

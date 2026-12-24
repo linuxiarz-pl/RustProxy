@@ -34,7 +34,7 @@ if let Some(ticket) = &cache_ticket {
                 "cache_hit"
             };
 
-            if hit.background_revalidate && !only_cached {
+            if hit.background_revalidate && !only_cached && selection_failure.is_none() {
                 if let (Some(cached), Some(guard)) = (
                     cached_revalidation.clone(),
                     cached_revalidation
@@ -73,7 +73,8 @@ if let Some(ticket) = &cache_ticket {
                     });
                 }
             }
-            if cache_settings.proactive_refresh_enabled
+            if selection_failure.is_none()
+                && cache_settings.proactive_refresh_enabled
                 && !cache_refresh_requires_request
                 && !only_cached
                 && !hit.stale
@@ -186,6 +187,24 @@ if only_cached {
     cache_settings.annotate(response.headers_mut(), "MISS", 0, 0);
     response.headers_mut().remove(::http::header::CACHE_STATUS); 
     return response;
+}
+
+if let Some(failure) = selection_failure {
+    if cache_settings.allows_stale_error_class(crate::cache::StaleErrorClass::Connection) {
+        if let Some(mut stale) = serve_stale("cache_stale_if_error", Duration::ZERO, "", None) {
+            // No backend took part.
+            stale.extensions_mut().remove::<OriginBackend>();
+            stale.extensions_mut().remove::<OriginTiming>();
+            return stale;
+        }
+    }
+    if let Some(exchange) = &exchange {
+        exchange.reset_cache_outcome();
+    }
+    return no_backend_response(
+        failure, state.clone(), peer, local, &snapshot, &host, tls, route,
+        &fallback_request, &fallback_body,
+    ).await;
 }
 
 let mut fill_leader = None;
@@ -303,7 +322,9 @@ if let Some(pool) = &route.pool {
     pool.strip_affinity(request.headers_mut());
 }
 if let Some(lease) = &backend_lease {
-    lease.started();
+    if attempt.is_none() {
+        lease.started();
+    }
     if let Some(exchange) = &exchange {
         exchange.attach_backend(lease);
     }

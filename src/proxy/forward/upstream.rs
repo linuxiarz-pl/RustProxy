@@ -142,8 +142,11 @@ let response_header_timeout = frontend
     .and_then(|frontend| frontend.proxy_timeouts.response_header_timeout())
     .unwrap_or(state.header_timeout);
 let retry_enabled = pool_retry_possible && request_body_empty && replay_headers.is_some();
-let upstream_started = Instant::now();
-let mut attempt_started = Instant::now();
+let upstream_started = attempt
+    .as_ref()
+    .map_or_else(Instant::now, |attempt| attempt.sent);
+let mut attempt_started = upstream_started;
+let mut handed_over = attempt.map(|attempt| attempt.result);
 let mut active_backend = backend.clone();
 let mut active_lease = backend_lease.clone();
 drop(backend_lease);
@@ -159,11 +162,13 @@ let upstream_result = loop {
     } else {
         &active_backend.client
     };
-    let result = tokio::time::timeout(
-        response_header_timeout,
-        client.request(request_attempt.take().expect("upstream request attempt missing")),
-    )
-    .await;
+    let next_request = request_attempt.take().expect("upstream request attempt missing");
+    let result = match handed_over.take() {
+        Some(result) => result,
+        None => {
+            tokio::time::timeout(response_header_timeout, client.request(next_request)).await
+        }
+    };
     let attempt_elapsed = attempt_started.elapsed();
     if let Ok(Err(cause)) = &result {
         if !graceful_retry_done

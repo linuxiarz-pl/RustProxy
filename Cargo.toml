@@ -1,6 +1,6 @@
 [package]
 name = "rust-proxy"
-version = "0.53.2"
+version = "0.54.0"
 edition = "2021"
 rust-version = "1.99.1"
 description = "RustProxy - independent reverse proxy with local administration"
@@ -27,6 +27,8 @@ futures-util = "0.3.34"
 fs2 = "0.4.3"
 http = "1.6.0"
 http-body = "1.1.0"
+h2 = "0.4.21"
+httparse = "1.10"
 http-body-util = "0.1.5"
 hyper = { version = "1.13.1", features = ["client", "server", "http1", "http2"] }
 hyper-util = { version = "0.1.22", features = ["client-legacy", "server-auto", "http1", "http2", "tokio"] }

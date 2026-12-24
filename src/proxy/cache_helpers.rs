@@ -410,13 +410,16 @@ fn apply_backend_diagnostic_values(
     const BACKEND_TIME: ::http::HeaderName =
         ::http::HeaderName::from_static("x-rustproxy-backend-time");
     let headers = response.headers_mut();
-    for name in [
-        &BACKEND,
-        &LEGACY_BACKEND,
-        &LEGACY_BACKEND_TIME,
-        &BACKEND_TIME,
-    ] {
-        if headers.contains_key(name) {
+    if headers
+        .keys()
+        .any(|name| name.as_str().starts_with("x-rust"))
+    {
+        for name in [
+            &BACKEND,
+            &LEGACY_BACKEND,
+            &LEGACY_BACKEND_TIME,
+            &BACKEND_TIME,
+        ] {
             headers.remove(name);
         }
     }

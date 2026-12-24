@@ -474,8 +474,9 @@ pub struct Lease {
     health: Arc<HealthCheck>,
     passive_health: Arc<PassiveHealth>,
     error_recorded: AtomicBool,
-    /// Request that uses this lease, for the backend log (set once by the proxy).
-    pub context: std::sync::OnceLock<LeaseContext>,
+    /// Request that uses this lease, for the backend log (set once by the proxy). Weak, because
+    /// the exchange owns the lease; the identity is only formatted when an event is written.
+    context: std::sync::OnceLock<std::sync::Weak<crate::proxy::body::Exchange>>,
 }
 /// Request identity written with backend events (path without query string).
 #[derive(Debug, Clone, Default)]

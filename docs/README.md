@@ -10,7 +10,8 @@ Guides for operating RustProxy: installation, publishing services, security, cer
 
 - [Feature list](FEATURES.md): everything RustProxy can do, grouped by area.
 - [Panel screenshots](SCREENSHOTS.md): the complete 90%-scale gallery covering 13 themes, every top-level section, settings tabs and editors, rendered from mock API data.
-- [Performance](PERFORMANCE.md): benchmark method, comparison with Nginx and tuning.
+- [Traffic flow](TRAFFIC_FLOW.md): diagrams of the way of a request in each variant: simple proxying, cache, Web Service, upload, login, WebSocket, backend failure and Streams.
+- [Performance](PERFORMANCE.md): results against Nginx, HAProxy and other servers, benchmark method, the short request path and tuning.
 
 ## Getting started
 

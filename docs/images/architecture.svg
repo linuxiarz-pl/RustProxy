@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="500" viewBox="0 0 960 500" role="img" font-family="'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif">
+<title>How RustProxy works</title><desc>Clients reach listeners, a request pipeline and one of the sources. The panel, certificates, statistics and Docker discovery belong to the same service.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="#8a8a8a" stroke-width="1.6"/></marker></defs>
+<rect x=".5" y=".5" width="959" height="499" rx="10" fill="#ffffff" stroke="#d9d9d9"/>
+<text x="28" y="38" font-size="19" font-weight="600" fill="#191919" text-anchor="start">How RustProxy works</text>
+<rect x="210" y="60" width="510" height="412" rx="10" fill="#fafafa" stroke="#d9d9d9"/>
+<text x="226" y="84" font-size="13" font-weight="600" fill="#5c5c5c" text-anchor="start">RustProxy</text>
+<rect x="24" y="100" width="156" height="62" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="102.0" y="127.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Browsers, API clients</text>
+<text x="102.0" y="144.5" font-size="12" fill="#5c5c5c" text-anchor="middle">HTTP/1.1, HTTP/2, HTTP/3</text>
+<rect x="24" y="246" width="156" height="62" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="102.0" y="273.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">TCP and UDP clients</text>
+<text x="102.0" y="290.5" font-size="12" fill="#5c5c5c" text-anchor="middle">any protocol</text>
+<rect x="24" y="376" width="156" height="62" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="102.0" y="403.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Administrator</text>
+<text x="102.0" y="420.5" font-size="12" fill="#5c5c5c" text-anchor="middle">browser, API token</text>
+<rect x="230" y="100" width="130" height="62" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="295.0" y="127.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Listeners</text>
+<text x="295.0" y="144.5" font-size="12" fill="#5c5c5c" text-anchor="middle">TLS, HTTP/2, QUIC</text>
+<rect x="390" y="100" width="150" height="122" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="465.0" y="132.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Request pipeline</text>
+<text x="465.0" y="149.0" font-size="12" fill="#5c5c5c" text-anchor="middle">Vhost and location</text>
+<text x="465.0" y="166.0" font-size="12" fill="#5c5c5c" text-anchor="middle">access, login</text>
+<text x="465.0" y="183.0" font-size="12" fill="#5c5c5c" text-anchor="middle">HTTP policies</text>
+<text x="465.0" y="200.0" font-size="12" fill="#5c5c5c" text-anchor="middle">headers, compression</text>
+<rect x="570" y="100" width="130" height="38" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="635.0" y="124.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Load balancing</text>
+<rect x="570" y="146" width="130" height="34" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="635.0" y="168.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Cache</text>
+<rect x="570" y="188" width="130" height="34" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="635.0" y="210.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Web Server</text>
+<rect x="230" y="246" width="470" height="62" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="465.0" y="273.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Streams</text>
+<text x="465.0" y="290.5" font-size="12" fill="#5c5c5c" text-anchor="middle">TCP/UDP balancing, TLS termination, limits</text>
+<rect x="230" y="340" width="130" height="62" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="295.0" y="367.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Panel and API</text>
+<text x="295.0" y="384.5" font-size="12" fill="#5c5c5c" text-anchor="middle">127.0.0.1:9090</text>
+<rect x="390" y="334" width="150" height="38" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="465.0" y="358.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Configuration</text>
+<rect x="550" y="334" width="150" height="38" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="625.0" y="358.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Certificates</text>
+<rect x="390" y="380" width="150" height="38" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="465.0" y="404.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Statistics, logs</text>
+<rect x="550" y="380" width="150" height="38" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="625.0" y="404.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Docker discovery</text>
+<rect x="780" y="88" width="156" height="62" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="858.0" y="115.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Applications</text>
+<text x="858.0" y="132.5" font-size="12" fill="#5c5c5c" text-anchor="middle">HTTP/1.1, HTTP/2, H2C</text>
+<rect x="780" y="170" width="156" height="62" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="858.0" y="197.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Files, PHP-FPM</text>
+<text x="858.0" y="214.5" font-size="12" fill="#5c5c5c" text-anchor="middle">FastCGI, CGI</text>
+<rect x="780" y="246" width="156" height="62" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="858.0" y="273.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">TCP/UDP servers</text>
+<text x="858.0" y="290.5" font-size="12" fill="#5c5c5c" text-anchor="middle">databases, mail, DNS</text>
+<path d="M180 131L226 131" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M360 131L386 131" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M540 119L566 119" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M540 163L566 163" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M540 205L566 205" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M700 119L776 119" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M700 205L776 205" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M180 277L226 277" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M700 277L776 277" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M180 392L205 392L205 371L226 371" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M360 371L386 371" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="230" y="436" width="12" height="12" rx="3" fill="#e4f0fd" stroke="#257de0"/>
+<text x="249" y="446" font-size="12" fill="#5c5c5c" text-anchor="start">traffic</text>
+<rect x="300" y="436" width="12" height="12" rx="3" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="319" y="446" font-size="12" fill="#5c5c5c" text-anchor="start">management</text>
+</svg>

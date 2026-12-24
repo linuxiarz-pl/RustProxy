@@ -1,27 +1,47 @@
 # RustProxy
 
-**RustProxy** is a reverse proxy, web server, certificate manager and traffic monitor in a single service, managed from a built-in browser panel. It publishes many domains and backends without a separate configuration language: every setting is validated before it is applied and can be changed live from the panel or the API.
+**RustProxy** is a reverse proxy, load balancer, web server, HTTP cache, certificate manager and traffic monitor in one service. It is managed from a built-in browser panel, a REST API or a single JSON file. Every setting is validated before it is applied and changes go live without a restart.
 
 - Website: [rustproxy.linuxiarz.pl](https://rustproxy.linuxiarz.pl/)
 - Source code: [git.linuxiarz.pl/gru/RustProxy](https://git.linuxiarz.pl/gru/RustProxy)
 - Documentation: [docs/README.md](docs/README.md) (also built into the panel at `/docs`)
 - License: [GNU AGPL v3.0 or later](LICENSE)
 
-## Highlights
+## Why RustProxy
+
+- **One program instead of several.** Proxying, static and PHP sites, cache, ACME certificates, login protection, access rules, dashboards and logs work together without modules, exporters or a paid edition.
+- **As fast as the specialists at proxying.** Since 0.54.0 one CPU core proxies about 57,000 HTTP or 51,000 HTTPS requests per second: 97% of HAProxy and 102% of Nginx for HTTP, 108% and 118% for HTTPS with 64 connections ([measurements and conditions](#performance)).
+- **Managed from a browser.** A complete panel in English and Polish, with configuration history, diff and one-click restore. The same settings are available in the API and in [headless mode](docs/HEADLESS.md).
+- **Safe defaults.** Private administration listener, no default password, rejected invalid configuration, no unsafe upstream destinations unless allowed.
+
+## How it works
+
+![How RustProxy works: clients, listeners, request pipeline, sources and management](docs/images/architecture.svg)
+
+### Two request paths
+
+Since 0.54.0 an HTTP/1.1 connection starts on a short path. A request that needs a feature the short path does not have continues on the general path, with everything already read; no feature is lost and nothing has to be configured.
+
+![Simple requests take the short path, everything else the general path](docs/images/request-paths.svg)
+
+The exact conditions are listed in [Performance](docs/PERFORMANCE.md#the-short-request-path). Diagrams for every variant (cache, static files and PHP, uploads, login, WebSocket, backend failures, TCP/UDP) are in [Traffic flow](docs/TRAFFIC_FLOW.md).
+
+## Features
 
 | Area | Capabilities |
 | --- | --- |
-| Reverse proxy | HTTP/HTTPS backends, HTTP/1.1, HTTP/2 and H2C upstreams, load balancing, health checks, connection reuse, WebSockets, custom locations, retries and error fallbacks |
-| Frontends | HTTP, HTTPS, HTTP/2, HTTP/3 (QUIC), named listeners, exact and wildcard domains, redirects, optional post-quantum TLS key exchange, selectable ECDHE groups and separate TLS presets for Security (safe AEAD/PQC, no 0-RTT), maximum SSL Labs-style score, actual 256-bit suites and browser compatibility within rustls |
-| Web Server | Static sites and downloads, `try_files`, rewrites, `.htaccess` subset, byte ranges, precompressed files, external PHP-FPM, CGI via fcgiwrap and generic FastCGI responders |
-| Certificates | PEM import, ACME HTTP-01 and DNS-01 (Cloudflare, OVH, RFC 2136), ECDSA P-256/P-384 or RSA 2048 key selection and replacement, automatic/forced renewal, external Certbot files, hot reload |
-| Access | IP/CIDR, DNS/DDNS and country rules, ACL profiles, rate limits, method and Content-Type policies, Basic Auth, Tinyauth, Authelia, authentik, OIDC |
-| Delivery | Shared memory and disk cache, `Cache-Status`, purge/ban, gzip/Brotli/Zstandard compression, asset minification |
-| HTTP policies | Named ACLs, nested conditions, maps, transaction variables and staged header/routing/cache actions; HAProxy subset import and cooperation with existing VCL |
-| Monitoring | Live dashboard, optional compressed 30-day metrics history for Overview plus on-demand Cache/Transform/System Info graphs, 5-second default disk sampling and retention-size forecast, per-Vhost statistics, live and stored logs, per-sink JSON format mapping for file/Logstash/Loki, Prometheus exporter, JSON metrics, Grafana (Prometheus + Loki dashboards) and Nagios |
-| Operations | Configuration history and restore, encrypted backups, Docker discovery, Nginx Proxy Manager import, REST API with OpenAPI, offline Cloudflare-style status, welcome and placeholder templates |
+| Reverse proxy | HTTP/1.1, HTTP/2 and H2C backends over HTTP or HTTPS, WebSocket over HTTP/1.1, HTTP/2 and HTTP/3, custom locations, path rewriting, retries, error fallbacks, TCP/UDP Streams |
+| Load balancing | Least connections, round robin, least traffic, adaptive, random, consistent hash and IP hash; weights, backup and draining members, sticky sessions, active and passive health checks, slow start |
+| Frontends and TLS | HTTPS with HTTP/2, HTTP/3 (QUIC), named listeners, exact and wildcard domains, TLS 1.2/1.3 policy per Vhost, optional post-quantum key exchange |
+| Certificates | ACME HTTP-01 and DNS-01 (Cloudflare, OVH, RFC 2136), automatic renewal, PEM import, external Certbot files, hot reload |
+| Web Server | Static sites and downloads, `try_files`, rewrites, `.htaccess` subset, byte ranges, precompressed files, PHP-FPM, CGI and FastCGI |
+| Access | IP/CIDR, DNS and country rules, ACL profiles, rate limits, Basic Auth, Tinyauth, Authelia, authentik, OIDC login |
+| Cache and delivery | Memory and disk cache, purge, ban and tag invalidation, VCL subset import, stale-while-revalidate, gzip/Brotli/Zstandard, minification |
+| HTTP policies | Named ACLs, nested conditions, maps, variables, 40 ready scenarios, HAProxy subset import, draft tester |
+| Monitoring | Live dashboard, 30-day metrics history, per-Vhost and per-backend statistics, live and stored logs, Prometheus, Loki, Logstash, Grafana, Nagios |
+| Operations | Configuration history and restore, encrypted backups, Docker and Podman discovery, Nginx Proxy Manager import, REST API with OpenAPI, headless mode |
 
-The complete list is in [Feature list](docs/FEATURES.md); a 90%-scale gallery of the real panel (13 themes, all sections and editors) is in [Screenshots](docs/SCREENSHOTS.md).
+The complete list is in [Feature list](docs/FEATURES.md); the panel is shown in [Screenshots](docs/SCREENSHOTS.md).
 
 ## Installation
 
@@ -51,10 +71,6 @@ Default managed installation: HTTP on `:80`, HTTPS on `:443` with a self-signed 
 4. Check health, access rules and routing on **Overview** and **Logs**.
 5. Enable cache, compression, authentication or monitoring when needed.
 
-## Performance
-
-RustProxy streams requests and responses asynchronously on Tokio and Hyper. On one CPU core it serves roughly 15,000 proxied and 26,000 static requests per second with full statistics and logging enabled, and it is faster than a comparably configured Nginx for large proxied responses. Benchmark method, the full comparison and tuning advice are in [Performance](docs/PERFORMANCE.md).
-
 ## Building
 
 ```bash
@@ -64,9 +80,92 @@ RustProxy streams requests and responses asynchronously on Tokio and Hyper. On o
 ./dev.sh release-pgo   # same, profile-guided (about 20 min, about 50-80% faster per core)
 ```
 
-Rust stable (see `rust-version` in `Cargo.toml`), a C compiler and Python 3.10+ are required. The build embeds the panel, the documentation and Swagger UI, so the binary has no runtime web dependencies.
+Rust stable (see `rust-version` in `Cargo.toml`), a C compiler and Python 3.10+ are required. The build embeds the panel, the documentation and Swagger UI, so the binary has no runtime web dependencies. The Linux packages are profile-guided builds. The optional `mimalloc` allocator is described in [Memory allocator](docs/PERFORMANCE.md#memory-allocator).
 
-Optional memory allocator: `cargo build --release --features mimalloc` (or the `rustproxy-mimalloc` package) handles heavy HOT cache turnover faster but uses about 25% more memory; see [Performance](docs/PERFORMANCE.md#memory-allocator).
+## Performance
+
+Requests per second on **one CPU core**, 1 KiB response, 64 keep-alive connections. Every server ran alone on the same core of the same machine, with the same backend, certificate and load generator.
+
+![Reverse proxy results: RustProxy, HAProxy, Nginx, lighttpd, Apache, Traefik, Envoy, Caddy](docs/images/performance-proxy.svg)
+
+![Static file results: lighttpd, Nginx, RustProxy, Apache, Caddy](docs/images/performance-static.svg)
+
+All values are also in the [table below](#measured-in-the-same-conditions).
+
+What these numbers say:
+
+- **Reverse proxying:** RustProxy 0.54.0 is in the group of Nginx and HAProxy: for HTTP it is 3% behind HAProxy and level with Nginx, for HTTPS 8% ahead of HAProxy and 18% ahead of Nginx. It handles 1.9 times as many HTTP and 1.8 times as many HTTPS requests as 0.53.2.
+- **Many connections:** with 256 connections it reaches 86% of HAProxy and 91% of Nginx for HTTP, and 99% and 105% for HTTPS.
+- **Static files:** RustProxy reaches about 56% of Nginx for a 1 KiB file, and lighttpd is far ahead of everyone. RustProxy is faster here than Apache and Caddy.
+- RustProxy keeps its statistics, traffic analytics and request log enabled in this test, because they are always on; the other servers ran without an access log.
+- The proxy result applies to simple requests on the [short path](#two-request-paths). Requests on the general path gained less: about 20% with an active rate limit and about 5% for uploads and cache hits, compared with 0.53.2.
+
+The method, the commands, results for 256 connections, uploads, large files, cache and HTTP/2, and tuning advice are in [Performance](docs/PERFORMANCE.md).
+
+## Comparison with other servers
+
+### Measured in the same conditions
+
+| Server | Proxy HTTP | Proxy HTTPS | Static HTTP | Static HTTPS | Memory (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RustProxy 0.54.0 (`mimalloc` package) | 59,360 | 52,835 | 44,260 | 41,397 | 47 |
+| **RustProxy 0.54.0** | 57,213 | 50,846 | 42,461 | 38,778 | 33 |
+| HAProxy 3.0.11 | 59,217 | 46,879 | - | - | 28 |
+| Nginx 1.26.3 | 56,294 | 42,961 | 75,195 | 54,570 | 9 |
+| RustProxy 0.53.2 (previous release) | 29,807 | 27,769 | 41,439 | 38,634 | 31 |
+| lighttpd 1.4.79 | 22,249 | 18,595 | 159,869 | 76,611 | 7 |
+| Apache httpd 2.4.71 (event) | 19,179 | 13,654 | 20,485 | 16,034 | 37 |
+| Traefik 3.8.3 | 16,686 | 15,256 | - | - | 141 |
+| Envoy 1.40.2 | 14,936 | 13,541 | - | - | 69 |
+| Caddy 2.11.9 | 12,136 | 11,205 | 16,745 | 17,677 | 62 |
+
+Requests per second, median of three rounds of 4 s, 24 December 2026; memory after the test. 6-core Debian 13 virtual machine, one core per server, backend and `wrk` on separate cores, no cache, no compression. "-": the server was not tested as a file server. lighttpd opens a new backend connection for each proxied request in this configuration, which costs it most of its proxy result. Repeat the test with [`tools/bench/compare.sh`](tools/bench/compare.sh).
+
+### Features
+
+The table compares the free editions without third-party modules. "Module" is an official module that has to be added, "Add-on" is third-party or a separate program, "Paid" needs a commercial edition.
+
+| Feature | RustProxy | Nginx | HAProxy | Caddy | Traefik | Envoy | Apache | lighttpd |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Reverse proxy and load balancing | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Static web server | Yes | Yes | No | Yes | Add-on | Basic | Yes | Yes |
+| PHP-FPM / FastCGI | Yes | Yes | Yes | Yes | No | No | Yes | Yes |
+| HTTP/2 for clients | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| HTTP/3 (QUIC) | Yes | Yes | Yes | Yes | Yes | Yes | No | No |
+| HTTP/2 to backends | Yes | 1.29.4+ | Yes | Yes | Yes | Yes | Experimental | No |
+| WebSocket | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| TCP / UDP forwarding | Yes | Yes | TCP only | Add-on | Yes | Yes | No | No |
+| Active health checks | Yes | Paid | Yes | Yes | Yes | Yes | Yes | No |
+| Built-in ACME certificates | Yes | Module | Experimental | Yes | Yes | No | Yes | No |
+| HTTP cache | Memory and disk | Disk | Memory, small | Add-on | Paid | Unfinished | Memory and disk | No |
+| Cache ban and tag invalidation | Yes | Paid (purge) | No | No | Paid | No | No | No |
+| VCL subset import | Yes | No | No | No | No | No | No | No |
+| Live gzip / Brotli / Zstandard | All three | gzip | gzip | gzip, zstd | All three | All three | gzip, Brotli | All three |
+| Request rate limit per client | Yes | Yes | Yes | Add-on | Yes | Yes | Add-on | No |
+| Country rules with automatic database updates | Yes | Rules only | Maps only | Add-on | Add-on | Rules only | Add-on | Rules only |
+| Basic Auth | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Forward Auth (Authelia, authentik) | Yes | Yes | Add-on | Yes | Yes | Yes | Add-on | No |
+| OIDC login | Yes | Paid | Paid | Add-on | Paid | OAuth2 | Add-on | No |
+| Browser panel for configuration | Yes | No | No | No | Read-only | Read-only | Balancer only | No |
+| Configuration history, diff and restore | Yes | No | No | No | No | No | No | No |
+| Configuration API | Yes | Paid | Add-on | Yes | Limited | Yes | No | No |
+| Prometheus metrics | Yes | Add-on | Yes | Yes | Yes | Yes | Add-on | No |
+| Stored metrics history with charts | Yes | No | No | No | No | No | No | No |
+| Live request log in the browser | Yes | No | No | No | No | No | No | No |
+| Docker discovery | Yes | No | No | Add-on | Yes | No | No | No |
+| Kubernetes ingress | No | Add-on | Add-on | Add-on | Yes | Add-on | No | No |
+| Web application firewall (WAF) | No | Add-on | Add-on | Add-on | Paid | Add-on | Add-on | No |
+| Client certificates (mTLS) | No | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| PROXY protocol | No | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| OpenTelemetry tracing | No | Module | Add-on | Yes | Yes | Yes | Add-on | No |
+| Scripts or plugins | No | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+
+In short:
+
+- **RustProxy covers the most in one free program:** it is the only one in this table that combines a configuration panel with history, cache with tag invalidation, OIDC login, ACME, a PHP web server, HTTP/3, TCP/UDP forwarding and stored statistics.
+- **Choose something else when you need** a WAF, client certificates, PROXY protocol, tracing, Kubernetes ingress or your own scripts (none of these is available in RustProxy), or the highest static file throughput (lighttpd, Nginx).
+
+Based on the vendors' documentation in December 2026: [Nginx](https://nginx.org/en/docs/) and [Nginx Plus](https://docs.nginx.com/nginx/admin-guide/), [HAProxy](https://docs.haproxy.org/), [Caddy](https://caddyserver.com/docs/), [Traefik](https://doc.traefik.io/traefik/v3.8/features/), [Envoy](https://www.envoyproxy.io/docs/envoy/latest/), [Apache httpd](https://httpd.apache.org/docs/2.4/), [lighttpd](https://wiki.lighttpd.net/). Editions change; check the current documentation before you decide. The benchmark used the versions given in the first table, not always the newest ones.
 
 ## License
 

@@ -21,7 +21,7 @@ mod tests {
     #[test]
     fn client_ip_is_exposed_in_the_bounded_top_view() {
         let mut counters = Counters::default();
-        counters.record(Sample {
+        counters.record(&(Sample {
             vhost: "site".into(),
             route: None,
             method: "GET".into(),
@@ -35,7 +35,7 @@ mod tests {
             source: "web_server",
             user_agent: Some("test-agent".into()),
             country: Some("PL".into()),
-        });
+        }).facts());
         let view = counters.view();
         assert_eq!(view.client_ips.len(), 1);
         assert_eq!(view.client_ips[0].value, "203.0.113.7");
@@ -85,7 +85,7 @@ mod tests {
     fn status_top_list_preserves_common_and_extension_family_names() {
         let mut counters = Counters::default();
         for status in [100, 200, 302, 404, 503, 701] {
-            counters.record(Sample {
+            counters.record(&(Sample {
                 vhost: "test".into(),
                 route: None,
                 method: "GET".into(),
@@ -99,7 +99,7 @@ mod tests {
                 source: "reverse_proxy",
                 user_agent: None,
                 country: None,
-            });
+            }).facts());
         }
         let labels: std::collections::HashSet<_> = counters
             .view()

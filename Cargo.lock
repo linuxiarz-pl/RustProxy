@@ -1944,7 +1944,7 @@ dependencies = [
 
 [[package]]
 name = "rust-proxy"
-version = "0.53.2"
+version = "0.54.0"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -1957,11 +1957,13 @@ dependencies = [
  "flate2",
  "fs2",
  "futures-util",
+ "h2",
  "h3",
  "h3-quinn",
  "http",
  "http-body",
  "http-body-util",
+ "httparse",
  "httpdate",
  "hyper",
  "hyper-rustls",

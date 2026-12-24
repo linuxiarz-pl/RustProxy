@@ -230,4 +230,67 @@ mod interop_tests {
         let _ = tokio::time::timeout(Duration::from_secs(2), drive).await;
         server_task.abort();
     }
+
+    // The proxy body must keep the typed HTTP/3 error, so that a cancelled upload is told apart
+    // from an invalid one.
+    #[tokio::test]
+    async fn upload_reset_keeps_its_code_in_the_request_body_error() {
+        use http_body_util::BodyExt;
+        for (code, abort) in [
+            (h3::error::Code::H3_REQUEST_CANCELLED, true),
+            (h3::error::Code::H3_INTERNAL_ERROR, false),
+        ] {
+            let (server_config, client_config) = tls_pair();
+            let server = quinn::Endpoint::server(
+                server_config,
+                "127.0.0.1:0".parse::<SocketAddr>().unwrap(),
+            )
+            .unwrap();
+            let address = server.local_addr().unwrap();
+            let server_task = tokio::spawn(async move {
+                let connection = server.accept().await.unwrap().await.unwrap();
+                let mut h3 = h3::server::builder()
+                    .build(h3_quinn::Connection::new(connection))
+                    .await
+                    .unwrap();
+                let resolver = h3.accept().await.unwrap().unwrap();
+                let (_request, stream) = resolver.resolve_request().await.unwrap();
+                let (_send, stream) = stream.split();
+                let mut body = super::ReceiveBody {
+                    stream,
+                    expected: None,
+                    received: 0,
+                    data_done: false,
+                    done: false,
+                };
+                loop {
+                    match body.frame().await.expect("an error before the end") {
+                        Ok(_) => {}
+                        Err(error) => break error,
+                    }
+                }
+            });
+            let mut client = quinn::Endpoint::client("127.0.0.1:0".parse().unwrap()).unwrap();
+            client.set_default_client_config(client_config);
+            let connection = client.connect(address, "localhost").unwrap().await.unwrap();
+            let (mut driver, mut sender) =
+                h3::client::new(h3_quinn::Connection::new(connection)).await.unwrap();
+            let drive = tokio::spawn(async move { driver.wait_idle().await });
+            let request = http::Request::post("https://localhost/upload").body(()).unwrap();
+            let mut stream = sender.send_request(request).await.unwrap();
+            stream.send_data(Bytes::from_static(b"part")).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            stream.stop_stream(code);
+            let error = tokio::time::timeout(Duration::from_secs(5), server_task)
+                .await
+                .unwrap()
+                .unwrap();
+            let typed = error
+                .get_ref()
+                .and_then(|error| error.downcast_ref::<h3::error::StreamError>())
+                .expect("typed HTTP/3 error");
+            assert_eq!(super::client_aborted_upload(typed), abort, "{typed:?}");
+            drive.abort();
+        }
+    }
 }

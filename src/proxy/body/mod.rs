@@ -1,3 +1,5 @@
+mod client_abort;
+pub(in crate::proxy) use client_abort::UploadGuard;
 use crate::{
     logging::{now_ms, LogEntry, Logs},
     metrics::Metrics,
@@ -89,6 +91,10 @@ pub struct Exchange {
     pub cache_outcome_recorded: AtomicBool,
     pub failed: AtomicBool,
     pub aborted: AtomicBool,
+    /// Progress of the request body, see `client_abort`.
+    pub client_body: AtomicU8,
+    /// The request continues as another exchange; this one is not counted or logged.
+    pub abandoned: AtomicBool,
     pub request_bytes: AtomicU64,
     pub response_bytes: AtomicU64,
     pub metrics: Arc<Metrics>,
@@ -97,6 +103,16 @@ pub struct Exchange {
     pub _permit: OwnedSemaphorePermit,
 }
 impl Exchange {
+    /// Takes back the accounting of this exchange, because the general path starts over with the
+    /// same request.
+    pub(super) fn abandon(&self) {
+        self.abandoned.store(true, Ordering::Relaxed);
+        self.metrics.requests.fetch_sub(1, Ordering::Relaxed);
+        self.metrics.http1_requests.fetch_sub(1, Ordering::Relaxed);
+        if let Some(vhost) = &self.vhost_metrics {
+            vhost.requests.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
     pub fn set_cache_outcome(&self, scope: &str, host: &str, status: u16, reason: &'static str) {
         self.cache_status.store(status, Ordering::Relaxed);
         *self.cache_reason.lock().unwrap_or_else(|e| e.into_inner()) = reason;
@@ -178,7 +194,7 @@ impl Exchange {
             backend.bytes(bytes, incoming);
         }
     }
-    fn backend_error(&self, reason: &'static str) {
+    pub(super) fn backend_error(&self, reason: &'static str) {
         if let Some(backend) = self
             .backend
             .lock()
@@ -191,7 +207,7 @@ impl Exchange {
     /// Records a body failure with the underlying error chain (for example
     /// `error reading a body from connection: Connection reset by peer (os error 104)`), so the
     /// backend log and the backend's last error show the cause, not only `read_error`.
-    fn backend_error_detail(&self, reason: &'static str, error: &axum::Error) {
+    pub(super) fn backend_error_detail(&self, reason: &'static str, error: &axum::Error) {
         let Some(backend) = self
             .backend
             .lock()
@@ -207,7 +223,7 @@ impl Exchange {
             &detail,
             self.started.elapsed(),
             vec![
-                ("phase", if reason == "read_error" { "response_body" } else { "request_body" }.into()),
+                ("phase", "response_body".into()),
                 ("upstream_status", upstream_status.to_string()),
                 ("request_bytes", self.request_bytes.load(Ordering::Relaxed).to_string()),
                 ("response_bytes", self.response_bytes.load(Ordering::Relaxed).to_string()),
@@ -215,21 +231,31 @@ impl Exchange {
             ],
         );
     }
-    /// Stores the backend lease of this request and gives it the request identity for the
-    /// backend log.
-    pub fn attach_backend(&self, lease: &Arc<crate::balance::Lease>) {
-        lease.set_context(crate::balance::LeaseContext {
+    pub(crate) fn lease_context(&self) -> crate::balance::LeaseContext {
+        crate::balance::LeaseContext {
             request_id: self.request_id.clone(),
             vhost: self.vhost.clone().unwrap_or_default(),
             method: self.method.clone(),
             host: self.host.clone(),
             path: self.path.split('?').next().unwrap_or_default().to_owned(),
-        });
+        }
+    }
+    /// Stores the backend lease of this request and gives it the request identity for the
+    /// backend log.
+    pub fn attach_backend(self: &Arc<Self>, lease: &Arc<crate::balance::Lease>) {
+        lease.set_context(self);
         *self.backend.lock().unwrap_or_else(|e| e.into_inner()) = Some(lease.clone());
     }
 }
 impl Drop for Exchange {
     fn drop(&mut self) {
+        if self.abandoned.load(Ordering::Relaxed) {
+            self.metrics.active.fetch_sub(1, Ordering::Relaxed);
+            if let Some(vhost) = &self.vhost_metrics {
+                vhost.active.fetch_sub(1, Ordering::Relaxed);
+            }
+            return;
+        }
         if !self.cache_outcome_recorded.swap(true, Ordering::Relaxed) {
             self.reset_cache_outcome();
             self.metrics.record_cache_request_outcome(0);
@@ -326,24 +352,7 @@ impl Drop for Exchange {
             .get_mut()
             .unwrap_or_else(|e| e.into_inner())
             .take();
-        if let Some(vhost) = self.vhost.as_ref().filter(|_| log_site.is_none()) {
-            self.traffic.push_lazy(|| crate::traffic::Sample {
-                vhost: vhost.clone(),
-                route: route.clone(),
-                method: self.method.clone(),
-                path: self.path.clone(),
-                client_ip: client_ip.clone(),
-                status,
-                duration_ms,
-                request_bytes,
-                response_bytes,
-                cache,
-                source,
-                user_agent: self.user_agent.clone(),
-                country: country.clone(),
-            });
-        }
-        self.logs.push(LogEntry {
+        let entry = Arc::new(LogEntry {
             event: "request",
             protocol_error: None,
             reason: None,
@@ -409,6 +418,10 @@ impl Drop for Exchange {
             response_bytes,
             outcome,
         });
+        if entry.vhost.is_some() {
+            self.traffic.push_entry(&entry, cache, source);
+        }
+        self.logs.push_shared(entry);
     }
 }
 
@@ -431,6 +444,11 @@ pub struct MeteredBody {
 impl MeteredBody {
     pub fn new(inner: Body, exchange: Arc<Exchange>, direction: Direction, idle: Duration) -> Self {
         let finished = inner.is_end_stream();
+        if !finished && matches!(direction, Direction::Request) {
+            exchange
+                .client_body
+                .store(client_abort::OPEN, Ordering::Release);
+        }
         let response_backend = matches!(direction, Direction::Response)
             .then(|| {
                 exchange
@@ -453,6 +471,15 @@ impl MeteredBody {
         }
     }
     fn finish(&mut self) {
+        if let (Direction::Request, Some(exchange)) = (self.direction, &self.exchange) {
+            // Keeps `BROKEN`.
+            let _ = exchange.client_body.compare_exchange(
+                client_abort::OPEN,
+                client_abort::COMPLETE,
+                Ordering::AcqRel,
+                Ordering::Relaxed,
+            );
+        }
         self.finished = true;
         self.timer.take();
         self.response_backend.take();
@@ -524,14 +551,15 @@ impl HttpBody for MeteredBody {
             }
             Poll::Ready(Some(Err(error))) => {
                 if let Some(exchange) = &this.exchange {
-                    exchange.failed.store(true, Ordering::Relaxed);
-                    exchange.backend_error_detail(
-                        match this.direction {
-                            Direction::Request => "send_error",
-                            Direction::Response => "read_error",
-                        },
-                        &error,
-                    );
+                    match this.direction {
+                        Direction::Request => exchange.client_body_error(&error),
+                        // The upload broke first and took the backend connection with it.
+                        Direction::Response if exchange.client_body_broken() => {}
+                        Direction::Response => {
+                            exchange.failed.store(true, Ordering::Relaxed);
+                            exchange.backend_error_detail("read_error", &error);
+                        }
+                    }
                 }
                 this.finish();
                 Poll::Ready(Some(Err(error)))

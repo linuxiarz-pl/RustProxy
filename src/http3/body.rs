@@ -44,7 +44,7 @@ impl HttpBody for ReceiveBody {
                 Poll::Pending => return Poll::Pending,
                 Poll::Ready(Err(error)) => {
                     this.done = true;
-                    return Poll::Ready(Some(Err(io::Error::other(error.to_string()))));
+                    return Poll::Ready(Some(Err(io::Error::other(error))));
                 }
                 Poll::Ready(Ok(Some(mut data))) => {
                     let length = data.remaining();
@@ -69,7 +69,7 @@ impl HttpBody for ReceiveBody {
             Poll::Pending => Poll::Pending,
             Poll::Ready(Err(error)) => {
                 this.done = true;
-                Poll::Ready(Some(Err(io::Error::other(error.to_string()))))
+                Poll::Ready(Some(Err(io::Error::other(error))))
             }
             Poll::Ready(Ok(trailers)) => {
                 this.done = true;

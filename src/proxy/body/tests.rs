@@ -42,6 +42,8 @@ mod tests {
             cache_outcome_recorded: AtomicBool::new(false),
             failed: AtomicBool::new(false),
             aborted: AtomicBool::new(false),
+            client_body: AtomicU8::new(0),
+            abandoned: AtomicBool::new(false),
             request_bytes: AtomicU64::new(0),
             response_bytes: AtomicU64::new(0),
             metrics,
@@ -274,6 +276,39 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn request_body_errors_are_classified_by_type_not_text() {
+        let io_error = |kind| std::io::Error::new(kind, "x");
+        let cases: [(axum::Error, &str); 5] = [
+            (axum::Error::new(h2::Error::from(h2::Reason::CANCEL)), "body_error"),
+            (axum::Error::new(std::io::Error::other("stream no longer needed")), "body_error"),
+            (axum::Error::new(io_error(std::io::ErrorKind::UnexpectedEof)), "cancelled"),
+            (axum::Error::new(io_error(std::io::ErrorKind::ConnectionReset)), "cancelled"),
+            (
+                axum::Error::new(std::io::Error::other(io_error(std::io::ErrorKind::BrokenPipe))),
+                "cancelled",
+            ),
+        ];
+        for (error, outcome) in cases {
+            let (exchange, slots) = observation().await;
+            let logs = exchange.logs.clone();
+            let text = error.to_string();
+            let inner = Body::from_stream(futures_util::stream::iter([Err::<Bytes, _>(error)]));
+            let mut body = MeteredBody::new(
+                inner,
+                exchange.clone(),
+                Direction::Request,
+                Duration::from_secs(1),
+            );
+            assert!(body.frame().await.unwrap().is_err());
+            assert!(exchange.client_body_broken());
+            drop(body);
+            drop(exchange);
+            assert_eq!(slots.available_permits(), 1);
+            assert_eq!(logs.recent()[0].outcome, outcome, "{text}");
+        }
+    }
+
+    #[tokio::test]
     async fn cancellation_and_read_errors_keep_their_original_outcomes() {
         for cancel in [true, false] {
             let (exchange, slots) = observation().await;
@@ -329,7 +364,7 @@ mod tests {
             .lease;
         let (exchange, _slots) = observation().await;
         exchange.attach_backend(&lease);
-        let context = lease.context.get().expect("request context for the backend log");
+        let context = lease.request_context().expect("request context for the backend log");
         assert_eq!((context.method.as_str(), context.path.as_str()), ("POST", "/echo"));
         let inner = Body::from_stream(futures_util::stream::once(async {
             Err::<Bytes, _>(std::io::Error::new(

@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560" role="img" font-family="'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif">
+<title>Order of the steps on the general path</title><desc>A request passes identification, access rules, routing and login before the source. Any step can refuse or answer it.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="#8a8a8a" stroke-width="1.6"/></marker></defs>
+<rect x=".5" y=".5" width="959" height="559" rx="10" fill="#ffffff" stroke="#d9d9d9"/>
+<text x="28" y="38" font-size="19" font-weight="600" fill="#191919" text-anchor="start">Order of the steps on the general path</text>
+<text x="28" y="102" font-size="14" font-weight="600" fill="#5c5c5c" text-anchor="start">Identify</text>
+<rect x="124" y="62" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="213.0" y="93.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">ACME challenge</text>
+<text x="213.0" y="110.5" font-size="12" fill="#5c5c5c" text-anchor="middle">answered at once</text>
+<rect x="330" y="62" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="419.0" y="93.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Vhost</text>
+<text x="419.0" y="110.5" font-size="12" fill="#5c5c5c" text-anchor="middle">host name, listener</text>
+<path d="M302 97L326 97" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="536" y="62" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="625.0" y="85.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Global filters</text>
+<text x="625.0" y="102.0" font-size="12" fill="#5c5c5c" text-anchor="middle">Content-Type,</text>
+<text x="625.0" y="119.0" font-size="12" fill="#5c5c5c" text-anchor="middle">User-Agent, method</text>
+<path d="M508 97L532 97" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="742" y="62" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="831.0" y="85.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Client address</text>
+<text x="831.0" y="102.0" font-size="12" fill="#5c5c5c" text-anchor="middle">trusted proxies,</text>
+<text x="831.0" y="119.0" font-size="12" fill="#5c5c5c" text-anchor="middle">Cloudflare</text>
+<path d="M714 97L738 97" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="198" font-size="14" font-weight="600" fill="#5c5c5c" text-anchor="start">Access</text>
+<rect x="124" y="158" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="213.0" y="181.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Vhost filters</text>
+<text x="213.0" y="198.0" font-size="12" fill="#5c5c5c" text-anchor="middle">Content-Type,</text>
+<text x="213.0" y="215.0" font-size="12" fill="#5c5c5c" text-anchor="middle">User-Agent, method</text>
+<rect x="330" y="158" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="419.0" y="181.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Global access</text>
+<text x="419.0" y="198.0" font-size="12" fill="#5c5c5c" text-anchor="middle">countries, ACL,</text>
+<text x="419.0" y="215.0" font-size="12" fill="#5c5c5c" text-anchor="middle">rate limit</text>
+<path d="M302 193L326 193" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="536" y="158" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="625.0" y="181.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Vhost access</text>
+<text x="625.0" y="198.0" font-size="12" fill="#5c5c5c" text-anchor="middle">countries, ACL,</text>
+<text x="625.0" y="215.0" font-size="12" fill="#5c5c5c" text-anchor="middle">rate limit</text>
+<path d="M508 193L532 193" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="742" y="158" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="831.0" y="181.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Redirects</text>
+<text x="831.0" y="198.0" font-size="12" fill="#5c5c5c" text-anchor="middle">canonical host,</text>
+<text x="831.0" y="215.0" font-size="12" fill="#5c5c5c" text-anchor="middle">HTTPS, purge</text>
+<path d="M714 193L738 193" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M831 132L831 145L213 145L213 155" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="294" font-size="14" font-weight="600" fill="#5c5c5c" text-anchor="start">Route</text>
+<rect x="124" y="254" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="213.0" y="285.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Policies</text>
+<text x="213.0" y="302.5" font-size="12" fill="#5c5c5c" text-anchor="middle">pre_route</text>
+<rect x="330" y="254" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="419.0" y="285.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Location</text>
+<text x="419.0" y="302.5" font-size="12" fill="#5c5c5c" text-anchor="middle">path, conditions</text>
+<path d="M302 289L326 289" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="536" y="254" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="625.0" y="277.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Location access</text>
+<text x="625.0" y="294.0" font-size="12" fill="#5c5c5c" text-anchor="middle">countries, ACL,</text>
+<text x="625.0" y="311.0" font-size="12" fill="#5c5c5c" text-anchor="middle">rate limit</text>
+<path d="M508 289L532 289" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="742" y="254" width="178" height="70" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="831.0" y="277.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Login</text>
+<text x="831.0" y="294.0" font-size="12" fill="#5c5c5c" text-anchor="middle">Basic, Forward</text>
+<text x="831.0" y="311.0" font-size="12" fill="#5c5c5c" text-anchor="middle">Auth, OIDC</text>
+<path d="M714 289L738 289" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M831 228L831 241L213 241L213 251" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="390" font-size="14" font-weight="600" fill="#5c5c5c" text-anchor="start">Source</text>
+<rect x="124" y="350" width="178" height="70" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="213.0" y="381.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Policies</text>
+<text x="213.0" y="398.5" font-size="12" fill="#5c5c5c" text-anchor="middle">request</text>
+<rect x="330" y="350" width="178" height="70" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="419.0" y="381.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Fixed answer</text>
+<text x="419.0" y="398.5" font-size="12" fill="#5c5c5c" text-anchor="middle">page or redirect</text>
+<rect x="536" y="350" width="178" height="70" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="625.0" y="373.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Web Service</text>
+<text x="625.0" y="390.0" font-size="12" fill="#5c5c5c" text-anchor="middle">files, PHP,</text>
+<text x="625.0" y="407.0" font-size="12" fill="#5c5c5c" text-anchor="middle">FastCGI</text>
+<rect x="742" y="350" width="178" height="70" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="831.0" y="373.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Backend pool</text>
+<text x="831.0" y="390.0" font-size="12" fill="#5c5c5c" text-anchor="middle">member, cache,</text>
+<text x="831.0" y="407.0" font-size="12" fill="#5c5c5c" text-anchor="middle">backend</text>
+<path d="M831 324L831 337L213 337L213 347" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="28" y="486" font-size="14" font-weight="600" fill="#5c5c5c" text-anchor="start">Response</text>
+<rect x="124" y="446" width="178" height="70" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="213.0" y="469.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Backend rules</text>
+<text x="213.0" y="486.0" font-size="12" fill="#5c5c5c" text-anchor="middle">policies:</text>
+<text x="213.0" y="503.0" font-size="12" fill="#5c5c5c" text-anchor="middle">backend_response</text>
+<rect x="330" y="446" width="178" height="70" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="419.0" y="469.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Store</text>
+<text x="419.0" y="486.0" font-size="12" fill="#5c5c5c" text-anchor="middle">transformation,</text>
+<text x="419.0" y="503.0" font-size="12" fill="#5c5c5c" text-anchor="middle">cache</text>
+<path d="M302 481L326 481" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="536" y="446" width="178" height="70" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="625.0" y="469.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Deliver</text>
+<text x="625.0" y="486.0" font-size="12" fill="#5c5c5c" text-anchor="middle">policies: deliver,</text>
+<text x="625.0" y="503.0" font-size="12" fill="#5c5c5c" text-anchor="middle">compression</text>
+<path d="M508 481L532 481" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="742" y="446" width="178" height="70" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="831.0" y="469.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Finish</text>
+<text x="831.0" y="486.0" font-size="12" fill="#5c5c5c" text-anchor="middle">headers, log,</text>
+<text x="831.0" y="503.0" font-size="12" fill="#5c5c5c" text-anchor="middle">statistics</text>
+<path d="M714 481L738 481" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M831 420L831 433L213 433L213 443" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M302 385L326 385" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="522" y="390" font-size="12" fill="#5c5c5c" text-anchor="middle">or</text>
+<text x="728" y="390" font-size="12" fill="#5c5c5c" text-anchor="middle">or</text>
+</svg>

@@ -1,0 +1,852 @@
+mod tests {
+    use super::*;
+    use crate::{
+        auth::Auth,
+        config::{self, Config, ValidationPolicy},
+        db::Store,
+        logging::LogEntry,
+    };
+    use std::collections::BTreeMap;
+    use tempfile::TempDir;
+    use tokio::{
+        io::AsyncReadExt,
+        net::{TcpListener, TcpStream},
+    };
+
+    type Replies = Arc<Mutex<Vec<u8>>>;
+
+    /// Real listener and raw origin. Every request can be sent through both paths: a preceding
+    /// OPTIONS request moves a connection to the general path.
+    struct Fixture {
+        app: Arc<App>,
+        address: SocketAddr,
+        reply: Replies,
+        /// Request heads seen by the origin.
+        heads: Arc<Mutex<Vec<String>>>,
+        logs: tokio::sync::broadcast::Receiver<LogEntry>,
+        _directory: TempDir,
+    }
+    impl Fixture {
+        async fn new(vhost: serde_json::Value) -> Self {
+            Self::with_config(vhost, serde_json::json!({})).await
+        }
+        async fn with_config(vhost: serde_json::Value, extra: serde_json::Value) -> Self {
+            let origin = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let origin_port = origin.local_addr().unwrap().port();
+            let reply: Replies = Arc::default();
+            let heads: Arc<Mutex<Vec<String>>> = Arc::default();
+            tokio::spawn(run_origin(origin, reply.clone(), heads.clone()));
+
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let mut base = serde_json::json!({
+                "vhosts": [{
+                    "id": "app", "frontend": {"hosts": ["app.test"], "listener_ids": ["http"]},
+                    "backends": [{"id": "one", "allow_private": true,
+                                  "url": format!("http://127.0.0.1:{origin_port}")}],
+                    "load_balancing": {"health_check": {"mode": "off"}},
+                    "cache": {"enabled": false}
+                }],
+                "cache": {"enabled": false},
+                "geoip_updates": {"enabled": false},
+                "listeners": {"endpoints": [{"id": "http", "name": "http", "enabled": true,
+                    "binding": {"address": address.to_string(), "tls": false, "http2": false}}]}
+            });
+            merge(&mut base["vhosts"][0], vhost);
+            merge(&mut base, extra);
+            let config: Config = serde_json::from_value(base).unwrap();
+            let directory = TempDir::new().unwrap();
+            let policy = ValidationPolicy {
+                tls_addr: None,
+                cert_dir: None,
+                data_dir: None,
+                proxy_addr: address,
+                admin_addr: "127.0.0.1:9090".parse().unwrap(),
+            };
+            let store = Store::open(&directory.path().join("db"), &config)
+                .await
+                .unwrap();
+            let auth = Auth::new(store.clone(), directory.path().to_owned())
+                .await
+                .unwrap();
+            let snapshot = config::compile(config, 0, &policy).unwrap();
+            let app = App::new(
+                store,
+                snapshot,
+                policy,
+                auth,
+                32,
+                Duration::from_secs(2),
+                Duration::from_secs(2),
+                Duration::from_secs(30),
+            );
+            tokio::spawn(crate::server::serve_frontend(
+                listener,
+                router(app.clone()),
+                app.shutdown.clone(),
+                Arc::new(tokio::sync::Semaphore::new(64)),
+                Duration::from_secs(1),
+                app.metrics.clone(),
+                None,
+                false,
+                Some(app.clone()),
+            ));
+            let logs = app.logs.subscribe();
+            Self {
+                app,
+                address,
+                reply,
+                heads,
+                logs,
+                _directory: directory,
+            }
+        }
+
+        fn origin_replies(&self, reply: &[u8]) {
+            *self.reply.lock().unwrap() = reply.to_vec();
+            self.heads.lock().unwrap().clear();
+        }
+
+        /// Sends `request` on a new connection and returns the answer, the heads the origin
+        /// received, the log entry and the number of requests served by the short path.
+        async fn send(&mut self, request: &[u8], general: bool) -> Observed {
+            let mut stream = TcpStream::connect(self.address).await.unwrap();
+            if general {
+                let reply = std::mem::replace(
+                    &mut *self.reply.lock().unwrap(),
+                    b"HTTP/1.1 204 No Content\r\n\r\n".to_vec(),
+                );
+                stream
+                    .write_all(b"OPTIONS /warm HTTP/1.1\r\nHost: app.test\r\n\r\n")
+                    .await
+                    .unwrap();
+                assert!(read_answer(&mut stream, false).await.head.contains("204"));
+                *self.reply.lock().unwrap() = reply;
+                self.heads.lock().unwrap().clear();
+                self.log().await;
+            }
+            let before = SERVED.get();
+            stream.write_all(request).await.unwrap();
+            let answer = read_answer(&mut stream, request.starts_with(b"HEAD")).await;
+            let log = self.log().await;
+            let observed = Observed {
+                answer,
+                heads: self
+                    .heads
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .map(|head| normalize(head))
+                    .collect(),
+                log,
+                short: SERVED.get() - before,
+            };
+            assert_eq!(self.app.metrics.active.load(Ordering::Relaxed), 0);
+            observed
+        }
+
+        async fn log(&mut self) -> BTreeMap<String, serde_json::Value> {
+            let entry = tokio::time::timeout(Duration::from_secs(5), async {
+                loop {
+                    let entry = self.logs.recv().await.unwrap();
+                    if entry.event == "request" {
+                        break entry;
+                    }
+                }
+            })
+            .await
+            .expect("request log entry");
+            let serde_json::Value::Object(fields) = serde_json::to_value(&entry).unwrap() else {
+                panic!("log entry is an object");
+            };
+            fields
+                .into_iter()
+                .filter(|(name, _)| {
+                    !matches!(
+                        name.as_str(),
+                        "id" | "request_id" | "time_ms" | "duration_ms"
+                    )
+                })
+                .map(|(name, value)| {
+                    match value.as_str().and_then(|text| {
+                        let (start, rest) = text.split_once("elapsed_ms=")?;
+                        Some(format!(
+                            "{start}{}",
+                            rest.trim_start_matches(|c: char| c.is_ascii_digit())
+                        ))
+                    }) {
+                        Some(text) => (name, text.into()),
+                        None => (name, value),
+                    }
+                })
+                .collect()
+        }
+
+        /// Both paths must produce the same answer, origin request, log entry and counters.
+        async fn same(&mut self, name: &str, request: &str, reply: &[u8]) -> Observed {
+            self.origin_replies(reply);
+            let start = self.counters();
+            let general = self.send(request.as_bytes(), true).await;
+            let middle = self.counters();
+            self.origin_replies(reply);
+            let short = self.send(request.as_bytes(), false).await;
+            let end = self.counters();
+            assert_eq!(general.short, 0, "{name}: reference request");
+            assert_eq!(general.answer, short.answer, "{name}: answer");
+            assert_eq!(general.heads, short.heads, "{name}: origin request");
+            assert_eq!(general.log, short.log, "{name}: log entry");
+            // The reference connection made one more request (the OPTIONS one).
+            for (name_of, value) in &end {
+                let general = middle[name_of] - start[name_of];
+                let warm = u64::from(matches!(
+                    *name_of,
+                    "requests"
+                        | "http1"
+                        | "completed"
+                        | "vhost"
+                        | "vhost_completed"
+                        | "backend"
+                        | "status_2xx"
+                        | "bypasses"
+                ));
+                assert_eq!(general - warm, value - middle[name_of], "{name}: {name_of}");
+            }
+            short
+        }
+
+        fn counters(&self) -> BTreeMap<&'static str, u64> {
+            let snapshot = self.app.config.load();
+            let vhost = snapshot.vhost_metrics["app"].clone();
+            let backend = &snapshot.pools[0].members[0].state;
+            let metrics = &self.app.metrics;
+            [
+                ("requests", &metrics.requests),
+                ("http1", &metrics.http1_requests),
+                ("completed", &metrics.completed),
+                ("errors", &metrics.errors),
+                ("status_2xx", &metrics.status_2xx),
+                ("status_5xx", &metrics.status_5xx),
+                ("bytes_out", &metrics.bytes_out),
+                ("vhost", &vhost.requests),
+                ("vhost_completed", &vhost.completed),
+                ("vhost_bytes", &vhost.bytes_out),
+                ("backend", &backend.requests),
+                ("backend_errors", &backend.errors),
+                ("backend_bytes", &backend.bytes_out),
+            ]
+            .into_iter()
+            .map(|(name, value)| (name, value.load(Ordering::Relaxed)))
+            .collect()
+        }
+    }
+
+    fn merge(target: &mut serde_json::Value, extra: serde_json::Value) {
+        match (target, extra) {
+            (serde_json::Value::Object(target), serde_json::Value::Object(extra)) => {
+                for (key, value) in extra {
+                    merge(target.entry(key).or_insert(serde_json::Value::Null), value);
+                }
+            }
+            (target, extra) => *target = extra,
+        }
+    }
+
+    async fn run_origin(listener: TcpListener, reply: Replies, heads: Arc<Mutex<Vec<String>>>) {
+        loop {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let (reply, heads) = (reply.clone(), heads.clone());
+            tokio::spawn(async move {
+                let mut read = Vec::new();
+                loop {
+                    let mut chunk = [0u8; 4096];
+                    let count = stream.read(&mut chunk).await.unwrap_or(0);
+                    if count == 0 {
+                        return;
+                    }
+                    read.extend_from_slice(&chunk[..count]);
+                    while let Some(end) = read.windows(4).position(|v| v == b"\r\n\r\n") {
+                        let head: Vec<u8> = read.drain(..end + 4).collect();
+                        heads.lock().unwrap().push(String::from_utf8(head).unwrap());
+                        let reply = reply.lock().unwrap().clone();
+                        if reply == b"silent" {
+                            continue;
+                        }
+                        // `|` separates writes, a final `!` closes the connection.
+                        let close = reply.ends_with(b"!");
+                        let reply = if close {
+                            &reply[..reply.len() - 1]
+                        } else {
+                            &reply[..]
+                        };
+                        for part in reply.split(|byte| *byte == b'|') {
+                            if stream.write_all(part).await.is_err() {
+                                return;
+                            }
+                            tokio::time::sleep(Duration::from_millis(3)).await;
+                        }
+                        if close {
+                            return;
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct Answer {
+        head: String,
+        body: Vec<u8>,
+        /// The message ended before its declared length.
+        truncated: bool,
+        closed: bool,
+    }
+    struct Observed {
+        answer: Answer,
+        heads: Vec<String>,
+        log: BTreeMap<String, serde_json::Value>,
+        short: usize,
+    }
+
+    /// Sorted header lines without values that differ between two requests.
+    fn normalize(head: &str) -> String {
+        let mut lines = head.trim_end().split("\r\n");
+        let first = lines.next().unwrap_or("").to_owned();
+        let mut rest: Vec<String> = lines
+            .map(|line| match line.split_once(": ") {
+                Some((name, _))
+                    if name.eq_ignore_ascii_case("x-request-id")
+                        || name.eq_ignore_ascii_case("date")
+                        || name.eq_ignore_ascii_case("x-rustproxy-request-id") =>
+                {
+                    format!("{name}: *")
+                }
+                _ => line.to_owned(),
+            })
+            .collect();
+        rest.sort();
+        rest.insert(0, first);
+        rest.join("\n")
+    }
+
+    async fn read_answer(stream: &mut TcpStream, head_request: bool) -> Answer {
+        let mut head = Vec::new();
+        let limit = Duration::from_secs(8);
+        while !head.ends_with(b"\r\n\r\n") {
+            match tokio::time::timeout(limit, stream.read_u8())
+                .await
+                .expect("answer")
+            {
+                Ok(byte) => head.push(byte),
+                Err(_) => {
+                    return Answer {
+                        head: String::from_utf8(head).unwrap(),
+                        body: Vec::new(),
+                        truncated: true,
+                        closed: true,
+                    }
+                }
+            }
+        }
+        let head = normalize(&String::from_utf8(head).unwrap());
+        let field = |name: &str| {
+            head.lines()
+                .find_map(|line| line.strip_prefix(name))
+                .map(str::to_owned)
+        };
+        let mut body = Vec::new();
+        let mut truncated = false;
+        if head_request {
+        } else if field("transfer-encoding: ").is_some() {
+            loop {
+                let mut line = Vec::new();
+                while !line.ends_with(b"\r\n") {
+                    match stream.read_u8().await {
+                        Ok(byte) => line.push(byte),
+                        Err(_) => break,
+                    }
+                }
+                let Some(size) = std::str::from_utf8(&line)
+                    .ok()
+                    .and_then(|text| usize::from_str_radix(text.trim_end(), 16).ok())
+                else {
+                    truncated = true;
+                    break;
+                };
+                let mut data = vec![0; size + 2];
+                if stream.read_exact(&mut data).await.is_err() {
+                    truncated = true;
+                    break;
+                }
+                assert!(data.ends_with(b"\r\n"));
+                body.extend_from_slice(&data[..size]);
+                if size == 0 {
+                    break;
+                }
+            }
+        } else if let Some(length) = field("content-length: ") {
+            let length: usize = length.parse().unwrap();
+            let mut chunk = [0u8; 65_536];
+            while body.len() < length {
+                let want = chunk.len().min(length - body.len());
+                match stream.read(&mut chunk[..want]).await {
+                    Ok(0) | Err(_) => {
+                        truncated = true;
+                        break;
+                    }
+                    Ok(count) => body.extend_from_slice(&chunk[..count]),
+                }
+            }
+        }
+        // An open connection stays silent; a closed one is reported at once.
+        let mut byte = [0u8; 1];
+        let closed =
+            match tokio::time::timeout(Duration::from_millis(30), stream.read(&mut byte)).await {
+                Err(_) => false,
+                Ok(Ok(0) | Err(_)) => true,
+                Ok(Ok(_)) => panic!("unexpected bytes after the answer to {head}"),
+            };
+        Answer {
+            head,
+            body,
+            truncated,
+            closed,
+        }
+    }
+
+    const GET: &str = "GET /a/b.txt?x=1 HTTP/1.1\r\nHost: app.test\r\nUser-Agent: test\r\n\r\n";
+    const OK: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\nok";
+
+    #[tokio::test]
+    async fn responses_match_the_general_path() {
+        let mut fixture = Fixture::new(serde_json::json!({})).await;
+        let mut large = b"HTTP/1.1 200 OK\r\nContent-Length: 300000\r\n\r\n".to_vec();
+        large.extend(std::iter::repeat_n(b'x', 300_000));
+        let mut chunks = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n".to_vec();
+        for _ in 0..40 {
+            chunks.extend_from_slice(b"1000\r\n");
+            chunks.extend(std::iter::repeat_n(b'y', 4096));
+            chunks.extend_from_slice(b"\r\n");
+        }
+        chunks.extend_from_slice(b"0\r\n\r\n");
+        let replies: Vec<(&str, Vec<u8>)> = [
+            ("length", OK),
+            ("empty", b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".as_slice()),
+            ("own date and server", b"HTTP/1.1 200 OK\r\nDate: Thu, 01 Jan 1970 00:00:00 GMT\r\nServer: origin\r\nContent-Length: 2\r\n\r\nok"),
+            ("two parts", b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nabc|def"),
+            ("split head", b"HTTP/1.1 200 OK\r\nConte|nt-Length: 2\r\n\r|\nok"),
+            ("chunked", b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2;ext=1\r\nde\r\n0\r\n\r\n"),
+            ("chunked in parts", b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r|\nab|c\r|\n0|\r\n\r|\n"),
+            ("empty chunked", b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"),
+            ("trailers", b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nTrailer: x-sum\r\n\r\n3\r\nabc\r\n0\r\nx-sum: 1\r\n\r\n"),
+            ("length and chunked", b"HTTP/1.1 200 OK\r\nContent-Length: 99\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n0\r\n\r\n"),
+            ("close delimited", b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nto the| end!"),
+            ("connection close", b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok!"),
+            ("nominated header", b"HTTP/1.1 200 OK\r\nConnection: x-hop\r\nX-Hop: 1\r\nX-Keep: 1\r\nContent-Length: 2\r\n\r\nok"),
+            ("no content", b"HTTP/1.1 204 No Content\r\nX-A: 1\r\n\r\n"),
+            ("not modified", b"HTTP/1.1 304 Not Modified\r\nETag: \"a\"\r\nContent-Length: 5\r\n\r\n"),
+            ("not found", b"HTTP/1.1 404 Not Found\r\nContent-Length: 4\r\n\r\ngone"),
+            ("server error", b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 4\r\n\r\noops"),
+            ("own reason", b"HTTP/1.1 299 Strange Thing\r\nContent-Length: 2\r\n\r\nok"),
+            ("informational", b"HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"),
+            ("cookies", b"HTTP/1.1 200 OK\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\nContent-Length: 2\r\n\r\nok"),
+            ("empty header", b"HTTP/1.1 200 OK\r\nX-Empty:\r\nX-Space:   \r\nContent-Length: 2\r\n\r\nok"),
+            ("equal lengths", b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 2\r\n\r\nok"),
+            ("HTTP/1.0", b"HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\nok!"),
+            ("large", &large),
+            ("many chunks", &chunks),
+        ]
+        .into_iter()
+        .map(|(name, reply)| (name, reply.to_vec()))
+        .collect();
+        for (name, reply) in &replies {
+            let observed = fixture.same(name, GET, reply).await;
+            assert_eq!(observed.short, 1, "{name}: served by the short path");
+            assert!(!observed.answer.truncated, "{name}");
+        }
+        let head = GET.replace("GET", "HEAD");
+        for (name, reply) in [
+            (
+                "length",
+                &b"HTTP/1.1 200 OK\r\nContent-Length: 42\r\n\r\n"[..],
+            ),
+            (
+                "not modified",
+                b"HTTP/1.1 304 Not Modified\r\nContent-Length: 5\r\n\r\n",
+            ),
+        ] {
+            assert_eq!(fixture.same(name, &head, reply).await.short, 1);
+        }
+        // axum adds `content-length: 0` when the length is unknown, which is not the length a
+        // GET would report (RFC 9110 8.6). The short path sends no length instead.
+        for reply in [
+            &b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"[..],
+            b"HTTP/1.1 200 OK\r\n\r\n",
+        ] {
+            fixture.origin_replies(reply);
+            let observed = fixture.send(head.as_bytes(), false).await;
+            assert_eq!(observed.short, 1);
+            assert_eq!(observed.answer.head, "HTTP/1.1 200 OK\ndate: *");
+        }
+    }
+
+    #[tokio::test]
+    async fn backend_failures_match_the_general_path() {
+        let mut fixture = Fixture::new(serde_json::json!({
+            "proxy_timeouts": {"response_header_timeout_seconds": 1}
+        }))
+        .await;
+        for (name, reply) in [
+            ("closed", &b"!"[..]),
+            ("garbage", b"nonsense\r\n\r\n!"),
+            ("half a head", b"HTTP/1.1 200 OK\r\nContent-!"),
+            (
+                "bad length",
+                b"HTTP/1.1 200 OK\r\nContent-Length: x\r\n\r\n!",
+            ),
+            (
+                "different lengths",
+                b"HTTP/1.1 200 OK\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nok!",
+            ),
+            (
+                "unsolicited upgrade",
+                b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: x\r\nConnection: upgrade\r\n\r\n!",
+            ),
+            ("header timeout", b"silent"),
+        ] {
+            let observed = fixture.same(name, GET, reply).await;
+            assert_eq!(observed.short, 1, "{name}");
+            assert!(observed.log["status"].as_u64().unwrap() >= 500, "{name}");
+            assert_eq!(observed.heads.len(), 1, "{name}: the backend is asked once");
+        }
+        // Failures after the head end the client connection.
+        for (name, reply) in [
+            (
+                "truncated",
+                &b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nabc|!"[..],
+            ),
+            (
+                "truncated chunk",
+                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n9\r\nabc|!",
+            ),
+            (
+                "bad chunk",
+                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n|zz\r\n",
+            ),
+        ] {
+            fixture.origin_replies(reply);
+            let general = fixture.send(GET.as_bytes(), true).await;
+            fixture.origin_replies(reply);
+            let short = fixture.send(GET.as_bytes(), false).await;
+            assert_eq!(short.short, 1);
+            assert!(general.answer.truncated && short.answer.truncated, "{name}");
+            assert!(general.answer.closed && short.answer.closed, "{name}");
+            for field in ["status", "outcome", "upstream_status", "backend"] {
+                assert_eq!(general.log[field], short.log[field], "{name}: {field}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn requests_reach_the_backend_unchanged() {
+        let mut fixture = Fixture::new(serde_json::json!({
+            "headers": {
+                "request": [{"op": "set", "name": "X-Added", "value": "yes"},
+                            {"op": "remove", "name": "X-Gone"}],
+                "response": [{"op": "set", "name": "X-Seen", "value": "1"}]
+            }
+        }))
+        .await;
+        for (name, request) in [
+            ("plain", GET.to_owned()),
+            ("percent path", GET.replace("/a/b.txt?x=1", "/a%20b/%C4%85?q=%2F&&")),
+            ("root", GET.replace("/a/b.txt?x=1", "/")),
+            ("bare query", GET.replace("/a/b.txt?x=1", "/?")),
+            ("close", GET.replace("User-Agent", "Connection: close\r\nUser-Agent")),
+            ("keep-alive", GET.replace("User-Agent", "Connection: Keep-Alive\r\nKeep-Alive: 5\r\nUser-Agent")),
+            ("spoofed forwarding", GET.replace("User-Agent", "X-Forwarded-For: 1.2.3.4\r\nForwarded: for=1.2.3.4\r\nX-Real-IP: 1.2.3.4\r\nX-Forwarded-Proto: https\r\nX-Request-Id: mine\r\nUser-Agent")),
+            ("cookies", GET.replace("User-Agent", "Cookie: a=1; b=2\r\nCookie: c=3\r\nUser-Agent")),
+            ("admin cookie", GET.replace("User-Agent", &format!("Cookie: a=1; {}=secret\r\nUser-Agent", crate::auth::COOKIE_NAME))),
+            ("proxy headers", GET.replace("User-Agent", "Proxy-Connection: keep-alive\r\nProxy-Authorization: x\r\nX-Gone: 1\r\nUser-Agent")),
+            ("repeated", GET.replace("User-Agent", "X-R: 1\r\nX-R: 2\r\nx-r: 3\r\nX-Empty:\r\nUser-Agent")),
+            ("host with port", GET.replace("Host: app.test", "Host: APP.test:80")),
+            ("range", GET.replace("User-Agent", "Range: bytes=0-1\r\nIf-None-Match: \"x\"\r\nUser-Agent")),
+        ] {
+            let observed = fixture.same(name, &request, OK).await;
+            assert_eq!(observed.short, 1, "{name}: served by the short path");
+            assert_eq!(observed.heads.len(), 1, "{name}");
+            assert!(observed.answer.head.contains("x-seen: 1"), "{name}");
+        }
+    }
+
+    #[tokio::test]
+    async fn unusual_requests_are_left_to_the_general_path() {
+        let mut fixture = Fixture::new(serde_json::json!({})).await;
+        for request in [
+            "POST / HTTP/1.1\r\nHost: app.test\r\nContent-Length: 0\r\n\r\n".to_owned(),
+            GET.replace("User-Agent", "Content-Length: 0\r\nUser-Agent"),
+            GET.replace("HTTP/1.1", "HTTP/1.0"),
+            GET.replace("User-Agent", "TE: trailers\r\nUser-Agent"),
+            GET.replace(
+                "User-Agent",
+                "Connection: x-secret\r\nX-Secret: 1\r\nUser-Agent",
+            ),
+            GET.replace("User-Agent", "Expect: 100-continue\r\nUser-Agent"),
+        ] {
+            let observed = fixture.same(&request, &request, OK).await;
+            assert_eq!(observed.short, 0, "{request}");
+        }
+        // Rejected by the general path before it reaches the backend.
+        for request in [
+            "GET / HTTP/1.1\r\n\r\n",
+            "GET / HTTP/1.1\r\nHost: app.test\r\nHost: app.test\r\n\r\n",
+            "GET http://app.test/ HTTP/1.1\r\nHost: app.test\r\n\r\n",
+            "GET /a/../b HTTP/1.1\r\nHost: app.test\r\n\r\n",
+            "GET /%2e%2e/b HTTP/1.1\r\nHost: app.test\r\n\r\n",
+            "GET / HTTP/1.1\r\nHost: unknown.test\r\n\r\n",
+            "GET / HTTP/1.1\r\nHost: app.test\r\nUpgrade: other\r\nConnection: upgrade\r\n\r\n",
+        ] {
+            let observed = fixture.same(request, request, OK).await;
+            assert_eq!(observed.short, 0, "{request}");
+            assert!(observed.heads.is_empty(), "{request}");
+        }
+        // Not HTTP: Hyper answers and closes, without a request log entry.
+        for request in [
+            "GET / HTTP/1.1\r\nHost: app.test\r\nBad Header: 1\r\n\r\n",
+            "GET / HTTP/1.1\r\nHost: app.test\r\n folded: 1\r\n\r\n",
+            "GET / HTTP/1.1\r\nHost: app.test\r\nContent-Length: 1\r\nContent-Length: 2\r\n\r\nab",
+            "GET / HTTP/1.1\r\nHost: app.test\r\nTransfer-Encoding: gzip\r\n\r\n",
+        ] {
+            let before = SERVED.get();
+            fixture.origin_replies(OK);
+            let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+            stream.write_all(request.as_bytes()).await.unwrap();
+            let answer = read_answer(&mut stream, false).await;
+            assert!(
+                answer.head.starts_with("HTTP/1.1 400"),
+                "{request}: {}",
+                answer.head
+            );
+            assert!(answer.closed, "{request}");
+            assert!(fixture.heads.lock().unwrap().is_empty(), "{request}");
+            assert_eq!(SERVED.get(), before);
+        }
+    }
+
+    /// A body must never be read as the next request, whichever path sees it.
+    #[tokio::test]
+    async fn request_bodies_are_not_parsed_as_requests() {
+        let fixture = Fixture::new(serde_json::json!({})).await;
+        let smuggled = "GET /smuggled HTTP/1.1\r\nHost: app.test\r\n\r\n";
+        for request in [
+            format!("GET /a HTTP/1.1\r\nHost: app.test\r\nContent-Length: {}\r\n\r\n{smuggled}", smuggled.len()),
+            format!("GET /a HTTP/1.1\r\nHost: app.test\r\nTransfer-Encoding: chunked\r\n\r\n{:x}\r\n{smuggled}\r\n0\r\n\r\n", smuggled.len()),
+            format!("GET /a HTTP/1.1\r\nHost: app.test\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\n{:x}\r\n{smuggled}\r\n0\r\n\r\n", smuggled.len()),
+        ] {
+            fixture.origin_replies(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+            let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+            stream.write_all(request.as_bytes()).await.unwrap();
+            assert!(read_answer(&mut stream, false).await.head.contains("200"));
+            let heads = fixture.heads.lock().unwrap();
+            assert!(heads[0].starts_with("GET /a "), "{request}");
+            assert!(!heads.iter().any(|head| head.starts_with("GET /smuggled")
+                && !heads[0].to_ascii_lowercase().contains("content-length")
+                && !heads[0].to_ascii_lowercase().contains("transfer-encoding")), "{request}");
+        }
+    }
+
+    #[tokio::test]
+    async fn pipelined_and_fragmented_requests_keep_their_order() {
+        let fixture = Fixture::new(serde_json::json!({})).await;
+        fixture.origin_replies(OK);
+        let before = SERVED.get();
+        let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+        let get = |path: &str| GET.replace("/a/b.txt?x=1", path);
+        // Two simple requests, one with a body, one after it.
+        let requests = format!(
+            "{}{}POST /3 HTTP/1.1\r\nHost: app.test\r\nContent-Length: 0\r\n\r\n{}",
+            get("/1"),
+            get("/2"),
+            get("/4")
+        );
+        stream.write_all(requests.as_bytes()).await.unwrap();
+        for _ in 0..4 {
+            let mut answer = Vec::new();
+            while !answer.ends_with(b"\r\n\r\nok") {
+                answer.push(stream.read_u8().await.unwrap());
+            }
+        }
+        let paths: Vec<_> = fixture
+            .heads
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|head| head.split(' ').nth(1).unwrap().to_owned())
+            .collect();
+        assert_eq!(paths, ["/1", "/2", "/3", "/4"]);
+        assert_eq!(SERVED.get() - before, 2);
+
+        // A head that arrives in a few parts is still served here, a trickled one by Hyper.
+        for (size, short) in [(20, 1), (1, 0)] {
+            fixture.origin_replies(OK);
+            let before = SERVED.get();
+            let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+            stream.set_nodelay(true).unwrap();
+            for part in GET.as_bytes().chunks(size) {
+                stream.write_all(part).await.unwrap();
+                tokio::time::sleep(Duration::from_millis(2)).await;
+            }
+            assert_eq!(read_answer(&mut stream, false).await.body, b"ok");
+            assert_eq!(SERVED.get() - before, short);
+        }
+    }
+
+    #[tokio::test]
+    async fn compression_matches_the_general_path() {
+        let mut fixture = Fixture::with_config(
+            serde_json::json!({}),
+            serde_json::json!({"compression": {"gzip": true, "br": true, "min_bytes": 256}}),
+        )
+        .await;
+        let text = "compressible text ".repeat(200);
+        let request = GET.replace("User-Agent", "Accept-Encoding: gzip\r\nUser-Agent");
+        for (name, headers) in [
+            ("text", "Content-Type: text/html\r\nETag: \"a\"\r\n"),
+            (
+                "already encoded",
+                "Content-Type: text/html\r\nContent-Encoding: br\r\n",
+            ),
+            ("image", "Content-Type: image/png\r\n"),
+            (
+                "no-transform",
+                "Content-Type: text/html\r\nCache-Control: no-transform\r\n",
+            ),
+        ] {
+            let reply = format!(
+                "HTTP/1.1 200 OK\r\n{headers}Content-Length: {}\r\n\r\n{text}",
+                text.len()
+            );
+            let observed = fixture.same(name, &request, reply.as_bytes()).await;
+            assert_eq!(observed.short, 1, "{name}");
+            assert_eq!(
+                observed.answer.head.contains("content-encoding: gzip"),
+                name == "text",
+                "{name}"
+            );
+        }
+    }
+
+    /// Features outside this path must send every request to the general one.
+    #[tokio::test]
+    async fn configured_features_use_the_general_path() {
+        for (name, vhost, short) in [
+            ("plain", serde_json::json!({}), 1),
+            (
+                "rate limit",
+                serde_json::json!({"rate_limit": {"enabled": true, "requests": 1000}}),
+                0,
+            ),
+            ("cache", serde_json::json!({"cache": {"enabled": true}}), 0),
+            (
+                "cloudflare",
+                serde_json::json!({"cloudflare_client_ip": true}),
+                0,
+            ),
+            (
+                "security headers",
+                serde_json::json!({"security_headers": {}}),
+                1,
+            ),
+            (
+                "header template",
+                serde_json::json!({"headers": {"request": [{"op": "set", "name": "X-V", "value": "%[vhost]"}]}}),
+                0,
+            ),
+        ] {
+            let mut fixture = Fixture::with_config(
+                vhost,
+                serde_json::json!({"cache": {"enabled": name == "cache"}}),
+            )
+            .await;
+            fixture.origin_replies(OK);
+            assert_eq!(
+                fixture.send(GET.as_bytes(), false).await.short,
+                short,
+                "{name}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_departed_client_and_shutdown_release_everything() {
+        let mut fixture = Fixture::new(serde_json::json!({})).await;
+        fixture.origin_replies(b"silent");
+        let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+        stream.write_all(GET.as_bytes()).await.unwrap();
+        for _ in 0..400 {
+            if !fixture.heads.lock().unwrap().is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(fixture.app.metrics.active.load(Ordering::Relaxed), 1);
+        drop(stream);
+        fixture.log().await;
+        assert_eq!(fixture.app.metrics.active.load(Ordering::Relaxed), 0);
+
+        let mut idle = TcpStream::connect(fixture.address).await.unwrap();
+        fixture.origin_replies(OK);
+        idle.write_all(GET.as_bytes()).await.unwrap();
+        assert!(!read_answer(&mut idle, false).await.closed);
+        fixture.app.shutdown.cancel();
+        let mut byte = [0u8; 1];
+        let read = tokio::time::timeout(Duration::from_millis(500), idle.read(&mut byte)).await;
+        assert_eq!(
+            read.expect("idle connection closes on shutdown").unwrap(),
+            0
+        );
+    }
+
+    #[tokio::test]
+    async fn retries_continue_on_the_general_path() {
+        let dead = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = dead.local_addr().unwrap().port();
+        drop(dead);
+        let live = Fixture::new(serde_json::json!({})).await;
+        live.origin_replies(OK);
+        let origin = live.app.config.load().pools[0].members[0]
+            .definition
+            .url
+            .clone();
+        let mut fixture = Fixture::new(serde_json::json!({
+            "backends": [
+                {"id": "dead", "url": format!("http://127.0.0.1:{port}"), "allow_private": true},
+                {"id": "live", "url": origin, "allow_private": true}
+            ],
+            "load_balancing": {"retry": {"max_retries": 1}}
+        }))
+        .await;
+        let before = SERVED.get();
+        for _ in 0..4 {
+            let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+            stream.write_all(GET.as_bytes()).await.unwrap();
+            assert_eq!(read_answer(&mut stream, false).await.body, b"ok");
+            let log = fixture.log().await;
+            assert_eq!(
+                (&log["status"], &log["backend"]),
+                (&200.into(), &"app/live".into())
+            );
+        }
+        assert_eq!(SERVED.get() - before, 4);
+        // Two requests met the dead backend first; each was one attempt there, not two.
+        let snapshot = fixture.app.config.load_full();
+        let dead = &snapshot.pools[0].members[0].state;
+        let (requests, errors) = (
+            dead.requests.load(Ordering::Relaxed),
+            dead.errors.load(Ordering::Relaxed),
+        );
+        assert!(requests >= 1 && requests == errors, "{requests} {errors}");
+        assert_eq!(live.heads.lock().unwrap().len(), 4);
+        assert_eq!(fixture.app.metrics.active.load(Ordering::Relaxed), 0);
+    }
+}

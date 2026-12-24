@@ -28,9 +28,12 @@ static DNS_SLOTS: OnceLock<Arc<Semaphore>> = OnceLock::new();
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
 mod client;
+mod inline_h1;
+pub(crate) use inline_h1::{recycle_headers, spare_headers, write_title_case_headers};
+pub use inline_h1::{UpstreamBody, UpstreamBodyError};
 pub use client::{
     client, client_with_keepalive, client_with_timeout, is_graceful_h2_goaway, ClientRotationStats,
-    ProxyClient,
+    ProxyClient, UpstreamError,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

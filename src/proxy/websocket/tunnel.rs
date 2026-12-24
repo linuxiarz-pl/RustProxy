@@ -388,7 +388,7 @@ pub fn wrap_h2_request_body(
 }
 
 pub fn wrap_h2_response_body(
-    body: hyper::body::Incoming,
+    body: crate::upstream::UpstreamBody,
     session: Arc<TunnelSession>,
     exchange: Arc<Exchange>,
 ) -> Body {

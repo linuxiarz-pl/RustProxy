@@ -71,7 +71,14 @@ fn strip_head_response_body(response: &mut Response) {
 }
 
 async fn observe(state: Arc<App>, mut request: Request) -> Response {
-    let snapshot = state.config.load_full();
+    let mut attempt = request
+        .extensions()
+        .get::<lean::Handover>()
+        .and_then(lean::Handover::take);
+    let snapshot = match &attempt {
+        Some(attempt) => attempt.snapshot.clone(),
+        None => state.config.load_full(),
+    };
     let selected = response_context(&snapshot, &request);
     let frontend_context = selected.frontend.clone();
     let route_context = selected.route.clone();
@@ -116,7 +123,10 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         _ => {}
     }
     let id = state.metrics.requests.fetch_add(1, Ordering::Relaxed) + 1;
-    let request_id = request_id_hash(id);
+    let (request_id, started) = match &mut attempt {
+        Some(attempt) => (std::mem::take(&mut attempt.request_id), attempt.started),
+        None => (request_id_hash(id), Instant::now()),
+    };
     if let Some(frontend) = &frontend_context {
         frontend.metrics.requests.fetch_add(1, Ordering::Relaxed);
     }
@@ -236,7 +246,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         client_ip: Mutex::new(initial_client_ip),
         user_agent,
         country: Mutex::new(None),
-        started: Instant::now(),
+        started,
         status: AtomicU16::new(500),
         cache_status: AtomicU16::new(0),
         cache_reason: Mutex::new("not_proxy_response"),
@@ -244,6 +254,8 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         cache_outcome_recorded: AtomicBool::new(false),
         failed: AtomicBool::new(false),
         aborted: AtomicBool::new(false),
+        client_body: AtomicU8::new(0),
+        abandoned: AtomicBool::new(false),
         request_bytes: AtomicU64::new(0),
         response_bytes: AtomicU64::new(0),
         metrics: state.metrics.clone(),
@@ -262,7 +274,9 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
     let http_policy = new_http_policy(&request, &snapshot, frontend_context.as_deref(), route_context.as_deref(), transport_tls);
     if let Some(policy) = &http_policy { request.extensions_mut().insert(policy.clone()); }
     let request = request.map(|body| wrap_observed_request(body, &exchange, request_send_timeout));
-    let mut response = dispatch(state.clone(), request).await;
+    let upload = body::UploadGuard::new(&exchange);
+    let mut response = dispatch(state.clone(), request, attempt).await;
+    upload.responded();
     let final_route_context = response
         .extensions()
         .get::<FinalRouteContext>()

@@ -484,6 +484,24 @@ impl Context {
         }
     }
 
+    /// `apply_upstream` without copying the values.
+    pub(crate) fn into_upstream(mut self, headers: &mut HeaderMap, forward_client_ip: bool) {
+        let values = std::mem::take(&mut self.values);
+        let cleanup = headers.keys().any(|name| {
+            let name = name.as_str();
+            name.starts_with("x-forwarded-") || name.starts_with("x-original-")
+        });
+        if cleanup || !forward_client_ip {
+            self.values = values;
+            return self.apply_clean(headers, forward_client_ip);
+        }
+        for (name, value) in values {
+            if let Some(name) = name {
+                headers.insert(name, value);
+            }
+        }
+    }
+
     pub fn apply_upstream(&self, headers: &mut HeaderMap, forward_client_ip: bool) {
         self.apply_clean(headers, forward_client_ip);
     }

@@ -60,53 +60,41 @@ let template_hash_key = (header_templates
 })
 .flatten();
 let policy_backend_id = policy_backend(http_policy.as_ref());
-let (backend, backend_lease, affinity_cookie) = if let Some(pool) = &route.pool {
+let mut selection_failure = None;
+let (backend, backend_lease, affinity_cookie) = if let Some(attempt) = &mut attempt {
+    let selection = &mut attempt.selection;
+    (
+        selection.lease.member.backend.clone(),
+        Some(selection.lease.clone()),
+        selection.cookie.take(),
+    )
+} else if let Some(pool) = &route.pool {
     let selection = match policy_backend_id.as_ref().or(route.backend_id.as_ref()) {
         Some(id) => pool.select_member_wait(id).await,
         None => pool
             .select_wait_uri(context.client_ip, request.headers(), balance_uri.as_ref(), tls)
             .await,
     };
-    let selection = match selection {
-        Ok(selection) => selection,
-        Err(crate::balance::SelectionFailure::Unavailable) => {
-            let mut response = error(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "RustProxy: no healthy backend in this vhost pool\n",
-            );
-            response
-                .headers_mut()
-                .insert(::http::header::RETRY_AFTER, HeaderValue::from_static("1"));
-            if let Some(fallback) = execute_error_fallback(
-                state.clone(), peer, local, &snapshot, &host, tls, route,
-                response.status(), &fallback_request, &fallback_body,
-            ).await {
-                return fallback;
-            }
-            return response;
+    match selection {
+        Ok(selection) => (
+            selection.lease.member.backend.clone(),
+            Some(selection.lease),
+            selection.cookie,
+        ),
+        // The cache may still have an answer, so the refusal waits until after the lookup.
+        // The stand-in only describes the request (cache key, headers); nothing is sent to it.
+        Err(failure) => {
+            selection_failure = Some(failure);
+            let pinned = policy_backend_id.as_ref().or(route.backend_id.as_ref());
+            let Some(stand_in) = pool.stand_in(pinned.map(|id| id.as_ref())) else {
+                return no_backend_response(
+                    failure, state.clone(), peer, local, &snapshot, &host, tls, route,
+                    &fallback_request, &fallback_body,
+                ).await;
+            };
+            (stand_in, None, None)
         }
-        Err(crate::balance::SelectionFailure::Capacity) => {
-            let mut response = error(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "RustProxy: backend concurrency limit reached\n",
-            );
-            response
-                .headers_mut()
-                .insert(::http::header::RETRY_AFTER, HeaderValue::from_static("1"));
-            if let Some(fallback) = execute_error_fallback(
-                state.clone(), peer, local, &snapshot, &host, tls, route,
-                response.status(), &fallback_request, &fallback_body,
-            ).await {
-                return fallback;
-            }
-            return response;
-        }
-    };
-    (
-        selection.lease.member.backend.clone(),
-        Some(selection.lease),
-        selection.cookie,
-    )
+    }
 } else {
     let Some(backend) = route.backend.clone() else {
         let response = error(
@@ -213,6 +201,12 @@ let http_cache_effects = policy_cache_effects(http_policy.as_ref());
 cache_rule_lookup |= http_cache_effects.lookup && !http_cache_effects.pass;
 let policy_reason = crate::cache::request_gate(gate_input, cache_rule_gate)
     .or_else(|| policy_cache_bypass(http_policy.as_ref()));
+if let Some(failure) = selection_failure.filter(|_| policy_reason.is_some()) {
+    return no_backend_response(
+        failure, state.clone(), peer, local, &snapshot, &host, tls, route,
+        &fallback_request, &fallback_body,
+    ).await;
+}
 let static_cookie_relaxed = policy_reason.is_none()
     && cache_rule_gate == crate::cache::RuleGate::CookieGuardRelaxed;
 let cache_enabled = policy_reason.is_none();
@@ -459,7 +453,7 @@ let pending_revalidation = revalidation_reason.is_some()
         .as_ref()
         .is_some_and(|cached| !cached.reusable_for_request(&freshness_headers));
     (
-        backend, backend_lease, affinity_cookie, admin_control_plane, cache_settings,
+        backend, backend_lease, affinity_cookie, selection_failure, admin_control_plane, cache_settings,
         transform_settings, scope, ignore_static_cookie, force_cache, force_vary_cookie,
         force_vary_authorization, only_cached, public_suffix,
         origin_suffix, uri, exchange, lease, stop, downstream, h2_downstream,

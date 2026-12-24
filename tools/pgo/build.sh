@@ -5,7 +5,8 @@
 #
 # 1. builds an instrumented binary,
 # 2. trains it with a realistic request mix on 127.0.0.1 (static files and reverse proxying,
-#    HTTP and HTTPS, cache off and on, and HTTP/2 when `h2load` is installed),
+#    HTTP and HTTPS, uploads, browser headers, a virtual host with access features, cache off
+#    and on, and HTTP/2 when `h2load` is installed),
 # 3. merges the profile and builds the final optimised binary.
 #
 # Result: target/pgo/use/release/rust-proxy (same features and configuration as a normal
@@ -83,7 +84,7 @@ head -c 768 /dev/urandom | base64 | tr -d '\n' > "$W/www/small.txt"
 head -c 49152 /dev/urandom | base64 | tr -d '\n' > "$W/www/medium.txt"
 printf '<!doctype html><title>t</title><p>PGO training page</p>\n' > "$W/www/index.html"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 \
-    -subj "/CN=static.test" -addext "subjectAltName=DNS:static.test,DNS:proxy.test" \
+    -subj "/CN=static.test" -addext "subjectAltName=DNS:static.test,DNS:proxy.test,DNS:general.test" \
     -keyout "$W/gw/certs/train.key" -out "$W/gw/certs/train.crt" >/dev/null 2>&1
 chmod 600 "$W/gw/certs/train.key" "$W/gw/certs/train.crt"
 
@@ -92,8 +93,10 @@ G_HTTP=${PGO_HTTP_PORT:-18081};   G_TLS=${PGO_TLS_PORT:-18444}
 cat > "$W/origin.json" <<EOF
 {
   "web_services": [ { "id": "st", "name": "st", "document_root": "$W/www" } ],
-  "vhosts": [ { "id": "origin", "frontend": { "hosts": ["127.0.0.1", "proxy.test"] },
-                "source": { "type": "web_server", "web_service_id": "st" } } ],
+  "vhosts": [ { "id": "origin", "frontend": { "hosts": ["127.0.0.1", "proxy.test", "general.test"] },
+                "source": { "type": "web_server", "web_service_id": "st" },
+                "routes": [ { "id": "post", "path_prefix": "/post",
+                              "response": { "status": 200, "body": "ok" } } ] } ],
   "cache": { "enabled": false }
 }
 EOF
@@ -106,14 +109,23 @@ gateway_config() { # cache_enabled(true|false)
       "source": { "type": "web_server", "web_service_id": "st" } },
     { "id": "proxy", "frontend": { "hosts": ["proxy.test"] },
       "backends": [ { "id": "o1", "url": "http://127.0.0.1:$O_HTTP", "allow_private": true } ],
+      "cache": { "enabled": $1 } },
+    { "id": "general", "frontend": { "hosts": ["general.test"] },
+      "backends": [ { "id": "o1", "url": "http://127.0.0.1:$O_HTTP", "allow_private": true } ],
+      "rate_limit": { "enabled": true, "requests": 1000000, "window_seconds": 1, "burst": 1000000 },
       "cache": { "enabled": $1 } }
   ],
   "tls": { "certificates": [ { "id": "train", "cert_file": "train.crt", "key_file": "train.key",
-                               "hosts": ["static.test", "proxy.test"] } ] },
+                               "hosts": ["static.test", "proxy.test", "general.test"] } ] },
   "cache": { "enabled": $1 }
 }
 EOF
 }
+cat > "$W/post.lua" <<'EOF'
+wrk.method = "POST"
+wrk.body = string.rep("x", 512)
+wrk.headers["Content-Type"] = "application/x-www-form-urlencoded"
+EOF
 ready() { # url host
     for _ in $(seq 80); do
         [ "$(curl -sk -o /dev/null -w '%{http_code}' -H "Host: $2" "$1")" = 200 ] && return 0
@@ -121,8 +133,9 @@ ready() { # url host
     done
     return 1
 }
-wrk_phase() { # url host
-    wrk -t1 -c"$CONNS" -d"${DURATION}s" -H "Host: $2" "$1" >/dev/null 2>&1 || true
+wrk_phase() { # url host [wrk options]
+    local url=$1 host=$2; shift 2
+    wrk -t1 -c"$CONNS" -d"${DURATION}s" -H "Host: $host" "$@" "$url" >/dev/null 2>&1 || true
 }
 
 "$GEN" --data-dir "$W/origin" --config "$W/origin.json" --headless serve \
@@ -138,6 +151,7 @@ for cache in false true; do
     GW=$!
     PIDS+=("$GW")
     ready "http://127.0.0.1:$G_HTTP/small.txt" static.test && ready "http://127.0.0.1:$G_HTTP/small.txt" proxy.test \
+        && ready "http://127.0.0.1:$G_HTTP/small.txt" general.test \
         || { echo "gateway did not start" >&2; curl -si -H "Host: proxy.test" "http://127.0.0.1:$G_HTTP/small.txt" | head -5 >&2; tail "$W/gw.log" >&2; exit 1; }
     for _ in 1 2; do curl -s -o /dev/null "http://127.0.0.1:$G_HTTP/nope" -H "Host: static.test" || true; done
     wrk_phase "http://127.0.0.1:$G_HTTP/small.txt"   static.test
@@ -146,8 +160,17 @@ for cache in false true; do
     wrk_phase "http://127.0.0.1:$G_HTTP/small.txt"   proxy.test
     wrk_phase "https://127.0.0.1:$G_TLS/small.txt"   proxy.test
     wrk_phase "http://127.0.0.1:$G_HTTP/medium.txt"  proxy.test
+    # Simple GET requests use the short path of `src/proxy/lean.rs`. Without the phases below
+    # the general path would be treated as cold code and get slower.
+    wrk_phase "http://127.0.0.1:$G_HTTP/small.txt"   general.test
+    wrk_phase "https://127.0.0.1:$G_TLS/small.txt"   general.test
+    wrk_phase "http://127.0.0.1:$G_HTTP/post"        proxy.test -s "$W/post.lua"
+    wrk_phase "http://127.0.0.1:$G_HTTP/small.txt"   proxy.test -H "Accept-Encoding: gzip, deflate, br, zstd" \
+        -H "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36" -H "Accept-Language: en"
     if command -v h2load >/dev/null 2>&1; then
         h2load -n 60000 -c 16 -m 8 -t1 --sni=static.test -H "host: static.test" \
+            "https://127.0.0.1:$G_TLS/small.txt" >/dev/null 2>&1 || true
+        h2load -n 60000 -c 16 -m 8 -t1 --sni=proxy.test -H ":authority: proxy.test" \
             "https://127.0.0.1:$G_TLS/small.txt" >/dev/null 2>&1 || true
     fi
     kill "$GW" 2>/dev/null || true

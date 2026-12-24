@@ -201,6 +201,10 @@ impl CompiledHeaders {
             .chain(&self.response)
             .any(|rule| rule.template.as_ref().is_some_and(|t| t.uses(var)))
     }
+    /// Whether any response rule is applied after the response is final (`apply_wire`).
+    pub fn has_wire_rules(&self) -> bool {
+        self.response.iter().any(|rule| rule.wire_only)
+    }
     pub fn has_templates(&self) -> bool {
         self.request
             .iter()

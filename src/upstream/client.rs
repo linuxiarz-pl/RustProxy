@@ -1,4 +1,5 @@
 use super::{
+    inline_h1::{InlineError, InlinePool, UpstreamBody},
     public_roots, roots, AddressPolicy, BackendCertificateVerificationDisabled, TimedConnector,
     CONNECT_TIMEOUT,
 };
@@ -6,8 +7,8 @@ use crate::config::{Backend, UpstreamProtocol};
 use anyhow::{Context, Result};
 use arc_swap::ArcSwap;
 use axum::body::Body;
-use http::{Request, Response, Version};
-use hyper::body::Incoming;
+use http::{Method, Request, Response, Version};
+use http_body::Body as _;
 use hyper_rustls::HttpsConnectorBuilder;
 use hyper_util::{
     client::legacy::{Client, Error as ClientError},
@@ -27,8 +28,64 @@ pub fn is_graceful_h2_goaway(error: &(dyn std::error::Error + 'static)) -> bool 
     chain.contains("GoAway(") && chain.contains("NO_ERROR") && chain.contains("Remote")
 }
 
+/// Failure of an upstream request, from either transport.
+pub enum UpstreamError {
+    Pooled(ClientError),
+    Inline(InlineError),
+}
+impl UpstreamError {
+    pub fn is_connect(&self) -> bool {
+        match self {
+            Self::Pooled(error) => error.is_connect(),
+            Self::Inline(error) => matches!(error, InlineError::Connect(_)),
+        }
+    }
+    fn inner(&self) -> &(dyn std::error::Error + 'static) {
+        match self {
+            Self::Pooled(error) => error,
+            Self::Inline(error) => error,
+        }
+    }
+}
+impl std::fmt::Debug for UpstreamError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(self.inner(), f)
+    }
+}
+impl std::fmt::Display for UpstreamError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.inner(), f)
+    }
+}
+impl std::error::Error for UpstreamError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.inner().source()
+    }
+}
+
+/// One generation of upstream connections. Rotation replaces both pools together.
+struct RawProxyClient {
+    pooled: PooledClient,
+    /// Present for backends that only speak HTTP/1 and keep connections alive.
+    inline: Option<Arc<InlinePool>>,
+}
+
+/// Whether the inline transport can send this request. Request bodies, upgrades and unusual
+/// targets need the pooled client.
+fn inline_eligible(request: &Request<Body>) -> bool {
+    let headers = request.headers();
+    request.body().is_end_stream()
+        && matches!(*request.method(), Method::GET | Method::HEAD)
+        && matches!(request.version(), Version::HTTP_10 | Version::HTTP_11)
+        && request.uri().path_and_query().is_some()
+        && headers.contains_key(http::header::HOST)
+        && !headers.contains_key(http::header::UPGRADE)
+        && !headers.contains_key(http::header::CONTENT_LENGTH)
+        && !headers.contains_key(http::header::TRANSFER_ENCODING)
+}
+
 static MONOTONIC_START: OnceLock<Instant> = OnceLock::new();
-type RawProxyClient = Client<super::TimedConnector, Body>;
+type PooledClient = Client<super::TimedConnector, Body>;
 
 fn monotonic_millis() -> u64 {
     MONOTONIC_START
@@ -128,10 +185,24 @@ impl ProxyClient {
         }
     }
 
-    pub async fn request(&self, request: Request<Body>) -> Result<Response<Incoming>, ClientError> {
+    pub async fn request(
+        &self,
+        request: Request<Body>,
+    ) -> Result<Response<UpstreamBody>, UpstreamError> {
         let client = self.inner.client_for_request();
+        if let Some(pool) = &client.inline {
+            if inline_eligible(&request) {
+                let response = pool.request(request).await.map_err(UpstreamError::Inline)?;
+                self.inner.observe_protocol(response.version());
+                return Ok(response);
+            }
+        }
         let generation = self.inner.generation.load(Ordering::Acquire);
-        let response = client.request(request).await;
+        // Boxed: the pooled client's future is large and most requests do not use it.
+        let response = Box::pin(client.pooled.request(request))
+            .await
+            .map(|response| response.map(UpstreamBody::Pooled))
+            .map_err(UpstreamError::Pooled);
         match &response {
             Ok(value) => self.inner.observe_protocol(value.version()),
             Err(error) if is_graceful_h2_goaway(error) => {
@@ -140,6 +211,32 @@ impl ProxyClient {
             Err(_) => {}
         }
         response
+    }
+
+    /// Whether GET and HEAD requests to this backend use the inline transport.
+    pub(crate) fn has_inline_transport(&self) -> bool {
+        self.inner.current.load().inline.is_some()
+    }
+
+    /// Sends a serialized GET or HEAD request head over the inline transport; `None` when this
+    /// backend does not use it.
+    pub(crate) async fn exchange_head(
+        &self,
+        head: &[u8],
+        head_request: bool,
+    ) -> Option<Result<Response<UpstreamBody>, UpstreamError>> {
+        let client = self.inner.client_for_request();
+        let pool = client.inline.as_ref()?;
+        let response = pool.exchange(head, head_request).await;
+        if let Ok(response) = &response {
+            self.inner.observe_protocol(response.version());
+        }
+        Some(response.map_err(UpstreamError::Inline))
+    }
+
+    #[cfg(test)]
+    pub(super) fn inline_pool(&self) -> Option<Arc<InlinePool>> {
+        self.inner.current.load().inline.clone()
     }
 
     pub fn note_graceful_goaway(&self, generation: u64) {
@@ -451,12 +548,28 @@ fn build_raw_client(factory: &ClientFactory) -> Result<RawProxyClient> {
     let destination: http::Uri = format!("{}://{tls_name}:{port}", origin.scheme())
         .parse()
         .context("invalid configured backend transport authority")?;
-    Ok(builder.build(TimedConnector {
+    let connector = TimedConnector {
         inner,
         policy: policy.clone(),
         timeout,
         destination,
-    }))
+    };
+    let inline = (protocol == UpstreamProtocol::Http1
+        && !websocket
+        && keepalive.enabled
+        && keepalive.max_idle_per_host > 0)
+        .then(|| {
+            InlinePool::new(
+                connector.clone(),
+                keepalive.http1_max_buffer_bytes,
+                Duration::from_secs(keepalive.idle_timeout_seconds),
+                keepalive.max_idle_per_host,
+            )
+        });
+    Ok(RawProxyClient {
+        pooled: builder.build(connector),
+        inline,
+    })
 }
 
 #[cfg(test)]

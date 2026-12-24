@@ -29,14 +29,16 @@ Steps:
 
 ## Request-path performance (proxy and Web Server)
 
-State after 0.53.0 (one core, `tools/bench/bench.sh --pin`, `wrk -t1 -c64`, 6-core VM; PGO build, see [Performance](PERFORMANCE.md#profile-guided-build-pgo-0530)):
+State of 0.54.0 (one core, `tools/bench/compare.sh`, `wrk -t2 -c64`, 6-core VM, PGO builds):
 
-| req/s | RustProxy (PGO) | Nginx 1.26.3 | HAProxy 3.0.11 |
-|---|---:|---:|---:|
-| static HTTP | 43,121 | 77,941 | - |
-| static HTTPS | 39,569 | 51,348 | - |
-| proxy HTTP | 32,609 | 38,846 | 41,339 |
-| proxy HTTPS | 30,677 | 38,704 | 40,170 |
+| Workload | RustProxy 0.53.2 | RustProxy 0.54.0 | 0.54.0 `mimalloc` | Nginx 1.26.3 | HAProxy 3.0.11 |
+|---|---:|---:|---:|---:|---:|
+| proxy HTTP | 29,807 | 57,213 | 59,360 | 56,294 | 59,217 |
+| proxy HTTPS | 27,769 | 50,846 | 52,835 | 42,961 | 46,879 |
+| static HTTP | 41,439 | 42,461 | 44,260 | 75,195 | - |
+| static HTTPS | 38,634 | 38,778 | 41,397 | 54,570 | - |
+
+Proxying of simple requests is done: the short HTTP/1 path (`src/proxy/lean.rs`) and the own backend transport (`src/upstream/inline_h1.rs`) brought it to the level of Nginx and HAProxy. The conditions are in [Performance](PERFORMANCE.md#the-short-request-path). Remaining gaps, largest first: static files, requests on the general path, HTTP/2.
 
 Where one static request spends its time (`perf`, one core): about 42% in the kernel (TCP, mostly `read`/`write` on the two sockets), 20-25% in RustProxy's own code, the rest in Hyper and Tokio. A static request makes 7 system calls and about 47 heap allocations; opening the file is 10-12% of the CPU. Source changes alone moved nothing measurable (mimalloc, fewer allocations, a shared per-connection context, skipping log/analytics/request-id work, larger upstream pools, `Box::pin` on nested futures: all within the roughly +-7% noise); the gain so far comes from PGO.
 
@@ -46,7 +48,18 @@ Rules for every item below:
 - Behavior must not change: the path-traversal, `.ht*`, symlink, ACL and policy checks stay exactly as they are; add a test for each shortcut that skips a check.
 - Do the work in one branch and test after the whole set, not per item (single changes are below the noise).
 
-### 1. Static files (largest gap to Nginx, 55% of its speed)
+### 0. More requests on the short path
+
+Requests on the general path reach about 60-65% of the speed of the short path (37,700 against 57,000 requests per second with an active rate limit). Candidates, by how often they are used in production; each one needs a differential test in `src/proxy/lean_tests.rs`:
+
+- **Active rate limit** (per Vhost and global): the check is cheap, only the `429` response has to be handed over.
+- **Cache enabled for the Vhost:** at least the HOT hit and the "not cacheable" decision. Largest effect, highest risk; keep the lookup, `Vary` and freshness code shared.
+- **Country rules:** needs the GeoIP lookup result in the per-connection context.
+- **Requests with a small body** (`Content-Length`, already buffered): the transport sends only `GET`/`HEAD` today, and retries must stay forbidden once a byte was sent.
+- **Web Server source:** see item 1; the short path would remove the Hyper and axum part of a static request.
+- **HTTP/2 clients:** they use the inline backend transport already, but still the general pipeline.
+
+### 1. Static files (largest gap to Nginx, about 60% of its speed)
 
 - **File open and metadata (10-12% CPU, most of the 7 system calls).** `src/web_server/routing.rs` `open_components` walks the path component by component, then `src/web_server/serve.rs` (calls near lines 211, 253, 304, 500) uses `opened.metadata`. Options: one `openat2` with `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS` (Linux 5.6+, fall back to the current walk on `ENOSYS`/`EPERM` so older kernels and containers keep working); a short-TTL cache of directory descriptors and file metadata (validated by `mtime`/`ino`, invalidated on reload); skipping the second `stat` when the open already returned the metadata.
 - **Small hot files from memory.** Serve files below a small size (for example 64 KiB) from a bounded in-memory cache with `mtime` revalidation instead of open + read + close per request. `InlineFileStream` (`src/web_server/response/file_body/mod.rs`) already reads small bodies inline; this removes the syscalls too. Needs an invalidation story (`mtime` granularity, `.htaccess` changes) and a memory budget in the config.
@@ -72,7 +85,7 @@ Rules for every item below:
 
 ### 5. Build and packaging
 
-- Train the PGO profile on more paths (WAF, ACL, authentication, WebSocket, HTTP/3, compression, large files, many Vhosts): `tools/pgo/build.sh` currently covers static, proxy, HTTPS, cache off/on and HTTP/2; HTTP/2 gained only +24%.
+- Train the PGO profile on more paths (policies, ACL, authentication, WebSocket, HTTP/3, large files, many Vhosts): `tools/pgo/build.sh` currently covers static, proxy, uploads, browser headers, a rate-limited Vhost, HTTPS, cache off/on and HTTP/2.
 - Measure PGO under the low-memory settings used by `install-debian13.sh` (no LTO, 8 codegen units); the +50-80% figures are for thin LTO with one codegen unit.
 - Evaluate LLVM BOLT (post-link layout, for example through `cargo-pgo`) on top of PGO for the packages; not measured, adds a build dependency and time.
 - Keep both packages (`rustproxy`, `rustproxy-mimalloc`) in the benchmark: record req/s and RSS for each release in `docs/PERFORMANCE.md`.
@@ -81,6 +94,6 @@ Rules for every item below:
 
 - New connections per second (`wrk` with `Connection: close`, `h2load -n` with many connections) for HTTP and HTTPS against Nginx and HAProxy: only keep-alive is measured today.
 - HTTP/2 and HTTP/3 against Nginx (RustProxy HTTP/2 static: 25.7k req/s with PGO, no Nginx figure yet).
-- Production-like configuration: WAF, ACL, rate limits, compression and access log on, many Vhosts (route lookup scaling), not only the stripped-down benchmark configuration.
+- Production-like configuration: policies, ACL, rate limits, compression and access log on, many Vhosts (route lookup scaling), not only the stripped-down benchmark configuration.
 - More than one core: scaling from 1 to 6 cores, to see lock and accept contention.
 - A fresh `perf` profile of the PGO binary (the current one is of a normal build) to see what is left after PGO.

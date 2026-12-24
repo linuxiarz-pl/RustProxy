@@ -27,20 +27,22 @@ pub fn strip_hop_by_hop(headers: &mut HeaderMap) {
             headers.remove(name);
         }
     }
-    const KEEP_ALIVE: HeaderName = HeaderName::from_static("keep-alive");
-    const PROXY_CONNECTION: HeaderName = HeaderName::from_static("proxy-connection");
-    for name in [
-        CONNECTION,
-        KEEP_ALIVE,
-        PROXY_CONNECTION,
-        http::header::TRANSFER_ENCODING,
-        http::header::UPGRADE,
-        http::header::TRAILER,
-        http::header::TE,
-        http::header::PROXY_AUTHENTICATE,
-        http::header::PROXY_AUTHORIZATION,
-    ] {
+    // Usually none or one of these is present: look once at the names instead of hashing each.
+    while let Some(name) = headers.keys().find(|name| is_hop_by_hop(name)).cloned() {
         headers.remove(name);
+    }
+}
+fn is_hop_by_hop(name: &HeaderName) -> bool {
+    use http::header;
+    match *name {
+        CONNECTION
+        | header::TRANSFER_ENCODING
+        | header::UPGRADE
+        | header::TRAILER
+        | header::TE
+        | header::PROXY_AUTHENTICATE
+        | header::PROXY_AUTHORIZATION => true,
+        _ => matches!(name.as_str(), "keep-alive" | "proxy-connection"),
     }
 }
 pub fn requests_upgrade(headers: &HeaderMap) -> bool {

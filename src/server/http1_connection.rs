@@ -36,15 +36,55 @@ async fn connection<I>(
         .await;
         return;
     }
+    let formatted_peer = Arc::new(crate::forwarding::PeerFormatting::new(peer, local));
+    // Simple proxied requests are served by the short path; the first request it does not
+    // support continues here, with the bytes that were already read.
+    let mut read = Bytes::new();
+    let mut handover = None;
+    let mut stream = stream;
+    if let Some(state) = &frontend_state {
+        use crate::proxy::lean;
+        let context = lean::Connection {
+            state: state.clone(),
+            peer,
+            local,
+            tls: transport.tls,
+            formatted_peer: formatted_peer.clone(),
+            lease: lease.clone(),
+            stop: stop.clone(),
+        };
+        match lean::serve(stream, &context).await {
+            lean::Outcome::Closed => return,
+            lean::Outcome::Failed(error) => {
+                log_protocol_error(
+                    frontend_state.as_ref(), "http1_connection_error", &error, peer, local,
+                    if transport.tls { "tls" } else { "tcp" }, "1.1", 400, tls_sni.clone(),
+                );
+                tracing::debug!(%error, "HTTP/1 connection closed");
+                return;
+            }
+            lean::Outcome::General {
+                stream: rest,
+                read: bytes,
+                handover: attempt,
+            } => {
+                stream = rest;
+                read = bytes;
+                handover = attempt;
+            }
+        }
+    }
+    let stream = crate::proxy::lean::Replayed::new(read, stream);
+    let handover = Arc::new(std::sync::Mutex::new(handover));
     let request_stop = stop.clone();
     let service_frontend_state = frontend_state.clone();
-    let formatted_peer = Arc::new(crate::forwarding::PeerFormatting::new(peer, local));
     let service = service_fn(move |mut request: Request<Incoming>| {
         let mut router = router.clone();
         let request_stop = request_stop.clone();
         let request_lease = lease.clone();
         let upgrade_state = service_frontend_state.clone();
         let formatted_peer = formatted_peer.clone();
+        let handover = handover.lock().unwrap_or_else(|e| e.into_inner()).take();
         #[cfg(target_os = "linux")]
         let sendfile_slots = sendfile_slots.clone();
         async move {
@@ -57,6 +97,9 @@ async fn connection<I>(
                 lease: request_lease.clone(),
                 stop: ServerShutdown(request_stop.clone()),
             });
+            if let Some(handover) = handover {
+                extensions.insert(handover);
+            }
             #[cfg(target_os = "linux")]
             if let Some(slots) = sendfile_slots {
                 extensions.insert(slots);

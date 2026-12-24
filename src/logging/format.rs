@@ -261,14 +261,24 @@ impl Logs {
             }
         }
     }
+    /// Like `push`, for an entry that is also used elsewhere.
+    pub fn push_shared(&self, entry: Arc<LogEntry>) {
+        self.retain(HistoryEntry::Shared(entry.clone()));
+        if self.live.receiver_count() != 0 {
+            let _ = self.live.send(entry.as_ref().clone());
+        }
+        self.send_to_sinks(entry);
+    }
     fn push_sink(&self, entry: LogEntry) {
+        let config = self.settings.load();
+        if config.file.enabled || config.logstash.enabled || config.loki.enabled {
+            self.send_to_sinks(Arc::new(entry));
+        }
+    }
+    fn send_to_sinks(&self, shared: Arc<LogEntry>) {
         let config = self.settings.load();
         let use_file_sink = config.file.enabled || config.logstash.enabled;
         let use_loki = config.loki.enabled;
-        if !use_file_sink && !use_loki {
-            return;
-        }
-        let shared = Arc::new(entry);
         if use_file_sink {
             match self.sink.try_reserve() {
                 Ok(permit) => permit.send(shared.clone()),

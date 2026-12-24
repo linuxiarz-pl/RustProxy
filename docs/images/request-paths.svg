@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="390" viewBox="0 0 960 390" role="img" font-family="'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif">
+<title>Two request paths, chosen automatically</title><desc>Simple requests take the short path. All others, and every backend failure, continue on the general path with everything already read.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="#8a8a8a" stroke-width="1.6"/></marker></defs>
+<rect x=".5" y=".5" width="959" height="389" rx="10" fill="#ffffff" stroke="#d9d9d9"/>
+<text x="28" y="38" font-size="19" font-weight="600" fill="#191919" text-anchor="start">Two request paths, chosen automatically</text>
+<rect x="24" y="158" width="130" height="62" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="89.0" y="185.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Client</text>
+<text x="89.0" y="202.5" font-size="12" fill="#5c5c5c" text-anchor="middle">any protocol</text>
+<rect x="190" y="158" width="160" height="62" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="270.0" y="185.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Read the request</text>
+<text x="270.0" y="202.5" font-size="12" fill="#5c5c5c" text-anchor="middle">is it simple?</text>
+<rect x="400" y="60" width="536" height="132" rx="10" fill="#fafafa" stroke="#d9d9d9"/>
+<text x="416" y="84" font-size="13" font-weight="600" fill="#5c5c5c" text-anchor="start">Short path: simple GET and HEAD over HTTP/1.1</text>
+<rect x="416" y="100" width="156" height="72" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="494.0" y="124.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">One task</text>
+<text x="494.0" y="141.0" font-size="12" fill="#5c5c5c" text-anchor="middle">route, IP rules,</text>
+<text x="494.0" y="158.0" font-size="12" fill="#5c5c5c" text-anchor="middle">headers, balancing</text>
+<rect x="594" y="100" width="156" height="72" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="672.0" y="124.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Backend</text>
+<text x="672.0" y="141.0" font-size="12" fill="#5c5c5c" text-anchor="middle">same task writes</text>
+<text x="672.0" y="158.0" font-size="12" fill="#5c5c5c" text-anchor="middle">and reads</text>
+<rect x="772" y="100" width="148" height="72" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="846.0" y="124.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">One write</text>
+<text x="846.0" y="141.0" font-size="12" fill="#5c5c5c" text-anchor="middle">compression, log,</text>
+<text x="846.0" y="158.0" font-size="12" fill="#5c5c5c" text-anchor="middle">statistics</text>
+<rect x="400" y="236" width="536" height="130" rx="10" fill="#fafafa" stroke="#d9d9d9"/>
+<text x="416" y="260" font-size="13" font-weight="600" fill="#5c5c5c" text-anchor="start">General path: every feature</text>
+<rect x="416" y="276" width="156" height="72" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="494.0" y="300.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Full pipeline</text>
+<text x="494.0" y="317.0" font-size="12" fill="#5c5c5c" text-anchor="middle">login, limits,</text>
+<text x="494.0" y="334.0" font-size="12" fill="#5c5c5c" text-anchor="middle">policies, cache</text>
+<rect x="594" y="276" width="156" height="72" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="672.0" y="300.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Any source</text>
+<text x="672.0" y="317.0" font-size="12" fill="#5c5c5c" text-anchor="middle">backend, cache,</text>
+<text x="672.0" y="334.0" font-size="12" fill="#5c5c5c" text-anchor="middle">files, PHP, tunnel</text>
+<rect x="772" y="276" width="148" height="72" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="846.0" y="300.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Response</text>
+<text x="846.0" y="317.0" font-size="12" fill="#5c5c5c" text-anchor="middle">transformation,</text>
+<text x="846.0" y="334.0" font-size="12" fill="#5c5c5c" text-anchor="middle">compression, log</text>
+<path d="M154 189L186 189" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M350 176L376 176L376 136L412 136" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M350 202L376 202L376 312L412 312" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M572 136L590 136" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M750 136L768 136" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M572 312L590 312" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M750 312L768 312" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M672 172L672 272" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<text x="684" y="219" font-size="12" fill="#5c5c5c" text-anchor="start">backend error or retry</text>
+<text x="368" y="154" font-size="12" fill="#5c5c5c" text-anchor="end">yes</text>
+<text x="368" y="232" font-size="12" fill="#5c5c5c" text-anchor="end">no</text>
+</svg>

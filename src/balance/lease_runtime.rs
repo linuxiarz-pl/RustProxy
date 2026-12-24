@@ -1,6 +1,10 @@
 impl Lease {
-    pub fn set_context(&self, context: LeaseContext) {
-        let _ = self.context.set(context);
+    pub fn set_context(&self, exchange: &Arc<crate::proxy::body::Exchange>) {
+        let _ = self.context.set(Arc::downgrade(exchange));
+    }
+    /// Identity of the request that uses this lease, while that request is in progress.
+    pub fn request_context(&self) -> Option<LeaseContext> {
+        Some(self.context.get()?.upgrade()?.lease_context())
     }
     /// Writes a backend event with backend, origin and request fields to the backend log.
     fn log_backend_event(
@@ -11,12 +15,12 @@ impl Lease {
     ) {
         fields.push(("backend", self.member.definition.id.clone()));
         fields.push(("origin", self.member.backend.origin.to_string()));
-        if let Some(context) = self.context.get() {
-            fields.push(("request_id", context.request_id.clone()));
-            fields.push(("vhost", context.vhost.clone()));
-            fields.push(("method", context.method.clone()));
-            fields.push(("host", context.host.clone()));
-            fields.push(("path", context.path.clone()));
+        if let Some(context) = self.request_context() {
+            fields.push(("request_id", context.request_id));
+            fields.push(("vhost", context.vhost));
+            fields.push(("method", context.method));
+            fields.push(("host", context.host));
+            fields.push(("path", context.path));
         }
         crate::logging::backend_event(level, message, fields);
     }
@@ -390,7 +394,7 @@ impl Pool {
 }
 const PROBE_BODY_LIMIT: usize = 65_536;
 
-async fn probe_body_contains(mut body: hyper::body::Incoming, expected: &[u8]) -> bool {
+async fn probe_body_contains(mut body: crate::upstream::UpstreamBody, expected: &[u8]) -> bool {
     use http_body_util::BodyExt;
     let mut seen = Vec::new();
     while seen.len() < PROBE_BODY_LIMIT {

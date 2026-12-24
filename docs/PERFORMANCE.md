@@ -1,94 +1,101 @@
 # Performance
 
-RustProxy runs on Tokio and Hyper with an asynchronous, streaming request path. This guide describes how performance is measured, where RustProxy stands compared with a similarly configured Nginx, and which settings matter in production.
+RustProxy runs on Tokio with an asynchronous, streaming request path. This guide shows how fast it is, how that was measured, which requests take the short path introduced in 0.54.0, and which settings matter in production.
 
-## What is measured
+## Results (0.54.0)
 
-Results are only comparable when both servers do the same work. A stock Nginx installation does very little per request, while RustProxy always records request statistics, traffic analytics and access logs and adds forwarding headers. The comparison therefore uses an Nginx configuration with a similar feature set:
+One CPU core per server, 1 KiB response, 64 keep-alive connections, requests per second (median of three rounds of 4 s):
 
-| Feature | Nginx | RustProxy |
-|---|---|---|
-| Access log | `log_format` with timing fields, 64 KiB buffer | Built-in access log and live statistics (default) |
-| Forwarding headers | `Host`, `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Real-IP` | `Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `X-Request-Id` (default) |
-| Response headers | `X-Request-ID`, `X-Content-Type-Options` | Request ID and default security headers |
-| Upstream keep-alive | `keepalive 64`, HTTP/1.1 | Connection pool (default) |
-| Cache | `proxy_cache` with `proxy_cache_lock` | HOT memory cache with request collapsing |
-| Compression | `gzip on` | gzip/Brotli/Zstandard negotiation (default) |
-| Static files | `root`, `etag on` | Web Service with validators (default) |
+| Workload | RustProxy 0.53.2 | RustProxy 0.54.0 | 0.54.0 `mimalloc` | Nginx 1.26.3 | HAProxy 3.0.11 |
+|---|---:|---:|---:|---:|---:|
+| proxy HTTP | 29,807 | 57,213 | 59,360 | 56,294 | 59,217 |
+| proxy HTTPS | 27,769 | 50,846 | 52,835 | 42,961 | 46,879 |
+| static HTTP | 41,439 | 42,461 | 44,260 | 75,195 | - |
+| static HTTPS | 38,634 | 38,778 | 41,397 | 54,570 | - |
+
+![Reverse proxy results of all tested servers](images/performance-proxy.svg)
+
+- Proxying is 1.9 times (HTTP) and 1.8 times (HTTPS) as fast as in 0.53.2: 97% and 108% of HAProxy, 102% and 118% of Nginx.
+- Static files were not the subject of this release and stay at about 56% (HTTP) and 71% (HTTPS) of Nginx.
+- The `mimalloc` package is about 4% faster in the proxy scenarios and uses more memory, see [Memory allocator](#memory-allocator).
+- RustProxy keeps its request statistics, traffic analytics and in-memory request log on, because they cannot be switched off. The other servers ran without an access log.
+
+With 256 connections (`tools/bench/bench.sh --pin --conns 256`):
+
+| Workload | RustProxy 0.53.2 | RustProxy 0.54.0 | Nginx 1.26.3 | HAProxy 3.0.11 |
+|---|---:|---:|---:|---:|
+| proxy HTTP | 23,204 | 46,349 | 50,848 | 53,592 |
+| proxy HTTPS | 19,802 | 36,432 | 34,633 | 36,640 |
+
+### Other request types
+
+The same binaries on requests that differ from the main scenario, 64 connections unless noted, median of three rounds (`tools/bench/paths.sh`):
+
+| Request | 0.53.2 | 0.54.0 | Change |
+|---|---:|---:|---:|
+| POST, 512-byte body | 30,679 | 32,078 | +5% |
+| GET, Vhost with a rate limit | 31,400 | 37,669 | +20% |
+| GET, 200 KB response | 9,269 | 11,725 | +26% |
+| GET, browser Accept-Encoding (compressed) | 18,325 | 22,417 | +22% |
+| GET, cache hit | 52,948 | 55,004 | +4% |
+| GET, 256 connections | 23,806 | 51,157 | +115% |
+| GET, new connection each time | 19,157 | 29,109 | +52% |
+| GET, HTTP/2 (16 clients x 8 streams) | 23,626 | 27,042 | +14% |
+
+Every other request type is faster too, including those on the general path. Versions used on this page and the project page: Nginx 1.26.3, HAProxy 3.0.11, Envoy 1.40.2, Apache 2.4.71, lighttpd 1.4.79, Caddy 2.11.9 and Traefik 3.8.3. The [project page](../README.md#comparison-with-other-servers) compares all of them, including features.
 
 ## Method
 
-- Machine: 2 vCPU virtual machine, Linux 6.18, loopback networking.
-- Each server is pinned to one CPU core (`worker_processes 1` for Nginx, `taskset` for RustProxy). The load generator and the origin share the second core.
-- Load: `wrk -t1 -c50 -d8s`, HTTP/1.1 keep-alive, two or three runs per scenario, average reported.
-- Origin: Nginx serving static files with `Cache-Control: public, max-age=600`.
-- Nginx 1.24 and RustProxy release builds (`lto = "thin"`, `codegen-units = 1`).
+- Machine: 6-core Debian 13 virtual machine, loopback networking.
+- The server under test runs alone on CPU 1 with one worker (`worker_processes 1`, `nbthread 1`, `GOMAXPROCS=1`, `--concurrency 1`). The origin (Nginx, two workers) has CPUs 2-3 and `wrk -t2` CPUs 4-5.
+- HTTP/1.1 keep-alive on both sides where the server supports it, the same ECDSA P-256 certificate, no cache, no access log. `wrk` sends no `Accept-Encoding`, so nothing is compressed.
+- A server must answer `200` before the measurement starts, is warmed up, and a round with any non-2xx answer is rejected.
+- The script prints the CPU use of the server under test. It must be close to 100%; a lower value means that the load generator or the origin was the limit. This was the mistake in the comparison published with 0.53.0: `wrk` and the origin shared one core, limited Nginx and HAProxy, and showed RustProxy closer to them than it was.
+- RustProxy binaries are profile-guided builds, like the published packages.
 
-## Results
+Run-to-run differences of a few percent are noise. Results on physical hardware and real networks differ from loopback measurements; for most sites the backend is the limit long before the proxy is.
 
-Requests per second on one CPU core (higher is better):
+## The short request path
 
-| Scenario | Nginx | RustProxy 0.35.0 | RustProxy 0.35.2 | 0.35.2 vs 0.35.0 |
-|---|---:|---:|---:|---:|
-| Reverse proxy, 1 KiB response | 61,400 | 14,700 | 15,100 | +3% |
-| Reverse proxy, 100 KiB response | 10,600 | 14,500 | 15,500 | +7% |
-| Cache hit, 1 KiB response | 53,300 | 22,500 | 25,000 | +11% |
-| Web Server, 1 KiB file | 85,000 | 15,200 | 26,000 | +71% |
-| Web Server, 100 KiB file | 25,900 | 9,200 | 16,900 | +84% |
+Until 0.53.2 every request went through the complete pipeline: Hyper server, axum routing, statistics wrapper, the forwarding function with all features, and a Hyper client whose connection was driven by a separate task. Since 0.54.0 a public HTTP/1.1 connection (HTTP or HTTPS) starts on a short path in which one task does everything:
 
-Reading the results:
+```text
+ Stage                     until 0.53.2                       since 0.54.0 (simple request)
 
-- **Large proxied responses:** RustProxy streams the body directly between connections and is faster than Nginx in its default buffering mode, which spools larger upstream responses to temporary files.
-- **Small requests:** Nginx remains ahead, because its fixed per-request cost is lower. In RustProxy this cost is dominated by per-request accounting (live statistics, traffic analytics, request IDs and logs) and by the asynchronous runtime. For most deployments it is far below the capacity of the backends behind the proxy.
-- **Static files:** since 0.35.1 RustProxy reads files directly on the request task instead of a background thread pool, which nearly doubles static throughput.
-- **Why small requests and cache hits trail Nginx:** each proxied request crosses the loopback network twice (client and backend), and on a VM about half of the CPU time goes to the kernel for those writes and the wake-ups of the other side. Most of the remaining time is RustProxy's per-request work that Nginx does not do in the same way: request IDs, live per-Vhost statistics, traffic analytics and structured access-log entries, plus the asynchronous runtime. A cache hit saves the backend hop but still pays for this accounting, so its gap is similar. No single function dominates the profile; closing the gap further would require architectural changes rather than tuning.
-- **CPU per request:** at the 1 KiB proxy scenario RustProxy uses about 70 µs of CPU time per request on the test machine, Nginx about 17 µs. A single core therefore sustains well over 10,000 proxied requests per second.
+ 1 read, parse head        Hyper connection                   direct read + httparse
+ 2 dispatch                axum router, extensions            -
+ 3 vhost, route, ACL       forward (all features)             same functions, only the needed ones
+ 4 headers, balancing      forward (all features)             same functions
+ 5 backend exchange        Hyper client -> channel ->         same task writes to and reads from
+                           separate connection task           a pooled backend connection
+ 6 response, compression   Hyper body, several wrappers       one write with headers and body
+ 7 statistics, log         observe                            same functions
+```
 
-Throughput scales with additional CPU cores; RustProxy uses all available cores automatically.
+![Stages of a simple request before and since 0.54.0](images/before-after-0540.svg)
 
-## Comparison with Nginx and HAProxy (0.51.2)
+A request uses the short path when all of these apply:
 
-Measured with the reproducible script [`tools/bench/bench.sh`](../tools/bench/bench.sh) against Nginx 1.31.11 and HAProxy 3.5.1 built from source. Every server runs alone on one pinned CPU core (the origin and `wrk` share the other one), `wrk -t1 -c64`, HTTP/1.1 keep-alive, 1 KiB body, three 3-second rounds, median. A server must answer `200` before the measurement starts and a round with any non-2xx answer is discarded. Cache and access logs are off for all servers (`wrk` sends no `Accept-Encoding`, so nothing is compressed); only RustProxy's built-in request statistics, traffic analytics and in-memory log history cannot be switched off. Proxy scenarios go to the same local Nginx origin. HAProxy cannot serve files.
+- `GET` or `HEAD` over HTTP/1.1 without a body, `Upgrade`, `Expect` or `Transfer-Encoding`;
+- the Vhost proxies to a backend with protocol `http1` (the default) and keep-alive enabled;
+- the Vhost, its location and the global settings have no HTTP policy, Forward Auth, OIDC, Basic Auth, active rate limit, country rule, header template, VCL rule, transformation, conditional route, location error fallback or Cloudflare client address, and the cache is off for the Vhost (the default for a Vhost created in the panel);
+- the request is not answered by RustProxy itself (redirect, ACME challenge, blocked method, error page).
 
-| Requests per second, one core | Static HTTP | Static HTTPS | Proxy HTTP | Proxy HTTPS |
-|---|---:|---:|---:|---:|
-| RustProxy 0.51.2 | 53,200 | 46,800 | 29,300 | 26,400 |
-| RustProxy 0.51.2 + `mimalloc` | 55,900 | 43,100 | 31,700 | 27,600 |
-| Nginx 1.31.11 | 102,100 | 82,900 | 86,500 | 76,600 |
-| HAProxy 3.5.1 | - | - | 88,500 | 69,200 |
+IP access lists, static header rules, load balancing with all algorithms, sticky sessions, health checks, connection limits, live compression, statistics and logs work on the short path. Every other request, and every backend error or retry, is handed to the general path together with what was already read, and that connection stays there. The result is the same; only the CPU time differs. Uploads, HTTP/2, HTTP/3, WebSocket and the Web Server always use the general path.
 
-On one core RustProxy therefore reaches about 50% of Nginx for static files and about one third of Nginx and HAProxy for reverse proxying. The gap is not in the kernel: the system calls and TCP segments per request are the same as Nginx's (two writes and six segments per proxied request). A bare Hyper server returning 1 KiB on the same core reaches about 300,000 requests per second, so the remaining time is spent in RustProxy's own request pipeline (about 19 µs per static request against about 10 µs for Nginx).
+There is no setting for this. The two paths are compared by tests that send the same raw requests through both.
 
-What was tried and did **not** produce a measurable gain on this machine (differences within the roughly ±7% run-to-run noise):
+One intentional difference: a `HEAD` response whose length the backend did not state no longer gets `Content-Length: 0` (RFC 9110, section 8.6).
 
-- the optional `mimalloc` allocator (see [Memory allocator](#memory-allocator));
-- removing the access-log entry, the traffic-analytics sample and the request ID generation completely (static HTTP +5%, proxy HTTP +7%);
-- a larger upstream keep-alive pool (`max_idle_per_host`) at 128 and 256 concurrent connections: fewer new upstream connections, same throughput;
-- `SO_REUSEPORT`, a different number of worker threads and kTLS were not pursued: they do not address a per-request CPU cost.
-
-Where the time goes (sampling profile of the static path, one core): about 28% in the kernel for `read`/`write` on the two sockets, about 40% in RustProxy's own code (routing, policy and cache planning, header rewriting, response context, metered bodies) and the rest in Hyper and Tokio. The request future is 11-13 KB because `forward_request` keeps a large set of locals alive across `await` points. Reducing it, and skipping cache planning when the cache is off for a Vhost, are the next candidates, each worth a few percent; there is no single dominant cost.
-
-Measure on your own hardware with `tools/bench/bench.sh --pin LABEL=/path/to/rust-proxy` (needs `wrk`, `nginx`, `haproxy`, `openssl`, `curl`). Without `--pin`, results on a 2 vCPU machine vary by 30% or more between runs because the load generator, the origin and the server compete for the same two cores.
-
-### 0.53.0 branch experiments
-
-Same build profile for both sides (no LTO, 16 codegen units, so it fits CI-less sandboxes), one pinned core, `wrk -t1 -c64`, median of 3x3 s, requests per second:
-
-| Build | static HTTP | static HTTPS | proxy HTTP | proxy HTTPS |
-|---|---:|---:|---:|---:|
-| 0.52.0 | 36,355 | 27,733 | 21,832 | 19,002 |
-| 0.53.0 branch (single connection context, no request-id clone) | 34,905 | 28,516 | 22,745 | 18,342 |
-| same plus `Box::pin` on the nested request futures | 43,660 | 33,171 | 24,166 | 17,147 |
-
-The shared host was noisy (identical binaries moved 10-20% between runs), so differences below that are not evidence. Boxing the nested futures was not kept: its static gain did not repeat and HTTPS proxying was lower.
-
-### Profile-guided build (PGO), 0.53.0
+## Profile-guided build (PGO), 0.53.0
 
 The request path is a long chain of small steps (parsing, routing, policy, headers, logging)
 with many branches and a large async state machine, which is where a profile-guided build
 helps most. `tools/pgo/build.sh` builds an instrumented binary, trains it with a mix of static
-and proxied requests (HTTP and HTTPS, cache off and on, plus HTTP/2 when `h2load` is
-installed), then builds the final binary with that profile. The source and the Cargo
+and proxied requests (HTTP and HTTPS, uploads, browser headers, a Vhost with a rate limit, cache
+off and on, plus HTTP/2 when `h2load` is installed), then builds the final binary with that
+profile. The rate-limited Vhost and the uploads matter: without them only the short path is
+trained, and uploads were measured about 10% slower than in 0.53.2. The source and the Cargo
 configuration are unchanged; only inlining and code layout differ.
 
 Measured on a 6-core Debian 13 VM, server pinned to one core, `wrk -t1`, 3 rounds, median
@@ -119,11 +126,6 @@ training on the benchmark itself (measured on an earlier build made by the same 
 | cache hit, proxy vhost over TLS | 14,909 | 25,033 | +68% |
 | HTTP/2 static (`h2load`, 16 clients x 8 streams) | 20,758 | 25,744 | +24% |
 
-For reference, Nginx 1.26.3 and HAProxy 3.0.11 in the same run reached 78k (static HTTP) and
-39k-41k req/s (proxying, one core); the PGO build brings proxying to within 15-20% of them
-(33k against 39k and 41k) and static files to about 55% of Nginx (43k against 78k).
-Large files are bound by the kernel network stack, so they gain least.
-
 Usage and caveats:
 
 - `./dev.sh release-pgo` runs `tools/pgo/build.sh` and installs the result as
@@ -135,10 +137,25 @@ Usage and caveats:
 - **The published Linux packages (`rustproxy`, `rustproxy-mimalloc`) are built this way** since
   0.53.0, each with its own profile, so the figures above apply to them. A plain
   `cargo build --release` or `./dev.sh release` is not profile-guided.
-- Paths that the training does not exercise (WAF rules, ACL, authentication, WebSocket,
+- Paths that the training does not exercise (policies, ACL, authentication, WebSocket,
   HTTP/3) keep working identically; they are compiled as usual and may gain less.
 - Behavior is unchanged. Run the normal test suite on the sources, and smoke-test the PGO
   binary before shipping it, exactly like any other build.
+
+## Earlier measurements
+
+Requests per second on one core. The machines and methods changed, so only compare within one row group.
+
+| Version | Change | Static HTTP | Static HTTPS | Proxy HTTP | Proxy HTTPS |
+|---|---|---:|---:|---:|---:|
+| 0.35.0 | 2 vCPU machine | 15,200 | - | 14,700 | - |
+| 0.35.2 | files read on the request task | 26,000 | - | 15,100 | - |
+| 0.51.2 | another 2 vCPU machine | 53,200 | 46,800 | 29,300 | 26,400 |
+| 0.52.0 | 6-core VM, normal build | 25,312 | 22,116 | 20,460 | 18,175 |
+| 0.53.2 | same VM, profile-guided build | 41,439 | 38,634 | 29,807 | 27,769 |
+| 0.54.0 | same VM, short request path | 42,461 | 38,778 | 57,213 | 50,846 |
+
+What was tried and did **not** produce a measurable gain on its own: removing the access-log entry, the analytics sample and the request ID; a larger upstream keep-alive pool; `Box::pin` on the nested request futures. The gap was the length of the general pipeline, not a single slow function.
 
 ## Memory allocator
 
@@ -197,13 +214,15 @@ Process memory is always larger than the configured HOT cache. The HOT size alre
 
 ## Reproducing the test
 
-1. Start an origin (any static HTTP server) with a 1 KiB and a 100 KiB file.
-2. Configure RustProxy with one Vhost pointing to the origin and one Web Service serving the same directory.
-3. Configure Nginx with the equivalent features from the table above.
-4. Pin each server to the same number of cores and run `wrk` from a different core:
-
 ```bash
-taskset -c 1 wrk -t1 -c50 -d8s -H "Host: proxy.example" http://127.0.0.1:8080/1k.txt
+# RustProxy, Nginx and HAProxy, separated cores
+tools/bench/bench.sh --pin NEW=/path/to/rust-proxy OLD=/path/to/older/rust-proxy
+
+# all servers whose binaries are given (HAPROXY_BIN, APACHE_BIN, LIGHTTPD_BIN, CADDY_BIN, TRAEFIK_BIN, ENVOY_BIN)
+CADDY_BIN=/path/to/caddy tools/bench/compare.sh "RustProxy=/path/to/rust-proxy"
+
+# uploads, large files, cache, browser headers, new connections, HTTP/2
+tools/bench/paths.sh NEW=/path/to/rust-proxy OLD=/path/to/older/rust-proxy
 ```
 
-Always compare matched configurations on the same machine, and repeat each run. Results on physical hardware and real networks differ from loopback measurements.
+The scripts need `wrk`, `nginx`, `openssl` and `curl`, use `127.0.0.1` and a temporary directory only, and install nothing. Compare builds made the same way (profile-guided against profile-guided), on the same machine, and repeat each run.

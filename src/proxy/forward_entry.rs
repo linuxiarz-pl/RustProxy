@@ -3,6 +3,7 @@ async fn forward(
     peer: PeerAddr,
     local: LocalAddr,
     mut request: Request,
+    attempt: Option<lean::Attempt>,
 ) -> Response {
     let cookies = crate::auth_provider::CookieSink::default();
     request.extensions_mut().insert(cookies.clone());
@@ -10,7 +11,7 @@ async fn forward(
     request.extensions_mut().insert(cache_rules.clone());
     let http_policy = request.extensions().get::<HttpPolicy>().cloned();
     let exchange = request.extensions().get::<Arc<Exchange>>().cloned();
-    let mut response = forward_request(state, peer, local, request).await;
+    let mut response = forward_request(state, peer, local, request, attempt).await;
     cookies.apply(&mut response);
     cache_rules.apply(&mut response);
     policy_response_stage(
@@ -27,6 +28,7 @@ async fn forward_request(
     peer: PeerAddr,
     local: LocalAddr,
     mut request: Request,
+    mut attempt: Option<lean::Attempt>,
 ) -> Response {
     if request.method() == Method::CONNECT
         && !matches!(request.version(), Version::HTTP_2 | Version::HTTP_3)
@@ -751,6 +753,7 @@ async fn forward_request(
         backend,
         backend_lease,
         affinity_cookie,
+        selection_failure,
         admin_control_plane,
         cache_settings,
         transform_settings,

@@ -220,7 +220,7 @@ async fn execute_error_fallback(
         },
         &target,
     );
-    let mut response = Box::pin(forward_request(state, peer, local, request)).await;
+    let mut response = Box::pin(forward_request(state, peer, local, request, None)).await;
     response.extensions_mut().insert(ErrorFallbackResponse);
     if response.extensions().get::<FinalRouteContext>().is_none() {
         response.extensions_mut().insert(FinalRouteContext(target));

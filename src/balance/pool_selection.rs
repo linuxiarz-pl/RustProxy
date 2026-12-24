@@ -82,6 +82,21 @@ impl Pool {
     ) -> Result<Selection, SelectionFailure> {
         self.select_retry_wait_uri(peer, headers, uri, tls, &[]).await
     }
+    /// Backend that describes a request while no member can take it: the pinned one, otherwise
+    /// the first enabled member of the pool.
+    pub fn stand_in(&self, pinned: Option<&str>) -> Option<Arc<crate::config::CompiledBackend>> {
+        let member = match pinned {
+            Some(id) => self.members.iter().find(|m| m.definition.id == id),
+            None => self
+                .members
+                .iter()
+                .find(|m| {
+                    m.definition.enabled && (self.explicit_members || m.definition.pool_eligible)
+                })
+                .or_else(|| self.members.first()),
+        };
+        member.map(|member| member.backend.clone())
+    }
     pub async fn select_member_wait(&self, id: &str) -> Result<Selection, SelectionFailure> {
         let Some(member) = self.members.iter().find(|m| {
             m.definition.id == id

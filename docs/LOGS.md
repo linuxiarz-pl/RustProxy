@@ -78,7 +78,7 @@ RustProxy can persist warnings/errors and selected protocol failures separately 
 
 ## Backend log (`backends.log`, since 0.51.1)
 
-Backend events in the panel (for example `read_error`, `send_error`, `timeout`, HTTP 5xx) show only the latest failure per backend. To find out **why** they happen, enable the separate backend log under **Settings / Logging / Backend log**. It is off by default and configured independently from the error log:
+Backend events in the panel (for example `read_error`, `connect_error`, `timeout`, HTTP 5xx) show only the latest failure per backend. To find out **why** they happen, enable the separate backend log under **Settings / Logging / Backend log**. It is off by default and configured independently from the error log:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ Backend events in the panel (for example `read_error`, `send_error`, `timeout`, 
 
 In the API and config the settings live in the `logging` section as an optional `backend_log` object next to `logging` and `error_log`; omitting it in a PUT keeps the current value.
 
-Every record carries `backend`, `origin` and, when the event belongs to a request, `request_id`, `vhost`, `method`, `host` and `path` (without the query string). Error records add `event`/`class` (`read_error`, `send_error`, `connect_error`, `timeout`, …), `detail` with the **full error chain** of the underlying cause, `elapsed_ms` and, for body errors, `phase` (`response_body` or `request_body`), `upstream_status`, `request_bytes`, `response_bytes` and `http_version`. Ejections from passive health and changes between healthy/excluded are also written. Values pass through the same secret redaction as the error log.
+Every record carries `backend`, `origin` and, when the event belongs to a request, `request_id`, `vhost`, `method`, `host` and `path` (without the query string). Error records add `event`/`class` (`read_error`, `connect_error`, `send_timeout`, `timeout`, …), `detail` with the **full error chain** of the underlying cause, `elapsed_ms` and, for body errors, `phase` (`response_body`), `upstream_status`, `request_bytes`, `response_bytes` and `http_version`. Ejections from passive health and changes between healthy/excluded are also written. Values pass through the same secret redaction as the error log.
 
 Example of a mid-response read error:
 
@@ -104,7 +104,7 @@ How to read the common causes of `read_error`:
 - **`connection closed before message completed`** / incomplete message: the backend promised a `Content-Length` or chunked body and ended early. Typical for crashed workers, PHP-FPM/uWSGI `max_execution_time`, or proxies with short idle timeouts.
 - **`response_bytes` = 0 with a low `elapsed_ms`**: the reused keep-alive connection had already been closed by the backend. Shorten the pooled idle timeout below the backend keep-alive timeout.
 - **Long `elapsed_ms` close to a configured limit**: a timeout on the backend side or between; compare with backend/upstream timeouts.
-- **`phase` = `request_body`**: the failure happened while sending the client upload, usually a client abort or backend upload limit.
+- **Uploads broken off by the client** are not backend errors since 0.54.0: they do not appear here, do not raise the error count and do not affect passive health. The access log shows them with `"outcome":"cancelled"` (or `body_error` when the client sent an invalid body); details are in the application log at debug level (`client request body failed`). Older versions wrote them as `send_error` with `phase` = `request_body`.
 
 Correlate the `request_id` with **Logs / Stored Logs** and with the backend's own logs at the same timestamp. The default installer logrotate policy (`/var/log/rustproxy/*.log`) already covers `backends.log`; with your own policy, add the file as shown above. Restart the service once after upgrading to 0.51.1 so the backend log writer is started.
 

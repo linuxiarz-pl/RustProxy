@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" font-family="'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif">
+<title>What changed in 0.54.0 for a simple request</title><desc>Seven stages up to 0.53.2 compared with the short path. Blue stages are new.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="#8a8a8a" stroke-width="1.6"/></marker></defs>
+<rect x=".5" y=".5" width="959" height="519" rx="10" fill="#ffffff" stroke="#d9d9d9"/>
+<text x="28" y="38" font-size="19" font-weight="600" fill="#191919" text-anchor="start">What changed in 0.54.0 for a simple request</text>
+<text x="250" y="76" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Up to 0.53.2: 29,807 requests/s</text>
+<text x="710" y="76" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Since 0.54.0: 57,213 requests/s</text>
+<rect x="110" y="94" width="280" height="46" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="250.0" y="113.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Hyper server</text>
+<text x="250.0" y="130.5" font-size="12" fill="#5c5c5c" text-anchor="middle">reads and parses the request</text>
+<rect x="110" y="160" width="280" height="46" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="250.0" y="179.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">axum router</text>
+<text x="250.0" y="196.5" font-size="12" fill="#5c5c5c" text-anchor="middle">extra layer</text>
+<path d="M250 140L250 157" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="110" y="226" width="280" height="46" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="250.0" y="245.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Full forwarding</text>
+<text x="250.0" y="262.5" font-size="12" fill="#5c5c5c" text-anchor="middle">all features, every request</text>
+<path d="M250 206L250 223" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="110" y="292" width="280" height="46" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="250.0" y="311.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Hyper client</text>
+<text x="250.0" y="328.5" font-size="12" fill="#5c5c5c" text-anchor="middle">hands over to a separate task</text>
+<path d="M250 272L250 289" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="110" y="358" width="280" height="46" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="250.0" y="377.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Backend</text>
+<text x="250.0" y="394.5" font-size="12" fill="#5c5c5c" text-anchor="middle">HTTP/1.1</text>
+<path d="M250 338L250 355" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="110" y="424" width="280" height="46" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="250.0" y="443.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Response</text>
+<text x="250.0" y="460.5" font-size="12" fill="#5c5c5c" text-anchor="middle">several wrappers, own write</text>
+<path d="M250 404L250 421" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="570" y="94" width="280" height="46" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="710.0" y="113.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Short path</text>
+<text x="710.0" y="130.5" font-size="12" fill="#5c5c5c" text-anchor="middle">direct read, httparse</text>
+<rect x="570" y="226" width="280" height="46" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="710.0" y="245.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Only the needed steps</text>
+<text x="710.0" y="262.5" font-size="12" fill="#5c5c5c" text-anchor="middle">route, IP rules, headers, balancing</text>
+<path d="M710 140L710 223" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="570" y="292" width="280" height="46" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="710.0" y="311.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Own HTTP/1 transport</text>
+<text x="710.0" y="328.5" font-size="12" fill="#5c5c5c" text-anchor="middle">same task, no hand-over</text>
+<path d="M710 272L710 289" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="570" y="358" width="280" height="46" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="710.0" y="377.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Backend</text>
+<text x="710.0" y="394.5" font-size="12" fill="#5c5c5c" text-anchor="middle">HTTP/1.1</text>
+<path d="M710 338L710 355" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="570" y="424" width="280" height="46" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="710.0" y="443.5" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Response</text>
+<text x="710.0" y="460.5" font-size="12" fill="#5c5c5c" text-anchor="middle">one write, grouped with others</text>
+<path d="M710 404L710 421" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="110" y="490" width="12" height="12" rx="3" fill="#e4f0fd" stroke="#257de0"/>
+<text x="129" y="500" font-size="12" fill="#5c5c5c" text-anchor="start">new in 0.54.0</text>
+<rect x="230" y="490" width="12" height="12" rx="3" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="249" y="500" font-size="12" fill="#5c5c5c" text-anchor="start">unchanged or old layout</text>
+</svg>

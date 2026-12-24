@@ -67,7 +67,7 @@ fn protocol_backend(address: std::net::SocketAddr, scheme: &str, mode: &str) -> 
 async fn protocol_request(
     backend: &Backend,
     websocket: bool,
-) -> Result<Response<hyper::body::Incoming>, hyper_util::client::legacy::Error> {
+) -> Result<Response<crate::upstream::UpstreamBody>, crate::upstream::UpstreamError> {
     let client = client(backend, AddressPolicy::new(backend).unwrap(), websocket).unwrap();
     let request = Request::builder()
         .uri(format!("{}/probe", backend.url))

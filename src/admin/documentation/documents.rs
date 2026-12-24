@@ -17,6 +17,7 @@ pub(super) static READER_DOCUMENTS: &[(&str, &str, &str)] = &[
     reader_doc!("docs/SCREENSHOTS.md", "guides"),
     reader_doc!("docs/INSTALL.md", "guides"),
     reader_doc!("docs/CONFIGURATION.md", "guides"),
+    reader_doc!("docs/TRAFFIC_FLOW.md", "guides"),
     reader_doc!("docs/POLICY.md", "guides"),
     reader_doc!("docs/HEADLESS.md", "guides"),
     reader_doc!("docs/VHOSTS.md", "guides"),
