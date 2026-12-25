@@ -5,6 +5,7 @@ include!("cache_helpers.rs");
 include!("policy.rs");
 mod cache_plan;
 pub(crate) mod lean;
+pub(crate) use lean::RenderedFile;
 mod web_cache_revalidation;
 include!("cache_http_invalidation.rs");
 include!("upstream_helpers.rs");

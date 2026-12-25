@@ -226,6 +226,20 @@ pub enum SendfileMode {
     Auto,
 }
 
+/// Whether answers for small files are kept in memory.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum FileCacheMode {
+    Off,
+    #[default]
+    Auto,
+}
+impl FileCacheMode {
+    fn is_auto(&self) -> bool {
+        *self == Self::Auto
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct RewriteRule {
@@ -353,6 +367,8 @@ pub struct Service {
     pub index: Vec<String>,
     pub directory_listing: bool,
     pub sendfile: SendfileMode,
+    #[serde(skip_serializing_if = "FileCacheMode::is_auto")]
+    pub file_cache: FileCacheMode,
     pub mime_types: BTreeMap<String, String>,
     pub default_mime_type: String,
     pub cache_control: Option<String>,
@@ -383,6 +399,7 @@ impl Default for Service {
             index: default_index(),
             directory_listing: false,
             sendfile: SendfileMode::Off,
+            file_cache: FileCacheMode::Auto,
             mime_types: BTreeMap::new(),
             default_mime_type: "application/octet-stream".into(),
             cache_control: None,

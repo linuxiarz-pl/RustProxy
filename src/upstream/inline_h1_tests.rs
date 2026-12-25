@@ -352,6 +352,41 @@ mod tests {
         );
     }
 
+    /// Small reads would cost several times as many system calls.
+    #[tokio::test]
+    async fn large_bodies_are_read_in_large_parts() {
+        const LENGTH: usize = 4 * 1024 * 1024;
+        let origin = origin(
+            |_, _| {
+                let mut reply = format!("HTTP/1.1 200 OK\r\ncontent-length: {LENGTH}\r\n\r\n").into_bytes();
+                reply.resize(reply.len() + LENGTH, b'x');
+                vec![reply]
+            },
+            false,
+        )
+        .await;
+        let client = client_for(origin.port, Keepalive::default());
+        // The second request starts with a buffer that was used before.
+        for _ in 0..2 {
+            let response = client
+                .request(request(origin.port, Method::GET, Body::empty()))
+                .await
+                .unwrap();
+            let mut body = response.into_body();
+            let (mut length, mut largest) = (0, 0);
+            while let Some(frame) = body.frame().await {
+                let data = frame.unwrap().into_data().unwrap();
+                length += data.len();
+                largest = largest.max(data.len());
+                // The data is gone before the next read, as after a write to the client.
+                drop(data);
+                tokio::time::sleep(Duration::from_micros(50)).await;
+            }
+            assert_eq!(length, LENGTH);
+            assert!(largest > MAX_READ / 2, "largest read: {largest}");
+        }
+    }
+
     #[tokio::test]
     async fn abandoned_body_closes_its_connection() {
         let origin = origin(
@@ -457,5 +492,82 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.version(), Version::HTTP_10);
+    }
+
+    /// More connections than the limit stay open under load and are closed when they are unused.
+    #[tokio::test]
+    async fn surplus_connections_are_closed_when_unused() {
+        let origin = origin(
+            |_, _| one("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"),
+            false,
+        )
+        .await;
+        let client = client_for(origin.port, Keepalive::default());
+        let pool = client.inline_pool().unwrap();
+        for _ in 0..2 {
+            let mut responses = Vec::new();
+            for _ in 0..70 {
+                responses.push(
+                    client
+                        .request(request(origin.port, Method::GET, Body::empty()))
+                        .await
+                        .unwrap(),
+                );
+            }
+            drop(responses);
+        }
+        assert_eq!(pool.idle_count(), 0, "unread bodies close their connections");
+        let mut taken = Vec::new();
+        for _ in 0..70 {
+            taken.push(pool.connect().await.unwrap());
+        }
+        for connection in taken {
+            pool.checkin(connection);
+        }
+        assert_eq!(pool.idle_count(), 70);
+        tokio::time::sleep(Duration::from_millis(2_300)).await;
+        assert_eq!(pool.idle_count(), 64);
+    }
+
+    #[tokio::test]
+    async fn every_place_reuses_its_own_connections_first() {
+        use crate::server::workers::pretend;
+        let origin = origin(
+            |_, _| one("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"),
+            false,
+        )
+        .await;
+        let model = client_for(origin.port, Keepalive::default());
+        let model = model.inline_pool().unwrap();
+        let pool = InlinePool::with_places(
+            model.connector.clone(),
+            65_536,
+            Duration::from_secs(30),
+            3,
+            3,
+        );
+        for place in [1, 2] {
+            pretend(place);
+            assert!(pool.checkout().is_none(), "used a moment ago elsewhere");
+            let connection = pool.connect().await.unwrap();
+            assert_eq!(connection.home, place);
+            pool.checkin(connection);
+        }
+        let own = pool.checkout().unwrap();
+        assert_eq!(own.home, 2);
+        assert!(pool.checkout().is_none());
+        pool.checkin(own);
+        tokio::time::sleep(UNUSED + Duration::from_millis(50)).await;
+        pretend(0);
+        let other = pool.checkout().unwrap();
+        assert_eq!(other.home, 1, "an unused one is better than a new one");
+        pool.checkin(other);
+        assert_eq!((pool.place(1).len(), pool.place(2).len()), (1, 1));
+        // The limit counts all places.
+        for _ in 0..3 {
+            let connection = pool.connect().await.unwrap();
+            pool.checkin(connection);
+        }
+        assert_eq!(pool.idle_count(), 3);
     }
 }

@@ -1,6 +1,6 @@
 impl<B> HttpBody for H2TrackedBody<B>
 where
-    B: HttpBody,
+    B: HttpBody + Unpin,
 {
     type Data = B::Data;
     type Error = B::Error;
@@ -10,7 +10,7 @@ where
         cx: &mut TaskContext<'_>,
     ) -> Poll<Option<Result<http_body::Frame<Self::Data>, Self::Error>>> {
         let this = self.get_mut();
-        match this.inner.as_mut().poll_frame(cx) {
+        match Pin::new(&mut this.inner).poll_frame(cx) {
             Poll::Ready(None) => {
                 this.stream.take();
                 Poll::Ready(None)
@@ -24,30 +24,38 @@ where
     }
 
     fn is_end_stream(&self) -> bool {
-        self.inner.as_ref().get_ref().is_end_stream()
+        self.inner.is_end_stream()
     }
 
     fn size_hint(&self) -> http_body::SizeHint {
-        self.inner.as_ref().get_ref().size_hint()
+        self.inner.size_hint()
     }
 }
 
+/// Ends when no stream is open and nothing was transferred for `idle`. Only reads the clock when
+/// the time could be over, so that traffic does not wake the connection for it.
 async fn wait_for_h2_idle(state: Arc<H2ConnectionState>, idle: Duration) {
     loop {
-        let notified = state.notify.notified();
-        tokio::pin!(notified);
-        if state.active_streams.load(Ordering::Acquire) > 0 {
-            notified.as_mut().await;
+        let idle_for = state.idle_for();
+        if idle_for < idle {
+            tokio::time::sleep(idle.saturating_sub(idle_for)).await;
             continue;
         }
-        let idle_for = state.idle_for();
-        if idle_for >= idle {
-            return;
+        if state.active_streams.load(Ordering::SeqCst) == 0 {
+            // The end of a stream counts as activity and is recorded first.
+            if state.idle_for() >= idle {
+                return;
+            }
+            continue;
         }
-        tokio::select! {
-            _ = tokio::time::sleep(idle.saturating_sub(idle_for)) => {},
-            _ = notified.as_mut() => {},
+        let ended = state.last_stream.notified();
+        tokio::pin!(ended);
+        ended.as_mut().enable();
+        state.waiting.store(true, Ordering::SeqCst);
+        if state.active_streams.load(Ordering::SeqCst) > 0 {
+            ended.await;
         }
+        state.waiting.store(false, Ordering::SeqCst);
     }
 }
 
@@ -287,6 +295,7 @@ pub async fn serve(
         false,
         None,
         Http2Connections::default(),
+        None,
     )
     .await
 }
@@ -354,7 +363,9 @@ pub async fn serve_frontend_with_http2(
     frontend_state: Option<Arc<App>>,
     http2_settings: Http2Connections,
 ) -> Result<()> {
-    serve_inner(
+    let workers = workers::installed();
+    let listener = Acceptor::unregistered(listener, workers.is_some())?;
+    let serve = accept_loop(
         listener,
         router,
         shutdown,
@@ -365,8 +376,15 @@ pub async fn serve_frontend_with_http2(
         h2c,
         frontend_state,
         http2_settings,
-    )
-    .await
+        workers,
+    );
+    match workers {
+        Some(workers) => workers
+            .listen(serve)
+            .await
+            .context("listener task failed")?,
+        None => serve.await,
+    }
 }
 pub async fn serve_tls(
     listener: TcpListener,
@@ -387,6 +405,7 @@ pub async fn serve_tls(
         false,
         None,
         Http2Connections::default(),
+        None,
     )
     .await
 }
@@ -410,6 +429,7 @@ pub async fn serve_tls_with_plain_redirect(
         false,
         None,
         Http2Connections::default(),
+        None,
     )
     .await
 }

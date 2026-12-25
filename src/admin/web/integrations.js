@@ -161,6 +161,7 @@
         const readAddresses = addressTagEditor(grid, currentAddresses, startupLocked ? [startupAddress] : []);
         const enabled = field(grid, "listener-enabled", "listenerEnable", item.enabled !== false, "checkbox", { switch: true });
         const tls = field(grid, "listener-tls", "vhTls", !!b.tls, "checkbox", { switch: true }); const h2 = field(grid, "listener-h2", "vhHttp2", b.tls && b.http2 !== false, "checkbox", { switch: true }); const h2c = field(grid, "listener-h2c", "listenerH2c", !b.tls && !!b.h2c, "checkbox", { switch: true });
+        const proxyProtocol = field(grid, "listener-proxy-protocol", "listenerProxyProtocol", !!b.proxy_protocol, "checkbox", { switch: true });
         const preservedHttp2 = effectiveHttp2Settings(b);
         const protocolActions = el("div", undefined, "listener-protocol-settings-actions vh-wide"); body.append(protocolActions);
         const h2Settings = button(protocolActions, "h2Configure", () => {
@@ -179,10 +180,11 @@
         h3Settings.classList.add("listener-h3-settings-link"); h3Settings.dataset.uiIconName = "settings";
         const sync = () => {
             const stream = mode.value === "stream";
-            if (stream) { tls.checked = false; h2.checked = false; h2c.checked = false; h3.checked = false; }
+            if (stream) { tls.checked = false; h2.checked = false; h2c.checked = false; h3.checked = false; proxyProtocol.checked = false; }
+            if (proxyProtocol.checked) h3.checked = false;
             protocolBox.hidden = stream; streamNote.hidden = !stream; tls.disabled = stream || startupLocked;
             if (readAddresses.input) readAddresses.input.placeholder = stream ? "0.0.0.0:6788 / [::]:6788" : (tls.checked ? "0.0.0.0:443 / [::]:443" : "0.0.0.0:80 / [::]:80 / [2001:db8::10]:80");
-            h2.disabled = !tls.checked; h2c.disabled = tls.checked; h3.disabled = !tls.checked;
+            h2.disabled = !tls.checked; h2c.disabled = tls.checked; h3.disabled = !tls.checked || proxyProtocol.checked;
             h2Settings.hidden = !((tls.checked && h2.checked) || (!tls.checked && h2c.checked));
             h3Settings.hidden = !tls.checked || !h3.checked;
             syncHead();
@@ -201,6 +203,7 @@
                 badges.push(["H1", ""]);
                 if ((tls.checked && h2.checked) || (!tls.checked && h2c.checked)) badges.push([tls.checked ? "H2" : "h2c", ""]);
                 if (tls.checked && h3.checked) badges.push(["H3", ""]);
+                if (proxyProtocol.checked) badges.push(["PROXY", ""]);
             }
             if (!enabled.checked) badges.push([t("vhDisabled"), "danger"]);
             headBadges.replaceChildren(...badges.map(([text, cls]) => el("span", text, `pill ${cls}`.trim())));
@@ -210,12 +213,13 @@
         identityGrid.append(...[id, name, mode, scope].map(control => control.closest("label")), grid.querySelector(".host-chip-field"));
         withInfo(mode.closest("label"), "listenerModeStreamHelp");
         const streamNote = label("p", "listenerModeStreamShort", "fine vh-wide listener-stream-note"); identityGrid.append(streamNote);
-        protocolGrid.append(...[tls, h2, h2c, h3].map(control => control.closest("label")));
+        protocolGrid.append(...[tls, h2, h2c, h3, proxyProtocol].map(control => control.closest("label")));
+        withInfo(proxyProtocol.closest("label"), "listenerProxyProtocolHelp");
         identityGrid.append(...grid.children);
         protocolBox.append(protocolActions);
         const listenerSections = el("div", undefined, "location-cards listener-sections"); listenerSections.append(identityBox, protocolBox);
         grid.replaceWith(enabled.closest("label"), listenerSections);
-        for (const input of [tls, h2, h2c, h3, mode]) input.addEventListener("change", sync);
+        for (const input of [tls, h2, h2c, h3, proxyProtocol, mode]) input.addEventListener("change", sync);
         for (const type of ["input", "change", "keyup"]) row.addEventListener(type, syncHead); body.addEventListener("click", () => setTimeout(syncHead));
         sync();
         const removeButton = button(body, "remove", () => { if (startupLocked) return; const users = [...(envelope?.config.vhosts || []).filter(v => v.frontend.listener_ids?.includes(id.value.trim())), ...(envelope?.config.streams || []).filter(stream => stream.listener_id === id.value.trim())]; if (users.length) { toast(`${t("listenerInUse")}: ${users.map(v => v.id).join(", ")}`, true); return; } row.remove(); setSettingsDirty("listeners-form"); });
@@ -237,7 +241,7 @@
                 return { id: id.value.trim(), name: name.value.trim(), scope: scope.value, mode: "stream", enabled: enabled.checked, binding: { address: addresses[0], tls: false, http2: false, http2_settings: null, h2c: false, http3: null } };
             }
             const http2Enabled = (tls.checked && h2.checked) || (!tls.checked && h2c.checked);
-            return { id: id.value.trim(), name: name.value.trim(), scope: scope.value, enabled: enabled.checked, binding: { address: addresses[0], tls: tls.checked, http2: tls.checked && h2.checked, http2_settings: http2Enabled ? preservedHttp2 : null, h2c: !tls.checked && h2c.checked, http3: tls.checked && h3.checked ? (preservedHttp3 || { ...h3Defaults }) : null }, additional_addresses: addresses.slice(1) };
+            return { id: id.value.trim(), name: name.value.trim(), scope: scope.value, enabled: enabled.checked, binding: { address: addresses[0], tls: tls.checked, http2: tls.checked && h2.checked, http2_settings: http2Enabled ? preservedHttp2 : null, h2c: !tls.checked && h2c.checked, proxy_protocol: proxyProtocol.checked, http3: tls.checked && h3.checked ? (preservedHttp3 || { ...h3Defaults }) : null }, additional_addresses: addresses.slice(1) };
         };
         row.read = () => { try { return readRow(); } catch (error) { expand(true); throw error; } };
         $("named-listener-rows").append(row);

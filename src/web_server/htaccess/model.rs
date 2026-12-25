@@ -85,6 +85,19 @@ pub struct Compiled {
     pub warnings: Vec<String>,
 }
 
+impl Compiled {
+    /// No rule looks at the client, the query, other headers or the clock.
+    pub(super) fn answers_depend_on_path_only(&self) -> bool {
+        self.scopes.iter().all(|scope| {
+            scope.rewrites.is_empty()
+                && scope.redirects.is_empty()
+                && !scope.expires_active
+                && scope.legacy_access.is_none()
+                && scope.file_rules.iter().all(|rule| rule.legacy_access.is_none())
+        })
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 struct Scope {
     components: Vec<String>,

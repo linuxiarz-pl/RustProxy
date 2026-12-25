@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="340" viewBox="0 0 960 340" role="img" font-family="'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif">
-<title>Static file performance</title><desc>RustProxy is behind lighttpd and Nginx, ahead of Apache httpd and Caddy.</desc>
+<title>Static file performance</title><desc>RustProxy 0.54.1 is behind lighttpd over HTTP and the fastest over HTTPS.</desc>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="#8a8a8a" stroke-width="1.6"/></marker></defs>
 <rect x=".5" y=".5" width="959" height="339" rx="10" fill="#ffffff" stroke="#d9d9d9"/>
 <text x="28" y="38" font-size="19" font-weight="600" fill="#191919" text-anchor="start">Static file performance</text>
@@ -7,42 +7,42 @@
 <text x="28" y="96" font-size="15" font-weight="600" fill="#191919" text-anchor="start">HTTP</text>
 <text x="146" y="126" font-size="13" fill="#191919" text-anchor="end">lighttpd</text>
 <path d="M156 112h232.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-232.0z" fill="#b4b4b4"/>
-<text x="400.0" y="126" font-size="13" fill="#191919" text-anchor="start">159,869</text>
-<text x="146" y="156" font-size="13" fill="#191919" text-anchor="end">Nginx</text>
-<path d="M156 142h107.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-107.0z" fill="#b4b4b4"/>
-<text x="275.00350912309455" y="156" font-size="13" fill="#191919" text-anchor="start">75,195</text>
-<text x="146" y="186" font-size="13" font-weight="600" fill="#191919" text-anchor="end">RustProxy 0.54.0</text>
-<path d="M156 172h58.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-58.7z" fill="#257de0"/>
-<text x="226.6812953105355" y="186" font-size="13" font-weight="600" fill="#191919" text-anchor="start">42,461</text>
-<text x="146" y="216" font-size="13" fill="#191919" text-anchor="end">RustProxy 0.53.2</text>
-<path d="M156 202h57.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-57.2z" fill="#9cc4f2"/>
-<text x="225.1726100744985" y="216" font-size="13" fill="#191919" text-anchor="start">41,439</text>
+<text x="400.0" y="126" font-size="13" fill="#191919" text-anchor="start">162,588</text>
+<text x="146" y="156" font-size="13" font-weight="600" fill="#191919" text-anchor="end">RustProxy 0.54.1</text>
+<path d="M156 142h160.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-160.0z" fill="#257de0"/>
+<text x="328.02775112554434" y="156" font-size="13" font-weight="600" fill="#191919" text-anchor="start">113,004</text>
+<text x="146" y="186" font-size="13" fill="#191919" text-anchor="end">Nginx</text>
+<path d="M156 172h100.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-100.1z" fill="#b4b4b4"/>
+<text x="268.0944227126233" y="186" font-size="13" fill="#191919" text-anchor="start">71,714</text>
+<text x="146" y="216" font-size="13" fill="#191919" text-anchor="end">RustProxy 0.54.0</text>
+<path d="M156 202h59.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-59.0z" fill="#9cc4f2"/>
+<text x="226.9844268949738" y="216" font-size="13" fill="#191919" text-anchor="start">43,392</text>
 <text x="146" y="246" font-size="13" fill="#191919" text-anchor="end">Apache httpd</text>
-<path d="M156 232h26.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-26.2z" fill="#b4b4b4"/>
-<text x="194.2401341098024" y="246" font-size="13" fill="#191919" text-anchor="start">20,485</text>
+<path d="M156 232h25.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-25.5z" fill="#b4b4b4"/>
+<text x="193.50508032573129" y="246" font-size="13" fill="#191919" text-anchor="start">20,327</text>
 <text x="146" y="276" font-size="13" fill="#191919" text-anchor="end">Caddy</text>
-<path d="M156 262h20.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-20.7z" fill="#b4b4b4"/>
-<text x="188.71911377440279" y="276" font-size="13" fill="#191919" text-anchor="start">16,745</text>
+<path d="M156 262h20.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-20.6z" fill="#b4b4b4"/>
+<text x="188.61635545058675" y="276" font-size="13" fill="#191919" text-anchor="start">16,959</text>
 <path d="M156 106v182" stroke="#8a8a8a" stroke-width="1"/>
 <text x="494" y="96" font-size="15" font-weight="600" fill="#191919" text-anchor="start">HTTPS</text>
-<text x="612" y="126" font-size="13" fill="#191919" text-anchor="end">lighttpd</text>
-<path d="M622 112h232.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-232.0z" fill="#b4b4b4"/>
-<text x="866.0" y="126" font-size="13" fill="#191919" text-anchor="start">76,611</text>
-<text x="612" y="156" font-size="13" fill="#191919" text-anchor="end">Nginx</text>
-<path d="M622 142h164.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-164.1z" fill="#b4b4b4"/>
-<text x="798.102752868387" y="156" font-size="13" fill="#191919" text-anchor="start">54,570</text>
-<text x="612" y="186" font-size="13" font-weight="600" fill="#191919" text-anchor="end">RustProxy 0.54.0</text>
-<path d="M622 172h115.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-115.5z" fill="#257de0"/>
-<text x="749.4555351059247" y="186" font-size="13" font-weight="600" fill="#191919" text-anchor="start">38,778</text>
-<text x="612" y="216" font-size="13" fill="#191919" text-anchor="end">RustProxy 0.53.2</text>
-<path d="M622 202h115.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-115.0z" fill="#9cc4f2"/>
-<text x="749.0119434545953" y="216" font-size="13" fill="#191919" text-anchor="start">38,634</text>
+<text x="612" y="126" font-size="13" font-weight="600" fill="#191919" text-anchor="end">RustProxy 0.54.1</text>
+<path d="M622 112h232.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-232.0z" fill="#257de0"/>
+<text x="866.0" y="126" font-size="13" font-weight="600" fill="#191919" text-anchor="start">98,949</text>
+<text x="612" y="156" font-size="13" fill="#191919" text-anchor="end">lighttpd</text>
+<path d="M622 142h179.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-179.5z" fill="#b4b4b4"/>
+<text x="813.4736682533426" y="156" font-size="13" fill="#191919" text-anchor="start">76,926</text>
+<text x="612" y="186" font-size="13" fill="#191919" text-anchor="end">Nginx</text>
+<path d="M622 172h121.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-121.3z" fill="#b4b4b4"/>
+<text x="755.2875723857745" y="186" font-size="13" fill="#191919" text-anchor="start">52,530</text>
+<text x="612" y="216" font-size="13" fill="#191919" text-anchor="end">RustProxy 0.54.0</text>
+<path d="M622 202h89.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-89.8z" fill="#9cc4f2"/>
+<text x="723.7760664584786" y="216" font-size="13" fill="#191919" text-anchor="start">39,318</text>
 <text x="612" y="246" font-size="13" fill="#191919" text-anchor="end">Caddy</text>
-<path d="M622 232h50.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-50.5z" fill="#b4b4b4"/>
-<text x="684.4539556982679" y="246" font-size="13" fill="#191919" text-anchor="start">17,677</text>
+<path d="M622 232h38.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-38.1z" fill="#b4b4b4"/>
+<text x="672.0558873763251" y="246" font-size="13" fill="#191919" text-anchor="start">17,633</text>
 <text x="612" y="276" font-size="13" fill="#191919" text-anchor="end">Apache httpd</text>
-<path d="M622 262h45.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-45.4z" fill="#b4b4b4"/>
-<text x="679.3926981765021" y="276" font-size="13" fill="#191919" text-anchor="start">16,034</text>
+<path d="M622 262h34.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-34.0z" fill="#b4b4b4"/>
+<text x="667.9917331150391" y="276" font-size="13" fill="#191919" text-anchor="start">15,929</text>
 <path d="M622 106v182" stroke="#8a8a8a" stroke-width="1"/>
 <rect x="28" y="308" width="12" height="12" rx="3" fill="#257de0" stroke="#257de0"/>
 <text x="47" y="318" font-size="12" fill="#5c5c5c" text-anchor="start">this release</text>
@@ -50,5 +50,5 @@
 <text x="159" y="318" font-size="12" fill="#5c5c5c" text-anchor="start">previous release</text>
 <rect x="276" y="308" width="12" height="12" rx="3" fill="#b4b4b4" stroke="#b4b4b4"/>
 <text x="295" y="318" font-size="12" fill="#5c5c5c" text-anchor="start">other servers</text>
-<text x="932" y="318" font-size="12" fill="#5c5c5c" text-anchor="end">24 December 2026, tools/bench/compare.sh</text>
+<text x="932" y="318" font-size="12" fill="#5c5c5c" text-anchor="end">25 December 2026, tools/bench/compare.sh</text>
 </svg>

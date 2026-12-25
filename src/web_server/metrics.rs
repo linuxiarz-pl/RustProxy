@@ -120,6 +120,17 @@ impl PhpMetrics {
         }
     }
 
+    /// A file answered from memory by the short request path.
+    pub(crate) fn record_file(
+        &self,
+        status: StatusCode,
+        elapsed: std::time::Duration,
+        method: &Method,
+    ) {
+        let elapsed = elapsed.as_micros().min(u64::MAX as u128) as u64;
+        self.record_web(status, elapsed, method, Some(ResponseKind::Static));
+    }
+
     pub(crate) fn failure(&self, index: usize) {
         if let Some(counter) = self.failures.get(index) {
             counter.fetch_add(1, Ordering::Relaxed);

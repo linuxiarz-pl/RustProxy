@@ -186,6 +186,9 @@ pub(crate) struct SendfileIo {
     slots: SendfileSlots,
 }
 impl SendfileIo {
+    pub(crate) fn tcp(&self) -> &TcpStream {
+        &self.stream
+    }
     pub fn new(stream: TcpStream) -> (Self, SendfileSlots) {
         let slots = SendfileSlots::default();
         (

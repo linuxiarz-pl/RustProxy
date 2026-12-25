@@ -145,7 +145,7 @@ with_origin() { start $ORIGIN_CPU "$NGINX_BIN" -c "$W/origin.conf" -p "$W/" -e "
 declare -a ORDER=()
 bench_rustproxy() { # label bin
   local label=$1 bin=$2
-  echo "== RustProxy $label" >&2; cleanup; with_origin
+  echo "== RustProxy $label" >&2; cleanup; rm -f "$W"/rpdata/*.sqlite3*; with_origin  # an older release may not read a newer database
   start $SERVER_CPU "$bin" --data-dir "$W/rpdata" --config "$W/rp/config.json" --headless serve \
     --proxy-listen 127.0.0.1:8081 --tls-listen 127.0.0.1:8444
   SERVER_PID=${PIDS[-1]}

@@ -782,6 +782,7 @@ mod tests {
             http2: true,
             http2_settings: None,
             h2c: false,
+            proxy_protocol: false,
             http3: Some(crate::http3::Settings::default()),
         }
     }

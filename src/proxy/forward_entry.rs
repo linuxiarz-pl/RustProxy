@@ -11,7 +11,17 @@ async fn forward(
     request.extensions_mut().insert(cache_rules.clone());
     let http_policy = request.extensions().get::<HttpPolicy>().cloned();
     let exchange = request.extensions().get::<Arc<Exchange>>().cloned();
-    let mut response = forward_request(state, peer, local, request, attempt).await;
+    let sends_address = request
+        .extensions()
+        .get::<Arc<crate::config::Snapshot>>()
+        .is_some_and(|snapshot| snapshot.sends_proxy_protocol);
+    let connection = (peer.0, local.0);
+    let forwarded = forward_request(state, peer, local, request, attempt);
+    let mut response = if sends_address {
+        Box::pin(crate::proxy_protocol::CONNECTION.scope(connection, forwarded)).await
+    } else {
+        forwarded.await
+    };
     cookies.apply(&mut response);
     cache_rules.apply(&mut response);
     policy_response_stage(
@@ -314,9 +324,9 @@ async fn forward_request(
         );
     }
     if internal_dispatch.is_none() {
-        if let Err(limited) = state.rate_limiter.check_with_user_agent(
+        if let Err(limited) = lean::limit(request.extensions(), lean::GLOBAL_LIMIT, || state.rate_limiter.check_with_user_agent(
             snapshot.envelope.revision,
-            "\u{1f}rustproxy-global-security",
+            lean::GLOBAL_LIMIT_BUCKET,
             context.client_ip,
             country.as_deref(),
             request
@@ -324,7 +334,7 @@ async fn forward_request(
                 .get(::http::header::USER_AGENT)
                 .and_then(|value| value.to_str().ok()),
             &snapshot.global_security.rate_limit,
-        ) {
+        )) {
             let mut response = error(
                 StatusCode::TOO_MANY_REQUESTS,
                 "RustProxy: global request rate limit exceeded\n",
@@ -371,7 +381,7 @@ async fn forward_request(
             );
         }
         if internal_dispatch.is_none() {
-            if let Err(limited) = state.rate_limiter.check_with_user_agent(
+            if let Err(limited) = lean::limit(request.extensions(), lean::VHOST_LIMIT, || state.rate_limiter.check_with_user_agent(
                 snapshot.envelope.revision,
                 &frontend.id,
                 context.client_ip,
@@ -381,7 +391,7 @@ async fn forward_request(
                     .get(::http::header::USER_AGENT)
                     .and_then(|value| value.to_str().ok()),
                 &frontend.rate_limit,
-            ) {
+            )) {
                 let mut response = error(
                     StatusCode::TOO_MANY_REQUESTS,
                     "RustProxy: request rate limit exceeded\n",
@@ -616,8 +626,8 @@ async fn forward_request(
             }
             // One bucket per location (and per User-Agent override) and client; the Vhost and
             // global limits above were already checked and still apply.
-            let bucket = format!("\u{1f}location\u{1f}{}", route.id);
-            if let Err(limited) = state.rate_limiter.check_with_user_agent(
+            let bucket = lean::route_limit_bucket(&route.id);
+            if let Err(limited) = lean::limit(request.extensions(), lean::ROUTE_LIMIT, || state.rate_limiter.check_with_user_agent(
                 snapshot.envelope.revision,
                 &bucket,
                 context.client_ip,
@@ -627,7 +637,7 @@ async fn forward_request(
                     .get(::http::header::USER_AGENT)
                     .and_then(|value| value.to_str().ok()),
                 &route.rate_limit,
-            ) {
+            )) {
                 let mut response = error(
                     StatusCode::TOO_MANY_REQUESTS,
                     "RustProxy: location request rate limit exceeded\n",

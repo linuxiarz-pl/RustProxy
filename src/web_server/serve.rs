@@ -58,7 +58,7 @@ async fn resolve_script_path_info(
     None
 }
 
-async fn serve_inner(
+pub(super) async fn serve_inner(
     service: &CompiledService,
     method: Method,
     headers: HeaderMap,
@@ -543,10 +543,32 @@ pub async fn serve(
     body: Body,
     context: RequestContext,
 ) -> Response {
-    use std::sync::atomic::Ordering;
     let start = std::time::Instant::now();
     let _in_flight =
         crate::web_server::metrics::HeadersInFlight::new(&service.web_metrics.in_flight_headers);
+    #[cfg(unix)]
+    if let Some(entry) = super::file_cache::small_answer(
+        service, &method, &headers, &uri, path, start, || context.clone(),
+    )
+    .await
+    {
+        let mut response = Response::new(if method == Method::HEAD {
+            Body::empty()
+        } else {
+            Body::from(entry.body.clone())
+        });
+        *response.status_mut() = entry.status;
+        *response.headers_mut() = entry.headers.clone();
+        let kind = crate::web_server::metrics::ResponseKind::Static;
+        response.extensions_mut().insert(kind);
+        service.web_metrics.record_web(
+            entry.status,
+            start.elapsed().as_micros().min(u64::MAX as u128) as u64,
+            &method,
+            Some(kind),
+        );
+        return count_body(service, response, None);
+    }
     let request_method = method.clone();
     let error_request = ((request_method == Method::GET || request_method == Method::HEAD)
         && htaccess::has_error_documents(service.htaccess.as_ref()))
@@ -649,12 +671,21 @@ pub async fn serve(
         &request_method,
         kind,
     );
-    let web = service.web_metrics.clone();
     let php = if crate::web_server::metrics::ResponseKind::is_fastcgi(kind.as_ref()) {
         service.php.as_ref().map(|p| p.metrics.clone())
     } else {
         None
     };
+    count_body(service, response, php)
+}
+
+fn count_body(
+    service: &CompiledService,
+    mut response: Response,
+    php: Option<std::sync::Arc<crate::web_server::metrics::PhpMetrics>>,
+) -> Response {
+    use std::sync::atomic::Ordering;
+    let web = service.web_metrics.clone();
     let body = std::mem::replace(response.body_mut(), Body::empty());
     *response.body_mut() = Body::new(http_body_util::BodyExt::map_frame(body, move |frame| {
         if let Some(data) = frame.data_ref() {

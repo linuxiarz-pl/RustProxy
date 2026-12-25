@@ -72,6 +72,8 @@ pub struct CompiledService {
     pub(super) hardening: Hardening,
     #[cfg(unix)]
     pub(super) root_handle: Arc<super::filesystem::RootHandle>,
+    #[cfg(unix)]
+    pub(super) file_cache: Arc<super::file_cache::FileCache>,
 }
 
 #[derive(Debug, Clone)]

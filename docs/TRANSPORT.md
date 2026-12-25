@@ -22,6 +22,42 @@ A named listener accepts up to 16 bind addresses sharing one HTTP/TLS protocol p
 - **For new QUIC connections only:** updates to `max_concurrent_bidistream`, `max_concurrent_unistream`, `max_idle_timeout`, `keep_alive_interval`, `keep_alive_mode` and reductions to `max_concurrent_connections` are applied without restart. Existing QUIC connections keep their negotiated limits. If no existing UDP socket matches the saved listener address, no H3 is advertised or accepted on the old address.
 - **Endpoint recreated live:** enabling/disabling H3, changing UDP socket buffer sizes or raising `max_concurrent_connections` above the value the endpoint was created with stops the old QUIC endpoint (its connections drain for up to the shutdown grace period), then binds the same UDP port again. Clients use HTTP/2 during that window. No process restart is needed.
 
+## PROXY protocol (since 0.54.1)
+
+When another load balancer stands in front and forwards plain TCP, every connection seems to come from that load balancer. The PROXY protocol solves this: the load balancer sends the client address before the first byte. RustProxy reads and sends versions 1 (text) and 2 (binary).
+
+### Receiving
+
+1. Enter the addresses of the load balancers in **Settings / Client identity / PROXY protocol: trusted senders**.
+2. Turn on **Require PROXY protocol** for the listener in **Settings / Listeners**.
+
+```json
+{
+  "proxy_protocol": { "trusted": ["10.0.0.5", "10.0.1.0/24"] },
+  "listeners": { "endpoints": [{
+    "id": "https", "enabled": true,
+    "binding": { "address": "0.0.0.0:443", "tls": true, "http2": true, "proxy_protocol": true }
+  }] }
+}
+```
+
+- The header is **required** on such a listener. A connection without it, or from an address that is not trusted, is closed without an answer and logged as `proxy_protocol_error`. There is no automatic detection, because a client could then choose its own address. Use a second listener for clients that connect directly.
+- The address from the header is the client address for ACL, country rules, rate limits, balancing, `X-Forwarded-For`, statistics and logs. An `X-Forwarded-For` sent by the client is trusted only if that client is in the trusted proxy list, as usual.
+- The header is read before TLS, so HTTPS and HTTP/2 work. HTTP/3 does not carry it and must be off on that listener.
+- `LOCAL` (version 2) and `UNKNOWN` (version 1), used by health checks, keep the address of the load balancer. Extensions of version 2 (TLV) are skipped; a checksum in them is not verified.
+
+Matching settings of the sender: HAProxy `server ... send-proxy-v2` (with `check-send-proxy` for checks), Nginx `proxy_protocol on;` in a `stream` server.
+
+### Sending to a backend
+
+Set **Send PROXY protocol** in the advanced options of a backend (`"proxy_protocol": "v1"` or `"v2"`). The backend must expect the header, for example Nginx `listen 8080 proxy_protocol;` or HAProxy `bind :8080 accept-proxy`.
+
+- The header names the client of the connection to RustProxy. If that is a proxy in front, use `X-Forwarded-For` for the original visitor.
+- A backend connection then belongs to one client, so every request opens its own HTTP/1.1 connection. This is slower; prefer `X-Forwarded-For` where the backend supports it. HTTP/2 to such a backend is refused by validation.
+- Requests without a client (background cache refresh, HTTP health checks) send `LOCAL` or `UNKNOWN`. A TCP health check only opens the connection.
+
+TCP Streams support both directions too, see [Streams](STREAMS.md#proxy-protocol-tcp).
+
 ## Live listener changes
 
 Saving **Settings / Listeners** (or any change that alters the effective listener set, such as Docker reconciliation) is applied by the listener supervisor without restarting the process:
@@ -137,7 +173,9 @@ Each **Vhost / Security / HSTS** has **Override global HSTS for this vhost**: le
 
 The bundled `rustls 0.23.48` supports **secp384r1** (NIST P-384) as an ephemeral ECDHE key-exchange group for TLS 1.2 and TLS 1.3 with both `ring` and the optional PQC-enabled `aws-lc-rs` provider. **Settings / TLS policy / Allow ECDHE P-384** is on by default for existing and new configurations. P-384 is already preferred over X25519 and P-256 among classical groups, so this is an **allow/disable** control, not a new speed or grading optimization. With PQC, `X25519MLKEM768` stays first. Selectable **Allow X25519** and **Allow ECDHE P-256** controls provide the remaining group allowlist. The server lists the saved effective groups under **Settings / TLS policy / Key exchange groups**.
 
-Config/API: `tls.policy.key_exchange_groups` and `vhosts[].tls_policy.key_exchange_groups` (array of `secp384r1`, `X25519`, `secp256r1` in a preferred order, or empty for provider defaults/inheritance). The legacy `secp384r1` Boolean is retained; false explicitly disables P-384. Vhosts can only narrow global allowed groups and may inherit an absent/empty allowlist. For HTTP/3, overrides must match the effective global TLS policy. Changes affect **new** handshakes.
+Config/API: `tls.policy.key_exchange_groups` and `vhosts[].tls_policy.key_exchange_groups` (array of the allowed groups `secp384r1`, `X25519`, `secp256r1`, or empty for provider defaults/inheritance). The order in the array has no effect: P-384 always comes first when it is allowed, then X25519 and P-256. The legacy `secp384r1` Boolean is retained; false explicitly disables P-384. Vhosts can only narrow global allowed groups and may inherit an absent/empty allowlist. For HTTP/3, overrides must match the effective global TLS policy. Changes affect **new** handshakes.
+
+**Cost.** Browsers send key shares for `X25519` (and often `X25519MLKEM768`) in their first message, not for P-384. When P-384 is the first choice of the server, it asks the client to start again, which adds one network round trip to every full TLS 1.3 handshake, and the calculation is more expensive. On the test machine one core completed 3,142 new connections per second with P-384 and 4,339 with `"key_exchange_groups": ["X25519", "secp256r1"]`. Since 0.54.1 P-384 is calculated by `aws-lc-rs` in both cases; before, it was about 1,200. Keep the default when the SSL Labs key-exchange score matters more than the first visit; otherwise turn off **Allow ECDHE P-384**.
 
 P-384 *key exchange* is unrelated to the **P-384 certificate signing key**. A P-256 certificate can negotiate P-384 ECDHE; conversely, an ECDSA P-384 certificate can still use X25519 exchange. P-384 may allow a stronger SSL Labs key-exchange result, but 100% is not assured: the certificate key, negotiated group, client support and actual server response also matter. Test with `openssl s_client -connect example.com:443 -servername example.com -tls1_3 -groups secp384r1 -brief`, then verify in SSL Labs against the hostname, ensuring traffic is not terminated by a CDN.
 

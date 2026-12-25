@@ -307,6 +307,7 @@ function memberRow(parent, value = { id: `origin-${parent.children.length + 1}`,
   field(extra, "member-tls-name", "vhTlsServerName", value.tls_server_name || "", "text", { maxLength: 253, placeholder: "backend.example.internal" });
   const tlsVerify = field(extra, "member-tls-verify", "vhTlsVerify", value.tls_verify === true, "checkbox", { switch: true }); note(extra, "vhTlsVerifyHelp");
   field(extra, "member-ca", "vhCa", value.tls_ca_pem || "", "textarea", { rows: 2, maxLength: 65536 });
+  field(extra, "member-proxy-protocol", "sendProxyProtocol", value.proxy_protocol || "", "select", { values: [["", "vhOff"], ["v1", "proxyProtocolV1"], ["v2", "proxyProtocolV2"]] }); note(extra, "vhSendProxyProtocolHelp");
   field(extra, "member-max-concurrent", "vhMaxConcurrentRequests", value.max_concurrent_requests ?? 0, "number", { required: true, min: 0, max: 1000000 });
   field(extra, "member-queue-timeout", "vhBackendQueueTimeout", value.queue_timeout_ms ?? 0, "number", { required: true, min: 0, max: 60000 });
   note(extra, "vhBackendCapacityHelp");

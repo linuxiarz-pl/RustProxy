@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" font-family="'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif">
+<title>Life of a cached object</title><desc>Fresh until its TTL ends, then grace, then only as a reserve for backend failures.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="#8a8a8a" stroke-width="1.6"/></marker></defs>
+<rect x=".5" y=".5" width="959" height="329" rx="10" fill="#ffffff" stroke="#d9d9d9"/>
+<text x="28" y="38" font-size="19" font-weight="600" fill="#191919" text-anchor="start">Life of a cached object</text>
+<text x="28" y="62" font-size="13" fill="#5c5c5c" text-anchor="start">Example: max-age=600, default grace of 60 seconds, stale-if-error=86400</text>
+<rect x="40" y="92" width="330" height="92" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
+<text x="205.0" y="126.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Fresh</text>
+<text x="205.0" y="143.0" font-size="12" fill="#5c5c5c" text-anchor="middle">HIT from memory</text>
+<text x="205.0" y="160.0" font-size="12" fill="#5c5c5c" text-anchor="middle">no backend request</text>
+<rect x="374" y="92" width="200" height="92" rx="7" fill="#e4f0fd" stroke="#257de0"/>
+<text x="474.0" y="126.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Grace</text>
+<text x="474.0" y="143.0" font-size="12" fill="#5c5c5c" text-anchor="middle">old copy at once</text>
+<text x="474.0" y="160.0" font-size="12" fill="#5c5c5c" text-anchor="middle">refresh in the background</text>
+<rect x="578" y="92" width="230" height="92" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
+<text x="693.0" y="126.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Reserve</text>
+<text x="693.0" y="143.0" font-size="12" fill="#5c5c5c" text-anchor="middle">backend is asked first</text>
+<text x="693.0" y="160.0" font-size="12" fill="#5c5c5c" text-anchor="middle">copy only if it fails</text>
+<rect x="812" y="92" width="108" height="92" rx="7" fill="#fafafa" stroke="#d9d9d9"/>
+<text x="866.0" y="126.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Removed</text>
+<text x="866.0" y="143.0" font-size="12" fill="#5c5c5c" text-anchor="middle">next request</text>
+<text x="866.0" y="160.0" font-size="12" fill="#5c5c5c" text-anchor="middle">is a MISS</text>
+<path d="M40 212L922 212" fill="none" stroke="#8a8a8a" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M40 206v12" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="40" y="236" font-size="13" fill="#191919" text-anchor="start">stored</text>
+<path d="M372 206v12" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="372" y="236" font-size="13" fill="#191919" text-anchor="middle">TTL ends</text>
+<path d="M576 206v12" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="576" y="236" font-size="13" fill="#191919" text-anchor="middle">grace ends</text>
+<path d="M810 206v12" stroke="#8a8a8a" stroke-width="1.5"/>
+<text x="810" y="236" font-size="13" fill="#191919" text-anchor="middle">limit ends</text>
+<text x="28" y="276" font-size="13" fill="#191919" text-anchor="start">A successful refresh starts the cycle again. PURGE, BAN, a tag or lack of memory can remove the object earlier.</text>
+<text x="28" y="300" font-size="13" fill="#191919" text-anchor="start">With COLD enabled, objects that leave memory can stay on disk and return on the next request.</text>
+</svg>

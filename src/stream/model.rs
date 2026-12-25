@@ -53,6 +53,15 @@ pub struct Host {
     pub metrics_enabled: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tls: Option<StreamTls>,
+    /// Every connection starts with a PROXY protocol header from a trusted sender.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub accept_proxy_protocol: bool,
+    /// Send the client address to the backend.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub send_proxy_protocol: Option<crate::proxy_protocol::Version>,
+    /// Trusted senders, copied from the global setting.
+    #[serde(skip)]
+    pub proxy_senders: Vec<ipnet::IpNet>,
     pub connect_timeout_seconds: u64,
     pub idle_timeout_seconds: u64,
     pub max_connections: usize,
@@ -71,6 +80,9 @@ impl Default for Host {
             balance: BalanceAlgorithm::default(),
             metrics_enabled: None,
             tls: None,
+            accept_proxy_protocol: false,
+            send_proxy_protocol: None,
+            proxy_senders: Vec::new(),
             connect_timeout_seconds: 5,
             idle_timeout_seconds: 300,
             max_connections: 1024,
@@ -211,6 +223,12 @@ pub fn validate(
         ensure!(
             (!host.backends.is_empty() || !host.upstream.ip().is_unspecified()),
             "stream upstream must use a concrete IP address"
+        );
+        ensure!(
+            host.protocol == Protocol::Tcp
+                || (!host.accept_proxy_protocol && host.send_proxy_protocol.is_none()),
+            "stream {} uses the PROXY protocol, which is available only for TCP",
+            host.id
         );
         if let Some(tls) = &host.tls {
             ensure!(
@@ -415,7 +433,7 @@ pub async fn serve_tcp_until(
             _ = accept_stop.cancelled() => break,
             _ = tasks.join_next(), if !tasks.is_empty() => {},
             accepted = listener.accept() => {
-                let (client, peer) = accepted.context("stream TCP accept failed")?;
+                let (mut client, peer) = accepted.context("stream TCP accept failed")?;
                 let Ok(permit) = slots.clone().try_acquire_owned() else {
                     metrics.rejected.fetch_add(1, Ordering::Relaxed);
                     drop(client);
@@ -434,6 +452,23 @@ pub async fn serve_tcp_until(
                 tasks.spawn(async move {
                     let _active = active;
                     let _permit = permit;
+                    let local = client.local_addr();
+                    let peer = if cfg.accept_proxy_protocol {
+                        let read = tokio::select! {
+                            _ = stop.cancelled() => return,
+                            read = client_address(&cfg.proxy_senders, &mut client, peer) => read,
+                        };
+                        match read {
+                            Ok(peer) => peer,
+                            Err(error) => {
+                                stream_metrics.errors.fetch_add(1, Ordering::Relaxed);
+                                tracing::debug!(stream=%cfg.id, %peer, %error, "TCP stream PROXY header refused");
+                                return;
+                            }
+                        }
+                    } else {
+                        peer
+                    };
                     let client = match acceptor {
                         None => StreamClient::Plain(client),
                         Some(acceptor) => match tokio::time::timeout(
@@ -458,7 +493,18 @@ pub async fn serve_tcp_until(
                         Duration::from_secs(cfg.connect_timeout_seconds),
                         TcpStream::connect(target),
                     ).await {
-                        Ok(Ok(stream)) => stream,
+                        Ok(Ok(mut stream)) => {
+                            if let Some(version) = cfg.send_proxy_protocol {
+                                let header = crate::proxy_protocol::header(version, local.ok().map(|local| (peer, local)));
+                                if let Err(error) = stream.write_all(&header).await {
+                                    stream_metrics.errors.fetch_add(1, Ordering::Relaxed);
+                                    backend.error();
+                                    tracing::debug!(stream=%cfg.id, %peer, %error, "TCP stream upstream closed before the PROXY header");
+                                    return;
+                                }
+                            }
+                            stream
+                        }
                         Ok(Err(error)) => {
                             stream_metrics.errors.fetch_add(1, Ordering::Relaxed);
                             backend.error();
@@ -493,6 +539,25 @@ pub async fn serve_tcp_until(
     tasks.abort_all();
     while tasks.join_next().await.is_some() {}
     Ok(())
+}
+
+/// Reads the PROXY header of an accepted connection and returns the client it names.
+pub(crate) async fn client_address(
+    senders: &[ipnet::IpNet],
+    stream: &mut TcpStream,
+    peer: SocketAddr,
+) -> std::io::Result<SocketAddr> {
+    if !crate::proxy_protocol::trusts(senders, peer.ip()) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "sender is not trusted for the PROXY protocol",
+        ));
+    }
+    let read = crate::proxy_protocol::read(stream);
+    let client = tokio::time::timeout(Duration::from_secs(10), read)
+        .await
+        .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "PROXY header timeout"))??;
+    Ok(client.unwrap_or(peer))
 }
 
 async fn copy_with_activity<R, W>(

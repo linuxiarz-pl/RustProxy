@@ -582,7 +582,7 @@ fn snapshot(app: &App) -> Value {
         },
         "capacity": {
             "requests_limit": app.max_inflight,
-            "requests_available": app.inflight.available_permits(),
+            "requests_available": app.inflight.available(),
             "listeners_active": app.active_listeners.load().len()
         }
     });

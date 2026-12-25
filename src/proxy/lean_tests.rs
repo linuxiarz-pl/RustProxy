@@ -50,7 +50,8 @@ mod tests {
                 "cache": {"enabled": false},
                 "geoip_updates": {"enabled": false},
                 "listeners": {"endpoints": [{"id": "http", "name": "http", "enabled": true,
-                    "binding": {"address": address.to_string(), "tls": false, "http2": false}}]}
+                    "binding": {"address": address.to_string(), "tls": false, "http2": false,
+                                "proxy_protocol": extra.get("proxy_protocol").is_some()}}]}
             });
             merge(&mut base["vhosts"][0], vhost);
             merge(&mut base, extra);
@@ -88,7 +89,7 @@ mod tests {
                 Duration::from_secs(1),
                 app.metrics.clone(),
                 None,
-                false,
+                true,
                 Some(app.clone()),
             ));
             let logs = app.logs.subscribe();
@@ -169,6 +170,8 @@ mod tests {
                 })
                 .map(|(name, value)| {
                     match value.as_str().and_then(|text| {
+                        // The two transports name the same failure by different types.
+                        let text = text.split("; debug=").next()?;
                         let (start, rest) = text.split_once("elapsed_ms=")?;
                         Some(format!(
                             "{start}{}",
@@ -192,7 +195,16 @@ mod tests {
             let short = self.send(request.as_bytes(), false).await;
             let end = self.counters();
             assert_eq!(general.short, 0, "{name}: reference request");
-            assert_eq!(general.answer, short.answer, "{name}: answer");
+            // Hyper repeats the HTTP/1.0 of a backend; this path always names its own version.
+            let versionless = |answer: &Answer| Answer {
+                head: answer.head.replacen("HTTP/1.0 ", "HTTP/1.1 ", 1),
+                ..answer.clone()
+            };
+            assert_eq!(
+                versionless(&general.answer),
+                versionless(&short.answer),
+                "{name}: answer"
+            );
             assert_eq!(general.heads, short.heads, "{name}: origin request");
             assert_eq!(general.log, short.log, "{name}: log entry");
             // The reference connection made one more request (the OPTIONS one).
@@ -226,7 +238,9 @@ mod tests {
                 ("errors", &metrics.errors),
                 ("status_2xx", &metrics.status_2xx),
                 ("status_5xx", &metrics.status_5xx),
+                ("bytes_in", &metrics.bytes_in),
                 ("bytes_out", &metrics.bytes_out),
+                ("backend_bytes_in", &backend.bytes_in),
                 ("vhost", &vhost.requests),
                 ("vhost_completed", &vhost.completed),
                 ("vhost_bytes", &vhost.bytes_out),
@@ -265,7 +279,24 @@ mod tests {
                     }
                     read.extend_from_slice(&chunk[..count]);
                     while let Some(end) = read.windows(4).position(|v| v == b"\r\n\r\n") {
-                        let head: Vec<u8> = read.drain(..end + 4).collect();
+                        let mut head: Vec<u8> = read.drain(..end + 4).collect();
+                        let length = String::from_utf8_lossy(&head)
+                            .to_ascii_lowercase()
+                            .split_once("content-length: ")
+                            .and_then(|(_, rest)| rest.lines().next()?.parse::<usize>().ok())
+                            .unwrap_or(0);
+                        while read.len() < length {
+                            match stream.read(&mut chunk).await {
+                                Ok(count @ 1..) => read.extend_from_slice(&chunk[..count]),
+                                _ => return,
+                            }
+                        }
+                        if length > 0 {
+                            head.truncate(head.len() - 2);
+                            head.extend_from_slice(b"x-test-body: ");
+                            head.extend(read.drain(..length));
+                            head.extend_from_slice(b"\r\n\r\n");
+                        }
                         heads.lock().unwrap().push(String::from_utf8(head).unwrap());
                         let reply = reply.lock().unwrap().clone();
                         if reply == b"silent" {
@@ -293,7 +324,7 @@ mod tests {
         }
     }
 
-    #[derive(Debug, PartialEq)]
+    #[derive(Clone, Debug, PartialEq)]
     struct Answer {
         head: String,
         body: Vec<u8>,
@@ -583,7 +614,8 @@ mod tests {
     async fn unusual_requests_are_left_to_the_general_path() {
         let mut fixture = Fixture::new(serde_json::json!({})).await;
         for request in [
-            "POST / HTTP/1.1\r\nHost: app.test\r\nContent-Length: 0\r\n\r\n".to_owned(),
+            "OPTIONS / HTTP/1.1\r\nHost: app.test\r\n\r\n".to_owned(),
+            "POST / HTTP/1.1\r\nHost: app.test\r\n\r\n".to_owned(),
             GET.replace("User-Agent", "Content-Length: 0\r\nUser-Agent"),
             GET.replace("HTTP/1.1", "HTTP/1.0"),
             GET.replace("User-Agent", "TE: trailers\r\nUser-Agent"),
@@ -684,7 +716,7 @@ mod tests {
             .map(|head| head.split(' ').nth(1).unwrap().to_owned())
             .collect();
         assert_eq!(paths, ["/1", "/2", "/3", "/4"]);
-        assert_eq!(SERVED.get() - before, 2);
+        assert_eq!(SERVED.get() - before, 4);
 
         // A head that arrives in a few parts is still served here, a trickled one by Hyper.
         for (size, short) in [(20, 1), (1, 0)] {
@@ -744,7 +776,7 @@ mod tests {
             (
                 "rate limit",
                 serde_json::json!({"rate_limit": {"enabled": true, "requests": 1000}}),
-                0,
+                1,
             ),
             ("cache", serde_json::json!({"cache": {"enabled": true}}), 0),
             (
@@ -848,5 +880,952 @@ mod tests {
         assert!(requests >= 1 && requests == errors, "{requests} {errors}");
         assert_eq!(live.heads.lock().unwrap().len(), 4);
         assert_eq!(fixture.app.metrics.active.load(Ordering::Relaxed), 0);
+    }
+
+    /// `/files` keeps answers in memory, `/plain` reads the same directory for every request.
+    async fn file_fixture(
+        vhost: serde_json::Value,
+        extra: serde_json::Value,
+    ) -> (Fixture, TempDir) {
+        let root = TempDir::new().unwrap();
+        std::fs::create_dir(root.path().join("dir")).unwrap();
+        for (name, length) in [
+            ("a.txt", 1024),
+            ("empty.txt", 0),
+            ("middle.bin", 100_000),
+            ("large.bin", 300_000),
+            ("dir/index.html", 700),
+            ("app.js", 5_000),
+            ("app.js.br", 900),
+            (".ht_secret", 10),
+        ] {
+            write_file(&root, name, length, b'a');
+        }
+        std::os::unix::fs::symlink("a.txt", root.path().join("link.txt")).unwrap();
+        let service = |id: &str, cache: &str| {
+            serde_json::json!({"id": id, "name": id, "document_root": root.path(), "file_cache": cache,
+                "cache_control": "public, max-age=60", "response_headers": {"X-Service": "yes"},
+                "precompressed": {"enabled": true}})
+        };
+        let route = |id: &str| {
+            serde_json::json!({"id": id, "path_prefix": format!("/{id}"), "rewrite": {"mode": "strip_prefix"},
+                "source": {"type": "web_server", "web_service_id": id}})
+        };
+        let mut base = serde_json::json!({"routes": [route("files"), route("plain")]});
+        merge(&mut base, vhost);
+        let mut all = serde_json::json!({"web_services": [service("files", "auto"), service("plain", "off")]});
+        merge(&mut all, extra);
+        let fixture = Fixture::with_config(base, all).await;
+        // Files changed in the last two seconds are not kept.
+        tokio::time::sleep(Duration::from_millis(3_100)).await;
+        (fixture, root)
+    }
+
+    fn write_file(root: &TempDir, name: &str, length: usize, fill: u8) {
+        std::fs::write(root.path().join(name), vec![fill; length]).unwrap();
+    }
+
+    fn file_request(service: &str, method: &str, path: &str, headers: &str) -> String {
+        format!("{method} /{service}{path} HTTP/1.1\r\nHost: app.test\r\nUser-Agent: test\r\n{headers}\r\n")
+    }
+
+    #[tokio::test]
+    async fn stored_files_match_files_from_disk() {
+        let (mut fixture, _root) = file_fixture(
+            serde_json::json!({"security_headers": {}, "headers": {"response": [
+                {"op": "set", "name": "X-Rule", "value": "1"}, {"op": "remove", "name": "X-Service"}]}}),
+            serde_json::json!({"diagnostic_headers": {"request_id": true}, "compression": {"gzip": false, "br": false, "zstd": false}}),
+        )
+        .await;
+        let etag = {
+            let answer = fixture
+                .send(file_request("plain", "GET", "/a.txt", "").as_bytes(), false)
+                .await
+                .answer;
+            let line = answer
+                .head
+                .lines()
+                .find_map(|line| line.strip_prefix("etag: "));
+            line.unwrap().to_owned()
+        };
+        let modified = format!("If-None-Match: {etag}\r\n");
+        for (name, method, path, headers, short) in [
+            ("file", "GET", "/a.txt", "", 1),
+            ("again", "GET", "/a.txt", "", 1),
+            ("query", "GET", "/a.txt?v=2", "", 1),
+            ("head", "HEAD", "/a.txt", "", 1),
+            ("empty", "GET", "/empty.txt", "", 1),
+            ("empty head", "HEAD", "/empty.txt", "", 1),
+            ("middle", "GET", "/middle.bin", "", 1),
+            ("large", "GET", "/large.bin", "", 1),
+            ("large head", "HEAD", "/large.bin", "", 1),
+            ("large range", "GET", "/large.bin", "Range: bytes=5-\r\n", 0),
+            ("index", "GET", "/dir/", "", 1),
+            ("directory", "GET", "/dir", "", 0),
+            ("missing", "GET", "/none.txt", "", 0),
+            ("protected", "GET", "/.ht_secret", "", 0),
+            ("symlink", "GET", "/link.txt", "", 0),
+            (
+                "brotli",
+                "GET",
+                "/app.js",
+                "Accept-Encoding: gzip, br\r\n",
+                1,
+            ),
+            (
+                "gzip only",
+                "GET",
+                "/app.js",
+                "Accept-Encoding: gzip\r\n",
+                1,
+            ),
+            ("identity", "GET", "/app.js", "", 1),
+            ("not modified", "GET", "/a.txt", modified.as_str(), 1),
+            (
+                "other validator",
+                "GET",
+                "/a.txt",
+                "If-None-Match: \"x\"\r\n",
+                1,
+            ),
+            (
+                "since",
+                "GET",
+                "/a.txt",
+                "If-Modified-Since: Fri, 01 Jan 2100 00:00:00 GMT\r\n",
+                1,
+            ),
+            (
+                "since old",
+                "GET",
+                "/a.txt",
+                "If-Modified-Since: Thu, 01 Jan 1970 00:00:00 GMT\r\n",
+                1,
+            ),
+            ("range", "GET", "/a.txt", "Range: bytes=0-9\r\n", 0),
+            ("post", "POST", "/a.txt", "Content-Length: 0\r\n", 0),
+            ("close", "GET", "/a.txt", "Connection: close\r\n", 1),
+        ] {
+            let mut plain = fixture
+                .send(
+                    file_request("plain", method, path, headers).as_bytes(),
+                    true,
+                )
+                .await;
+            plain.answer.head = plain.answer.head.replace("/plain/", "/files/");
+            let files = file_request("files", method, path, headers);
+            let observed = fixture.same(name, &files, b"").await;
+            assert_eq!(observed.answer, plain.answer, "{name}: stored and read");
+            assert_eq!(observed.short, short, "{name}");
+        }
+        let service = fixture.app.config.load_full();
+        let route = service.select("app.test", "/files/a.txt").unwrap();
+        let crate::config::CompiledSource::WebServer(service) = &route.source else {
+            panic!("file route");
+        };
+        let view = service.web_metrics.view();
+        assert_eq!(view["requests"], 50, "{view}");
+    }
+
+    #[tokio::test]
+    async fn stored_compressed_files_match_files_from_disk() {
+        let (mut fixture, _root) = file_fixture(
+            serde_json::json!({}),
+            serde_json::json!({"compression": {"gzip": true, "br": true, "min_bytes": 256}}),
+        )
+        .await;
+        for (path, headers, encoding) in [
+            ("/a.txt", "Accept-Encoding: gzip\r\n", Some("gzip")),
+            ("/a.txt", "Accept-Encoding: gzip, br\r\n", Some("br")),
+            ("/a.txt", "", None),
+            ("/middle.bin", "Accept-Encoding: gzip\r\n", Some("gzip")),
+            ("/empty.txt", "Accept-Encoding: gzip\r\n", None),
+            ("/large.bin", "Accept-Encoding: gzip\r\n", Some("gzip")),
+            (
+                "/a.txt",
+                "Accept-Encoding: gzip\r\nCache-Control: no-transform\r\n",
+                None,
+            ),
+        ] {
+            let plain = file_request("plain", "GET", path, headers);
+            let plain = fixture.send(plain.as_bytes(), true).await.answer;
+            for _ in 0..2 {
+                let files = file_request("files", "GET", path, headers);
+                let stored = fixture.send(files.as_bytes(), false).await.answer;
+                assert_eq!(stored.body, plain.body, "{path} {headers}");
+                let fields = |head: &str| {
+                    head.lines()
+                        .filter(|line| {
+                            !line.starts_with("content-length")
+                                && !line.starts_with("transfer-encoding")
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                };
+                assert_eq!(
+                    fields(&stored.head),
+                    fields(&plain.head),
+                    "{path} {headers}"
+                );
+                let expected = encoding.map(|name| format!("content-encoding: {name}"));
+                assert_eq!(
+                    stored
+                        .head
+                        .lines()
+                        .find(|line| line.starts_with("content-encoding")),
+                    expected.as_deref()
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn changed_files_are_never_served_from_memory() {
+        let (mut fixture, root) = file_fixture(
+            serde_json::json!({}),
+            serde_json::json!({"compression": {"gzip": false, "br": false, "zstd": false}}),
+        )
+        .await;
+        let path = |name: &str| root.path().join(name);
+        async fn get(fixture: &mut Fixture, name: &str, headers: &str) -> (String, Option<u8>) {
+            let request = file_request("files", "GET", name, headers);
+            let answer = Box::pin(fixture.send(request.as_bytes(), false))
+                .await
+                .answer;
+            let status = answer.head[9..12].to_owned();
+            (status, answer.body.first().copied())
+        }
+        let stored = |letter: u8| ("200".to_owned(), Some(letter));
+        assert_eq!(get(&mut fixture, "/a.txt", "").await, stored(b'a'));
+        // Same length, written in place.
+        write_file(&root, "a.txt", 1024, b'b');
+        assert_eq!(get(&mut fixture, "/a.txt", "").await, stored(b'b'));
+        // Written again within the resolution of the timestamps.
+        write_file(&root, "a.txt", 1024, b'c');
+        assert_eq!(get(&mut fixture, "/a.txt", "").await, stored(b'c'));
+        // Replaced by an older file.
+        assert_eq!(get(&mut fixture, "/middle.bin", "").await, stored(b'a'));
+        write_file(&root, "other", 100_000, b'd');
+        std::fs::rename(path("other"), path("middle.bin")).unwrap();
+        assert_eq!(get(&mut fixture, "/middle.bin", "").await, stored(b'd'));
+        // Replaced by a symlink to the same content.
+        assert_eq!(get(&mut fixture, "/dir/", "").await, stored(b'a'));
+        std::fs::rename(path("dir/index.html"), path("moved.html")).unwrap();
+        std::os::unix::fs::symlink("../moved.html", path("dir/index.html")).unwrap();
+        assert_ne!(get(&mut fixture, "/dir/", "").await.0, "200");
+        // A precompressed variant appears and disappears.
+        let gzip = "Accept-Encoding: gzip\r\n";
+        assert_eq!(get(&mut fixture, "/app.js", gzip).await, stored(b'a'));
+        write_file(&root, "app.js.gz", 50, b'z');
+        assert_eq!(get(&mut fixture, "/app.js", gzip).await, stored(b'z'));
+        std::fs::remove_file(path("app.js.gz")).unwrap();
+        assert_eq!(get(&mut fixture, "/app.js", gzip).await, stored(b'a'));
+        // Removed.
+        assert_eq!(get(&mut fixture, "/empty.txt", "").await.0, "200");
+        std::fs::remove_file(path("empty.txt")).unwrap();
+        assert_eq!(get(&mut fixture, "/empty.txt", "").await.0, "404");
+        // A replaced parent directory is noticed after a second at the latest.
+        write_file(&root, "dir/page.html", 10, b'p');
+        tokio::time::sleep(Duration::from_millis(3_100)).await;
+        assert_eq!(get(&mut fixture, "/dir/page.html", "").await, stored(b'p'));
+        std::fs::rename(path("dir"), path("real")).unwrap();
+        std::os::unix::fs::symlink("real", path("dir")).unwrap();
+        tokio::time::sleep(Duration::from_millis(1_100)).await;
+        assert_ne!(get(&mut fixture, "/dir/page.html", "").await.0, "200");
+    }
+
+    #[tokio::test]
+    async fn proxy_protocol_names_the_client() {
+        let trusted = serde_json::json!({"proxy_protocol": {"trusted": ["127.0.0.1"]}});
+        let mut fixture = Fixture::with_config(serde_json::json!({}), trusted).await;
+        fixture.origin_replies(OK);
+        let client: SocketAddr = "192.0.2.7:50000".parse().unwrap();
+        let local: SocketAddr = "198.51.100.1:80".parse().unwrap();
+        for (version, connection, expected) in [
+            (
+                crate::proxy_protocol::Version::V1,
+                Some((client, local)),
+                "192.0.2.7",
+            ),
+            (
+                crate::proxy_protocol::Version::V2,
+                Some((client, local)),
+                "192.0.2.7",
+            ),
+            (crate::proxy_protocol::Version::V2, None, "127.0.0.1"),
+        ] {
+            for general in [false, true] {
+                fixture.heads.lock().unwrap().clear();
+                let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+                let mut bytes = crate::proxy_protocol::header(version, connection);
+                let method = if general { "DELETE" } else { "GET" };
+                // The address in the header wins over one the client claims.
+                bytes.extend_from_slice(
+                    format!("{method} / HTTP/1.1\r\nHost: app.test\r\nX-Forwarded-For: 203.0.113.9\r\n\r\n").as_bytes(),
+                );
+                stream.write_all(&bytes).await.unwrap();
+                assert!(read_answer(&mut stream, false).await.head.contains("200"));
+                assert_eq!(fixture.log().await["client_ip"], expected);
+                let heads = fixture.heads.lock().unwrap().clone();
+                assert!(
+                    heads[0]
+                        .to_ascii_lowercase()
+                        .contains(&format!("x-forwarded-for: {expected}\r\n")),
+                    "{heads:?}"
+                );
+            }
+        }
+        // Without the header, nothing is answered.
+        let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+        stream.write_all(GET.as_bytes()).await.unwrap();
+        let mut rest = Vec::new();
+        let _ = stream.read_to_end(&mut rest).await;
+        assert!(rest.is_empty());
+    }
+
+    #[tokio::test]
+    async fn proxy_protocol_needs_a_trusted_sender() {
+        let trusted = serde_json::json!({"proxy_protocol": {"trusted": ["10.0.0.0/8"]}});
+        let fixture = Fixture::with_config(serde_json::json!({}), trusted).await;
+        let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+        let mut bytes = crate::proxy_protocol::header(crate::proxy_protocol::Version::V2, None);
+        bytes.extend_from_slice(GET.as_bytes());
+        stream.write_all(&bytes).await.unwrap();
+        let mut rest = Vec::new();
+        let _ = stream.read_to_end(&mut rest).await;
+        assert!(rest.is_empty());
+        assert!(fixture.heads.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn backends_receive_the_client_address() {
+        for version in ["v1", "v2"] {
+            let origin = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}", origin.local_addr().unwrap());
+            let seen: Arc<Mutex<Vec<SocketAddr>>> = Arc::default();
+            let log = seen.clone();
+            tokio::spawn(async move {
+                loop {
+                    let (mut stream, _) = origin.accept().await.unwrap();
+                    let log = log.clone();
+                    tokio::spawn(async move {
+                        let client = crate::proxy_protocol::read(&mut stream).await.unwrap();
+                        let mut buffer = [0u8; 4096];
+                        while let Ok(1..) = stream.read(&mut buffer).await {
+                            log.lock().unwrap().push(client.unwrap());
+                            stream.write_all(OK).await.unwrap();
+                        }
+                    });
+                }
+            });
+            let mut fixture = Fixture::new(serde_json::json!({
+                "backends": [{"id": "one", "url": url, "allow_private": true, "proxy_protocol": version}]
+            }))
+            .await;
+            let mut clients = Vec::new();
+            for method in ["GET", "POST"] {
+                let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+                for _ in 0..2 {
+                    let request = format!(
+                        "{method} / HTTP/1.1\r\nHost: app.test\r\nContent-Length: 0\r\n\r\n"
+                    );
+                    stream.write_all(request.as_bytes()).await.unwrap();
+                    assert_eq!(read_answer(&mut stream, false).await.body, b"ok");
+                    fixture.log().await;
+                    clients.push(stream.local_addr().unwrap());
+                }
+            }
+            assert_eq!(*seen.lock().unwrap(), clients, "{version}");
+        }
+    }
+
+    /// One connection alternates between both paths; every answer arrives complete and in order.
+    #[tokio::test]
+    async fn a_connection_returns_to_the_short_path() {
+        for sendfile in ["off", "auto"] {
+            let (fixture, root) = file_fixture(
+                serde_json::json!({}),
+                serde_json::json!({"compression": {"gzip": false, "br": false, "zstd": false}}),
+            )
+            .await;
+            let mut config = fixture.app.config.load().envelope.config.clone();
+            config.web_services[0].sendfile = serde_json::from_value(sendfile.into()).unwrap();
+            let snapshot = config::compile(config, 1, &fixture.app.policy).unwrap();
+            fixture.app.config.store(Arc::new(snapshot));
+            let content: Vec<u8> = (0..1_000_000u32).map(|n| (n % 251) as u8).collect();
+            std::fs::write(root.path().join("huge.bin"), &content).unwrap();
+            tokio::time::sleep(Duration::from_millis(3_100)).await;
+            fixture.origin_replies(OK);
+            let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+            let before = SERVED.get();
+            for _ in 0..3 {
+                let mut batch = String::new();
+                for (path, headers) in [
+                    ("/files/huge.bin", ""),
+                    ("/files/a.txt", "Range: bytes=0-9\r\n"),
+                    ("/files/a.txt", ""),
+                    ("/files/none", ""),
+                    ("/proxied", ""),
+                ] {
+                    batch.push_str(&format!(
+                        "GET {path} HTTP/1.1\r\nHost: app.test\r\n{headers}\r\n"
+                    ));
+                }
+                stream.write_all(batch.as_bytes()).await.unwrap();
+                for (status, length) in
+                    [(200, 1_000_000), (206, 10), (200, 1024), (404, 0), (200, 2)]
+                {
+                    let (head, body) = read_one(&mut stream).await;
+                    assert!(
+                        head.starts_with(&format!("HTTP/1.1 {status}")),
+                        "{sendfile}: {head}"
+                    );
+                    if status != 404 {
+                        assert_eq!(body.len(), length, "{sendfile}: {head}");
+                    }
+                    if length == 1_000_000 {
+                        assert!(body == content, "{sendfile}: content");
+                    }
+                }
+            }
+            // With `sendfile` the general path needs Hyper, which keeps the connection.
+            assert_eq!(
+                SERVED.get() - before,
+                if sendfile == "auto" { 1 } else { 9 }
+            );
+        }
+    }
+
+    /// Files that are read from disk for every request: the opened file must be the checked one.
+    #[tokio::test]
+    async fn a_large_file_that_was_replaced_is_never_sent_with_the_old_answer() {
+        let (fixture, root) = file_fixture(
+            serde_json::json!({}),
+            serde_json::json!({"compression": {"gzip": false, "br": false, "zstd": false}}),
+        )
+        .await;
+        let outside = tempfile::tempdir().unwrap();
+        let path = root.path().join("huge.bin");
+        std::fs::write(&path, vec![b'a'; 400_000]).unwrap();
+        std::fs::write(outside.path().join("secret"), vec![b's'; 400_000]).unwrap();
+        tokio::time::sleep(Duration::from_millis(3_100)).await;
+        let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+        let request = b"GET /files/huge.bin HTTP/1.1\r\nHost: app.test\r\n\r\n";
+        let before = SERVED.get();
+        for _ in 0..3 {
+            stream.write_all(request).await.unwrap();
+            let (head, body) = read_one(&mut stream).await;
+            assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+            assert!(body == vec![b'a'; 400_000]);
+        }
+        assert!(SERVED.get() - before >= 2, "short path");
+
+        let next = root.path().join("next");
+        std::fs::write(&next, vec![b'b'; 400_000]).unwrap();
+        std::fs::rename(&next, &path).unwrap();
+        stream.write_all(request).await.unwrap();
+        let (head, body) = read_one(&mut stream).await;
+        assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+        assert!(body == vec![b'b'; 400_000]);
+
+        std::fs::remove_file(&path).unwrap();
+        std::os::unix::fs::symlink(outside.path().join("secret"), &path).unwrap();
+        stream.write_all(request).await.unwrap();
+        let (head, body) = read_one(&mut stream).await;
+        assert!(!head.starts_with("HTTP/1.1 200"), "{head}");
+        assert!(!body.starts_with(b"ss"));
+    }
+
+    /// Reads one answer with a length and leaves the bytes behind it.
+    async fn read_one(stream: &mut TcpStream) -> (String, Vec<u8>) {
+        let mut head = Vec::new();
+        while !head.ends_with(b"\r\n\r\n") {
+            head.push(stream.read_u8().await.unwrap());
+        }
+        let head = String::from_utf8(head)
+            .unwrap()
+            .to_ascii_lowercase()
+            .replace("http/1.1", "HTTP/1.1");
+        let length = head.split("content-length: ").nth(1).expect("length");
+        let length = length.split("\r\n").next().unwrap().parse().unwrap();
+        let mut body = vec![0; length];
+        stream.read_exact(&mut body).await.unwrap();
+        (head, body)
+    }
+
+    #[tokio::test]
+    async fn rate_limits_count_every_request_once() {
+        let limit = |requests: u32| serde_json::json!({"enabled": true, "requests": requests, "window_seconds": 60, "burst": 0});
+        for (name, vhost, extra) in [
+            (
+                "vhost",
+                serde_json::json!({"rate_limit": limit(3)}),
+                serde_json::json!({}),
+            ),
+            (
+                "global",
+                serde_json::json!({}),
+                serde_json::json!({"global_security": {"rate_limit": limit(3)}}),
+            ),
+        ] {
+            for general in [false, true] {
+                let mut fixture = Fixture::with_config(vhost.clone(), extra.clone()).await;
+                fixture.origin_replies(OK);
+                // The general path is chosen per request here: a query policy cannot be used,
+                // so the reference uses requests that only Hyper accepts.
+                let request = if general {
+                    GET.replace("GET", "DELETE")
+                } else {
+                    GET.to_owned()
+                };
+                let mut statuses = Vec::new();
+                for _ in 0..6 {
+                    let observed = fixture.send(request.as_bytes(), false).await;
+                    statuses.push(observed.log["status"].as_u64().unwrap());
+                }
+                let served = statuses.iter().filter(|status| **status == 200).count();
+                assert_eq!(served, 3, "{name} general={general}: {statuses:?}");
+                assert!(
+                    statuses[3..].iter().all(|status| *status == 429),
+                    "{name}: {statuses:?}"
+                );
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn cache_hits_match_the_general_path() {
+        let mut fixture = Fixture::with_config(
+            serde_json::json!({"cache": {"enabled": true, "expose_cache_status": true}, "security_headers": {}}),
+            serde_json::json!({"cache": {"enabled": true, "expose_cache_status": true},
+                "compression": {"gzip": true, "br": true, "min_bytes": 256}}),
+        )
+        .await;
+        let text = "cached text ".repeat(300);
+        let reply = |headers: &str| {
+            format!("HTTP/1.1 200 OK\r\nCache-Control: public, max-age=600\r\nContent-Type: text/html\r\n{headers}Content-Length: {}\r\n\r\n{text}", text.len())
+                .into_bytes()
+        };
+        for (path, origin) in [
+            ("/a", reply("ETag: \"a\"\r\n")),
+            ("/vary", reply("Vary: Accept-Language\r\n")),
+            ("/app.css", reply("Vary: Accept-Encoding\r\n")),
+            (
+                "/short",
+                b"HTTP/1.1 200 OK\r\nCache-Control: max-age=600\r\nContent-Length: 2\r\n\r\nok"
+                    .to_vec(),
+            ),
+            (
+                "/empty",
+                b"HTTP/1.1 200 OK\r\nCache-Control: max-age=600\r\nContent-Length: 0\r\n\r\n"
+                    .to_vec(),
+            ),
+        ] {
+            for (headers, short) in [
+                ("", 1),
+                ("Accept-Encoding: gzip\r\n", 1),
+                ("Accept-Encoding: br, gzip\r\nAccept-Language: pl\r\n", 1),
+                ("X-Forwarded-Proto: https\r\n", 0),
+                ("If-None-Match: \"a\"\r\n", 0),
+                ("Range: bytes=0-1\r\n", 0),
+                ("Cache-Control: no-cache\r\n", 0),
+            ] {
+                for method in ["GET", "HEAD"] {
+                    let name = format!("{method} {path} {headers}");
+                    let fill = format!("GET {path} HTTP/1.1\r\nHost: app.test\r\n{headers}\r\n");
+                    fixture.origin_replies(&origin);
+                    if short == 1 {
+                        fixture.send(fill.as_bytes(), false).await;
+                        // The object is stored after its last byte was sent.
+                        tokio::time::sleep(Duration::from_millis(20)).await;
+                    }
+                    let request = fill.replacen("GET", method, 1);
+                    let general = fixture.send(request.as_bytes(), true).await;
+                    let before = fixture.app.cache.view().hits;
+                    let observed = fixture.send(request.as_bytes(), false).await;
+                    assert_eq!(observed.short, short, "{name}");
+                    if short == 0 {
+                        continue;
+                    }
+                    assert_eq!(fixture.app.cache.view().hits, before + 1, "{name}");
+                    // Every hit has its own number.
+                    let head = |answer: &Answer| {
+                        answer
+                            .head
+                            .lines()
+                            .filter(|line| !line.contains("hits: "))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    };
+                    assert_eq!(head(&general.answer), head(&observed.answer), "{name}");
+                    assert!(general.answer.body == observed.answer.body, "{name}: body");
+                    assert_eq!(general.log, observed.log, "{name}: log entry");
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn small_uploads_match_the_general_path() {
+        for cache in [false, true] {
+            let mut fixture = Fixture::with_config(
+                serde_json::json!({"cache": {"enabled": cache, "expose_cache_status": true},
+                    "proxy_timeouts": {"response_header_timeout_seconds": 1}}),
+                serde_json::json!({"cache": {"enabled": cache, "expose_cache_status": true}}),
+            )
+            .await;
+            let upload = |method: &str, headers: &str, body: &str| {
+                format!("{method} /form?a=1 HTTP/1.1\r\nHost: app.test\r\nCookie: s=1\r\n{headers}Content-Length: {}\r\n\r\n{body}", body.len())
+            };
+            let large = "z".repeat(MAX_UPLOAD);
+            for (name, request, short) in [
+                ("post", upload("POST", "Content-Type: text/plain\r\n", "a=1&b=2"), 1),
+                ("empty", upload("POST", "", ""), 1),
+                ("put", upload("PUT", "", "text"), 1),
+                ("patch", upload("PATCH", "", "text"), 1),
+                ("delete", upload("DELETE", "", ""), 1),
+                ("no length", "DELETE /x HTTP/1.1\r\nHost: app.test\r\n\r\n".into(), 1),
+                ("delete with a body", upload("DELETE", "", "text"), 1),
+                ("largest", upload("POST", "", &large), 1),
+                ("too large", upload("POST", "", &format!("{large}z")), 0),
+                ("continue", upload("POST", "Expect: x\r\n", "text"), 0),
+                ("close", upload("POST", "Connection: close\r\n", "text"), 1),
+                ("only cached", upload("POST", "Cache-Control: only-if-cached\r\n", "text"), usize::from(!cache)),
+            ] {
+                let observed = fixture.same(name, &request, OK).await;
+                assert_eq!(observed.short, short, "{name}, cache {cache}");
+            }
+            let request = upload("POST", "", "exactly once");
+            for (name, reply) in [
+                ("closed", &b"!"[..]),
+                ("garbage", b"nonsense\r\n\r\n!"),
+                ("server error", b"HTTP/1.1 502 Bad\r\nContent-Length: 2\r\n\r\nno"),
+                ("header timeout", b"silent"),
+            ] {
+                let observed = fixture.same(name, &request, reply).await;
+                assert_eq!(observed.short, 1, "{name}");
+                assert_eq!(observed.heads.len(), 1, "{name}: never repeated");
+                assert_eq!(observed.log["request_bytes"], 12, "{name}");
+            }
+        }
+    }
+
+    /// The body may arrive later than the head. What takes too long is streamed.
+    #[tokio::test]
+    async fn uploads_in_parts_are_complete() {
+        let mut fixture = Fixture::new(serde_json::json!({})).await;
+        for (pause, short) in [(5, 1), (120, 0)] {
+            fixture.origin_replies(OK);
+            let before = SERVED.get();
+            let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+            stream.set_nodelay(true).unwrap();
+            for part in ["POST /a HTTP/1.1\r\nHost: app.test\r\nContent-Length: 6\r\n\r\n", "abc", "defGET /b HTTP/1.1\r\nHost: app.test\r\n\r\n"] {
+                stream.write_all(part.as_bytes()).await.unwrap();
+                tokio::time::sleep(Duration::from_millis(pause)).await;
+            }
+            for _ in 0..2 {
+                assert_eq!(read_one(&mut stream).await.1, b"ok");
+                fixture.log().await;
+            }
+            let heads = fixture.heads.lock().unwrap().clone();
+            assert!(heads[0].contains("x-test-body: abcdef\r\n"), "{heads:?}");
+            assert!(heads[1].starts_with("GET /b "), "{heads:?}");
+            assert_eq!(SERVED.get() - before, 2 * short);
+        }
+        // The client leaves before its body is complete: nothing is sent to the backend twice.
+        fixture.origin_replies(OK);
+        let mut stream = TcpStream::connect(fixture.address).await.unwrap();
+        stream
+            .write_all(b"POST /a HTTP/1.1\r\nHost: app.test\r\nContent-Length: 6\r\n\r\nabc")
+            .await
+            .unwrap();
+        drop(stream);
+        let log = fixture.log().await;
+        assert_eq!(log["outcome"], "cancelled");
+        assert!(log["backend"].is_null() || fixture.counters()["backend_errors"] == 0);
+    }
+
+    /// Files in a Vhost whose cache is on: the cache answers what it may store, everything else
+    /// comes from the files as in a Vhost without cache.
+    #[tokio::test]
+    async fn files_of_a_cached_vhost_match_the_general_path() {
+        for (control, stored) in [("", false), ("no-store", false), ("public, max-age=60", true)] {
+            let (mut fixture, root) = file_fixture(
+                serde_json::json!({"cache": {"enabled": true, "expose_cache_status": true}, "security_headers": {},
+                    "headers": {"response": [{"op": "set", "name": "X-Rule", "value": "1"}]}}),
+                serde_json::json!({"cache": {"enabled": true, "expose_cache_status": true},
+                    "compression": {"gzip": false, "br": false, "zstd": false}}),
+            )
+            .await;
+            let snapshot = fixture.app.config.load_full();
+            let mut config = snapshot.envelope.config.clone();
+            for service in &mut config.web_services {
+                service.cache_control = control.to_owned().into();
+            }
+            let compiled = config::compile(config, 0, &fixture.app.policy).unwrap();
+            fixture.app.config.store(Arc::new(compiled));
+            for (path, headers) in [
+                ("/a.txt", ""),
+                ("/a.txt", "Cookie: a=1\r\n"),
+                ("/app.js", "Cookie: a=1\r\nAccept-Encoding: br\r\n"),
+                ("/dir/", ""),
+                ("/large.bin", ""),
+                ("/a.txt", "If-None-Match: \"x\"\r\n"),
+            ] {
+                for method in ["GET", "HEAD"] {
+                    let name = format!("{control}: {method} {path} {headers}");
+                    let request = file_request("files", method, path, headers);
+                    fixture.send(request.as_bytes(), true).await;
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                    let misses = fixture.app.cache.view().misses;
+                    let general = fixture.send(request.as_bytes(), true).await;
+                    let middle = fixture.app.cache.view().misses;
+                    let observed = fixture.send(request.as_bytes(), false).await;
+                    let end = fixture.app.cache.view().misses;
+                    let head = |answer: &Answer| {
+                        answer
+                            .head
+                            .lines()
+                            .filter(|line| {
+                                // They change between two requests.
+                                !["hits: ", "age: ", "ttl="]
+                                    .iter()
+                                    .any(|part| line.contains(part))
+                            })
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    };
+                    assert_eq!(head(&general.answer), head(&observed.answer), "{name}");
+                    assert!(general.answer.body == observed.answer.body, "{name}: body");
+                    assert_eq!(general.log, observed.log, "{name}: log entry");
+                    // The warm-up request of the reference connection passes the cache, too.
+                    assert_eq!(middle - misses, end - middle, "{name}: misses");
+                    if !stored && headers.is_empty() {
+                        assert_eq!(observed.short, 1, "{name}");
+                        assert_eq!(observed.log["cache_reason"], UNCACHEABLE_FILE, "{name}");
+                    }
+                    if stored && path == "/a.txt" && headers.is_empty() {
+                        assert!(observed.log["cache"].as_str().unwrap().contains("HIT"), "{name}");
+                    }
+                }
+            }
+            write_file(&root, "a.txt", 5, b'n');
+            if !stored {
+                let request = file_request("files", "GET", "/a.txt", "");
+                assert_eq!(fixture.send(request.as_bytes(), false).await.answer.body, b"nnnnn");
+            }
+        }
+    }
+
+    /// One HTTP/2 request on its own connection. `TE` moves it to the general path.
+    async fn stream(
+        fixture: &mut Fixture,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        general: bool,
+    ) -> Observed {
+        fixture.heads.lock().unwrap().clear();
+        let before = SERVED.get();
+        let socket = TcpStream::connect(fixture.address).await.unwrap();
+        let (client, connection) = h2::client::handshake(socket).await.unwrap();
+        tokio::spawn(connection);
+        let mut request = http::Request::builder()
+            .method(method)
+            .uri(format!("http://app.test{path}"));
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        if general {
+            request = request.header("te", "trailers");
+        }
+        let mut client = client.ready().await.unwrap();
+        let (response, _) = client
+            .send_request(request.body(()).unwrap(), true)
+            .unwrap();
+        let (mut body, mut truncated) = (Vec::new(), false);
+        let head = match tokio::time::timeout(Duration::from_secs(5), response)
+            .await
+            .unwrap()
+        {
+            Ok(response) => {
+                let mut head = format!("{}\r\n", response.status());
+                for (name, value) in response.headers() {
+                    head.push_str(&format!("{name}: {}\r\n", value.to_str().unwrap()));
+                }
+                let mut stream = response.into_body();
+                while let Some(data) = stream.data().await {
+                    match data {
+                        Ok(data) => {
+                            let _ = stream.flow_control().release_capacity(data.len());
+                            body.extend_from_slice(&data);
+                        }
+                        Err(_) => {
+                            truncated = true;
+                            break;
+                        }
+                    }
+                }
+                normalize(&head)
+            }
+            Err(error) => error.to_string(),
+        };
+        drop(client);
+        let log = fixture.log().await;
+        let observed = Observed {
+            answer: Answer {
+                head,
+                body,
+                truncated,
+                closed: false,
+            },
+            heads: fixture
+                .heads
+                .lock()
+                .unwrap()
+                .iter()
+                .map(|head| normalize(head))
+                .collect(),
+            log,
+            short: SERVED.get() - before,
+        };
+        assert_eq!(fixture.app.metrics.active.load(Ordering::Relaxed), 0);
+        observed
+    }
+
+    async fn same_stream(
+        fixture: &mut Fixture,
+        name: &str,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        short: usize,
+    ) -> Observed {
+        let http2 = |fixture: &Fixture| fixture.app.metrics.http2_requests.load(Ordering::Relaxed);
+        let start = (fixture.counters(), http2(fixture));
+        let mut general = stream(fixture, method, path, headers, true).await;
+        // A kept connection that the origin closes is replaced once.
+        general.heads.dedup();
+        let middle = (fixture.counters(), http2(fixture));
+        let mut observed = stream(fixture, method, path, headers, false).await;
+        observed.heads.dedup();
+        let end = (fixture.counters(), http2(fixture));
+        assert_eq!(general.short, 0, "{name}");
+        assert_eq!(observed.short, short, "{name}");
+        let mut expected = general.answer;
+        // axum states a length of 0 that these answers must not have (RFC 9110 8.6).
+        if ["204", "304"].iter().any(|code| expected.head.starts_with(code)) {
+            expected.head = expected.head.replace("\ncontent-length: 0", "");
+        }
+        assert_eq!(expected, observed.answer, "{name}");
+        assert_eq!(general.heads, observed.heads, "{name}: origin request");
+        assert_eq!(general.log, observed.log, "{name}: log entry");
+        for (field, value) in &end.0 {
+            assert_eq!(
+                middle.0[field] - start.0[field],
+                value - middle.0[field],
+                "{name}: {field}"
+            );
+        }
+        assert_eq!((middle.1 - start.1, end.1 - middle.1), (1, 1), "{name}");
+        observed
+    }
+
+    #[tokio::test]
+    async fn http2_requests_match_the_general_path() {
+        let mut fixture = Fixture::with_config(
+            serde_json::json!({"http2_enabled": true, "proxy_timeouts": {"response_header_timeout_seconds": 1},
+                "headers": {"request": [{"op": "set", "name": "X-Added", "value": "yes"}],
+                            "response": [{"op": "set", "name": "X-Seen", "value": "1"}]}}),
+            serde_json::json!({"compression": {"gzip": true, "br": true, "min_bytes": 256}}),
+        )
+        .await;
+        let text = "some text ".repeat(300);
+        let compressible = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n{text}",
+            text.len()
+        );
+        for (name, reply) in [
+            ("length", OK),
+            ("empty", b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"),
+            ("chunked", b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n"),
+            ("hop by hop", b"HTTP/1.1 200 OK\r\nConnection: x-hop\r\nX-Hop: 1\r\nKeep-Alive: 5\r\nContent-Length: 2\r\n\r\nok"),
+            ("no content", b"HTTP/1.1 204 No Content\r\n\r\n"),
+            ("not modified", b"HTTP/1.1 304 Not Modified\r\nETag: \"a\"\r\n\r\n"),
+            ("server error", b"HTTP/1.1 500 Oops\r\nContent-Length: 4\r\n\r\noops"),
+            ("closed", b"!"),
+            ("garbage", b"nonsense\r\n\r\n!"),
+            ("header timeout", b"silent"),
+            ("compressible", compressible.as_bytes()),
+        ] {
+            fixture.origin_replies(reply);
+            for (accept, method) in [("gzip, br", "GET"), ("identity", "GET")] {
+                let headers = [
+                    ("accept-encoding", accept),
+                    ("user-agent", "test"),
+                    ("cookie", "a=1"),
+                    ("cookie", "b=2"),
+                ];
+                same_stream(&mut fixture, name, method, "/a%20b?x=1", &headers, 1).await;
+            }
+        }
+        fixture.origin_replies(b"HTTP/1.1 200 OK\r\nContent-Length: 42\r\n\r\n");
+        same_stream(&mut fixture, "head", "HEAD", "/", &[], 1).await;
+        fixture.origin_replies(OK);
+        same_stream(&mut fixture, "other method", "OPTIONS", "/", &[], 0).await;
+        same_stream(&mut fixture, "host field", "GET", "/", &[("host", "app.test")], 0).await;
+        same_stream(&mut fixture, "bad path", "GET", "/%2e%2e/a", &[], 0).await;
+        // The body ends early.
+        fixture.origin_replies(b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nabc|!");
+        let general = stream(&mut fixture, "GET", "/", &[], true).await;
+        let short = stream(&mut fixture, "GET", "/", &[], false).await;
+        assert!(general.answer.truncated && short.answer.truncated);
+        for field in ["status", "outcome", "upstream_status", "backend"] {
+            assert_eq!(general.log[field], short.log[field], "{field}");
+        }
+    }
+
+    #[tokio::test]
+    async fn http2_files_and_cache_hits_match_the_general_path() {
+        let (mut fixture, _root) = file_fixture(
+            serde_json::json!({"http2_enabled": true, "security_headers": {}}),
+            serde_json::json!({"diagnostic_headers": {"request_id": true},
+                "compression": {"gzip": true, "br": false, "zstd": false, "min_bytes": 256}}),
+        )
+        .await;
+        for (path, short) in [
+            ("/files/a.txt", 1),
+            ("/files/empty.txt", 1),
+            ("/files/middle.bin", 1),
+            ("/files/dir/", 1),
+            ("/files/app.js", 1),
+            ("/files/none.txt", 0),
+        ] {
+            for method in ["GET", "HEAD"] {
+                for headers in [&[][..], &[("accept-encoding", "br")]] {
+                    let name = format!("{method} {path} {headers:?}");
+                    same_stream(&mut fixture, &name, method, path, headers, short).await;
+                }
+            }
+        }
+        same_stream(&mut fixture, "large", "GET", "/files/large.bin", &[], 0).await;
+        same_stream(&mut fixture, "large", "HEAD", "/files/large.bin", &[], 1).await;
+        let packed = stream(&mut fixture, "GET", "/files/dir/", &[("accept-encoding", "gzip")], false).await;
+        assert!(packed.answer.head.contains("content-encoding: gzip"));
+
+        let mut fixture = Fixture::with_config(
+            serde_json::json!({"http2_enabled": true, "cache": {"enabled": true}, "security_headers": {}}),
+            serde_json::json!({"cache": {"enabled": true}}),
+        )
+        .await;
+        fixture.origin_replies(
+            b"HTTP/1.1 200 OK\r\nCache-Control: public, max-age=600\r\nContent-Length: 2\r\n\r\nok",
+        );
+        stream(&mut fixture, "GET", "/a", &[], true).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        for method in ["GET", "HEAD"] {
+            let hit = same_stream(&mut fixture, "hit", method, "/a", &[], 1).await;
+            assert_eq!(hit.log["cache_reason"], "cache_hit");
+        }
     }
 }

@@ -116,6 +116,7 @@ mod tests {
             http2: true,
             http2_settings: Some(crate::settings::Http2Connections::default()),
             h2c: false,
+            proxy_protocol: false,
             http3: Some(Settings::default()),
         };
         let active = [binding];
@@ -175,6 +176,7 @@ mod tests {
             http2: true,
             http2_settings: None,
             h2c: false,
+            proxy_protocol: false,
             http3: Some(Settings::default()),
         };
         let local = Some("192.0.2.2:443".parse().unwrap());
@@ -200,6 +202,7 @@ mod tests {
             http2: true,
             http2_settings: Some(crate::settings::Http2Connections::default()),
             h2c: false,
+            proxy_protocol: false,
             http3: Some(Settings::default()),
         };
         assert!(!listeners_require_restart(&[active], &[active]));

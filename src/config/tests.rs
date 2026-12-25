@@ -243,6 +243,21 @@ mod tests {
         assert!(api.backend.is_some());
     }
 
+    /// Older releases reject unknown fields, so a rollback needs a configuration without the
+    /// settings that are not used.
+    #[test]
+    fn unused_new_settings_are_not_written() {
+        let mut config = demo_config("127.0.0.1:9000".parse().unwrap());
+        config.web_services.push(Default::default());
+        config.streams.push(Default::default());
+        config.listeners = crate::settings::Listeners::from_startup(
+            "127.0.0.1:80".parse().unwrap(),
+            Some("127.0.0.1:443".parse().unwrap()),
+        );
+        let text = serde_json::to_string(&config).unwrap();
+        assert!(!text.contains("proxy_protocol") && !text.contains("file_cache"), "{text}");
+    }
+
     #[test]
     fn one_web_service_can_be_reused_by_multiple_vhosts() {
         let tmp = tempfile::TempDir::new().unwrap();
@@ -494,6 +509,7 @@ mod tests {
                 http2: true,
                 http2_settings: Some(crate::settings::Http2Connections::default()),
                 h2c: false,
+                proxy_protocol: false,
                 http3: None,
             },
             additional_addresses: vec![],
@@ -510,6 +526,7 @@ mod tests {
                 http2: true,
                 http2_settings: Some(crate::settings::Http2Connections::default()),
                 h2c: false,
+                proxy_protocol: false,
                 http3: None,
             },
             additional_addresses: vec![],

@@ -20,7 +20,10 @@ use std::{
     io,
     mem::MaybeUninit,
     pin::Pin,
-    sync::{Arc, Mutex, Weak},
+    sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc, Mutex, Weak,
+    },
     task::{ready, Context, Poll, Waker},
     time::{Duration, Instant},
 };
@@ -63,10 +66,22 @@ pub(crate) fn spare_headers() -> HeaderMap {
         .with_borrow_mut(Vec::pop)
         .unwrap_or_else(|| HeaderMap::with_capacity(24))
 }
+/// A copy with room for `more` headers, in a map that was used before when available.
+pub(crate) fn copy_headers(from: &HeaderMap, more: usize) -> HeaderMap {
+    let mut headers = spare_headers();
+    headers.reserve(from.len() + more);
+    for (name, value) in from {
+        headers.append(name.clone(), value.clone());
+    }
+    headers
+}
 pub(crate) fn recycle_headers(mut headers: HeaderMap) {
-    headers.clear();
-    if headers.capacity() <= 96 {
-        SPARE_HEADERS.with_borrow_mut(|spare| {
+    // Small ones would only have to grow again.
+    if (16..=96).contains(&headers.capacity()) {
+        headers.clear();
+        // Fails only while the thread ends.
+        let _ = SPARE_HEADERS.try_with(|spare| {
+            let mut spare = spare.borrow_mut();
             if spare.len() < 64 {
                 spare.push(headers);
             }
@@ -288,7 +303,7 @@ fn parse_head(buf: &mut BytesMut, head_request: bool) -> Result<Option<Head>, He
             return Ok(None);
         }
         let mut lines = [const { MaybeUninit::uninit() }; MAX_HEADERS];
-        let mut spans = [[0u32; 4]; MAX_HEADERS];
+        let mut spans = [const { MaybeUninit::<[u32; 4]>::uninit() }; MAX_HEADERS];
         let mut parsed = httparse::Response::new(&mut []);
         let base = buf.as_ptr() as usize;
         let used = match httparse::ParserConfig::default().parse_response_with_uninit_headers(
@@ -327,7 +342,7 @@ fn parse_head(buf: &mut BytesMut, head_request: bool) -> Result<Option<Head>, He
                 [] => name_end,
                 value => value.as_ptr() as usize - base,
             };
-            *span = [name, name_end, value, value + line.value.len()].map(|at| at as u32);
+            span.write([name, name_end, value, value + line.value.len()].map(|at| at as u32));
         }
         let block = buf.split_to(used).freeze();
         if status.is_informational() && status != StatusCode::SWITCHING_PROTOCOLS {
@@ -346,6 +361,8 @@ fn parse_head(buf: &mut BytesMut, head_request: bool) -> Result<Option<Head>, He
         let headers = response.headers_mut();
         headers.reserve(count + 4);
         for span in &spans[..count] {
+            // SAFETY: the loop above wrote the first `count` spans.
+            let span = unsafe { span.assume_init() };
             let [name, name_end, value, value_end] = span.map(|at| at as usize);
             headers.append(
                 HeaderName::from_bytes(&block[name..name_end])
@@ -412,6 +429,8 @@ fn parse_head(buf: &mut BytesMut, head_request: bool) -> Result<Option<Head>, He
 }
 
 struct RawConnection {
+    /// Place whose event loop the socket is registered with.
+    home: usize,
     io: Io,
     buf: BytesMut,
     read_size: usize,
@@ -420,6 +439,11 @@ impl RawConnection {
     /// Reads once into the buffer; `0` is the end of the stream.
     fn poll_fill(&mut self, cx: &mut Context<'_>, wanted: u64) -> Poll<io::Result<usize>> {
         let size = (wanted.min(MAX_READ as u64) as usize).max(self.read_size);
+        // Back to the start of the buffer, which is still in the processor cache. The buffer gets
+        // the stated room even if it has more, so a large response needs its full read size.
+        if self.buf.is_empty() {
+            let _ = self.buf.try_reclaim(size);
+        }
         if self.buf.capacity() - self.buf.len() < size.min(MIN_READ / 2) {
             self.buf.reserve(size);
         }
@@ -478,11 +502,14 @@ struct IdleConnection {
     connection: Box<RawConnection>,
     since: Instant,
 }
-#[derive(Default)]
-struct IdleSet {
-    connections: Vec<IdleConnection>,
-    reaper: bool,
-}
+/// With this limit, the largest one the configuration allows, connections above it stay open
+/// while they are in use and are closed once they were idle for `UNUSED`. Closing them at once
+/// would open new ones all the time when more requests than that run in parallel.
+const LARGEST_LIMIT: usize = 64;
+const MAX_KEPT: usize = 4096;
+/// An idle connection of another place is taken over only after this time: under load every
+/// place soon has its own.
+const UNUSED: Duration = Duration::from_secs(1);
 
 pub(crate) struct InlinePool {
     connector: TimedConnector,
@@ -490,7 +517,10 @@ pub(crate) struct InlinePool {
     max_buffer_bytes: usize,
     idle_timeout: Duration,
     max_idle: usize,
-    idle: Mutex<IdleSet>,
+    /// Idle connections by place, see `server::workers`.
+    idle: Box<[Mutex<Vec<IdleConnection>>]>,
+    idle_total: AtomicUsize,
+    reaper: AtomicBool,
 }
 impl InlinePool {
     pub(super) fn new(
@@ -499,25 +529,62 @@ impl InlinePool {
         idle_timeout: Duration,
         max_idle: usize,
     ) -> Arc<Self> {
+        let places = crate::server::workers::places();
+        Self::with_places(connector, max_buffer_bytes, idle_timeout, max_idle, places)
+    }
+
+    fn with_places(
+        connector: TimedConnector,
+        max_buffer_bytes: usize,
+        idle_timeout: Duration,
+        max_idle: usize,
+        places: usize,
+    ) -> Arc<Self> {
         Arc::new(Self {
             destination: connector.destination.clone(),
             connector,
             max_buffer_bytes,
             idle_timeout,
             max_idle,
-            idle: Mutex::default(),
+            idle: (0..places)
+                .map(|_| Mutex::default())
+                .collect(),
+            idle_total: AtomicUsize::new(0),
+            reaper: AtomicBool::new(false),
         })
+    }
+
+    fn place(&self, place: usize) -> std::sync::MutexGuard<'_, Vec<IdleConnection>> {
+        self.idle[place.min(self.idle.len() - 1)]
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
     }
 
     fn checkout(&self) -> Option<Box<RawConnection>> {
         let now = Instant::now();
+        let here = crate::server::workers::current();
+        self.take(here, now, Duration::ZERO).or_else(|| {
+            if self.idle_total.load(Ordering::Relaxed) == 0 {
+                return None;
+            }
+            (0..self.idle.len())
+                .filter(|place| *place != here)
+                .find_map(|place| self.take(place, now, UNUSED))
+        })
+    }
+
+    /// The connection of `place` that was used last, if it is idle for at least `unused`.
+    fn take(&self, place: usize, now: Instant, unused: Duration) -> Option<Box<RawConnection>> {
         loop {
-            let mut idle = self
-                .idle
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .connections
-                .pop()?;
+            let mut idle = {
+                let mut connections = self.place(place);
+                let last = connections.last()?;
+                if now.saturating_duration_since(last.since) < unused {
+                    return None;
+                }
+                connections.pop()?
+            };
+            self.idle_total.fetch_sub(1, Ordering::Relaxed);
             if now.saturating_duration_since(idle.since) <= self.idle_timeout
                 && idle.connection.reusable()
             {
@@ -534,35 +601,57 @@ impl InlinePool {
         if connection.buf.capacity() > 2 * MIN_READ {
             connection.buf = BytesMut::new();
         }
-        let mut idle = self.idle.lock().unwrap_or_else(|e| e.into_inner());
-        if idle.connections.len() >= self.max_idle {
+        let limit = if self.max_idle >= LARGEST_LIMIT {
+            MAX_KEPT
+        } else {
+            self.max_idle
+        };
+        if self.idle_total.fetch_add(1, Ordering::Relaxed) >= limit {
+            self.idle_total.fetch_sub(1, Ordering::Relaxed);
             return;
         }
-        idle.connections.push(IdleConnection {
+        let home = connection.home;
+        self.place(home).push(IdleConnection {
             connection,
             since: Instant::now(),
         });
-        if !std::mem::replace(&mut idle.reaper, true) {
+        if !self.reaper.load(Ordering::Relaxed) && !self.reaper.swap(true, Ordering::AcqRel) {
             tokio::spawn(reap_idle(Arc::downgrade(self)));
         }
     }
 
-    /// Closes expired connections and those already closed by the backend. Returns `false`
-    /// when nothing is left to watch.
+    /// Closes expired and surplus connections and those already closed by the backend. Returns
+    /// `false` when nothing is left to watch.
     fn reap(&self) -> bool {
-        let mut closed = Vec::new();
-        let mut idle = self.idle.lock().unwrap_or_else(|e| e.into_inner());
-        let mut index = 0;
-        while index < idle.connections.len() {
-            let item = &mut idle.connections[index];
-            if item.since.elapsed() <= self.idle_timeout && item.connection.reusable() {
-                index += 1;
-            } else {
-                closed.push(idle.connections.remove(index));
+        let mut surplus = self
+            .idle_total
+            .load(Ordering::Relaxed)
+            .saturating_sub(self.max_idle);
+        for place in 0..self.idle.len() {
+            let mut closed = Vec::new();
+            let mut connections = self.place(place);
+            let mut index = 0;
+            // The oldest come first.
+            while index < connections.len() {
+                let item = &mut connections[index];
+                let idle = item.since.elapsed();
+                let unneeded = surplus > 0 && idle >= UNUSED;
+                if !unneeded && idle <= self.idle_timeout && item.connection.reusable() {
+                    index += 1;
+                } else {
+                    surplus = surplus.saturating_sub(1);
+                    closed.push(connections.remove(index));
+                }
             }
+            drop(connections);
+            self.idle_total.fetch_sub(closed.len(), Ordering::Relaxed);
         }
-        idle.reaper = !idle.connections.is_empty();
-        idle.reaper
+        if self.idle_total.load(Ordering::Acquire) > 0 {
+            return true;
+        }
+        self.reaper.store(false, Ordering::Release);
+        // A connection may have come back in the meantime and seen the old state.
+        self.idle_total.load(Ordering::Acquire) > 0 && !self.reaper.swap(true, Ordering::AcqRel)
     }
 
     async fn connect(&self) -> Result<Box<RawConnection>, InlineError> {
@@ -575,17 +664,20 @@ impl InlinePool {
             .await
             .map_err(InlineError::Connect)?;
         Ok(Box::new(RawConnection {
+            home: crate::server::workers::current(),
             io: TokioIo::new(io),
             buf: BytesMut::new(),
             read_size: MIN_READ,
         }))
     }
 
-    /// Sends a complete GET or HEAD request head and waits for the response head.
+    /// Sends a complete request and waits for the response head. Only a request that is safe to
+    /// repeat may set `replay`.
     pub(crate) async fn exchange(
         self: &Arc<Self>,
         request: &[u8],
         head_request: bool,
+        replay: bool,
     ) -> Result<Response<UpstreamBody>, InlineError> {
         let mut pooled = true;
         let (connection, head) = loop {
@@ -601,7 +693,7 @@ impl InlinePool {
                 // The backend closed a kept-alive connection while the request was on its way.
                 // GET and HEAD are safe to repeat, once, on a new connection (RFC 9112 9.3.1).
                 Err(HeadError::Closed | HeadError::Io(_))
-                    if reused && connection.buf.is_empty() =>
+                    if replay && reused && connection.buf.is_empty() =>
                 {
                     pooled = false;
                 }
@@ -633,12 +725,13 @@ impl InlinePool {
         });
         write_title_case_headers(&mut head, request.headers());
         head.extend_from_slice(b"\r\n");
-        self.exchange(&head, request.method() == Method::HEAD).await
+        self.exchange(&head, request.method() == Method::HEAD, true)
+            .await
     }
 
     #[cfg(test)]
     pub(super) fn idle_count(&self) -> usize {
-        self.idle.lock().unwrap().connections.len()
+        self.idle_total.load(Ordering::Relaxed)
     }
 }
 

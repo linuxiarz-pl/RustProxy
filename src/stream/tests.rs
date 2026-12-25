@@ -33,6 +33,7 @@ mod tests {
                 http2: false,
                 http2_settings: None,
                 h2c: false,
+                proxy_protocol: false,
                 http3: None,
             },
             additional_addresses: Vec::new(),
@@ -83,6 +84,7 @@ mod tests {
             http2: true,
             http2_settings: Some(crate::settings::Http2Connections::default()),
             h2c: false,
+            proxy_protocol: false,
             http3: Some(crate::http3::Settings::default()),
         };
         let mut hosts = vec![
@@ -365,6 +367,48 @@ mod pool_regression {
         assert_eq!(view.backends[0].active, 0);
         assert_eq!(view.backends[0].bytes_in, Some(4));
         assert_eq!(view.backends[0].bytes_out, Some(4));
+    }
+
+    #[tokio::test]
+    async fn tcp_relay_reads_and_sends_proxy_headers() {
+        use crate::proxy_protocol::{header, read, Version};
+        let upstream = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let upstream_addr = upstream.local_addr().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut host = host_with_pool(Protocol::Tcp);
+        host.listen = listener.local_addr().unwrap();
+        host.backends = vec![backend("echo", upstream_addr.port())];
+        host.accept_proxy_protocol = true;
+        host.send_proxy_protocol = Some(Version::V2);
+        host.proxy_senders = vec!["127.0.0.0/8".parse().unwrap()];
+        let metrics = Arc::new(Metrics::default());
+        let stop = CancellationToken::new();
+        tokio::spawn(serve_tcp(
+            host.clone(),
+            listener,
+            stop.clone(),
+            Duration::from_secs(1),
+            metrics.clone(),
+            None,
+        ));
+        let sender: SocketAddr = "192.0.2.7:50000".parse().unwrap();
+        let mut client = TcpStream::connect(host.listen).await.unwrap();
+        let mut bytes = header(Version::V1, Some((sender, "198.51.100.1:25".parse().unwrap())));
+        bytes.extend_from_slice(b"PING");
+        client.write_all(&bytes).await.unwrap();
+        let (mut conn, _) = upstream.accept().await.unwrap();
+        assert_eq!(read(&mut conn).await.unwrap(), Some(sender));
+        let mut data = [0u8; 4];
+        conn.read_exact(&mut data).await.unwrap();
+        assert_eq!(&data, b"PING");
+        // A connection without the header is closed and counted.
+        let mut plain = TcpStream::connect(host.listen).await.unwrap();
+        plain.write_all(b"EHLO example.test\r\n").await.unwrap();
+        let mut rest = Vec::new();
+        let _ = plain.read_to_end(&mut rest).await;
+        assert!(rest.is_empty());
+        assert_eq!(metrics.errors.load(Ordering::Relaxed), 1);
+        stop.cancel();
     }
 
     #[tokio::test]

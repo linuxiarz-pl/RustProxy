@@ -64,6 +64,7 @@ pub fn compile_with_active(
     config.compression.validate().context("compression")?;
     config.server_header.validate().context("server_header")?;
     let forwarding = config.forwarding.compile().context("forwarding")?;
+    let proxy_senders = config.proxy_protocol.compile().context("proxy_protocol")?;
     ensure!(
         config.php_fpm_profiles.len() <= 128,
         "too many PHP-FPM profiles (max 128)"
@@ -234,6 +235,18 @@ pub fn compile_with_active(
         "configuration too large ({config_bytes} bytes, maximum {MAX_CONFIG_BYTES} bytes)"
     );
     let listeners = crate::vhost::listener_plan(&config, &desired_policy).context("listeners")?;
+    for listener in listeners.iter().filter(|listener| listener.proxy_protocol) {
+        ensure!(
+            !proxy_senders.is_empty(),
+            "listener {} expects the PROXY protocol, but proxy_protocol.trusted names no sender",
+            listener.address
+        );
+        ensure!(
+            listener.http3.is_none(),
+            "listener {} expects the PROXY protocol, which HTTP/3 does not carry; disable HTTP/3 there",
+            listener.address
+        );
+    }
     crate::stream::validate(
         &mut config.streams,
         &config.listeners,
@@ -245,6 +258,16 @@ pub fn compile_with_active(
             .then_some(config.prometheus.listen),
     )
     .context("streams")?;
+    for stream in &mut config.streams {
+        ensure!(
+            !stream.accept_proxy_protocol || !proxy_senders.is_empty(),
+            "stream {} expects the PROXY protocol, but proxy_protocol.trusted names no sender",
+            stream.id
+        );
+        if stream.accept_proxy_protocol {
+            stream.proxy_senders = proxy_senders.clone();
+        }
+    }
     for stream in &config.streams {
         if let Some(id) = stream.tls.as_ref().and_then(|tls| tls.certificate_id.as_deref()) {
             ensure!(
@@ -399,6 +422,11 @@ pub fn compile_with_active(
         web_php_services: web_services,
         vhost_metrics,
         forwarding,
+        sends_proxy_protocol: pools
+            .iter()
+            .flat_map(|pool| &pool.members)
+            .any(|member| member.backend.sends_proxy_protocol),
+        proxy_senders,
         quic_early_data: quic_tls.is_some() && effective_tls.policy.early_data,
         quic_tls,
         listeners,

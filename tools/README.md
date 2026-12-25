@@ -7,7 +7,7 @@ These files are not required by the running RustProxy proxy process.
 - `bench/bench.sh` compares RustProxy with Nginx and HAProxy on one machine
   (see [Performance](../docs/PERFORMANCE.md)); `bench/compare.sh` adds Envoy, Apache, lighttpd,
   Caddy and Traefik; `bench/paths.sh` compares RustProxy builds on uploads, large files, cache
-  hits, HTTP/2 and other request types; `pgo/build.sh` produces a profile-guided
+  hits, HTTP/2 and other request types; `bench/cores.sh` measures scaling over CPU cores; `pgo/build.sh` produces a profile-guided
   release binary, about 60-80% faster on the request path (`--features LIST` for a variant such
   as mimalloc, `--out FILE` to copy the result; `./dev.sh release-pgo` wraps it and installs
   `target/release/rust-proxy`).

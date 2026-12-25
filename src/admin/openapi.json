@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.54.0",
+    "version": "0.54.1",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -1222,6 +1222,20 @@
             "type": "object",
             "properties": {},
             "additionalProperties": true
+          },
+          "proxy_protocol": {
+            "type": "object",
+            "properties": {
+              "trusted": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "string"
+                },
+                "description": "IP addresses or CIDR networks that may name the client in a PROXY protocol header. Required when a listener has binding.proxy_protocol or a stream has accept_proxy_protocol."
+              }
+            },
+            "additionalProperties": false
           },
           "pages": {
             "type": "object",
@@ -2455,6 +2469,20 @@
             "minimum": 1,
             "maximum": 86400
           },
+          "accept_proxy_protocol": {
+            "type": "boolean",
+            "default": false,
+            "description": "TCP only: every connection starts with a PROXY protocol header from an address in proxy_protocol.trusted."
+          },
+          "send_proxy_protocol": {
+            "type": "string",
+            "enum": [
+              "v1",
+              "v2"
+            ],
+            "nullable": true,
+            "description": "TCP only: send the client address to the backend in a PROXY protocol header."
+          },
           "max_connections": {
             "type": "integer",
             "minimum": 1,
@@ -3015,6 +3043,15 @@
             "type": "string",
             "nullable": true,
             "description": "Additional private CA PEM used only when tls_verify=true."
+          },
+          "proxy_protocol": {
+            "type": "string",
+            "enum": [
+              "v1",
+              "v2"
+            ],
+            "nullable": true,
+            "description": "Send a PROXY protocol header with the client address on every backend connection. Needs HTTP/1.1; each request then uses its own connection."
           },
           "accept_local_listener_risk": {
             "type": "boolean",
@@ -7004,6 +7041,15 @@
             ],
             "default": "off",
             "description": "Linux TCP HTTP/1.1 kernel sendfile for eligible unmodified static GET responses. Transport-only; off by default."
+          },
+          "file_cache": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "off"
+            ],
+            "default": "auto",
+            "description": "Keep finished answers for files up to 256 KiB in memory (32 MiB for all Web Services). Files are checked for changes on every request."
           },
           "mime_types": {
             "type": "object",

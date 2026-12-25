@@ -33,27 +33,28 @@ pub struct Sample {
 }
 
 /// The values of one request, borrowed from a sample or from its access-log entry.
-struct Facts<'a> {
-    vhost: &'a str,
-    route: Option<&'a str>,
-    method: &'a str,
-    path: &'a str,
-    client_ip: Option<&'a str>,
-    status: u16,
-    duration_ms: u64,
-    request_bytes: u64,
-    response_bytes: u64,
-    cache: &'static str,
-    source: &'static str,
-    user_agent: Option<&'a str>,
-    country: Option<&'a str>,
+#[derive(Debug)]
+pub(crate) struct Facts<'a> {
+    pub(crate) vhost: &'a str,
+    pub(crate) route: Option<&'a str>,
+    pub(crate) method: &'a str,
+    pub(crate) path: &'a str,
+    pub(crate) client_ip: Option<&'a str>,
+    pub(crate) status: u16,
+    pub(crate) duration_ms: u64,
+    pub(crate) request_bytes: u64,
+    pub(crate) response_bytes: u64,
+    pub(crate) cache: &'static str,
+    pub(crate) source: &'static str,
+    pub(crate) user_agent: Option<&'a str>,
+    pub(crate) country: Option<&'a str>,
 }
 
 enum Item {
     Sample(Sample),
-    /// Shares the strings with the access log.
-    Entry {
-        entry: Arc<crate::logging::LogEntry>,
+    /// Shared with the log history.
+    Record {
+        record: crate::logging::Record,
         cache: &'static str,
         source: &'static str,
     },
@@ -62,25 +63,11 @@ impl Item {
     fn facts(&self) -> Facts<'_> {
         match self {
             Self::Sample(sample) => sample.facts(),
-            Self::Entry {
-                entry,
+            Self::Record {
+                record,
                 cache,
                 source,
-            } => Facts {
-                vhost: entry.vhost.as_deref().unwrap_or(""),
-                route: entry.route.as_deref(),
-                method: &entry.method,
-                path: &entry.path,
-                client_ip: entry.client_ip.as_deref(),
-                status: entry.status,
-                duration_ms: entry.duration_ms,
-                request_bytes: entry.request_bytes,
-                response_bytes: entry.response_bytes,
-                cache,
-                source,
-                user_agent: entry.user_agent.as_deref(),
-                country: entry.country.as_deref(),
-            },
+            } => record.facts(cache, source),
         }
     }
 }
@@ -350,15 +337,15 @@ impl Analytics {
         self.push_item(|| Item::Sample(make_sample()));
     }
 
-    /// Records a finished request from its access-log entry, which names a virtual host.
-    pub fn push_entry(
+    /// Counts a finished request of a virtual host.
+    pub(crate) fn push_record(
         &self,
-        entry: &Arc<crate::logging::LogEntry>,
+        record: crate::logging::Record,
         cache: &'static str,
         source: &'static str,
     ) {
-        self.push_item(|| Item::Entry {
-            entry: entry.clone(),
+        self.push_item(|| Item::Record {
+            record,
             cache,
             source,
         });

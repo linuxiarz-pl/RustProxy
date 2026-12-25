@@ -15,36 +15,55 @@ async fn http2_connection<I>(
 ) where
     I: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
-    let request_stop = stop.clone();
     let connection_metrics = lease.metrics.clone();
     let activity = H2ConnectionState::new();
-    let service_activity = activity.clone();
-    let service = service_fn(move |mut request: Request<Incoming>| {
-        let stream_lease = H2StreamLease::begin(service_activity.clone());
-        request.extensions_mut().insert(ConnectionExt {
-            peer: PeerAddr(peer),
-            local: LocalAddr(local),
-            transport,
-            formatted_peer: None,
+    let formatted_peer = Arc::new(crate::forwarding::PeerFormatting::new(peer, local));
+    let short = frontend_state.as_ref().map(|state| {
+        use crate::proxy::lean;
+        lean::Streams::new(lean::Connection {
+            state: state.clone(),
+            peer,
+            local,
+            tls: transport.tls,
+            http2: true,
+            formatted_peer: formatted_peer.clone(),
             lease: lease.clone(),
-            stop: ServerShutdown(request_stop.clone()),
-        });
-        let early = early_data_guard(&mut request);
-        let router = router.clone();
-        async move {
-            if let Some(response) = early {
-                return Ok(response.map(|body| Body::new(H2TrackedBody::new(body, stream_lease))));
+            stop: stop.clone(),
+            router: None,
+        })
+    });
+    let shared = Arc::new((router, short, formatted_peer, lease, stop.clone(), activity.clone()));
+    let service = service_fn(move |mut request: Request<Incoming>| {
+        let shared = shared.clone();
+        // One allocation instead of several copies of a large future.
+        Box::pin(async move {
+            let (router, short, formatted_peer, lease, stop, activity) = &*shared;
+            let mut stream_lease = H2StreamLease::begin(activity.clone());
+            if let Some(short) = short.as_ref().filter(|_| !lease.early_data_pending()) {
+                match short.respond(request, stream_lease).await {
+                    Ok(response) => return Ok(response),
+                    Err(rest) => (request, stream_lease) = *rest,
+                }
             }
-            router
-                .oneshot(request.map(Body::new))
-                .await
-                .map(|response| {
-                    response.map(|body| Body::new(H2TrackedBody::new(body, stream_lease)))
-                })
-        }
+            request.extensions_mut().insert(ConnectionExt {
+                peer: PeerAddr(peer),
+                local: LocalAddr(local),
+                transport,
+                formatted_peer: Some(formatted_peer.clone()),
+                lease: lease.clone(),
+                stop: ServerShutdown(stop.clone()),
+            });
+            let response = match early_data_guard(&mut request) {
+                Some(response) => Ok(response),
+                None => router.clone().oneshot(request.map(Body::new)).await,
+            };
+            response.map(|response| {
+                response.map(|body| Body::new(H2TrackedBody::new(body, stream_lease)))
+            })
+        })
     });
     let _active_http2 = ActiveHttp2Connection::begin(connection_metrics);
-    let stream = H2ActivityIo::new(stream, activity.clone());
+    let stream = H2BatchedIo::new(H2ActivityIo::new(stream, activity.clone()));
     let mut builder = http2::Builder::new(TokioExecutor::new());
     builder
         .timer(TokioTimer::new())

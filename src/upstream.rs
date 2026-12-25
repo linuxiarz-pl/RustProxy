@@ -29,7 +29,7 @@ pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
 mod client;
 mod inline_h1;
-pub(crate) use inline_h1::{recycle_headers, spare_headers, write_title_case_headers};
+pub(crate) use inline_h1::{copy_headers, recycle_headers, spare_headers, write_title_case_headers};
 pub use inline_h1::{UpstreamBody, UpstreamBodyError};
 pub use client::{
     client, client_with_keepalive, client_with_timeout, is_graceful_h2_goaway, ClientRotationStats,
@@ -187,7 +187,36 @@ impl Service<Name> for GuardedResolver {
         })
     }
 }
-type InnerConnector = HttpsConnector<HttpConnector<GuardedResolver>>;
+/// Opens the connection and sends the PROXY protocol header, before TLS.
+#[derive(Clone, Debug)]
+pub struct HeaderConnector {
+    inner: HttpConnector<GuardedResolver>,
+    version: Option<crate::proxy_protocol::Version>,
+}
+impl Service<Uri> for HeaderConnector {
+    type Response = <HttpConnector<GuardedResolver> as Service<Uri>>::Response;
+    type Error = BoxError;
+    type Future =
+        Pin<Box<dyn Future<Output = std::result::Result<Self::Response, BoxError>> + Send>>;
+    fn poll_ready(&mut self, cx: &mut TaskContext<'_>) -> Poll<std::result::Result<(), BoxError>> {
+        self.inner.poll_ready(cx).map_err(Into::into)
+    }
+    fn call(&mut self, uri: Uri) -> Self::Future {
+        let connected = self.inner.call(uri);
+        // Read here: the future may be polled outside the scope of the request.
+        let header = self
+            .version
+            .map(|version| crate::proxy_protocol::header(version, crate::proxy_protocol::current()));
+        Box::pin(async move {
+            let mut stream = connected.await?;
+            if let Some(header) = header {
+                tokio::io::AsyncWriteExt::write_all(stream.inner_mut(), &header).await?;
+            }
+            Ok(stream)
+        })
+    }
+}
+type InnerConnector = HttpsConnector<HeaderConnector>;
 #[derive(Clone, Debug)]
 pub struct TimedConnector {
     inner: InnerConnector,

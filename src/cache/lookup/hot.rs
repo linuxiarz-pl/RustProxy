@@ -1,5 +1,19 @@
 impl Cache {
+    /// A fresh `200` answer from memory, without any other effect than counting the hit.
+    /// Everything else is left to `get_tiered`.
+    pub fn get_fresh(&self, ticket: &Ticket) -> Option<Hit> {
+        self.lookup_hot(ticket, false, true)
+    }
+    /// Counts an answer that the cache was asked for and may not store.
+    pub fn count_miss(&self) {
+        self.counters.misses.fetch_add(1, Ordering::Relaxed);
+    }
     fn get_hot(&self, ticket: &Ticket, count_miss: bool) -> Option<Hit> {
+        self.lookup_hot(ticket, count_miss, false)
+    }
+    fn lookup_hot(&self, ticket: &Ticket, count_miss: bool, only_fresh: bool) -> Option<Hit> {
+        // Every core asks here for every request: only the lookup itself holds the lock.
+        let now = Instant::now();
         let mut store = self.store.lock().unwrap_or_else(|e| e.into_inner());
         if store.revision != ticket.revision
             || store.generation != ticket.generation
@@ -14,10 +28,11 @@ impl Cache {
             return None;
         }
         if let Some(storage_key) = matching_hot_key(&store, ticket) {
-            let banned = store
-                .entries
-                .get(&storage_key)
-                .is_some_and(|entry| self.hot_entry_banned(&storage_key, entry));
+            let banned = self.ban_rule_count.load(Ordering::Acquire) != 0
+                && store
+                    .entries
+                    .get(&storage_key)
+                    .is_some_and(|entry| self.hot_entry_banned(&storage_key, entry));
             if banned {
                 store.remove(&storage_key);
                 if count_miss {
@@ -28,10 +43,13 @@ impl Cache {
                 return None;
             }
             let entry = store.entries.get(&storage_key)?;
-            let resident_age_seconds = hot_resident_age(entry).as_secs();
+            let resident_age_seconds = entry
+                .resident_age_base
+                .saturating_add(now.saturating_duration_since(entry.resident_since))
+                .as_secs();
             let age = entry
                 .initial_age
-                .saturating_add(entry.received.elapsed())
+                .saturating_add(now.saturating_duration_since(entry.received))
                 .as_secs();
             let state = cache_state(
                 age,
@@ -42,14 +60,17 @@ impl Cache {
                 entry.requires_revalidation,
                 ticket.freshness_headers(),
             );
+            if only_fresh
+                && (!state.servable()
+                    || state.stale()
+                    || state.background_revalidate()
+                    || cached_status(&entry.headers) != StatusCode::OK)
+            {
+                return None;
+            }
             if state.servable() {
-                let promote = store
-                    .entries
-                    .get(&storage_key)
-                    .is_some_and(|entry| {
-                        store.sequence.saturating_sub(entry.sequence)
-                            > (store.entries.len() as u64) / 8
-                    });
+                let promote = store.sequence.saturating_sub(entry.sequence)
+                    > (store.entries.len() as u64) / 8;
                 let sequence = if promote { store.next_sequence() } else { 0 };
                 let (
                     old_sequence,
@@ -65,7 +86,7 @@ impl Cache {
                     let entry = store.entries.get_mut(&storage_key)?;
                     let old_sequence = entry.sequence;
                     entry.hits = entry.hits.saturating_add(1);
-                    entry.last_access = Instant::now();
+                    entry.last_access = now;
                     if promote {
                         entry.sequence = sequence;
                     }
@@ -85,8 +106,8 @@ impl Cache {
                     store.lru.remove(&old_sequence);
                     store.lru.insert(sequence, storage_key);
                 }
-                self.counters.hits.fetch_add(1, Ordering::Relaxed);
                 drop(store);
+                self.counters.hits.fetch_add(1, Ordering::Relaxed);
 
                 let mut response = Response::new(Body::from(body.clone()));
                 *response.headers_mut() = headers.as_ref().clone();

@@ -308,7 +308,7 @@ fn second_precision(value: SystemTime) -> Option<SystemTime> {
         .map(|duration| UNIX_EPOCH + Duration::from_secs(duration.as_secs()))
 }
 
-fn not_modified(headers: &HeaderMap, etag: Option<&str>, modified: Option<SystemTime>) -> bool {
+pub(super) fn not_modified(headers: &HeaderMap, etag: Option<&str>, modified: Option<SystemTime>) -> bool {
     if let (Some(etag), Some(value)) = (etag, headers.get(IF_NONE_MATCH)) {
         return if_none_match_matches(value, etag);
     }

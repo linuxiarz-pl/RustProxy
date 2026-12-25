@@ -31,6 +31,11 @@ pub(crate) fn compile_backend_reusing(
         backend.tls_server_name.is_none() || url.scheme() == "https",
         "backend TLS server name can only be used with an https:// URL; remove the TLS server name or change the backend URL to HTTPS"
     );
+    ensure!(
+        backend.proxy_protocol.is_none()
+            || !matches!(backend.protocol, UpstreamProtocol::Http2 | UpstreamProtocol::H2),
+        "backend proxy_protocol needs HTTP/1.1: an HTTP/2 connection carries requests of many clients"
+    );
     let tls_server_name = backend
         .tls_server_name
         .as_deref()
@@ -120,6 +125,7 @@ pub(crate) fn compile_backend_reusing(
         preserve_host: backend.preserve_host,
         protocol: backend.protocol,
         tls_verify: backend.tls_verify,
+        sends_proxy_protocol: backend.proxy_protocol.is_some(),
         accept_local_listener_risk: backend.accept_local_listener_risk,
         targets_admin_listener,
         client,

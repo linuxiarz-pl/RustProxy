@@ -22,7 +22,7 @@ pub struct LogEntry {
     pub id: u64,
     pub request_id: String,
     pub time_ms: u64,
-    pub method: String,
+    pub method: std::borrow::Cow<'static, str>,
     pub host: String,
     pub path: String,
     pub http_version: &'static str,
@@ -57,16 +57,16 @@ pub struct SinkStats {
     pub loki_last_error: Option<String>,
 }
 
-#[allow(clippy::large_enum_variant)]
 enum HistoryEntry {
-    Owned(LogEntry),
-    Shared(Arc<LogEntry>),
+    Owned(Box<LogEntry>),
+    Shared(Record),
 }
 impl HistoryEntry {
-    fn entry(&self) -> &LogEntry {
+    fn entry(&self) -> LogEntry {
         match self {
-            Self::Owned(value) => value,
-            Self::Shared(value) => value.as_ref(),
+            Self::Owned(value) => LogEntry::clone(value),
+            Self::Shared(Record::Full(value)) => LogEntry::clone(value),
+            Self::Shared(Record::Finished(value)) => value.unpack(),
         }
     }
 }
@@ -243,7 +243,7 @@ impl Logs {
         if sink_permit.is_some() || loki_permit.is_some() {
             let shared = Arc::new(entry);
             let live = has_viewers.then(|| shared.as_ref().clone());
-            self.retain(HistoryEntry::Shared(shared.clone()));
+            self.retain(HistoryEntry::Shared(Record::Full(shared.clone())));
             if let Some(live) = live {
                 let _ = self.live.send(live);
             }
@@ -255,19 +255,33 @@ impl Logs {
             }
         } else {
             let live = has_viewers.then(|| entry.clone());
-            self.retain(HistoryEntry::Owned(entry));
+            self.retain(HistoryEntry::Owned(Box::new(entry)));
             if let Some(live) = live {
                 let _ = self.live.send(live);
             }
         }
     }
     /// Like `push`, for an entry that is also used elsewhere.
-    pub fn push_shared(&self, entry: Arc<LogEntry>) {
-        self.retain(HistoryEntry::Shared(entry.clone()));
+    /// Logs a finished request and returns the record for the traffic statistics.
+    pub(crate) fn push_finished(&self, entry: LogEntry) -> Record {
         if self.live.receiver_count() != 0 {
-            let _ = self.live.send(entry.as_ref().clone());
+            let _ = self.live.send(entry.clone());
         }
-        self.send_to_sinks(entry);
+        let small = Record::new(&entry);
+        let config = self.settings.load();
+        let sinks = config.file.enabled || config.logstash.enabled || config.loki.enabled;
+        let record = match small {
+            Some(record) if !sinks => record,
+            small => {
+                let full = Arc::new(entry);
+                if sinks {
+                    self.send_to_sinks(full.clone());
+                }
+                small.unwrap_or(Record::Full(full))
+            }
+        };
+        self.retain(HistoryEntry::Shared(record.clone()));
+        record
     }
     fn push_sink(&self, entry: LogEntry) {
         let config = self.settings.load();
@@ -365,7 +379,7 @@ impl Logs {
             id: 0,
             request_id: String::new(),
             time_ms: now_ms(),
-            method: String::new(),
+            method: "".into(),
             host: String::new(),
             path: String::new(),
             http_version,
@@ -402,7 +416,7 @@ impl Logs {
                     .iter()
                     .rev()
                     .take(limit.min(HISTORY_CAPACITY))
-                    .map(|item| item.entry().clone())
+                    .map(|item| item.entry())
                     .collect()
             })
             .unwrap_or_default()

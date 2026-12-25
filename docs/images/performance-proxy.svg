@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" font-family="'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif">
-<title>Reverse proxy performance</title><desc>RustProxy 0.54.0 is level with Nginx and HAProxy over HTTP and ahead over HTTPS.</desc>
+<title>Reverse proxy performance</title><desc>RustProxy 0.54.1 is level with Nginx and HAProxy over HTTP and ahead over HTTPS.</desc>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9" fill="none" stroke="#8a8a8a" stroke-width="1.6"/></marker></defs>
 <rect x=".5" y=".5" width="959" height="429" rx="10" fill="#ffffff" stroke="#d9d9d9"/>
 <text x="28" y="38" font-size="19" font-weight="600" fill="#191919" text-anchor="start">Reverse proxy performance</text>
@@ -7,60 +7,60 @@
 <text x="28" y="96" font-size="15" font-weight="600" fill="#191919" text-anchor="start">HTTP</text>
 <text x="146" y="126" font-size="13" fill="#191919" text-anchor="end">HAProxy</text>
 <path d="M156 112h232.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-232.0z" fill="#b4b4b4"/>
-<text x="400.0" y="126" font-size="13" fill="#191919" text-anchor="start">59,217</text>
-<text x="146" y="156" font-size="13" font-weight="600" fill="#191919" text-anchor="end">RustProxy 0.54.0</text>
-<path d="M156 142h224.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-224.0z" fill="#257de0"/>
-<text x="392.01337453771725" y="156" font-size="13" font-weight="600" fill="#191919" text-anchor="start">57,213</text>
-<text x="146" y="186" font-size="13" fill="#191919" text-anchor="end">Nginx</text>
-<path d="M156 172h220.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-220.4z" fill="#b4b4b4"/>
-<text x="388.35084519648075" y="186" font-size="13" fill="#191919" text-anchor="start">56,294</text>
-<text x="146" y="216" font-size="13" fill="#191919" text-anchor="end">RustProxy 0.53.2</text>
-<path d="M156 202h114.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-114.8z" fill="#9cc4f2"/>
-<text x="282.7910903963389" y="216" font-size="13" fill="#191919" text-anchor="start">29,807</text>
+<text x="400.0" y="126" font-size="13" fill="#191919" text-anchor="start">61,286</text>
+<text x="146" y="156" font-size="13" font-weight="600" fill="#191919" text-anchor="end">RustProxy 0.54.1</text>
+<path d="M156 142h227.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-227.0z" fill="#257de0"/>
+<text x="394.9554547531247" y="156" font-size="13" font-weight="600" fill="#191919" text-anchor="start">59,976</text>
+<text x="146" y="186" font-size="13" fill="#191919" text-anchor="end">RustProxy 0.54.0</text>
+<path d="M156 172h218.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-218.4z" fill="#9cc4f2"/>
+<text x="386.42208661031884" y="186" font-size="13" fill="#191919" text-anchor="start">57,760</text>
+<text x="146" y="216" font-size="13" fill="#191919" text-anchor="end">Nginx</text>
+<path d="M156 202h208.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-208.3z" fill="#b4b4b4"/>
+<text x="376.340697712365" y="216" font-size="13" fill="#191919" text-anchor="start">55,142</text>
 <text x="146" y="246" font-size="13" fill="#191919" text-anchor="end">lighttpd</text>
-<path d="M156 232h84.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-84.7z" fill="#b4b4b4"/>
-<text x="252.66987520475539" y="246" font-size="13" fill="#191919" text-anchor="start">22,249</text>
+<path d="M156 232h82.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-82.2z" fill="#b4b4b4"/>
+<text x="250.1808569657018" y="246" font-size="13" fill="#191919" text-anchor="start">22,380</text>
 <text x="146" y="276" font-size="13" fill="#191919" text-anchor="end">Apache httpd</text>
-<path d="M156 262h72.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-72.4z" fill="#b4b4b4"/>
-<text x="240.43487512032019" y="276" font-size="13" fill="#191919" text-anchor="start">19,179</text>
-<text x="146" y="306" font-size="13" fill="#191919" text-anchor="end">Traefik</text>
-<path d="M156 292h62.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-62.5z" fill="#b4b4b4"/>
-<text x="230.49941739703127" y="306" font-size="13" fill="#191919" text-anchor="start">16,686</text>
-<text x="146" y="336" font-size="13" fill="#191919" text-anchor="end">Envoy</text>
-<path d="M156 322h55.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-55.5z" fill="#b4b4b4"/>
-<text x="223.52506881469847" y="336" font-size="13" fill="#191919" text-anchor="start">14,936</text>
+<path d="M156 262h74.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-74.8z" fill="#b4b4b4"/>
+<text x="242.829683777698" y="276" font-size="13" fill="#191919" text-anchor="start">20,471</text>
+<text x="146" y="306" font-size="13" fill="#191919" text-anchor="end">Envoy</text>
+<path d="M156 292h56.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-56.4z" fill="#b4b4b4"/>
+<text x="224.44982540873934" y="306" font-size="13" fill="#191919" text-anchor="start">15,698</text>
+<text x="146" y="336" font-size="13" fill="#191919" text-anchor="end">Traefik</text>
+<path d="M156 322h55.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-55.1z" fill="#b4b4b4"/>
+<text x="223.1058969422054" y="336" font-size="13" fill="#191919" text-anchor="start">15,349</text>
 <text x="146" y="366" font-size="13" fill="#191919" text-anchor="end">Caddy</text>
-<path d="M156 352h44.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-44.4z" fill="#b4b4b4"/>
-<text x="212.36611108296603" y="366" font-size="13" fill="#191919" text-anchor="start">12,136</text>
+<path d="M156 352h44.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-44.7z" fill="#b4b4b4"/>
+<text x="212.73954899977156" y="366" font-size="13" fill="#191919" text-anchor="start">12,657</text>
 <path d="M156 106v272" stroke="#8a8a8a" stroke-width="1"/>
 <text x="494" y="96" font-size="15" font-weight="600" fill="#191919" text-anchor="start">HTTPS</text>
-<text x="612" y="126" font-size="13" font-weight="600" fill="#191919" text-anchor="end">RustProxy 0.54.0</text>
+<text x="612" y="126" font-size="13" font-weight="600" fill="#191919" text-anchor="end">RustProxy 0.54.1</text>
 <path d="M622 112h232.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-232.0z" fill="#257de0"/>
-<text x="866.0" y="126" font-size="13" font-weight="600" fill="#191919" text-anchor="start">50,846</text>
-<text x="612" y="156" font-size="13" fill="#191919" text-anchor="end">HAProxy</text>
-<path d="M622 142h213.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-213.6z" fill="#b4b4b4"/>
-<text x="847.5873028360146" y="156" font-size="13" fill="#191919" text-anchor="start">46,879</text>
-<text x="612" y="186" font-size="13" fill="#191919" text-anchor="end">Nginx</text>
-<path d="M622 172h195.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-195.4z" fill="#b4b4b4"/>
-<text x="829.4020375250757" y="186" font-size="13" fill="#191919" text-anchor="start">42,961</text>
-<text x="612" y="216" font-size="13" fill="#191919" text-anchor="end">RustProxy 0.53.2</text>
-<path d="M622 202h124.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-124.9z" fill="#9cc4f2"/>
-<text x="758.8888801478976" y="216" font-size="13" fill="#191919" text-anchor="start">27,769</text>
+<text x="866.0" y="126" font-size="13" font-weight="600" fill="#191919" text-anchor="start">54,249</text>
+<text x="612" y="156" font-size="13" fill="#191919" text-anchor="end">RustProxy 0.54.0</text>
+<path d="M622 142h216.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-216.2z" fill="#9cc4f2"/>
+<text x="850.1953215727478" y="156" font-size="13" fill="#191919" text-anchor="start">50,616</text>
+<text x="612" y="186" font-size="13" fill="#191919" text-anchor="end">HAProxy</text>
+<path d="M622 172h203.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-203.9z" fill="#b4b4b4"/>
+<text x="837.8969934929676" y="186" font-size="13" fill="#191919" text-anchor="start">47,789</text>
+<text x="612" y="216" font-size="13" fill="#191919" text-anchor="end">Nginx</text>
+<path d="M622 202h180.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-180.4z" fill="#b4b4b4"/>
+<text x="814.4009659164224" y="216" font-size="13" fill="#191919" text-anchor="start">42,388</text>
 <text x="612" y="246" font-size="13" fill="#191919" text-anchor="end">lighttpd</text>
-<path d="M622 232h82.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-82.3z" fill="#b4b4b4"/>
-<text x="716.308067497935" y="246" font-size="13" fill="#191919" text-anchor="start">18,595</text>
+<path d="M622 232h75.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-75.6z" fill="#b4b4b4"/>
+<text x="709.5715312724658" y="246" font-size="13" fill="#191919" text-anchor="start">18,291</text>
 <text x="612" y="276" font-size="13" fill="#191919" text-anchor="end">Traefik</text>
-<path d="M622 262h66.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-66.8z" fill="#b4b4b4"/>
-<text x="700.8102112260551" y="276" font-size="13" fill="#191919" text-anchor="start">15,256</text>
-<text x="612" y="306" font-size="13" fill="#191919" text-anchor="end">Apache httpd</text>
-<path d="M622 292h59.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-59.4z" fill="#b4b4b4"/>
-<text x="693.3745820713527" y="306" font-size="13" fill="#191919" text-anchor="start">13,654</text>
-<text x="612" y="336" font-size="13" fill="#191919" text-anchor="end">Envoy</text>
-<path d="M622 322h58.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-58.9z" fill="#b4b4b4"/>
-<text x="692.8500963694293" y="336" font-size="13" fill="#191919" text-anchor="start">13,541</text>
+<path d="M622 262h64.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-64.3z" fill="#b4b4b4"/>
+<text x="698.3042268060241" y="276" font-size="13" fill="#191919" text-anchor="start">15,701</text>
+<text x="612" y="306" font-size="13" fill="#191919" text-anchor="end">Envoy</text>
+<path d="M622 292h59.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-59.6z" fill="#b4b4b4"/>
+<text x="693.5710888679976" y="306" font-size="13" fill="#191919" text-anchor="start">14,613</text>
+<text x="612" y="336" font-size="13" fill="#191919" text-anchor="end">Apache httpd</text>
+<path d="M622 322h58.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-58.2z" fill="#b4b4b4"/>
+<text x="692.18769009567" y="336" font-size="13" fill="#191919" text-anchor="start">14,295</text>
 <text x="612" y="366" font-size="13" fill="#191919" text-anchor="end">Caddy</text>
-<path d="M622 352h48.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-48.0z" fill="#b4b4b4"/>
-<text x="682.0076308854187" y="366" font-size="13" fill="#191919" text-anchor="start">11,205</text>
+<path d="M622 352h44.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4h-44.4z" fill="#b4b4b4"/>
+<text x="678.4363582738853" y="366" font-size="13" fill="#191919" text-anchor="start">11,134</text>
 <path d="M622 106v272" stroke="#8a8a8a" stroke-width="1"/>
 <rect x="28" y="398" width="12" height="12" rx="3" fill="#257de0" stroke="#257de0"/>
 <text x="47" y="408" font-size="12" fill="#5c5c5c" text-anchor="start">this release</text>
@@ -68,5 +68,5 @@
 <text x="159" y="408" font-size="12" fill="#5c5c5c" text-anchor="start">previous release</text>
 <rect x="276" y="398" width="12" height="12" rx="3" fill="#b4b4b4" stroke="#b4b4b4"/>
 <text x="295" y="408" font-size="12" fill="#5c5c5c" text-anchor="start">other servers</text>
-<text x="932" y="408" font-size="12" fill="#5c5c5c" text-anchor="end">24 December 2026, tools/bench/compare.sh</text>
+<text x="932" y="408" font-size="12" fill="#5c5c5c" text-anchor="end">25 December 2026, tools/bench/compare.sh</text>
 </svg>

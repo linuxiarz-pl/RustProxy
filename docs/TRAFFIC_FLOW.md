@@ -28,11 +28,11 @@ This page shows which way a request takes through RustProxy, from the listener t
 
 | Variant | Path | Source of the answer |
 | --- | --- | --- |
-| [Simple GET or HEAD](#1-simple-request-short-path) | Short | Backend |
+| [Simple GET or HEAD, small upload](#1-simple-request-short-path) | Short | Backend |
 | [Any other HTTP request](#2-every-other-http-request-general-path) | General | Backend, cache, files or RustProxy |
-| [Cached content](#3-cache) | General | Cache, or backend and then cache |
-| [Static file or PHP](#4-web-service-static-files-and-php) | General | Web Service |
-| [Upload](#5-upload) | General | Backend |
+| [Cached content](#3-cache) | Short for hits in memory, otherwise general | Cache, or backend and then cache |
+| [Static file or PHP](#4-web-service-static-files-and-php) | Short for files, general for PHP | Web Service |
+| [Upload](#5-upload) | Short up to 64 KiB over HTTP/1.1, otherwise general | Backend |
 | [Login required](#6-login) | General | Login provider, then the normal source |
 | [WebSocket](#7-websocket) | General, then a tunnel | Backend |
 | [Backend failure](#8-backend-failure) | General | Another backend, stale copy, fallback or error |
@@ -50,11 +50,11 @@ An HTTP/1.1 connection, with or without TLS, starts here. One task handles the r
                 +--> statistics, access log
 ```
 
-The connection moves to the general path as soon as a request needs something else. The conditions are listed in [Performance](PERFORMANCE.md#the-short-request-path).
+Since 0.54.1 small files of a Web Service and hits in the memory cache take the same way, without a backend. A request that needs something else is answered by the general path; the connection then returns here, unless the request had a large body. Since 0.54.1 simple HTTP/2 requests take the short path too; Hyper handles their connection. The conditions are listed in [Performance](PERFORMANCE.md#the-short-request-path).
 
 ## 2. Every other HTTP request: general path
 
-HTTP/2 and HTTP/3 requests always use this path. The steps run in this order; a step that refuses or answers the request ends it, and the answer still gets response headers, statistics and a log entry (except the ACME challenge, which is answered before everything else).
+HTTP/3 requests always use this path. The steps run in this order; a step that refuses or answers the request ends it, and the answer still gets response headers, statistics and a log entry (except the ACME challenge, which is answered before everything else).
 
 ![Order of the steps on the general path](images/traffic-flow.svg)
 
@@ -146,7 +146,7 @@ Details: [Web Server](WEB_SERVER.md), [FastCGI and CGI](FASTCGI.md).
 
 ## 5. Upload
 
-The body is streamed to the backend while the client is still sending it.
+The body is streamed to the backend while the client is still sending it. Since 0.54.1 a body of up to 64 KiB over HTTP/1.1 is sent in one piece when it is complete, or streamed if that takes more than 50 ms.
 
 ```text
  client ==== body ====> RustProxy ==== body ====> backend

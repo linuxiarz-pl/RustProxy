@@ -385,7 +385,21 @@ fn main() -> Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    // `0` serves connections on the common runtime, as before 0.54.1.
+    let count = match std::env::var("RUST_PROXY_CONNECTION_WORKERS") {
+        Ok(value) => value
+            .parse()
+            .ok()
+            .filter(|count| *count <= 1024)
+            .context("RUST_PROXY_CONNECTION_WORKERS must be a number from 0 to 1024")?,
+        Err(_) => cores,
+    };
+    let workers = (count > 0)
+        .then(|| rust_proxy::server::workers::start(count))
+        .transpose()?;
     let result = runtime.block_on(application());
+    drop(workers);
     runtime.shutdown_timeout(Duration::from_secs(2));
     result
 }
@@ -431,17 +445,28 @@ async fn application() -> Result<()> {
     let console_router = error_log.clone();
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| "rust_proxy=info,warn".into());
+    // Both layers name the most detailed level they use. Otherwise every trace point of the HTTP/2
+    // and TLS libraries asks all filters for each frame, only to be refused.
+    let detail = filter
+        .max_level_hint()
+        .unwrap_or(tracing_subscriber::filter::LevelFilter::TRACE);
     tracing_subscriber::registry()
         .with(filter)
         .with(
             tracing_subscriber::fmt::layer()
                 .with_target(false)
                 .with_writer(rust_proxy::logging::RedactingStderr)
-                .with_filter(tracing_subscriber::filter::filter_fn(move |metadata| {
-                    console_router.console_enabled_for(metadata.level())
-                })),
+                .with_filter(
+                    tracing_subscriber::filter::filter_fn(move |metadata| {
+                        console_router.console_enabled_for(metadata.level())
+                    })
+                    .with_max_level_hint(detail),
+                ),
         )
-        .with(rust_proxy::logging::ErrorLogLayer::new(error_log))
+        .with(
+            rust_proxy::logging::ErrorLogLayer::new(error_log)
+                .with_filter(tracing_subscriber::filter::LevelFilter::WARN),
+        )
         .init();
     std::panic::set_hook(Box::new(|info| {
         let payload = if let Some(value) = info.payload().downcast_ref::<&str>() {

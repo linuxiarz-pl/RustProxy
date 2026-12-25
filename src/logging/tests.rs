@@ -49,6 +49,52 @@ mod tests {
     }
 
     #[test]
+    fn finished_requests_keep_every_field_in_the_small_form() {
+        let logs = Logs::default();
+        let mut plain = entry();
+        for text in [&mut plain.local_addr, &mut plain.tls_sni, &mut plain.sni] {
+            *text = None;
+        }
+        plain.websocket_bootstrap = None;
+        plain.websocket_phase = None;
+        plain.path = "/żółw?".into();
+        let mut sparse = plain.clone();
+        (sparse.vhost, sparse.route, sparse.backend) = (None, Some(String::new()), None);
+        (sparse.client_ip, sparse.user_agent, sparse.country) = (None, None, None);
+        (sparse.upstream_status, sparse.cache_effective_enabled) = (None, None);
+        for expected in [plain.clone(), sparse] {
+            let record = logs.push_finished(expected.clone());
+            assert!(matches!(record, Record::Finished(_)));
+            assert_eq!(
+                serde_json::to_value(&logs.recent()[0]).unwrap(),
+                serde_json::to_value(&expected).unwrap()
+            );
+            let full = Record::Full(Arc::new(expected));
+            assert_eq!(
+                format!("{:?}", record.facts("HIT", "cache")),
+                format!("{:?}", full.facts("HIT", "cache"))
+            );
+        }
+        let rare: [fn(&mut LogEntry); 5] = [
+            |entry| entry.upstream_error = Some("refused".into()),
+            |entry| entry.websocket_phase = Some("tunnel_closed"),
+            |entry| entry.redirect_host = Some("old".into()),
+            |entry| entry.method = String::from("PURGE").into(),
+            |entry| entry.user_agent = Some("x".repeat(70_000)),
+        ];
+        for change in rare {
+            let mut expected = plain.clone();
+            change(&mut expected);
+            let record = logs.push_finished(expected.clone());
+            assert!(matches!(record, Record::Full(_)));
+            assert_eq!(
+                serde_json::to_value(&logs.recent()[0]).unwrap(),
+                serde_json::to_value(&expected).unwrap()
+            );
+        }
+    }
+
+    #[test]
     fn json_format_can_map_and_add_static_fields() {
         let mut format = JsonFormat::default();
         format.fields.insert("http_status".into(), "status".into());
@@ -581,7 +627,7 @@ mod tests {
         let (finished, completion) = std::sync::mpsc::channel();
         let worker = {
             let mut history = logs.entries.lock().unwrap();
-            history.push_back(HistoryEntry::Owned(sentinel.clone()));
+            history.push_back(HistoryEntry::Owned(Box::new(sentinel.clone())));
             let worker = std::thread::spawn(move || {
                 producer.push(item);
                 finished.send(()).unwrap();
@@ -799,7 +845,7 @@ mod tests {
         logs.push(sample.clone());
         {
             let history = logs.entries.lock().unwrap();
-            assert!(matches!(history.back(), Some(HistoryEntry::Shared(_))));
+            assert!(matches!(history.back(), Some(HistoryEntry::Shared(Record::Full(_)))));
             assert_eq!(history.back().unwrap().entry().id, sample.id);
         }
         assert_eq!(

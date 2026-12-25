@@ -2,6 +2,66 @@
 
 RustProxy provides an optional shared HTTP response cache with a bounded in-memory **HOT** tier and optional persistent-disk **COLD** tier. Both the global cache and a Vhost's effective policy must permit caching. **COLD storage is disabled by default**, and newly created Vhosts do not automatically cache dynamic content.
 
+## How the cache works
+
+![Life of a cached object: fresh, grace, stale-if-error, removed](images/cache-lifecycle.svg)
+
+1. **Lookup.** The key is built from the scheme, host, path, query and the headers named in `Vary`. HOT (memory) is searched first, then COLD (disk) when it is enabled. An object found in COLD can return to HOT.
+2. **Fresh copy (HIT).** The answer comes from memory; the backend is not contacted.
+3. **Copy after its TTL, within grace (STALE).** The visitor gets the old copy at once and one background request refreshes it.
+4. **No copy (MISS).** The first request goes to the backend. Further requests for the same object wait for it instead of going to the backend (request collapsing).
+5. **Backend failure.** A copy that is too old for grace can still be served when `stale-if-error` allows it. Since 0.54.0 this also works when every member of the pool is out of service.
+
+The way of a whole request, including the cache, is shown in [Traffic flow](TRAFFIC_FLOW.md#3-cache).
+
+### Main settings and defaults
+
+| Setting (`cache.*`) | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Global switch. A Vhost can turn its cache on or off; without a value (`null`, or no `cache` section in JSON) it follows the global switch |
+| `max_bytes`, `max_entries`, `max_object_bytes` | 256 MiB, `4096`, 16 MiB | Limits of the memory tier (HOT) |
+| `default_ttl_seconds` | `0` | TTL when the backend gives none; `0` means do not cache such responses |
+| `max_ttl_seconds` | `86400` | Upper limit of every TTL |
+| `varnish_grace_seconds` | `60` | How long an expired copy is served while it is refreshed |
+| `collapse_enabled`, `collapse_wait_timeout_ms` | `true`, `1500` | One backend request for many simultaneous misses, and how long the others wait |
+| `stale_if_error_connection`, `_timeout`, `_dns`, `_tls`, `_statuses` | on; `500, 502, 503, 504` | Failures for which an old copy may be served |
+| `proactive_refresh_enabled` | `false` | Refresh popular objects shortly before they expire |
+| `cold_enabled` | `false` | Disk tier |
+| `store_compression` | `off` | Compress once before storing, one object for every client |
+| `cacheable_statuses` | `[200]` | Response codes that may be stored |
+
+The backend decides what is stored: with the default TTL of `0`, a response without `Cache-Control` or `Expires` is not cached. Set `"cache": { "enabled": false }` on a Vhost that must never be cached.
+
+Smallest configuration for headless mode:
+
+```json
+{
+  "cache": { "expose_cache_status": true },
+  "vhosts": [{
+    "id": "app",
+    "frontend": { "hosts": ["app.example.com"] },
+    "backends": [{ "id": "origin", "url": "http://10.0.0.10:8080", "allow_private": true }],
+    "cache": { "enabled": true }
+  }]
+}
+```
+
+The backend should send, for example, `Cache-Control: public, max-age=600`. Check with two identical requests: `curl -sI https://app.example.com/ | grep -i cache-status`.
+
+### What happens in typical situations
+
+Checked with 0.54.0, default settings and a backend that sends `max-age`:
+
+| Situation | Result |
+|---|---|
+| 50 simultaneous requests for one uncached object | 1 request to the backend |
+| Copy expired a moment ago, backend needs 1 s | Old copy in under 1 ms, refresh in the background |
+| Backend is down, fresh copy | Copy (`200`) |
+| Backend is down, copy within grace | Copy (`200`) |
+| Backend is down, object not cached | `503`, or the error fallback location |
+
+How fast hits are served: [Performance](PERFORMANCE.md#cache-hits).
+
 ### Cache controls in Settings
 
 The **Rules** subtab holds the conditional cache rules described in [Cache rules (VCL-style)](#cache-rules-vcl-style).

@@ -256,7 +256,11 @@
     const connectTimeout = field(g, "connect-timeout", "streamConnectTimeout", value.connect_timeout_seconds ?? 5, "number", { min: 1, max: 300, required: true });
     field(g, "idle-timeout", "streamIdleTimeout", value.idle_timeout_seconds ?? 300, "number", { min: 1, max: 86400, required: true });
     field(g, "max-connections", "streamMaxConnections", value.max_connections ?? 1024, "number", { min: 1, max: 65535, required: true });
-    const sync = () => { connectTimeout.disabled = protocol.value !== "tcp"; const tlsControl = read("stream-tls"); if (tlsControl) { if (protocol.value !== "tcp") tlsControl.value = ""; tlsControl.disabled = protocol.value !== "tcp"; } }; protocol.addEventListener("change", () => {
+    const acceptProxy = field(g, "accept-proxy-protocol", "acceptProxyProtocol", value.accept_proxy_protocol === true, "checkbox", { switch: true });
+    withInfo(acceptProxy.closest("label"), "acceptProxyProtocolHelp");
+    const sendProxy = field(g, "send-proxy-protocol", "sendProxyProtocol", value.send_proxy_protocol || "", "select", { values: [["", "vhOff"], ["v1", "proxyProtocolV1"], ["v2", "proxyProtocolV2"]] });
+    withInfo(sendProxy.closest("label"), "streamSendProxyProtocolHelp");
+    const sync = () => { connectTimeout.disabled = protocol.value !== "tcp"; if (protocol.value !== "tcp") { acceptProxy.checked = false; sendProxy.value = ""; } acceptProxy.disabled = sendProxy.disabled = protocol.value !== "tcp"; const tlsControl = read("stream-tls"); if (tlsControl) { if (protocol.value !== "tcp") tlsControl.value = ""; tlsControl.disabled = protocol.value !== "tcp"; } }; protocol.addEventListener("change", () => {
       sync();
       for (const row of backendList.children) {
         const mode = get(row, "backend-health-mode");
@@ -282,7 +286,8 @@
       id: str("id"), name: str("name"), enabled: yes("enabled"), protocol: str("protocol"),
       listener_id: readListenerId(), listen: readListen(), upstream: backends[0].address, backends, balance: str("balance"),
       metrics_enabled: optBool(str("stream-metrics")), tls: str("protocol") !== "tcp" || !str("stream-tls") ? null : str("stream-tls") === STREAM_TLS_DEFAULT ? {} : { certificate_id: str("stream-tls") }, connect_timeout_seconds: Number(str("connect-timeout") || 5),
-      idle_timeout_seconds: num("idle-timeout"), max_connections: num("max-connections")
+      idle_timeout_seconds: num("idle-timeout"), max_connections: num("max-connections"),
+      accept_proxy_protocol: yes("accept-proxy-protocol"), send_proxy_protocol: str("send-proxy-protocol") || null
     };
   }
   function suspendDraft() {

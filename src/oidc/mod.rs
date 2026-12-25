@@ -186,6 +186,7 @@ impl Settings {
             url: upstream_origin.clone(),
             allow_private: self.allow_private,
             accept_local_listener_risk: false,
+            proxy_protocol: None,
             preserve_host: false,
             protocol: UpstreamProtocol::Http1,
             address_allowlist: self.address_allowlist.clone(),

@@ -65,6 +65,8 @@ pub struct Config {
     pub diagnostic_headers: crate::settings::DiagnosticHeaders,
     #[serde(default)]
     pub forwarding: crate::forwarding::Settings,
+    #[serde(default, skip_serializing_if = "crate::proxy_protocol::Settings::is_empty")]
+    pub proxy_protocol: crate::proxy_protocol::Settings,
     #[serde(default, skip_serializing_if = "crate::tls::Settings::is_empty")]
     pub tls: crate::tls::Settings,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -179,6 +181,8 @@ pub struct Backend {
     pub tls_server_name: Option<String>,
     #[serde(default)]
     pub tls_verify: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy_protocol: Option<crate::proxy_protocol::Version>,
     pub id: String,
     pub url: String,
     #[serde(default)]
@@ -229,6 +233,7 @@ pub struct CompiledBackend {
     pub preserve_host: bool,
     pub protocol: UpstreamProtocol,
     pub tls_verify: bool,
+    pub sends_proxy_protocol: bool,
     pub accept_local_listener_risk: bool,
     pub targets_admin_listener: bool,
     pub health_probe: Option<Arc<CompiledBackend>>,
@@ -344,6 +349,10 @@ pub struct Snapshot {
     pub web_php_services: HashMap<String, Arc<crate::web_server::CompiledService>>,
     pub vhost_metrics: std::collections::BTreeMap<String, Arc<crate::metrics::VhostMetrics>>,
     pub forwarding: crate::forwarding::Compiled,
+    /// Trusted senders of PROXY protocol headers.
+    pub proxy_senders: Vec<ipnet::IpNet>,
+    /// A backend expects a PROXY protocol header.
+    pub sends_proxy_protocol: bool,
     pub quic_tls: Option<Arc<quinn::crypto::rustls::QuicServerConfig>>,
     pub quic_early_data: bool,
     pub listeners: Vec<crate::vhost::Listener>,

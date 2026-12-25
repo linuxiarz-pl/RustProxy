@@ -142,6 +142,7 @@ mod h2c_tests {
                 true,
                 None,
                 Http2Connections::default(),
+                None,
             )
             .await
             .unwrap();
@@ -214,6 +215,43 @@ mod h2c_tests {
         assert!(saw_goaway, "idle shutdown must send GOAWAY");
         stop.cancel();
         server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn accepted_sockets_do_not_block_and_know_their_peer() {
+        for address in ["127.0.0.1:0", "[::1]:0"] {
+            let Ok(listener) = std::net::TcpListener::bind(address) else {
+                continue; // No IPv6 on this machine.
+            };
+            let client = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+            let (stream, peer) = accept_nonblocking(&listener).unwrap();
+            assert_eq!(peer, client.local_addr().unwrap());
+            assert_eq!(peer, stream.peer_addr().unwrap());
+            let mut byte = [0];
+            let error = std::io::Read::read(&mut &stream, &mut byte).unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
+        }
+    }
+
+    /// The timer waits for a stream that is silent for longer than the idle time, and then for
+    /// the idle time after its end.
+    #[tokio::test]
+    async fn h2_idle_wait_continues_after_a_long_stream() {
+        let state = H2ConnectionState::new();
+        let idle = Duration::from_millis(40);
+        for _ in 0..3 {
+            let stream = H2StreamLease::begin(state.clone());
+            let wait = tokio::spawn(wait_for_h2_idle(state.clone(), idle));
+            tokio::time::sleep(Duration::from_millis(120)).await;
+            assert!(!wait.is_finished());
+            let ended = std::time::Instant::now();
+            drop(stream);
+            tokio::time::timeout(Duration::from_secs(5), wait)
+                .await
+                .expect("the end of the last stream was missed")
+                .unwrap();
+            assert!(ended.elapsed() >= Duration::from_millis(35));
+        }
     }
 
     #[tokio::test]
@@ -384,6 +422,7 @@ mod h2c_tests {
                 true,
                 None,
                 Http2Connections::default(),
+                None,
             )
             .await
             .unwrap();
@@ -399,5 +438,135 @@ mod h2c_tests {
         assert!(response.starts_with("HTTP/1.1 400"), "{response}");
         stop.cancel();
         server.await.unwrap();
+    }
+
+    /// Counts writes and accepts at most seven bytes at a time once `narrow` is set.
+    struct Recorder {
+        writes: Vec<Vec<u8>>,
+        narrow: bool,
+    }
+    impl AsyncWrite for Recorder {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            _: &mut TaskContext<'_>,
+            buf: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            let count = if self.narrow { buf.len().min(7) } else { buf.len() };
+            self.writes.push(buf[..count].to_vec());
+            Poll::Ready(Ok(count))
+        }
+        fn poll_flush(self: Pin<&mut Self>, _: &mut TaskContext<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+        fn poll_shutdown(self: Pin<&mut Self>, _: &mut TaskContext<'_>) -> Poll<io::Result<()>> {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn http2_frames_of_one_round_leave_together_and_in_order() {
+        use tokio::io::AsyncWriteExt;
+        for narrow in [false, true] {
+            let mut io = H2BatchedIo::new(Recorder {
+                writes: Vec::new(),
+                narrow,
+            });
+            let mut sent = Vec::new();
+            for size in [10usize, 300, 9_000, 9_000, 40_000, 5, H2_BATCH, 1] {
+                let part: Vec<u8> = (0..size).map(|i| (i % 251) as u8).collect();
+                io.write_all(&part).await.unwrap();
+                sent.extend_from_slice(&part);
+            }
+            io.flush().await.unwrap();
+            assert!(io.pending.is_empty());
+            assert_eq!(io.inner.writes.concat(), sent);
+            io.inner.writes.clear();
+            for part in [&b"one "[..], b"two "] {
+                io.write_all(part).await.unwrap();
+            }
+            assert!(io.inner.writes.is_empty(), "written with the flush");
+            io.write_all(b"three").await.unwrap();
+            io.shutdown().await.unwrap();
+            assert_eq!(io.inner.writes.concat(), b"one two three");
+            assert_eq!(io.inner.writes.len(), if narrow { 2 } else { 1 });
+        }
+    }
+
+    #[tokio::test]
+    async fn workers_serve_share_and_finish_connections() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (workers, running) = workers::Workers::spawn(2).unwrap();
+        let workers: &'static workers::Workers = Box::leak(Box::new(workers));
+        let router = Router::new()
+            .route(
+                "/place",
+                axum::routing::get(|| async {
+                    // A spawned task stays with its connection.
+                    let task = tokio::spawn(async { workers::current() });
+                    assert_eq!(task.await.unwrap(), workers::current());
+                    workers::current().to_string()
+                }),
+            )
+            .route(
+                "/slow",
+                axum::routing::get(|| async {
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                    "done"
+                }),
+            )
+            .route("/stuck", axum::routing::get(std::future::pending::<()>));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let stop = CancellationToken::new();
+        let listener = Acceptor::unregistered(listener, true).unwrap();
+        let server = tokio::spawn(workers.listen(accept_loop(
+            listener,
+            router,
+            stop.clone(),
+            Arc::new(Semaphore::new(8)),
+            Duration::from_millis(400),
+            None,
+            None,
+            false,
+            None,
+            Http2Connections::default(),
+            Some(workers),
+        )));
+        let mut clients = Vec::new();
+        let mut places = Vec::new();
+        for _ in 0..4 {
+            let mut client = tokio::net::TcpStream::connect(address).await.unwrap();
+            for _ in 0..2 {
+                client
+                    .write_all(b"GET /place HTTP/1.1\r\nHost: a\r\n\r\n")
+                    .await
+                    .unwrap();
+                let mut answer = vec![0; 1024];
+                let count = client.read(&mut answer).await.unwrap();
+                places.push(answer[count - 1]);
+            }
+            clients.push(client);
+        }
+        // Each connection stays where it is, and both workers have two of them.
+        for pair in places.chunks(2) {
+            assert_eq!(pair[0], pair[1]);
+        }
+        places.sort();
+        assert_eq!(places, *b"11112222");
+        clients[0].write_all(b"GET /slow HTTP/1.1\r\nHost: a\r\n\r\n").await.unwrap();
+        clients[1].write_all(b"GET /stuck HTTP/1.1\r\nHost: a\r\n\r\n").await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        stop.cancel();
+        let mut answer = String::new();
+        clients[0].read_to_string(&mut answer).await.unwrap();
+        assert!(answer.ends_with("done"), "{answer}");
+        tokio::time::timeout(Duration::from_secs(5), server)
+            .await
+            .expect("a stuck request does not hold the shutdown")
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert!(tokio::net::TcpStream::connect(address).await.is_err());
+        tokio::task::spawn_blocking(move || drop(running)).await.unwrap();
     }
 }

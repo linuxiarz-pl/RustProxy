@@ -46,8 +46,18 @@ For PHP applications, the separate **PHP-FPM pool user** needs its own access to
 | **Symlinks** | `deny` by default; `inside_root` is an explicit less restrictive policy. |
 | **Hardening** | Optional checks for common sensitive/attack paths and removal of selected server-identifying headers; not a full WAF. |
 
+### Small files in memory
+
+Since 0.54.1 RustProxy keeps the finished answer (headers and content) for files up to **256 KiB** in memory, at most **32 MiB** for all Web Services together. For larger files it keeps only the headers. This is on by default (`"file_cache": "auto"`) and can be turned off per Web Service in **Web Server / Edit service / Delivery**.
+
+- **Changes are visible at once.** Before every answer RustProxy compares the identity of the file (inode, size, modification and change time) with one system call. A changed, replaced or deleted file is never answered from memory. Once per second the file is opened again with all symlink and permission checks.
+- **Files changed in the last two seconds** are read from disk, because a second change could keep the same timestamp.
+- **Precompressed files** (`.br`, `.gz`) that appear or disappear are noticed in the same way. With live compression, a file is compressed once and the result is kept.
+- **Not used** for PHP and other scripts, with service rewrites, with `try_files` that does not start with `$uri`, and with `.htaccess` rules that depend on the request (rewrites, redirects, client addresses, `ExpiresActive`). Such services work as before.
+- **Not a shared cache.** It needs no TTL and no purge. The object cache of the Vhost is separate and not needed for static files. If it is on, it answers for the files it may store; all others are answered from here.
+
 ### Static delivery (`sendfile`)
-In **Web Server / Edit service / Delivery**, `sendfile` supports `off` (default) and `auto`. On **Linux**, eligible full static **GET** responses of at least **64 KiB** over **unencrypted HTTP/1.1** may use a kernel file-transfer path. TLS, HTTP/2, HTTP/3, ranged or transformed content, compressed responses and active object-cache responses keep the normal streaming path. This transport choice should not invalidate otherwise compatible cached objects. Measure on your own hardware before enabling it; see [Performance](PERFORMANCE.md). `sendfile` is intentionally not available over TLS: the kernel can only skip the copy to user space when it also encrypts the data (kTLS), which RustProxy does not use, so TLS responses are always encrypted in user space. Serving the same files over HTTPS through a second, cleartext Vhost does not avoid that encryption step.
+In **Web Server / Edit service / Delivery**, `sendfile` supports `off` (default) and `auto`. On **Linux**, eligible full static **GET** responses of at least **64 KiB** over **unencrypted HTTP/1.1** may use a kernel file-transfer path. TLS, HTTP/2, HTTP/3, ranged or transformed content, compressed responses and active object-cache responses keep the normal streaming path. This transport choice should not invalidate otherwise compatible cached objects. It matters for files larger than 256 KiB: on the test machine `auto` served them about twice as fast, see [Performance](PERFORMANCE.md#static-files). Smaller files are answered from memory. `sendfile` is intentionally not available over TLS: the kernel can only skip the copy to user space when it also encrypts the data (kTLS), which RustProxy does not use, so TLS responses are always encrypted in user space. Serving the same files over HTTPS through a second, cleartext Vhost does not avoid that encryption step.
 
 ## Rewrites and application presets
 

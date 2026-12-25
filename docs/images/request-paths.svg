@@ -14,11 +14,11 @@
 <rect x="416" y="100" width="156" height="72" rx="7" fill="#e4f0fd" stroke="#257de0"/>
 <text x="494.0" y="124.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">One task</text>
 <text x="494.0" y="141.0" font-size="12" fill="#5c5c5c" text-anchor="middle">route, IP rules,</text>
-<text x="494.0" y="158.0" font-size="12" fill="#5c5c5c" text-anchor="middle">headers, balancing</text>
+<text x="494.0" y="158.0" font-size="12" fill="#5c5c5c" text-anchor="middle">limits, balancing</text>
 <rect x="594" y="100" width="156" height="72" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
-<text x="672.0" y="124.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Backend</text>
-<text x="672.0" y="141.0" font-size="12" fill="#5c5c5c" text-anchor="middle">same task writes</text>
-<text x="672.0" y="158.0" font-size="12" fill="#5c5c5c" text-anchor="middle">and reads</text>
+<text x="672.0" y="124.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Source</text>
+<text x="672.0" y="141.0" font-size="12" fill="#5c5c5c" text-anchor="middle">backend, small file</text>
+<text x="672.0" y="158.0" font-size="12" fill="#5c5c5c" text-anchor="middle">or memory cache</text>
 <rect x="772" y="100" width="148" height="72" rx="7" fill="#e4f0fd" stroke="#257de0"/>
 <text x="846.0" y="124.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">One write</text>
 <text x="846.0" y="141.0" font-size="12" fill="#5c5c5c" text-anchor="middle">compression, log,</text>
@@ -27,8 +27,8 @@
 <text x="416" y="260" font-size="13" font-weight="600" fill="#5c5c5c" text-anchor="start">General path: every feature</text>
 <rect x="416" y="276" width="156" height="72" rx="7" fill="#e3f5ec" stroke="#1b8a5a"/>
 <text x="494.0" y="300.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Full pipeline</text>
-<text x="494.0" y="317.0" font-size="12" fill="#5c5c5c" text-anchor="middle">login, limits,</text>
-<text x="494.0" y="334.0" font-size="12" fill="#5c5c5c" text-anchor="middle">policies, cache</text>
+<text x="494.0" y="317.0" font-size="12" fill="#5c5c5c" text-anchor="middle">login, policies,</text>
+<text x="494.0" y="334.0" font-size="12" fill="#5c5c5c" text-anchor="middle">full cache</text>
 <rect x="594" y="276" width="156" height="72" rx="7" fill="#f4f4f4" stroke="#c4c4c4"/>
 <text x="672.0" y="300.0" font-size="14" font-weight="600" fill="#191919" text-anchor="middle">Any source</text>
 <text x="672.0" y="317.0" font-size="12" fill="#5c5c5c" text-anchor="middle">backend, cache,</text>

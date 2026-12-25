@@ -428,6 +428,9 @@ pub struct Listener {
     pub http2_settings: Option<crate::settings::Http2Connections>,
     #[serde(default)]
     pub h2c: bool,
+    /// Every connection starts with a PROXY protocol header from a trusted sender.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proxy_protocol: bool,
     pub http3: Option<crate::http3::Settings>,
 }
 impl<'de> Deserialize<'de> for Listener {
@@ -460,11 +463,13 @@ impl<'de> Deserialize<'de> for Listener {
             #[serde(default)]
             h2c: bool,
             #[serde(default)]
+            proxy_protocol: bool,
+            #[serde(default)]
             http3: H3,
         }
         let w = Wire::deserialize(deserializer)?;
         let http3 = match w.http3 {
-            H3::Auto => w.tls.then(crate::http3::Settings::default),
+            H3::Auto => (w.tls && !w.proxy_protocol).then(crate::http3::Settings::default),
             H3::Explicit(v) => v,
         };
         Ok(Self {
@@ -473,6 +478,7 @@ impl<'de> Deserialize<'de> for Listener {
             http2: w.http2,
             http2_settings: w.http2_settings,
             h2c: w.h2c,
+            proxy_protocol: w.proxy_protocol,
             http3,
         })
     }
@@ -512,6 +518,9 @@ pub struct PoolMember {
     pub tls_server_name: Option<String>,
     #[serde(default)]
     pub tls_verify: bool,
+    /// Send the client address in a PROXY protocol header on every backend connection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy_protocol: Option<crate::proxy_protocol::Version>,
     #[serde(default)]
     pub max_concurrent_requests: u32,
     #[serde(default)]
@@ -530,6 +539,7 @@ impl PoolMember {
             tls_ca_pem: self.tls_ca_pem.clone(),
             tls_server_name: self.tls_server_name.clone(),
             tls_verify: self.tls_verify,
+            proxy_protocol: self.proxy_protocol,
         }
     }
 }

@@ -20,7 +20,8 @@ The companion [VCL traffic cookbook](VCL_TRAFFIC_COOKBOOK.md) contains **12 VCL 
 | Multilingual/CORS/encoded responses | Preserve origin `Vary`; optional internal `vcl_hash` dimension | Origin must emit the complete downstream `Vary` dimensions |
 | Webhooks, SSE, transient errors | PASS, `beresp.uncacheable=true` | Retries, stale-if-error, streaming and backend failures are native behaviors |
 | Query tracking normalization | Recognized `regsuball` pattern, **with warning** | Prefer graphical Strip query params; arbitrary regex rewriting in the importer is unsupported. Custom Locations have separate path-only regex rewriting |
-| Negative cache, full VMOD, `vcl_hit`/`vcl_purge` | **No** | Not implemented as VCL in this release |
+| Negative cache | TTL per status in `vcl_backend_response` | The status must be listed in `cache.cacheable_statuses` |
+| Full VMOD, `vcl_hit`/`vcl_purge` | **No** | Not implemented as VCL in this release |
 
 ## Read this before deploying VCL
 
@@ -130,7 +131,7 @@ Do **not** use an unanchored regex such as `req.http.Cookie ~ "__cf_bm"` with `u
 | `beresp.keep`, `beresp.do_stream`, `beresp.storage`, `beresp.backend`, `beresp.status`, `beresp.reason`, `beresp.http.Set-Cookie = ...` | Not implemented as VCL assignments | No equivalent imported instruction. HTTP storage/encoding and upstream selection have separate RustProxy controls. |
 | `return(retry)`, `return(abandon)`, `return(error)`, `return(synth)` | Not implemented | Unsupported return warning. |
 
-The shared cache stores **HTTP status 200** responses only in this release. A positive TTL for `404`, `301`, `302` or `500` does **not** enable negative/redirect/error-response caching. Requests with `Authorization`, no-store signals, disallowed methods, access restrictions or invalid response headers are not made cacheable simply by a VCL lookup decision.
+By default the shared cache stores **HTTP status 200** responses only. A positive TTL for `404`, `301` or `302` takes effect only when the code is also listed in **Cacheable HTTP statuses** (`cache.cacheable_statuses`, since 0.50.0, see [Cache](CACHE.md#stored-object-rules)). `500` and other server errors except `501` are never stored. Requests with `Authorization`, no-store signals, disallowed methods, access restrictions or invalid response headers are not made cacheable simply by a VCL lookup decision.
 
 ## 6. Deliver-stage statements and header protection
 
@@ -192,7 +193,7 @@ These capabilities exist in RustProxy's JSON/graphical cache rules but should **
 | Varnish hit-for-pass / hit-for-miss objects and `beresp.keep` | **Intentionally not imported** | RustProxy has its own miss collapsing, revalidation and temporary uncacheable-fill handling; these are not Varnish object types. |
 | Custom backend/ACL/probe definitions in imported VCL | **Intentional configuration boundary** | Configure those as RustProxy backends/ACL profiles/health checks. The source blocks are explicitly warned/skipped. |
 | Unsafe or unsupported `return(pipe/restart/purge/synth)` | **Not implemented by VCL importer** | HTTP tunneling, administrative purge, synthetic responses and routing use separate native mechanisms, where available. |
-| Storing 3xx, 4xx and 5xx as shared cache objects | **Not implemented** | Status 200 only; no negative-cache guarantee. |
+| Storing 3xx and 4xx as shared cache objects | **Optional setting, not VCL** | `cache.cacheable_statuses`, default `[200]`; explicit freshness is required. Of the 5xx codes only `501` can be added. |
 | Varnish ESI, VCL body manipulation, edge includes, custom streaming hooks | **Not implemented** | No VCL capability to parse/modify response bodies. Use separate native transforms only where explicitly supported. |
 | Varnish backend retries, directors, storage stevedores, clustering/sharding via VCL | **Not implemented as VCL** | RustProxy has independent load balancing/upstream pools and HOT/COLD storage. |
 | Dynamic expressions, direct filesystem calls, networking from VCL, custom system functions | **Not implemented by design of the rule model** | No executable user-defined code or side effects at the VCL layer. |

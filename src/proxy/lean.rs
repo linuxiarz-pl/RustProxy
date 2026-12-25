@@ -1,9 +1,12 @@
-//! Short HTTP/1.1 path for simple reverse-proxy requests.
+//! Short HTTP/1.1 path for simple reverse-proxy requests and small files of a Web Service.
 //!
 //! The general path (Hyper, axum, `observe`, `forward`) supports every feature and pays for it
-//! on each request. This module serves only GET and HEAD requests without a body whose route
-//! needs nothing but routing, access rules, static header rules, balancing, statistics and logs.
-//! It uses the same functions for each of those steps.
+//! on each request. This module serves only GET and HEAD requests without a body, and uploads
+//! with a small body, whose route needs nothing but routing, access rules, static header rules,
+//! balancing, statistics and logs. It uses the same functions for each of those steps.
+//!
+//! HTTP/1.1 connections are served here from the first byte ([`serve`]). HTTP/2 stays with
+//! Hyper, which asks [`Streams::respond`] first for every request without a body.
 //!
 //! Everything else is handed over, never reimplemented:
 //! - a request that does not qualify goes to the general path together with the bytes already
@@ -13,13 +16,14 @@
 //!   retries, error pages, logs and health accounting have one implementation.
 //!
 //! No request byte is interpreted differently: heads are parsed by `httparse`, as in Hyper, and
-//! anything unusual (bodies, `Transfer-Encoding`, `Upgrade`, HTTP/1.0, malformed heads) is not
+//! anything unusual (large bodies, `Transfer-Encoding`, `Upgrade`, HTTP/1.0, malformed heads) is not
 //! answered here.
 use super::*;
 use crate::{
     balance::Selection,
     config::{CompiledFrontend, CompiledRoute, CompiledSource, Snapshot},
     forwarding::PeerFormatting,
+    server::{H2StreamLease, H2TrackedBody},
     upstream::{UpstreamBody, UpstreamError},
 };
 use bytes::BytesMut;
@@ -46,15 +50,22 @@ const MAX_HEAD_READS: usize = 8;
 const READ_SIZE: usize = 8 * 1024;
 /// Body data up to this size is copied behind the head and sent with one write.
 const COALESCE: usize = 16 * 1024;
+/// Larger uploads are streamed by the general path.
+const MAX_UPLOAD: usize = 64 * 1024;
+/// How long the rest of a small upload may take before the general path streams it.
+const UPLOAD_WAIT: Duration = Duration::from_millis(50);
 
 pub(crate) struct Connection {
     pub state: Arc<App>,
     pub peer: SocketAddr,
     pub local: SocketAddr,
     pub tls: bool,
+    pub http2: bool,
     pub formatted_peer: Arc<PeerFormatting>,
     pub lease: Arc<ConnectionLease>,
     pub stop: CancellationToken,
+    /// Answers single requests that need the general path; `None` moves the connection there.
+    pub router: Option<axum::Router>,
 }
 
 pub(crate) enum Outcome<I> {
@@ -78,6 +89,8 @@ pub(super) struct Attempt {
     pub started: Instant,
     pub sent: Instant,
     pub selection: Selection,
+    /// Bytes of the request body that went to the backend.
+    pub request_bytes: u64,
     pub result: AttemptResult,
 }
 pub(super) type AttemptResult =
@@ -119,18 +132,22 @@ struct Head {
     uri: Uri,
     headers: HeaderMap,
     keep_alive: bool,
+    /// Complete body of a small upload.
+    body: Bytes,
 }
 #[allow(clippy::large_enum_variant)]
 enum Parsed {
     Head(Head),
     Partial,
+    /// The head is complete, but this many bytes of the small body are still missing.
+    Upload(usize),
     /// Not for this path; `buf` still holds the request.
     Other,
 }
 
 fn parse_request(buf: &mut BytesMut) -> Parsed {
     let mut lines = [const { MaybeUninit::uninit() }; MAX_HEADERS];
-    let mut spans = [[0u32; 4]; MAX_HEADERS];
+    let mut spans = [const { MaybeUninit::<[u32; 4]>::uninit() }; MAX_HEADERS];
     let mut parsed = httparse::Request::new(&mut []);
     let base = buf.as_ptr() as usize;
     let used = match httparse::ParserConfig::default().parse_request_with_uninit_headers(
@@ -145,13 +162,29 @@ fn parse_request(buf: &mut BytesMut) -> Parsed {
     let method = match parsed.method {
         Some("GET") => Method::GET,
         Some("HEAD") => Method::HEAD,
+        Some("POST") => Method::POST,
+        Some("PUT") => Method::PUT,
+        Some("PATCH") => Method::PATCH,
+        Some("DELETE") => Method::DELETE,
         _ => return Parsed::Other,
     };
+    let upload = method != Method::GET && method != Method::HEAD;
     let (Some(1), Some(target)) = (parsed.version, parsed.path) else {
         return Parsed::Other;
     };
     if !target.starts_with('/') {
         return Parsed::Other;
+    }
+    let mut body = 0;
+    if upload {
+        body = match upload_length(parsed.headers) {
+            Ok(Some(length)) => length,
+            Ok(None) if method == Method::DELETE => 0,
+            _ => return Parsed::Other,
+        };
+        if buf.len() - used < body {
+            return Parsed::Upload(body - (buf.len() - used));
+        }
     }
     let target = target.as_ptr() as usize - base..target.as_ptr() as usize - base + target.len();
     let count = parsed.headers.len();
@@ -162,10 +195,10 @@ fn parse_request(buf: &mut BytesMut) -> Parsed {
             [] => name_end,
             value => value.as_ptr() as usize - base,
         };
-        *span = [name, name_end, value, value + line.value.len()].map(|at| at as u32);
+        span.write([name, name_end, value, value + line.value.len()].map(|at| at as u32));
     }
     // From here on the bytes are owned by `raw`; `restore` puts them back.
-    let raw = buf.split_to(used).freeze();
+    let raw = buf.split_to(used + body).freeze();
     let Ok(uri) = Uri::from_maybe_shared(raw.slice(target)) else {
         restore(buf, raw);
         return Parsed::Other;
@@ -175,6 +208,8 @@ fn parse_request(buf: &mut BytesMut) -> Parsed {
     let mut keep_alive = true;
     let mut hosts = 0;
     for span in &spans[..count] {
+        // SAFETY: the loop above wrote the first `count` spans.
+        let span = unsafe { span.assume_init() };
         let [name, name_end, value, value_end] = span.map(|at| at as usize);
         let (Ok(name), Ok(value)) = (
             http::HeaderName::from_bytes(&raw[name..name_end]),
@@ -196,8 +231,8 @@ fn parse_request(buf: &mut BytesMut) -> Parsed {
                     value.as_bytes().eq_ignore_ascii_case(b"keep-alive")
                 }
             }
-            http::header::CONTENT_LENGTH
-            | http::header::TRANSFER_ENCODING
+            http::header::CONTENT_LENGTH => upload,
+            http::header::TRANSFER_ENCODING
             | http::header::UPGRADE
             | http::header::EXPECT
             | http::header::TE
@@ -215,12 +250,39 @@ fn parse_request(buf: &mut BytesMut) -> Parsed {
         return Parsed::Other;
     }
     Parsed::Head(Head {
+        body: raw.slice(used..),
         raw,
         method,
         uri,
         headers,
         keep_alive,
     })
+}
+
+/// Length of the request body, `Ok(None)` when none is stated. `Err` for every body that is not
+/// small and stated exactly once, and for a client that waits for `100 Continue`.
+fn upload_length(headers: &[httparse::Header<'_>]) -> Result<Option<usize>, ()> {
+    let mut length = None;
+    for header in headers {
+        if header.name.eq_ignore_ascii_case("content-length") {
+            let digits = !header.value.is_empty() && header.value.iter().all(u8::is_ascii_digit);
+            if length.is_some() || !digits {
+                return Err(());
+            }
+            length = std::str::from_utf8(header.value)
+                .ok()
+                .and_then(|text| text.parse().ok())
+                .filter(|length| *length <= MAX_UPLOAD);
+            if length.is_none() {
+                return Err(());
+            }
+        } else if header.name.eq_ignore_ascii_case("expect")
+            || header.name.eq_ignore_ascii_case("transfer-encoding")
+        {
+            return Err(());
+        }
+    }
+    Ok(length)
 }
 
 fn restore(buf: &mut BytesMut, raw: Bytes) {
@@ -259,13 +321,12 @@ impl Site {
             && !frontend.route_conditions_country
             && !frontend.cloudflare_client_ip
             && (conn.tls || !frontend.force_ssl)
+            && (!conn.http2 || frontend.http2_enabled)
             && !frontend.transform.enabled
             && frontend.cache.compiled_rules.is_none()
             && !global.country_access.needs_geoip()
             && !global.rate_limit.needs_geoip()
-            && !global.rate_limit.is_active()
             && !frontend.rate_limit.needs_geoip()
-            && !frontend.rate_limit.is_active()
             && !frontend
                 .profile_policies
                 .iter()
@@ -273,8 +334,11 @@ impl Site {
             && snapshot
                 .not_found_host_on(&host, conn.local, conn.tls)
                 .is_none();
+        // A clone would keep the whole read buffer of the first request for as long as the
+        // connection lives.
+        let host_header = HeaderValue::from_bytes(header.as_bytes()).ok()?;
         simple.then(|| Self {
-            host_header: header.clone(),
+            host_header,
             host,
             frontend,
             snapshot,
@@ -282,13 +346,33 @@ impl Site {
     }
 }
 
+/// The host-level decisions for this request; those of the previous one are used again when
+/// nothing changed.
+fn current_site<'a>(
+    kept: &'a mut Option<Arc<Site>>,
+    conn: &Connection,
+    header: &HeaderValue,
+) -> Option<&'a Arc<Site>> {
+    let current = conn.state.config.load();
+    if !kept
+        .as_ref()
+        .is_some_and(|site| Arc::ptr_eq(&site.snapshot, &current) && site.host_header == *header)
+    {
+        *kept = Site::resolve(conn, Arc::clone(&current), header).map(Arc::new);
+    }
+    kept.as_ref()
+}
+
 /// A request that passed every check, before any side effect.
 struct Admitted {
     route: Arc<CompiledRoute>,
     context: crate::forwarding::Context,
-    cache_reason: &'static str,
+    /// Why the cache is not used; `None` when it may have the answer.
+    cache_reason: Option<&'static str>,
     /// Rewritten origin path with query; `None` keeps the request target.
     target: Option<String>,
+    /// Path inside the Web Service, for a route that serves files.
+    file: Option<String>,
 }
 
 /// Evaluates the access and routing rules of `forward_request` for the features allowed by
@@ -350,8 +434,6 @@ fn admit(conn: &Connection, site: &Site, head: &Head) -> Option<Admitted> {
         || route.internal
         || route.error_fallback.is_some()
         || route.conditions.is_some()
-        || !matches!(route.source, CompiledSource::ReverseProxy)
-        || route.pool.is_none()
         || !route
             .frontend
             .as_ref()
@@ -359,7 +441,6 @@ fn admit(conn: &Connection, site: &Site, head: &Head) -> Option<Admitted> {
         || !route.policy.is_empty()
         || route.headers.has_templates()
         || route.headers.has_wire_rules()
-        || route.rate_limit.is_active()
         || route.rate_limit.needs_geoip()
         || route.profile_country_access.needs_geoip()
         || route.country_access.needs_geoip()
@@ -375,6 +456,27 @@ fn admit(conn: &Connection, site: &Site, head: &Head) -> Option<Admitted> {
     {
         return None;
     }
+    if frontend.cache.active_for(route.cache) && crate::cache::only_if_cached(headers) {
+        return None;
+    }
+    if let CompiledSource::WebServer(_) = &route.source {
+        if method != Method::GET && method != Method::HEAD {
+            return None;
+        }
+        return Some(Admitted {
+            route: route.clone(),
+            context,
+            cache_reason: (!frontend.cache.active_for(route.cache)).then_some("cache_disabled"),
+            target: None,
+            file: Some(
+                route
+                    .rewritten_path(&path)
+                    .ok()?
+                    .unwrap_or_else(|| path.into_owned()),
+            ),
+        });
+    }
+    route.pool.as_ref()?;
     let cache_reason = crate::cache::request_gate(
         crate::cache::GateInput {
             sticky_cookie: route
@@ -386,7 +488,8 @@ fn admit(conn: &Connection, site: &Site, head: &Head) -> Option<Admitted> {
             ..Default::default()
         },
         crate::cache::RuleGate::None,
-    )?;
+    )
+    .or((method != Method::GET && method != Method::HEAD).then_some("request_method"));
     let target = match route.rewritten_path(&path).ok()? {
         None => None,
         Some(rewritten) => {
@@ -404,6 +507,7 @@ fn admit(conn: &Connection, site: &Site, head: &Head) -> Option<Admitted> {
         context,
         cache_reason,
         target,
+        file: None,
     })
 }
 
@@ -502,6 +606,30 @@ fn write_head(
     mut keep_alive: bool,
     now: Instant,
 ) -> bool {
+    let written = write_fields(out, response, encoding, head_request);
+    keep_alive &= !written.close;
+    if !keep_alive && !written.close {
+        out.extend_from_slice(b"connection: close\r\n");
+    }
+    if !written.date {
+        write_date(out, now);
+    }
+    out.extend_from_slice(b"\r\n");
+    keep_alive
+}
+
+/// Fields that were part of the response itself.
+struct Written {
+    date: bool,
+    close: bool,
+}
+
+fn write_fields(
+    out: &mut Vec<u8>,
+    response: &Response,
+    encoding: Encoding,
+    head_request: bool,
+) -> Written {
     use std::io::Write;
     let status = response.status();
     if status == StatusCode::OK && response.extensions().is_empty() {
@@ -535,7 +663,6 @@ fn write_head(
                     text.split(',')
                         .any(|item| item.trim().eq_ignore_ascii_case("close"))
                 }) {
-                    keep_alive = false;
                     close_written = true;
                 }
             }
@@ -563,14 +690,10 @@ fn write_head(
         }
         _ => {}
     }
-    if !keep_alive && !close_written {
-        out.extend_from_slice(b"connection: close\r\n");
+    Written {
+        date: date_written,
+        close: close_written,
     }
-    if !date_written {
-        write_date(out, now);
-    }
-    out.extend_from_slice(b"\r\n");
-    keep_alive
 }
 
 const CLIENT_GONE: &str = "connection closed before message completed";
@@ -589,7 +712,7 @@ async fn send_body<I, B>(
     mut count: impl FnMut(u64),
 ) -> Result<(), BodyFailure<B::Error>>
 where
-    I: AsyncRead + AsyncWrite + Unpin,
+    I: AsyncRead + AsyncWrite + Unpin + 'static,
     B: HttpBody<Data = Bytes> + Unpin,
 {
     use std::io::Write;
@@ -711,11 +834,13 @@ enum Next {
     Close,
     Failed(String),
     General(Option<Handover>),
+    /// The general path answers, without counting the rate limits again.
+    Limited(CheckedLimits),
 }
 
 pub(crate) async fn serve<I>(mut io: I, conn: &Connection) -> Outcome<I>
 where
-    I: AsyncRead + AsyncWrite + Unpin,
+    I: AsyncRead + AsyncWrite + Unpin + 'static,
 {
     let mut buf = BytesMut::with_capacity(READ_SIZE);
     let mut out = Vec::with_capacity(2048);
@@ -731,9 +856,19 @@ where
             if !buf.is_empty() {
                 match parse_request(&mut buf) {
                     Parsed::Head(head) => break head,
+                    Parsed::Upload(missing) => {
+                        if !read_upload(&mut io, &mut buf, missing).await {
+                            return general(io, buf, None);
+                        }
+                        continue;
+                    }
                     Parsed::Partial if reads < MAX_HEAD_READS && buf.len() < MAX_HEAD => {}
                     _ => return general(io, buf, None),
                 }
+            }
+            // Back to the start of the buffer, which is still in the processor cache.
+            if buf.is_empty() {
+                let _ = buf.try_reclaim(READ_SIZE);
             }
             if buf.capacity() - buf.len() < READ_SIZE / 2 {
                 buf.reserve(READ_SIZE);
@@ -758,7 +893,7 @@ where
                 // The end of an idle connection is not an error. Without any request it is
                 // reported by the general path.
                 Some(Ok(0)) if buf.is_empty() && served => {
-                    let _ = io.shutdown().await;
+                    close(&mut io).await;
                     return Outcome::Closed;
                 }
                 Some(Err(_)) if buf.is_empty() && served => return Outcome::Closed,
@@ -766,7 +901,7 @@ where
                 Some(Ok(_)) => {}
                 Some(Err(error)) => return Outcome::Failed(format!("connection error: {error}")),
                 None if conn.stop.is_cancelled() && buf.is_empty() => {
-                    let _ = io.shutdown().await;
+                    close(&mut io).await;
                     return Outcome::Closed;
                 }
                 None => return Outcome::Failed("read header from client timeout".into()),
@@ -785,15 +920,180 @@ where
                 }
             }
             Next::Close => {
-                let _ = io.shutdown().await;
+                close(&mut io).await;
                 return Outcome::Closed;
             }
             Next::Failed(text) => return Outcome::Failed(text),
-            Next::General(handover) => {
+            next @ (Next::General(_) | Next::Limited(_)) => {
                 restore(&mut buf, raw);
-                return general(io, buf, handover);
+                let (handover, limits) = match next {
+                    Next::General(handover) => (handover, None),
+                    Next::Limited(limits) => (None, Some(limits)),
+                    _ => unreachable!("matched above"),
+                };
+                let Some(router) = conn
+                    .router
+                    .as_ref()
+                    .filter(|_| !conn.lease.early_data_pending())
+                else {
+                    return general(io, buf, handover);
+                };
+                let Parsed::Head(head) = parse_request(&mut buf) else {
+                    return general(io, buf, handover);
+                };
+                let single = general_request(
+                    &mut io, &mut buf, &mut out, &mut timer, conn, router, head, handover, limits,
+                );
+                match Box::pin(single).await {
+                    Next::Continue => served = true,
+                    Next::Close => {
+                        close(&mut io).await;
+                        return Outcome::Closed;
+                    }
+                    Next::Failed(text) => return Outcome::Failed(text),
+                    Next::General(_) | Next::Limited(_) => unreachable!("answered here"),
+                }
             }
         }
+    }
+}
+
+/// Lets the other ready connections read first. Responses then leave in groups, which wakes their
+/// receivers less often: that costs more than the short path itself under load.
+async fn pause() {
+    tokio::task::yield_now().await;
+}
+
+/// Announces the end of the connection. For plain TCP, closing the socket does the same with one
+/// system call less.
+async fn close<I: AsyncWrite + Unpin + 'static>(io: &mut I) {
+    if plain_tcp(io).is_none() {
+        let _ = io.shutdown().await;
+    }
+}
+
+/// Reads the rest of a small upload. `false` when the client is slower than usual or stopped
+/// sending: the general path continues with the bytes that are there.
+async fn read_upload<I: AsyncRead + Unpin>(io: &mut I, buf: &mut BytesMut, missing: usize) -> bool {
+    use tokio::io::AsyncReadExt;
+    let complete = buf.len() + missing;
+    buf.reserve(missing);
+    let read = async {
+        while buf.len() < complete {
+            if !matches!(io.read_buf(buf).await, Ok(1..)) {
+                return false;
+            }
+        }
+        true
+    };
+    tokio::time::timeout(UPLOAD_WAIT, read)
+        .await
+        .unwrap_or(false)
+}
+
+/// Answers one request, whose body is complete, on the general path and keeps the connection here, so that
+/// the requests after it can use the short path again.
+#[allow(clippy::too_many_arguments)]
+async fn general_request<I>(
+    io: &mut I,
+    buf: &mut BytesMut,
+    out: &mut Vec<u8>,
+    timer: &mut Timer,
+    conn: &Connection,
+    router: &axum::Router,
+    head: Head,
+    handover: Option<Handover>,
+    limits: Option<CheckedLimits>,
+) -> Next
+where
+    I: AsyncRead + AsyncWrite + Unpin + 'static,
+{
+    use tower::Service;
+    let head_request = head.method == Method::HEAD;
+    let mut request = Request::new(match head.body.is_empty() {
+        true => Body::empty(),
+        false => Body::from(head.body),
+    });
+    *request.method_mut() = head.method;
+    *request.uri_mut() = head.uri;
+    *request.version_mut() = Version::HTTP_11;
+    *request.headers_mut() = head.headers;
+    let extensions = request.extensions_mut();
+    extensions.insert(crate::server::ConnectionExt {
+        peer: PeerAddr(conn.peer),
+        local: LocalAddr(conn.local),
+        transport: crate::server::Transport { tls: conn.tls },
+        formatted_peer: Some(conn.formatted_peer.clone()),
+        lease: conn.lease.clone(),
+        stop: crate::server::ServerShutdown(conn.stop.clone()),
+    });
+    if let Some(handover) = handover {
+        extensions.insert(handover);
+    }
+    if let Some(limits) = limits {
+        extensions.insert(limits);
+    }
+    let mut router = router.clone();
+    let response = match wait_backend(io, buf, timer, None, router.call(request)).await {
+        Wait::Done(Ok(response)) => response,
+        Wait::Done(Err(never)) => match never {},
+        Wait::TimedOut => unreachable!("no deadline"),
+        Wait::ClientGone => return Next::Failed(CLIENT_GONE.into()),
+    };
+    let (parts, mut body) = response.into_parts();
+    let response = Response::from_parts(parts, Body::empty());
+    let bodiless = head_request
+        || matches!(
+            response.status(),
+            StatusCode::NO_CONTENT | StatusCode::NOT_MODIFIED
+        );
+    let encoding = if bodiless {
+        Encoding::Empty
+    } else {
+        // As in Hyper, a stated length wins over an unknown one.
+        match (encoding_of(&body), stated_length(response.headers())) {
+            (Encoding::Chunked, Some(length)) => Encoding::Length(length),
+            (encoding, _) => encoding,
+        }
+    };
+    let keep_alive = head.keep_alive && !conn.stop.is_cancelled();
+    out.clear();
+    let keep_alive = write_head(
+        out,
+        &response,
+        encoding,
+        head_request,
+        keep_alive,
+        Instant::now(),
+    );
+    if bodiless {
+        body = Body::empty();
+    }
+    let mut written = 0u64;
+    let sent = send_body(
+        io,
+        buf,
+        timer,
+        out,
+        body,
+        |_| Ok(None),
+        encoding == Encoding::Chunked,
+        None,
+        |bytes| written += bytes,
+    )
+    .await;
+    match sent {
+        // The next answer would be read as the rest of this one.
+        Ok(()) if matches!(encoding, Encoding::Length(length) if length != written) => {
+            Next::Failed("response body length differs from its Content-Length".into())
+        }
+        Ok(()) if keep_alive => Next::Continue,
+        Ok(()) => Next::Close,
+        Err(BodyFailure::Client(error)) => Next::Failed(error.to_string()),
+        Err(BodyFailure::Backend(error)) => {
+            Next::Failed(format!("error from user's Body stream: {error}"))
+        }
+        Err(BodyFailure::TimedOut) => Next::Failed("body idle timeout".into()),
     }
 }
 
@@ -810,46 +1110,209 @@ async fn request<I>(
     buf: &mut BytesMut,
     out: &mut Vec<u8>,
     timer: &mut Timer,
-    site: &mut Option<Site>,
+    site: &mut Option<Arc<Site>>,
     conn: &Connection,
     mut head: Head,
 ) -> Next
 where
-    I: AsyncRead + AsyncWrite + Unpin,
+    I: AsyncRead + AsyncWrite + Unpin + 'static,
 {
     let state = &conn.state;
     if conn.lease.early_data_pending() {
         return Next::General(None);
     }
-    {
-        let current = state.config.load();
-        let Some(header) = head.headers.get(HOST) else {
-            return Next::General(None);
-        };
-        if !site.as_ref().is_some_and(|site| {
-            Arc::ptr_eq(&site.snapshot, &current) && site.host_header == *header
-        }) {
-            *site = Site::resolve(conn, Arc::clone(&current), header);
-        }
-    }
-    let Some(site) = site.as_ref() else {
+    let Some(site) = head
+        .headers
+        .get(HOST)
+        .and_then(|header| current_site(site, conn, header))
+    else {
         return Next::General(None);
     };
     let Some(admitted) = admit(conn, site, &head) else {
         return Next::General(None);
     };
+    if admitted.file.is_some() || admitted.cache_reason.is_none() {
+        return match stored(conn, site, &head, &admitted, true).await {
+            Ok(Stored::File(answer)) => send_stored_file(io, out, conn, &head, answer).await,
+            Ok(Stored::Object(response, exchange)) => {
+                send_object(io, buf, out, timer, conn, &head, response, exchange).await
+            }
+            Err(next) => next,
+        };
+    }
+    let mut sent = match start_exchange(conn, site, &mut head, admitted, out) {
+        Ok(sent) => sent,
+        Err(next) => return next,
+    };
+    let result = match wait_backend(
+        io,
+        buf,
+        timer,
+        sent.started.checked_add(sent.limit),
+        sent.backend
+            .client
+            .exchange_head(out, sent.head_request, !sent.upload),
+    )
+    .await
+    {
+        Wait::Done(Some(result)) => Ok(result),
+        // The transport changed with a configuration reload: nothing was sent.
+        Wait::Done(None) => {
+            sent.exchange.abandon();
+            return Next::General(None);
+        }
+        Wait::TimedOut => Err(elapsed().await),
+        Wait::ClientGone => return Next::Failed(CLIENT_GONE.into()),
+    };
+    out.clear();
+    let upstream = match sent.accept(site, result) {
+        Ok(upstream) => upstream,
+        Err(result) => return Next::General(Some(sent.hand_over(site, result))),
+    };
+    let received = Instant::now();
+    let (mut response, mut body, compression) = sent.finish(conn, site, upstream, received);
+    let exchange = &sent.exchange;
+    let keep_alive = head.keep_alive && !conn.stop.is_cancelled();
+    let idle = site
+        .frontend
+        .proxy_timeouts
+        .read_timeout()
+        .unwrap_or(state.body_idle_timeout);
+    if let Some(accepted) = &compression {
+        *response.body_mut() = Body::new(body);
+        let global = &site.snapshot.envelope.config.compression;
+        let settings = site.frontend.compression.resolve(global, global);
+        let mut response =
+            crate::compression::encode(response, accepted, &head.method, &settings).await;
+        if let Some(encoding) = response
+            .extensions()
+            .get::<crate::compression::AppliedEncoding>()
+        {
+            state.metrics.record_compression(*encoding);
+        }
+        finish_status(state, exchange, &response);
+        let body = std::mem::replace(response.body_mut(), Body::empty());
+        let encoding = encoding_of(&body);
+        let keep_alive = write_head(out, &response, encoding, false, keep_alive, received);
+        // `MeteredBody` counts, times out and reports failures as on the general path.
+        let body = MeteredBody::new(body, exchange.clone(), Direction::Response, idle);
+        drop(sent);
+        let written = send_body(
+            io,
+            buf,
+            timer,
+            out,
+            body,
+            |_| Ok(None),
+            encoding == Encoding::Chunked,
+            None,
+            |_| {},
+        )
+        .await;
+        return match written {
+            Ok(()) if keep_alive => Next::Continue,
+            Ok(()) => Next::Close,
+            Err(BodyFailure::Client(error)) => Next::Failed(error.to_string()),
+            Err(BodyFailure::Backend(error)) => {
+                Next::Failed(format!("error from user's Body stream: {error}"))
+            }
+            Err(BodyFailure::TimedOut) => Next::Failed("body idle timeout".into()),
+        };
+    }
+
+    finish_status(state, exchange, &response);
+    let encoding = encoding_of(&body);
+    let keep_alive = write_head(
+        out,
+        &response,
+        encoding,
+        sent.head_request,
+        keep_alive,
+        received,
+    );
+    crate::upstream::recycle_headers(std::mem::take(response.headers_mut()));
+    pause().await;
+    let lease = &sent.selection.lease;
+    let written = send_body(
+        io,
+        buf,
+        timer,
+        out,
+        &mut body,
+        |body| body.next_buffered(),
+        encoding == Encoding::Chunked,
+        Some(idle),
+        |bytes| {
+            lease.bytes(bytes, false);
+            exchange.response_bytes.fetch_add(bytes, Ordering::Relaxed);
+            exchange
+                .metrics
+                .bytes_out
+                .fetch_add(bytes, Ordering::Relaxed);
+        },
+    )
+    .await;
+    match written {
+        Ok(()) if keep_alive => Next::Continue,
+        Ok(()) => Next::Close,
+        Err(BodyFailure::Client(error)) => {
+            if !body.is_end_stream() {
+                exchange.aborted.store(true, Ordering::Relaxed);
+            }
+            Next::Failed(error.to_string())
+        }
+        Err(BodyFailure::Backend(error)) => {
+            let error = axum::Error::new(error);
+            exchange.failed.store(true, Ordering::Relaxed);
+            exchange.backend_error_detail("read_error", &error);
+            Next::Failed(format!("error from user's Body stream: {error}"))
+        }
+        Err(BodyFailure::TimedOut) => {
+            exchange.failed.store(true, Ordering::Relaxed);
+            exchange.backend_error("read_timeout");
+            Next::Failed("error from user's Body stream: body idle timeout".into())
+        }
+    }
+}
+
+/// A proxied request whose backend is chosen and whose bytes are ready.
+struct Sent {
+    route: Arc<CompiledRoute>,
+    selection: Selection,
+    backend: Arc<crate::config::CompiledBackend>,
+    exchange: Arc<Exchange>,
+    started: Instant,
+    limit: Duration,
+    cache_reason: &'static str,
+    compression_headers: Option<HeaderMap>,
+    head_request: bool,
+    upload: bool,
+    request_bytes: u64,
+}
+
+/// Selects the backend, opens the accounting and writes the upstream request to `out`. The
+/// headers of `head` are used up.
+fn start_exchange(
+    conn: &Connection,
+    site: &Site,
+    head: &mut Head,
+    admitted: Admitted,
+    out: &mut Vec<u8>,
+) -> Result<Sent, Next> {
+    let state = &conn.state;
     let (snapshot, frontend) = (&site.snapshot, &site.frontend);
     let Admitted {
         route,
         context,
         cache_reason,
         target,
+        file: _,
     } = admitted;
-    let Some(pool) = route.pool.as_ref() else {
-        return Next::General(None);
+    let (Some(cache_reason), Some(pool)) = (cache_reason, route.pool.as_ref()) else {
+        return Err(Next::General(None));
     };
-    let Ok(permit) = state.inflight.clone().try_acquire_owned() else {
-        return Next::General(None);
+    let Some(permit) = state.inflight.take() else {
+        return Err(Next::General(None));
     };
     let Some(selection) = pool.select_uri(
         context.client_ip,
@@ -857,83 +1320,26 @@ where
         pool.hashes_request_uri().then_some(&head.uri),
         conn.tls,
     ) else {
-        return Next::General(None);
+        return Err(Next::General(None));
     };
     let backend = selection.lease.member.backend.clone();
     if !backend.client.has_inline_transport() {
-        return Next::General(None);
+        return Err(Next::General(None));
+    }
+    if let Some(limits) = check_limits(conn, site, head, &route, context.client_ip) {
+        return Err(Next::Limited(limits));
     }
 
-    // The request is accepted: account for it like `observe`.
-    #[cfg(test)]
-    SERVED.with(|served| served.set(served.get() + 1));
-    let started = Instant::now();
-    state.metrics.http1_requests.fetch_add(1, Ordering::Relaxed);
-    let id = state.metrics.requests.fetch_add(1, Ordering::Relaxed) + 1;
-    frontend.metrics.requests.fetch_add(1, Ordering::Relaxed);
-    state.metrics.active.fetch_add(1, Ordering::Relaxed);
-    frontend.metrics.active.fetch_add(1, Ordering::Relaxed);
-    let client_ip = match conn.formatted_peer.raw_peer_text() {
-        Some(text) if context.client_ip == conn.peer.ip() => text.to_owned(),
-        None if context.client_ip == conn.peer.ip() => conn.peer.ip().to_string(),
-        _ => context.client_ip.to_string(),
-    };
-    let user_agent = state
-        .logs
-        .capture_user_agent()
-        .then(|| {
-            head.headers
-                .get(USER_AGENT)
-                .and_then(|value| value.to_str().ok())
-                .map(|value| log_prefix(value, 512))
-        })
-        .flatten();
-    let exchange = Arc::new(Exchange {
-        vhost_metrics: Some(frontend.metrics.clone()),
-        vhost: Some(frontend.id.clone()),
-        route: Mutex::new(Some(route.id.clone())),
-        routed: Mutex::new(None),
-        header_vars: Mutex::new(None),
-        log_site: Mutex::new(None),
-        source: AtomicU8::new(ExchangeSource::ReverseProxy as u8),
-        cache_effective_enabled: AtomicU8::new(0),
-        transform_effective_enabled: AtomicU8::new(0),
-        backend: Mutex::new(None),
-        id,
-        request_id: request_id_hash(id),
-        method: head.method.to_string(),
-        host: log_prefix(site.host_header.to_str().unwrap_or(""), 253),
-        path: log_prefix(head.uri.path(), 256),
-        http_version: "1.1",
-        transport: "h1",
-        websocket_bootstrap: None,
-        websocket_phase: Mutex::new(None),
-        websocket_error: Mutex::new(None),
-        h3_reset_code: Mutex::new(None),
-        upstream_status: AtomicU16::new(0),
-        upstream_error: Mutex::new(None),
-        client_ip: Mutex::new(Some(client_ip)),
-        user_agent,
-        country: Mutex::new(None),
-        started,
-        status: AtomicU16::new(500),
-        cache_status: AtomicU16::new(0),
-        cache_reason: Mutex::new("not_proxy_response"),
-        cache_scope: Mutex::new(None),
-        cache_outcome_recorded: AtomicBool::new(false),
-        failed: AtomicBool::new(false),
-        aborted: AtomicBool::new(false),
-        client_body: AtomicU8::new(0),
-        abandoned: AtomicBool::new(false),
-        request_bytes: AtomicU64::new(0),
-        response_bytes: AtomicU64::new(0),
-        metrics: state.metrics.clone(),
-        logs: state.logs.clone(),
-        traffic: state.traffic.clone(),
-        _permit: permit,
-    });
-    exchange.set_cache_enabled(frontend.cache.active_for(route.cache));
-    exchange.set_transform_enabled(false);
+    let exchange = open_exchange(
+        conn,
+        site,
+        head,
+        &route,
+        &context,
+        permit,
+        ExchangeSource::ReverseProxy,
+    );
+    let started = exchange.started;
     selection.lease.started();
     exchange.attach_backend(&selection.lease);
 
@@ -979,92 +1385,530 @@ where
     out.extend_from_slice(b"\r\n");
     crate::upstream::recycle_headers(std::mem::take(headers));
 
-    // One clock read serves both: preparing the request takes microseconds.
-    let sent = started;
-    let limit = frontend
-        .proxy_timeouts
-        .response_header_timeout()
-        .unwrap_or(state.header_timeout);
-    let result = match wait_backend(
-        io,
-        buf,
-        timer,
-        sent.checked_add(limit),
-        backend.client.exchange_head(out, head_request),
+    out.extend_from_slice(&head.body);
+    Ok(Sent {
+        // One clock read serves both: preparing the request takes microseconds.
+        started,
+        limit: frontend
+            .proxy_timeouts
+            .response_header_timeout()
+            .unwrap_or(state.header_timeout),
+        route,
+        selection,
+        backend,
+        exchange,
+        cache_reason,
+        compression_headers,
+        head_request,
+        upload: head.method != Method::GET && !head_request,
+        request_bytes: head.body.len() as u64,
+    })
+}
+impl Sent {
+    /// The response, when this path can answer with it.
+    fn accept(
+        &self,
+        site: &Site,
+        result: AttemptResult,
+    ) -> Result<http::Response<UpstreamBody>, AttemptResult> {
+        if self.request_bytes > 0 && !matches!(&result, Ok(Err(error)) if error.is_connect()) {
+            self.selection.lease.bytes(self.request_bytes, true);
+            self.exchange
+                .request_bytes
+                .fetch_add(self.request_bytes, Ordering::Relaxed);
+            self.exchange
+                .metrics
+                .bytes_in
+                .fetch_add(self.request_bytes, Ordering::Relaxed);
+        }
+        match result {
+            Ok(Ok(response))
+                if response.version() == Version::HTTP_11
+                    && response.status() != StatusCode::SWITCHING_PROTOCOLS
+                    && !self.route.pool.as_ref().is_some_and(|pool| {
+                        pool.members.len() > 1
+                            && pool
+                                .settings
+                                .retry
+                                .retries_status(response.status().as_u16())
+                    })
+                    && !site
+                        .frontend
+                        .pages
+                        .intercept_statuses
+                        .contains(&response.status().as_u16()) =>
+            {
+                Ok(response)
+            }
+            result => Err(result),
+        }
+    }
+
+    /// The general path continues with `result` as its own first attempt.
+    fn hand_over(self, site: &Site, result: AttemptResult) -> Handover {
+        self.exchange.abandon();
+        Handover::new(Attempt {
+            snapshot: site.snapshot.clone(),
+            request_id: self.exchange.request_id.clone(),
+            started: self.started,
+            sent: self.started,
+            request_bytes: self.exchange.request_bytes.load(Ordering::Relaxed),
+            selection: self.selection,
+            result,
+        })
+    }
+
+    /// Response rules, in the order of `success_prepare`, `success_finish` and `observe`. The
+    /// headers are `Some` when the response is to be compressed for them.
+    fn finish(
+        &mut self,
+        conn: &Connection,
+        site: &Site,
+        upstream: http::Response<UpstreamBody>,
+        received: Instant,
+    ) -> (Response, UpstreamBody, Option<HeaderMap>) {
+        let state = &conn.state;
+        let (snapshot, frontend) = (&site.snapshot, &site.frontend);
+        let backend_elapsed = received - self.started;
+        let status = upstream.status();
+        self.exchange
+            .upstream_status
+            .store(status.as_u16(), Ordering::Relaxed);
+        self.selection
+            .lease
+            .response(status.as_u16(), backend_elapsed, true);
+        let skip_compression = crate::compression::no_transform(upstream.headers());
+        let (parts, body) = upstream.into_parts();
+        let mut response = Response::from_parts(parts, Body::empty());
+        let headers = response.headers_mut();
+        headers::strip_hop_by_hop(headers);
+        apply_response_rules(headers, snapshot, Some(frontend), Some(&self.route), false);
+        if let Some(pool) = &self.route.pool {
+            pool.strip_affinity_response(headers);
+        }
+        if let Some(cookie) = self.selection.cookie.take() {
+            headers.append(http::header::SET_COOKIE, cookie);
+        }
+        state.cache.bypass();
+        self.exchange.record_cache_outcome(
+            &state.cache,
+            &frontend.id,
+            &site.host,
+            3,
+            self.cache_reason,
+        );
+        frontend.cache.annotate_reason_transformed(
+            headers,
+            "BYPASS",
+            0,
+            0,
+            self.cache_reason,
+            false,
+        );
+        if frontend.timing_headers || frontend.backend_timing_header {
+            response
+                .extensions_mut()
+                .insert(OriginTiming(backend_elapsed));
+        }
+        if frontend.backend_header {
+            response
+                .extensions_mut()
+                .insert(OriginBackend(self.backend.id.clone()));
+        }
+        apply_timing_headers(&mut response, Some(frontend), &self.exchange);
+        apply_backend_diagnostic_headers(&mut response, Some(frontend));
+        finish_headers(
+            &mut response,
+            snapshot,
+            Some(frontend),
+            Some(conn.local),
+            conn.tls,
+            &self.exchange.request_id,
+            &state.active_listeners.load(),
+        );
+        let compression = self
+            .compression_headers
+            .take()
+            .filter(|_| !skip_compression && !body.is_end_stream())
+            .filter(|headers| {
+                crate::compression::preferred_encoding(
+                    headers,
+                    &snapshot.envelope.config.compression,
+                )
+                .is_some()
+            });
+        (response, body, compression)
+    }
+}
+
+/// Rate limits this path has counted already, in the order global, virtual host, location.
+#[derive(Clone)]
+pub(crate) struct CheckedLimits {
+    refused_at: usize,
+    limited: crate::rate_limit::Limited,
+}
+pub(super) const GLOBAL_LIMIT: usize = 0;
+pub(super) const VHOST_LIMIT: usize = 1;
+pub(super) const ROUTE_LIMIT: usize = 2;
+/// Runs `check`, unless the short path did it for this request.
+pub(super) fn limit(
+    extensions: &http::Extensions,
+    level: usize,
+    check: impl FnOnce() -> Result<(), crate::rate_limit::Limited>,
+) -> Result<(), crate::rate_limit::Limited> {
+    match extensions.get::<CheckedLimits>() {
+        Some(checked) if level < checked.refused_at => Ok(()),
+        Some(checked) if level == checked.refused_at => Err(checked.limited),
+        _ => check(),
+    }
+}
+impl CheckedLimits {
+    /// Every limit was counted and allows the request.
+    fn passed() -> Self {
+        Self {
+            refused_at: usize::MAX,
+            limited: crate::rate_limit::Limited {
+                retry_after_seconds: 0,
+            },
+        }
+    }
+}
+
+/// Counts the request, last of all checks. `Some` when a limit refuses it.
+fn check_limits(
+    conn: &Connection,
+    site: &Site,
+    head: &Head,
+    route: &CompiledRoute,
+    client: std::net::IpAddr,
+) -> Option<CheckedLimits> {
+    let global = &site.snapshot.global_security.rate_limit;
+    let vhost = &site.frontend.rate_limit;
+    if !global.is_active() && !vhost.is_active() && !route.rate_limit.is_active() {
+        return None;
+    }
+    let bypass = site.frontend.security_bypassed(client);
+    let agent = head
+        .headers
+        .get(USER_AGENT)
+        .and_then(|value| value.to_str().ok());
+    let check = |bucket: &str, settings: &crate::rate_limit::Settings| {
+        conn.state.rate_limiter.check_with_user_agent(
+            site.snapshot.envelope.revision,
+            bucket,
+            client,
+            None,
+            agent,
+            settings,
+        )
+    };
+    let refused = |refused_at, limited| {
+        Some(CheckedLimits {
+            refused_at,
+            limited,
+        })
+    };
+    if let Err(limited) = check(GLOBAL_LIMIT_BUCKET, global) {
+        return refused(GLOBAL_LIMIT, limited);
+    }
+    if bypass {
+        return None;
+    }
+    if let Err(limited) = check(&site.frontend.id, vhost) {
+        return refused(VHOST_LIMIT, limited);
+    }
+    if route.rate_limit.is_active() {
+        if let Err(limited) = check(&route_limit_bucket(&route.id), &route.rate_limit) {
+            return refused(ROUTE_LIMIT, limited);
+        }
+    }
+    None
+}
+pub(super) const GLOBAL_LIMIT_BUCKET: &str = "\u{1f}rustproxy-global-security";
+pub(super) fn route_limit_bucket(route: &str) -> String {
+    format!("\u{1f}location\u{1f}{route}")
+}
+
+/// The request is accepted: account for it like `observe`.
+fn open_exchange(
+    conn: &Connection,
+    site: &Site,
+    head: &Head,
+    route: &CompiledRoute,
+    context: &crate::forwarding::Context,
+    permit: crate::runtime::RequestSlot,
+    source: ExchangeSource,
+) -> Arc<Exchange> {
+    let (state, frontend) = (&conn.state, &site.frontend);
+    #[cfg(test)]
+    SERVED.with(|served| served.set(served.get() + 1));
+    let started = Instant::now();
+    if conn.http2 {
+        &state.metrics.http2_requests
+    } else {
+        &state.metrics.http1_requests
+    }
+    .fetch_add(1, Ordering::Relaxed);
+    let id = state.metrics.requests.fetch_add(1, Ordering::Relaxed) + 1;
+    frontend.metrics.requests.fetch_add(1, Ordering::Relaxed);
+    state.metrics.active.fetch_add(1, Ordering::Relaxed);
+    frontend.metrics.active.fetch_add(1, Ordering::Relaxed);
+    let client_ip = match conn.formatted_peer.raw_peer_text() {
+        Some(text) if context.client_ip == conn.peer.ip() => text.to_owned(),
+        None if context.client_ip == conn.peer.ip() => conn.peer.ip().to_string(),
+        _ => context.client_ip.to_string(),
+    };
+    let user_agent = state
+        .logs
+        .capture_user_agent()
+        .then(|| {
+            head.headers
+                .get(USER_AGENT)
+                .and_then(|value| value.to_str().ok())
+                .map(|value| log_prefix(value, 512))
+        })
+        .flatten();
+    let exchange = Arc::new(Exchange {
+        vhost_metrics: Some(frontend.metrics.clone()),
+        vhost: Some(frontend.id.clone()),
+        route: Mutex::new(Some(route.id.clone())),
+        routed: Mutex::new(None),
+        header_vars: Mutex::new(None),
+        log_site: Mutex::new(None),
+        source: AtomicU8::new(source as u8),
+        cache_effective_enabled: AtomicU8::new(0),
+        transform_effective_enabled: AtomicU8::new(0),
+        backend: Mutex::new(None),
+        id,
+        request_id: request_id_hash(id),
+        method: method_text(&head.method),
+        host: log_prefix(site.host_header.to_str().unwrap_or(""), 253),
+        path: log_prefix(head.uri.path(), 256),
+        http_version: if conn.http2 { "2" } else { "1.1" },
+        transport: if conn.http2 { "h2" } else { "h1" },
+        websocket_bootstrap: None,
+        websocket_phase: Mutex::new(None),
+        websocket_error: Mutex::new(None),
+        h3_reset_code: Mutex::new(None),
+        upstream_status: AtomicU16::new(0),
+        upstream_error: Mutex::new(None),
+        client_ip: Mutex::new(Some(client_ip)),
+        user_agent,
+        country: Mutex::new(None),
+        started,
+        status: AtomicU16::new(500),
+        cache_status: AtomicU16::new(0),
+        cache_reason: Mutex::new("not_proxy_response"),
+        cache_scope: Mutex::new(None),
+        cache_outcome_recorded: AtomicBool::new(false),
+        failed: AtomicBool::new(false),
+        aborted: AtomicBool::new(false),
+        client_body: AtomicU8::new(0),
+        abandoned: AtomicBool::new(false),
+        request_bytes: AtomicU64::new(0),
+        response_bytes: AtomicU64::new(0),
+        metrics: state.metrics.clone(),
+        logs: state.logs.clone(),
+        traffic: state.traffic.clone(),
+        _permit: permit,
+    });
+    exchange.set_cache_enabled(frontend.cache.active_for(route.cache));
+    exchange.set_transform_enabled(false);
+    exchange
+}
+
+/// An answer from memory: a file of a Web Service or an object of the cache.
+#[allow(clippy::large_enum_variant)]
+enum Stored {
+    File(FileAnswer),
+    Object(Response, Arc<Exchange>),
+}
+
+/// Looks for a stored answer. `stream` allows files that are read from disk while they are sent.
+async fn stored(
+    conn: &Connection,
+    site: &Site,
+    head: &Head,
+    admitted: &Admitted,
+    stream: bool,
+) -> Result<Stored, Next> {
+    let route = &admitted.route;
+    let mut file = None;
+    if let (Some(path), CompiledSource::WebServer(service)) = (&admitted.file, &route.source) {
+        if !site.frontend.timing_headers && !crate::compression::no_transform(&head.headers) {
+            file = Some((path.as_str(), service.as_ref()));
+        }
+    }
+    if admitted.cache_reason.is_none() {
+        return cached(conn, site, head, route, &admitted.context, file, stream).await;
+    }
+    let Some((path, service)) = file else {
+        return Err(Next::General(None));
+    };
+    file_answer(
+        conn,
+        site,
+        head,
+        route,
+        &admitted.context,
+        service,
+        path,
+        None,
+        stream,
     )
     .await
+    .map(Stored::File)
+}
+
+/// Answers from the memory of the cache. A miss, a stale copy and every request that can change
+/// the lookup (conditions, ranges, freshness, credentials) belong to the general path.
+///
+/// A file whose headers do not allow storing it is answered as in a Vhost without cache.
+async fn cached(
+    conn: &Connection,
+    site: &Site,
+    head: &Head,
+    route: &Arc<CompiledRoute>,
+    context: &crate::forwarding::Context,
+    file: Option<(&str, &crate::web_server::CompiledService)>,
+    stream: bool,
+) -> Result<Stored, Next> {
+    use http::header;
+    let (state, snapshot, frontend) = (&conn.state, &site.snapshot, &site.frontend);
+    let settings = &frontend.cache;
+    let special = head.headers.keys().any(|name| {
+        matches!(
+            *name,
+            header::RANGE
+                | header::IF_RANGE
+                | header::IF_MATCH
+                | header::IF_NONE_MATCH
+                | header::IF_MODIFIED_SINCE
+                | header::IF_UNMODIFIED_SINCE
+                | header::CACHE_CONTROL
+                | header::PRAGMA
+                | header::AUTHORIZATION
+                // Replaced on the way to the backend, and possibly part of the key.
+                | header::FORWARDED
+        ) || name.as_str().starts_with("x-")
+            && (name.as_str().starts_with("x-forwarded-")
+                || name == "x-real-ip"
+                || name == "x-request-id")
+    });
+    if special
+        || settings.proactive_refresh_enabled
+        || [&snapshot.headers, &frontend.headers, &route.headers]
+            .iter()
+            .any(|rules| !rules.request.is_empty())
     {
-        Wait::Done(Some(result)) => Ok(result),
-        // The transport changed with a configuration reload: nothing was sent.
-        Wait::Done(None) => {
-            exchange.abandon();
-            return Next::General(None);
-        }
-        Wait::TimedOut => Err(elapsed().await),
-        Wait::ClientGone => return Next::Failed(CLIENT_GONE.into()),
+        return Err(Next::General(None));
+    }
+    let Ok(path) = crate::acl::routing_path_view(head.uri.path()) else {
+        return Err(Next::General(None));
     };
-    out.clear();
-    let retry = &pool.settings.retry;
-    let upstream = match result {
-        Ok(Ok(response))
-            if response.version() == Version::HTTP_11
-                && response.status() != StatusCode::SWITCHING_PROTOCOLS
-                && !(pool.members.len() > 1
-                    && retry.retries_status(response.status().as_u16()))
-                && !frontend
-                    .pages
-                    .intercept_statuses
-                    .contains(&response.status().as_u16()) =>
+    let target = head
+        .uri
+        .path_and_query()
+        .map_or("/", |target| target.as_str());
+    let plan = cache_plan::CachePlan::new(None, settings, &path, || {
+        frontend.force_cache.matches(&path, target)
+    });
+    let policy = plan.request_policy(
+        &head.method,
+        &head.headers,
+        true,
+        &path,
+        head.uri.query().is_some(),
+        settings,
+    );
+    if plan.force_cache()
+        || policy.bypass_reason().is_some()
+        || policy.revalidation_reason().is_some()
+    {
+        return Err(Next::General(None));
+    }
+    if let Some((path, service)) = file.filter(|(path, service)| {
+        !crate::web_server::file_cache::peek(service, path, &head.headers).is_some_and(|entry| {
+            let rendered = entry.rendered.read().unwrap_or_else(|e| e.into_inner());
+            rendered.iter().any(|item| {
+                item.cacheable
+                    && std::ptr::eq(item.route.as_ptr(), Arc::as_ptr(route))
+                    && std::ptr::eq(item.snapshot.as_ptr(), Arc::as_ptr(&site.snapshot))
+            })
+        })
+    }) {
+        let ignore_cookie = Some(plan.ignore_cookie());
+        match file_answer(
+            conn,
+            site,
+            head,
+            route,
+            context,
+            service,
+            path,
+            ignore_cookie,
+            stream,
+        )
+        .await
         {
-            response
+            Ok(answer) => return Ok(Stored::File(answer)),
+            Err(Next::General(_)) => {}
+            Err(refused) => return Err(refused),
         }
-        result => {
-            exchange.abandon();
-            return Next::General(Some(Handover::new(Attempt {
-                snapshot: snapshot.clone(),
-                request_id: exchange.request_id.clone(),
-                started,
-                sent,
-                selection,
-                result,
-            })));
-        }
+    }
+    let without_cookie =
+        (plan.ignore_cookie() && head.headers.contains_key(header::COOKIE)).then(|| {
+            let mut headers = head.headers.clone();
+            headers.remove(header::COOKIE);
+            headers
+        });
+    let Some(ticket) = state.cache.ticket_scoped_for_config_variant(
+        snapshot.envelope.revision,
+        state.cache.revision(),
+        &frontend.id,
+        context.scheme,
+        site.host_header.to_str().unwrap_or(""),
+        &route.id,
+        target,
+        without_cookie.as_ref().unwrap_or(&head.headers),
+        "",
+    ) else {
+        return Err(Next::General(None));
+    };
+    let ticket = ticket.with_varnish_compatible(settings.varnish_compatible);
+    let Some(permit) = state.inflight.take() else {
+        return Err(Next::General(None));
+    };
+    if let Some(limits) = check_limits(conn, site, head, route, context.client_ip) {
+        return Err(Next::Limited(limits));
+    }
+    let Some(hit) = state.cache.get_fresh(&ticket) else {
+        return Err(Next::Limited(CheckedLimits::passed()));
     };
 
-    // Response rules, in the order of `success_prepare`, `success_finish` and `observe`.
-    let received = Instant::now();
-    let backend_elapsed = received - sent;
-    let status = upstream.status();
-    exchange
-        .upstream_status
-        .store(status.as_u16(), Ordering::Relaxed);
-    selection
-        .lease
-        .response(status.as_u16(), backend_elapsed, true);
-    let skip_compression = crate::compression::no_transform(upstream.headers());
-    let (parts, mut body) = upstream.into_parts();
-    let mut response = Response::from_parts(parts, Body::empty());
-    let headers = response.headers_mut();
-    headers::strip_hop_by_hop(headers);
-    apply_response_rules(headers, snapshot, Some(frontend), Some(&route), false);
-    pool.strip_affinity_response(headers);
-    if let Some(cookie) = selection.cookie {
-        headers.append(http::header::SET_COOKIE, cookie);
+    // In the order of `cache_lookup`, `web_source` and `observe`.
+    let source = match &route.source {
+        CompiledSource::WebServer(_) => ExchangeSource::WebServer,
+        CompiledSource::ReverseProxy => ExchangeSource::ReverseProxy,
+    };
+    let exchange = open_exchange(conn, site, head, route, context, permit, source);
+    exchange.record_cache_outcome(&state.cache, &frontend.id, &site.host, 1, "cache_hit");
+    let head_request = head.method == Method::HEAD;
+    let mut response = hit.response;
+    settings.annotate_reason_transformed_freshness(
+        response.headers_mut(),
+        "HIT",
+        hit.hits,
+        hit.cache_status_ttl,
+        "cache_hit",
+        hit.transformed,
+    );
+    if hit.transformed {
+        state.transform_metrics.record_cache_hit(&frontend.id);
     }
-    state.cache.bypass();
-    exchange.set_cache_outcome(&frontend.id, &site.host, 3, cache_reason);
-    frontend
-        .cache
-        .annotate_reason_transformed(headers, "BYPASS", 0, 0, cache_reason, false);
-    if frontend.timing_headers || frontend.backend_timing_header {
-        response
-            .extensions_mut()
-            .insert(OriginTiming(backend_elapsed));
-    }
-    if frontend.backend_header {
-        response
-            .extensions_mut()
-            .insert(OriginBackend(backend.id.clone()));
+    settings.annotate_resident_age(response.headers_mut(), hit.resident_age_seconds);
+    if head_request {
+        *response.body_mut() = Body::empty();
     }
     apply_timing_headers(&mut response, Some(frontend), &exchange);
     apply_backend_diagnostic_headers(&mut response, Some(frontend));
@@ -1077,77 +1921,97 @@ where
         &exchange.request_id,
         &state.active_listeners.load(),
     );
-    let idle = frontend
-        .proxy_timeouts
-        .read_timeout()
-        .unwrap_or(state.body_idle_timeout);
-    let keep_alive = head.keep_alive && !conn.stop.is_cancelled();
-
-    let encodes = compression_headers
-        .as_ref()
-        .filter(|_| !skip_compression && !body.is_end_stream())
-        .is_some_and(|headers| {
-            crate::compression::preferred_encoding(headers, compression).is_some()
-        });
-    if let (true, Some(accepted)) = (encodes, &compression_headers) {
-        *response.body_mut() = Body::new(body);
-        let settings = frontend.compression.resolve(compression, compression);
-        let mut response =
-            crate::compression::encode(response, accepted, &head.method, &settings).await;
-        if let Some(encoding) = response
-            .extensions()
-            .get::<crate::compression::AppliedEncoding>()
-        {
-            state.metrics.record_compression(*encoding);
-        }
-        finish_status(state, &exchange, &response);
-        let body = std::mem::replace(response.body_mut(), Body::empty());
-        let encoding = encoding_of(&body);
-        let keep_alive = write_head(out, &response, encoding, false, keep_alive, received);
-        // `MeteredBody` counts, times out and reports failures as on the general path.
-        let body = MeteredBody::new(body, exchange, Direction::Response, idle);
-        let sent = send_body(
-            io,
-            buf,
-            timer,
-            out,
-            body,
-            |_| Ok(None),
-            encoding == Encoding::Chunked,
-            None,
-            |_| {},
-        )
-        .await;
-        return match sent {
-            Ok(()) if keep_alive => Next::Continue,
-            Ok(()) => Next::Close,
-            Err(BodyFailure::Client(error)) => Next::Failed(error.to_string()),
-            Err(BodyFailure::Backend(error)) => {
-                Next::Failed(format!("error from user's Body stream: {error}"))
-            }
-            Err(BodyFailure::TimedOut) => Next::Failed("body idle timeout".into()),
-        };
+    let (negotiated, decoded) = crate::compression::negotiate_cached(
+        response,
+        &head.headers,
+        snapshot.envelope.config.cache.max_object_bytes,
+    )
+    .await;
+    response = negotiated;
+    if let Some(decoded) = decoded {
+        state
+            .cache
+            .record_hit_encoding(Some((frontend.id.as_str(), site.host.as_str())), decoded);
     }
-
+    let global = &snapshot.envelope.config.compression;
+    if global.enabled()
+        && !head_request
+        && head.headers.contains_key(header::ACCEPT_ENCODING)
+        && crate::compression::preferred_encoding(&head.headers, global).is_some()
+    {
+        let mut compression = frontend.compression.resolve(global, global);
+        if let CompiledSource::WebServer(service) = &route.source {
+            compression = service.compression.resolve(global, &compression);
+        }
+        response = Box::pin(crate::compression::encode(
+            response,
+            &head.headers,
+            &head.method,
+            &compression,
+        ))
+        .await;
+    }
+    if let Some(encoding) = response
+        .extensions()
+        .get::<crate::compression::AppliedEncoding>()
+        .copied()
+    {
+        state.metrics.record_compression(encoding);
+        if let CompiledSource::WebServer(service) = &route.source {
+            service.web_metrics.record_encoding(encoding);
+        }
+    }
     finish_status(state, &exchange, &response);
+    Ok(Stored::Object(response, exchange))
+}
+
+/// Sends an object of the cache.
+#[allow(clippy::too_many_arguments)]
+async fn send_object<I>(
+    io: &mut I,
+    buf: &mut BytesMut,
+    out: &mut Vec<u8>,
+    timer: &mut Timer,
+    conn: &Connection,
+    head: &Head,
+    mut response: Response,
+    exchange: Arc<Exchange>,
+) -> Next
+where
+    I: AsyncRead + AsyncWrite + Unpin + 'static,
+{
+    let head_request = head.method == Method::HEAD;
+    let mut body = std::mem::replace(response.body_mut(), Body::empty());
     let encoding = encoding_of(&body);
-    let keep_alive = write_head(out, &response, encoding, head_request, keep_alive, received);
+    let keep_alive = head.keep_alive && !conn.stop.is_cancelled();
+    out.clear();
+    let keep_alive = write_head(
+        out,
+        &response,
+        encoding,
+        head_request,
+        keep_alive,
+        Instant::now(),
+    );
     crate::upstream::recycle_headers(std::mem::take(response.headers_mut()));
-    // Let the other ready connections read first. Responses then leave in groups, which wakes
-    // their receivers less often: that costs more than the short path itself under load.
-    tokio::task::yield_now().await;
-    let lease = &selection.lease;
+    pause().await;
     let sent = send_body(
         io,
         buf,
         timer,
         out,
         &mut body,
-        |body| body.next_buffered(),
+        // The body is in memory: whatever is ready can leave with the head.
+        |body| {
+            let mut context = Context::from_waker(std::task::Waker::noop());
+            match Pin::new(&mut **body).poll_frame(&mut context) {
+                Poll::Ready(Some(frame)) => frame.map(Some),
+                Poll::Ready(None) | Poll::Pending => Ok(None),
+            }
+        },
         encoding == Encoding::Chunked,
-        Some(idle),
+        None,
         |bytes| {
-            lease.bytes(bytes, false);
             exchange.response_bytes.fetch_add(bytes, Ordering::Relaxed);
             exchange
                 .metrics
@@ -1160,23 +2024,809 @@ where
         Ok(()) if keep_alive => Next::Continue,
         Ok(()) => Next::Close,
         Err(BodyFailure::Client(error)) => {
-            if !body.is_end_stream() {
-                exchange.aborted.store(true, Ordering::Relaxed);
-            }
+            exchange.aborted.store(true, Ordering::Relaxed);
             Next::Failed(error.to_string())
         }
         Err(BodyFailure::Backend(error)) => {
-            let error = axum::Error::new(error);
             exchange.failed.store(true, Ordering::Relaxed);
-            exchange.backend_error_detail("read_error", &error);
             Next::Failed(format!("error from user's Body stream: {error}"))
         }
-        Err(BodyFailure::TimedOut) => {
-            exchange.failed.store(true, Ordering::Relaxed);
-            exchange.backend_error("read_timeout");
-            Next::Failed("error from user's Body stream: body idle timeout".into())
+        Err(BodyFailure::TimedOut) => Next::Failed("body idle timeout".into()),
+    }
+}
+
+/// Wire form of a stored file answer, valid for one configuration, route and listener.
+pub(crate) struct RenderedFile {
+    snapshot: std::sync::Weak<Snapshot>,
+    route: std::sync::Weak<CompiledRoute>,
+    listeners: Arc<Vec<crate::vhost::Listener>>,
+    local: SocketAddr,
+    tls: bool,
+    /// Encoding the client prefers, and the one that was applied.
+    preferred: Option<crate::compression::AppliedEncoding>,
+    applied: Option<crate::compression::AppliedEncoding>,
+    /// Vhost with a cache: whether it ignores cookies for this path.
+    cache: Option<bool>,
+    /// The cache of the Vhost may store this file, so it answers. Nothing else is filled in.
+    cacheable: bool,
+    /// Fields for HTTP/2, and the one with the request id.
+    headers: HeaderMap,
+    id_field: Option<http::HeaderName>,
+    /// Status line and fields without `Connection`, `Date` and the final empty line.
+    head: Vec<u8>,
+    /// Position of the request id in `head`.
+    request_id: Option<usize>,
+    body: Bytes,
+}
+/// Kept forms of one file: encodings, routes and addresses.
+const MAX_RENDERED: usize = 8;
+
+/// A file that is accounted for and ready to be sent.
+struct FileAnswer {
+    entry: Arc<crate::web_server::file_cache::Entry>,
+    rendered: Arc<RenderedFile>,
+    file: Option<std::fs::File>,
+    exchange: Arc<Exchange>,
+    route: Arc<CompiledRoute>,
+    now: Instant,
+}
+impl FileAnswer {
+    fn service(&self) -> &crate::web_server::CompiledService {
+        match &self.route.source {
+            CompiledSource::WebServer(service) => service,
+            CompiledSource::ReverseProxy => unreachable!("files come from a Web Service"),
         }
     }
+}
+
+/// `cache` is set in a Vhost with a cache, see [`RenderedFile::cache`].
+#[allow(clippy::too_many_arguments)]
+async fn file_answer(
+    conn: &Connection,
+    site: &Site,
+    head: &Head,
+    route: &Arc<CompiledRoute>,
+    context: &crate::forwarding::Context,
+    service: &crate::web_server::CompiledService,
+    path: &str,
+    cache: Option<bool>,
+    stream: bool,
+) -> Result<FileAnswer, Next> {
+    let (state, frontend) = (&conn.state, &site.frontend);
+    let now = Instant::now();
+    let hide_server = frontend.server_header.hidden();
+    let request_context = || crate::web_server::RequestContext {
+        client_ip: context.client_ip,
+        client_port: Some(conn.peer.port()),
+        server_name: site.host.clone(),
+        server_port: conn.local.port(),
+        tls: conn.tls,
+        version: Version::HTTP_11,
+        authenticated_user: None,
+        hide_server,
+    };
+    let Some(entry) = crate::web_server::file_cache::answer(
+        service,
+        &head.method,
+        &head.headers,
+        &head.uri,
+        path,
+        now,
+        request_context,
+    )
+    .await
+    else {
+        return Err(Next::General(None));
+    };
+    let head_request = head.method == Method::HEAD;
+    if entry.on_disk.is_some() && !head_request && !stream {
+        return Err(Next::General(None));
+    }
+    let global = &site.snapshot.envelope.config.compression;
+    let mut preferred = None;
+    let mut settings = None;
+    if global.enabled() && !head_request && head.headers.contains_key(http::header::ACCEPT_ENCODING)
+    {
+        let resolved = service
+            .compression
+            .resolve(global, &frontend.compression.resolve(global, global));
+        if resolved.enabled()
+            && crate::compression::preferred_encoding(&head.headers, global).is_some()
+        {
+            preferred = crate::compression::preferred_encoding(&head.headers, &resolved);
+        }
+        settings = Some(resolved);
+    }
+    let rendered = {
+        let listeners = state.active_listeners.load();
+        entry
+            .rendered
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .find(|item| {
+                item.preferred == preferred
+                    && item.cache == cache
+                    && std::ptr::eq(item.route.as_ptr(), Arc::as_ptr(route))
+                    && std::ptr::eq(item.snapshot.as_ptr(), Arc::as_ptr(&site.snapshot))
+                    && item.local == conn.local
+                    && item.tls == conn.tls
+                    && Arc::ptr_eq(&item.listeners, &listeners)
+            })
+            .cloned()
+    };
+    let rendered = match rendered {
+        Some(rendered) => rendered,
+        None => {
+            let render = render_file(conn, site, head, route, &entry, preferred, settings, cache);
+            let Some(rendered) = Box::pin(render).await else {
+                return Err(Next::General(None));
+            };
+            rendered
+        }
+    };
+    if rendered.cacheable {
+        return Err(Next::General(None));
+    }
+    let file = match entry.on_disk {
+        Some(_) if !head_request => match entry.open(service) {
+            Some(file) => Some(file),
+            None => return Err(Next::General(None)),
+        },
+        _ => None,
+    };
+    let Some(permit) = state.inflight.take() else {
+        return Err(Next::General(None));
+    };
+    if let Some(limits) = check_limits(conn, site, head, route, context.client_ip) {
+        return Err(Next::Limited(limits));
+    }
+    let exchange = open_exchange(
+        conn,
+        site,
+        head,
+        route,
+        context,
+        permit,
+        ExchangeSource::WebServer,
+    );
+    match cache {
+        Some(_) => {
+            state.cache.count_miss();
+            exchange.record_cache_outcome(&state.cache, &frontend.id, &site.host, 2, UNCACHEABLE_FILE);
+        }
+        None => exchange.record_cache_outcome(&state.cache, &frontend.id, &site.host, 3, "cache_disabled"),
+    }
+    exchange
+        .status
+        .store(entry.status.as_u16(), Ordering::Relaxed);
+    exchange.finish_cache_outcome(&state.cache);
+    service
+        .web_metrics
+        .record_file(entry.status, now.elapsed(), &head.method);
+    if let Some(encoding) = rendered.applied {
+        state.metrics.record_compression(encoding);
+        service.web_metrics.record_encoding(encoding);
+    }
+    Ok(FileAnswer {
+        entry,
+        rendered,
+        file,
+        exchange,
+        route: route.clone(),
+        now,
+    })
+}
+/// The reason the general path gives for a file that the cache of its Vhost may not store.
+const UNCACHEABLE_FILE: &str = "response_headers_policy";
+
+async fn send_stored_file<I>(
+    io: &mut I,
+    out: &mut Vec<u8>,
+    conn: &Connection,
+    head: &Head,
+    mut answer: FileAnswer,
+) -> Next
+where
+    I: AsyncRead + AsyncWrite + Unpin + 'static,
+{
+    let file = answer.file.take();
+    let service = answer.service();
+    let FileAnswer {
+        entry,
+        rendered,
+        exchange,
+        now,
+        ..
+    } = &answer;
+    let head_request = head.method == Method::HEAD;
+    let keep_alive = head.keep_alive && !conn.stop.is_cancelled();
+    out.clear();
+    out.extend_from_slice(&rendered.head);
+    if let Some(at) = rendered.request_id {
+        out[at..at + exchange.request_id.len()].copy_from_slice(exchange.request_id.as_bytes());
+    }
+    if !keep_alive {
+        out.extend_from_slice(b"connection: close\r\n");
+    }
+    write_date(out, *now);
+    out.extend_from_slice(b"\r\n");
+    if let (Some(length), Some(file)) = (entry.on_disk, file) {
+        let sendfile = service.sendfile == crate::web_server::SendfileMode::Auto;
+        let sent = send_file(io, out, file, length, sendfile, |bytes| {
+            exchange.response_bytes.fetch_add(bytes, Ordering::Relaxed);
+            exchange
+                .metrics
+                .bytes_out
+                .fetch_add(bytes, Ordering::Relaxed);
+            service
+                .web_metrics
+                .response_bytes
+                .fetch_add(bytes, Ordering::Relaxed);
+        })
+        .await;
+        out.clear();
+        return match sent {
+            Ok(()) if keep_alive => Next::Continue,
+            Ok(()) => Next::Close,
+            Err(error) => {
+                exchange.aborted.store(true, Ordering::Relaxed);
+                Next::Failed(error.to_string())
+            }
+        };
+    }
+    let body: &[u8] = if head_request { b"" } else { &rendered.body };
+    pause().await;
+    let sent = if body.len() <= COALESCE {
+        out.extend_from_slice(body);
+        io.write_all(out).await
+    } else {
+        write_vectored_all(io, &mut [IoSlice::new(out), IoSlice::new(body)]).await
+    };
+    let sent = match sent {
+        Ok(()) => io.flush().await,
+        error => error,
+    };
+    out.clear();
+    if let Err(error) = sent {
+        exchange.aborted.store(true, Ordering::Relaxed);
+        return Next::Failed(error.to_string());
+    }
+    let bytes = body.len() as u64;
+    exchange.response_bytes.fetch_add(bytes, Ordering::Relaxed);
+    exchange
+        .metrics
+        .bytes_out
+        .fetch_add(bytes, Ordering::Relaxed);
+    service
+        .web_metrics
+        .response_bytes
+        .fetch_add(bytes, Ordering::Relaxed);
+    if keep_alive {
+        Next::Continue
+    } else {
+        Next::Close
+    }
+}
+
+/// Applies the response rules in the order of `web_source` and `observe`. `None` when the
+/// result cannot be reused, for example because a rule sets its own `Date`.
+#[allow(clippy::too_many_arguments)]
+async fn render_file(
+    conn: &Connection,
+    site: &Site,
+    head: &Head,
+    route: &Arc<CompiledRoute>,
+    entry: &crate::web_server::file_cache::Entry,
+    preferred: Option<crate::compression::AppliedEncoding>,
+    settings: Option<crate::compression::Settings>,
+    cache: Option<bool>,
+) -> Option<Arc<RenderedFile>> {
+    let (snapshot, frontend) = (&site.snapshot, &site.frontend);
+    let mut response = Response::new(Body::empty());
+    *response.status_mut() = entry.status;
+    *response.headers_mut() = entry.headers.clone();
+    if crate::compression::no_transform(response.headers()) {
+        response.extensions_mut().insert(crate::compression::Skip);
+    }
+    apply_response_rules(
+        response.headers_mut(),
+        snapshot,
+        Some(frontend),
+        Some(route),
+        false,
+    );
+    let mut cacheable = false;
+    if let Some(ignore_cookie) = cache {
+        // The decisions of `web_source`.
+        let settings = &frontend.cache;
+        let plan = |headers: &HeaderMap| {
+            crate::cache::plan(entry.status, headers, settings, Duration::ZERO).is_some()
+        };
+        let stated = [
+            http::header::CACHE_CONTROL,
+            http::header::EXPIRES,
+            http::header::SET_COOKIE,
+            http::header::VARY,
+        ]
+        .iter()
+        .any(|name| entry.headers.contains_key(name));
+        crate::cache::normalize_static_cookie_vary(
+            entry.status,
+            response.headers_mut(),
+            settings,
+            Duration::ZERO,
+            ignore_cookie,
+            &crate::cache::ResponseOverrides::NONE,
+        );
+        cacheable = (!stated || plan(&entry.headers))
+            && !(ignore_cookie && crate::cache::varies_on(response.headers(), "cookie"))
+            && plan(response.headers());
+    }
+    let (outcome, reason) = match cache {
+        Some(_) => ("MISS", UNCACHEABLE_FILE),
+        None => ("BYPASS", "cache_disabled"),
+    };
+    frontend.cache.annotate_reason_transformed(
+        response.headers_mut(),
+        outcome,
+        0,
+        0,
+        reason,
+        false,
+    );
+    apply_backend_diagnostic_headers(&mut response, Some(frontend));
+    let listeners = conn.state.active_listeners.load_full();
+    let request_id = request_id_hash(0);
+    finish_headers(
+        &mut response,
+        snapshot,
+        Some(frontend),
+        Some(conn.local),
+        conn.tls,
+        &request_id,
+        &listeners,
+    );
+    let mut body = entry.body.clone();
+    if cacheable {
+        body = Bytes::new();
+    } else if let (Some(_), Some(settings), Some(length)) = (preferred, &settings, entry.on_disk) {
+        // Only the decision is needed: large files are compressed on the general path.
+        let probe = http_body_util::Full::new(Bytes::from_static(b"-"));
+        *response.body_mut() = Body::new(OfLength {
+            body: probe,
+            length,
+        });
+        response =
+            crate::compression::encode(response, &head.headers, &Method::GET, settings).await;
+        if response
+            .extensions()
+            .get::<crate::compression::AppliedEncoding>()
+            .is_some()
+        {
+            return None;
+        }
+        *response.body_mut() = Body::empty();
+    } else if let (Some(_), Some(settings)) = (preferred, &settings) {
+        *response.body_mut() = Body::from(body);
+        response =
+            crate::compression::encode(response, &head.headers, &Method::GET, settings).await;
+        let encoded = std::mem::replace(response.body_mut(), Body::empty());
+        body = http_body_util::BodyExt::collect(encoded)
+            .await
+            .ok()?
+            .to_bytes();
+    }
+    let applied = response
+        .extensions()
+        .get::<crate::compression::AppliedEncoding>()
+        .copied();
+    let encoding = match entry.on_disk.unwrap_or(body.len() as u64) {
+        0 => Encoding::Empty,
+        length => Encoding::Length(length),
+    };
+    let mut bytes = Vec::with_capacity(1024);
+    let written = write_fields(&mut bytes, &response, encoding, false);
+    if written.date || written.close {
+        return None;
+    }
+    let position = bytes
+        .windows(request_id.len())
+        .position(|part| part == request_id.as_bytes());
+    let mut headers = std::mem::take(response.headers_mut());
+    if let (Encoding::Length(length), false) =
+        (encoding, headers.contains_key(http::header::CONTENT_LENGTH))
+    {
+        headers.insert(http::header::CONTENT_LENGTH, HeaderValue::from(length));
+    }
+    let id_field = headers
+        .iter()
+        .find(|(_, value)| value.as_bytes() == request_id.as_bytes())
+        .map(|(name, _)| name.clone());
+    let rendered = Arc::new(RenderedFile {
+        cache,
+        cacheable,
+        headers,
+        id_field,
+        snapshot: Arc::downgrade(snapshot),
+        route: Arc::downgrade(route),
+        listeners,
+        local: conn.local,
+        tls: conn.tls,
+        preferred,
+        applied,
+        head: bytes,
+        request_id: position,
+        body,
+    });
+    let extra = applied.map_or(0, |_| rendered.body.len()) + 2 * rendered.head.len() + 512;
+    let mut kept = entry.rendered.write().unwrap_or_else(|e| e.into_inner());
+    if kept.len() < MAX_RENDERED && entry.charge(extra) {
+        kept.push(rendered.clone());
+    }
+    Some(rendered)
+}
+
+/// Body with a stated length that is never sent.
+struct OfLength {
+    body: http_body_util::Full<Bytes>,
+    length: u64,
+}
+impl HttpBody for OfLength {
+    type Data = Bytes;
+    type Error = std::convert::Infallible;
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<http_body::Frame<Bytes>, Self::Error>>> {
+        Pin::new(&mut self.body).poll_frame(cx)
+    }
+    fn size_hint(&self) -> http_body::SizeHint {
+        http_body::SizeHint::with_exact(self.length)
+    }
+}
+
+/// Sends `length` bytes of `file` behind the head in `out`. `sent` counts the file bytes.
+async fn send_file<I>(
+    io: &mut I,
+    out: &[u8],
+    file: std::fs::File,
+    length: u64,
+    sendfile: bool,
+    mut sent: impl FnMut(u64),
+) -> io::Result<()>
+where
+    I: AsyncRead + AsyncWrite + Unpin + 'static,
+{
+    use std::os::unix::fs::FileExt;
+    let truncated = || io::Error::new(io::ErrorKind::UnexpectedEof, "file became shorter");
+    let mut offset = 0u64;
+    let mut head = out;
+    #[cfg(target_os = "linux")]
+    if let Some(tcp) = plain_tcp(io).filter(|_| sendfile) {
+        use std::os::fd::AsRawFd;
+        use tokio::io::Interest;
+        let (socket, source) = (tcp.as_raw_fd(), file.as_raw_fd());
+        // Full segments only until the end of the file. Without it the head and each part of the
+        // file end in a small one, which costs about a tenth of the speed.
+        let cork = |on: libc::c_int| unsafe {
+            libc::setsockopt(
+                socket,
+                libc::IPPROTO_TCP,
+                libc::TCP_CORK,
+                (&raw const on).cast(),
+                std::mem::size_of_val(&on) as libc::socklen_t,
+            );
+        };
+        cork(1);
+        while !head.is_empty() {
+            let flags = libc::MSG_NOSIGNAL;
+            let written = tcp
+                .async_io(Interest::WRITABLE, || {
+                    match unsafe { libc::send(socket, head.as_ptr().cast(), head.len(), flags) } {
+                        written @ 0.. => Ok(written as usize),
+                        _ => Err(io::Error::last_os_error()),
+                    }
+                })
+                .await?;
+            head = &head[written..];
+        }
+        while offset < length {
+            let count = (length - offset).min(1 << 20) as usize;
+            let result = tcp
+                .async_io(Interest::WRITABLE, || {
+                    let mut at = offset as libc::off_t;
+                    match unsafe { libc::sendfile(socket, source, &mut at, count) } {
+                        written @ 0.. => Ok(written as u64),
+                        _ => Err(io::Error::last_os_error()),
+                    }
+                })
+                .await;
+            match result {
+                Ok(0) => return Err(truncated()),
+                Ok(written) => {
+                    offset += written;
+                    sent(written);
+                }
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                // Not every filesystem supports it.
+                Err(error)
+                    if offset == 0
+                        && matches!(error.raw_os_error(), Some(libc::EINVAL | libc::ENOSYS)) =>
+                {
+                    break;
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        cork(0);
+        if offset == length {
+            return Ok(());
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = sendfile;
+    let mut buffer = vec![0u8; length.min(FILE_CHUNK as u64) as usize];
+    while offset < length {
+        let want = (length - offset).min(buffer.len() as u64) as usize;
+        let read = match file.read_at(&mut buffer[..want], offset) {
+            Ok(0) => return Err(truncated()),
+            Ok(read) => read,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        };
+        write_vectored_all(io, &mut [IoSlice::new(head), IoSlice::new(&buffer[..read])]).await?;
+        head = b"";
+        offset += read as u64;
+        sent(read as u64);
+    }
+    io.flush().await
+}
+const FILE_CHUNK: usize = 128 * 1024;
+
+/// The socket itself, when nothing (TLS) stands between it and the response.
+fn plain_tcp<I: 'static>(io: &I) -> Option<&tokio::net::TcpStream> {
+    let io = io as &dyn std::any::Any;
+    #[cfg(target_os = "linux")]
+    if let Some(io) = io.downcast_ref::<crate::server::sendfile::SendfileIo>() {
+        return Some(io.tcp());
+    }
+    io.downcast_ref()
+}
+
+/// Short path for the streams of one HTTP/2 connection.
+pub(crate) struct Streams {
+    conn: Connection,
+    site: Mutex<Option<Arc<Site>>>,
+}
+impl Streams {
+    pub(crate) fn new(conn: Connection) -> Self {
+        Self {
+            conn,
+            site: Mutex::default(),
+        }
+    }
+
+    /// Answers `request`, or returns it for the general path. `stream` ends with the response.
+    pub(crate) async fn respond(
+        &self,
+        request: http::Request<hyper::body::Incoming>,
+        stream: H2StreamLease,
+    ) -> Result<Response, Box<(http::Request<hyper::body::Incoming>, H2StreamLease)>> {
+        let Some(authority) = simple_stream(&request, self.conn.tls) else {
+            return Err(Box::new((request, stream)));
+        };
+        let site = {
+            let mut kept = self.site.lock().unwrap_or_else(|e| e.into_inner());
+            match &*kept {
+                Some(site)
+                    if site.host_header.as_bytes() == authority.as_str().as_bytes()
+                        && Arc::ptr_eq(&site.snapshot, &self.conn.state.config.load()) =>
+                {
+                    Some(site.clone())
+                }
+                _ => crate::headers::header_value(authority.as_str())
+                    .ok()
+                    .and_then(|header| current_site(&mut kept, &self.conn, &header).cloned()),
+            }
+        };
+        let Some(site) = site else {
+            return Err(Box::new((request, stream)));
+        };
+        let (mut parts, body) = request.into_parts();
+        let mut head = Head {
+            raw: Bytes::new(),
+            method: parts.method.clone(),
+            uri: parts.uri.clone(),
+            headers: std::mem::take(&mut parts.headers),
+            keep_alive: true,
+            body: Bytes::new(),
+        };
+        let mut original = None;
+        match self.answer(&site, &mut head, &mut original).await {
+            Ok(answer) => {
+                if let Some(original) = original {
+                    crate::upstream::recycle_headers(original);
+                }
+                Ok(answer.into_response(&self.conn.state, &head, stream))
+            }
+            Err(next) => {
+                parts.headers = original.unwrap_or(head.headers);
+                match next {
+                    Next::General(Some(handover)) => {
+                        parts.extensions.insert(handover);
+                    }
+                    Next::Limited(limits) => {
+                        parts.extensions.insert(limits);
+                    }
+                    _ => {}
+                }
+                Err(Box::new((http::Request::from_parts(parts, body), stream)))
+            }
+        }
+    }
+
+    /// `original` keeps the request headers once `head` is used up.
+    async fn answer(
+        &self,
+        site: &Arc<Site>,
+        head: &mut Head,
+        original: &mut Option<HeaderMap>,
+    ) -> Result<StreamAnswer, Next> {
+        let conn = &self.conn;
+        let state = &conn.state;
+        let Some(admitted) = admit(conn, site, head) else {
+            return Err(Next::General(None));
+        };
+        if admitted.file.is_some() || admitted.cache_reason.is_none() {
+            return Ok(match stored(conn, site, head, &admitted, false).await? {
+                Stored::File(answer) => StreamAnswer::File(answer),
+                Stored::Object(response, exchange) => {
+                    StreamAnswer::General(response, exchange, state.body_idle_timeout)
+                }
+            });
+        }
+        let working = crate::upstream::copy_headers(&head.headers, 12);
+        *original = Some(std::mem::replace(&mut head.headers, working));
+        let mut out = Vec::with_capacity(1024);
+        let mut sent = start_exchange(conn, site, head, admitted, &mut out)?;
+        let result = match tokio::time::timeout(
+            sent.limit,
+            sent.backend
+                .client
+                .exchange_head(&out, sent.head_request, true),
+        )
+        .await
+        {
+            Ok(Some(result)) => Ok(result),
+            Ok(None) => {
+                sent.exchange.abandon();
+                return Err(Next::General(None));
+            }
+            Err(elapsed) => Err(elapsed),
+        };
+        let upstream = match sent.accept(site, result) {
+            Ok(upstream) => upstream,
+            Err(result) => return Err(Next::General(Some(sent.hand_over(site, result)))),
+        };
+        let (mut response, body, compression) = sent.finish(conn, site, upstream, Instant::now());
+        let idle = site
+            .frontend
+            .proxy_timeouts
+            .read_timeout()
+            .unwrap_or(state.body_idle_timeout);
+        let Some(accepted) = &compression else {
+            finish_status(state, &sent.exchange, &response);
+            return Ok(StreamAnswer::Backend(response, body, sent.exchange, idle));
+        };
+        *response.body_mut() = Body::new(body);
+        {
+            let global = &site.snapshot.envelope.config.compression;
+            let settings = site.frontend.compression.resolve(global, global);
+            response = Box::pin(crate::compression::encode(
+                response,
+                accepted,
+                &head.method,
+                &settings,
+            ))
+            .await;
+            if let Some(encoding) = response
+                .extensions()
+                .get::<crate::compression::AppliedEncoding>()
+            {
+                state.metrics.record_compression(*encoding);
+            }
+        }
+        finish_status(state, &sent.exchange, &response);
+        Ok(StreamAnswer::General(response, sent.exchange, idle))
+    }
+}
+
+/// Answer to one HTTP/2 stream. The layers of its body get one allocation together.
+#[allow(clippy::large_enum_variant)]
+enum StreamAnswer {
+    File(FileAnswer),
+    Backend(Response, UpstreamBody, Arc<Exchange>, Duration),
+    General(Response, Arc<Exchange>, Duration),
+}
+impl StreamAnswer {
+    fn into_response(self, state: &App, head: &Head, stream: H2StreamLease) -> Response {
+        fn body<B>(inner: B, exchange: Arc<Exchange>, idle: Duration, stream: H2StreamLease) -> Body
+        where
+            B: HttpBody<Data = Bytes> + Send + Unpin + 'static,
+            B::Error: super::body::BodyError,
+        {
+            let metered = MeteredBody::new(inner, exchange, Direction::Response, idle);
+            Body::new(H2TrackedBody::new(metered, stream))
+        }
+        match self {
+            Self::File(answer) => {
+                let (response, content) = file_response(answer, head);
+                response.map(|empty| match content {
+                    Some((bytes, exchange)) => {
+                        let content = http_body_util::Full::new(bytes);
+                        body(content, exchange, state.body_idle_timeout, stream)
+                    }
+                    None => Body::new(H2TrackedBody::new(empty, stream)),
+                })
+            }
+            Self::Backend(response, content, exchange, idle) => {
+                response.map(|_| body(content, exchange, idle, stream))
+            }
+            Self::General(response, exchange, idle) => {
+                response.map(|content| body(content, exchange, idle, stream))
+            }
+        }
+    }
+}
+
+/// The authority of an HTTP/2 request that can use this path, with the checks of
+/// `effective_host`.
+fn simple_stream(
+    request: &http::Request<hyper::body::Incoming>,
+    tls: bool,
+) -> Option<&http::uri::Authority> {
+    let headers = request.headers();
+    let simple = matches!(*request.method(), Method::GET | Method::HEAD)
+        && request.version() == Version::HTTP_2
+        && request.body().is_end_stream()
+        && request.uri().scheme_str() == Some(if tls { "https" } else { "http" })
+        && headers.keys().all(|name| {
+            !matches!(
+                *name,
+                HOST | http::header::CONTENT_LENGTH
+                    | http::header::TRANSFER_ENCODING
+                    | http::header::CONNECTION
+                    | http::header::UPGRADE
+                    | http::header::EXPECT
+                    | http::header::TE
+                    | http::header::TRAILER
+            )
+        });
+    request.uri().authority().filter(|_| simple)
+}
+
+/// The response without its content, which comes separately when there is any.
+fn file_response(answer: FileAnswer, head: &Head) -> (Response, Option<(Bytes, Arc<Exchange>)>) {
+    let rendered = &answer.rendered;
+    let mut response = Response::new(Body::empty());
+    *response.status_mut() = answer.entry.status;
+    *response.headers_mut() = rendered.headers.clone();
+    if let Some(name) = &rendered.id_field {
+        if let Ok(value) = crate::headers::header_value(&answer.exchange.request_id) {
+            response.headers_mut().insert(name.clone(), value);
+        }
+    }
+    if head.method != Method::HEAD && !rendered.body.is_empty() {
+        answer
+            .service()
+            .web_metrics
+            .response_bytes
+            .fetch_add(rendered.body.len() as u64, Ordering::Relaxed);
+        let content = rendered.body.clone();
+        return (response, Some((content, answer.exchange)));
+    }
+    (response, None)
 }
 
 fn finish_status(state: &App, exchange: &Exchange, response: &Response) {
@@ -1184,6 +2834,15 @@ fn finish_status(state: &App, exchange: &Exchange, response: &Response) {
         .status
         .store(response.status().as_u16(), Ordering::Relaxed);
     exchange.finish_cache_outcome(&state.cache);
+}
+
+fn stated_length(headers: &HeaderMap) -> Option<u64> {
+    headers
+        .get(http::header::CONTENT_LENGTH)?
+        .to_str()
+        .ok()?
+        .parse()
+        .ok()
 }
 
 fn encoding_of(body: &impl HttpBody) -> Encoding {

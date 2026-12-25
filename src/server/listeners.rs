@@ -17,7 +17,7 @@ use std::{
     net::SocketAddr,
     pin::Pin,
     sync::{
-        atomic::{AtomicU64, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
         Arc,
     },
     task::{Context as TaskContext, Poll},
@@ -27,7 +27,6 @@ use tokio::{
     io::{AsyncRead, AsyncWrite, ReadBuf},
     net::TcpListener,
     sync::{Notify, OwnedSemaphorePermit, Semaphore},
-    task::JoinSet,
 };
 use tokio_util::sync::CancellationToken;
 use tower::{Service, ServiceExt};
@@ -343,7 +342,9 @@ struct H2ConnectionState {
     started: std::time::Instant,
     last_activity_ms: AtomicU64,
     active_streams: AtomicUsize,
-    notify: Notify,
+    /// Set while the idle timer waits for the last stream to end.
+    waiting: AtomicBool,
+    last_stream: Notify,
 }
 impl H2ConnectionState {
     fn new() -> Arc<Self> {
@@ -351,7 +352,8 @@ impl H2ConnectionState {
             started: std::time::Instant::now(),
             last_activity_ms: AtomicU64::new(0),
             active_streams: AtomicUsize::new(0),
-            notify: Notify::new(),
+            waiting: AtomicBool::new(false),
+            last_stream: Notify::new(),
         })
     }
     fn elapsed_ms(&self) -> u64 {
@@ -360,7 +362,6 @@ impl H2ConnectionState {
     fn mark_activity(&self) {
         self.last_activity_ms
             .fetch_max(self.elapsed_ms(), Ordering::Relaxed);
-        self.notify.notify_waiters();
     }
     fn idle_for(&self) -> Duration {
         Duration::from_millis(
@@ -427,7 +428,89 @@ impl<I: AsyncWrite + Unpin> AsyncWrite for H2ActivityIo<I> {
     }
 }
 
-struct H2StreamLease {
+/// Collects the frames of one round of the connection. Streams that become ready together leave
+/// in one write, which saves a system call, a TLS record and a wake-up of the client for each.
+struct H2BatchedIo<I> {
+    inner: I,
+    /// Accepted bytes; those before `sent` are written.
+    pending: Vec<u8>,
+    sent: usize,
+    /// The flush waited for the other tasks that are ready.
+    waited: bool,
+}
+/// Larger amounts are written directly.
+const H2_BATCH: usize = 16 * 1024;
+impl<I> H2BatchedIo<I> {
+    fn new(inner: I) -> Self {
+        Self {
+            inner,
+            pending: Vec::new(),
+            sent: 0,
+            waited: false,
+        }
+    }
+}
+impl<I: AsyncWrite + Unpin> H2BatchedIo<I> {
+    fn poll_pending(&mut self, cx: &mut TaskContext<'_>) -> Poll<io::Result<()>> {
+        while self.sent < self.pending.len() {
+            let written = std::task::ready!(
+                Pin::new(&mut self.inner).poll_write(cx, &self.pending[self.sent..])
+            )?;
+            if written == 0 {
+                return Poll::Ready(Err(io::ErrorKind::WriteZero.into()));
+            }
+            self.sent += written;
+        }
+        self.pending.clear();
+        self.sent = 0;
+        self.waited = false;
+        Poll::Ready(Ok(()))
+    }
+}
+impl<I: AsyncRead + Unpin> AsyncRead for H2BatchedIo<I> {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut TaskContext<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.get_mut().inner).poll_read(cx, buf)
+    }
+}
+impl<I: AsyncWrite + Unpin> AsyncWrite for H2BatchedIo<I> {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut TaskContext<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        let this = self.get_mut();
+        if this.pending.len() + buf.len() > H2_BATCH {
+            std::task::ready!(this.poll_pending(cx))?;
+            if buf.len() >= H2_BATCH {
+                return Pin::new(&mut this.inner).poll_write(cx, buf);
+            }
+        }
+        this.pending.extend_from_slice(buf);
+        Poll::Ready(Ok(buf.len()))
+    }
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut TaskContext<'_>) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        if !this.pending.is_empty() {
+            if this.sent == 0 && !std::mem::replace(&mut this.waited, true) {
+                cx.waker().wake_by_ref();
+                return Poll::Pending;
+            }
+            std::task::ready!(this.poll_pending(cx))?;
+        }
+        Pin::new(&mut this.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut TaskContext<'_>) -> Poll<io::Result<()>> {
+        let this = self.get_mut();
+        std::task::ready!(this.poll_pending(cx))?;
+        Pin::new(&mut this.inner).poll_shutdown(cx)
+    }
+}
+
+pub(crate) struct H2StreamLease {
     state: Arc<H2ConnectionState>,
 }
 impl H2StreamLease {
@@ -439,19 +522,23 @@ impl H2StreamLease {
 }
 impl Drop for H2StreamLease {
     fn drop(&mut self) {
-        self.state.active_streams.fetch_sub(1, Ordering::AcqRel);
         self.state.mark_activity();
+        if self.state.active_streams.fetch_sub(1, Ordering::SeqCst) == 1
+            && self.state.waiting.load(Ordering::SeqCst)
+        {
+            self.state.last_stream.notify_waiters();
+        }
     }
 }
 
-struct H2TrackedBody<B> {
-    inner: Pin<Box<B>>,
+pub(crate) struct H2TrackedBody<B> {
+    inner: B,
     stream: Option<H2StreamLease>,
 }
 impl<B> H2TrackedBody<B> {
-    fn new(inner: B, stream: H2StreamLease) -> Self {
+    pub(crate) fn new(inner: B, stream: H2StreamLease) -> Self {
         Self {
-            inner: Box::pin(inner),
+            inner,
             stream: Some(stream),
         }
     }

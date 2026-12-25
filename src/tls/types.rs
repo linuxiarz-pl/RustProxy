@@ -227,7 +227,16 @@ pub fn ring_provider() -> rustls::crypto::CryptoProvider {
 
 fn base_provider(post_quantum: bool) -> rustls::crypto::CryptoProvider {
     if !post_quantum {
-        return ring_provider();
+        let mut provider = ring_provider();
+        // The same exchange, computed several times as fast. It is the first choice of the
+        // default policy and was most of the cost of a new connection.
+        let p384 = rustls::crypto::aws_lc_rs::kx_group::SECP384R1;
+        for group in &mut provider.kx_groups {
+            if group.name() == p384.name() {
+                *group = p384;
+            }
+        }
+        return provider;
     }
     let mut provider = rustls::crypto::aws_lc_rs::default_provider();
     let hybrid = rustls::crypto::aws_lc_rs::kx_group::X25519MLKEM768;

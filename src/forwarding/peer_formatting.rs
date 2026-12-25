@@ -46,7 +46,7 @@ impl PeerFormatting {
             .unwrap_or_else(|e| e.into_inner())
             .as_ref()
             .filter(|entry| entry.tls == tls && entry.authority.as_bytes() == authority.as_bytes())
-            .map(|entry| entry.base.clone())
+            .map(|entry| crate::upstream::copy_headers(&entry.base, 1))
     }
 
     fn remember_untrusted(&self, authority: &HeaderValue, tls: bool, base: &HeaderMap) {

@@ -44,6 +44,7 @@ pub mod authentik;
 pub mod balance;
 pub mod forward_auth;
 pub mod forwarding;
+pub mod proxy_protocol;
 pub mod geoip;
 pub mod http3;
 pub mod listener_supervisor;

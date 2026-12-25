@@ -1,48 +1,135 @@
 # Performance
 
-RustProxy runs on Tokio with an asynchronous, streaming request path. This guide shows how fast it is, how that was measured, which requests take the short path introduced in 0.54.0, and which settings matter in production.
+RustProxy runs on Tokio with an asynchronous, streaming request path. This guide shows how fast it is, how that was measured, which requests take the short path introduced in 0.54.0 and extended in 0.54.1, and which settings matter in production.
 
-## Results (0.54.0)
+## Results (0.54.1)
 
-One CPU core per server, 1 KiB response, 64 keep-alive connections, requests per second (median of three rounds of 4 s):
+One CPU core per server, 1 KiB response, 64 keep-alive connections, requests per second (median of three rounds of 4 s), 25 December 2026:
 
-| Workload | RustProxy 0.53.2 | RustProxy 0.54.0 | 0.54.0 `mimalloc` | Nginx 1.26.3 | HAProxy 3.0.11 |
-|---|---:|---:|---:|---:|---:|
-| proxy HTTP | 29,807 | 57,213 | 59,360 | 56,294 | 59,217 |
-| proxy HTTPS | 27,769 | 50,846 | 52,835 | 42,961 | 46,879 |
-| static HTTP | 41,439 | 42,461 | 44,260 | 75,195 | - |
-| static HTTPS | 38,634 | 38,778 | 41,397 | 54,570 | - |
+| Workload | RustProxy 0.54.0 | RustProxy 0.54.1 | Nginx 1.26.3 | HAProxy 3.0.11 |
+|---|---:|---:|---:|---:|
+| proxy HTTP | 57,760 | 59,976 | 55,142 | 61,286 |
+| proxy HTTPS | 50,616 | 54,249 | 42,388 | 47,789 |
+| static HTTP | 43,392 | 113,004 | 71,714 | - |
+| static HTTPS | 39,318 | 98,949 | 52,530 | - |
 
 ![Reverse proxy results of all tested servers](images/performance-proxy.svg)
 
-- Proxying is 1.9 times (HTTP) and 1.8 times (HTTPS) as fast as in 0.53.2: 97% and 108% of HAProxy, 102% and 118% of Nginx.
-- Static files were not the subject of this release and stay at about 56% (HTTP) and 71% (HTTPS) of Nginx.
-- The `mimalloc` package is about 4% faster in the proxy scenarios and uses more memory, see [Memory allocator](#memory-allocator).
+- Proxying reaches 98% of HAProxy and 109% of Nginx over HTTP, 114% and 128% over HTTPS.
+- Small static files are 2.6 times (HTTP) and 2.5 times (HTTPS) as fast as in 0.54.0, and 1.6 and 1.9 times as fast as Nginx with its default settings.
+- The slowest 1% of requests took at least 1.89 ms over HTTP and 1.87 ms over HTTPS when proxying (Nginx 1.69 and 2.18 ms, HAProxy 1.44 and 2.05 ms).
 - RustProxy keeps its request statistics, traffic analytics and in-memory request log on, because they cannot be switched off. The other servers ran without an access log.
 
-With 256 connections (`tools/bench/bench.sh --pin --conns 256`):
+With 256 connections (three rounds of 4 s):
 
-| Workload | RustProxy 0.53.2 | RustProxy 0.54.0 | Nginx 1.26.3 | HAProxy 3.0.11 |
+| Workload | RustProxy 0.54.1 | Nginx 1.26.3 | HAProxy 3.0.11 |
+|---|---:|---:|---:|
+| proxy HTTP | 51,602 | 53,111 | 55,215 |
+| proxy HTTPS | 42,105 | 36,417 | 38,295 |
+| static HTTP | 102,564 | 68,803 | - |
+| static HTTPS | 81,070 | 48,529 | - |
+
+Here HTTP proxying reaches 97% of Nginx and 93% of HAProxy, HTTPS proxying 116% and 110%. The slowest 1% of proxied requests took at least 9.9 ms over HTTP and 13.8 ms over HTTPS (Nginx 6.1 and 10.5 ms, HAProxy 6.8 and 104 ms).
+
+### Static files
+
+Requests per second over HTTP unless noted, 64 connections unless noted, median of three rounds of 2 s:
+
+| File | 0.54.0 | 0.54.1 | 0.54.1, `sendfile: "auto"` | Nginx, `sendfile on` |
 |---|---:|---:|---:|---:|
-| proxy HTTP | 23,204 | 46,349 | 50,848 | 53,592 |
-| proxy HTTPS | 19,802 | 36,432 | 34,633 | 36,640 |
+| 1 KiB | 42,817 | 111,647 | 110,509 | 69,626 |
+| 1 KiB, 256 connections | 38,648 | 102,166 | 97,438 | 66,152 |
+| 1,000 different files of 1 KiB | 36,743 | 97,116 | 95,000 | 68,458 |
+| 10 KiB | 39,176 | 97,373 | 95,250 | 67,002 |
+| 100 KiB | 20,650 | 48,858 | 48,743 | 45,002 |
+| 100 KiB, HTTPS | 12,776 | 19,499 | 19,405 | 10,202 |
+| 300 KiB | 10,318 | 13,428 | 25,548 | 25,988 |
+| 1 MiB | 3,655 | 4,507 | 9,799 | 9,958 |
+
+- Files up to 256 KiB are answered from memory, see [Small files in memory](WEB_SERVER.md#small-files-in-memory). Besides reading the request and writing the answer, only one system call is needed, to check that the file has not changed.
+- **For larger files turn on `sendfile: "auto"`** in **Web Server / Edit service / Delivery**. It doubles the speed over plain HTTP and reaches the level of Nginx (98% for 300 KiB, 98% for 1 MiB). The default is `off`.
+- Nginx is faster with `open_file_cache`, which is off by default: 106,929 requests per second for 1 KiB and 80,877 for 10 KiB, against 111,647 and 97,373 in RustProxy.
+- A compressible CSS file requested with `Accept-Encoding: gzip`: 107,001 against 17,945 in 0.54.0, because it is compressed only once.
+- The files in memory add at most 32 MiB to the process memory.
 
 ### Other request types
 
-The same binaries on requests that differ from the main scenario, 64 connections unless noted, median of three rounds (`tools/bench/paths.sh`):
+Final builds of both versions, 64 connections unless noted, median of three rounds (`tools/bench/paths.sh`):
 
-| Request | 0.53.2 | 0.54.0 | Change |
+| Request | 0.54.0 | 0.54.1 | Change |
 |---|---:|---:|---:|
-| POST, 512-byte body | 30,679 | 32,078 | +5% |
-| GET, Vhost with a rate limit | 31,400 | 37,669 | +20% |
-| GET, 200 KB response | 9,269 | 11,725 | +26% |
-| GET, browser Accept-Encoding (compressed) | 18,325 | 22,417 | +22% |
-| GET, cache hit | 52,948 | 55,004 | +4% |
-| GET, 256 connections | 23,806 | 51,157 | +115% |
-| GET, new connection each time | 19,157 | 29,109 | +52% |
-| GET, HTTP/2 (16 clients x 8 streams) | 23,626 | 27,042 | +14% |
+| POST, 512-byte body | 31,772 | 68,251 | +115% |
+| GET, Vhost with a rate limit | 37,612 | 66,155 | +76% |
+| GET, 200 KB response | 11,722 | 11,906 | +2% |
+| GET, browser Accept-Encoding (compressed) | 22,714 | 23,191 | +2% |
+| GET, cache hit | 54,986 | 107,355 | +95% |
+| GET, 256 connections | 52,816 | 56,188 | +6% |
+| GET, new connection each time | 29,239 | 31,702 | +8% |
+| GET, HTTP/2 (16 clients x 8 streams) | 26,499 | 59,450 | +124% |
 
-Every other request type is faster too, including those on the general path. Versions used on this page and the project page: Nginx 1.26.3, HAProxy 3.0.11, Envoy 1.40.2, Apache 2.4.71, lighttpd 1.4.79, Caddy 2.11.9 and Traefik 3.8.3. The [project page](../README.md#comparison-with-other-servers) compares all of them, including features.
+Small uploads, rate limits, cache hits and HTTP/2 use the short path since 0.54.1. Versions used on this page and the project page: Nginx 1.26.3, HAProxy 3.0.11, Envoy 1.40.2, Apache 2.4.71, lighttpd 1.4.79, Caddy 2.11.9 and Traefik 3.8.3. The [project page](../README.md#comparison-with-other-servers) compares all of them, including features.
+
+### Cache hits
+
+Requests per second served from the HOT cache on one CPU core, 64 connections unless noted, median of three rounds of 4 s, 25 December 2026:
+
+| Request | 0.54.0 | 0.54.1 | Change |
+|---|---:|---:|---:|
+| One object of 1 KiB | 52,779 | 101,955 | +93% |
+| One object of 1 KiB, HTTPS | 47,760 | 87,661 | +84% |
+| One object of 1 KiB, 256 connections | 48,883 | 90,959 | +86% |
+| 1,000 different objects of 1 KiB | 49,634 | 88,629 | +79% |
+| One object of 100 KiB | 32,776 | 47,266 | +44% |
+
+A hit of 1 KiB takes about 10 µs of CPU time and two system calls: one read and one write. It opens no file. Which hits use the short path is listed [below](#the-short-request-path); the others are as fast as in 0.54.0.
+
+The `mimalloc` build was compared with 0.54.0 only: hits of 1 KiB were between 4% slower and 6% faster, within the noise, with 8 MiB more process memory. A hit sends an object that is already in memory, so there is little allocation to speed up.
+
+## More than one core
+
+The same requests with the server on 1, 2 and 3 cores, 128 connections, requests per second (median of three rounds of 3 s, `tools/bench/cores.sh`, 25 December 2026). "Scaling" is the result on 3 cores divided by the result on 1 core. HTTP/2, cache hits and new HTTP connections on one core were measured in five rounds, for all servers:
+
+| Request | Server | 1 core | 2 cores | 3 cores | Scaling |
+|---|---|---:|---:|---:|---:|
+| static HTTP | RustProxy 0.54.1 | 105,610 | 196,283 | 300,345 | 2.8 |
+| | RustProxy 0.54.0 | 37,010 | 66,886 | 92,444 | 2.5 |
+| | Nginx | 63,752 | 126,336 | 191,846 | 3.0 |
+| static HTTPS | RustProxy 0.54.1 | 86,741 | 165,108 | 251,207 | 2.9 |
+| | RustProxy 0.54.0 | 31,732 | 60,265 | 92,126 | 2.9 |
+| | Nginx | 48,322 | 104,881 | 157,788 | 3.3 |
+| proxy HTTP | RustProxy 0.54.1 | 64,477 | 123,703 | 180,538 | 2.8 |
+| | RustProxy 0.54.0 | 59,123 | 105,444 | 162,620 | 2.8 |
+| | Nginx | 65,349 | 125,532 | 202,518 | 3.1 |
+| | HAProxy | 64,757 | 133,398 | 198,059 | 3.1 |
+| proxy HTTPS | RustProxy 0.54.1 | 54,745 | 108,497 | 150,755 | 2.8 |
+| | RustProxy 0.54.0 | 48,648 | 89,774 | 135,479 | 2.8 |
+| | Nginx | 44,423 | 88,021 | 139,736 | 3.1 |
+| | HAProxy | 48,097 | 99,677 | 150,313 | 3.1 |
+| proxy HTTP, 200 KB response | RustProxy 0.54.1 | 12,593 | 25,459 | 31,852 | 2.5 |
+| | Nginx | 5,387 | 10,424 | 16,130 | 3.0 |
+| | HAProxy | 10,027 | 20,855 | 31,678 | 3.2 |
+| proxy HTTPS, 200 KB response | RustProxy 0.54.1 | 6,945 | 14,155 | 17,109 | 2.5 |
+| | Nginx | 4,652 | 9,683 | 14,347 | 3.1 |
+| | HAProxy | 5,770 | 11,826 | 17,336 | 3.0 |
+| POST, 512-byte body | RustProxy 0.54.1 | 62,335 | 120,225 | 178,257 | 2.9 |
+| | RustProxy 0.54.0 | 28,949 | 50,103 | 71,321 | 2.5 |
+| | Nginx | 62,284 | 121,061 | 194,270 | 3.1 |
+| | HAProxy | 62,631 | 125,682 | 194,530 | 3.1 |
+| proxy HTTP/2 | RustProxy 0.54.1 | 52,996 | 106,731 | 158,983 | 3.0 |
+| | RustProxy 0.54.0 | 24,808 | 37,713 | 56,020 | 2.3 |
+| | Nginx | 57,310 | 113,693 | 172,582 | 3.0 |
+| | HAProxy | 55,948 | 114,410 | 177,701 | 3.2 |
+| cache hit | RustProxy 0.54.1 | 103,280 | 188,209 | 236,509 | 2.3 |
+| | RustProxy 0.54.0 | 53,325 | 99,121 | 137,418 | 2.6 |
+| rate limit | RustProxy 0.54.1 | 63,413 | 121,925 | 163,513 | 2.6 |
+| | RustProxy 0.54.0 | 35,295 | 63,759 | 89,694 | 2.5 |
+
+- Since 0.54.1 every core has its own event loop. A client connection stays on the core it was given to, together with its timers, its HTTP/2 streams and its backend connections; a new connection goes to the core with the fewest. Before, one loop served all cores and they passed work to each other. Nothing has to be configured. The number of loops can be set with the environment variable `RUST_PROXY_CONNECTION_WORKERS` (`0`: one common loop, as in 0.54.0).
+- Because of that, each core keeps its own backend connections. A backend may see a few more idle connections than before; the limit **Max idle connections** still counts all of them.
+- Three cores give 2.3 to 3.0 times the speed of one. On 3 cores RustProxy reaches 89% of Nginx and 91% of HAProxy for HTTP proxying, 108% and 100% over HTTPS, 92% and 89% for HTTP/2, and serves 1.6 (HTTP) and 1.6 (HTTPS) times as many small files as Nginx.
+- New HTTP connections per second on one core: 30,284, against 28,812 in Nginx and 32,583 in HAProxy. New HTTPS connections: 3,142, against 2,679 and 2,413; on two cores 3,750, against 5,282 and 4,775. The value for two cores is the limit of the load generator, which has to calculate the expensive P-384 key exchange as well: the server used 1.4 cores. Without P-384 it reached 4,339 on one core and 8,142 on two, see [TLS 1.3 P-384](TRANSPORT.md#tls-13-p-384-secp384r1).
+- What does not scale perfectly: all cores update the same statistics, cache and log.
+- The test machine has 6 cores, and the load generator and the origin use the rest. With the server on 4 cores the generator is the limit for proxying, so those X with one worker for each core and `reuseport`, HAProxy with one thread for each core. In this test `wrk` had up to five threads and 128 connections, so the values for one core differ from the tables above.
 
 ## Method
 
@@ -76,16 +163,26 @@ Until 0.53.2 every request went through the complete pipeline: Hyper server, axu
 
 A request uses the short path when all of these apply:
 
-- `GET` or `HEAD` over HTTP/1.1 without a body, `Upgrade`, `Expect` or `Transfer-Encoding`;
-- the Vhost proxies to a backend with protocol `http1` (the default) and keep-alive enabled;
-- the Vhost, its location and the global settings have no HTTP policy, Forward Auth, OIDC, Basic Auth, active rate limit, country rule, header template, VCL rule, transformation, conditional route, location error fallback or Cloudflare client address, and the cache is off for the Vhost (the default for a Vhost created in the panel);
+- `GET` or `HEAD` without a body over HTTP/1.1 or HTTP/2, or an HTTP/1.1 upload (`POST`, `PUT`, `PATCH`, `DELETE`) whose stated length is at most 64 KiB; no `Upgrade`, `Expect`, `TE` or `Transfer-Encoding`;
+- the answer comes from a backend with protocol `http1` (the default) and keep-alive enabled, from a Web Service file that can be kept in memory (see [Web Server](WEB_SERVER.md#small-files-in-memory)), or from the memory tier of the object cache;
+- the Vhost, its location and the global settings have no HTTP policy, Forward Auth, OIDC, Basic Auth, country rule, header template, VCL rule, transformation, conditional route, location error fallback or Cloudflare client address;
+- for a cache hit also: a fresh copy, no conditional, range, `Cache-Control` or `Authorization` header in the request, no request header rules and no proactive refresh;
+- over HTTP/2 also: not a file larger than 256 KiB;
 - the request is not answered by RustProxy itself (redirect, ACME challenge, blocked method, error page).
 
-IP access lists, static header rules, load balancing with all algorithms, sticky sessions, health checks, connection limits, live compression, statistics and logs work on the short path. Every other request, and every backend error or retry, is handed to the general path together with what was already read, and that connection stays there. The result is the same; only the CPU time differs. Uploads, HTTP/2, HTTP/3, WebSocket and the Web Server always use the general path.
+A Vhost with an enabled cache uses it too: hits come from memory, and files that the cache may not store (for example without a `Cache-Control` that allows it) are answered as in a Vhost without cache.
+
+IP access lists, rate limits, static header rules, load balancing with all algorithms, sticky sessions, health checks, connection limits, live compression, statistics and logs work on the short path.
+
+Every other request, and every backend error or retry, is answered by the general path. The result is the same; only the CPU time differs. Since 0.54.1 the connection stays on the short path after such a request, unless it had a large or chunked body. Before, the first such request moved the connection to the general path for good. Large uploads, WebSocket and HTTP/3 always use the general path, and so does a connection to a server with `sendfile=auto` after its first general request.
+
+A small upload is sent to the backend when its body is complete. If the rest of it needs more than 50 ms to arrive, the general path streams it as before. An upload is never sent twice: when a kept backend connection turns out to be closed, only `GET` and `HEAD` are repeated on a new one.
+
+Over HTTP/2, answers that are ready at the same time leave in one write.
 
 There is no setting for this. The two paths are compared by tests that send the same raw requests through both.
 
-One intentional difference: a `HEAD` response whose length the backend did not state no longer gets `Content-Length: 0` (RFC 9110, section 8.6).
+Intentional differences: a `HEAD` response whose length the backend did not state no longer gets `Content-Length: 0` (RFC 9110, section 8.6), and an answer to an HTTP/1.1 client always says `HTTP/1.1`, even if the backend spoke HTTP/1.0. Over HTTP/2, `204` and `304` answers have no `Content-Length: 0`.
 
 ## Profile-guided build (PGO), 0.53.0
 
@@ -154,8 +251,9 @@ Requests per second on one core. The machines and methods changed, so only compa
 | 0.52.0 | 6-core VM, normal build | 25,312 | 22,116 | 20,460 | 18,175 |
 | 0.53.2 | same VM, profile-guided build | 41,439 | 38,634 | 29,807 | 27,769 |
 | 0.54.0 | same VM, short request path | 42,461 | 38,778 | 57,213 | 50,846 |
+| 0.54.1 | same VM, static files in memory, one event loop for each core | 113,004 | 98,949 | 59,976 | 54,249 |
 
-What was tried and did **not** produce a measurable gain on its own: removing the access-log entry, the analytics sample and the request ID; a larger upstream keep-alive pool; `Box::pin` on the nested request futures. The gap was the length of the general pipeline, not a single slow function.
+What was tried and did **not** produce a measurable gain on its own: removing the access-log entry, the analytics sample and the request ID with 64 connections; a larger upstream keep-alive pool; `Box::pin` on the nested request futures. The gap was the length of the general pipeline, not a single slow function. With 256 connections the log history did cost about 7%, because every request wrote to memory outside of the processor cache; since 0.54.1 it is kept in a smaller form.
 
 ## Memory allocator
 
@@ -208,9 +306,10 @@ Process memory is always larger than the configured HOT cache. The HOT size alre
 | Health checks | Use intervals of several seconds; frequent probes consume capacity on large installations. |
 | Logging | Keep stored log files on fast local storage and use retention limits on busy servers. |
 | Limits | `--max-connections` (default 512) and `--max-inflight` (default 256) cap concurrency. Raise them on busy servers with enough memory. |
-| `sendfile` | Optional for large cleartext static files on Linux. On the test machine it gave no measurable gain, so keep `off` unless your own measurements show otherwise. |
+| `sendfile` | Set `auto` for Web Services that send files larger than 256 KiB over plain HTTP on Linux: about twice the throughput on the test machine. No effect over HTTPS. |
+| `file_cache` | Keep `auto`. Turn it off only for a Web Service whose files change all the time. |
 | Memory allocator | Keep the default system allocator. See [Memory allocator](#memory-allocator) for when the optional `mimalloc` build is worth its extra memory. |
-| TLS | TLS 1.3 with session resumption keeps handshake cost low; HTTP/2 or HTTP/3 reduce connection setup for browsers. |
+| TLS | TLS 1.3 with session resumption keeps handshake cost low; HTTP/2 or HTTP/3 reduce connection setup for browsers. Without P-384 a first visit needs one round trip less, see [TLS 1.3 P-384](TRANSPORT.md#tls-13-p-384-secp384r1). |
 
 ## Reproducing the test
 
@@ -223,6 +322,9 @@ CADDY_BIN=/path/to/caddy tools/bench/compare.sh "RustProxy=/path/to/rust-proxy"
 
 # uploads, large files, cache, browser headers, new connections, HTTP/2
 tools/bench/paths.sh NEW=/path/to/rust-proxy OLD=/path/to/older/rust-proxy
+
+# the same requests with the server on 1, 2, 3 and 4 cores
+tools/bench/cores.sh --cores "1 2 3 4" nginx haproxy NEW=/path/to/rust-proxy
 ```
 
 The scripts need `wrk`, `nginx`, `openssl` and `curl`, use `127.0.0.1` and a temporary directory only, and install nothing. Compare builds made the same way (profile-guided against profile-guided), on the same machine, and repeat each run.

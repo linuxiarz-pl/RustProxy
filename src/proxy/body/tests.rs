@@ -1,10 +1,10 @@
 mod tests {
     use super::*;
     use http_body_util::BodyExt;
-    use tokio::sync::Semaphore;
-    async fn observation() -> (Arc<Exchange>, Arc<Semaphore>) {
-        let slots = Arc::new(Semaphore::new(1));
-        let permit = slots.clone().acquire_owned().await.unwrap();
+    use crate::runtime::RequestSlots;
+    async fn observation() -> (Arc<Exchange>, Arc<RequestSlots>) {
+        let slots = Arc::new(RequestSlots::new(1));
+        let permit = slots.take().unwrap();
         let metrics = Arc::new(Metrics::default());
         metrics.active.store(1, Ordering::Relaxed);
         let exchange = Arc::new(Exchange {
@@ -105,9 +105,9 @@ mod tests {
             super::super::wrap_observed_request(Body::empty(), &exchange, Duration::from_secs(1));
         assert!(body.is_end_stream());
         drop(body);
-        assert_eq!(slots.available_permits(), 0);
+        assert_eq!(slots.available(), 0);
         drop(exchange);
-        assert_eq!(slots.available_permits(), 1);
+        assert_eq!(slots.available(), 1);
         assert_eq!(metrics.completed.load(Ordering::Relaxed), 1);
     }
 
@@ -122,9 +122,9 @@ mod tests {
         );
         assert!(!body.is_end_stream());
         drop(exchange);
-        assert_eq!(slots.available_permits(), 0);
+        assert_eq!(slots.available(), 0);
         assert_eq!(body.collect().await.unwrap().to_bytes().len(), 7);
-        assert_eq!(slots.available_permits(), 1);
+        assert_eq!(slots.available(), 1);
         assert_eq!(metrics.bytes_in.load(Ordering::Relaxed), 7);
     }
 
@@ -150,12 +150,12 @@ mod tests {
             input.collect().await.unwrap().to_bytes(),
             Bytes::from_static(b"in")
         );
-        assert_eq!(slots.available_permits(), 0);
+        assert_eq!(slots.available(), 0);
         assert_eq!(
             output.collect().await.unwrap().to_bytes(),
             Bytes::from_static(b"out")
         );
-        assert_eq!(slots.available_permits(), 1);
+        assert_eq!(slots.available(), 1);
         assert_eq!(metrics.active.load(Ordering::Relaxed), 0);
         assert_eq!(metrics.bytes_in.load(Ordering::Relaxed), 2);
         assert_eq!(metrics.bytes_out.load(Ordering::Relaxed), 3);
@@ -174,7 +174,7 @@ mod tests {
             Duration::from_millis(10),
         );
         assert!(output.collect().await.is_err());
-        assert_eq!(slots.available_permits(), 1);
+        assert_eq!(slots.available(), 1);
         assert_eq!(metrics.errors.load(Ordering::Relaxed), 1);
     }
 
@@ -191,14 +191,14 @@ mod tests {
                 Duration::from_secs(1),
             );
             assert!(body.timer.is_none());
-            assert_eq!(slots.available_permits(), 0);
+            assert_eq!(slots.available(), 0);
             let mut received = Vec::new();
             while let Some(frame) = body.frame().await {
                 received.extend_from_slice(frame.unwrap().data_ref().unwrap());
                 assert!(body.timer.is_none());
             }
             assert_eq!(received, payload.as_bytes());
-            assert_eq!(slots.available_permits(), 1);
+            assert_eq!(slots.available(), 1);
             assert_eq!(metrics.completed.load(Ordering::Relaxed), 1);
             assert_eq!(
                 metrics.bytes_out.load(Ordering::Relaxed),
@@ -225,7 +225,7 @@ mod tests {
         let result = tokio::time::timeout(Duration::from_millis(200), body.frame()).await;
         assert!(result.unwrap().unwrap().is_err());
         assert!(body.timer.is_none());
-        assert_eq!(slots.available_permits(), 1);
+        assert_eq!(slots.available(), 1);
         assert_eq!(metrics.errors.load(Ordering::Relaxed), 1);
     }
 
@@ -272,7 +272,7 @@ mod tests {
         assert!(body.timer.is_none());
         assert_eq!(metrics.bytes_out.load(Ordering::Relaxed), 4);
         assert_eq!(metrics.errors.load(Ordering::Relaxed), 0);
-        assert_eq!(slots.available_permits(), 1);
+        assert_eq!(slots.available(), 1);
     }
 
     #[tokio::test]
@@ -303,7 +303,7 @@ mod tests {
             assert!(exchange.client_body_broken());
             drop(body);
             drop(exchange);
-            assert_eq!(slots.available_permits(), 1);
+            assert_eq!(slots.available(), 1);
             assert_eq!(logs.recent()[0].outcome, outcome, "{text}");
         }
     }
@@ -330,7 +330,7 @@ mod tests {
                 assert!(body.frame().await.unwrap().is_err());
                 assert!(body.timer.is_none());
             }
-            assert_eq!(slots.available_permits(), 1);
+            assert_eq!(slots.available(), 1);
             assert_eq!(metrics.errors.load(Ordering::Relaxed), 1);
             assert_eq!(
                 logs.recent()[0].outcome,
@@ -396,7 +396,7 @@ mod tests {
         *exchange.websocket_error.lock().unwrap() = Some("upstream_http_error");
         *exchange.h3_reset_code.lock().unwrap() = Some("h3_general_protocol_error");
         drop(exchange);
-        assert_eq!(slots.available_permits(), 1);
+        assert_eq!(slots.available(), 1);
         let entries = logs.recent();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].route.as_deref(), Some("route-1"));
@@ -419,7 +419,7 @@ mod tests {
         exchange.set_cache_enabled(false);
         exchange.set_transform_enabled(true);
         drop(exchange);
-        assert_eq!(slots.available_permits(), 1);
+        assert_eq!(slots.available(), 1);
         let entries = logs.recent();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].cache_effective_enabled, Some(false));

@@ -59,7 +59,7 @@ pub struct App {
     pub tunnels: tokio_util::task::TaskTracker,
     pub tunnel_registry: Arc<crate::proxy::websocket::TunnelRegistry>,
     pub websocket_idle_timeout: Duration,
-    pub inflight: Arc<Semaphore>,
+    pub inflight: Arc<RequestSlots>,
     pub started: Instant,
     pub header_timeout: Duration,
     pub body_idle_timeout: Duration,

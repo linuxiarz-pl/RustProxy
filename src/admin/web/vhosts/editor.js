@@ -718,7 +718,7 @@ function collect() {
     } : null,
     allow_private: yes("member-private", row), accept_local_listener_risk: yes("member-local-risk", row),
     preserve_host: yes("member-host", row), protocol: str("member-protocol", row), address_allowlist: lines(str("member-allowlist", row)),
-    tls_server_name: nullable("member-tls-name", row), tls_verify: yes("member-tls-verify", row), tls_ca_pem: nullable("member-ca", row),
+    tls_server_name: nullable("member-tls-name", row), tls_verify: yes("member-tls-verify", row), tls_ca_pem: nullable("member-ca", row), proxy_protocol: nullable("member-proxy-protocol", row),
     max_concurrent_requests: num("member-max-concurrent", row), queue_timeout_ms: num("member-queue-timeout", row)
   })).filter(member => member.url);
   const bindingSelection = readBindings();

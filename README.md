@@ -10,7 +10,7 @@
 ## Why RustProxy
 
 - **One program instead of several.** Proxying, static and PHP sites, cache, ACME certificates, login protection, access rules, dashboards and logs work together without modules, exporters or a paid edition.
-- **As fast as the specialists at proxying.** Since 0.54.0 one CPU core proxies about 57,000 HTTP or 51,000 HTTPS requests per second: 97% of HAProxy and 102% of Nginx for HTTP, 108% and 118% for HTTPS with 64 connections ([measurements and conditions](#performance)).
+- **As fast as the specialists.** One CPU core proxies about 60,000 HTTP or 54,000 HTTPS requests per second: 98% of HAProxy and 109% of Nginx for HTTP, 114% and 128% for HTTPS with 64 connections. Since 0.54.1 it serves small static files 1.6 to 1.9 times as fast as Nginx with default settings ([measurements and conditions](#performance)).
 - **Managed from a browser.** A complete panel in English and Polish, with configuration history, diff and one-click restore. The same settings are available in the API and in [headless mode](docs/HEADLESS.md).
 - **Safe defaults.** Private administration listener, no default password, rejected invalid configuration, no unsafe upstream destinations unless allowed.
 
@@ -20,7 +20,7 @@
 
 ### Two request paths
 
-Since 0.54.0 an HTTP/1.1 connection starts on a short path. A request that needs a feature the short path does not have continues on the general path, with everything already read; no feature is lost and nothing has to be configured.
+Since 0.54.0 an HTTP/1.1 connection starts on a short path. A request that needs a feature the short path does not have is answered by the general path; no feature is lost and nothing has to be configured. Since 0.54.1 the short path also serves small files, hits in the memory cache, small uploads and simple HTTP/2 requests.
 
 ![Simple requests take the short path, everything else the general path](docs/images/request-paths.svg)
 
@@ -88,17 +88,19 @@ Requests per second on **one CPU core**, 1 KiB response, 64 keep-alive connectio
 
 ![Reverse proxy results: RustProxy, HAProxy, Nginx, lighttpd, Apache, Traefik, Envoy, Caddy](docs/images/performance-proxy.svg)
 
-![Static file results: lighttpd, Nginx, RustProxy, Apache, Caddy](docs/images/performance-static.svg)
+![Static file results: lighttpd, RustProxy, Nginx, Apache, Caddy](docs/images/performance-static.svg)
 
 All values are also in the [table below](#measured-in-the-same-conditions).
 
 What these numbers say:
 
-- **Reverse proxying:** RustProxy 0.54.0 is in the group of Nginx and HAProxy: for HTTP it is 3% behind HAProxy and level with Nginx, for HTTPS 8% ahead of HAProxy and 18% ahead of Nginx. It handles 1.9 times as many HTTP and 1.8 times as many HTTPS requests as 0.53.2.
-- **Many connections:** with 256 connections it reaches 86% of HAProxy and 91% of Nginx for HTTP, and 99% and 105% for HTTPS.
-- **Static files:** RustProxy reaches about 56% of Nginx for a 1 KiB file, and lighttpd is far ahead of everyone. RustProxy is faster here than Apache and Caddy.
+- **Reverse proxying:** RustProxy 0.54.1 is in the group of Nginx and HAProxy: 98% of HAProxy and 109% of Nginx for HTTP, 114% and 128% for HTTPS.
+- **Small static files:** 2.6 times as fast as in 0.54.0. RustProxy serves 1.6 times (HTTP) and 1.9 times (HTTPS) as many as Nginx with default settings and is the fastest of the tested servers over HTTPS. Over HTTP lighttpd is still far ahead.
+- **Large static files:** over 256 KiB RustProxy is level with Nginx with `sendfile: "auto"` and reaches about half with the default setting.
+- **Many connections:** with 256 connections it reaches 93% of HAProxy and 97% of Nginx for proxying over HTTP, 110% and 116% over HTTPS.
+- **Several cores:** every core has its own event loop, and 3 cores serve 2.3 to 3.0 times as many requests as one ([results against Nginx and HAProxy](docs/PERFORMANCE.md#more-than-one-core)).
 - RustProxy keeps its statistics, traffic analytics and request log enabled in this test, because they are always on; the other servers ran without an access log.
-- The proxy result applies to simple requests on the [short path](#two-request-paths). Requests on the general path gained less: about 20% with an active rate limit and about 5% for uploads and cache hits, compared with 0.53.2.
+- The results apply to requests on the [short path](#two-request-paths). Requests that need the general path reach about half of these values.
 
 The method, the commands, results for 256 connections, uploads, large files, cache and HTTP/2, and tuning advice are in [Performance](docs/PERFORMANCE.md).
 
@@ -108,18 +110,17 @@ The method, the commands, results for 256 connections, uploads, large files, cac
 
 | Server | Proxy HTTP | Proxy HTTPS | Static HTTP | Static HTTPS | Memory (MiB) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| RustProxy 0.54.0 (`mimalloc` package) | 59,360 | 52,835 | 44,260 | 41,397 | 47 |
-| **RustProxy 0.54.0** | 57,213 | 50,846 | 42,461 | 38,778 | 33 |
-| HAProxy 3.0.11 | 59,217 | 46,879 | - | - | 28 |
-| Nginx 1.26.3 | 56,294 | 42,961 | 75,195 | 54,570 | 9 |
-| RustProxy 0.53.2 (previous release) | 29,807 | 27,769 | 41,439 | 38,634 | 31 |
-| lighttpd 1.4.79 | 22,249 | 18,595 | 159,869 | 76,611 | 7 |
-| Apache httpd 2.4.71 (event) | 19,179 | 13,654 | 20,485 | 16,034 | 37 |
-| Traefik 3.8.3 | 16,686 | 15,256 | - | - | 141 |
-| Envoy 1.40.2 | 14,936 | 13,541 | - | - | 69 |
-| Caddy 2.11.9 | 12,136 | 11,205 | 16,745 | 17,677 | 62 |
+| **RustProxy 0.54.1** | 59,976 | 54,249 | 113,004 | 98,949 | 28 |
+| HAProxy 3.0.11 | 61,286 | 47,789 | - | - | 27 |
+| RustProxy 0.54.0 (previous release) | 57,760 | 50,616 | 43,392 | 39,318 | 33 |
+| Nginx 1.26.3 | 55,142 | 42,388 | 71,714 | 52,530 | 10 |
+| lighttpd 1.4.79 | 22,380 | 18,291 | 162,588 | 76,926 | 8 |
+| Apache httpd 2.4.71 (event) | 20,471 | 14,295 | 20,327 | 15,929 | 49 |
+| Envoy 1.40.2 | 15,698 | 14,613 | - | - | 70 |
+| Traefik 3.8.3 | 15,349 | 15,701 | - | - | 140 |
+| Caddy 2.11.9 | 12,657 | 11,134 | 16,959 | 17,633 | 63 |
 
-Requests per second, median of three rounds of 4 s, 24 December 2026; memory after the test. 6-core Debian 13 virtual machine, one core per server, backend and `wrk` on separate cores, no cache, no compression. "-": the server was not tested as a file server. lighttpd opens a new backend connection for each proxied request in this configuration, which costs it most of its proxy result. Repeat the test with [`tools/bench/compare.sh`](tools/bench/compare.sh).
+Requests per second, median of three rounds of 4 s, 25 December 2026; memory after the test. 6-core Debian 13 virtual machine, one core per server, backend and `wrk` on separate cores, no cache, no compression. "-": the server was not tested as a file server. lighttpd opens a new backend connection for each proxied request in this configuration, which costs it most of its proxy result. Repeat the test with [`tools/bench/compare.sh`](tools/bench/compare.sh).
 
 ### Features
 
@@ -153,17 +154,17 @@ The table compares the free editions without third-party modules. "Module" is an
 | Stored metrics history with charts | Yes | No | No | No | No | No | No | No |
 | Live request log in the browser | Yes | No | No | No | No | No | No | No |
 | Docker discovery | Yes | No | No | Add-on | Yes | No | No | No |
-| Kubernetes ingress | No | Add-on | Add-on | Add-on | Yes | Add-on | No | No |
+| Kubernetes ingress | [Planned](docs/TODO.md) | Add-on | Add-on | Add-on | Yes | Add-on | No | No |
 | Web application firewall (WAF) | No | Add-on | Add-on | Add-on | Paid | Add-on | Add-on | No |
 | Client certificates (mTLS) | No | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| PROXY protocol | No | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| PROXY protocol | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 | OpenTelemetry tracing | No | Module | Add-on | Yes | Yes | Yes | Add-on | No |
 | Scripts or plugins | No | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
 
 In short:
 
 - **RustProxy covers the most in one free program:** it is the only one in this table that combines a configuration panel with history, cache with tag invalidation, OIDC login, ACME, a PHP web server, HTTP/3, TCP/UDP forwarding and stored statistics.
-- **Choose something else when you need** a WAF, client certificates, PROXY protocol, tracing, Kubernetes ingress or your own scripts (none of these is available in RustProxy), or the highest static file throughput (lighttpd, Nginx).
+- **Choose something else when you need** a WAF, client certificates, tracing, Kubernetes ingress or your own scripts (none of these is available in RustProxy yet; Kubernetes ingress is [planned](docs/TODO.md)), or the highest static file throughput over plain HTTP (lighttpd) or for large files (Nginx).
 
 Based on the vendors' documentation in December 2026: [Nginx](https://nginx.org/en/docs/) and [Nginx Plus](https://docs.nginx.com/nginx/admin-guide/), [HAProxy](https://docs.haproxy.org/), [Caddy](https://caddyserver.com/docs/), [Traefik](https://doc.traefik.io/traefik/v3.8/features/), [Envoy](https://www.envoyproxy.io/docs/envoy/latest/), [Apache httpd](https://httpd.apache.org/docs/2.4/), [lighttpd](https://wiki.lighttpd.net/). Editions change; check the current documentation before you decide. The benchmark used the versions given in the first table, not always the newest ones.
 

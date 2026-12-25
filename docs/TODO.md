@@ -27,20 +27,34 @@ Steps:
 4. Panel: runtime badge, hide Docker-only actions, tag/label help.
 5. Docs: `docs/DOCKER_DISCOVERY.md` Proxmox section (token role, tags, networking), FEATURES, CHANGELOG.
 
+## Kubernetes Ingress
+
+Goal: publish services of a Kubernetes cluster as RustProxy vhosts, managed like Docker vhosts.
+
+Proposed shape: a separate controller, like the Docker agent, that watches the Kubernetes API and reports services to RustProxy. The proxy itself then needs no access to the cluster.
+
+- **Objects to watch:** `Ingress` (`networking.k8s.io/v1`) and `IngressClass`, `Service`, `EndpointSlice`, TLS `Secret`. Only Ingresses of the RustProxy class are used. The Gateway API can follow later.
+- **Backends:** pod addresses from `EndpointSlice` (ready endpoints only), so balancing, sticky sessions and health checks work per pod. RustProxy must reach the pod network; otherwise use `NodePort`. The per-service upstream address planned for [LXC](#lxc-containers-on-proxmox-ve-in-docker-vhosts) is needed here too.
+- **Mapping:** host and path (`Prefix`, `Exact`) to vhosts and custom locations; annotations `rustproxy.*` with the meaning of the existing Docker labels.
+- **Certificates:** from the `Secret` of the Ingress, or issued by RustProxy (ACME). Private keys never go to logs or to the inventory shown in the panel.
+- **Frequent changes:** pods come and go, so endpoint updates must be grouped and must not reload unrelated vhosts or break open connections.
+- **Status and rights:** write the public address to the Ingress status; a minimal read-only `ClusterRole` plus `ingresses/status`; leader election when there is more than one replica.
+- **Packaging:** container image, manifests and a Helm chart.
+
+Steps: per-service upstream address (shared with LXC); controller with a fake API server in tests; mapping and reconcile; certificates; panel; docs and a test on a small cluster (kind or k3s).
+
 ## Request-path performance (proxy and Web Server)
 
-State of 0.54.0 (one core, `tools/bench/compare.sh`, `wrk -t2 -c64`, 6-core VM, PGO builds):
+State of 0.54.1 (one core, `tools/bench/compare.sh`, `wrk -t2 -c64`, 6-core VM, PGO builds):
 
-| Workload | RustProxy 0.53.2 | RustProxy 0.54.0 | 0.54.0 `mimalloc` | Nginx 1.26.3 | HAProxy 3.0.11 |
-|---|---:|---:|---:|---:|---:|
-| proxy HTTP | 29,807 | 57,213 | 59,360 | 56,294 | 59,217 |
-| proxy HTTPS | 27,769 | 50,846 | 52,835 | 42,961 | 46,879 |
-| static HTTP | 41,439 | 42,461 | 44,260 | 75,195 | - |
-| static HTTPS | 38,634 | 38,778 | 41,397 | 54,570 | - |
+| Workload | RustProxy 0.54.0 | RustProxy 0.54.1 | Nginx 1.26.3 | HAProxy 3.0.11 |
+|---|---:|---:|---:|---:|
+| proxy HTTP | 57,760 | 59,976 | 55,142 | 61,286 |
+| proxy HTTPS | 50,616 | 54,249 | 42,388 | 47,789 |
+| static HTTP | 43,392 | 113,004 | 71,714 | - |
+| static HTTPS | 39,318 | 98,949 | 52,530 | - |
 
-Proxying of simple requests is done: the short HTTP/1 path (`src/proxy/lean.rs`) and the own backend transport (`src/upstream/inline_h1.rs`) brought it to the level of Nginx and HAProxy. The conditions are in [Performance](PERFORMANCE.md#the-short-request-path). Remaining gaps, largest first: static files, requests on the general path, HTTP/2.
-
-Where one static request spends its time (`perf`, one core): about 42% in the kernel (TCP, mostly `read`/`write` on the two sockets), 20-25% in RustProxy's own code, the rest in Hyper and Tokio. A static request makes 7 system calls and about 47 heap allocations; opening the file is 10-12% of the CPU. Source changes alone moved nothing measurable (mimalloc, fewer allocations, a shared per-connection context, skipping log/analytics/request-id work, larger upstream pools, `Box::pin` on nested futures: all within the roughly +-7% noise); the gain so far comes from PGO.
+Simple proxied requests, small files, memory cache hits, rate limits, small uploads and simple HTTP/2 requests use the short path (`src/proxy/lean.rs`). The conditions are in [Performance](PERFORMANCE.md#the-short-request-path). Remaining gaps on one core, largest first: new HTTP connections (93% of HAProxy, 105% of Nginx), HTTP/2 (92% of Nginx, 95% of HAProxy) and HTTP proxying with 256 connections (93% of HAProxy, 97% of Nginx). On three cores HTTP proxying reaches 89% of Nginx.
 
 Rules for every item below:
 
@@ -50,21 +64,22 @@ Rules for every item below:
 
 ### 0. More requests on the short path
 
-Requests on the general path reach about 60-65% of the speed of the short path (37,700 against 57,000 requests per second with an active rate limit). Candidates, by how often they are used in production; each one needs a differential test in `src/proxy/lean_tests.rs`:
+Rate limits, memory cache hits, static files, small uploads and HTTP/2 were added in 0.54.1. Requests on the general path reach about half of the speed of the short path. Remaining candidates; each one needs a differential test in `src/proxy/lean_tests.rs`:
 
-- **Active rate limit** (per Vhost and global): the check is cheap, only the `429` response has to be handed over.
-- **Cache enabled for the Vhost:** at least the HOT hit and the "not cacheable" decision. Largest effect, highest risk; keep the lookup, `Vary` and freshness code shared.
+- **HTTP/2:** 52,996 requests per second on one core and 158,983 on three, 92% and 92% of Nginx. What is left is mostly in Hyper and `h2` (one task for each stream, several locks and allocations for each frame).
+- **Large and chunked uploads**, small uploads over HTTP/2, HTTP/3.
 - **Country rules:** needs the GeoIP lookup result in the per-connection context.
-- **Requests with a small body** (`Content-Length`, already buffered): the transport sends only `GET`/`HEAD` today, and retries must stay forbidden once a byte was sent.
-- **Web Server source:** see item 1; the short path would remove the Hyper and axum part of a static request.
-- **HTTP/2 clients:** they use the inline backend transport already, but still the general pipeline.
+- **Cache misses and conditional requests** of Vhosts with cache, and `304`/`Range` answers for objects in memory.
 
-### 1. Static files (largest gap to Nginx, about 60% of its speed)
+### 1. Static files
 
-- **File open and metadata (10-12% CPU, most of the 7 system calls).** `src/web_server/routing.rs` `open_components` walks the path component by component, then `src/web_server/serve.rs` (calls near lines 211, 253, 304, 500) uses `opened.metadata`. Options: one `openat2` with `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS` (Linux 5.6+, fall back to the current walk on `ENOSYS`/`EPERM` so older kernels and containers keep working); a short-TTL cache of directory descriptors and file metadata (validated by `mtime`/`ino`, invalidated on reload); skipping the second `stat` when the open already returned the metadata.
-- **Small hot files from memory.** Serve files below a small size (for example 64 KiB) from a bounded in-memory cache with `mtime` revalidation instead of open + read + close per request. `InlineFileStream` (`src/web_server/response/file_body/mod.rs`) already reads small bodies inline; this removes the syscalls too. Needs an invalidation story (`mtime` granularity, `.htaccess` changes) and a memory budget in the config.
-- **`sendfile` for plain HTTP** (for large files; TLS stays on userspace rustls, kTLS was ruled out as too risky). Measure first: large files are bound by the kernel network stack and gained least from PGO (+19%).
-- **Per-request strings.** `take_routing_identity` (`src/proxy/identity.rs`) returns owned `String`s for host, original host and decoded path; `serve.rs` and `filesystem.rs` still call `to_string`/`format!`/`to_owned` on the hot path (about 7 and 4 sites). Use `Cow`/borrowed slices and `HeaderValue::from_static` for fixed headers.
+- **Files over 256 KiB** are level with Nginx with `sendfile: "auto"` and reach about half without it. Evaluate `auto` as the default: a connection to a server with `auto` stays on the general path after its first request there.
+- **Large files over HTTPS** are encrypted in user space, as in Nginx without kTLS. kTLS was ruled out as too risky.
+- **A budget setting** for the files in memory (now fixed: 256 KiB per file, 32 MiB in total), if larger sites need it.
+
+### 1a. COLD cache (disk)
+
+A COLD hit reads two files (metadata and body), parses JSON, verifies SHA-256 and moves the object to HOT, so the next request does not touch the disk. Keeping descriptors open helps only when the active set is larger than HOT and objects keep moving between the tiers. Measure that case first; keeping the metadata in the index or in one file with the body may give more.
 
 ### 2. Request pipeline shared by proxy and Web Server
 
@@ -76,12 +91,12 @@ Requests on the general path reach about 60-65% of the speed of the short path (
 ### 3. Kernel and sockets (42% of the time)
 
 - Check that a small response is written with one `writev` (headers + body) and that `TCP_NODELAY` is set on accepted and upstream sockets; count segments per request against Nginx (the 0.51.2 analysis found the same count for proxied requests, so expect only small gains here).
-- Per-core accept loops with `SO_REUSEPORT` were not tried; worth a measurement with more than one core, where accept contention can show up (the current benchmark is one pinned core and cannot show it).
+- Every core has its own event loop since 0.54.1, but one of them accepts all connections of a listener. Accept loops on every core with `SO_REUSEPORT` were not tried. With keep-alive no accept contention was visible on 1 to 4 cores; new connections were not measured there.
 
 ### 4. Logging, statistics, TLS
 
 - **Statistics, access log and traffic analytics.** Removing all three entirely gave only +5% (static) and +7% (proxy), so they are low priority; if touched, use per-thread or sharded counters and a lock-free ring for the in-memory log history instead of shared locks.
-- **TLS.** HTTPS static is 8% below HTTP at keep-alive. New-connection cost (handshake, session tickets, resumption) is not measured at all, see below.
+- **TLS.** Small files over HTTPS are 14% slower than over HTTP at keep-alive. New-connection cost (handshake, session tickets, resumption) is not measured at all, see below.
 
 ### 5. Build and packaging
 
@@ -93,7 +108,7 @@ Requests on the general path reach about 60-65% of the speed of the short path (
 ### 6. Measurement gaps (do these before choosing the next optimization)
 
 - New connections per second (`wrk` with `Connection: close`, `h2load -n` with many connections) for HTTP and HTTPS against Nginx and HAProxy: only keep-alive is measured today.
-- HTTP/2 and HTTP/3 against Nginx (RustProxy HTTP/2 static: 25.7k req/s with PGO, no Nginx figure yet).
+- HTTP/3 against Nginx.
 - Production-like configuration: policies, ACL, rate limits, compression and access log on, many Vhosts (route lookup scaling), not only the stripped-down benchmark configuration.
-- More than one core: scaling from 1 to 6 cores, to see lock and accept contention.
+- More than four cores: `tools/bench/cores.sh` on a larger machine, with the load generator on another host.
 - A fresh `perf` profile of the PGO binary (the current one is of a normal build) to see what is left after PGO.

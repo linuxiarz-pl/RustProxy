@@ -195,7 +195,7 @@ impl App {
             tunnels: tokio_util::task::TaskTracker::new(),
             tunnel_registry: Arc::new(crate::proxy::websocket::TunnelRegistry::default()),
             websocket_idle_timeout,
-            inflight: Arc::new(Semaphore::new(max_inflight)),
+            inflight: Arc::new(RequestSlots::new(max_inflight)),
             started: Instant::now(),
             header_timeout,
             body_idle_timeout,

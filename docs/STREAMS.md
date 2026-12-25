@@ -32,6 +32,15 @@ The source model supports a legacy single-upstream configuration or a backend li
 
 The stream editor has the tabs **Details**, **Listener & upstream**, **Backends**, **Health** and **Limits**. Backends are rows of a table (state, name, weight, address, live health and sessions, chips for drain, session limit, health check and detail metrics); an expanded row holds the connection and capacity fields and can be copied or removed. The **Health** tab holds the health check of every backend. The stream card shows the state (running, pending restart, disabled), protocol, health summary, limits and per-backend health. The backend editor groups connection/capacity settings separately from active health-check options. When **Health checks** is Off, probe tuning fields are hidden; selecting TCP connect/UDP probe reveals them without erasing their values. Hidden fields are excluded from browser validation.
 
+## PROXY protocol (TCP)
+
+Since 0.54.1 a TCP stream can receive and send the client address (**Limits** tab, versions 1 and 2):
+
+- **Require PROXY protocol from clients** (`"accept_proxy_protocol": true`): every connection must start with a PROXY header from an address in `proxy_protocol.trusted`. Others are closed and counted as errors.
+- **Send PROXY protocol** (`"send_proxy_protocol": "v1"` or `"v2"`): the backend receives the client address and must expect the header, for example Postfix `postscreen_upstream_proxy_protocol = haproxy`, Dovecot `haproxy = yes` or Nginx `listen ... proxy_protocol`.
+
+With TLS termination the header is read before the handshake. UDP streams do not support it. Rules and trusted senders are described in [Transport](TRANSPORT.md#proxy-protocol-since-0541).
+
 ## Behavior and boundaries
 
 - **TCP** forwards a bidirectional byte stream. The proxy does not interpret application messages; it terminates TLS only when **TLS termination** is configured.

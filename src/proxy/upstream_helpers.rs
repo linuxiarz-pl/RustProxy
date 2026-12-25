@@ -13,6 +13,22 @@ fn wrap_observed_request(body: Body, exchange: &Arc<Exchange>, idle: Duration) -
     }
 }
 
+/// The method for statistics and logs, without an allocation for the usual ones.
+fn method_text(method: &Method) -> std::borrow::Cow<'static, str> {
+    std::borrow::Cow::Borrowed(match *method {
+        Method::GET => "GET",
+        Method::HEAD => "HEAD",
+        Method::POST => "POST",
+        Method::PUT => "PUT",
+        Method::PATCH => "PATCH",
+        Method::DELETE => "DELETE",
+        Method::OPTIONS => "OPTIONS",
+        Method::CONNECT => "CONNECT",
+        Method::TRACE => "TRACE",
+        _ => return std::borrow::Cow::Owned(method.as_str().to_owned()),
+    })
+}
+
 fn log_prefix(input: &str, max_chars: usize) -> String {
     if input.len() <= max_chars || input.is_ascii() {
         input[..input.len().min(max_chars)].to_owned()
@@ -130,7 +146,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
     if let Some(frontend) = &frontend_context {
         frontend.metrics.requests.fetch_add(1, Ordering::Relaxed);
     }
-    let Ok(permit) = state.inflight.clone().try_acquire_owned() else {
+    let Some(permit) = state.inflight.take() else {
         state.metrics.record_cache_request_outcome(0);
         state
             .metrics
@@ -232,7 +248,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         backend: Mutex::new(None),
         id,
         request_id,
-        method: request.method().to_string(),
+        method: method_text(request.method()),
         host,
         path: log_prefix(request.uri().path(), 256),
         http_version,
@@ -256,7 +272,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
         aborted: AtomicBool::new(false),
         client_body: AtomicU8::new(0),
         abandoned: AtomicBool::new(false),
-        request_bytes: AtomicU64::new(0),
+        request_bytes: AtomicU64::new(attempt.as_ref().map_or(0, |attempt| attempt.request_bytes)),
         response_bytes: AtomicU64::new(0),
         metrics: state.metrics.clone(),
         logs: state.logs.clone(),
@@ -554,7 +570,7 @@ async fn observe(state: Arc<App>, mut request: Request) -> Response {
             client_ip: request_vars.as_ref().and_then(|v| v.client_ip.as_deref()),
             country: request_vars.as_ref().and_then(|v| v.country.as_deref()),
             req_id: Some(exchange.request_id.as_str()),
-            method: Some(exchange.method.as_str()),
+            method: Some(&*exchange.method),
             host: request_vars
                 .as_ref()
                 .and_then(|v| v.host.as_deref())

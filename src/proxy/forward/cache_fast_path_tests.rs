@@ -1287,11 +1287,7 @@ mod cache_fast_path_tests {
         let origin = origin().await;
         let fixture = Fixture::new(config_for(origin.addr, true)).await;
         let slots = fixture.app.inflight.clone();
-        let permit = slots
-            .clone()
-            .acquire_many_owned(slots.available_permits() as u32)
-            .await
-            .unwrap();
+        let permit: Vec<_> = std::iter::from_fn(|| slots.take()).collect();
         assert_eq!(
             fixture.get("/", &[]).await.status,
             StatusCode::SERVICE_UNAVAILABLE

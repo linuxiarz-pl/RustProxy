@@ -18,7 +18,6 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::{
-    sync::OwnedSemaphorePermit,
     time::{sleep_until, Sleep},
 };
 
@@ -69,7 +68,7 @@ pub struct Exchange {
     pub backend: Mutex<Option<Arc<crate::balance::Lease>>>,
     pub id: u64,
     pub request_id: String,
-    pub method: String,
+    pub method: std::borrow::Cow<'static, str>,
     pub host: String,
     pub path: String,
     pub http_version: &'static str,
@@ -100,7 +99,7 @@ pub struct Exchange {
     pub metrics: Arc<Metrics>,
     pub logs: Arc<Logs>,
     pub traffic: Arc<crate::traffic::Analytics>,
-    pub _permit: OwnedSemaphorePermit,
+    pub _permit: crate::runtime::RequestSlot,
 }
 impl Exchange {
     /// Takes back the accounting of this exchange, because the general path starts over with the
@@ -108,10 +107,35 @@ impl Exchange {
     pub(super) fn abandon(&self) {
         self.abandoned.store(true, Ordering::Relaxed);
         self.metrics.requests.fetch_sub(1, Ordering::Relaxed);
-        self.metrics.http1_requests.fetch_sub(1, Ordering::Relaxed);
+        if self.transport == "h2" {
+            &self.metrics.http2_requests
+        } else {
+            &self.metrics.http1_requests
+        }
+        .fetch_sub(1, Ordering::Relaxed);
         if let Some(vhost) = &self.vhost_metrics {
             vhost.requests.fetch_sub(1, Ordering::Relaxed);
         }
+    }
+    /// `set_cache_outcome` and `finish_cache_outcome` in one step.
+    pub(super) fn record_cache_outcome(
+        &self,
+        cache: &crate::cache::Cache,
+        scope: &str,
+        host: &str,
+        status: u16,
+        reason: &'static str,
+    ) {
+        self.cache_outcome_recorded.store(true, Ordering::Relaxed);
+        self.cache_status.store(status, Ordering::Relaxed);
+        *self.cache_reason.lock().unwrap_or_else(|e| e.into_inner()) = reason;
+        self.metrics.record_cache_request_outcome(status);
+        let outcome = match status {
+            1 => "HIT",
+            2 => "MISS",
+            _ => "BYPASS",
+        };
+        cache.record(scope, host, outcome, reason);
     }
     pub fn set_cache_outcome(&self, scope: &str, host: &str, status: u16, reason: &'static str) {
         self.cache_status.store(status, Ordering::Relaxed);
@@ -235,7 +259,7 @@ impl Exchange {
         crate::balance::LeaseContext {
             request_id: self.request_id.clone(),
             vhost: self.vhost.clone().unwrap_or_default(),
-            method: self.method.clone(),
+            method: self.method.clone().into_owned(),
             host: self.host.clone(),
             path: self.path.split('?').next().unwrap_or_default().to_owned(),
         }
@@ -352,7 +376,7 @@ impl Drop for Exchange {
             .get_mut()
             .unwrap_or_else(|e| e.into_inner())
             .take();
-        let entry = Arc::new(LogEntry {
+        let entry = LogEntry {
             event: "request",
             protocol_error: None,
             reason: None,
@@ -417,11 +441,12 @@ impl Drop for Exchange {
             request_bytes,
             response_bytes,
             outcome,
-        });
-        if entry.vhost.is_some() {
-            self.traffic.push_entry(&entry, cache, source);
+        };
+        let named = entry.vhost.is_some();
+        let record = self.logs.push_finished(entry);
+        if named {
+            self.traffic.push_record(record, cache, source);
         }
-        self.logs.push_shared(entry);
     }
 }
 
@@ -430,8 +455,27 @@ pub enum Direction {
     Request,
     Response,
 }
-pub struct MeteredBody {
-    inner: Body,
+/// Error of a body as the rest of the proxy reports it.
+pub trait BodyError {
+    fn reported(self) -> axum::Error;
+}
+impl BodyError for axum::Error {
+    fn reported(self) -> axum::Error {
+        self
+    }
+}
+impl BodyError for crate::upstream::UpstreamBodyError {
+    fn reported(self) -> axum::Error {
+        axum::Error::new(self)
+    }
+}
+impl BodyError for std::convert::Infallible {
+    fn reported(self) -> axum::Error {
+        match self {}
+    }
+}
+pub struct MeteredBody<B: HttpBody = Body> {
+    inner: B,
     exchange: Option<Arc<Exchange>>,
     response_backend: Option<Arc<crate::balance::Lease>>,
     request_backend: Option<Arc<crate::balance::Lease>>,
@@ -441,8 +485,8 @@ pub struct MeteredBody {
     idle: Duration,
     finished: bool,
 }
-impl MeteredBody {
-    pub fn new(inner: Body, exchange: Arc<Exchange>, direction: Direction, idle: Duration) -> Self {
+impl<B: HttpBody> MeteredBody<B> {
+    pub fn new(inner: B, exchange: Arc<Exchange>, direction: Direction, idle: Duration) -> Self {
         let finished = inner.is_end_stream();
         if !finished && matches!(direction, Direction::Request) {
             exchange
@@ -487,7 +531,11 @@ impl MeteredBody {
         self.exchange.take();
     }
 }
-impl HttpBody for MeteredBody {
+impl<B> HttpBody for MeteredBody<B>
+where
+    B: HttpBody<Data = Bytes> + Unpin,
+    B::Error: BodyError,
+{
     type Data = Bytes;
     type Error = axum::Error;
     fn poll_frame(
@@ -550,6 +598,7 @@ impl HttpBody for MeteredBody {
                 Poll::Ready(Some(Ok(frame)))
             }
             Poll::Ready(Some(Err(error))) => {
+                let error = error.reported();
                 if let Some(exchange) = &this.exchange {
                     match this.direction {
                         Direction::Request => exchange.client_body_error(&error),
@@ -598,7 +647,7 @@ impl HttpBody for MeteredBody {
         self.inner.size_hint()
     }
 }
-impl Drop for MeteredBody {
+impl<B: HttpBody> Drop for MeteredBody<B> {
     fn drop(&mut self) {
         if !self.finished
             && !self.inner.is_end_stream()

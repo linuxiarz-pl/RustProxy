@@ -121,7 +121,7 @@ function renderSettings() {
         ? `${t("loggingLokiQueue")}: ${fmt(sink.loki_queue_dropped)} ${t("loggingDropped")} / ${fmt(sink.loki_sent)} ${t("loggingSent")} / ${fmt(sink.loki_errors)} ${t("errors")}${sink.loki_last_error ? ` / ${t("loggingLastError")}: ${sink.loki_last_error}` : ""}`
         : "";
     $("error-log-status").textContent = errorSink ? `${t("loggingQueue")}: ${fmt(errorSink.queue_dropped)} ${t("loggingDropped")} / ${fmt(errorSink.written)} ${t("loggingSent")} / ${fmt(errorSink.errors)} ${t("errors")} / ${t("loggingCapacity")}: ${fmt(errorSink.queue_capacity)}` : "";
-    if (!settingsDirty.has("forwarding-form")) { $("trusted-proxies").value = (config.forwarding?.trusted_proxies || []).join("\n"); $("trusted-proto").checked = !!config.forwarding?.trust_forwarded_proto; }
+    if (!settingsDirty.has("forwarding-form")) { $("trusted-proxies").value = (config.forwarding?.trusted_proxies || []).join("\n"); $("trusted-proto").checked = !!config.forwarding?.trust_forwarded_proto; $("proxy-protocol-trusted").value = (config.proxy_protocol?.trusted || []).join("\n"); }
     if (!settingsDirty.has("headers-form")) { for (const direction of ["request", "response"]) renderHeaderRules(direction, config.headers?.[direction] || []); }
     if (!settingsDirty.has("policy-form") && window.rustProxyPolicy) {
         const policyJson = JSON.stringify(config.policy || {});
@@ -779,7 +779,7 @@ bindSettingsForm("backend-log-form", next => {
         active_probe_failures: $("backend-log-active-probes").checked
     };
 }, "logging", selectLoggingSection);
-bindSettingsForm("forwarding-form", next => { next.forwarding = { trusted_proxies: $("trusted-proxies").value.split(/[\n,]/).map(s => s.trim()).filter(Boolean), trust_forwarded_proto: $("trusted-proto").checked }; }, "forwarding");
+bindSettingsForm("forwarding-form", next => { next.forwarding = { trusted_proxies: $("trusted-proxies").value.split(/[\n,]/).map(s => s.trim()).filter(Boolean), trust_forwarded_proto: $("trusted-proto").checked }; next.proxy_protocol = { trusted: $("proxy-protocol-trusted").value.split(/[\n,]/).map(s => s.trim()).filter(Boolean) }; }, "forwarding");
 bindSettingsForm("headers-form", next => { next.headers = { request: collectHeaderRules("request"), response: collectHeaderRules("response") }; }, "headers");
 bindSettingsForm("policy-form", next => { next.policy = globalPolicyEditor ? globalPolicyEditor.read() : (next.policy || {}); }, "policy");
 document.querySelectorAll("[data-logging-format-scope]").forEach(button => {

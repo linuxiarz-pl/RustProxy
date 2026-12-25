@@ -1,4 +1,6 @@
 pub mod external_config;
+mod slots;
+pub use slots::{RequestSlot, RequestSlots};
 include!("runtime/types.rs");
 include!("runtime/constructors.rs");
 include!("runtime/updates.rs");

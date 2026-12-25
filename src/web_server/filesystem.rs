@@ -37,6 +37,12 @@ impl RootHandle {
         }
     }
 
+    /// The open directory, without the check for removal: lookups below a removed directory
+    /// fail anyway.
+    pub(super) fn opened(&self) -> Option<Arc<File>> {
+        self.current.load_full()
+    }
+
     pub(super) fn get(&self) -> io::Result<Arc<File>> {
         if let Some(handle) = self.current.load_full() {
             let removed = handle

@@ -564,6 +564,10 @@ impl Service {
         } else {
             None
         };
+        #[cfg(unix)]
+        let file_cache = Arc::new(crate::web_server::file_cache::FileCache::new(
+            crate::web_server::file_cache::eligible(self, htaccess.as_ref()),
+        ));
         Ok(CompiledService {
             web_metrics: Arc::new(crate::web_server::metrics::PhpMetrics::default()),
             id: self.id.clone(),
@@ -608,6 +612,8 @@ impl Service {
             hardening: self.hardening.clone(),
             #[cfg(unix)]
             root_handle,
+            #[cfg(unix)]
+            file_cache,
         })
     }
 }

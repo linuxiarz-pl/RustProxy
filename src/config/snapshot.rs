@@ -1,4 +1,10 @@
 impl Snapshot {
+    /// Whether connections accepted on this address start with a PROXY protocol header.
+    pub fn expects_proxy_protocol(&self, local: SocketAddr, tls: bool) -> bool {
+        self.listeners
+            .iter()
+            .any(|listener| listener.proxy_protocol && listener.matches(local, tls))
+    }
     pub fn http_policy_statistics(&self) -> serde_json::Value {
         let mut scopes = Vec::new();
         scopes.push(serde_json::json!({"scope":"global", "rules":self.policy.stats()}));

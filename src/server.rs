@@ -1,4 +1,5 @@
 include!("server/listeners.rs");
+pub mod workers;
 #[cfg(target_os = "linux")]
 pub(crate) mod sendfile;
 #[cfg(target_os = "linux")]

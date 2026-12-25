@@ -218,16 +218,17 @@ impl ProxyClient {
         self.inner.current.load().inline.is_some()
     }
 
-    /// Sends a serialized GET or HEAD request head over the inline transport; `None` when this
-    /// backend does not use it.
+    /// Sends a serialized request over the inline transport; `None` when this backend does not
+    /// use it. `replay`: the request is safe to repeat.
     pub(crate) async fn exchange_head(
         &self,
         head: &[u8],
         head_request: bool,
+        replay: bool,
     ) -> Option<Result<Response<UpstreamBody>, UpstreamError>> {
         let client = self.inner.client_for_request();
         let pool = client.inline.as_ref()?;
-        let response = pool.exchange(head, head_request).await;
+        let response = pool.exchange(head, head_request, replay).await;
         if let Ok(response) = &response {
             self.inner.observe_protocol(response.version());
         }
@@ -441,7 +442,7 @@ fn build_raw_client(factory: &ClientFactory) -> Result<RawProxyClient> {
     let keepalive = &factory.keepalive;
     let timeout = factory.timeout;
     let is_https = url::Url::parse(&backend.url)?.scheme() == "https";
-    let protocol = if websocket {
+    let protocol = if websocket || backend.proxy_protocol.is_some() {
         UpstreamProtocol::Http1
     } else if is_https && backend.protocol == UpstreamProtocol::Http2 {
         UpstreamProtocol::Auto
@@ -492,6 +493,12 @@ fn build_raw_client(factory: &ClientFactory) -> Result<RawProxyClient> {
             .enabled
             .then_some(Duration::from_secs(keepalive.tcp_keepalive_seconds)),
     );
+    let http = super::HeaderConnector {
+        inner: http,
+        version: backend.proxy_protocol,
+    };
+    // A connection with this header belongs to one client, so it carries one request.
+    let reuse = keepalive.enabled && backend.proxy_protocol.is_none();
     let builder = HttpsConnectorBuilder::new()
         .with_tls_config(config)
         .https_or_http();
@@ -513,7 +520,7 @@ fn build_raw_client(factory: &ClientFactory) -> Result<RawProxyClient> {
         .http1_max_buf_size(keepalive.http1_max_buffer_bytes)
         .pool_timer(TokioTimer::new())
         .pool_idle_timeout(Duration::from_secs(keepalive.idle_timeout_seconds))
-        .pool_max_idle_per_host(if keepalive.enabled {
+        .pool_max_idle_per_host(if reuse {
             keepalive.max_idle_per_host
         } else {
             0
@@ -556,7 +563,7 @@ fn build_raw_client(factory: &ClientFactory) -> Result<RawProxyClient> {
     };
     let inline = (protocol == UpstreamProtocol::Http1
         && !websocket
-        && keepalive.enabled
+        && reuse
         && keepalive.max_idle_per_host > 0)
         .then(|| {
             InlinePool::new(

@@ -3596,7 +3596,11 @@
                                     placeholder="10.0.0.5/32" rows="3" spellcheck="false"></textarea><label
                                     class="check"><input class="switch" id="trusted-proto" type="checkbox" /><span
                                         data-i18n="trustForwardedProto"></span></label>
-                                <p class="fine" data-i18n="forwardingCanonical"></p><button class="primary"
+                                <p class="fine" data-i18n="forwardingCanonical"></p><label
+                                    data-i18n="proxyProtocolTrusted" for="proxy-protocol-trusted"></label><textarea
+                                    id="proxy-protocol-trusted" placeholder="10.0.0.5" rows="3"
+                                    spellcheck="false"></textarea>
+                                <p class="fine" data-i18n="proxyProtocolTrustedHelp"></p><button class="primary"
                                     data-i18n="apply" type="submit">Save</button>
                             </form>
                         </div>
@@ -5888,6 +5892,12 @@ curl -sS -D - -o /dev/null \
                                     least 64 KiB on Linux HTTP/1.1 without TLS, cache, compression or transform. Other
                                     requests
                                     use safe streaming; switching this setting never clears the cache.</small></label>
+                            <label class="vh-wide"><span data-i18n="webServiceFileCache">Small files in
+                                    memory</span>
+                                <select id="web-service-file-cache">
+                                    <option value="auto" data-i18n="webServiceFileCacheAuto">Automatic</option>
+                                    <option value="off" data-i18n="notEnabled">Disabled</option>
+                                </select><small class="fine" data-i18n="webServiceFileCacheHelp"></small></label>
                             <label class="vh-wide"><span data-i18n="webServiceDownloadExtensions">Download
                                     extensions</span><textarea id="web-service-download-extensions" maxlength="4096"
                                     rows="5" spellcheck="false" placeholder="zip&#10;pdf&#10;tar"></textarea><small

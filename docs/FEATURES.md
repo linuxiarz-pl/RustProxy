@@ -16,13 +16,14 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 | Load balancing | Least connections (default), round robin, least traffic, adaptive, random (two choices), consistent hash of path / URI / host / header / cookie / query parameter / client IP with optional bounded load, and IP hash; member weights, backup and draining members, sticky cookie or IP affinity; per-location backend groups with their own algorithm (HAProxy `use_backend` style); in-panel distribution simulator. Conditional routing: locations and whole-host rules selected by header, cookie, query parameter, method, client IP/CIDR, host or country (AND of conditions, negation, regex), with an in-panel routing tester. Header rules accept HAProxy-style variables (`%[srv_id]`, `%[location]`, `%[hash_key]`, `%[cache_status]`, …) with one-click diagnostic header presets. See [Load balancing](LOAD_BALANCING.md) |
 | Health checks | Active TCP or HTTP probes with thresholds, optional separate probe port, expected response text and live health status per member |
 | Connection reuse | Bounded keep-alive pools with idle and age limits, pool recycling and protocol telemetry |
-| Short request path | Simple HTTP/1.1 `GET`/`HEAD` requests to HTTP/1 backends are handled by one task with the same routing, access, header, balancing and logging code; anything else continues on the general path automatically (since 0.54.0, see [Performance](PERFORMANCE.md#the-short-request-path)) |
+| Short request path | Simple HTTP/1.1 and HTTP/2 `GET`/`HEAD` requests to HTTP/1 backends, for files of a Web Service and for objects in the memory cache, and HTTP/1.1 uploads up to 64 KiB, are handled by one task with the same routing, access, rate limit, header, balancing and logging code; anything else uses the general path automatically (since 0.54.0, extended in 0.54.1, see [Performance](PERFORMANCE.md#the-short-request-path)) |
 | Custom locations | Prefix, exact and regex paths, path rewriting, per-location backends, Web Services, local responses, redirects, internal error fallbacks and per-location rate limits |
 | WebSockets | HTTP/1.1 Upgrade, RFC 8441 (HTTP/2) and RFC 9220 (HTTP/3) Extended CONNECT |
+| PROXY protocol | Versions 1 and 2, received on HTTP(S) listeners and TCP Streams from trusted senders and sent to HTTP backends and Stream backends (since 0.54.1, see [Transport](TRANSPORT.md#proxy-protocol-since-0541)) |
 | Forwarding headers | `X-Forwarded-*`, `Forwarded`, `X-Real-IP`, trusted proxy ranges, Cloudflare client IP and country |
 | HTTP policies | Optional global, Vhost, Docker-assignment and location policies: named ACLs, nested AND/OR/NOT, typed samples, maps, transaction variables, header/list operations and explicit request/response stages. Shared editor with 40 searchable scenarios built from 54 rules (39 scenarios at location scope), condition builder, JSON view, strict HAProxy subset importer and draft tester. Application/CORS/cache/security/routing presets show their defaults; recipes requiring setup are added disabled. [VCL cooperation](POLICY.md) preserves legacy precedence. |
 | Redirects and pages | Redirect hosts, canonical host and HTTPS redirects, 404 hosts, custom error pages, offline Cloudflare-style status, welcome and placeholder templates with one-click per-scope selection and direct-IP pages |
-| TCP/UDP Streams | Layer-4 forwarding with backend pools, health checks, session limits and idle timeouts; named stream-mode listeners and optional TLS termination for TCP |
+| TCP/UDP Streams | Layer-4 forwarding with backend pools, health checks, session limits and idle timeouts; named stream-mode listeners and optional TLS termination and PROXY protocol for TCP |
 
 ## Frontends and TLS
 
@@ -38,6 +39,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - Index files, optional directory listing, MIME mapping and attachment extensions.
 - `try_files`, regex rewrites and a safe subset of Apache `.htaccess` rules, including status-only `RedirectMatch 404` / `410`, active `RewriteBase`, PHP script `AcceptPathInfo` overrides and local `ErrorDocument` responses (GET/HEAD).
 - Conditional requests (`ETag`, `Last-Modified`), byte ranges, precompressed `.br`/`.gz` sidecars and optional Linux `sendfile`.
+- Finished answers for small files kept in memory, checked against the file on every request (since 0.54.1).
 - Symlink policy, attack-probe blocking and header hardening presets.
 - Protected downloads: internal locations (URL prefix, optional alias directory) reachable only through `X-Accel-Redirect` from the service's PHP/FastCGI backend, with Range, conditionals and sendfile.
 - External FastCGI: PHP-FPM pools, CGI scripts via fcgiwrap, and generic FastCGI responders; Unix or loopback TCP endpoints, script allowlists, SCRIPT_NAME mount prefixes, PATH_INFO, bounded request/resource limits, Vhost location routing and shared profiles.

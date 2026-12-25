@@ -249,7 +249,7 @@ fn render_core(app: &App, snapshot: &crate::config::Snapshot, out: &mut String, 
         "gauge",
         "Currently available exchange permits.",
         "",
-        app.inflight.available_permits(),
+        app.inflight.available(),
     );
     if let Some(job) = app.acme.view() {
         f.add(

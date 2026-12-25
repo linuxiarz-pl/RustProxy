@@ -42,6 +42,7 @@ fn system_info_payload(state: &App) -> Value {
         .map(|rss| rss.saturating_sub(cache_ram_bytes));
     payload["memory_accounting"] = json!({
         "process_rss_bytes": system.process_rss_bytes,
+        "static_files_bytes": crate::web_server::file_cache::memory_bytes(),
         "cache_hot_bytes": cache_view.hot_allocated_bytes,
         "cache_hot_limit_bytes": cache_view.hot_limit_bytes,
         "cache_transient_bytes": cache_view.transient_bytes,

@@ -413,6 +413,11 @@ impl Compiled {
         })
     }
 }
+impl Drop for Context {
+    fn drop(&mut self) {
+        crate::upstream::recycle_headers(std::mem::take(&mut self.values));
+    }
+}
 impl Context {
     pub fn override_client_ip(&mut self, client: IpAddr) -> Result<()> {
         let client = canonical(client);
@@ -495,11 +500,10 @@ impl Context {
             self.values = values;
             return self.apply_clean(headers, forward_client_ip);
         }
-        for (name, value) in values {
-            if let Some(name) = name {
-                headers.insert(name, value);
-            }
+        for (name, value) in &values {
+            headers.insert(name.clone(), value.clone());
         }
+        crate::upstream::recycle_headers(values);
     }
 
     pub fn apply_upstream(&self, headers: &mut HeaderMap, forward_client_ip: bool) {

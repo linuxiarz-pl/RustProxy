@@ -21,17 +21,17 @@ ZONE = ("#fafafa", "#d9d9d9")
 
 # proxy HTTP, proxy HTTPS, static HTTP, static HTTPS (requests per second, one CPU core)
 RESULTS = {
-    "RustProxy 0.54.0": (57213, 50846, 42461, 38778),
-    "RustProxy 0.53.2": (29807, 27769, 41439, 38634),
-    "HAProxy": (59217, 46879, None, None),
-    "Nginx": (56294, 42961, 75195, 54570),
-    "lighttpd": (22249, 18595, 159869, 76611),
-    "Apache httpd": (19179, 13654, 20485, 16034),
-    "Traefik": (16686, 15256, None, None),
-    "Envoy": (14936, 13541, None, None),
-    "Caddy": (12136, 11205, 16745, 17677),
+    "RustProxy 0.54.1": (59976, 54249, 113004, 98949),
+    "RustProxy 0.54.0": (57760, 50616, 43392, 39318),
+    "HAProxy": (61286, 47789, None, None),
+    "Nginx": (55142, 42388, 71714, 52530),
+    "lighttpd": (22380, 18291, 162588, 76926),
+    "Apache httpd": (20471, 14295, 20327, 15929),
+    "Traefik": (15349, 15701, None, None),
+    "Envoy": (15698, 14613, None, None),
+    "Caddy": (12657, 11134, 16959, 17633),
 }
-CURRENT, PREVIOUS = "RustProxy 0.54.0", "RustProxy 0.53.2"
+CURRENT, PREVIOUS = "RustProxy 0.54.1", "RustProxy 0.54.0"
 
 
 class Svg:
@@ -142,11 +142,11 @@ def request_paths():
     s.box(24, 158, 130, 62, "Client", "any protocol")
     s.box(190, 158, 160, 62, "Read the request", "is it simple?", style=PLAIN)
     s.zone(400, 60, 536, 132, "Short path: simple GET and HEAD over HTTP/1.1")
-    s.box(416, 100, 156, 72, "One task", "route, IP rules,", "headers, balancing", style=BLUE)
-    s.box(594, 100, 156, 72, "Backend", "same task writes", "and reads")
+    s.box(416, 100, 156, 72, "One task", "route, IP rules,", "limits, balancing", style=BLUE)
+    s.box(594, 100, 156, 72, "Source", "backend, small file", "or memory cache")
     s.box(772, 100, 148, 72, "One write", "compression, log,", "statistics", style=BLUE)
     s.zone(400, 236, 536, 130, "General path: every feature")
-    s.box(416, 276, 156, 72, "Full pipeline", "login, limits,", "policies, cache", style=GREEN)
+    s.box(416, 276, 156, 72, "Full pipeline", "login, policies,", "full cache", style=GREEN)
     s.box(594, 276, 156, 72, "Any source", "backend, cache,", "files, PHP, tunnel")
     s.box(772, 276, 148, 72, "Response", "transformation,", "compression, log", style=GREEN)
     s.arrow((154, 189), (186, 189))
@@ -253,6 +253,30 @@ def cache_flow():
     s.save()
 
 
+def cache_lifecycle():
+    s = Svg("cache-lifecycle.svg", 960, 330, "Life of a cached object",
+            "Fresh until its TTL ends, then grace, then only as a reserve for backend failures.")
+    s.text(28, 62, "Example: max-age=600, default grace of 60 seconds, stale-if-error=86400", 13,
+           color=MUTED)
+    phases = [
+        (40, 330, "Fresh", "HIT from memory", "no backend request", GREEN),
+        (374, 200, "Grace", "old copy at once", "refresh in the background", BLUE),
+        (578, 230, "Reserve", "backend is asked first", "copy only if it fails", PLAIN),
+        (812, 108, "Removed", "next request", "is a MISS", ZONE),
+    ]
+    for x, width, name, first, second, style in phases:
+        s.box(x, 92, width, 92, name, first, second, style=style)
+    s.arrow((40, 212), (922, 212))
+    for x, label in ((40, "stored"), (372, "TTL ends"), (576, "grace ends"), (810, "limit ends")):
+        s.parts.append(f'<path d="M{x} 206v12" stroke="{LINE}" stroke-width="1.5"/>')
+        s.text(x, 236, label, 13, anchor="start" if x == 40 else "middle")
+    s.text(28, 276, "A successful refresh starts the cycle again. PURGE, BAN, a tag or lack of memory "
+                    "can remove the object earlier.", 13)
+    s.text(28, 300, "With COLD enabled, objects that leave memory can stay on disk and return "
+                    "on the next request.", 13)
+    s.save()
+
+
 def bars(name, title, note, panels, height):
     s = Svg(name, 960, height, title, note)
     s.text(28, 60, "Requests per second on one CPU core, 1 KiB response, 64 connections. "
@@ -280,7 +304,7 @@ def bars(name, title, note, panels, height):
     s.swatch(28, y, "#257de0", "this release")
     s.swatch(140, y, "#9cc4f2", "previous release")
     s.swatch(276, y, "#b4b4b4", "other servers")
-    s.text(932, y, "24 December 2026, tools/bench/compare.sh", 12, color=MUTED, anchor="end")
+    s.text(932, y, "25 December 2026, tools/bench/compare.sh", 12, color=MUTED, anchor="end")
     s.save()
 
 
@@ -291,11 +315,12 @@ def main():
     before_after()
     general_path()
     cache_flow()
+    cache_lifecycle()
     bars("performance-proxy.svg", "Reverse proxy performance",
-         "RustProxy 0.54.0 is level with Nginx and HAProxy over HTTP and ahead over HTTPS.",
+         "RustProxy 0.54.1 is level with Nginx and HAProxy over HTTP and ahead over HTTPS.",
          (("HTTP", 0), ("HTTPS", 1)), 430)
     bars("performance-static.svg", "Static file performance",
-         "RustProxy is behind lighttpd and Nginx, ahead of Apache httpd and Caddy.",
+         "RustProxy 0.54.1 is behind lighttpd over HTTP and the fastest over HTTPS.",
          (("HTTP", 2), ("HTTPS", 3)), 340)
 
 
