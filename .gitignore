@@ -13,5 +13,6 @@ todo/
 scripts/routeros-oci-build/.env
 dist
 /*.*
+!/safe-update.sh
 !/.env.oci.example
 docker-agent/docker-agent

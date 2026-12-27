@@ -5,20 +5,24 @@ from deploy_core import *
 
 ACME_RUNTIME_NAMES = frozenset({'acme-python', 'acme-python.installing', 'acme-python.virtualenv-bootstrap'})
 RUNTIME_STATE_NAMES = frozenset({'.geoip-update.lock'})
+# The COLD cache is refilled from the backends. Copying it made every backup gigabytes large.
+CACHE_NAMES = frozenset({'cache'})
+NOT_BACKED_UP = ACME_RUNTIME_NAMES | RUNTIME_STATE_NAMES | CACHE_NAMES
+FREE_RESERVE = 256 * 1024 * 1024
 # No versions: pip installs the newest release that supports the local Python.
 CERTBOT_PACKAGES = ('certbot', 'certbot-dns-cloudflare', 'certbot-dns-ovh', 'certbot-dns-rfc2136')
 
-def _under_acme_runtime(source: Path, path: Path) -> bool:
+def _not_backed_up(source: Path, path: Path) -> bool:
     relative = path.relative_to(source)
-    return bool(relative.parts) and relative.parts[0] in ACME_RUNTIME_NAMES
+    return bool(relative.parts) and relative.parts[0] in NOT_BACKED_UP
 
 def checked_tree(source: Path) -> None:
-    """Accept durable data; managed ACME Python environments are rebuildable."""
+    """Accept durable data; managed ACME Python environments and the cache are rebuildable."""
     boundary = source.resolve(strict=True)
     if source.is_symlink():
         raise ValueError('Data root cannot be a symlink.')
     for p in source.rglob('*'):
-        if _under_acme_runtime(source, p):
+        if _not_backed_up(source, p):
             continue
         st = p.lstat()
         if stat.S_ISLNK(st.st_mode):
@@ -34,9 +38,40 @@ def copy_data(source: Path, target: Path) -> None:
     def ignore(directory: str, names: list[str]) -> set[str]:
         if Path(directory).resolve(strict=True) != root:
             return set()
-        return set(names) & (ACME_RUNTIME_NAMES | RUNTIME_STATE_NAMES)
+        return set(names) & NOT_BACKED_UP
     shutil.copytree(source, target, symlinks=True, ignore=ignore)
     os.chmod(target, 0o700)
+
+def backup_size(data: Path) -> int:
+    total = 0
+    for directory, names, files in os.walk(data):
+        if Path(directory) == data:
+            names[:] = [name for name in names if name not in NOT_BACKED_UP]
+        for name in files:
+            try:
+                total += os.lstat(os.path.join(directory, name)).st_size
+            except FileNotFoundError:
+                pass
+    return total
+
+def require_update_space(data: Path, prefix: Path) -> None:
+    """Refuse the update while the service still runs if a backup and a rollback would not fit."""
+    size = backup_size(data)
+    needs: dict[int, tuple[Path, int]] = {}
+    for path in (prefix, data.parent):  # one copy for the backup, one for a possible restore
+        device = path.stat().st_dev
+        needs[device] = (path, needs.get(device, (path, FREE_RESERVE))[1] + size)
+    for path, need in needs.values():
+        free = shutil.disk_usage(path).free
+        if free < need:
+            raise ValueError(f'Not enough disk space on the file system of {path}: {need // 2**20} MB needed for backup '
+                             f'and rollback, {free // 2**20} MB free. The running installation was not changed.')
+
+def discard_cache(data: Path) -> None:
+    for name in CACHE_NAMES:
+        path = data / name
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path, ignore_errors=True)
 
 def _run_user(account, data: Path, args: list[str], timeout: int) -> subprocess.CompletedProcess:
     env = os.environ.copy(); env.update(HOME=str(data), PATH='/usr/local/bin:/usr/bin:/bin')
@@ -352,6 +387,7 @@ def update(record: dict, binary: Path, sha: str, start: bool, refresh_geoip: boo
                 print(f'WARNING: GeoIP refresh skipped, keeping the installed country data: {error}', file=sys.stderr)
                 geoip_stage, geoip_names = None, []
         active = subprocess.run(['systemctl', 'is-active', '--quiet', SERVICE], check=False, stdout=subprocess.DEVNULL).returncode == 0
+        require_update_space(data, prefix)
         stop_for_managed_update(data)
         try:
             backup = backup_stopped(record, prefix)
@@ -380,6 +416,7 @@ def update(record: dict, binary: Path, sha: str, start: bool, refresh_geoip: boo
             stop_for_managed_update(data)
             failed = data.with_name(data.name + '.failed-' + uuid.uuid4().hex[:12])
             data.rename(failed)
+            discard_cache(failed)  # makes room for the restore; the cache starts empty
             copy_data(backup / 'data', data)
             restore_managed_acme_runtime(failed, data)
             chown_tree(data, account.pw_uid, account.pw_gid)

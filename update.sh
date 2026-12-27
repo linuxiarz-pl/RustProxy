@@ -92,6 +92,25 @@ cleanup_installed_releases() {
     prune_directories "$releases" "$KEEP_RELEASES" "$current_release"
 }
 
+# State directories left by failed updates. The newest one is kept for diagnosis.
+cleanup_failed_data() {
+    local data parent name entry kept=0
+    data="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data_dir"])' "$1/install.json")" || return 0
+    [[ "$data" == /*/* && "$data" != */ ]] || return 0
+    parent="${data%/*}"
+    name="${data##*/}"
+    while IFS= read -r -d '' entry; do
+        entry="${entry#* }"
+        [[ "${entry##*/}" =~ \.failed-[0-9a-f]{12}$ ]] || continue
+        if ((kept < 1)); then
+            kept=1
+            continue
+        fi
+        printf 'Removing old failed update state: %s\n' "$entry"
+        rm -rf -- "$entry"
+    done < <(find "$parent" -mindepth 1 -maxdepth 1 -type d -name "$name.failed-*" -printf '%C@ %p\0' | sort -z -nr)
+}
+
 cleanup_safe_cargo_target() {
     local target="${CARGO_TARGET_DIR:-$ROOT/target}"
     local profile item
@@ -199,6 +218,7 @@ if command -v flock >/dev/null 2>&1; then
     flock -x "$cleanup_lock_fd"
 
     cleanup_installed_releases "$prefix"
+    cleanup_failed_data "$prefix"
 
     flock -u "$cleanup_lock_fd"
     exec {cleanup_lock_fd}>&-

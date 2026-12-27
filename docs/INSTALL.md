@@ -343,6 +343,23 @@ sudo bash update.sh --binary target/release/rust-proxy
 
 Managed updates preserve the saved configuration, create a private backup, switch releases and attempt rollback on failed startup/health checks. **They interrupt traffic and are not a substitute for a separate off-host backup.** Keep your backup password and test a restore on a separate installation. Source-tree/unmanaged migrations require the dedicated stopped upgrade path: see [Migration](MIGRATION.md).
 
+### Update from source in one step
+
+```bash
+sudo bash safe-update.sh --check   # state, free space and what would be deleted; changes nothing
+sudo bash safe-update.sh           # git pull, PGO build, update
+```
+
+The script runs in the source tree of a managed installation and stops before it changes the service if something is wrong:
+
+1. It checks that the stored configuration database is complete.
+2. It runs `git pull --ff-only` (`--no-pull` skips this). Local changes to tracked files stop the script.
+3. It deletes only what can be recreated: `target/pgo`, `target/debug` and copies of the cache in old backups. Then it checks the free space: about 4 GB for the build, plus twice the size of the data without cache for a backup and a rollback.
+4. It builds while the service keeps running. `--no-pgo` makes an ordinary release build, `--features mimalloc` selects features.
+5. It runs `update.sh`. Options after `--` are passed on, for example `-- --skip-geoip`.
+
+**Do not delete `/opt/rustproxy/backups` before an update.** After a failed update it can hold the only complete copy of the configuration, accounts and private keys. `update.sh` keeps the three newest backups by itself. Backups do not contain the COLD cache, so after a rollback the cache starts empty.
+
 ## ACME prerequisites
 
 The managed certificate service can create a private Python/Certbot environment in the data directory; a usable system Certbot may be used as fallback. DNS-01 providers need credentials and appropriate permissions. HTTP-01 needs incoming public TCP `80`. On systems without an available Python/Certbot runtime, PEM import and external certificate references can still be used. See [Certificates](CERTIFICATES.md).

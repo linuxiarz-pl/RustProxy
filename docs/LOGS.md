@@ -108,6 +108,17 @@ How to read the common causes of `read_error`:
 
 Correlate the `request_id` with **Logs / Stored Logs** and with the backend's own logs at the same timestamp. The default installer logrotate policy (`/var/log/rustproxy/*.log`) already covers `backends.log`; with your own policy, add the file as shown above. Restart the service once after upgrading to 0.51.1 so the backend log writer is started.
 
+### Disk use on a busy server
+
+`install.sh` and `update.sh` write `/etc/logrotate.d/rustproxy`: rotation once a day or at 500 MB, compressed, 60 files for each log. That is 60 days of a normal site and about two weeks of a site that writes 2 GB a day (roughly 6 GB on disk). The size limit is only checked when logrotate runs, which is once a day on most systems. On a server that writes more than 500 MB a day, run it every hour. Rules of other programs with `daily` or `weekly` keep their schedule:
+
+```bash
+sudo mkdir -p /etc/systemd/system/logrotate.timer.d
+printf '[Timer]\nOnCalendar=\nOnCalendar=hourly\nRandomizedDelaySec=0\nAccuracySec=1m\n' |
+  sudo tee /etc/systemd/system/logrotate.timer.d/hourly.conf
+sudo systemctl daemon-reload && sudo systemctl restart logrotate.timer
+```
+
 The installed Linux deployment may configure `logrotate` for durable logs; check the installed policy rather than assuming all platforms rotate automatically. Logging is bounded/asynchronous where practical, and some records can be dropped under saturation; inspect sink drop/error counters in monitoring.
 
 ## External access-log sinks and instance IDs

@@ -15,12 +15,12 @@ ROOT = Path(__file__).resolve().parent
 MANAGED = [
     'src', 'tests', 'scripts', 'tools', 'integrations', 'nagios', 'docker-agent', 'migrations', 'examples', 'docs', 'langs', 'deploy', 'grafana', 'third_party',
     '.github', '.cargo', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'rust-toolchain.toml', 'UPDATE_CHECK.toml',
-    'dev.sh', 'upgrade.sh', 'install.sh', 'install-debian13.sh', 'update.sh', 'README.md', 'LICENSE',
+    'dev.sh', 'upgrade.sh', 'install.sh', 'install-debian13.sh', 'update.sh', 'safe-update.sh', 'README.md', 'LICENSE',
     'CHANGELOG.md', 'AGENTS.md', 'screenshots.md', '.env.example', '.env.oci.example', '.gitignore', '.dockerignore',
     'Dockerfile', 'make_zip.py',
 ]
 EXCLUDED = {'__pycache__', '.DS_Store', 'node_modules', 'target', 'data', '.git', '.upgrade-backup'}
-EXECUTABLE_ROOT = {'dev.sh', 'upgrade.sh', 'install.sh', 'install-debian13.sh', 'update.sh', 'make_zip.py'}
+EXECUTABLE_ROOT = {'dev.sh', 'upgrade.sh', 'install.sh', 'install-debian13.sh', 'update.sh', 'safe-update.sh', 'make_zip.py'}
 ZIP_MIN_EPOCH = 315532800
 ZIP_MAX_EPOCH = 4354819198
 DEFAULT_SOURCE_DATE_EPOCH = 946684800

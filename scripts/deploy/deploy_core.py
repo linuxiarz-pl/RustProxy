@@ -310,8 +310,10 @@ def logrotate_config(user: str, group: str) -> bytes:
             raise ValueError('Unsafe service account for logrotate configuration.')
     return (f"# Managed by RustProxy installer; service account: {user}:{group}\n"
             '/var/log/rustproxy/*.jsonl /var/log/rustproxy/*.log /var/log/rustproxy/vhosts/*.jsonl /var/log/rustproxy/vhosts/*.log {\n'
-            '    daily\n    maxsize 100M\n    rotate 14\n    missingok\n    notifempty\n'
-            '    compress\n    delaycompress\n    copytruncate\n'
+            # At most 60 x 500 MB per log before compression: about two weeks of a very busy site.
+            # RustProxy reopens a renamed file by itself, so no copy (and no space for it) is needed.
+            '    daily\n    maxsize 500M\n    rotate 60\n    missingok\n    notifempty\n'
+            f'    compress\n    delaycompress\n    create 0600 {user} {group}\n'
             f'    su {user} {group}\n'
             '}\n').encode()
 

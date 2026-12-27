@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Profile-guided optimisation (PGO) build of RustProxy.
 #
-#   tools/pgo/build.sh [--duration SECONDS] [--features LIST] [--out FILE]
+#   tools/pgo/build.sh [--duration SECONDS] [--features LIST] [--out FILE] [--low-disk]
 #
 # 1. builds an instrumented binary,
 # 2. trains it with a realistic request mix on 127.0.0.1 (static files and reverse proxying,
@@ -14,6 +14,7 @@
 # --features LIST (or CARGO_FEATURES) builds both binaries with those Cargo features, for
 # example `--features mimalloc`; train and final build must use the same list, so one profile
 # is never shared between variants. --out FILE also copies the final binary to FILE.
+# --low-disk deletes the instrumented build before the final one starts (about 2.7 GB less).
 # Measured gain on one core: roughly +60..80% requests per second, see docs/PERFORMANCE.md.
 #
 # Needs: cargo with the `llvm-tools-preview` component (rustup component add
@@ -28,12 +29,14 @@ cd "$ROOT"
 DURATION=10
 FEATURES=${CARGO_FEATURES:-}
 OUT=
+LOW_DISK=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --duration) DURATION=$2; shift 2 ;;
         --features) FEATURES=$2; shift 2 ;;
         --out) OUT=$2; shift 2 ;;
-        -h|--help) sed -n 2,25p "$0"; exit 0 ;;
+        --low-disk) LOW_DISK=1; shift ;;
+        -h|--help) sed -n 2,26p "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -181,6 +184,7 @@ stop_all
 COUNT=$(find "$RAW" -name '*.profraw' | wc -l)
 [ "$COUNT" -gt 0 ] || { echo "no profile data was written" >&2; exit 1; }
 "$PROFDATA" merge -o "$PGO_DIR/merged.profdata" "$RAW"
+if [ "$LOW_DISK" = 1 ]; then rm -rf "$PGO_DIR/gen" "$RAW"; fi
 
 echo "== 3/3 optimised build" >&2
 RUSTFLAGS="$EXTRA_FLAGS -Cprofile-use=$PGO_DIR/merged.profdata" \
