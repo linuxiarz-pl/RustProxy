@@ -8,6 +8,10 @@ mod vcl_matrix_tests {
             include_str!("../../examples/vcl/advanced-set-cookie-removal.vcl"),
         ),
         (
+            "static-ignore-set-cookie",
+            include_str!("../../examples/vcl/static-ignore-set-cookie.vcl"),
+        ),
+        (
             "static-assets-public",
             include_str!("../../examples/vcl/static-assets-public.vcl"),
         ),
@@ -547,8 +551,8 @@ mod vcl_matrix_tests {
     }
 
     #[test]
-    fn all_fifteen_examples_keep_behavior_after_canonical_json_roundtrip() {
-        assert_eq!(EXAMPLES.len(), 15);
+    fn all_sixteen_examples_keep_behavior_after_canonical_json_roundtrip() {
+        assert_eq!(EXAMPLES.len(), 16);
         for (name, source) in EXAMPLES {
             let imported = import_vcl(source).unwrap_or_else(|error| panic!("{name}: {error}"));
             if *name == "tracking-query-restricted" {

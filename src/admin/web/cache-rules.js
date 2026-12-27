@@ -247,6 +247,14 @@ window.rustProxyCacheRules = (() => {
       { name: t("cacheRuleTplStaticCookies"), stage: "request", match: "all", conditions: [{ field: "extension", operator: "equals", values: ["css", "js", "mjs", "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico", "woff", "woff2"] }], actions: [{ type: "strip_cookies", keep: [] }] },
       { name: t("cacheRuleTplStaticTtl"), stage: "response", match: "all", conditions: [{ field: "extension", operator: "equals", values: ["css", "js", "mjs", "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico", "woff", "woff2"] }, { field: "status", operator: "equals", values: ["200"] }], actions: [{ type: "ttl", seconds: 2592000 }, { type: "strip_set_cookie" }] },
     ],
+    // No TTL on purpose: the origin's Cache-Control stays in charge.
+    staticsetcookie: () => [templateResponse("cacheRuleTplStaticsetcookie", [
+      { field: "extension", operator: "equals", values: ["css", "js", "mjs", "png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "ico", "woff", "woff2"] },
+      { field: "status", operator: "equals", values: ["200"] },
+      { field: "response_header", name: "Cache-Control", operator: "regex", values: ["(?i)(?:^|,)[ \\t]*public[ \\t]*(?:,|$)"] },
+      { field: "response_header", name: "Cache-Control", operator: "regex", values: ["(?i)(?:^|,)[ \\t]*(?:private|no-store|no-cache|must-understand)[ \\t]*(?:[=,]|$)"], negate: true },
+      { field: "content_type", operator: "regex", values: ["(?i)^[ \\t]*(?:text/html|application/xhtml)"], negate: true },
+    ], [{ type: "strip_set_cookie" }])],
     cdn: () => {
       const technical = "(?:__cf_bm|cf_clearance|_cfuvid|__cfruid|__cfseq|_abck|ak_bmsc|bm_sz|bm_sv)";
       return [
@@ -375,7 +383,7 @@ window.rustProxyCacheRules = (() => {
     { id: "privacy", keys: ["safemethods", "authbypass", "cookiepass", "sessioncookies", "privateroutes", "preview", "checkout", "webhooks", "healthchecks", "graphql", "streaming", "signedurls", "nocachehtml", "privateapi", "privatedownloads"] },
     { id: "frameworks", keys: ["wordpress", "woocommerce", "django", "laravel", "authjs", "aspnet", "drupal"] },
     { id: "cookies", keys: ["analytics", "cdn", "publiccookies"] },
-    { id: "public", keys: ["publicjson", "publicpages", "feeds", "sitemap", "hashedassets", "imagecache", "fontcache", "searchttl", "static", "tracking"] },
+    { id: "public", keys: ["publicjson", "publicpages", "feeds", "sitemap", "hashedassets", "imagecache", "fontcache", "searchttl", "static", "staticsetcookie", "tracking"] },
     { id: "variants", keys: ["language"] },
     { id: "delivery", keys: ["headers", "browser", "nobrowser", "security", "stagingnoindex", "frameguard"] },
     { id: "other", keys: ["api"] },

@@ -301,6 +301,38 @@ mod cache_decision_tests {
     }
 
     #[test]
+    fn removed_set_cookie_relaxes_only_the_set_cookie_check() {
+        let settings = Settings::default();
+        let check = |pairs: &[(&str, &str)]| {
+            shared_static_response_reason(StatusCode::OK, &response(pairs), &settings, true)
+        };
+        let cookie = ("set-cookie", "a=1");
+        assert_eq!(
+            check(&[cookie, ("cache-control", "public, max-age=60")]),
+            None
+        );
+        for (control, reason) in [
+            ("private, max-age=60", "response_cache_control"),
+            ("no-store", "response_cache_control"),
+            ("max-age=0", "response_static_not_public"),
+        ] {
+            assert_eq!(
+                check(&[cookie, ("cache-control", control)]),
+                Some(reason),
+                "{control}"
+            );
+        }
+        assert_eq!(
+            check(&[
+                cookie,
+                ("cache-control", "public, max-age=60"),
+                ("content-type", "text/html")
+            ]),
+            Some("response_static_dynamic")
+        );
+    }
+
+    #[test]
     fn shared_static_guard_requires_an_explicitly_public_reply() {
         let settings = Settings::default();
         let check = |status: u16, pairs: &[(&str, &str)]| {
@@ -308,6 +340,7 @@ mod cache_decision_tests {
                 StatusCode::from_u16(status).unwrap(),
                 &response(pairs),
                 &settings,
+                false,
             )
         };
         let future = httpdate::fmt_http_date(SystemTime::now() + Duration::from_secs(600));

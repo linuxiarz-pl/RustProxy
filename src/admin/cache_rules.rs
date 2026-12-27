@@ -203,12 +203,17 @@ async fn cache_rules_test(
             )
         })?;
         let mut response_headers = cache_rule_headers(&response.headers)?;
+        let outcome = rules.evaluate_response(&request, status, &response_headers, false);
         let shared_static_reason = if shared_static_cookie_fill {
-            crate::cache::shared_static_response_reason(status, &response_headers, &settings)
+            crate::cache::shared_static_response_reason(
+                status,
+                &response_headers,
+                &settings,
+                outcome.overrides.strip_set_cookie,
+            )
         } else {
             None
         };
-        let outcome = rules.evaluate_response(&request, status, &response_headers, false);
         outcome.overrides.apply_headers(&mut response_headers);
         let plan = if request_policy.is_none() && shared_static_reason.is_none() {
             crate::cache::plan_with(

@@ -113,17 +113,18 @@ if handshake.as_ref().is_some_and(|handshake| {
     );
 }
 
-let shared_static_reason = if shared_static_cookie_fill && cache_ticket.is_some() {
-    crate::cache::shared_static_response_reason(
-        response.status(), response.headers(), cache_settings,
-    )
-} else {
-    None
-};
 let mut cache_rule_overrides = cache_rule_context
     .as_ref()
     .map(|rules| rules.response_overrides(response.status(), response.headers()))
     .unwrap_or(crate::cache::ResponseOverrides::NONE);
+let shared_static_reason = if shared_static_cookie_fill && cache_ticket.is_some() {
+    crate::cache::shared_static_response_reason(
+        response.status(), response.headers(), cache_settings,
+        cache_rule_overrides.strip_set_cookie,
+    )
+} else {
+    None
+};
 
 cache_rule_overrides.apply_headers(response.headers_mut());
 policy_backend_info(http_policy.as_ref(), &active_backend.id, &active_backend.origin);

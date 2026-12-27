@@ -411,6 +411,22 @@ sub vcl_backend_response {
 }
 ```
 
+**Whole class of static files:** to ignore `Set-Cookie` on every explicitly public static file and keep the TTL of the origin's `Cache-Control`, use [`examples/vcl/static-ignore-set-cookie.vcl`](../examples/vcl/static-ignore-set-cookie.vcl):
+
+```vcl
+// Static files whose backend adds Set-Cookie (for example a refreshed session).
+// Drops only the Set-Cookie of the file and lets the origin's Cache-Control decide:
+// there is no beresp.ttl here, so max-age / s-maxage stay in force.
+// Only for files that are identical for every visitor. Everything without an
+// explicit "public", or with private, no-store or no-cache, stays untouched.
+// Limit the path (for example ^/uploads/) when only one directory is public.
+sub vcl_backend_response {
+    if (bereq.url ~ "(?i)^[^?]*[.](?:css|js|mjs|png|jpg|jpeg|gif|webp|avif|svg|ico|woff|woff2)(?:[?]|$)" && beresp.status == 200 && beresp.http.Cache-Control ~ "(?i)(?:^|,)[ \t]*public[ \t]*(?:,|$)" && beresp.http.Cache-Control !~ "(?i)(?:^|,)[ \t]*(?:private|no-store|no-cache|must-understand)[ \t]*(?:[=,]|$)" && beresp.http.Content-Type !~ "(?i)^[ \t]*(?:text/html|application/xhtml)") {
+        unset beresp.http.Set-Cookie;
+    }
+}
+```
+
 ### 12. Parent-domain cookies: remove selected names (opt-in)
 
 **Goal:** A subdomain receives an unrelated, verified cookie set by a parent domain. Remove only this cookie's *name*, keeping any session/CSRF/authentication cookies for later `BYPASS` rules. The HTTP Cookie request header **does not identify the issuing Domain**. The recommended long-term fix is a host-only `Set-Cookie` at the issuing app.

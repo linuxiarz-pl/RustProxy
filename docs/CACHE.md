@@ -240,12 +240,12 @@ Before this change a logged-in browser got `BYPASS / cache_rule` for every CSS, 
 
 The relaxed request then follows the normal static-cookie policy: Cookie is excluded from the cache key, so logged-in and anonymous clients share one object; header, cookie and query edits of the *non-guard* rules (for example tracking-parameter stripping) apply as for any other client, and `hash_cookie` / `hash_header` variants keep partitioning the key. The first relaxed MISS is reported as `cache_miss_static_cookie`. Nothing has to be added to each session rule.
 
-The extension is only a **candidate** signal. The browser's Cookie is still forwarded to the backend on a MISS, so the reply is stored only when it is **explicitly shareable**. This *shared-static guard* runs on the original backend headers, **before** response rules such as `strip_set_cookie` or `ignore_cache_control`, for every static fill whose Cookie was ignored in the key:
+The extension is only a **candidate** signal. The browser's Cookie is still forwarded to the backend on a MISS, so the reply is stored only when it is **explicitly shareable**. This *shared-static guard* checks the original backend headers, so response rules such as `ignore_cache_control` do not relax it (the only exception is `strip_set_cookie`, see the table), for every static fill whose Cookie was ignored in the key:
 
 | Backend reply | Result |
 |---|---|
 | Status other than 200 | not stored (`response_status`) |
-| `Set-Cookie` (even if a rule later strips it) | not stored (`response_set_cookie`) |
+| `Set-Cookie` | not stored (`response_set_cookie`), unless a matching response rule removes it (`strip_set_cookie`, VCL `unset beresp.http.Set-Cookie`). As in Varnish, the administrator then vouches that the file is the same for everyone; all other checks in this table still apply. Template: [Static files: ignore Set-Cookie, respect Cache-Control](CACHE_TEMPLATE_LIBRARY.md#4-public-content-and-cache-ttl-11-scenarios) |
 | `Cache-Control: private`, `no-store` or `must-understand` (even with `ignore_cache_control`) | not stored (`response_cache_control`) |
 | `Vary: *` or `Vary: Authorization` | not stored (`response_vary`) |
 | `Content-Type: text/html` or `application/xhtml+xml` (SPA fallbacks, `/index.php/x.css`, error pages served as 200) | not stored (`response_static_dynamic`) |

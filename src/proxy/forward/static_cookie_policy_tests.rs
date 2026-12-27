@@ -225,6 +225,17 @@ mod static_cookie_policy_tests {
                         headers.push(("set-cookie", "SESSrefresh=1; Path=/".into()));
                         body = format!("refresh[{}]", cookie.as_deref().unwrap_or("-"));
                     }
+                    "/assets/refresh.png" | "/assets/refresh-private.png" => {
+                        headers.push(("content-type", "image/png".into()));
+                        let control = if path.contains("private") {
+                            "private, max-age=600"
+                        } else {
+                            "public, max-age=600"
+                        };
+                        headers.push(("cache-control", control.into()));
+                        headers.push(("set-cookie", "SESSrefresh=1; Path=/".into()));
+                        body = "png".into();
+                    }
                     "/assets/fallback.js" => {
                         headers.push(("content-type", "text/html; charset=utf-8".into()));
                         headers.push(("cache-control", "public, max-age=600".into()));
@@ -505,7 +516,6 @@ mod static_cookie_policy_tests {
         let origin = start_origin().await;
         let mut rules = shipped_rules();
         rules.push(rule(serde_json::json!({"id": "force-png", "stage": "response", "conditions": [{"field": "path", "operator": "prefix", "values": ["/assets/private.png"]}], "actions": [{"type": "ignore_cache_control"}, {"type": "ttl", "seconds": 600}]})));
-        rules.push(rule(serde_json::json!({"id": "strip-sc", "stage": "response", "conditions": [{"field": "path", "operator": "prefix", "values": ["/assets/set-cookie.css"]}], "actions": [{"type": "strip_set_cookie"}]})));
         let fixture = Fixture::new(test_config(origin.addr, rules)).await;
         for (path, reason) in [
             ("/assets/private.png", "response_cache_control"),
@@ -526,6 +536,45 @@ mod static_cookie_policy_tests {
             let other = fixture.get(path, &[("cookie", "session=other")]).await;
             assert!(!other.body().contains(SESSION), "{path}");
         }
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
+    async fn set_cookie_template_caches_only_what_cache_control_allows() {
+        let origin = start_origin().await;
+        let mut rules = shipped_rules();
+        let imported = crate::cache::import_vcl(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/examples/vcl/static-ignore-set-cookie.vcl"
+        )))
+        .unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        rules.extend(imported.rules);
+        let fixture = Fixture::new(test_config(origin.addr, rules)).await;
+
+        let first = fixture
+            .get("/assets/refresh.png", &[("cookie", SESSION)])
+            .await;
+        assert_eq!(first.cache(), "MISS");
+        assert!(!first.headers.contains_key("set-cookie"));
+        assert_eq!(first.headers["cache-control"], "public, max-age=600");
+        for cookie in [SESSION, "session=other"] {
+            let next = fixture
+                .get("/assets/refresh.png", &[("cookie", cookie)])
+                .await;
+            assert_eq!(next.cache(), "HIT", "{cookie}");
+            assert!(!next.headers.contains_key("set-cookie"));
+        }
+        assert_eq!(origin.count("/assets/refresh.png"), 1);
+
+        for _ in 0..2 {
+            let private = fixture
+                .get("/assets/refresh-private.png", &[("cookie", SESSION)])
+                .await;
+            assert_eq!(private.cache(), "MISS");
+            assert!(private.headers.contains_key("set-cookie"));
+        }
+        assert_eq!(origin.count("/assets/refresh-private.png"), 2);
         fixture.stop().await;
     }
 

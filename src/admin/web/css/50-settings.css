@@ -419,11 +419,30 @@
 }
 
 .docker-service-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  padding-top: 10px;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 10px 0;
   border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.docker-service-actions .docker-apply {
+  min-width: 180px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.docker-service-row.is-dirty .docker-service-actions::before {
+  content: attr(data-unsaved-label);
+  color: var(--accent);
+  font-size: 13px;
 }
 
 .docker-acl-grid {

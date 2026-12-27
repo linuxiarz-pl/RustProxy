@@ -2,6 +2,13 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.54.3 - Static files with Set-Cookie in the cache, larger save button for Docker Vhosts
+
+- **New cache template: Static files: ignore Set-Cookie, respect Cache-Control** (off until enabled; also as [VCL](examples/vcl/static-ignore-set-cookie.vcl)). For applications that refresh the session cookie on every image: the backend `Set-Cookie` is removed from explicitly `public` static files, and the TTL still comes from `Cache-Control`.
+- **Changed: `unset beresp.http.Set-Cookie` works for static files requested with a cookie**, as in Varnish. With **Ignore request cookies for static files** on, such a file was refused with `response_set_cookie` even when a rule removed the header. Check existing rules with **Remove Set-Cookie** (also the 30-day static template): explicitly fresh files they match are now shared between logged-in users. `private`, `no-store`, HTML and responses without explicit freshness are still not stored.
+- **Changed: the save button of a Docker Vhost** is larger, highlighted and stays visible at the bottom of the screen while you scroll through open sections. *Unsaved changes* appears next to it after an edit.
+- No configuration, API or data format change; update and rollback need no migration.
+
 ## 0.54.2 - Google Analytics and AdSense cache template, reload with an external administration certificate
 
 - **New cache template: Google Analytics and AdSense** (**Add from template** / **Browse scenarios**, global, Vhost and Docker Vhost rules). Cookies such as `_ga`, `_gid`, `__gads`, `__gpi` and `_gcl_*` made every page view a cache `BYPASS`, and `gclid` gave every ad click its own cache key. The template removes them before the lookup and forwards all other cookies unchanged, so sessions still bypass the cache. It is inserted above existing Cookie guards. Existing configurations do not change. Backend redirects no longer receive `gclid` and `utm_*`: see [the notes](docs/CACHE_TEMPLATE_LIBRARY.md#google-analytics-and-adsense).

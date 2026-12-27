@@ -172,15 +172,18 @@ fn explicit_public_freshness(
     expires.is_some_and(|expires| expires > date)
 }
 
+/// `headers` are the original backend headers. `set_cookie_removed` is true when an explicit rule
+/// (`unset beresp.http.Set-Cookie`) removes the field, as in Varnish; every other check stays.
 pub fn shared_static_response_reason(
     status: StatusCode,
     headers: &HeaderMap,
     settings: &Settings,
+    set_cookie_removed: bool,
 ) -> Option<&'static str> {
     if !settings.caches_status(status) {
         return Some("response_status");
     }
-    if headers.contains_key(::http::header::SET_COOKIE) {
+    if !set_cookie_removed && headers.contains_key(::http::header::SET_COOKIE) {
         return Some("response_set_cookie");
     }
     let Some(control) = directives(headers) else {
