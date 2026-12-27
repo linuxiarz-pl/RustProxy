@@ -267,6 +267,17 @@ window.rustProxyCacheRules = (() => {
       ],
       actions: [{ type: "remove_named_cookies", names: ["REPLACE_WITH_VERIFIED_PARENT_COOKIE_NAME"] }], stop: false,
     }],
+    // First-party names set on the site's own domain by Google tags and read by their scripts in the
+    // browser. Server-side tagging cookies (FPID, FPLC, FPAU, FPGCL*) are left out: a server reads them.
+    analytics: () => [
+      { name: t("cacheRuleTplAnalyticsCookies"), stage: "request", match: "all", conditions: [
+        { field: "method", operator: "equals", values: ["GET", "HEAD"] },
+        { field: "header", name: "Cookie", operator: "exists" },
+      ], actions: [{ type: "remove_named_cookies", names: ["_ga", "_ga_*", "_gid", "_gat", "_gat_*", "_gac_*", "_dc_gtm_*", "__utm*", "AMP_TOKEN", "_gcl_*", "__gads", "__gpi", "__gpi_optout", "__eoi", "__gsas", "GED_PLAYLIST_ACTIVITY", "TESTCOOKIESENABLED", "FCCDCF", "FCNEC"] }] },
+      { name: t("cacheRuleTplAnalyticsQuery"), stage: "request", match: "all", conditions: [
+        { field: "method", operator: "equals", values: ["GET", "HEAD"] },
+      ], actions: [{ type: "strip_query", params: ["utm_*", "gclid", "gclsrc", "dclid", "gbraid", "wbraid", "gad_*", "srsltid", "_gl", "_ga"] }] },
+    ],
     tracking: () => [{ name: t("cacheRuleTplTracking"), stage: "request", match: "all", conditions: [], actions: [{ type: "strip_query", params: ["utm_*", "fbclid", "gclid", "msclkid", "mc_cid", "mc_eid", "_ga"] }] }],
     api: () => [{ name: t("cacheRuleTplApi"), stage: "request", match: "all", conditions: [{ field: "path", operator: "prefix", values: ["/api/"] }], actions: [{ type: "pass" }] }],
     language: () => [{ name: t("cacheRuleTplLanguage"), stage: "request", match: "all", conditions: [], actions: [{ type: "hash_cookie", name: "lang" }] }],
@@ -363,7 +374,7 @@ window.rustProxyCacheRules = (() => {
   const TEMPLATE_GROUPS = [
     { id: "privacy", keys: ["safemethods", "authbypass", "cookiepass", "sessioncookies", "privateroutes", "preview", "checkout", "webhooks", "healthchecks", "graphql", "streaming", "signedurls", "nocachehtml", "privateapi", "privatedownloads"] },
     { id: "frameworks", keys: ["wordpress", "woocommerce", "django", "laravel", "authjs", "aspnet", "drupal"] },
-    { id: "cookies", keys: ["cdn", "publiccookies"] },
+    { id: "cookies", keys: ["analytics", "cdn", "publiccookies"] },
     { id: "public", keys: ["publicjson", "publicpages", "feeds", "sitemap", "hashedassets", "imagecache", "fontcache", "searchttl", "static", "tracking"] },
     { id: "variants", keys: ["language"] },
     { id: "delivery", keys: ["headers", "browser", "nobrowser", "security", "stagingnoindex", "frameguard"] },
@@ -840,8 +851,12 @@ window.rustProxyCacheRules = (() => {
       const cdnIndex = templateKey === "publiccookies" ? rules.findIndex(rule =>
         /^CDN:/.test(rule.name || "") && rule.conditions.some(c => c.field === "header" && String(c.name || "").toLowerCase() === "cookie") &&
         rule.actions.some(a => a.type === "strip_cookies" || a.type === "pass" || a.type === "cookie_pass")) : -1;
+      // Cookie cleanup only helps above the first rule that decides on the Cookie header.
+      const guardIndex = templateKey === "analytics" ? rules.findIndex(rule => rule.stage === "request" &&
+        rule.conditions.some(c => c.field === "cookie" || c.field === "header" && String(c.name || "").toLowerCase() === "cookie") &&
+        rule.actions.some(a => ["strip_cookies", "pass", "cookie_pass", "lookup"].includes(a.type))) : cdnIndex;
       const candidate = [...rules];
-      candidate.splice(cdnIndex >= 0 ? unit(cdnIndex).start : candidate.length, 0, ...addedRules);
+      candidate.splice(guardIndex >= 0 ? unit(guardIndex).start : candidate.length, 0, ...addedRules);
       validateFlow(candidate);
       rules = candidate;
       if (addedRules.length) open.add(addedRules[0].id);

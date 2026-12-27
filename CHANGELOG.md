@@ -2,6 +2,10 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## Unreleased
+
+- **New cache template: Google Analytics and AdSense** (**Add from template** / **Browse scenarios**, global, Vhost and Docker Vhost rules). Cookies such as `_ga`, `_gid`, `__gads`, `__gpi` and `_gcl_*` made every page view a cache `BYPASS`, and `gclid` gave every ad click its own cache key. The template removes them before the lookup and forwards all other cookies unchanged, so sessions still bypass the cache. It is inserted above existing Cookie guards. Existing configurations do not change. Backend redirects no longer receive `gclid` and `utm_*`: see [the notes](docs/CACHE_TEMPLATE_LIBRARY.md#google-analytics-and-adsense).
+
 ## 0.54.2 - Reload with an external administration certificate
 
 - **Fix: `systemctl reload rustproxy` with an administration certificate outside the data directory.** Local commands (`reload`, `config`, `tls reload`, `tls deploy`, `tls renew`, `--livelogs`) accepted only certificates from `<data-dir>/certs` and refused a panel that uses **External files (absolute paths)**. The service now writes the SHA-256 fingerprint of the certificate it serves to `<data-dir>/admin-tls.sha256` at startup, and the local commands accept it. This also works after the external file was renewed and the panel still serves the previous certificate. Restart the service once after the update to create the file.

@@ -1297,6 +1297,96 @@ sub vcl_deliver {
     }
 
     #[test]
+    fn google_analytics_and_adsense_visitors_share_a_page_but_sessions_bypass() {
+        let google = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/examples/vcl/google-analytics-adsense-cookies.vcl"
+        ));
+        let mut imported = import_vcl(google).unwrap();
+        assert!(imported.warnings.is_empty(), "{:?}", imported.warnings);
+        // The panel template and the VCL example must list the same cookies.
+        let panel = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src/admin/web/cache-rules.js"
+        ));
+        let names = imported
+            .rules
+            .iter()
+            .flat_map(|rule| &rule.actions)
+            .find_map(|action| match action {
+                RuleAction::RemoveNamedCookies { names } => Some(names.clone()),
+                _ => None,
+            })
+            .unwrap();
+        let listed = names
+            .iter()
+            .map(|name| format!("\"{name}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        assert!(panel.contains(&format!("names: [{listed}]")));
+
+        imported.rules.push(rule(serde_json::json!({
+            "id": "google-query",
+            "conditions": [{"field": "method", "operator": "equals", "values": ["GET", "HEAD"]}],
+            "actions": [{"type": "strip_query", "params": ["utm_*", "gclid", "gclsrc", "dclid", "gbraid", "wbraid", "gad_*", "srsltid", "_gl", "_ga"]}]
+        })));
+        imported.rules.push(rule(serde_json::json!({
+            "id": "any-cookie",
+            "conditions": [{"field": "header", "name": "Cookie", "operator": "exists"}],
+            "actions": [{"type": "cookie_pass"}],
+            "stop": true
+        })));
+        validate_rules(&imported.rules, true).unwrap();
+        let compiled = CompiledRules::compile("shop", &[], &imported.rules, false).unwrap();
+
+        for (cookie, forwarded, bypass) in [
+            (
+                "_ga=GA1.1.1.2; _ga_AB12CD34=GS2.1.s1$o1; _gid=GA1.2.3.4; _gat_gtag_UA_1_1=1",
+                None,
+                false,
+            ),
+            (
+                "__gads=ID=1:T=2:S=A; __gpi=UID=1:T=2; __eoi=ID=3; FCCDCF=%5Bnull%5D; FCNEC=%5B%5D",
+                None,
+                false,
+            ),
+            ("_gcl_au=1.1.2; _gac_UA-1-1=1.2.x; __utma=1.2", None, false),
+            ("_ga=1; PHPSESSID=abc; __gads=2", Some("PHPSESSID=abc"), true),
+            ("_gallery=grid", Some("_gallery=grid"), true),
+            ("FPID=server", Some("FPID=server"), true),
+        ] {
+            let input = request("/article", None, &[("cookie", cookie)]);
+            let outcome = compiled.evaluate_request(&input, false);
+            assert_eq!(outcome.pass.is_some(), bypass, "Cookie: {cookie}");
+            let mut headers = input.headers.clone();
+            outcome.rewrite_cookies(&mut headers);
+            assert_eq!(
+                headers.get("cookie").and_then(|value| value.to_str().ok()),
+                forwarded,
+                "Cookie: {cookie}"
+            );
+        }
+
+        for (query, expected) in [
+            ("utm_source=x&gclid=1&gbraid=2&gad_source=1&gad_campaignid=9", None),
+            ("page=2&_gl=1*a&srsltid=b", Some("page=2")),
+            ("gclidx=1&glossary=a", Some("gclidx=1&glossary=a")),
+        ] {
+            let input = request("/article", Some(query), &[]);
+            let outcome = compiled.evaluate_request(&input, false);
+            let rewritten = outcome
+                .rewrite_query(Some(query))
+                .unwrap_or_else(|| Some(query.to_owned()));
+            assert_eq!(rewritten.as_deref(), expected, "{query}");
+        }
+        let mut post = request("/article", Some("gclid=1"), &[("cookie", "_ga=1")]);
+        post.method = Method::POST;
+        let outcome = compiled.evaluate_request(&post, false);
+        assert!(outcome.pass.is_some());
+        assert!(outcome.remove_named_cookies.is_empty() && outcome.query_edits.is_empty());
+    }
+
+    #[test]
     fn selective_cookie_remove_vcl_import_rejects_bad_grammar_and_names() {
         for vcl in [
             "sub vcl_recv { remove_req_cookies(); }",

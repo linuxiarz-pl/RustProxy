@@ -16,6 +16,10 @@ mod vcl_matrix_tests {
             include_str!("../../examples/vcl/public-vhost-remove-parent-cookies.vcl"),
         ),
         (
+            "google-analytics-adsense-cookies",
+            include_str!("../../examples/vcl/google-analytics-adsense-cookies.vcl"),
+        ),
+        (
             "experiment-variants",
             include_str!("../../examples/vcl/experiment-variants.vcl"),
         ),
@@ -543,8 +547,8 @@ mod vcl_matrix_tests {
     }
 
     #[test]
-    fn all_fourteen_examples_keep_behavior_after_canonical_json_roundtrip() {
-        assert_eq!(EXAMPLES.len(), 14);
+    fn all_fifteen_examples_keep_behavior_after_canonical_json_roundtrip() {
+        assert_eq!(EXAMPLES.len(), 15);
         for (name, source) in EXAMPLES {
             let imported = import_vcl(source).unwrap_or_else(|error| panic!("{name}: {error}"));
             if *name == "tracking-query-restricted" {
