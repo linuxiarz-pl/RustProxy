@@ -35,7 +35,7 @@ impl ServerCertVerifier for LocalAdminCertificateVerifier {
             .any(|expected| actual[..] == expected[..])
         {
             return Err(rustls::Error::General(
-                "local administration TLS certificate is not present in data-dir/certs".into(),
+                "local administration TLS certificate is neither the one recorded by the running service (data-dir/admin-tls.sha256) nor present in data-dir/certs; restart RustProxy once after an upgrade".into(),
             ));
         }
         Ok(ServerCertVerified::assertion())
@@ -69,9 +69,78 @@ fn local_admin_public_roots() -> RootCertStore {
     roots
 }
 
+/// SHA-256 of the certificate served by the running administration listener. The listener keeps
+/// the certificate it loaded at startup, so this stays correct for external files (absolute
+/// paths) and after such a file was renewed on disk.
+const LOCAL_ADMIN_PIN_FILE: &str = "admin-tls.sha256";
+
+fn certificate_pin(certificate: &CertificateDer<'_>) -> [u8; 32] {
+    let mut pin = [0_u8; 32];
+    pin.copy_from_slice(&Sha256::digest(certificate.as_ref()));
+    pin
+}
+
+fn write_local_admin_pin(data_dir: &Path, certificate: &CertificateDer<'_>) -> Result<()> {
+    let path = data_dir.join(LOCAL_ADMIN_PIN_FILE);
+    let temporary = data_dir.join(format!("{LOCAL_ADMIN_PIN_FILE}.tmp"));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    }
+    let mut file = options
+        .open(&temporary)
+        .with_context(|| format!("cannot write {}", temporary.display()))?;
+    let mut text = String::with_capacity(65);
+    for byte in certificate_pin(certificate) {
+        text.push_str(&format!("{byte:02x}"));
+    }
+    text.push('\n');
+    file.write_all(text.as_bytes())?;
+    drop(file);
+    std::fs::rename(&temporary, &path)
+        .with_context(|| format!("cannot replace {}", path.display()))
+}
+
+fn read_local_admin_pin(data_dir: &Path) -> Result<Option<[u8; 32]>> {
+    let path = data_dir.join(LOCAL_ADMIN_PIN_FILE);
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW);
+    }
+    let file = match options.open(&path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            return Err(error).with_context(|| format!("cannot read {}", path.display()))
+        }
+    };
+    let mut text = String::new();
+    file.take(256)
+        .read_to_string(&mut text)
+        .with_context(|| format!("cannot read {}", path.display()))?;
+    let text = text.trim().as_bytes();
+    ensure!(
+        text.len() == 64 && text.iter().all(u8::is_ascii_hexdigit),
+        "{} is not a SHA-256 fingerprint; restart RustProxy to write it again",
+        path.display()
+    );
+    let mut pin = [0_u8; 32];
+    for (index, byte) in pin.iter_mut().enumerate() {
+        let digits = std::str::from_utf8(&text[index * 2..index * 2 + 2])?;
+        *byte = u8::from_str_radix(digits, 16)?;
+    }
+    Ok(Some(pin))
+}
+
 fn local_admin_certificate_pins(data_dir: &Path) -> Result<Vec<[u8; 32]>> {
     let directory = data_dir.join("certs");
-    let mut pins = Vec::new();
+    let mut pins: Vec<[u8; 32]> = read_local_admin_pin(data_dir)?.into_iter().collect();
     for entry in std::fs::read_dir(&directory).with_context(|| {
         format!(
             "cannot read local certificate directory {}",
@@ -93,10 +162,7 @@ fn local_admin_certificate_pins(data_dir: &Path) -> Result<Vec<[u8; 32]>> {
         let Some(Ok(certificate)) = rustls_pemfile::certs(&mut reader).next() else {
             continue;
         };
-        let digest = Sha256::digest(certificate.as_ref());
-        let mut pin = [0_u8; 32];
-        pin.copy_from_slice(&digest);
-        pins.push(pin);
+        pins.push(certificate_pin(&certificate));
     }
     pins.sort_unstable();
     pins.dedup();
@@ -151,8 +217,20 @@ struct LocalAdminClient {
     scheme: &'static str,
     client: LocalAdminHttpClient,
 }
+/// The packaged unit passes the same `--admin-listen` to `serve` and `reload`. A listener on every
+/// address is reached through loopback; any other remote address stays refused by the caller.
+fn local_admin_address(addr: SocketAddr) -> SocketAddr {
+    let ip = match addr.ip() {
+        std::net::IpAddr::V4(ip) if ip.is_unspecified() => std::net::Ipv4Addr::LOCALHOST.into(),
+        std::net::IpAddr::V6(ip) if ip.is_unspecified() => std::net::Ipv6Addr::LOCALHOST.into(),
+        ip => ip,
+    };
+    SocketAddr::new(ip, addr.port())
+}
+
 impl LocalAdminClient {
     async fn connect(data_dir: &Path, addr: SocketAddr) -> Result<Self> {
+        let addr = local_admin_address(addr);
         ensure!(
             addr.ip().is_loopback(),
             "CLI administration requires a loopback address"
@@ -204,6 +282,7 @@ impl LocalAdminClient {
 }
 
 async fn live_logs_command(dir: PathBuf, addr: SocketAddr) -> Result<()> {
+    let addr = local_admin_address(addr);
     ensure!(
         addr.ip().is_loopback(),
         "--livelogs requires the local loopback administration listener"

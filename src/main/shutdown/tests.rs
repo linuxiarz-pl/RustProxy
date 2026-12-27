@@ -124,4 +124,63 @@ mod cli_regressions {
         assert!(validate_admin_binding(concrete, false, true).unwrap());
         assert!(validate_admin_binding(concrete, true, false).unwrap());
     }
+
+    #[test]
+    fn local_cli_reaches_a_wildcard_administration_listener_through_loopback() {
+        for (listen, expected) in [
+            ("0.0.0.0:9090", "127.0.0.1:9090"),
+            ("[::]:9090", "[::1]:9090"),
+            ("127.0.0.1:9090", "127.0.0.1:9090"),
+            ("192.0.2.10:9090", "192.0.2.10:9090"),
+        ] {
+            assert_eq!(
+                local_admin_address(listen.parse().unwrap()),
+                expected.parse().unwrap()
+            );
+        }
+    }
+
+    fn certificate_der(pem: &str) -> CertificateDer<'static> {
+        rustls_pemfile::certs(&mut pem.as_bytes())
+            .next()
+            .unwrap()
+            .unwrap()
+    }
+
+    #[test]
+    fn local_cli_trusts_the_served_external_administration_certificate() {
+        let dir = tempfile::tempdir().unwrap();
+        let certs = dir.path().join("certs");
+        std::fs::create_dir(&certs).unwrap();
+        let generate = |name: &str| {
+            rcgen::generate_simple_self_signed(vec![name.to_owned()])
+                .unwrap()
+                .cert
+                .pem()
+        };
+        let managed = generate("managed.localhost");
+        std::fs::write(certs.join("default.pem"), &managed).unwrap();
+        let managed = certificate_pin(&certificate_der(&managed));
+        // The served certificate is outside data-dir/certs and may already be replaced on disk.
+        let external = certificate_der(&generate("panel.example.test"));
+
+        assert_eq!(
+            local_admin_certificate_pins(dir.path()).unwrap(),
+            vec![managed]
+        );
+
+        write_local_admin_pin(dir.path(), &external).unwrap();
+        let pins = local_admin_certificate_pins(dir.path()).unwrap();
+        assert_eq!(pins.len(), 2);
+        assert!(pins.contains(&managed) && pins.contains(&certificate_pin(&external)));
+
+        let next = certificate_der(&generate("panel.example.test"));
+        write_local_admin_pin(dir.path(), &next).unwrap();
+        let pins = local_admin_certificate_pins(dir.path()).unwrap();
+        assert!(pins.contains(&certificate_pin(&next)));
+        assert!(!pins.contains(&certificate_pin(&external)));
+
+        std::fs::write(dir.path().join(LOCAL_ADMIN_PIN_FILE), "broken").unwrap();
+        assert!(local_admin_certificate_pins(dir.path()).is_err());
+    }
 }

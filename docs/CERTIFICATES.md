@@ -146,6 +146,8 @@ Automatic reads preserve manually edited names, intentional clearing and existin
 
 Keep the original Certbot renewal system and use the RustProxy certificate reload/deploy API or local CLI after rotation. RustProxy resolves relevant symlinks again during reload. The service account must have directory traverse and narrow read permissions to the **current** key file; `ReadOnlyPaths` alone does not grant filesystem permission. Renewal hooks may need to reapply ACLs to replaced target files.
 
+The panel itself can use an external certificate, too. Its listener keeps the certificate loaded at startup, so a renewed file needs a service restart to appear in the panel. `systemctl reload rustproxy` and the other local commands work in both cases (since 0.54.2): at startup the service writes the fingerprint of the certificate it serves to `<data-dir>/admin-tls.sha256`, and the commands accept that certificate and those in `<data-dir>/certs`.
+
 ### Restricted certificate API
 
 Create an appropriately scoped credential in **Settings / Certificate API**. Its allowed certificate IDs and action permissions control **reload** or **deploy**; it is not a general administration token. A caller supplies both a Bearer credential and its configured `X-RustProxy-Certificate-Key` ID. Use HTTPS outside local/trusted transport and never store the clear token in the repository. See [Administration API](API.md#restricted-certificate-api-credentials).
@@ -165,6 +167,7 @@ The tab lists the existing keys first: permission badge (*reload only* or *deplo
 - **Certificate available but wrong site certificate displayed:** Vhost assignment, listener binding, hostname and restart/reload state.
 - **Renewal stops:** Certbot runtime, private profile files, DNS secrets, clock skew, permissions and CA limits.
 - **External file reload fails:** rotated symlink targets, certificate/key match, SAN coverage and read permissions.
+- **Local commands refuse the administration certificate:** restart the service once so that it writes `<data-dir>/admin-tls.sha256`, and pass the same `--data-dir` as the service.
 - **SNI field does not auto-fill:** check the read status below the paths, grant access to the public certificate, then use **Read names from certificate**. A manually edited/cleared field is intentionally preserved until this explicit action; a certificate without DNS SAN entries supplies no names.
 
 Keep a private encrypted application backup and a separate copy of any external certificate/key material. See [Backup and recovery](BACKUP.md) and [Security](SECURITY.md).

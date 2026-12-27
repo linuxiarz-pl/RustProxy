@@ -1,8 +1,13 @@
+/// Startup-fixed TLS of the administration listener and the leaf certificate it serves.
+pub struct AdminTls {
+    pub config: Arc<ServerConfig>,
+    pub certificate: rustls::pki_types::CertificateDer<'static>,
+}
 pub fn compile_admin(
     settings: &Settings,
     administration: &crate::settings::Administration,
     directory: Option<&Path>,
-) -> Result<Option<Arc<ServerConfig>>> {
+) -> Result<Option<AdminTls>> {
     if !administration.tls {
         return Ok(None);
     }
@@ -22,6 +27,12 @@ pub fn compile_admin(
     } else {
         Arc::new(load_pair(directory, "default.pem", "default.key")?)
     };
+    let certificate = key
+        .cert
+        .first()
+        .context("administration certificate chain is empty")?
+        .clone()
+        .into_owned();
     #[derive(Debug)]
     struct Fixed(Arc<CertifiedKey>);
     impl ResolvesServerCert for Fixed {
@@ -33,7 +44,10 @@ pub fn compile_admin(
         early_data: false,
         ..settings.policy.clone()
     };
-    Ok(Some(server_config(Arc::new(Fixed(key)), &policy, true)?))
+    Ok(Some(AdminTls {
+        config: server_config(Arc::new(Fixed(key)), &policy, true)?,
+        certificate,
+    }))
 }
 fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
     let mut options = OpenOptions::new();

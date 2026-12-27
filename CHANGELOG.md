@@ -2,6 +2,12 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.54.2 - Reload with an external administration certificate
+
+- **Fix: `systemctl reload rustproxy` with an administration certificate outside the data directory.** Local commands (`reload`, `config`, `tls reload`, `tls deploy`, `tls renew`, `--livelogs`) accepted only certificates from `<data-dir>/certs` and refused a panel that uses **External files (absolute paths)**. The service now writes the SHA-256 fingerprint of the certificate it serves to `<data-dir>/admin-tls.sha256` at startup, and the local commands accept it. This also works after the external file was renewed and the panel still serves the previous certificate. Restart the service once after the update to create the file.
+- **Fix: `reload` with `--admin-listen 0.0.0.0:PORT` or `[::]:PORT`**, as in the packaged systemd unit, connects through loopback instead of stopping with *CLI administration requires a loopback address*. Other non-loopback addresses are still refused.
+- No configuration, API or data format change; update and rollback need no migration.
+
 ## 0.54.1 - Static files from memory, PROXY protocol, faster uploads and HTTP/2
 
 - **Much faster static files.** On one CPU core, 0.54.1 serves 113,004 HTTP and 98,949 HTTPS requests per second for a 1 KiB file, against 43,392 and 39,318 in 0.54.0. That is 1.6 and 1.9 times as many as Nginx 1.26.3 with default settings. Files over 256 KiB are level with Nginx with `sendfile: "auto"` and reach about half without it. Method and all sizes: [Static files](docs/PERFORMANCE.md#static-files).

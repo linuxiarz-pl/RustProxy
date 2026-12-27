@@ -357,6 +357,9 @@ async fn run(
     }
     if let Some(admin_listener) = admin_listener {
         if let Some(tls) = admin_tls_config {
+            if let Err(error) = write_local_admin_pin(&data_dir, &tls.certificate) {
+                tracing::warn!(error = %format!("{error:#}"), "cannot record the administration certificate; local CLI commands and systemctl reload may refuse a certificate outside data-dir/certs");
+            }
             tasks.spawn(rust_proxy::server::serve_tls_with_plain_redirect(
                 admin_listener,
                 rust_proxy::admin::router(state.clone()),
@@ -364,7 +367,7 @@ async fn run(
                 shutdown.clone(),
                 32,
                 grace,
-                tls,
+                tls.config,
             ));
         } else {
             tasks.spawn(rust_proxy::server::serve(
