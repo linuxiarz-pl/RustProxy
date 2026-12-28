@@ -74,6 +74,13 @@ pub enum RuleGate {
 }
 
 impl RuleGate {
+    pub fn from_decision(decision: &RequestDecision) -> Self {
+        match (decision.passes(), decision.cookie_guard()) {
+            (false, _) => Self::None,
+            (true, false) => Self::Pass,
+            (true, true) => Self::CookieGuard,
+        }
+    }
     pub fn from_outcome(outcome: &RequestRuleOutcome) -> Self {
         match (&outcome.pass, outcome.pass_cookie_guard) {
             (None, _) => Self::None,
@@ -118,28 +125,37 @@ pub fn static_cookie_guard_relaxation(
     outcome: &RequestRuleOutcome,
     settings: &Settings,
 ) -> Option<StaticCookieRelaxation> {
-    if outcome.pass.is_none() || !outcome.pass_cookie_guard {
-        return None;
-    }
+    let guarded = outcome.pass.is_some() && outcome.pass_cookie_guard;
+    (guarded && cookie_guard_relaxes(rules, &request.view(), settings).is_some()).then(|| {
+        StaticCookieRelaxation {
+            outcome: rules.evaluate_request_without_cookie_guards(request),
+        }
+    })
+}
+
+/// The decision without cookie guards, when the settings allow a static file to ignore the
+/// guard that sent this request past the cache.
+pub fn cookie_guard_relaxes<'r>(
+    rules: &'r CompiledRules,
+    request: &RuleView,
+    settings: &Settings,
+) -> Option<RequestDecision<'r>> {
     if request.method != Method::GET && request.method != Method::HEAD {
         return None;
     }
-    if !settings.ignore_cookie_for_path(&request.path)
+    if !settings.ignore_cookie_for_path(request.path)
         || request.headers.contains_key(::http::header::AUTHORIZATION)
         || !request.headers.contains_key(::http::header::COOKIE)
     {
         return None;
     }
-    let unguarded = rules.evaluate_request_without_cookie_guards(request);
-    if unguarded.pass.is_some() {
+    let unguarded = rules.decide(request.clone(), true);
+    if unguarded.passes() {
         return None;
     }
     let mut anonymous = request.clone();
-    anonymous.headers.remove(::http::header::COOKIE);
-    if rules.evaluate_request(&anonymous, false).pass.is_some() {
-        return None;
-    }
-    Some(StaticCookieRelaxation { outcome: unguarded })
+    anonymous.headers.to_mut().remove(::http::header::COOKIE);
+    (!rules.decide(anonymous, false).passes()).then_some(unguarded)
 }
 
 fn explicit_public_freshness(

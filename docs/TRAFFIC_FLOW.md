@@ -50,7 +50,7 @@ An HTTP/1.1 connection, with or without TLS, starts here. One task handles the r
                 +--> statistics, access log
 ```
 
-Since 0.54.1 small files of a Web Service and hits in the memory cache take the same way, without a backend. A request that needs something else is answered by the general path; the connection then returns here, unless the request had a large body. Since 0.54.1 simple HTTP/2 requests take the short path too; Hyper handles their connection. The conditions are listed in [Performance](PERFORMANCE.md#the-short-request-path).
+Since 0.54.1 small files of a Web Service and hits in the memory cache take the same way, without a backend. A request that needs something else is answered by the general path; the connection then returns here, unless the request had a large body. Since 0.54.1 simple HTTP/2 requests take the short path too; Hyper handles their connection. Since 0.55.0 cache rules (VCL) are evaluated here as well. The conditions are listed in [Performance](PERFORMANCE.md#the-short-request-path).
 
 ## 2. Every other HTTP request: general path
 

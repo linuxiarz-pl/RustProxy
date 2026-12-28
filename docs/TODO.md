@@ -64,18 +64,13 @@ Rules for every item below:
 
 ### 0. More requests on the short path
 
-Rate limits, memory cache hits, static files, small uploads and HTTP/2 were added in 0.54.1. Requests on the general path reach about half of the speed of the short path. Remaining candidates; each one needs a differential test in `src/proxy/lean_tests.rs`:
+Rate limits, memory cache hits, static files, small uploads and HTTP/2 were added in 0.54.1. Vhosts with cache rules (VCL) and requests that pass the cache followed in 0.55.0 ([results](PERFORMANCE.md#cache-hits-with-rules-vcl)). Requests on the general path reach about half of the speed of the short path. Remaining candidates; each one needs a differential test in `src/proxy/lean_tests.rs`:
 
-- **Vhosts with cache rules (do this first).** One rule, even one that never matches or only concerns responses, sends every request of the Vhost to the general path (`frontend.cache.compiled_rules.is_none()` in `Site::resolve`, `src/proxy/lean.rs`). Memory cache hits of 1 KiB without a Cookie drop from 76,000-81,000 to 22,000-27,000 requests per second (0.54.3, short runs on a shared 2-core VM without LTO and PGO: repeat with `tools/bench`). Steps, each useful alone:
-  1. Vhosts with **response rules only**: they act when an object is stored, so a fresh hit does not need them. A miss, a stale object or a revalidation goes to the general path with its rules.
-  2. **Request rules:** evaluate them on the short path before the lookup, with the same result for `pass`, `cookie_pass` and its static-file relaxation, `lookup`, header, cookie and query edits, and `hash_*` variants. A `pass` may simply use the general path.
-  3. **Deliver rules:** apply them to hits as well, and keep the rule hit counters correct.
-
-  The cache key, cookie separation and rule order (Vhost before global) must be identical on both paths. A difference could serve one user's object to another, so compare hits, misses and bypasses with and without cookies for every action.
 - **HTTP/2:** 52,996 requests per second on one core and 158,983 on three, 92% and 92% of Nginx. What is left is mostly in Hyper and `h2` (one task for each stream, several locks and allocations for each frame).
 - **Large and chunked uploads**, small uploads over HTTP/2, HTTP/3.
 - **Country rules:** needs the GeoIP lookup result in the per-connection context.
-- **Cache misses and conditional requests** of Vhosts with cache, and `304`/`Range` answers for objects in memory.
+- **Cache misses (do this first).** About 21,600 requests per second on one core with rules, 0.55.0; that is 21% more than Varnish, but a quarter of a hit. The short path evaluates the rules, finds no copy, and the general path evaluates them again.
+- **Conditional requests** of Vhosts with cache, and `304`/`Range` answers for objects in memory.
 
 ### 1. Static files
 

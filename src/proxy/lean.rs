@@ -323,7 +323,7 @@ impl Site {
             && (conn.tls || !frontend.force_ssl)
             && (!conn.http2 || frontend.http2_enabled)
             && !frontend.transform.enabled
-            && frontend.cache.compiled_rules.is_none()
+            && (frontend.cache.compiled_rules.as_ref()).is_none_or(|rules| rules.fits_short_path())
             && !global.country_access.needs_geoip()
             && !global.rate_limit.needs_geoip()
             && !frontend.rate_limit.needs_geoip()
@@ -373,6 +373,177 @@ struct Admitted {
     target: Option<String>,
     /// Path inside the Web Service, for a route that serves files.
     file: Option<String>,
+    /// How the cache is used, when that is decided already.
+    plan: Option<(cache_plan::CachePlan, crate::cache::RequestPolicy)>,
+    ruled: Option<Box<Ruled>>,
+}
+impl Admitted {
+    fn ruled(&self) -> &Ruled {
+        self.ruled.as_deref().unwrap_or(Ruled::NONE)
+    }
+}
+
+/// Result of the request rules of the cache, in the terms of `route_cache`.
+struct Ruled {
+    /// Request headers after the rules; `None` when they stay as the client sent them.
+    headers: Option<HeaderMap>,
+    /// New query, when a rule changed it.
+    query: Option<Option<String>>,
+    /// Addition to the cache key.
+    variant: String,
+    lookup: bool,
+    /// Rules to count once this path answers.
+    matched: Vec<u32>,
+}
+impl Ruled {
+    /// No rules.
+    const NONE: &Self = &Self {
+        headers: None,
+        query: None,
+        variant: String::new(),
+        lookup: false,
+        matched: Vec::new(),
+    };
+    fn query<'a>(&'a self, uri: &'a Uri) -> Option<&'a str> {
+        match &self.query {
+            Some(query) => query.as_deref(),
+            None => uri.query(),
+        }
+    }
+    /// Path and query as the client named them, with the query edits.
+    fn suffix<'a>(&'a self, uri: &'a Uri) -> std::borrow::Cow<'a, str> {
+        match &self.query {
+            Some(Some(query)) => format!("{}?{query}", uri.path()).into(),
+            Some(None) => uri.path().into(),
+            None => uri
+                .path_and_query()
+                .map_or("/", |target| target.as_str())
+                .into(),
+        }
+    }
+}
+
+/// Whether `strip_admin_cookie` would leave the header as it is.
+fn cookie_is_plain(headers: &HeaderMap) -> bool {
+    let mut lines = headers.get_all(http::header::COOKIE).iter();
+    let Some(line) = lines.next() else {
+        return true;
+    };
+    lines.next().is_none()
+        && line.to_str().is_ok_and(|line| {
+            line.split(';').enumerate().all(|(index, part)| {
+                let part = match index {
+                    0 => Some(part),
+                    _ => part.strip_prefix(' '),
+                };
+                part.is_some_and(|part| {
+                    part.trim() == part
+                        && part
+                            .split_once('=')
+                            .is_some_and(|(name, _)| name != crate::auth::COOKIE_NAME)
+                })
+            })
+        })
+}
+
+/// Evaluates the request rules of the cache without counting them, like `route_cache`.
+fn run_rules(
+    rules: &crate::cache::CompiledRules,
+    site: &Site,
+    head: &Head,
+    path: &str,
+    client: std::net::IpAddr,
+    input: crate::cache::GateInput,
+) -> (Ruled, crate::cache::RuleGate) {
+    use crate::cache::RuleGate;
+    let copy = || crate::upstream::copy_headers(&head.headers, 12);
+    let mut headers = (!cookie_is_plain(&head.headers)).then(|| {
+        let mut headers = copy();
+        headers::strip_admin_cookie(&mut headers);
+        headers
+    });
+    let view = rule_view(
+        site,
+        head,
+        path,
+        head.uri.query(),
+        headers.as_ref().unwrap_or(&head.headers),
+        client,
+    );
+    let mut decision = rules.decide(view.clone(), false);
+    let mut gate = RuleGate::from_decision(&decision);
+    let mut matched = Vec::new();
+    if gate == RuleGate::CookieGuard && crate::cache::request_gate(input, RuleGate::None).is_none()
+    {
+        if let Some(relaxed) =
+            crate::cache::cookie_guard_relaxes(rules, &view, &site.frontend.cache)
+        {
+            matched = decision.into_matched();
+            decision = relaxed;
+            gate = RuleGate::CookieGuardRelaxed;
+        }
+    }
+    if decision.edits_headers(headers.as_ref().unwrap_or(&head.headers)) {
+        decision.edit_headers(headers.get_or_insert_with(copy));
+    }
+    let ruled = Ruled {
+        headers,
+        query: decision.rewrite_query(head.uri.query()),
+        variant: decision.hash_variant(),
+        lookup: decision.looks_up(),
+        matched: match gate {
+            RuleGate::CookieGuardRelaxed => matched,
+            _ => decision.into_matched(),
+        },
+    };
+    (ruled, gate)
+}
+
+fn rule_view<'a>(
+    site: &'a Site,
+    head: &'a Head,
+    path: &'a str,
+    query: Option<&'a str>,
+    headers: &'a HeaderMap,
+    client: std::net::IpAddr,
+) -> crate::cache::RuleView<'a> {
+    crate::cache::RuleView {
+        host: &site.host,
+        path,
+        query: query.map(Into::into),
+        method: &head.method,
+        headers: std::borrow::Cow::Borrowed(headers),
+        client_ip: Some(client),
+    }
+}
+
+/// How the cache may be used for this request, as in `route_cache`.
+fn plan_cache(
+    site: &Site,
+    head: &Head,
+    path: &str,
+    ruled: &Ruled,
+) -> (cache_plan::CachePlan, crate::cache::RequestPolicy) {
+    let (frontend, settings) = (&site.frontend, &site.frontend.cache);
+    let headers = ruled.headers.as_ref().unwrap_or(&head.headers);
+    let plan = cache_plan::CachePlan::new(None, settings, path, || {
+        frontend.force_cache.matches(path, &ruled.suffix(&head.uri))
+    })
+    .with_vcl_cookie_lookup(cache_plan::vcl_cookie_lookup_allowed(
+        ruled.lookup,
+        settings,
+        path,
+        headers,
+    ));
+    let policy = plan.request_policy(
+        &head.method,
+        headers,
+        true,
+        path,
+        ruled.query(&head.uri).is_some(),
+        settings,
+    );
+    (plan, policy)
 }
 
 /// Evaluates the access and routing rules of `forward_request` for the features allowed by
@@ -474,27 +645,49 @@ fn admit(conn: &Connection, site: &Site, head: &Head) -> Option<Admitted> {
                     .ok()?
                     .unwrap_or_else(|| path.into_owned()),
             ),
+            plan: None,
+            ruled: None,
         });
     }
     route.pool.as_ref()?;
-    let cache_reason = crate::cache::request_gate(
-        crate::cache::GateInput {
-            sticky_cookie: route
-                .pool
-                .as_ref()
-                .is_some_and(|pool| pool.cookie_affinity()),
-            cache_enabled: frontend.cache.enabled,
-            route_disabled: route.cache == Some(false),
-            ..Default::default()
-        },
-        crate::cache::RuleGate::None,
-    )
-    .or((method != Method::GET && method != Method::HEAD).then_some("request_method"));
+    let input = crate::cache::GateInput {
+        sticky_cookie: route
+            .pool
+            .as_ref()
+            .is_some_and(|pool| pool.cookie_affinity()),
+        cache_enabled: frontend.cache.enabled,
+        route_disabled: route.cache == Some(false),
+        ..Default::default()
+    };
+    let (ruled, gate) = match &frontend.cache.compiled_rules {
+        Some(rules) => {
+            let (ruled, gate) = run_rules(rules, site, head, &path, client, input);
+            (Some(Box::new(ruled)), gate)
+        }
+        None => (None, crate::cache::RuleGate::None),
+    };
+    let result = ruled.as_deref().unwrap_or(Ruled::NONE);
+    let mut cache_reason = crate::cache::request_gate(input, gate);
+    let plan = cache_reason
+        .is_none()
+        .then(|| plan_cache(site, head, &path, result));
+    if let Some((plan, policy)) = &plan {
+        let method = (method != Method::GET && method != Method::HEAD).then_some("request_method");
+        cache_reason = method.or(policy.bypass_reason());
+        // The general path adjusts `Vary` of these responses, although they are not stored.
+        let adjusted = plan.ignore_cookie() || plan.vary_cookie();
+        if cache_reason.is_some() && (adjusted || headers.contains_key(http::header::RANGE)) {
+            return None;
+        }
+    }
     let target = match route.rewritten_path(&path).ok()? {
-        None => None,
+        None => result
+            .query
+            .is_some()
+            .then(|| result.suffix(&head.uri).into_owned()),
         Some(rewritten) => {
             let mut target = encoded_origin_path(&rewritten)?;
-            if let Some(query) = head.uri.query() {
+            if let Some(query) = result.query(&head.uri) {
                 target.push('?');
                 target.push_str(query);
             }
@@ -508,6 +701,8 @@ fn admit(conn: &Connection, site: &Site, head: &Head) -> Option<Admitted> {
         cache_reason,
         target,
         file: None,
+        plan,
+        ruled,
     })
 }
 
@@ -1158,7 +1353,7 @@ where
         Wait::Done(Some(result)) => Ok(result),
         // The transport changed with a configuration reload: nothing was sent.
         Wait::Done(None) => {
-            sent.exchange.abandon();
+            sent.abandon();
             return Next::General(None);
         }
         Wait::TimedOut => Err(elapsed().await),
@@ -1170,7 +1365,7 @@ where
         Err(result) => return Next::General(Some(sent.hand_over(site, result))),
     };
     let received = Instant::now();
-    let (mut response, mut body, compression) = sent.finish(conn, site, upstream, received);
+    let (mut response, mut body, compression) = sent.finish(conn, site, &head, upstream, received);
     let exchange = &sent.exchange;
     let keep_alive = head.keep_alive && !conn.stop.is_cancelled();
     let idle = site
@@ -1288,6 +1483,31 @@ struct Sent {
     head_request: bool,
     upload: bool,
     request_bytes: u64,
+    rules: Option<Box<PendingRules>>,
+}
+
+/// Cache rules of a proxied request that has no response yet.
+struct PendingRules {
+    frontend: Arc<CompiledFrontend>,
+    matched: Vec<u32>,
+    client: std::net::IpAddr,
+    query: Option<Option<String>>,
+    /// Request headers, when a later rule tests them.
+    headers: HeaderMap,
+}
+impl PendingRules {
+    fn rules(&self) -> Option<&crate::cache::CompiledRules> {
+        self.frontend.cache.compiled_rules.as_deref()
+    }
+}
+/// A request that ends here counts its rules, also when the client leaves. One that continues on
+/// the general path is counted there.
+impl Drop for PendingRules {
+    fn drop(&mut self) {
+        if let Some(rules) = self.rules() {
+            rules.count(&self.matched);
+        }
+    }
 }
 
 /// Selects the backend, opens the accounting and writes the upstream request to `out`. The
@@ -1307,6 +1527,8 @@ fn start_exchange(
         cache_reason,
         target,
         file: _,
+        plan: _,
+        ruled,
     } = admitted;
     let (Some(cache_reason), Some(pool)) = (cache_reason, route.pool.as_ref()) else {
         return Err(Next::General(None));
@@ -1350,6 +1572,21 @@ fn start_exchange(
         && !head_request
         && head.headers.contains_key(http::header::ACCEPT_ENCODING))
     .then(|| crate::compression::request_headers(&head.headers));
+    let rules = (frontend.cache.compiled_rules.as_ref().zip(ruled)).map(|(rules, ruled)| {
+        if let Some(edited) = ruled.headers {
+            crate::upstream::recycle_headers(std::mem::replace(&mut head.headers, edited));
+        }
+        Box::new(PendingRules {
+            frontend: frontend.clone(),
+            matched: ruled.matched,
+            client: context.client_ip,
+            query: ruled.query,
+            headers: match rules.late_rules_read_request_headers() {
+                true => crate::upstream::copy_headers(&head.headers, 0),
+                false => HeaderMap::new(),
+            },
+        })
+    });
     let headers = &mut head.headers;
     if let Ok(value) = crate::headers::header_value(&exchange.request_id) {
         headers.insert("x-request-id", value);
@@ -1402,6 +1639,7 @@ fn start_exchange(
         head_request,
         upload: head.method != Method::GET && !head_request,
         request_bytes: head.body.len() as u64,
+        rules,
     })
 }
 impl Sent {
@@ -1444,9 +1682,17 @@ impl Sent {
         }
     }
 
-    /// The general path continues with `result` as its own first attempt.
-    fn hand_over(self, site: &Site, result: AttemptResult) -> Handover {
+    /// The general path answers this request.
+    fn abandon(&mut self) {
         self.exchange.abandon();
+        if let Some(rules) = &mut self.rules {
+            rules.matched.clear();
+        }
+    }
+
+    /// The general path continues with `result` as its own first attempt.
+    fn hand_over(mut self, site: &Site, result: AttemptResult) -> Handover {
+        self.abandon();
         Handover::new(Attempt {
             snapshot: site.snapshot.clone(),
             request_id: self.exchange.request_id.clone(),
@@ -1464,7 +1710,8 @@ impl Sent {
         &mut self,
         conn: &Connection,
         site: &Site,
-        upstream: http::Response<UpstreamBody>,
+        head: &Head,
+        mut upstream: http::Response<UpstreamBody>,
         received: Instant,
     ) -> (Response, UpstreamBody, Option<HeaderMap>) {
         let state = &conn.state;
@@ -1477,6 +1724,29 @@ impl Sent {
         self.selection
             .lease
             .response(status.as_u16(), backend_elapsed, true);
+        let rules = self.rules.take();
+        let late = rules.as_ref().and_then(|pending| {
+            let rules = pending.rules().filter(|rules| rules.has_late_rules())?;
+            Some((
+                rules,
+                pending,
+                crate::acl::routing_path_view(head.uri.path()).ok()?,
+            ))
+        });
+        let late = late.as_ref().map(|(rules, pending, path)| {
+            let query = match &pending.query {
+                Some(query) => query.as_deref(),
+                None => head.uri.query(),
+            };
+            let headers = &pending.headers;
+            let view = rule_view(site, head, path, query, headers, pending.client);
+            (*rules, view)
+        });
+        if let Some((rules, view)) = &late {
+            rules
+                .response_overrides(view, status, upstream.headers())
+                .apply_headers(upstream.headers_mut());
+        }
         let skip_compression = crate::compression::no_transform(upstream.headers());
         let (parts, body) = upstream.into_parts();
         let mut response = Response::from_parts(parts, Body::empty());
@@ -1505,6 +1775,9 @@ impl Sent {
             self.cache_reason,
             false,
         );
+        if let Some((rules, view)) = &late {
+            rules.deliver(view, status, headers);
+        }
         if frontend.timing_headers || frontend.backend_timing_header {
             response
                 .extensions_mut()
@@ -1740,7 +2013,7 @@ async fn stored(
         }
     }
     if admitted.cache_reason.is_none() {
-        return cached(conn, site, head, route, &admitted.context, file, stream).await;
+        return cached(conn, site, head, admitted, file, stream).await;
     }
     let Some((path, service)) = file else {
         return Err(Next::General(None));
@@ -1768,12 +2041,13 @@ async fn cached(
     conn: &Connection,
     site: &Site,
     head: &Head,
-    route: &Arc<CompiledRoute>,
-    context: &crate::forwarding::Context,
+    admitted: &Admitted,
     file: Option<(&str, &crate::web_server::CompiledService)>,
     stream: bool,
 ) -> Result<Stored, Next> {
     use http::header;
+    let Admitted { route, context, .. } = admitted;
+    let ruled = admitted.ruled();
     let (state, snapshot, frontend) = (&conn.state, &site.snapshot, &site.frontend);
     let settings = &frontend.cache;
     let special = head.headers.keys().any(|name| {
@@ -1806,21 +2080,13 @@ async fn cached(
     let Ok(path) = crate::acl::routing_path_view(head.uri.path()) else {
         return Err(Next::General(None));
     };
-    let target = head
-        .uri
-        .path_and_query()
-        .map_or("/", |target| target.as_str());
-    let plan = cache_plan::CachePlan::new(None, settings, &path, || {
-        frontend.force_cache.matches(&path, target)
-    });
-    let policy = plan.request_policy(
-        &head.method,
-        &head.headers,
-        true,
-        &path,
-        head.uri.query().is_some(),
-        settings,
-    );
+    let (plan, policy) = match &admitted.plan {
+        Some((plan, policy)) => (*plan, policy),
+        None => {
+            let (plan, policy) = plan_cache(site, head, &path, ruled);
+            (plan, &{ policy })
+        }
+    };
     if plan.force_cache()
         || policy.bypass_reason().is_some()
         || policy.revalidation_reason().is_some()
@@ -1856,12 +2122,18 @@ async fn cached(
             Err(refused) => return Err(refused),
         }
     }
+    let headers = ruled.headers.as_ref().unwrap_or(&head.headers);
     let without_cookie =
-        (plan.ignore_cookie() && head.headers.contains_key(header::COOKIE)).then(|| {
-            let mut headers = head.headers.clone();
-            headers.remove(header::COOKIE);
-            headers
-        });
+        (plan.ignore_cookie() && !plan.vcl_cookie_lookup() && headers.contains_key(header::COOKIE))
+            .then(|| {
+                let mut headers = headers.clone();
+                headers.remove(header::COOKIE);
+                headers
+            });
+    let mut variant = std::borrow::Cow::Borrowed(ruled.variant.as_str());
+    if plan.vary_cookie() {
+        plan.partition_credentials(headers, variant.to_mut());
+    }
     let Some(ticket) = state.cache.ticket_scoped_for_config_variant(
         snapshot.envelope.revision,
         state.cache.revision(),
@@ -1869,9 +2141,9 @@ async fn cached(
         context.scheme,
         site.host_header.to_str().unwrap_or(""),
         &route.id,
-        target,
-        without_cookie.as_ref().unwrap_or(&head.headers),
-        "",
+        &ruled.suffix(&head.uri),
+        without_cookie.as_ref().unwrap_or(headers),
+        &variant,
     ) else {
         return Err(Next::General(None));
     };
@@ -1909,6 +2181,13 @@ async fn cached(
     settings.annotate_resident_age(response.headers_mut(), hit.resident_age_seconds);
     if head_request {
         *response.body_mut() = Body::empty();
+    }
+    if let (Some(rules), CompiledSource::ReverseProxy) = (&settings.compiled_rules, &route.source) {
+        rules.count(&ruled.matched);
+        let status = response.status();
+        let query = ruled.query(&head.uri);
+        let view = rule_view(site, head, &path, query, headers, context.client_ip);
+        rules.deliver(&view, status, response.headers_mut());
     }
     apply_timing_headers(&mut response, Some(frontend), &exchange);
     apply_backend_diagnostic_headers(&mut response, Some(frontend));
@@ -2193,9 +2472,21 @@ async fn file_answer(
     match cache {
         Some(_) => {
             state.cache.count_miss();
-            exchange.record_cache_outcome(&state.cache, &frontend.id, &site.host, 2, UNCACHEABLE_FILE);
+            exchange.record_cache_outcome(
+                &state.cache,
+                &frontend.id,
+                &site.host,
+                2,
+                UNCACHEABLE_FILE,
+            );
         }
-        None => exchange.record_cache_outcome(&state.cache, &frontend.id, &site.host, 3, "cache_disabled"),
+        None => exchange.record_cache_outcome(
+            &state.cache,
+            &frontend.id,
+            &site.host,
+            3,
+            "cache_disabled",
+        ),
     }
     exchange
         .status
@@ -2700,7 +2991,7 @@ impl Streams {
         {
             Ok(Some(result)) => Ok(result),
             Ok(None) => {
-                sent.exchange.abandon();
+                sent.abandon();
                 return Err(Next::General(None));
             }
             Err(elapsed) => Err(elapsed),
@@ -2709,7 +3000,8 @@ impl Streams {
             Ok(upstream) => upstream,
             Err(result) => return Err(Next::General(Some(sent.hand_over(site, result)))),
         };
-        let (mut response, body, compression) = sent.finish(conn, site, upstream, Instant::now());
+        let (mut response, body, compression) =
+            sent.finish(conn, site, head, upstream, Instant::now());
         let idle = site
             .frontend
             .proxy_timeouts

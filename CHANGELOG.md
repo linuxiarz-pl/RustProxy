@@ -2,6 +2,16 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.55.0 - Cache rules (VCL) at full speed
+
+- **Cache hits with rules are 2.5 to 3 times as fast.** One cache rule used to send every request of the Vhost to the slower general path, even a rule that never matched. Rules now run on the short path: 92,860 instead of 33,069 hits per second on one core with a typical VCL (Varnish 7.7 with the same VCL: 50,295). This applies to all rules, whether imported from VCL, added from a template or created in the panel, for a Vhost or global, over HTTP/1.1 and HTTP/2. Results for 14 cases: [Cache hits with rules](docs/PERFORMANCE.md#cache-hits-with-rules-vcl).
+- **Requests that pass the cache are about twice as fast**, by a rule, a login cookie or `Authorization`: 59,012 instead of 26,150 per second with a session cookie and the same VCL.
+- **The rules decide exactly as before.** Cache keys, separation by cookies, the order Vhost before global, header edits and hit counters are the same on both paths. Tests send the same requests through both and compare answers, backend requests, log entries and counters.
+- Misses, stale copies and revalidations keep their speed. So do Vhosts with a rule that tests or hashes the request headers `Host`, `Forwarded`, `X-Forwarded-*`, `X-Real-IP` or `X-Request-ID`.
+- **Fix:** small uploads and `DELETE` to static file addresses in a cached Vhost with **Ignore Vary: Cookie** could keep a `Vary: Cookie` that the general path removes (since 0.54.1).
+- The PGO build also trains cache rules and the general path. `tools/bench/paths.sh` measures a Vhost with rules.
+- No configuration, API or data format change; update and rollback need no migration.
+
 ## 0.54.3 - Static files with Set-Cookie in the cache, larger save button for Docker Vhosts
 
 - **New cache template: Static files: ignore Set-Cookie, respect Cache-Control** (off until enabled; also as [VCL](examples/vcl/static-ignore-set-cookie.vcl)). For applications that refresh the session cookie on every image: the backend `Set-Cookie` is removed from explicitly `public` static files, and the TTL still comes from `Cache-Control`.

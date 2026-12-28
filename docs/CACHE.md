@@ -60,7 +60,7 @@ Checked with 0.54.0, default settings and a backend that sends `max-age`:
 | Backend is down, copy within grace | Copy (`200`) |
 | Backend is down, object not cached | `503`, or the error fallback location |
 
-How fast hits are served: [Performance](PERFORMANCE.md#cache-hits).
+How fast hits are served, also with cache rules: [Performance](PERFORMANCE.md#cache-hits).
 
 ### Cache controls in Settings
 

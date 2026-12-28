@@ -104,18 +104,26 @@ pub struct CompiledRule {
     stop: bool,
     hash_stage: bool,
     vcl_flow: Option<CompiledVclFlow>,
+    /// Header name and value of each action that has one, parsed once.
+    headers: Vec<Option<ActionHeader>>,
     counter: Arc<AtomicU64>,
 }
+type ActionHeader = (http::HeaderName, Option<http::HeaderValue>);
 
 #[derive(Debug)]
 struct CompiledVclFlow {
     group: String,
     index: u16,
     guards: Vec<VclGuard>,
+    /// Places of this decision and of those in `guards` in [`VclChoices`].
+    slot: usize,
+    guard_slots: Vec<usize>,
     branches: Vec<Vec<Vec<CompiledCondition>>>,
 }
 
-type VclChoices<'a> = HashMap<(RuleOrigin, &'a str, u16), Option<u16>>;
+/// The branch taken by each `if` chain of imported VCL, or [`NO_BRANCH`].
+type VclChoices = Vec<u16>;
+const NO_BRANCH: u16 = u16::MAX;
 
 fn compile_condition(condition: &RuleCondition, stage: RuleStage) -> Result<CompiledCondition> {
     ensure!(
@@ -302,6 +310,25 @@ fn condition_tests_cookie(condition: &RuleCondition) -> bool {
         }
 }
 
+fn action_header(action: &RuleAction) -> Option<ActionHeader> {
+    let (name, value) = match action {
+        RuleAction::SetRequestHeader { name, value }
+        | RuleAction::SetBackendHeader { name, value }
+        | RuleAction::SetHeader { name, value }
+        | RuleAction::DefaultHeader { name, value } => (name, Some(value)),
+        RuleAction::RemoveRequestHeader { name }
+        | RuleAction::RemoveBackendHeader { name }
+        | RuleAction::RemoveHeader { name } => (name, None),
+        _ => return None,
+    };
+    let name = http::HeaderName::from_bytes(name.to_ascii_lowercase().as_bytes()).ok()?;
+    let value = match value {
+        Some(value) => Some(crate::headers::header_value(value).ok()?),
+        None => None,
+    };
+    Some((name, value))
+}
+
 fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<CompiledRule> {
     validate_vcl_flow_node(rule)?;
     ensure!(
@@ -386,6 +413,8 @@ fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<Compiled
                 group: flow.group.clone(),
                 index: flow.index,
                 guards: flow.guards.clone(),
+                slot: 0,
+                guard_slots: Vec::new(),
                 branches,
             })
         })
@@ -402,6 +431,7 @@ fn compile_rule(rule: &Rule, origin: RuleOrigin, scope: &str) -> Result<Compiled
         stop: rule.stop,
         hash_stage: rule.hash_stage,
         vcl_flow,
+        headers: rule.actions.iter().map(action_header).collect(),
         counter: rule_counter(origin, scope, &rule.id),
     })
 }
@@ -412,6 +442,12 @@ pub struct CompiledRules {
     hash: Vec<CompiledRule>,
     response: Vec<CompiledRule>,
     deliver: Vec<CompiledRule>,
+    /// Number of `if` chains, the length of [`VclChoices`].
+    choices: usize,
+    /// See [`CompiledRules::fits_short_path`].
+    short_path: bool,
+    /// A response or deliver rule tests a header or cookie of the request.
+    late_reads_request: bool,
 }
 
 impl CompiledRules {
@@ -447,7 +483,58 @@ impl CompiledRules {
                 RuleStage::Deliver => compiled.deliver.push(item),
             }
         }
+        compiled.number_choices();
+        let short_path = compiled.all().all(CompiledRule::fits_short_path);
+        compiled.short_path = short_path;
+        compiled.late_reads_request =
+            (compiled.response.iter().chain(&compiled.deliver)).any(|rule| {
+                rule.all_conditions().any(|condition| {
+                    matches!(
+                        condition.field,
+                        ConditionField::Header | ConditionField::Cookie
+                    )
+                })
+            });
         Ok(compiled)
+    }
+    fn all(&self) -> impl Iterator<Item = &CompiledRule> {
+        self.request
+            .iter()
+            .chain(&self.hash)
+            .chain(&self.response)
+            .chain(&self.deliver)
+    }
+    fn number_choices(&mut self) {
+        let mut slots: HashMap<(RuleOrigin, String, u16), usize> = HashMap::new();
+        let mut slot = |origin, group: &str, index| {
+            let next = slots.len();
+            *slots
+                .entry((origin, group.to_owned(), index))
+                .or_insert(next)
+        };
+        for rule in self
+            .request
+            .iter_mut()
+            .chain(&mut self.hash)
+            .chain(&mut self.response)
+            .chain(&mut self.deliver)
+        {
+            if let Some(flow) = &mut rule.vcl_flow {
+                flow.slot = slot(rule.origin, &flow.group, flow.index);
+                flow.guard_slots = flow
+                    .guards
+                    .iter()
+                    .map(|guard| slot(rule.origin, &flow.group, guard.entry))
+                    .collect();
+            }
+        }
+        self.choices = slots.len();
+    }
+    /// Whether the short request path can apply these rules. It does not when a rule reads or
+    /// changes a request header that only the general path has in its final form, or changes one
+    /// that decides how the stored copy may be used.
+    pub fn fits_short_path(&self) -> bool {
+        self.short_path
     }
     pub fn is_empty(&self) -> bool {
         self.request.is_empty()
@@ -458,7 +545,60 @@ impl CompiledRules {
     pub fn has_deliver_rules(&self) -> bool {
         !self.deliver.is_empty()
     }
+    pub fn late_rules_read_request_headers(&self) -> bool {
+        self.late_reads_request
+    }
     pub fn has_late_rules(&self) -> bool {
         !self.response.is_empty() || !self.deliver.is_empty()
     }
+}
+impl CompiledRule {
+    fn all_conditions(&self) -> impl Iterator<Item = &CompiledCondition> {
+        let branches = self.vcl_flow.iter().flat_map(|flow| &flow.branches);
+        self.conditions.iter().chain(branches.flatten().flatten())
+    }
+    fn fits_short_path(&self) -> bool {
+        let reads = |condition: &CompiledCondition| {
+            condition.field == ConditionField::Header
+                && condition.header.as_ref().is_some_and(general_only_header)
+        };
+        !self.all_conditions().any(reads)
+            && self
+                .actions
+                .iter()
+                .zip(&self.headers)
+                .all(|(action, header)| match action {
+                    RuleAction::SetRequestHeader { .. }
+                    | RuleAction::RemoveRequestHeader { .. } => {
+                        header.as_ref().is_some_and(|(name, _)| {
+                            !general_only_header(name)
+                                && !matches!(
+                                    *name,
+                                    http::header::AUTHORIZATION
+                                        | http::header::CACHE_CONTROL
+                                        | http::header::PRAGMA
+                                        | http::header::RANGE
+                                        | http::header::IF_RANGE
+                                        | http::header::IF_MATCH
+                                        | http::header::IF_NONE_MATCH
+                                        | http::header::IF_MODIFIED_SINCE
+                                        | http::header::IF_UNMODIFIED_SINCE
+                                )
+                        })
+                    }
+                    RuleAction::HashHeader { name } => {
+                        rule_header_name(name).is_ok_and(|name| !general_only_header(&name))
+                    }
+                    _ => true,
+                })
+    }
+}
+
+/// The proxy sets these itself before the rules see them, or replaces them for the backend.
+fn general_only_header(name: &http::HeaderName) -> bool {
+    *name == http::header::FORWARDED
+        || *name == http::header::HOST
+        || name == "x-request-id"
+        || name == "x-real-ip"
+        || name.as_str().starts_with("x-forwarded-")
 }

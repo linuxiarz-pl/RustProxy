@@ -5,7 +5,8 @@
 #
 # 1. builds an instrumented binary,
 # 2. trains it with a realistic request mix on 127.0.0.1 (static files and reverse proxying,
-#    HTTP and HTTPS, uploads, browser headers, a virtual host with access features, cache off
+#    HTTP and HTTPS, uploads, browser headers, virtual hosts with a rate limit and with cache
+#    rules, the general request path, cache off
 #    and on, and HTTP/2 when `h2load` is installed),
 # 3. merges the profile and builds the final optimised binary.
 #
@@ -87,7 +88,7 @@ head -c 768 /dev/urandom | base64 | tr -d '\n' > "$W/www/small.txt"
 head -c 49152 /dev/urandom | base64 | tr -d '\n' > "$W/www/medium.txt"
 printf '<!doctype html><title>t</title><p>PGO training page</p>\n' > "$W/www/index.html"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 \
-    -subj "/CN=static.test" -addext "subjectAltName=DNS:static.test,DNS:proxy.test,DNS:general.test" \
+    -subj "/CN=static.test" -addext "subjectAltName=DNS:static.test,DNS:proxy.test,DNS:general.test,DNS:rules.test" \
     -keyout "$W/gw/certs/train.key" -out "$W/gw/certs/train.crt" >/dev/null 2>&1
 chmod 600 "$W/gw/certs/train.key" "$W/gw/certs/train.crt"
 
@@ -96,7 +97,7 @@ G_HTTP=${PGO_HTTP_PORT:-18081};   G_TLS=${PGO_TLS_PORT:-18444}
 cat > "$W/origin.json" <<EOF
 {
   "web_services": [ { "id": "st", "name": "st", "document_root": "$W/www" } ],
-  "vhosts": [ { "id": "origin", "frontend": { "hosts": ["127.0.0.1", "proxy.test", "general.test"] },
+  "vhosts": [ { "id": "origin", "frontend": { "hosts": ["127.0.0.1", "proxy.test", "general.test", "rules.test"] },
                 "source": { "type": "web_server", "web_service_id": "st" },
                 "routes": [ { "id": "post", "path_prefix": "/post",
                               "response": { "status": 200, "body": "ok" } } ] } ],
@@ -116,10 +117,22 @@ gateway_config() { # cache_enabled(true|false)
     { "id": "general", "frontend": { "hosts": ["general.test"] },
       "backends": [ { "id": "o1", "url": "http://127.0.0.1:$O_HTTP", "allow_private": true } ],
       "rate_limit": { "enabled": true, "requests": 1000000, "window_seconds": 1, "burst": 1000000 },
-      "cache": { "enabled": $1 } }
+      "cache": { "enabled": $1 } },
+    { "id": "rules", "frontend": { "hosts": ["rules.test"] },
+      "backends": [ { "id": "o1", "url": "http://127.0.0.1:$O_HTTP", "allow_private": true } ],
+      "cache": { "enabled": $1, "rules": [
+        { "id": "admin", "conditions": [ { "field": "path", "operator": "prefix", "values": ["/admin"] } ],
+          "actions": [ { "type": "pass" } ], "stop": true },
+        { "id": "session", "conditions": [ { "field": "cookie", "name": "session", "operator": "exists" } ],
+          "actions": [ { "type": "pass" } ], "stop": true },
+        { "id": "clean", "actions": [ { "type": "strip_query", "params": ["utm_*"] },
+          { "type": "remove_named_cookies", "names": ["_ga*"] } ] },
+        { "id": "ttl", "stage": "response", "actions": [ { "type": "ttl", "seconds": 3600 } ] },
+        { "id": "site", "stage": "deliver", "actions": [
+          { "type": "set_header", "name": "X-Site", "value": "app" } ] } ] } }
   ],
   "tls": { "certificates": [ { "id": "train", "cert_file": "train.crt", "key_file": "train.key",
-                               "hosts": ["static.test", "proxy.test", "general.test"] } ] },
+                               "hosts": ["static.test", "proxy.test", "general.test", "rules.test"] } ] },
   "cache": { "enabled": $1 }
 }
 EOF
@@ -155,6 +168,7 @@ for cache in false true; do
     PIDS+=("$GW")
     ready "http://127.0.0.1:$G_HTTP/small.txt" static.test && ready "http://127.0.0.1:$G_HTTP/small.txt" proxy.test \
         && ready "http://127.0.0.1:$G_HTTP/small.txt" general.test \
+        && ready "http://127.0.0.1:$G_HTTP/small.txt" rules.test \
         || { echo "gateway did not start" >&2; curl -si -H "Host: proxy.test" "http://127.0.0.1:$G_HTTP/small.txt" | head -5 >&2; tail "$W/gw.log" >&2; exit 1; }
     for _ in 1 2; do curl -s -o /dev/null "http://127.0.0.1:$G_HTTP/nope" -H "Host: static.test" || true; done
     wrk_phase "http://127.0.0.1:$G_HTTP/small.txt"   static.test
@@ -167,6 +181,10 @@ for cache in false true; do
     # the general path would be treated as cold code and get slower.
     wrk_phase "http://127.0.0.1:$G_HTTP/small.txt"   general.test
     wrk_phase "https://127.0.0.1:$G_TLS/small.txt"   general.test
+    wrk_phase "http://127.0.0.1:$G_HTTP/small.txt"   general.test -H "TE: trailers"
+    # Cache rules (VCL): hits after the edits, and requests that pass.
+    wrk_phase "http://127.0.0.1:$G_HTTP/small.txt?utm_source=a" rules.test -H "Cookie: _ga=1; _gid=2"
+    wrk_phase "http://127.0.0.1:$G_HTTP/small.txt"   rules.test -H "Cookie: lang=en; session=1"
     wrk_phase "http://127.0.0.1:$G_HTTP/post"        proxy.test -s "$W/post.lua"
     wrk_phase "http://127.0.0.1:$G_HTTP/small.txt"   proxy.test -H "Accept-Encoding: gzip, deflate, br, zstd" \
         -H "User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36" -H "Accept-Language: en"

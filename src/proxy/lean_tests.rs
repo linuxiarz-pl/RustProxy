@@ -1828,4 +1828,459 @@ mod tests {
             assert_eq!(hit.log["cache_reason"], "cache_hit");
         }
     }
+
+    /// Sends the same requests to two proxies, one of which answers them on the general path only,
+    /// and compares answers, origin requests, log entries and rule counters after each of them.
+    struct Pair {
+        general: Fixture,
+        short: Fixture,
+        http2: bool,
+    }
+    impl Pair {
+        async fn new(vhost: serde_json::Value, extra: serde_json::Value, http2: bool) -> Self {
+            let mut vhost = vhost;
+            merge(&mut vhost, serde_json::json!({"http2_enabled": http2}));
+            Self {
+                general: Fixture::with_config(vhost.clone(), extra.clone()).await,
+                short: Fixture::with_config(vhost, extra).await,
+                http2,
+            }
+        }
+        async fn one(
+            &mut self,
+            general: bool,
+            method: &str,
+            path: &str,
+            headers: &[(&str, &str)],
+        ) -> (Observed, Vec<(String, u64)>) {
+            let counted = |before: &BTreeMap<String, u64>| {
+                crate::cache::rule_hit_counts()
+                    .into_iter()
+                    .filter(|(name, _)| name.contains(":pair-"))
+                    .map(|(name, count)| {
+                        let count = count - before.get(&name).unwrap_or(&0);
+                        (name, count)
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let before = crate::cache::rule_hit_counts();
+            let fixture = if general {
+                &mut self.general
+            } else {
+                &mut self.short
+            };
+            let mut observed = if self.http2 {
+                stream(fixture, method, path, headers, general).await
+            } else {
+                let mut request = format!("{method} {path} HTTP/1.1\r\nHost: app.test\r\n");
+                for (name, value) in headers {
+                    request.push_str(&format!("{name}: {value}\r\n"));
+                }
+                if general {
+                    request.push_str("TE: trailers\r\n");
+                }
+                request.push_str("\r\n");
+                fixture.heads.lock().unwrap().clear();
+                fixture.send(request.as_bytes(), false).await
+            };
+            observed.heads.dedup();
+            if observed.log["cache_reason"]
+                .as_str()
+                .is_some_and(|reason| reason.contains("miss"))
+            {
+                // An object is stored after its last byte was sent.
+                tokio::time::sleep(Duration::from_millis(15)).await;
+            }
+            (observed, counted(&before))
+        }
+        async fn same(
+            &mut self,
+            name: &str,
+            reply: &[u8],
+            method: &str,
+            path: &str,
+            headers: &[(&str, &str)],
+        ) -> Observed {
+            self.general.origin_replies(reply);
+            self.short.origin_replies(reply);
+            let (general, general_rules) = self.one(true, method, path, headers).await;
+            let (short, short_rules) = self.one(false, method, path, headers).await;
+            let name = format!("{name}: {method} {path} {headers:?}");
+            assert_eq!(general.short, 0, "{name}");
+            // The two origins have different ports, and a second may pass in between.
+            let clean = |text: &str| {
+                text.lines()
+                    .filter(|line| {
+                        !["age:", "X-Forwarded-Port:"]
+                            .iter()
+                            .any(|name| line.starts_with(name))
+                            && !line.contains("ttl=")
+                    })
+                    .map(|line| {
+                        let mut parts = line.split("127.0.0.1:");
+                        let first = parts.next().unwrap_or("").to_owned();
+                        parts.fold(first, |text, rest| {
+                            text + "origin" + rest.trim_start_matches(|c: char| c.is_ascii_digit())
+                        })
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            assert_eq!(
+                clean(&general.answer.head),
+                clean(&short.answer.head),
+                "{name}"
+            );
+            assert_eq!(general.answer.body, short.answer.body, "{name}");
+            let heads = |observed: &Observed| {
+                observed
+                    .heads
+                    .iter()
+                    .map(|head| clean(head))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(heads(&general), heads(&short), "{name}: origin request");
+            for (field, value) in &general.log {
+                assert_eq!(
+                    clean(&value.to_string()),
+                    clean(&short.log[field].to_string()),
+                    "{name}: log {field}"
+                );
+            }
+            assert_eq!(general_rules, short_rules, "{name}: rule counters");
+            short
+        }
+    }
+
+    #[tokio::test]
+    async fn cache_rules_match_the_general_path() {
+        let when = |field: &str, name: Option<&str>, operator: &str, value: &str| {
+            let mut condition = serde_json::json!({"field": field, "operator": operator});
+            if let Some(name) = name {
+                condition["name"] = name.into();
+            }
+            if operator != "exists" {
+                condition["values"] = serde_json::json!([value]);
+            }
+            condition
+        };
+        let rule = |id: &str,
+                    stage: &str,
+                    conditions: Vec<serde_json::Value>,
+                    actions: serde_json::Value| {
+            serde_json::json!({"id": format!("pair-{id}"), "stage": stage, "conditions": conditions, "actions": actions})
+        };
+        let cookie = || when("header", Some("Cookie"), "contains", "sid=");
+        let url = |value: &str| when("path", None, "contains", value);
+        let vcl = crate::cache::import_vcl(
+            r#"
+            vcl 4.1;
+            sub vcl_recv {
+              if (req.method != "GET" && req.method != "HEAD") { return (pass); }
+              if (req.url ~ "/admin") { return (pass); }
+              if (req.url ~ "\.(css|js)$") { unset req.http.Cookie; return (hash); }
+              if (req.http.Cookie ~ "sid=") { return (pass); } else { unset req.http.Cookie; }
+            }
+            sub vcl_backend_response { unset beresp.http.X-Powered-By; }
+            sub vcl_deliver { set resp.http.X-Site = "app"; }
+            "#,
+        )
+        .unwrap();
+        let mut vcl = serde_json::to_value(&vcl.rules).unwrap();
+        for rule in vcl.as_array_mut().unwrap() {
+            rule["id"] = format!("pair-{}", rule["id"].as_str().unwrap()).into();
+        }
+        let json = |value: Vec<serde_json::Value>| serde_json::Value::Array(value);
+        let sets = [
+            (
+                "never matches",
+                json(vec![rule(
+                    "never",
+                    "request",
+                    vec![url("/none")],
+                    serde_json::json!([{"type": "pass"}]),
+                )]),
+                json(vec![]),
+            ),
+            (
+                "pass",
+                json(vec![rule(
+                    "pass",
+                    "request",
+                    vec![url("admin")],
+                    serde_json::json!([{"type": "pass"}]),
+                )]),
+                json(vec![]),
+            ),
+            (
+                "cookie pass",
+                json(vec![rule(
+                    "guard",
+                    "request",
+                    vec![cookie()],
+                    serde_json::json!([{"type": "cookie_pass"}]),
+                )]),
+                json(vec![]),
+            ),
+            (
+                "cookie pass and edits",
+                json(vec![
+                    rule(
+                        "lang",
+                        "request",
+                        vec![],
+                        serde_json::json!([{"type": "hash_cookie", "name": "lang"}]),
+                    ),
+                    rule(
+                        "guard2",
+                        "request",
+                        vec![cookie()],
+                        serde_json::json!([{"type": "cookie_pass"}, {"type": "set_request_header", "name": "X-Guard", "value": "1"}]),
+                    ),
+                ]),
+                json(vec![]),
+            ),
+            (
+                "lookup",
+                json(vec![rule(
+                    "lookup",
+                    "request",
+                    vec![],
+                    serde_json::json!([{"type": "lookup"}]),
+                )]),
+                json(vec![]),
+            ),
+            (
+                "vhost lookup over global pass",
+                json(vec![rule(
+                    "first",
+                    "request",
+                    vec![cookie()],
+                    serde_json::json!([{"type": "lookup"}, {"type": "set_request_header", "name": "X-Owner", "value": "vhost"}]),
+                )]),
+                json(vec![rule(
+                    "second",
+                    "request",
+                    vec![],
+                    serde_json::json!([{"type": "pass"}, {"type": "set_request_header", "name": "X-Owner", "value": "global"}]),
+                )]),
+            ),
+            (
+                "strip cookies",
+                json(vec![rule(
+                    "strip",
+                    "request",
+                    vec![],
+                    serde_json::json!([{"type": "strip_cookies", "keep": ["lang"]}, {"type": "lookup"}]),
+                )]),
+                json(vec![]),
+            ),
+            (
+                "remove named cookies",
+                json(vec![rule(
+                    "named",
+                    "request",
+                    vec![],
+                    serde_json::json!([{"type": "remove_named_cookies", "names": ["_ga*", "sid"]}]),
+                )]),
+                json(vec![]),
+            ),
+            (
+                "strip query",
+                json(vec![rule(
+                    "query",
+                    "request",
+                    vec![],
+                    serde_json::json!([{"type": "strip_query", "params": ["utm_*"]}]),
+                )]),
+                json(vec![]),
+            ),
+            (
+                "strip query and pass",
+                json(vec![rule(
+                    "query2",
+                    "request",
+                    vec![],
+                    serde_json::json!([{"type": "strip_query", "params": ["utm_*", "x"]}, {"type": "pass"}]),
+                )]),
+                json(vec![]),
+            ),
+            (
+                "header edits",
+                json(vec![
+                    rule(
+                        "set",
+                        "request",
+                        vec![when("cookie", Some("lang"), "equals", "pl")],
+                        serde_json::json!([{"type": "set_request_header", "name": "X-Lang", "value": "pl"}, {"type": "remove_request_header", "name": "Accept-Encoding"}]),
+                    ),
+                    rule(
+                        "strip2",
+                        "request",
+                        vec![when("header", Some("X-Lang"), "exists", "")],
+                        serde_json::json!([{"type": "strip_cookies"}, {"type": "hash_header", "name": "X-Lang"}]),
+                    ),
+                    rule(
+                        "late",
+                        "deliver",
+                        vec![when("header", Some("X-Lang"), "equals", "pl")],
+                        serde_json::json!([{"type": "set_header", "name": "X-Late", "value": "pl"}]),
+                    ),
+                ]),
+                json(vec![]),
+            ),
+            (
+                "response rules",
+                json(vec![rule(
+                    "ttl",
+                    "response",
+                    vec![when("status", None, "equals", "200")],
+                    serde_json::json!([{"type": "ttl", "seconds": 300}, {"type": "strip_set_cookie"}, {"type": "remove_backend_header", "name": "X-Powered-By"}, {"type": "set_backend_header", "name": "X-Stored", "value": "1"}]),
+                )]),
+                json(vec![]),
+            ),
+            (
+                "deliver rules",
+                json(vec![rule(
+                    "out",
+                    "deliver",
+                    vec![],
+                    serde_json::json!([{"type": "set_header", "name": "X-Site", "value": "vhost"}, {"type": "remove_header", "name": "X-Powered-By"}]),
+                )]),
+                json(vec![rule(
+                    "out2",
+                    "deliver",
+                    vec![cookie()],
+                    serde_json::json!([{"type": "set_header", "name": "X-Site", "value": "global"}, {"type": "default_header", "name": "X-Extra", "value": "1"}, {"type": "set_header", "name": "Cache-Control", "value": "no-store"}]),
+                )]),
+            ),
+            ("imported VCL", vcl.clone(), json(vec![])),
+            (
+                "global VCL",
+                json(vec![rule(
+                    "own",
+                    "request",
+                    vec![url("page")],
+                    serde_json::json!([{"type": "lookup"}]),
+                )]),
+                vcl,
+            ),
+        ];
+        let reply = |headers: &str| {
+            format!("HTTP/1.1 200 OK\r\nX-Powered-By: test\r\nContent-Type: text/html\r\n{headers}Content-Length: 2\r\n\r\nok").into_bytes()
+        };
+        let replies = [
+            reply("Cache-Control: public, max-age=600\r\n"),
+            reply("Cache-Control: public, max-age=600\r\nVary: Cookie\r\n"),
+            reply("Cache-Control: max-age=600\r\nSet-Cookie: sid=new\r\n"),
+            reply("Cache-Control: private\r\n"),
+        ];
+        // Every combination takes minutes, so that a normal run tests a quarter of them.
+        let full = std::env::var_os("RUSTPROXY_FULL_TESTS").is_some();
+        let mut answered = BTreeMap::<String, usize>::new();
+        let modes = [(false, false), (true, false), (true, true)];
+        for (mode, (varnish, http2)) in modes.into_iter().enumerate() {
+            for (number, (name, vhost, global)) in sets.iter().enumerate() {
+                let mut pair = Pair::new(
+                    serde_json::json!({"cache": {"enabled": true, "expose_cache_status": true,
+                        "rules": vhost}, "security_headers": {}}),
+                    serde_json::json!({"cache": {"enabled": true, "varnish_compatible": varnish, "rules": global},
+                        "compression": {"gzip": true, "min_bytes": 256}}),
+                    http2,
+                )
+                .await;
+                for (index, reply) in replies.iter().enumerate() {
+                    if !full && index != (number + mode) % replies.len() {
+                        continue;
+                    }
+                    for page in ["page", "app.css", "admin"] {
+                        if http2 && page == "admin" {
+                            continue;
+                        }
+                        let path = format!("/{index}/{page}");
+                        for (method, query, headers) in [
+                            ("GET", "", &[][..]),
+                            ("GET", "", &[]),
+                            ("GET", "", &[("Cookie", "lang=pl; _ga=1")]),
+                            ("GET", "", &[("Cookie", "lang=pl; _ga=1")]),
+                            ("GET", "", &[("Cookie", "lang=de; _ga=2")]),
+                            (
+                                "GET",
+                                "",
+                                &[("Cookie", "sid=1"), ("Accept-Encoding", "gzip")],
+                            ),
+                            (
+                                "GET",
+                                "",
+                                &[("Cookie", "sid=1"), ("Accept-Encoding", "gzip")],
+                            ),
+                            (
+                                "GET",
+                                "",
+                                &[("Cookie", " lang=pl ;flag"), ("Cookie", "sid=2")],
+                            ),
+                            ("GET", "", &[("Authorization", "Basic eDp5")]),
+                            ("GET", "?utm_source=a&x=1", &[]),
+                            ("GET", "?x=1&utm_medium=b", &[("Cookie", "_ga=3")]),
+                            ("HEAD", "", &[]),
+                            ("DELETE", "", &[]),
+                        ] {
+                            let name =
+                                format!("{name} (varnish {varnish}, http2 {http2}, reply {index})");
+                            let target = format!("{path}{query}");
+                            let observed = pair.same(&name, reply, method, &target, headers).await;
+                            let reason = observed.log["cache_reason"].as_str().unwrap().to_owned();
+                            let always = ["cache_hit", "cache_rule", "cache_rule_cookie"];
+                            if always.contains(&reason.as_str()) && !(http2 && method == "DELETE") {
+                                assert_eq!(
+                                    observed.short, 1,
+                                    "{name}: {method} {target} {headers:?} {reason}"
+                                );
+                            }
+                            *answered.entry(reason).or_default() += observed.short;
+                        }
+                    }
+                }
+                // A backend that fails: the general path answers and counts the rules once.
+                pair.same(name, b"!", "GET", "/failing/admin", &[("Cookie", "sid=1")])
+                    .await;
+            }
+        }
+        for reason in ["cache_hit", "cache_rule", "cache_rule_cookie"] {
+            assert!(answered[reason] > 25, "{answered:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn rules_on_replaced_headers_use_the_general_path() {
+        let set = |name: &str| {
+            serde_json::json!({"id": "edit", "stage": "request", "actions": [
+            {"type": "set_request_header", "name": name, "value": "1"}, {"type": "pass"}]})
+        };
+        let test = |name: &str| {
+            serde_json::json!({"id": "edit", "stage": "request", "conditions": [
+            {"field": "header", "name": name, "operator": "exists"}], "actions": [{"type": "pass"}]})
+        };
+        for (rule, short) in [
+            (set("X-Test"), 1),
+            (test("Forwarded"), 0),
+            (test("X-Forwarded-Proto"), 0),
+            (test("X-Request-Id"), 0),
+            (test("X-Test"), 1),
+        ] {
+            let name = rule.to_string();
+            let mut fixture = Fixture::with_config(
+                serde_json::json!({"cache": {"enabled": true, "rules": [rule]}}),
+                serde_json::json!({"cache": {"enabled": true}}),
+            )
+            .await;
+            fixture.origin_replies(OK);
+            let request = "GET / HTTP/1.1\r\nHost: app.test\r\nX-Test: 1\r\n\r\n";
+            assert_eq!(
+                fixture.send(request.as_bytes(), false).await.short,
+                short,
+                "{name}"
+            );
+        }
+    }
 }

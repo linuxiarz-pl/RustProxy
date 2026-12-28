@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Request types next to the main scenarios of bench.sh, for comparing two RustProxy builds:
-# uploads, large files, cache hits, browser headers, many or new connections, HTTP/2 and a
-# virtual host with a rate limit (always on the general path).
+# uploads, large files, cache hits, browser headers, many or new connections, HTTP/2 and
+# virtual hosts with a rate limit and with cache rules (VCL).
 #
 #   tools/bench/paths.sh [--rounds N] [--duration SECONDS] LABEL=PATH_TO_RUST_PROXY ...
 #
@@ -26,6 +26,7 @@ PIDS=()
 trap 'for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill "$p" 2>/dev/null; done; wait 2>/dev/null; rm -rf "$W"' EXIT
 head -c 768 /dev/urandom | base64 | tr -d '\n' > "$W/www/small.txt"
 head -c 204800 /dev/urandom > "$W/www/large.bin"
+cp "$W/www/small.txt" "$W/www/page"
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 7 -subj "/CN=proxy.test" \
   -addext "subjectAltName=DNS:proxy.test" -keyout "$W/key.pem" -out "$W/cert.pem" 2>/dev/null
 cat > "$W/origin.conf" <<EOF
@@ -38,14 +39,19 @@ http {
   server { listen $H:$O; root $W/www; add_header Cache-Control "public, max-age=600"; location /post { return 200 ok; } }
 }
 EOF
-vhost() { # id cache extra
+vhost() { # id cache extra cache_rules
   echo "{ \"id\": \"$1\", \"frontend\": { \"hosts\": [\"$1.test\"] }, $3
-    \"backends\": [ { \"id\": \"o\", \"url\": \"http://$H:$O\", \"allow_private\": true } ], \"cache\": { \"enabled\": $2 } }"
+    \"backends\": [ { \"id\": \"o\", \"url\": \"http://$H:$O\", \"allow_private\": true } ],
+    \"cache\": { \"enabled\": $2, \"rules\": [${4:-}] } }"
 }
+RULES='{ "id": "session", "conditions": [ { "field": "cookie", "name": "session", "operator": "exists" } ],
+    "actions": [ { "type": "pass" } ], "stop": true },
+  { "id": "clean", "actions": [ { "type": "strip_query", "params": ["utm_*"] }, { "type": "strip_cookies" } ] },
+  { "id": "site", "stage": "deliver", "actions": [ { "type": "set_header", "name": "X-Site", "value": "app" } ] }'
 cat > "$W/config.json" <<EOF
 { "tls": { "certificates": [ { "id": "b", "cert_file": "b.crt", "key_file": "b.key", "hosts": ["proxy.test"] } ] },
   "cache": { "enabled": true },
-  "vhosts": [ $(vhost proxy false ""), $(vhost cache true ""),
+  "vhosts": [ $(vhost proxy false ""), $(vhost cache true ""), $(vhost rules true "" "$RULES"),
     $(vhost limited false '"rate_limit": { "enabled": true, "requests": 1000000, "window_seconds": 1, "burst": 1000000 },') ] }
 EOF
 printf 'wrk.method = "POST"\nwrk.body = string.rep("x", 512)\n' > "$W/post.lua"
@@ -76,6 +82,9 @@ for round in $(seq "$ROUNDS"); do
     run "GET, 200 KB response" proxy.test /large.bin -c64
     run "GET, browser Accept-Encoding (compressed)" proxy.test /small.txt -c64 -H "Accept-Encoding: gzip, deflate, br"
     run "GET, cache hit" cache.test /small.txt -c64
+    run "GET, cached Vhost, login cookie" cache.test /page -c64 -H "Cookie: session=1"
+    run "GET, cache rules, hit with cookie and utm_source" rules.test "/small.txt?utm_source=a" -c64 -H "Cookie: _ga=1"
+    run "GET, cache rules, pass" rules.test /page -c64 -H "Cookie: session=1"
     run "GET, 256 connections" proxy.test /small.txt -c256
     run "GET, new connection each time" proxy.test /small.txt -c64 -H "Connection: close"
     if command -v h2load >/dev/null 2>&1; then

@@ -1,6 +1,6 @@
 # Performance
 
-RustProxy runs on Tokio with an asynchronous, streaming request path. This guide shows how fast it is, how that was measured, which requests take the short path introduced in 0.54.0 and extended in 0.54.1, and which settings matter in production.
+RustProxy runs on Tokio with an asynchronous, streaming request path. This guide shows how fast it is, how that was measured, which requests take the short path introduced in 0.54.0 and extended in 0.54.1 and 0.55.0, and which settings matter in production.
 
 ## Results (0.54.1)
 
@@ -85,6 +85,41 @@ A hit of 1 KiB takes about 10 µs of CPU time and two system calls: one read and
 
 The `mimalloc` build was compared with 0.54.0 only: hits of 1 KiB were between 4% slower and 6% faster, within the noise, with 8 MiB more process memory. A hit sends an object that is already in memory, so there is little allocation to speed up.
 
+### Cache hits with rules (VCL)
+
+Since 0.55.0 [cache rules](VCL.md) no longer slow a Vhost down: hits and requests that pass the cache use the short path with them. One CPU core, 64 connections, 1 KiB response, median of three rounds of 4 s, 28 December 2026. RustProxy (imported) and Varnish 7.7 ran the same VCL: `pass` for other methods, `/admin` and `/api`, tracking parameters removed from the URL, cookies removed for static files, `pass` with a session cookie, a TTL for `404`, one header removed and one added in `vcl_deliver`.
+
+| Request | RustProxy 0.54.3 | RustProxy 0.55.0 | Varnish 7.7 |
+|---|---:|---:|---:|
+| Hit | 33,069 | 92,860 | 50,295 |
+| Hit, tracking cookies removed | 31,437 | 86,649 | 49,478 |
+| Hit, static file requested with a session cookie | 33,745 | 91,322 | 49,918 |
+| Hit, `utm_*` removed from the URL | 29,897 | 90,359 | 48,158 |
+| `pass`, session cookie | 26,150 | 59,012 | 13,283 |
+| `pass`, URL | 28,648 | 63,148 | 13,626 |
+| Miss, new URL each time | 21,583 | 21,553 | 17,833 |
+
+Hits with other rule sets, measured in the same way:
+
+| Rules | RustProxy 0.54.3 | RustProxy 0.55.0 | Varnish 7.7 |
+|---|---:|---:|---:|
+| [Variants by request header](../examples/vcl/experiment-variants.vcl) (`hash_data`) | 35,069 | 90,588 | 52,351 |
+| [Public JSON API](../examples/vcl/public-json-api.vcl) with its own TTL | 37,315 | 96,271 | 52,688 |
+| [Request and response headers](../examples/vcl/headers-and-diagnostics.vcl) | 35,680 | 93,303 | 49,938 |
+| [CDN cookies removed](../examples/vcl/cdn-technical-cookies.vcl), long regular expression | 35,457 | 89,072 | 51,230 |
+| Google Analytics cookies removed by name | 32,890 | 85,461 | 50,149 |
+| One copy per language cookie | 39,268 | 96,546 | 49,709 |
+| 27 rules from 24 templates of the panel together | 29,392 | 86,716 | - |
+
+- The same rules give 1.7 to 1.9 times the hits of Varnish and more than 4 times its passed requests. Rules cost about 11%: three simple ones gave 95,005 hits in the test where a Vhost without rules gave 106,925.
+- Varnish has no counterpart for `remove_req_cookies` and `cookie_pass`; it ran a `regsuball` on the cookie and `pass` instead. The last row has no VCL form.
+- Passed requests got faster without rules, too: a request with a login cookie to a Vhost with cache went from 32,912 to 64,940 per second.
+- **Misses did not change:** a miss, a stale copy and a revalidation still use the general path.
+- All 44 rule templates of the panel and all examples in `examples/vcl` qualify for the short path. The few conditions that do not are listed [below](#the-short-request-path).
+- Vhosts without rules are as fast as in 0.54.3: proxying, static files, uploads, HTTP/2, 200 KB responses and new connections differ by less than 2%, within the noise.
+
+Repeat it with `tools/bench/paths.sh`, which compares two builds and includes a Vhost with rules.
+
 ## More than one core
 
 The same requests with the server on 1, 2 and 3 cores, 128 connections, requests per second (median of three rounds of 3 s, `tools/bench/cores.sh`, 25 December 2026). "Scaling" is the result on 3 cores divided by the result on 1 core. HTTP/2, cache hits and new HTTP connections on one core were measured in five rounds, for all servers:
@@ -165,12 +200,13 @@ A request uses the short path when all of these apply:
 
 - `GET` or `HEAD` without a body over HTTP/1.1 or HTTP/2, or an HTTP/1.1 upload (`POST`, `PUT`, `PATCH`, `DELETE`) whose stated length is at most 64 KiB; no `Upgrade`, `Expect`, `TE` or `Transfer-Encoding`;
 - the answer comes from a backend with protocol `http1` (the default) and keep-alive enabled, from a Web Service file that can be kept in memory (see [Web Server](WEB_SERVER.md#small-files-in-memory)), or from the memory tier of the object cache;
-- the Vhost, its location and the global settings have no HTTP policy, Forward Auth, OIDC, Basic Auth, country rule, header template, VCL rule, transformation, conditional route, location error fallback or Cloudflare client address;
+- the Vhost, its location and the global settings have no HTTP policy, Forward Auth, OIDC, Basic Auth, country rule, header template, transformation, conditional route, location error fallback or Cloudflare client address;
 - for a cache hit also: a fresh copy, no conditional, range, `Cache-Control` or `Authorization` header in the request, no request header rules and no proactive refresh;
+- with cache rules (VCL) also: no rule of the Vhost tests or hashes `Host`, `Forwarded`, `X-Forwarded-*`, `X-Real-IP` or `X-Request-ID` as a request header, because these get their final value on the general path (conditions on the Vhost host name, URL, path, method, cookies, client address and all other headers are fine);
 - over HTTP/2 also: not a file larger than 256 KiB;
 - the request is not answered by RustProxy itself (redirect, ACME challenge, blocked method, error page).
 
-A Vhost with an enabled cache uses it too: hits come from memory, and files that the cache may not store (for example without a `Cache-Control` that allows it) are answered as in a Vhost without cache.
+A Vhost with an enabled cache uses it too: hits come from memory, and files that the cache may not store (for example without a `Cache-Control` that allows it) are answered as in a Vhost without cache. Since 0.55.0 requests that pass the cache (a rule with `pass`, a login cookie or `Authorization`) use it as well, except for static file extensions with **Ignore request cookies for static files** on. A cache miss, a stale copy and a revalidation use the general path, with the same rules.
 
 IP access lists, rate limits, static header rules, load balancing with all algorithms, sticky sessions, health checks, connection limits, live compression, statistics and logs work on the short path.
 

@@ -20,7 +20,7 @@
 
 ### Two request paths
 
-Since 0.54.0 an HTTP/1.1 connection starts on a short path. A request that needs a feature the short path does not have is answered by the general path; no feature is lost and nothing has to be configured. Since 0.54.1 the short path also serves small files, hits in the memory cache, small uploads and simple HTTP/2 requests.
+Since 0.54.0 an HTTP/1.1 connection starts on a short path. A request that needs a feature the short path does not have is answered by the general path; no feature is lost and nothing has to be configured. Since 0.54.1 the short path also serves small files, hits in the memory cache, small uploads and simple HTTP/2 requests, and since 0.55.0 also Vhosts with cache rules (VCL).
 
 ![Simple requests take the short path, everything else the general path](docs/images/request-paths.svg)
 
@@ -97,6 +97,7 @@ What these numbers say:
 - **Reverse proxying:** RustProxy 0.54.1 is in the group of Nginx and HAProxy: 98% of HAProxy and 109% of Nginx for HTTP, 114% and 128% for HTTPS.
 - **Small static files:** 2.6 times as fast as in 0.54.0. RustProxy serves 1.6 times (HTTP) and 1.9 times (HTTPS) as many as Nginx with default settings and is the fastest of the tested servers over HTTPS. Over HTTP lighttpd is still far ahead.
 - **Large static files:** over 256 KiB RustProxy is level with Nginx with `sendfile: "auto"` and reaches about half with the default setting.
+- **Cache with VCL rules:** 92,860 hits per second on one core with a typical VCL since 0.55.0; Varnish 7.7 serves 50,295 with the same rules ([all cases](docs/PERFORMANCE.md#cache-hits-with-rules-vcl)).
 - **Many connections:** with 256 connections it reaches 93% of HAProxy and 97% of Nginx for proxying over HTTP, 110% and 116% over HTTPS.
 - **Several cores:** every core has its own event loop, and 3 cores serve 2.3 to 3.0 times as many requests as one ([results against Nginx and HAProxy](docs/PERFORMANCE.md#more-than-one-core)).
 - RustProxy keeps its statistics, traffic analytics and request log enabled in this test, because they are always on; the other servers ran without an access log.
