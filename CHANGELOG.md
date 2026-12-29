@@ -2,6 +2,11 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.55.1 - HEAD fills the cache for Web Services
+
+- **Fix: `HEAD` fills the cache for Web Services, too.** With the cache on, a `HEAD` request (for example `curl -I`) for a file or PHP page of a Web Service always was a `MISS` until a `GET` stored the object. It now behaves as with proxied backends: the full answer is read and stored, and the client gets only the headers. PHP sees such a request as `GET`. `HEAD` with `Range` and requests that bypass the cache are unchanged.
+- No configuration, API or data format change; update and rollback need no migration.
+
 ## 0.55.0 - Cache rules (VCL) at full speed
 
 - **Cache hits with rules are 2.5 to 3 times as fast.** One cache rule used to send every request of the Vhost to the slower general path, even a rule that never matched. Rules now run on the short path: 92,860 instead of 33,069 hits per second on one core with a typical VCL (Varnish 7.7 with the same VCL: 50,295). This applies to all rules, whether imported from VCL, added from a template or created in the panel, for a Vhost or global, over HTTP/1.1 and HTTP/2. Results for 14 cases: [Cache hits with rules](docs/PERFORMANCE.md#cache-hits-with-rules-vcl).

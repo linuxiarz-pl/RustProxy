@@ -379,6 +379,145 @@ mod cache_fast_path_tests {
     }
 
     #[tokio::test]
+    async fn web_head_miss_fills_the_cache_like_a_get() {
+        let directory = TempDir::new().unwrap();
+        let mut config = web_config(&directory, true);
+        config.compression.gzip = false;
+        config.compression.br = false;
+        config.compression.zstd = false;
+        // Over the small-file limit: this answer comes from the general file path.
+        let large = vec![b'x'; 400 * 1024];
+        std::fs::write(directory.path().join("large.css"), &large).unwrap();
+        config.cache.max_object_bytes = 1024 * 1024;
+        let fixture = Fixture::new(config).await;
+        for (path, expected) in [("/style.css", CSS.as_ref()), ("/large.css", large.as_slice())] {
+            let miss = fixture.send(Method::HEAD, path, &[], Body::empty()).await;
+            assert_eq!(miss.status, StatusCode::OK, "{path}");
+            assert_eq!(miss.headers["x-cache"], "MISS", "{path}");
+            assert!(miss.body.is_empty(), "{path}");
+            assert_eq!(miss.headers["content-length"], expected.len().to_string(), "{path}");
+            // The fill finishes in the background, so the next HEAD may still be early.
+            let mut hit = None;
+            for _ in 0..200 {
+                let next = fixture.send(Method::HEAD, path, &[], Body::empty()).await;
+                if next.headers["x-cache"] == "HIT" {
+                    hit = Some(next);
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            let hit = hit.expect("HEAD alone fills the cache");
+            assert!(hit.body.is_empty(), "{path}");
+            assert_eq!(hit.headers["content-length"], miss.headers["content-length"], "{path}");
+            assert_eq!(hit.headers["etag"], miss.headers["etag"], "{path}");
+            let get = fixture.get(path, &[]).await;
+            assert_eq!(get.headers["x-cache"], "HIT", "{path}");
+            assert_eq!(get.body, expected, "{path}");
+        }
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
+    async fn web_head_with_range_or_unstorable_answer_does_not_fill_the_cache() {
+        let directory = TempDir::new().unwrap();
+        let fixture = Fixture::new(web_config(&directory, true)).await;
+        let range = fixture
+            .send(Method::HEAD, "/style.css", &[("range", "bytes=0-1")], Body::empty())
+            .await;
+        assert!(range.body.is_empty());
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(fixture.get("/style.css", &[]).await.headers["x-cache"], "MISS");
+
+        fixture
+            .change(|config| config.web_services[0].cache_control = Some("no-store".into()))
+            .await;
+        for _ in 0..2 {
+            let answer = fixture.send(Method::HEAD, "/style.css", &[], Body::empty()).await;
+            assert_eq!(answer.status, StatusCode::OK);
+            assert!(answer.body.is_empty());
+            assert_ne!(answer.headers["x-cache"], "HIT");
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        fixture.stop().await;
+    }
+
+    /// Answers every FastCGI request with 2 MiB and reports the method and whether all was read.
+    async fn php_backend(control: &'static str) -> (SocketAddr, tokio::sync::mpsc::Receiver<(bool, bool)>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (tx, rx) = tokio::sync::mpsc::channel(8);
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let mut params = Vec::new();
+                loop {
+                    let mut head = [0u8; 8];
+                    stream.read_exact(&mut head).await.unwrap();
+                    let length = u16::from_be_bytes([head[4], head[5]]) as usize;
+                    let mut content = vec![0u8; length + head[6] as usize];
+                    stream.read_exact(&mut content).await.unwrap();
+                    match head[1] {
+                        4 => params.extend_from_slice(&content[..length]),
+                        5 if length == 0 => break,
+                        _ => {}
+                    }
+                }
+                let as_get = params.windows(17).any(|part| part == b"REQUEST_METHODGET");
+                let record = |kind: u8, content: &[u8]| {
+                    let [high, low] = (content.len() as u16).to_be_bytes();
+                    let mut out = vec![1, kind, 0, 1, high, low, 0, 0];
+                    out.extend_from_slice(content);
+                    out
+                };
+                let mut complete = stream
+                    .write_all(&record(6, format!(
+                        "Content-Type: text/html\r\nCache-Control: {control}\r\n\r\n").as_bytes()))
+                    .await
+                    .is_ok();
+                for _ in 0..64 {
+                    complete &= stream.write_all(&record(6, &[b'p'; 32 * 1024])).await.is_ok();
+                }
+                complete &= stream.write_all(&record(3, &[0; 8])).await.is_ok();
+                let _ = tx.send((as_get, complete)).await;
+            }
+        });
+        (address, rx)
+    }
+
+    #[tokio::test]
+    async fn web_head_to_php_fills_the_cache_and_never_aborts_the_script() {
+        for (control, stored) in [("public, max-age=60", true), ("no-store", false)] {
+            let directory = TempDir::new().unwrap();
+            std::fs::write(directory.path().join("page.php"), b"<?php").unwrap();
+            let (address, mut seen) = php_backend(control).await;
+            let mut config = web_config(&directory, true);
+            config.cache.max_object_bytes = 4 * 1024 * 1024;
+            config.web_services[0].cache_control = None;
+            config.web_services[0].php = crate::web_server::Php {
+                enabled: true,
+                endpoint: format!("tcp:{address}"),
+                ..Default::default()
+            };
+            let fixture = Fixture::new(config).await;
+            let miss = fixture.send(Method::HEAD, "/page.php", &[], Body::empty()).await;
+            assert_eq!(miss.status, StatusCode::OK, "{control}");
+            assert_eq!(miss.headers["x-cache"], "MISS", "{control}");
+            assert!(miss.body.is_empty(), "{control}");
+            let (as_get, complete) = tokio::time::timeout(Duration::from_secs(5), seen.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(as_get, "{control}");
+            assert!(complete, "{control}: the script was aborted");
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let get = fixture.get("/page.php", &[]).await;
+            assert_eq!(get.headers["x-cache"] == "HIT", stored, "{control}");
+            assert_eq!(get.body.len(), 2 * 1024 * 1024, "{control}");
+            fixture.stop().await;
+        }
+    }
+
+    #[tokio::test]
     async fn web_transform_remains_independent_of_disabled_cache_and_range() {
         let directory = TempDir::new().unwrap();
         let mut config = web_config(&directory, false);

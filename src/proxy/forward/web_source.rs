@@ -151,7 +151,11 @@
     let authenticated_user = basic_identity.as_ref()
         .and_then(crate::basic_auth::verified_username);
     let started = Instant::now();
-    let response = crate::web_server::serve(service, request_method.clone(),
+    // As for proxied backends: a HEAD that may fill the cache fetches the full representation.
+    // `observe` drains the body into the cache and the client gets only the headers.
+    let head_fill = request_method == Method::HEAD && cache_ticket.is_some() && !range_requested;
+    let origin_method = if head_fill { Method::GET } else { request_method.clone() };
+    let response = crate::web_server::serve(service, origin_method.clone(),
         origin_request_headers, request_uri, &service_path, static_body,
         crate::web_server::RequestContext {
             client_ip: context.client_ip,
@@ -241,7 +245,7 @@
         crate::cache::plan(response.status(), response.headers(),
             cache_settings, started.elapsed())
     } else { None };
-    if request_method == Method::GET && !range_requested {
+    if origin_method == Method::GET && !range_requested {
         if let Some(settings) = transform_settings.filter(|settings| settings.enabled) {
             let transform_start = Instant::now();
             response = match crate::transform::apply(response, &public_suffix,
@@ -269,7 +273,7 @@
         else if cache_ticket.is_some() && fill_plan.is_none() { "response_headers_policy" }
         else if cache_ticket.is_some() { "cache_miss" }
         else { "cache_unavailable" };
-    let fillable = request_method == Method::GET && !range_requested;
+    let fillable = origin_method == Method::GET && !range_requested;
     let outcome = if cache_ticket.is_some() { "MISS" } else { "BYPASS" };
     if let (Some(ticket), Some(origin), Some(transformed)) = (
         cache_ticket, origin_eligible_plan, fill_plan,
@@ -283,6 +287,16 @@
             }
             response = state.cache.wrap_with_fill(response, ticket,
                 plan.restrict(transformed), cache_settings, None);
+        }
+    }
+    if head_fill && response.extensions().get::<crate::cache::PendingFill>().is_none() {
+        let mut body = std::mem::replace(response.body_mut(), Body::empty());
+        // Dropping the body would abort a running script. The FastCGI request timeout
+        // bounds this task.
+        if crate::web_server::metrics::ResponseKind::is_fastcgi(response.extensions().get()) {
+            tokio::spawn(async move {
+                while let Some(Ok(_)) = body.frame().await {}
+            });
         }
     }
     if let Some(exchange) = request.extensions().get::<Arc<Exchange>>() {

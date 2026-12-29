@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Clone, Copy)]
-pub(super) enum ResponseKind {
+pub(crate) enum ResponseKind {
     Static,
     Php,
     FastCgi,
@@ -18,7 +18,7 @@ impl ResponseKind {
         }
     }
 
-    pub(super) fn is_fastcgi(kind: Option<&Self>) -> bool {
+    pub(crate) fn is_fastcgi(kind: Option<&Self>) -> bool {
         matches!(kind, Some(Self::Php | Self::FastCgi))
     }
 }
