@@ -116,6 +116,12 @@ pub fn normalize_static_cookie_vary(
     true
 }
 
+/// Statuses that get the default TTL without explicit freshness, as in Varnish
+/// (`RFC2616_Ttl`). 302 and 307 always need `Cache-Control`, `Expires` or a rule.
+fn default_ttl_status(status: StatusCode) -> bool {
+    matches!(status.as_u16(), 200 | 203 | 204 | 300 | 301 | 404 | 410 | 414)
+}
+
 pub fn plan(
     status: StatusCode,
     headers: &HeaderMap,
@@ -206,7 +212,13 @@ pub fn plan_with(
             && (control.contains_key("s-maxage")
                 || control.contains_key("max-age")
                 || headers.contains_key(::http::header::EXPIRES)));
-    if status != StatusCode::OK && (!explicit_freshness || requires_revalidation) {
+    let default_freshness = settings.varnish_compatible
+        && settings.default_ttl_seconds > 0
+        && default_ttl_status(status)
+        && (forced || !control.contains_key("no-cache"));
+    if status != StatusCode::OK
+        && (requires_revalidation || !(explicit_freshness || default_freshness))
+    {
         return None;
     }
     if requires_revalidation

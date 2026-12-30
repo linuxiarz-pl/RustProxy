@@ -76,7 +76,7 @@ RustProxy is a single service that combines a reverse proxy, a static/PHP web se
 - RFC 9211 `Cache-Status` and optional `X-Cache` diagnostics.
 - Purge and ban from the panel, the API or HTTP PURGE/BAN from allowlisted addresses, with an optional per-Vhost allowlist that replaces the global one.
 - Tag invalidation: objects keep tags from `Cache-Tag`, `Cache-Tags`, `Surrogate-Key` and `xkey`; HTTP PURGE/BAN with `xkey-purge` or `Surrogate-Key` clears every tagged object of the Vhost.
-- Optional caching of selected non-200 statuses (301, 308, 404, 410 and others) with explicit freshness only.
+- Optional caching of selected non-200 statuses (301, 308, 404, 410 and others) with explicit freshness; in Varnish-compatible mode 203, 204, 300, 301, 404, 410 and 414 also use the default TTL and grace.
 - Bounded BAN/PURGE queue: configurable parallel maintenance slots (default 8); bursts wait up to a configurable timeout (default 5 s) before `429` with `Retry-After`.
 - Live compression with gzip, Brotli, Zstandard and deflate.
 - Stored compression in the cache (Varnish `beresp.do_gzip` / `do_gunzip`): bodies are compressed once with gzip, Brotli or Zstandard before HOT/COLD storage, one object serves every `Accept-Encoding`, compressed HITs are sent without CPU work and clients without support get a decoded copy. Global, per-Vhost and per-rule (see [Stored compression](CACHE.md#stored-compression-do_gzip-since-0510)).

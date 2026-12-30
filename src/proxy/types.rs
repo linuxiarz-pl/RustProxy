@@ -369,9 +369,8 @@ async fn refresh_cache_once(
     ] {
         refresh_headers.remove(name);
     }
-    if !cached.apply_validators(&mut refresh_headers) {
-        return false;
-    }
+    // Without an ETag or Last-Modified the refresh is a plain GET.
+    cached.apply_validators(&mut refresh_headers);
     if context
         .transform
         .as_ref()

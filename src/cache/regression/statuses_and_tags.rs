@@ -61,6 +61,57 @@ fn non_200_needs_listed_status_and_explicit_freshness() {
     assert!(plan(StatusCode::NOT_FOUND, &no_cache, &allowed, Duration::ZERO).is_none());
 }
 
+#[test]
+fn compatible_mode_gives_non_200_the_default_ttl_and_grace() {
+    let every = [200, 203, 204, 300, 301, 302, 307, 308, 404, 405, 410, 414, 451, 501];
+    let compatible = Settings {
+        varnish_compatible: true,
+        default_ttl_seconds: 300,
+        varnish_grace_seconds: 45,
+        ..status_settings(&every)
+    };
+    let bare = HeaderMap::new();
+    let at = |code: u16, h: &HeaderMap, s: &Settings| {
+        plan(StatusCode::from_u16(code).unwrap(), h, s, Duration::ZERO)
+    };
+    for code in every {
+        let expected = [200, 203, 204, 300, 301, 404, 410, 414]
+            .contains(&code)
+            .then_some((300, 45));
+        let actual = at(code, &bare, &compatible).map(|p| (p.ttl(), p.grace()));
+        assert_eq!(actual, expected, "{code}");
+        let explicit = at(code, &headers("max-age=30"), &compatible).unwrap();
+        assert_eq!((explicit.ttl(), explicit.grace()), (30, 45), "{code}");
+    }
+    let own_window = at(404, &headers("stale-while-revalidate=5"), &compatible).unwrap();
+    assert_eq!((own_window.ttl(), own_window.grace()), (300, 5));
+
+    for control in ["no-cache", "no-cache, max-age=60", "no-store", "private"] {
+        let mut h = headers(control);
+        h.insert("etag", "\"a\"".parse().unwrap());
+        assert!(at(404, &h, &compatible).is_none(), "{control}");
+    }
+    let mut cookie = HeaderMap::new();
+    cookie.insert("set-cookie", "a=b".parse().unwrap());
+    assert!(at(404, &cookie, &compatible).is_none());
+
+    let forced = ResponseOverrides {
+        ignore_cache_control: true,
+        ..ResponseOverrides::NONE
+    };
+    let forced = |status| plan_with(status, &headers("no-cache"), &compatible, Duration::ZERO, &forced);
+    assert_eq!(forced(StatusCode::NOT_FOUND).unwrap().ttl(), 300);
+    assert!(forced(StatusCode::FOUND).is_none());
+
+    let no_default = Settings { default_ttl_seconds: 0, ..compatible.clone() };
+    assert!(at(404, &bare, &no_default).is_none());
+    assert!(at(404, &headers("public"), &no_default).is_none());
+    let strict = Settings { varnish_compatible: false, ..compatible.clone() };
+    assert!(at(404, &headers("public"), &strict).is_none());
+    let unlisted = Settings { cacheable_statuses: vec![200], ..compatible };
+    assert!(at(404, &bare, &unlisted).is_none());
+}
+
 #[tokio::test]
 async fn stored_non_200_keeps_status_location_and_skips_range_and_304() {
     let cache = Cache::new(1);

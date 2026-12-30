@@ -1748,6 +1748,45 @@ mod cache_fast_path_tests {
     }
 
     #[tokio::test]
+    async fn default_ttl_and_grace_serve_a_stale_404_while_it_is_refreshed() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let requests = Arc::new(AtomicU64::new(0));
+        let seen = requests.clone();
+        let app = Router::new().fallback(move || {
+            let number = seen.fetch_add(1, Ordering::Relaxed) + 1;
+            async move { (StatusCode::NOT_FOUND, format!("missing {number}")) }
+        });
+        let task = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        let mut config = config_for(addr, true);
+        config.cache.default_ttl_seconds = 1;
+        config.cache.cacheable_statuses = vec![200, 404];
+        let fixture = Fixture::new(config).await;
+
+        assert_eq!(fixture.get("/none", &[]).await.headers["x-cache"], "MISS");
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        let stale = fixture.get("/none", &[]).await;
+        assert_eq!(stale.status, StatusCode::NOT_FOUND);
+        assert_eq!(stale.body, Bytes::from_static(b"missing 1"));
+        assert_eq!(stale.headers["x-cache-reason"], "cache_stale_while_revalidate");
+        for _ in 0..100 {
+            let next = fixture.get("/none", &[("cache-control", "only-if-cached")]).await;
+            assert_eq!(next.status, StatusCode::NOT_FOUND);
+            if next.body != stale.body {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(requests.load(Ordering::Relaxed) >= 2, "grace starts a background refresh");
+        let refreshed = fixture.get("/none", &[("cache-control", "only-if-cached")]).await;
+        assert_eq!(refreshed.body, Bytes::from_static(b"missing 2"));
+        task.abort();
+        fixture.stop().await;
+    }
+
+    #[tokio::test]
     async fn listed_non_200_statuses_hit_and_tag_purge_clears_them() {
         use std::collections::HashMap;
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1779,6 +1818,10 @@ mod cache_fast_path_tests {
                         *response.status_mut() = StatusCode::NOT_FOUND;
                         response.headers_mut().insert("cache-control", HeaderValue::from_static("public"));
                     }
+                    "/found" => {
+                        *response.status_mut() = StatusCode::FOUND;
+                        response.headers_mut().insert("location", HeaderValue::from_static("/other"));
+                    }
                     "/teapot" => {
                         *response.status_mut() = StatusCode::GONE;
                         response.headers_mut().insert("cache-control", HeaderValue::from_static("public, s-maxage=600"));
@@ -1796,7 +1839,7 @@ mod cache_fast_path_tests {
         });
         let mut config = config_for(addr, true);
         config.cache.default_ttl_seconds = 300;
-        config.cache.cacheable_statuses = vec![200, 301, 404];
+        config.cache.cacheable_statuses = vec![200, 301, 302, 404];
         config.cache.http_invalidation_allowed_cidrs = vec!["192.0.2.50".into()];
         let fixture = Fixture::new(config).await;
         let count = |path: &str| counts.lock().unwrap().get(path).copied().unwrap_or(0);
@@ -1809,12 +1852,14 @@ mod cache_fast_path_tests {
             assert!(!moved.headers.contains_key(crate::cache::CACHED_STATUS_HEADER));
             assert_eq!(fixture.get("/gone", &[]).await.status, StatusCode::NOT_FOUND);
             assert_eq!(fixture.get("/bare404", &[]).await.status, StatusCode::NOT_FOUND);
+            assert_eq!(fixture.get("/found", &[]).await.status, StatusCode::FOUND);
             assert_eq!(fixture.get("/teapot", &[]).await.status, StatusCode::GONE);
             assert_eq!(fixture.get("/page", &[]).await.status, StatusCode::OK);
         }
         assert_eq!(count("/moved"), 1, "301 with s-maxage is a HIT");
         assert_eq!(count("/gone"), 1, "404 with s-maxage is a HIT");
-        assert_eq!(count("/bare404"), 2, "404 without explicit freshness is not stored");
+        assert_eq!(count("/bare404"), 1, "404 without explicit freshness gets the default TTL");
+        assert_eq!(count("/found"), 2, "302 without explicit freshness is not stored");
         assert_eq!(count("/teapot"), 2, "410 is not in cacheable_statuses");
         assert_eq!(count("/page"), 1);
 

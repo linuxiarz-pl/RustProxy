@@ -2,6 +2,14 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.55.2 - Default TTL and grace for statuses other than 200
+
+- **Changed: selected statuses other than 200 get the default TTL and grace, as in Varnish.** A `301` or `404` without `max-age`, `s-maxage` or `Expires` was never stored, even when selected in **Cacheable HTTP statuses**, so it had no grace either. In Varnish-compatible mode with a **default TTL** above 0, the selected statuses 203, 204, 300, 301, 404, 410 and 414 now get that TTL and the default grace.
+- As in Varnish, `302` and `307` still need explicit freshness or a cache rule TTL, and so do `308`, `405`, `451` and `501`. `no-cache`, `no-store`, `private` and `Set-Cookie` still prevent storing these responses. Strict mode is unchanged.
+- **Fix: grace refreshes objects without `ETag` and `Last-Modified`, too.** For any status, such an expired object was served during grace, but the background refresh was skipped, so clients got the old copy until grace ended and then waited for the backend. Now the first request after expiry starts a plain `GET` in the background. Proactive refresh had the same gap. Web Services do not use grace and are unchanged.
+- **Check before the update** if you selected such statuses and set a default TTL: for example, a new page can answer with the cached `404` until the TTL ends or you purge it. Nothing changes with the default settings (only `200` selected, default TTL 0).
+- No configuration, API or data format change; update and rollback need no migration.
+
 ## 0.55.1 - HEAD fills the cache for Web Services
 
 - **Fix: `HEAD` fills the cache for Web Services, too.** With the cache on, a `HEAD` request (for example `curl -I`) for a file or PHP page of a Web Service always was a `MISS` until a `GET` stored the object. It now behaves as with proxied backends: the full answer is read and stored, and the client gets only the headers. PHP sees such a request as `GET`. `HEAD` with `Range` and requests that bypass the cache are unchanged.

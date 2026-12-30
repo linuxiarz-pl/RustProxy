@@ -3160,12 +3160,12 @@
                                     <div>
                                     <label data-i18n="cacheDefaultTtl" for="cache-default-ttl">Fallback TTL (seconds):
                                         public, or headerless/no-cache in compatibility mode (0 = off)</label><input
-                                        id="cache-default-ttl" max="604800" min="0" required="" type="number" /><p class="fine field-help" data-i18n="cacheDefaultTtlHelp">Used when the origin sends public without max-age, or (in compatibility mode) no cache headers or no-cache. 0 = store only what the origin explicitly allows. Never applies to non-200 statuses.</p>
+                                        id="cache-default-ttl" max="604800" min="0" required="" type="number" /><p class="fine field-help" data-i18n="cacheDefaultTtlHelp">Used when the origin sends public without max-age, or (in compatibility mode) no cache headers or no-cache. 0 = store only what the origin explicitly allows. In compatibility mode it also applies to the selected statuses 203, 204, 300, 301, 404, 410 and 414 (not with no-cache).</p>
                                     </div>
                                     <div>
                                     <label data-i18n="cacheCacheableStatuses" for="cache-cacheable-statuses">Cacheable HTTP statuses</label><input
                                         id="cache-cacheable-statuses" maxlength="127" placeholder="200, 301, 404, 410"
-                                        required="" /><p class="fine field-help" data-i18n="cacheCacheableStatusesHelp">200 is always stored. Other selected statuses are stored only when the response has s-maxage, max-age, Expires or a cache rule TTL. Changing the list clears the cache once.</p>
+                                        required="" /><p class="fine field-help" data-i18n="cacheCacheableStatusesHelp">200 is always stored. Other selected statuses are stored when the response has s-maxage, max-age, Expires or a cache rule TTL. In compatibility mode 203, 204, 300, 301, 404, 410 and 414 also get the default TTL and grace. Changing the list clears the cache once.</p>
                                     </div>
                                     </div>
                                     <h3 class="subheading cache-section-title" data-i18n="cacheSectionBypass">Cache bypass</h3>
