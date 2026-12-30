@@ -407,6 +407,54 @@ mod tests {
         let received = response.into_body().collect().await.unwrap().to_bytes();
         assert_eq!(&received[..], encoded.as_slice());
     }
+    #[tokio::test]
+    async fn javascript_with_template_literals_keeps_headers_and_is_still_compressed() {
+        let settings = Settings {
+            enabled: true,
+            ..Default::default()
+        };
+        let source = "const  value = `a   b`;\n".repeat(200);
+        let mut response = Response::new(Body::from(source.clone()));
+        for (name, value) in [
+            ("content-type", "text/javascript"),
+            ("cache-control", "public, max-age=60"),
+            ("etag", "\"origin\""),
+            ("last-modified", "Wed, 30 Dec 2026 10:00:00 GMT"),
+            ("x-origin", "kept"),
+        ] {
+            response
+                .headers_mut()
+                .insert(name, HeaderValue::from_static(value));
+        }
+        response
+            .headers_mut()
+            .insert("content-length", HeaderValue::from(source.len()));
+        let origin_headers = response.headers().clone();
+
+        let response = apply(response, "/app.js", &settings, false).await.unwrap();
+        assert_eq!(response.headers(), &origin_headers);
+        assert_eq!(
+            response.extensions().get::<Skipped>().unwrap().reason,
+            "unchanged"
+        );
+
+        let mut request_headers = HeaderMap::new();
+        request_headers.insert("accept-encoding", HeaderValue::from_static("gzip"));
+        let response = crate::compression::encode(
+            response,
+            &request_headers,
+            &::http::Method::GET,
+            &crate::compression::Settings::default(),
+        )
+        .await;
+        assert_eq!(response.headers()["content-encoding"], "gzip");
+        assert_eq!(response.headers()["cache-control"], "public, max-age=60");
+        assert_eq!(response.headers()["x-origin"], "kept");
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let decoded = decode(&body, Some("gzip"), source.len()).unwrap();
+        assert_eq!(decoded.as_ref(), source.as_bytes());
+    }
+
     #[test]
     fn css_minifier_preserves_descendant_pseudoclasses() {
         let source = r#"html:is([data-corner-style="square"], [data-corner-style="rounded"]) :is(.stat, .card) { border-radius: var(--rp-radius-surface) !important; }
@@ -421,6 +469,27 @@ mod tests {
         assert!(output.contains(".menu :not(.hidden){"), "{output}");
         assert!(output.contains(".menu:hover{"), "{output}");
         assert!(output.contains("body{color:red;}"), "{output}");
+    }
+
+    #[test]
+    fn css_minifier_keeps_comment_and_escape_boundaries() {
+        for (input, expected) in [
+            (".a/* x */.b { c: d }", ".a/**/.b{c:d}"),
+            (".a /* x */.b { c: d }", ".a .b{c:d}"),
+            (".a/* x */ .b { c: d }", ".a .b{c:d}"),
+            ("a { margin: 1px/* x */2px }", "a{margin:1px/**/2px}"),
+            ("a { /* x */ margin:/* y */0/* z */; }", "a{margin:0;}"),
+            (".x\\: .y { c: d }", ".x\\: .y{c:d}"),
+            (".x\\, .y { c: d }", ".x\\, .y{c:d}"),
+            (".x\\> .y { c: d }", ".x\\> .y{c:d}"),
+            (".x\\3A  .y { c: d }", ".x\\3A  .y{c:d}"),
+            (".x\\3A .y { c: d }", ".x\\3A .y{c:d}"),
+            (".x\\  { c: d }", ".x\\ {c:d}"),
+            (".x\\' .y  .z { c: 'a  b' }", ".x\\' .y .z{c:'a  b'}"),
+        ] {
+            let output = css::minify(input.as_bytes()).expect("minify CSS");
+            assert_eq!(std::str::from_utf8(&output).unwrap(), expected, "{input}");
+        }
     }
 
     #[test]

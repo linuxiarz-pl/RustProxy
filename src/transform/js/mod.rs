@@ -1,6 +1,11 @@
 use anyhow::{Context, Result};
 
 pub fn minify(body: &[u8]) -> Result<Vec<u8>> {
+    // Template literals nest through `${...}` and span lines, which needs a full
+    // JavaScript parser. Whitespace inside them is data, so such files stay as they are.
+    if body.contains(&b'`') {
+        return Ok(body.to_vec());
+    }
     let input = std::str::from_utf8(body).context("JavaScript is not UTF-8")?;
     let mut out = String::with_capacity(input.len());
     let mut chars = input.chars().peekable();
@@ -8,6 +13,8 @@ pub fn minify(body: &[u8]) -> Result<Vec<u8>> {
     let mut block_comment = false;
     let mut line_comment = false;
     let mut slash_sensitive = false;
+    let mut slash_line_comment_open = false;
+    let mut comment_end_possible = true;
     let mut horizontal_space = false;
 
     while let Some(ch) = chars.next() {
@@ -46,16 +53,39 @@ pub fn minify(body: &[u8]) -> Result<Vec<u8>> {
             continue;
         }
 
+        // A slash can start a regular expression or a division, so the rest of its line is
+        // copied without tracking strings. If a string or a comment may continue on the
+        // next line, the state there is unknown and the whole file stays as it is.
         if slash_sensitive {
             out.push(ch);
+            let next = chars.peek().copied();
+            if ch == '\\' && matches!(next, Some('\n' | '\r')) {
+                return Ok(body.to_vec());
+            }
+            if slash_line_comment_open {
+                if ch == '*' && next == Some('/') {
+                    slash_line_comment_open = false;
+                }
+            } else if ch == '/' && next == Some('*') {
+                chars.next();
+                out.push('*');
+                slash_line_comment_open = true;
+            }
             if ch == '\n' || ch == '\r' {
+                if slash_line_comment_open && comment_end_possible {
+                    if contains_comment_end(chars.clone()) {
+                        return Ok(body.to_vec());
+                    }
+                    comment_end_possible = false;
+                }
+                slash_line_comment_open = false;
                 slash_sensitive = false;
                 horizontal_space = false;
             }
             continue;
         }
 
-        if matches!(ch, '\'' | '"' | '`') {
+        if matches!(ch, '\'' | '"') {
             if horizontal_space {
                 out.push(' ');
                 horizontal_space = false;
@@ -109,6 +139,17 @@ pub fn minify(body: &[u8]) -> Result<Vec<u8>> {
     let trimmed_len = out.trim_end_matches([' ', '\t']).len();
     out.truncate(trimmed_len);
     Ok(out.into_bytes())
+}
+
+fn contains_comment_end(chars: impl Iterator<Item = char>) -> bool {
+    let mut previous = '\0';
+    for ch in chars {
+        if previous == '*' && ch == '/' {
+            return true;
+        }
+        previous = ch;
+    }
+    false
 }
 
 #[cfg(test)]

@@ -2,6 +2,17 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.56.1 - Safer minification of JavaScript, HTML and CSS
+
+- **Fix: JavaScript minification no longer changes template literals.** Several spaces or a tab inside a text in backticks could be reduced to one space, in nested template literals and in multi-line ones that open after a `/` on the same line. This changed values in the running code. A JavaScript file that contains a backtick is now delivered without minification, byte for byte; compression and caching work as before. Other JavaScript files are minified as before, and scripts inside HTML were and are not minified.
+- **Fix: strings after a `/` on the same line.** A string continued on the next line with `\`, and strings after a multi-line comment with an apostrophe, could lose spaces when the string or the comment opened after a `/`. Such files are now delivered without minification.
+- **Fix: HTML minification (off by default) could block a proxy thread.** A 200 KB page with many unclosed `<` took over 5 seconds, and the time grew with the square of the size. It now grows linearly.
+- **Fix: HTML minification keeps comments that have a meaning:** markers of React, Vue, Svelte, Angular, Knockout, Lit and Blazor, ESI, SSI and crawler directives. Comments without any space, such as `<!--v-if-->`, always stay. Other comments are removed as before. Text in `<title>`, `<iframe>` and similar elements is no longer treated as comments.
+- **Fix: CSS minification keeps the meaning of rare selectors.** `.a/* x */.b` became `.a .b`, and `.x\: .y` became `.x\:.y`.
+- **Documentation:** minification changes the file, so it breaks `integrity` attributes (SRI). See [Static response transformations](docs/RESPONSE_DELIVERY.md#static-response-transformations).
+- **After the update, purge cached JavaScript, and cached HTML and CSS if you minify them.** Files already in the proxy cache keep the old, changed content until they expire or you purge them. Browsers and CDNs can keep their own copies longer.
+- No configuration, API or data format change; update and rollback need no migration.
+
 ## 0.56.0 - Cache rules as text, traffic flow
 
 - **New: edit all cache rules as VCL or JSON.** The editors in **Settings / Cache / Rules**, **Vhosts / Cache** and **Docker vhosts / Cache** have the tabs **Rules**, **VCL** and **JSON**. The text is checked while you type and lists what applying would change, add, remove or reorder. A text with an error or a warning replaces nothing. **Apply to rules** changes only the draft; save as usual. Saving is refused while a changed text is not applied.

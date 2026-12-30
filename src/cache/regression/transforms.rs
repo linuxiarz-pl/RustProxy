@@ -109,7 +109,7 @@ async fn every_enabled_transform_kind_can_fill_and_reuse_the_cached_representati
         (
             "/page.html",
             "text/html",
-            &b"<div><!--drop--><b>x</b></div>"[..],
+            &b"<div><!-- drop --><b>x</b></div>"[..],
             "html",
         ),
         (
