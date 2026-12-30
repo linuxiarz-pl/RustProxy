@@ -2,6 +2,17 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.56.0 - Cache rules as text, traffic flow
+
+- **New: edit all cache rules as VCL or JSON.** The editors in **Settings / Cache / Rules**, **Vhosts / Cache** and **Docker vhosts / Cache** have the tabs **Rules**, **VCL** and **JSON**. The text is checked while you type and lists what applying would change, add, remove or reorder. A text with an error or a warning replaces nothing. **Apply to rules** changes only the draft; save as usual. Saving is refused while a changed text is not applied.
+- **New: edit one rule or imported block as VCL** with **Edit as VCL** in the open rule. The branches of an imported block can now be changed without importing it again.
+- **New: exact VCL export.** The VCL text, also from `POST /api/cache/rules/export-vcl`, is read back into the same rules with IDs, names, state, Vhosts and order. See [Exact VCL export](docs/VCL.md#exact-vcl-export-and-rustproxy-extensions).
+- **New: pictograms and a traffic flow window.** Each rule shows which steps it acts on: request rules, cache, backend, response rules or delivery. A click opens the way of an example request through these steps, with the result `HIT`, `MISS` or `BYPASS`, the matching rules and the result of every condition of this rule. It uses the existing rule simulation: unsaved changes are included and nothing is sent to backends. See [Cache rules](docs/CACHE.md#cache-rules-vcl-style).
+- **Fix:** the previous VCL text changed the meaning of some rules without a warning. A rule that only stopped the stage became `return (hash)`, which allows cache lookup with cookies; path conditions also saw the query string; *Ignore backend Cache-Control* removed the header for clients. Compare rules that you copied as VCL from an older version and imported again.
+- **Changed:** `set beresp.http.Name` and `unset beresp.http.Name` keep the letter case of the name in the imported rule. Matching does not depend on case.
+- **API:** `POST /api/cache/rules/test` also returns `trace` for each stage: the tested rules with the result of every condition.
+- Saved rules and their evaluation are unchanged; no configuration or data format change, update and rollback need no migration. Older versions cannot import the new `rustproxy.*` calls.
+
 ## 0.55.2 - Default TTL and grace for statuses other than 200
 
 - **Changed: selected statuses other than 200 get the default TTL and grace, as in Varnish.** A `301` or `404` without `max-age`, `s-maxage` or `Expires` was never stored, even when selected in **Cacheable HTTP statuses**, so it had no grace either. In Varnish-compatible mode with a **default TTL** above 0, the selected statuses 203, 204, 300, 301, 404, 410 and 414 now get that TTL and the default grace.

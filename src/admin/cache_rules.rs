@@ -145,6 +145,7 @@ async fn cache_rules_test(
         client_ip,
     };
     let mut request_outcome = rules.evaluate_request(&request, false);
+    let request_trace = rules.trace_request(&request);
     let mut rule_gate = crate::cache::RuleGate::from_outcome(&request_outcome);
     if rule_gate == crate::cache::RuleGate::CookieGuard && settings.enabled {
         if let Some(relaxed) = crate::cache::static_cookie_guard_relaxation(
@@ -204,6 +205,7 @@ async fn cache_rules_test(
         })?;
         let mut response_headers = cache_rule_headers(&response.headers)?;
         let outcome = rules.evaluate_response(&request, status, &response_headers, false);
+        let trace = rules.trace_response(&request, status, &response_headers);
         let shared_static_reason = if shared_static_cookie_fill {
             crate::cache::shared_static_response_reason(
                 status,
@@ -243,6 +245,7 @@ async fn cache_rules_test(
         };
         response_value = json!({
             "matched": outcome.matched,
+            "trace": trace,
             "overridden": outcome.overridden,
             "overrides": outcome.overrides,
             "stored": plan.is_some(),
@@ -252,12 +255,14 @@ async fn cache_rules_test(
             "reason_class": store_reason.map(|reason| crate::cache::reason_class(reason).as_str()),
         });
         let deliver = rules.evaluate_deliver(&request, status, &response_headers, false);
-        deliver_value = json!({"matched": deliver.matched, "set": deliver.set, "remove": deliver.remove, "defaults": deliver.defaults});
+        let trace = rules.trace_deliver(&request, status, &response_headers);
+        deliver_value = json!({"matched": deliver.matched, "trace": trace, "set": deliver.set, "remove": deliver.remove, "defaults": deliver.defaults});
     }
     Ok(Json(json!({
         "host": host,
         "request": {
             "matched": request_outcome.matched,
+            "trace": request_trace,
             "overridden": request_outcome.overridden,
             "pass": request_outcome.pass,
             "lookup": request_outcome.lookup,
@@ -288,6 +293,20 @@ async fn cache_rules_import_vcl(
     Json(input): Json<CacheVclImportInput>,
 ) -> Result<Json<Value>, ApiError> {
     let result = crate::cache::import_vcl(&input.vcl)
+        .map_err(|error| ApiError(StatusCode::UNPROCESSABLE_ENTITY, error.to_string()))?;
+    Ok(Json(json!(result)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CacheVclExportInput {
+    rules: Vec<crate::cache::Rule>,
+}
+
+async fn cache_rules_export_vcl(
+    Json(input): Json<CacheVclExportInput>,
+) -> Result<Json<Value>, ApiError> {
+    let result = crate::cache::export_vcl(&input.rules)
         .map_err(|error| ApiError(StatusCode::UNPROCESSABLE_ENTITY, error.to_string()))?;
     Ok(Json(json!(result)))
 }

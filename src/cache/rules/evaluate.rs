@@ -242,8 +242,19 @@ impl CompiledRules {
     /// Evaluates the request and hash rules without counting them.
     pub fn decide<'r>(
         &'r self,
+        current: RuleView,
+        skip_cookie_guards: bool,
+    ) -> RequestDecision<'r> {
+        self.decide_with(current, skip_cookie_guards, |_, _, _| {})
+    }
+
+    /// `seen` gets each rule just before it is tested, with the request as that rule sees it.
+    #[inline]
+    fn decide_with<'r>(
+        &'r self,
         mut current: RuleView,
         skip_cookie_guards: bool,
+        mut seen: impl FnMut(&'r CompiledRule, &RuleView, &VclChoices),
     ) -> RequestDecision<'r> {
         let mut decision = RequestDecision::default();
         let mut owners = Owners::default();
@@ -255,6 +266,7 @@ impl CompiledRules {
                 break;
             }
             for (index, rule) in rules.iter().enumerate() {
+                seen(rule, &current, &choices);
                 if !rule.matches_with_flow(&current, None, &mut choices) {
                     continue;
                 }
@@ -358,6 +370,7 @@ impl CompiledRules {
         status: StatusCode,
         headers: &HeaderMap,
         count: bool,
+        mut seen: impl FnMut(&'r CompiledRule, &HeaderMap, &VclChoices),
         mut matched: impl FnMut(&'r CompiledRule),
         mut ignored: impl FnMut(&'static str, &'r CompiledRule, &'r CompiledRule),
     ) -> ResponseOverrides {
@@ -367,6 +380,7 @@ impl CompiledRules {
         let mut current = std::borrow::Cow::Borrowed(headers);
         let mut choices = vec![NO_BRANCH; self.choices];
         for rule in &self.response {
+            seen(rule, &current, &choices);
             if !rule.matches_with_flow(request, Some((status, &current)), &mut choices) {
                 continue;
             }
@@ -426,12 +440,14 @@ impl CompiledRules {
         status: StatusCode,
         headers: &mut HeaderMap,
         count: bool,
+        mut seen: impl FnMut(&'r CompiledRule, &HeaderMap, &VclChoices),
         mut matched: impl FnMut(&'r CompiledRule),
         mut applied: impl FnMut(&'r RuleAction),
     ) {
         let mut header_owners = HeaderOwners::default();
         let mut choices = vec![NO_BRANCH; self.choices];
         for rule in &self.deliver {
+            seen(rule, headers, &choices);
             if !rule.matches_with_flow(request, Some((status, headers)), &mut choices) {
                 continue;
             }
@@ -477,11 +493,19 @@ impl CompiledRules {
         if self.response.is_empty() {
             return ResponseOverrides::NONE;
         }
-        self.run_response(request, status, headers, true, |_| {}, |_, _, _| {})
+        self.run_response(
+            request,
+            status,
+            headers,
+            true,
+            |_, _, _| {},
+            |_| {},
+            |_, _, _| {},
+        )
     }
     pub fn deliver(&self, request: &RuleView, status: StatusCode, headers: &mut HeaderMap) {
         if !self.deliver.is_empty() {
-            self.run_deliver(request, status, headers, true, |_| {}, |_| {});
+            self.run_deliver(request, status, headers, true, |_, _, _| {}, |_| {}, |_| {});
         }
     }
 
@@ -499,6 +523,7 @@ impl CompiledRules {
             status,
             headers,
             count,
+            |_, _, _| {},
             |rule| matched.push(info(rule)),
             |aspect, winner, rule| ignored.push(overridden(aspect, winner, rule)),
         );
@@ -523,6 +548,7 @@ impl CompiledRules {
             status,
             &mut headers.clone(),
             count,
+            |_, _, _| {},
             |rule| matched.push(info(rule)),
             |action| {
                 let (kind, name, value) = match action {

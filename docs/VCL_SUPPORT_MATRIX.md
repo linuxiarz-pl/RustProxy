@@ -178,7 +178,7 @@ These capabilities exist in RustProxy's JSON/graphical cache rules but should **
 | **Strip cookies, keep** selected names | VCL importer accepts only `unset req.http.Cookie` for whole-header removal. |
 | **Strip query params** or **keep only** listed params | Only a specific tracking-parameter `regsuball(req.url,...)` form is imported, always with a warning. |
 | **Hash cookie** by name | Graphical-only; `hash_data(regsub(...))` is not imported. |
-| **Default header** (set if absent) | Available graphically; VCL `if (!resp.http.X) set ...` may import through basic header-existence guards, but exact graphical ownership/precedence is not guaranteed as a round trip. |
+| **Default header** (set if absent) | Available graphically and as `rustproxy.default_header("X", "value")`. |
 | **Ignore backend Cache-Control** | Graphical storage-policy override; not the same as a plain VCL `unset beresp.http.Cache-Control`. |
 | Scoped global rules, per-Vhost rules, ignore global rules | Stored in RustProxy config, not in VCL source text; imported VCL uses the editor's scope. |
 | Global/per-vhost static Cookie/`Vary` options | Configuration switches, not VCL statements. |
@@ -197,7 +197,7 @@ These capabilities exist in RustProxy's JSON/graphical cache rules but should **
 | Varnish ESI, VCL body manipulation, edge includes, custom streaming hooks | **Not implemented** | No VCL capability to parse/modify response bodies. Use separate native transforms only where explicitly supported. |
 | Varnish backend retries, directors, storage stevedores, clustering/sharding via VCL | **Not implemented as VCL** | RustProxy has independent load balancing/upstream pools and HOT/COLD storage. |
 | Dynamic expressions, direct filesystem calls, networking from VCL, custom system functions | **Not implemented by design of the rule model** | No executable user-defined code or side effects at the VCL layer. |
-| Exact VCL export/import round-trip | **Not supported** | Export is an explanatory preview. Back up canonical JSON/configuration instead. |
+| Exact VCL export/import round-trip | **Implemented** | Graphical rules and imported blocks, with `rustproxy.*` calls where VCL has no exact form. See [VCL](VCL.md#exact-vcl-export-and-rustproxy-extensions). Comments and formatting of imported VCL are not kept. |
 
 The labels above distinguish explicit product limits from missing work; **not implemented** does *not* assert that a future release will implement a feature.
 

@@ -98,6 +98,8 @@ fn admin_app_javascript() -> &'static str {
             include_str!("web/integrations.js"),
             include_str!("web/acl-picker.js"),
             include_str!("web/cache-status-picker.js"),
+            include_str!("web/cache-rule-flow.js"),
+            include_str!("web/cache-rule-text.js"),
             include_str!("web/cache-rules.js"),
             include_str!("web/policy-presets.js"),
             include_str!("web/policy.js"),
@@ -310,6 +312,10 @@ pub fn router(state: Arc<App>) -> Router {
         .route(
             "/api/cache/rules/import-vcl",
             post(cache_rules_import_vcl).layer(DefaultBodyLimit::max(300 * 1024)),
+        )
+        .route(
+            "/api/cache/rules/export-vcl",
+            post(cache_rules_export_vcl).layer(DefaultBodyLimit::max(1024 * 1024)),
         )
         .route(
             "/api/policy/import-haproxy",

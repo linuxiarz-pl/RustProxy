@@ -5312,9 +5312,7 @@ sub vcl_recv {
                     <p class="fine" data-i18n="cacheGuideStatusRestriction">RustProxy currently stores only HTTP 200
                         responses. A TTL rule for 404/301 does not enable caching of those statuses; the former 404
                         template was removed to avoid suggesting otherwise.</p>
-                    <p class="fine" data-i18n="cacheGuideVclPreviewWarning">VCL export is a readable preview, not a
-                        lossless round-trip. If import reports warnings, rules are not added until you explicitly accept
-                        the partial result. Editing the source or closing the importer discards any pending import.</p>
+                    <p class="fine" data-i18n="cacheGuideVclPreviewWarning">In the VCL tab all rules can be edited as text that reads back into the same rules. If the text or an import has errors or warnings, nothing is replaced until you correct it or, in the importer, explicitly accept the partial result. Editing the source or closing the importer discards any pending import.</p>
                 </section>
                 <section class="cache-guide-card">
                     <h3 data-i18n="cacheGuideDiagnoseTitle">Why isn't it a HIT?</h3>

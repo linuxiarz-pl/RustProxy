@@ -8,6 +8,72 @@ enum VclToken {
     Str(String),
     Num(String),
     Sym(&'static str),
+    Directive(VclDirective),
+}
+
+/// `# @rule` and `# @block` comments carry what VCL cannot say about a graphical rule.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+struct VclDirective {
+    block: bool,
+    group: Option<String>,
+    id: Option<String>,
+    name: Option<String>,
+    match_any: bool,
+    enabled: Option<bool>,
+    vhosts: Option<Vec<String>>,
+}
+
+fn vcl_directive(comment: &str, line: usize) -> Result<Option<VclDirective>> {
+    let text = comment.trim();
+    let Some((word, mut rest)) = text
+        .split_once(char::is_whitespace)
+        .or((!text.is_empty()).then_some((text, "")))
+        .filter(|(word, _)| matches!(*word, "@rule" | "@block"))
+    else {
+        return Ok(None);
+    };
+    let mut directive = VclDirective {
+        block: word == "@block",
+        ..Default::default()
+    };
+    let mut seen = HashSet::new();
+    loop {
+        rest = rest.trim_start();
+        if rest.is_empty() {
+            break;
+        }
+        let (key, tail) = rest
+            .split_once('=')
+            .ok_or_else(|| anyhow::anyhow!("line {line}: {word} takes key=value settings"))?;
+        let mut values = serde_json::Deserializer::from_str(tail).into_iter::<serde_json::Value>();
+        let value = values
+            .next()
+            .and_then(std::result::Result::ok)
+            .ok_or_else(|| anyhow::anyhow!("line {line}: {word} has an invalid value for {key}"))?;
+        rest = &tail[values.byte_offset()..];
+        ensure!(seen.insert(key), "line {line}: {word} repeats {key}");
+        let invalid = || anyhow::anyhow!("line {line}: {word} does not accept {key}={value}");
+        let text = || value.as_str().map(str::to_owned).ok_or_else(invalid);
+        match (key, directive.block) {
+            ("group", true) => directive.group = Some(text()?),
+            ("id", false) => directive.id = Some(text()?),
+            ("name", false) => directive.name = Some(text()?),
+            ("match", false) => {
+                directive.match_any = match text()?.as_str() {
+                    "any" => true,
+                    "all" => false,
+                    _ => return Err(invalid()),
+                }
+            }
+            ("enabled", _) => directive.enabled = Some(value.as_bool().ok_or_else(invalid)?),
+            ("vhosts", _) => {
+                directive.vhosts =
+                    Some(serde_json::from_value(value.clone()).map_err(|_| invalid())?)
+            }
+            _ => return Err(invalid()),
+        }
+    }
+    Ok(Some(directive))
 }
 
 fn vcl_tokens(source: &str) -> Result<Vec<(VclToken, usize)>> {
@@ -27,8 +93,14 @@ fn vcl_tokens(source: &str) -> Result<Vec<(VclToken, usize)>> {
             continue;
         }
         if byte == b'#' || (byte == b'/' && bytes.get(index + 1) == Some(&b'/')) {
+            let start = index;
             while index < bytes.len() && bytes[index] != b'\n' {
                 index += 1;
+            }
+            if let Some(comment) = source[start..index].strip_prefix('#') {
+                if let Some(directive) = vcl_directive(comment, line)? {
+                    tokens.push((VclToken::Directive(directive), line));
+                }
             }
             continue;
         }

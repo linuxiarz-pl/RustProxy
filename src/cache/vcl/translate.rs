@@ -35,6 +35,11 @@ fn vcl_atom(
     stage: RuleStage,
     negate: bool,
 ) -> std::result::Result<VclAtomResult, String> {
+    if let Some((name, values)) = vcl_call(tokens)? {
+        return Ok(VclAtomResult {
+            condition: vcl_call_condition(name, values, stage, negate)?,
+        });
+    }
     let ident = match tokens.first() {
         Some(VclToken::Ident(value)) => value.as_str(),
         other => return Err(format!("unsupported condition {other:?}")),
@@ -226,6 +231,7 @@ fn vcl_actions(
         .map(|token| match token {
             VclToken::Ident(value) | VclToken::Str(value) | VclToken::Num(value) => value.clone(),
             VclToken::Sym(symbol) => (*symbol).to_owned(),
+            VclToken::Directive(_) => "@rule".to_owned(),
         })
         .collect();
     let first = words
@@ -389,7 +395,7 @@ fn vcl_actions(
                 name if name.starts_with("beresp.http.") => {
                     if let (Some(VclToken::Str(value)), 4) = (tokens.get(3), tokens.len()) {
                         Ok(vec![RuleAction::SetBackendHeader {
-                            name: name[12..].to_owned(),
+                            name: words[1][12..].to_owned(),
                             value: value.clone(),
                         }])
                     } else {
@@ -409,7 +415,7 @@ fn vcl_actions(
                 }
                 Some(word) if word.starts_with("beresp.http.") => {
                     Ok(vec![RuleAction::RemoveBackendHeader {
-                        name: word[12..].to_owned(),
+                        name: words[1][12..].to_owned(),
                     }])
                 }
                 Some(word) => Err(format!("unset {word} is not supported")),

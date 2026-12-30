@@ -2,6 +2,7 @@
 enum VclStatement {
     If(Vec<(Option<VclExpr>, Vec<VclStatement>)>, usize),
     Simple(Vec<VclToken>, usize),
+    Directive(VclDirective, usize),
 }
 
 #[derive(Debug, Clone)]
@@ -77,6 +78,15 @@ impl VclParser {
     }
     fn statement(&mut self) -> Result<VclStatement> {
         let line = self.line();
+        if let Some(VclToken::Directive(directive)) = self.peek() {
+            let directive = directive.clone();
+            self.next();
+            ensure!(
+                !directive.block,
+                "line {line}: @block belongs before a sub, not inside it"
+            );
+            return Ok(VclStatement::Directive(directive, line));
+        }
         if self.is_ident("if") {
             self.next();
             let mut branches = vec![(Some(self.condition()?), self.block()?)];
@@ -170,7 +180,14 @@ impl VclParser {
             return Ok(expr);
         }
         let mut atom = Vec::new();
+        let call =
+            matches!(self.peek(), Some(VclToken::Ident(name)) if name.starts_with("rustproxy."));
         while let Some(token) = self.peek() {
+            if call && token == &VclToken::Sym(")") && atom.get(1) == Some(&VclToken::Sym("(")) {
+                self.next();
+                atom.push(VclToken::Sym(")"));
+                break;
+            }
             if matches!(
                 token,
                 VclToken::Sym("&&") | VclToken::Sym("||") | VclToken::Sym(")")

@@ -1,6 +1,6 @@
 # VCL import: supported instructions and exact effects
 
-This guide describes the VCL **subset implemented by RustProxy 0.42.1**, not the full Varnish Configuration Language. It is based on the VCL importer and cache-rule engine. Importing VCL **converts statements into graphical cache rules (which must then be saved)**; RustProxy does not execute arbitrary VCL text at request time. Unsupported instructions may be skipped with warnings or cause a parse error; they are not executed as Varnish code. **In the graphical importer, warnings pause conversion:** no rules are added until you explicitly choose **Add partial import (reviewed)**. Even after adding, you must separately save the configuration. The read-only VCL export for ordinary flat rules is a human-oriented preview, **not** a lossless backup or a guaranteed re-importable VCL program. Structured VCL imports use a JSON preview/export that preserves their control flow.
+This guide describes the VCL **subset implemented by RustProxy 0.42.1**, not the full Varnish Configuration Language. It is based on the VCL importer and cache-rule engine. Importing VCL **converts statements into graphical cache rules (which must then be saved)**; RustProxy does not execute arbitrary VCL text at request time. Unsupported instructions may be skipped with warnings or cause a parse error; they are not executed as Varnish code. **In the graphical importer, warnings pause conversion:** no rules are added until you explicitly choose **Add partial import (reviewed)**. Even after adding, you must separately save the configuration. The **VCL** tab writes the rules as text that the importer reads back into exactly the same rules; see [Exact VCL export](#exact-vcl-export-and-rustproxy-extensions).
 
 For a short operational reference inside the panel, open **Cache & VCL guide** from **Settings / Cache**, the ordinary **Vhost / Cache** editor or **Docker vhosts / Cache**. The same modal works in all three places; example VCL is pasted into the importer of the editor that opened the guide, and the modal labels that scope. The modal shows the current compatibility-mode, fallback-TTL and grace settings, explains `Vary` and header mutations with examples, and identifies unsupported Varnish hooks. It complements this exact syntax reference; it does not execute VCL or save settings.
 
@@ -120,9 +120,9 @@ the same import is used locally and globally.
 
 Keep the complete import together. The panel moves, copies, enables, disables,
 removes and assigns Vhosts to the whole group. Copies receive fresh group IDs.
-Branch structure is read-only in the graphical editor; edit the original VCL
-and replace its import to change that structure. The JSON preview/export keeps
-the metadata, whereas the ordinary flat-rule VCL preview cannot represent it.
+Branch structure is read-only in the graphical editor; change it with **Edit
+block as VCL** or in the **VCL** tab. The VCL export and the rule
+JSON both keep the whole block.
 Configuration validation rejects incomplete or reordered groups, cross-hook
 references, mixed enable/scope states and invalid branch ancestry before
 activation. Rules without `vcl_flow` retain independent sequential evaluation.
@@ -130,6 +130,38 @@ activation. Rules without `vcl_flow` retain independent sequential evaluation.
 New control-flow configurations require 0.42.0 or newer. For rollback, restore
 the pre-upgrade configuration; deleting metadata would make guarded actions
 unconditional. Keep the original VCL source alongside a full JSON backup.
+
+## Exact VCL export and RustProxy extensions
+
+The **VCL** tab, **Edit as VCL** in an open rule and `POST /api/cache/rules/export-vcl` write graphical rules and imported blocks as VCL that the importer turns back into the same rules: conditions, actions, order, IDs, names, on/off state and Vhosts. The server reads its own text back and reports the result as `lossless`. Comments and formatting of VCL that you imported are not kept.
+
+```vcl
+sub vcl_recv {
+    # @rule id="account" name="Account: bypass" enabled=false
+    if (rustproxy.path.prefix("/account", "/cart") && req.method == "GET") {
+        return (pass);
+    }
+}
+```
+
+- `# @rule` describes the one `if` after it, which becomes a graphical rule. Settings: `id`, `name`, `enabled`, `vhosts=["id"]` and `match="any"` (only for fewer than two conditions). Values are written as in JSON. The conditions are joined only by `&&` or only by `||`; `if (true)` means no conditions. There is no `else` and no nested `if`. A rule with an error is skipped as a whole, with a warning.
+- `# @block group="..."` before a `sub` marks an imported block; `enabled` and `vhosts` apply to all of it. Consecutive hooks with the same line are one block. `# @rule` inside it only gives the `id` and `name` of a step.
+- VCL without these comments is imported as before. In a text with `# @rule` lines, plain statements between them become blocks.
+
+The text is meant for RustProxy. Standard statements are used only where they mean the same; stock Varnish does not know the calls below:
+
+| Call | Meaning |
+|---|---|
+| `rustproxy.<field>.<operator>("value", ...)` | A graphical condition, true when one of the values matches. Fields: `host`, `url`, `path`, `extension`, `method`, `query`, `header`, `cookie`, `client_ip`, `status`, `content_type`, `response_header`. Operators: `equals`, `prefix`, `suffix`, `contains`, `glob`, `regex`, `exists`, `cidr`. For `query`, `header`, `cookie` and `response_header` the first value is the name. |
+| `rustproxy.pass()`, `.cookie_pass()`, `.lookup()` | The decision without ending the stage; `return (...)` also ends it. |
+| `rustproxy.stop()` | Ends the stage without a decision, unlike `return (hash)`, which allows lookup with cookies. |
+| `rustproxy.keep_cookies("a", ...)` | Removes all other request cookies. |
+| `rustproxy.strip_query("utm_*", ...)`, `.keep_query("id", ...)` | Removes the listed query parameters (all without a list), or all others. |
+| `rustproxy.hash_header("X")`, `.hash_cookie("lang")` | Adds a request header or cookie to the cache key. |
+| `rustproxy.ignore_cache_control()` | Ignores the backend `Cache-Control` for storage; the client still gets it. |
+| `rustproxy.store_compression("zstd")` | Stored compression that has no VCL form. |
+| `rustproxy.default_header("X", "value")` | Sets a response header only when it is missing. |
+| `rustproxy.set_request_header`, `.remove_request_header`, `.set_backend_header`, `.remove_backend_header`, `.set_header`, `.remove_header` | For header names that cannot be written as `req.http.Name`. |
 
 ## `Vary`: before or after the cache?
 
@@ -222,7 +254,7 @@ Use `unset req.http.Cookie;` only when the origin does not need **any** cookies 
 
 ## Test an imported rule set
 
-1. Import VCL in the appropriate global or per-vhost Rules editor. With warnings the importer **does not add the converted rules automatically**. Read each warning; either revise the VCL and rerun or explicitly click **Add partial import (reviewed)**. No VCL is executed directly at runtime. The resulting rules are still unsaved until you save the settings. Closing the importer or modifying its source invalidates any outstanding parse result; an older API response cannot add rules after cancellation. Do not treat **Copy as VCL** as a backup/round trip; use RustProxy configuration exports for exact rules.
+1. Import VCL in the appropriate global or per-vhost Rules editor. With warnings the importer **does not add the converted rules automatically**. Read each warning; either revise the VCL and rerun or explicitly click **Add partial import (reviewed)**. No VCL is executed directly at runtime. The resulting rules are still unsaved until you save the settings. Closing the importer or modifying its source invalidates any outstanding parse result; an older API response cannot add rules after cancellation. For a full backup use the RustProxy configuration export: the VCL text holds only the rules of one editor.
 2. Expand **Test a request** (two compact sections: HTTP request and backend response) in the global, ordinary-vhost or Docker-vhost Rules editor. Supply URL or path, method, Cookie/other request headers, client IP, example backend status and headers (`Cache-Control`, `Vary`, `Set-Cookie`); inspect matched/suppressed rules, backend header edits, cacheability, TTL/grace and deliver actions. The global tester previews unsaved global rules with the selected vhost's saved rules; a local tester previews unsaved vhost rules with saved applicable global rules, unless **Ignore global cache rules** is enabled. For a path-only test the current local hostname is sent as `Host` if no explicit Host header was provided; full URLs and explicit Host headers win. The tester does **not** simulate other unsaved cache settings and does **not** send a request to the backend. A not-yet-saved vhost may lack its saved settings in the preview. Use real HTTP requests for final HIT/MISS verification.
 3. Save the rules, then send the same `GET` twice (and change one `Vary` dimension) against a real reverse-proxy vhost. Inspect `X-Cache` / `X-Cache-Reason` or `Server-Timing`, depending on enabled diagnostics, plus the **actual delivered headers**. A response can be a MISS yet remain ineligible for storage.
 4. Test session cookies, `Authorization`, privacy directives, compressed variants, HIT versus BYPASS and global versus per-vhost conflicts before production. If the origin's behavior differs by a header, verify the correct `Vary` is present in both the internal storage decision and the downstream response.

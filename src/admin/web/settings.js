@@ -328,6 +328,7 @@
     const importer = guideEditor?.isConnected ? guideEditor.querySelector(".cache-rules-import") : null;
     const editor = importer?.querySelector("textarea");
     if (!source || !editor) { toast(t("cacheGuideImporterUnavailable"), true); return; }
+    guideEditor.dispatchEvent(new Event("cache-rules-import"));
     editor.value = [editor.value.trim(), source].filter(Boolean).join("\n\n");
     editor.dispatchEvent(new Event("input", { bubbles: true }));
     importer.hidden = false;

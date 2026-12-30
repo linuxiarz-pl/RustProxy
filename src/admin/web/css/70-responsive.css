@@ -913,6 +913,31 @@
 }
 
 @media (max-width:620px) {
+  .cache-trace-track {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .cache-trace-node {
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-items: center;
+    padding: 9px 11px;
+    text-align: left;
+  }
+
+  .cache-trace-node>div {
+    justify-self: stretch;
+  }
+
+  .cache-trace-node+.cache-trace-node::before {
+    top: -11px;
+    left: 21px;
+    width: 0;
+    height: 10px;
+    border-top: 0;
+    border-left: 1px solid var(--separator);
+  }
+
   .nav {
     min-width: 0;
   }

@@ -2935,6 +2935,60 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   gap: 2px;
 }
 
+.cache-trace-strip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  width: auto;
+  min-height: 0;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: var(--rp-radius-nested, 0px);
+  background: none;
+  cursor: pointer;
+}
+
+.cache-trace-strip:hover {
+  border-color: var(--border-hover);
+  background: var(--panel2);
+}
+
+.cache-trace-step {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid transparent;
+  border-radius: var(--rp-radius-nested, 0px);
+  color: var(--separator);
+}
+
+.cache-trace-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.cache-trace-step.is-on {
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.cache-trace-step.is-cached {
+  border-color: var(--pill-live-line);
+  color: var(--green);
+}
+
+.cache-trace-step.is-bypass {
+  border-color: var(--warn-line);
+  color: var(--accent);
+}
+
+.cache-rule.is-disabled .cache-trace-strip {
+  opacity: .55;
+}
+
 .cache-rule-note {
   padding: 0 10px 8px 34px;
 }
@@ -4279,6 +4333,179 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   overflow: hidden;
 }
 
+.cache-rules-view,
+.cache-rules-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.cache-rules-view[hidden] {
+  display: none;
+}
+
+.cache-rules .settings-tabs.cache-rules-views {
+  margin: 0;
+}
+
+.cache-rules-text>:is(p, .form-actions) {
+  margin: 0;
+}
+
+.cache-rules-text>textarea {
+  width: 100%;
+  margin: 0;
+  font: 12px/1.5 var(--mono);
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+  resize: vertical;
+}
+
+.cache-rules-text .cache-trace-outcome {
+  margin: 0;
+  font-size: 12px;
+}
+
+.cache-rules-warnings button {
+  width: auto;
+  min-height: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+
+.cache-rules-result-line.is-removed>strong {
+  color: var(--red);
+}
+
+.cache-rule-section>button {
+  justify-self: start;
+}
+
+.cache-trace-dialog {
+  width: calc(min(980px, 100vw - 24px) / var(--ui-scale, 1));
+  overflow: hidden;
+}
+
+.cache-trace-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.cache-trace-track {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cache-trace-track:empty {
+  display: none;
+}
+
+.cache-trace-node {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 7px;
+  min-width: 0;
+  padding: 11px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--rp-radius-nested, 0px);
+  background: var(--panel);
+  text-align: center;
+}
+
+.cache-trace-node+.cache-trace-node::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -17px;
+  width: 16px;
+  border-top: 1px solid var(--separator);
+}
+
+.cache-trace-node>.cache-trace-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.cache-trace-node>div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cache-trace-node strong {
+  font-size: 12px;
+}
+
+.cache-trace-node span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+}
+
+.cache-trace-node.is-cached {
+  border-color: var(--pill-live-line);
+}
+
+.cache-trace-node.is-cached>.cache-trace-icon {
+  color: var(--green);
+}
+
+.cache-trace-node.is-bypass {
+  border-color: var(--warn-line);
+}
+
+.cache-trace-node.is-bypass>.cache-trace-icon {
+  color: var(--accent);
+}
+
+.cache-trace-node.is-skipped {
+  border-style: dashed;
+}
+
+.cache-trace-node.is-skipped :is(.cache-trace-icon, strong) {
+  color: var(--muted);
+}
+
+.cache-trace-node.is-current {
+  border-color: var(--accent);
+  background: var(--panel2);
+}
+
+.cache-trace-result {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.cache-trace-result>p {
+  margin: 0;
+}
+
+.cache-trace-result .is-error {
+  color: var(--red);
+}
+
+.cache-trace-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
 .cache-guide-dialog-heading {
   justify-content: space-between;
 }
@@ -4419,7 +4646,8 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 #panel-settings .settings-tabs.sub-tabs,
 #panel-tls .settings-tabs.certificate-tabs,
 #panel-traffic .settings-tabs.traffic-tabs,
-#panel-metrics-history .settings-tabs.mh-tabs {
+#panel-metrics-history .settings-tabs.mh-tabs,
+.cache-rules .settings-tabs.cache-rules-views {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
@@ -4436,7 +4664,8 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 #panel-settings .settings-tabs.sub-tabs button,
 #panel-tls .settings-tabs.certificate-tabs button,
 #panel-traffic .settings-tabs.traffic-tabs button,
-#panel-metrics-history .settings-tabs.mh-tabs button {
+#panel-metrics-history .settings-tabs.mh-tabs button,
+.cache-rules .settings-tabs.cache-rules-views button {
   width: auto;
   min-width: 0;
   margin-bottom: 0;
@@ -4454,7 +4683,8 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 #panel-settings .settings-tabs.sub-tabs button:hover,
 #panel-tls .settings-tabs.certificate-tabs button:hover,
 #panel-traffic .settings-tabs.traffic-tabs button:hover,
-#panel-metrics-history .settings-tabs.mh-tabs button:hover {
+#panel-metrics-history .settings-tabs.mh-tabs button:hover,
+.cache-rules .settings-tabs.cache-rules-views button:hover {
   background: color-mix(in srgb, var(--panel2) 72%, transparent);
   border-color: color-mix(in srgb, var(--line) 88%, transparent);
   color: var(--text);
@@ -4463,7 +4693,8 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
 #panel-settings .settings-tabs.sub-tabs button[aria-selected=true],
 #panel-tls .settings-tabs.certificate-tabs button[aria-selected=true],
 #panel-traffic .settings-tabs.traffic-tabs button[aria-selected=true],
-#panel-metrics-history .settings-tabs.mh-tabs button[aria-selected=true] {
+#panel-metrics-history .settings-tabs.mh-tabs button[aria-selected=true],
+.cache-rules .settings-tabs.cache-rules-views button[aria-selected=true] {
   border-color: color-mix(in srgb, var(--green) 34%, var(--line));
   background: color-mix(in srgb, var(--green) 12%, var(--panel));
   color: var(--text);
@@ -4471,19 +4702,19 @@ html[data-dashboard-density=normal] #panel-overview .stat>span,
   box-shadow: none;
 }
 
-html[data-corner-style=square] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button) {
+html[data-corner-style=square] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button, .cache-rules .settings-tabs.cache-rules-views button) {
   border-radius: 0 !important;
 }
 
-html[data-corner-style=subtle] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button) {
+html[data-corner-style=subtle] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button, .cache-rules .settings-tabs.cache-rules-views button) {
   border-radius: 4px !important;
 }
 
-html[data-corner-style=rounded] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button) {
+html[data-corner-style=rounded] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button, .cache-rules .settings-tabs.cache-rules-views button) {
   border-radius: 8px !important;
 }
 
-html[data-corner-style=extra] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button) {
+html[data-corner-style=extra] :is(#panel-settings .settings-tabs.sub-tabs button, #panel-tls .settings-tabs.certificate-tabs button, #panel-traffic .settings-tabs.traffic-tabs button, #panel-metrics-history .settings-tabs.mh-tabs button, .cache-rules .settings-tabs.cache-rules-views button) {
   border-radius: 12px !important;
 }
 
@@ -6589,7 +6820,7 @@ html[data-button-style=compact] .settings-tabs button {
   font-size: 11px;
 }
 
-html[data-button-style=compact] :is(#panel-settings .settings-tabs.sub-tabs, #panel-tls .settings-tabs.certificate-tabs, #panel-traffic .settings-tabs.traffic-tabs, #panel-metrics-history .settings-tabs.mh-tabs) button {
+html[data-button-style=compact] :is(#panel-settings .settings-tabs.sub-tabs, #panel-tls .settings-tabs.certificate-tabs, #panel-traffic .settings-tabs.traffic-tabs, #panel-metrics-history .settings-tabs.mh-tabs, .cache-rules .settings-tabs.cache-rules-views) button {
   padding: 4px 12px;
 }
 

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "RustProxy Administration API",
-    "version": "0.55.2",
+    "version": "0.56.0",
     "description": "Administration API for the active panel origin. Sign in through the panel; the same-origin HttpOnly cookie authenticates all private operations. Mutations also require the exact Origin, X-RustProxy-Request: 1 and a session-bound X-CSRF-Token. Loopback HTTP is the default; Settings can enable HTTPS before using a non-loopback administration bind. This document contains no live configuration or credentials. Object schemas marked extensible are summaries: full configuration validation is authoritative in Rust. The API also permits explicitly scoped GeneralApiBearer tokens on a narrow route allowlist, with RO/RW and source CIDR checks; API-token management and Prometheus-token management are browser-session-only."
   },
   "servers": [
@@ -9590,6 +9590,39 @@
           }
         }
       },
+      "CacheVclExportRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rules"
+        ],
+        "properties": {
+          "rules": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "$ref": "#/components/schemas/CacheRule"
+            }
+          }
+        }
+      },
+      "CacheVclExportResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "vcl",
+          "lossless"
+        ],
+        "properties": {
+          "vcl": {
+            "type": "string"
+          },
+          "lossless": {
+            "type": "boolean",
+            "description": "The importer reads the text back into exactly the same rules."
+          }
+        }
+      },
       "CacheVclImportRequest": {
         "type": "object",
         "required": [
@@ -18367,7 +18400,7 @@
           "Cache"
         ],
         "operationId": "post_api_cache_rules_test",
-        "description": "Evaluates saved or draft global/vhost cache rules for a test request (and optional backend response) without sending traffic or counting matches. Returns matched rules per stage, overridden rule actions, the rewritten URL, cookies, cache key variants, TTL/grace and the cache decision.",
+        "description": "Evaluates saved or draft global/vhost cache rules for a test request (and optional backend response) without sending traffic or counting matches. The trace of each stage lists the rules in the order they were tested, with the result of every condition; rules after the end of a stage are absent. Returns matched rules per stage, overridden rule actions, the rewritten URL, cookies, cache key variants, TTL/grace and the cache decision.",
         "parameters": [
           {
             "name": "Origin",
@@ -18500,7 +18533,7 @@
           "Cache"
         ],
         "operationId": "post_api_cache_rules_import_vcl",
-        "description": "Parses vcl_recv/vcl_hash, vcl_backend_response/vcl_fetch and vcl_deliver and converts supported statements into cache rules. Unsupported statements are returned as warnings; nothing is saved. Since 0.42.0, every fresh import is returned as a complete vcl_flow group preserving if/elsif/else selection and nested branch execution. Preserve all returned rows and their metadata together. Warnings still require review before accepting a partial import; no rules are saved by this endpoint. JSON is the lossless export format for these groups.",
+        "description": "Parses vcl_recv/vcl_hash, vcl_backend_response/vcl_fetch and vcl_deliver and converts supported statements into cache rules. Unsupported statements are returned as warnings; nothing is saved. Since 0.42.0, every fresh import is returned as a complete vcl_flow group preserving if/elsif/else selection and nested branch execution. Preserve all returned rows and their metadata together. Warnings still require review before accepting a partial import; no rules are saved by this endpoint. @rule and @block comments written by export-vcl restore the exact rules.",
         "parameters": [
           {
             "name": "Origin",
@@ -18548,6 +18581,138 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CacheVclImportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host, origin or CSRF validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request exceeds the endpoint body limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Configuration/input validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Bounded worker/session/rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Control-plane storage/worker unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cache/rules/export-vcl": {
+      "post": {
+        "summary": "Write cache rules as VCL",
+        "tags": [
+          "Cache"
+        ],
+        "operationId": "post_api_cache_rules_export_vcl",
+        "description": "Writes the given rules (saved or draft) as VCL that import-vcl reads back into the same rules, with IDs, names, states, Vhosts, order and vcl_flow blocks. Standard statements are used where they mean the same; other conditions and actions are rustproxy.* calls. The server verifies this and returns the result in lossless. Nothing is saved.",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Exact http://HOST:ADMIN_PORT. Set automatically by same-origin browser POST/PUT/DELETE."
+          },
+          {
+            "name": "X-RustProxy-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "GeneralApiBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CacheVclExportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "VCL text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CacheVclExportResponse"
                 }
               }
             }

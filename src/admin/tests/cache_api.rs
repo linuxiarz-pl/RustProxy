@@ -245,3 +245,68 @@ async fn cache_rule_tester_reports_cookie_guard_relaxation_and_shared_static_gua
     assert_eq!(data["response"]["reason_class"], "response");
     store.close().await;
 }
+
+#[tokio::test]
+async fn cache_rules_export_as_vcl_and_import_unchanged() {
+    let (router, _store, _dir, secret, csrf) = fixture().await;
+    let cookie = format!("{}={secret}", auth::COOKIE_NAME);
+    let post = |path: &str, cookie: Option<&str>, body: serde_json::Value| {
+        let mut builder = request(path)
+            .method("POST")
+            .header("origin", "http://127.0.0.1:9090")
+            .header("x-rustproxy-request", "1")
+            .header("x-csrf-token", csrf.as_str())
+            .header("content-type", "application/json");
+        if let Some(cookie) = cookie {
+            builder = builder.header("cookie", cookie);
+        }
+        router
+            .clone()
+            .oneshot(builder.body(Body::from(body.to_string())).unwrap())
+    };
+    let export = "/api/cache/rules/export-vcl";
+    let rules = serde_json::json!([{
+        "id": "account", "name": "Account", "enabled": false, "stage": "request", "match": "all",
+        "conditions": [{"field": "path", "operator": "prefix", "values": ["/account"]}],
+        "actions": [{"type": "strip_query"}], "stop": true, "vhosts": ["shop"]
+    }]);
+    let denied = post(export, None, serde_json::json!({"rules": rules}))
+        .await
+        .unwrap();
+    assert_eq!(denied.status(), StatusCode::UNAUTHORIZED);
+    let invalid = post(
+        export,
+        Some(&cookie),
+        serde_json::json!({"rules": [{"id": "x", "actions": []}]}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(invalid.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    let read = |response: axum::response::Response| async move {
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), 1 << 20)
+            .await
+            .unwrap();
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap()
+    };
+    let written = read(
+        post(export, Some(&cookie), serde_json::json!({"rules": rules}))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(written["lossless"], true);
+    let back = read(
+        post(
+            "/api/cache/rules/import-vcl",
+            Some(&cookie),
+            serde_json::json!({"vcl": written["vcl"]}),
+        )
+        .await
+        .unwrap(),
+    )
+    .await;
+    assert_eq!(back["rules"], rules);
+    assert_eq!(back["warnings"], serde_json::json!([]));
+}
