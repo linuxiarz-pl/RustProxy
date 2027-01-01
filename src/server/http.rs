@@ -233,6 +233,7 @@ enum TlsMode {
     Fixed(Arc<rustls::ServerConfig>, Option<Router>),
 }
 pub struct ConnectionLease {
+    _client: Option<clients::ClientConnection>,
     _permit: OwnedSemaphorePermit,
     metrics: Option<Arc<Metrics>>,
     early: crate::tls::early::EarlyData,

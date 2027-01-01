@@ -57,7 +57,7 @@ The administration listener is HTTP on loopback (`127.0.0.1:9090`) by default an
 | Credential | Scope |
 | --- | --- |
 | Browser session | Full administration. HttpOnly, SameSite=Strict cookie (Secure on HTTPS), absolute lifetime 7-30 days. Writes require matching Origin, `X-CSRF-Token` and `X-RustProxy-Request: 1`. |
-| General API token (`ro` / `rw`) | Created in **Settings / Security / API tokens** (see [API tokens in the panel](#api-tokens-in-the-panel)). Displayed once, stored as a hash, bound to a mandatory IP/CIDR allowlist. Sent as `Authorization: Bearer <token>`. `ro` reads resources and sections; `rw` also writes configuration sections and selected operations. Cannot manage authentication, backups, tokens or certificate credentials. |
+| General API token (`ro` / `rw`) | Created in **Settings / Security / API tokens** (see [API tokens in the panel](#api-tokens-in-the-panel)). Displayed once, stored as a hash, bound to a mandatory IP/CIDR allowlist. Sent as `Authorization: Bearer <token>`. `ro` reads resources and sections, with secrets shown as `[redacted]` (since 0.56.2); `rw` also writes configuration sections and selected operations. Cannot manage authentication, backups, tokens or certificate credentials. |
 | Certificate API key | Key ID + Bearer token limited to specific certificate IDs and actions (reload by default, deploy opt-in). |
 | Prometheus token | Scrape-only credential for the separate exporter; see [Monitoring](MONITORING.md). |
 

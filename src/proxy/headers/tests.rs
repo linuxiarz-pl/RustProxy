@@ -136,3 +136,19 @@ mod tests {
         assert_eq!(headers["x-public"], "allowed");
     }
 }
+
+#[test]
+fn underscore_twins_of_identity_headers_are_removed() {
+    let mut headers = HeaderMap::new();
+    for name in ["remote_user", "x_forwarded_for", "x-forwarded_proto", "x_real_ip", "api_key", "x-app"] {
+        headers.insert(HeaderName::from_static(name), "x".parse().unwrap());
+    }
+    strip_ambiguous_names(&mut headers);
+    assert_eq!(headers.len(), 2);
+    assert!(headers.contains_key("api_key") && headers.contains_key("x-app"));
+    headers.insert(HeaderName::from_static("x_custom_user"), "admin".parse().unwrap());
+    strip_identity_twins(&mut headers, |probe| {
+        probe.remove("x-custom-user");
+    });
+    assert!(!headers.contains_key("x_custom_user") && headers.contains_key("api_key"));
+}

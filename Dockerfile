@@ -35,14 +35,14 @@ USER rustproxy:rustproxy
 
 ENV RUST_LOG=rust_proxy=info,warn \
     RUST_PROXY_DATA_DIR=/var/lib/rustproxy \
-    RUST_PROXY_ADMIN_LISTEN=0.0.0.0:9090 \
+    RUST_PROXY_ADMIN_LISTEN=127.0.0.1:9090 \
     RUST_PROXY_PROXY_LISTEN=0.0.0.0:8080 \
     RUST_PROXY_TLS_LISTEN=0.0.0.0:8443 \
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 VOLUME ["/var/lib/rustproxy"]
 
-EXPOSE 8080 8443 9090
+EXPOSE 8080 8443
 
 ENTRYPOINT ["/usr/local/bin/rust-proxy"]
-CMD ["serve", "--allow-remote-admin"]
+CMD ["serve"]

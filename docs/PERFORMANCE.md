@@ -341,7 +341,7 @@ Process memory is always larger than the configured HOT cache. The HOT size alre
 | Upstream protocol | Prefer HTTP/1.1 keep-alive or HTTP/2 to backends; avoid backends that close every connection. |
 | Health checks | Use intervals of several seconds; frequent probes consume capacity on large installations. |
 | Logging | Keep stored log files on fast local storage and use retention limits on busy servers. |
-| Limits | `--max-connections` (default 512) and `--max-inflight` (default 256) cap concurrency. Raise them on busy servers with enough memory. |
+| Limits | `--max-connections` (default 512) and `--max-inflight` (default 256) cap concurrency. Raise them on busy servers with enough memory. When less than a quarter of the connections is free, a client with more than an eighth of them gets no new ones (since 0.56.2); loopback, trusted proxies and PROXY protocol senders are exempt. |
 | `sendfile` | Set `auto` for Web Services that send files larger than 256 KiB over plain HTTP on Linux: about twice the throughput on the test machine. No effect over HTTPS. |
 | `file_cache` | Keep `auto`. Turn it off only for a Web Service whose files change all the time. |
 | Memory allocator | Keep the default system allocator. See [Memory allocator](#memory-allocator) for when the optional `mimalloc` build is worth its extra memory. |

@@ -323,7 +323,7 @@ docker run -d --name rustproxy \
 docker exec rustproxy rust-proxy admin setup-token
 ```
 
-Inside the image the HTTP frontend binds `0.0.0.0:8080` and administration binds `127.0.0.1:9090`, so publishing port 9090 alone does not expose the panel. For remote administration, enable administration HTTPS with a certificate and an explicit non-loopback listener first, and restrict access with firewall rules.
+Inside the image the HTTP frontend binds `0.0.0.0:8080` and administration binds `127.0.0.1:9090`, so publishing port 9090 alone does not expose the panel. (Images before 0.56.2 listened on all addresses over plain HTTP.) For remote administration, enable administration HTTPS with a certificate and an explicit non-loopback listener first, and restrict access with firewall rules.
 
 - Mount `/var/lib/rustproxy` persistently: it holds SQLite, private keys, certificate profiles and the optional COLD cache.
 - To keep COLD on another disk, mount it as a separate volume (for example `-v /mnt/disk2/rustproxy-cold:/cold`), make it writable for the image user and set the COLD path to `/cold/rustproxy` in the panel; see [Cache](CACHE.md#cold-directory-on-another-disk-since-0510).

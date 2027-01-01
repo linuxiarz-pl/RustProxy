@@ -166,6 +166,7 @@ impl App {
             active_administration_tls_policy,
             active_administration_certificate_files,
             max_inflight,
+            client_connections: Default::default(),
             active_listeners: ArcSwap::from_pointee(active_listeners),
             active_streams: ArcSwap::from_pointee(active_streams),
             stream_metrics: ArcSwap::from_pointee(stream_metrics),

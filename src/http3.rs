@@ -259,6 +259,9 @@ pub async fn serve_until(
     let slots = Arc::new(Semaphore::new(
         bound.settings.max_concurrent_connections as usize,
     ));
+    let clients = crate::server::clients::ClientConnections::new(
+        bound.settings.max_concurrent_connections as usize,
+    );
     let mut tasks = JoinSet::new();
     loop {
         tokio::select! {
@@ -295,6 +298,15 @@ pub async fn serve_until(
                     );
                     incoming.refuse();continue;
                 };
+                let Some(client)=clients.open(peer.ip(),||crate::server::clients::shared_sender(&state.config.load(),peer.ip())) else {
+                    state.metrics.http3_rejected_connections.fetch_add(1,Ordering::Relaxed);
+                    state.metrics.rejected_connections.fetch_add(1,Ordering::Relaxed);
+                    state.logs.push_protocol_error(
+                        "http3_client_connection_limit_rejected", "too many HTTP/3 connections from one client while few are free",
+                        peer, bound.address, "quic", "3", 0, None,
+                    );
+                    incoming.refuse();continue;
+                };
                 let mut config=bound.server_config.clone();
                 let transport = match settings.transport() {
                     Ok(transport) => transport,
@@ -323,6 +335,7 @@ pub async fn serve_until(
                 let idle_close=settings.idle_close_without_requests();
                 let early_data=state.config.load().quic_early_data;
                 tasks.spawn(async move {
+                    let _client=client;
                     let early=crate::tls::early::EarlyData::default();
                     let handshake=async {
                         if !early_data { return connecting.await; }

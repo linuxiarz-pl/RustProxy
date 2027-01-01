@@ -1,6 +1,7 @@
 include!("router.rs");
 include!("access.rs");
 include!("api_token_access.rs");
+include!("redact.rs");
 include!("session.rs");
 include!("preferences.rs");
 include!("dashboard_presets.rs");

@@ -58,7 +58,8 @@ async fn entry(State(state): State<Arc<App>>, request: Request) -> Response {
     observe(state, request).await
 }
 
-async fn dispatch(state: Arc<App>, request: Request, attempt: Option<lean::Attempt>) -> Response {
+async fn dispatch(state: Arc<App>, mut request: Request, attempt: Option<lean::Attempt>) -> Response {
+    headers::strip_ambiguous_names(request.headers_mut());
     let peer = crate::server::conn_peer(request.extensions());
     let local = crate::server::conn_local(request.extensions());
     let (Some(peer), Some(local)) = (peer, local) else {

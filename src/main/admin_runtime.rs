@@ -259,6 +259,9 @@ async fn run(
         .store(store.prometheus_token_hash().await?.map(Arc::new));
     state.acme.restore_renewals(renewal_observations);
     let grace = Duration::from_secs(options.shutdown_timeout_secs);
+    state
+        .client_connections
+        .set_limit(options.max_connections);
     let connection_slots =
         std::sync::Arc::new(tokio::sync::Semaphore::new(options.max_connections));
     let mut listener_supervisor = rust_proxy::listener_supervisor::Supervisor::new(

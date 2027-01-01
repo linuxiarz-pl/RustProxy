@@ -1,3 +1,4 @@
+mod protected;
 include!("config/model.rs");
 include!("config/snapshot.rs");
 include!("config/internal_routing.rs");

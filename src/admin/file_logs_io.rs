@@ -98,6 +98,12 @@ fn sort_by_rotation(sources: &mut [FileLogSource]) {
 }
 
 fn open_file_log(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    if !viewable_log(path) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "only .log and .jsonl files can be viewed",
+        ));
+    }
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
     #[cfg(unix)]

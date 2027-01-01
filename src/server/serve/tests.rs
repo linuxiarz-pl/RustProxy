@@ -91,6 +91,7 @@ mod h2c_tests {
             let local = stream.local_addr().unwrap();
             let permit = Arc::new(Semaphore::new(1)).acquire_owned().await.unwrap();
             let lease = Arc::new(ConnectionLease {
+                _client: None,
                 _permit: permit,
                 metrics: None,
                 early: Default::default(),

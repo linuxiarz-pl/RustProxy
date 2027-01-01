@@ -35,8 +35,9 @@ impl Store {
         Ok(true)
     }
     pub async fn consume_auth_attempt(&self, time: i64) -> Result<bool> {
-        let changed = sqlx::query("UPDATE auth_throttle SET attempts = CASE WHEN window_start <= ? THEN 1 ELSE attempts + 1 END, window_start = CASE WHEN window_start <= ? THEN ? ELSE window_start END WHERE id = 1 AND (window_start <= ? OR attempts < 10)")
+        let changed = sqlx::query("UPDATE auth_throttle SET attempts = CASE WHEN window_start <= ? THEN 1 ELSE attempts + 1 END, window_start = CASE WHEN window_start <= ? THEN ? ELSE window_start END WHERE id = 1 AND (window_start <= ? OR attempts < ?)")
             .bind(time - 60).bind(time - 60).bind(time).bind(time - 60)
+            .bind(super::GLOBAL_ATTEMPTS)
             .execute(&self.pool).await?;
         Ok(changed.rows_affected() == 1)
     }

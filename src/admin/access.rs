@@ -175,6 +175,32 @@ fn trusted_admin_proxy(state: &App, peer: Option<PeerAddr>) -> bool {
     ip.is_loopback() || state.config.load().forwarding.trusted(ip)
 }
 
+/// Address that login attempts are counted for.
+#[derive(Debug, Clone, Copy)]
+struct LoginClient(IpAddr);
+
+/// Behind a trusted proxy this is the last address in `X-Forwarded-For` that is not a proxy.
+fn login_client(state: &App, headers: &HeaderMap, peer: Option<PeerAddr>) -> IpAddr {
+    let Some(peer) = peer else {
+        return IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED);
+    };
+    let address = crate::vhost::canonical_ip(peer.0.ip());
+    if !trusted_admin_proxy(state, Some(peer)) {
+        return address;
+    }
+    let snapshot = state.config.load();
+    headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .filter_map(|value| value.trim().parse::<IpAddr>().ok())
+        .map(crate::vhost::canonical_ip)
+        .filter(|ip| !ip.is_loopback() && !snapshot.forwarding.trusted(*ip))
+        .last()
+        .unwrap_or(address)
+}
+
 fn trusted_admin_forwarded_proto(state: &App, peer: Option<PeerAddr>) -> bool {
     let Some(peer) = peer else {
         return false;

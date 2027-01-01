@@ -2,7 +2,7 @@
 
 `rustproxy.service` is an operator-reviewed deployment example, not an installed or
 tested service. The example includes `ExecReload` so `systemctl reload rustproxy` uses the authenticated CLI soft reload. If using `RUST_PROXY_CONFIG`, configure it in the service EnvironmentFile so both `ExecStart` and `ExecReload` share the same file source. It runs the compiled executable as a dedicated `rustproxy` account,
-uses the public administration profile shown below and grants only the capability needed
+keeps administration on loopback and grants only the capability needed
 for low-port binding. It does not run the proxy as root or grant Docker socket access.
 
 Before installation, run the real Rust acceptance suite, build a release executable,
@@ -27,8 +27,7 @@ as the same service account with `--data-dir /var/lib/rustproxy`. The reference
 uses `ProtectHome=read-only`, so site roots in `/home` and trusted external
 certificates can be read according to Unix permissions, groups and ACLs,
 without overriding the systemd sandbox. The reference binds administration
-to `0.0.0.0:9090`; restrict this to loopback before running on an untrusted
-network, or use administration HTTPS and strict network controls. Use an SSH
+to loopback (`127.0.0.1:9090`). Use an SSH
 tunnel to access a loopback-only admin port remotely. Public HTTP/HTTPS
 listeners remain explicit. For direct remote administration, enable Administration HTTPS and persist
 a non-loopback bind from the panel rather than exposing the plain-HTTP bootstrap listener. For a

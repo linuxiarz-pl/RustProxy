@@ -11,7 +11,14 @@ RustProxy provides several security controls, but it is not a complete Web Appli
 - Public responses carry no `Server` header by default (*Hide completely*), and generated directory listings then omit the RustProxy name and version. Installations with a previously saved *Custom* or *Preserve* policy keep it; change it in the **Client response** settings or per Vhost.
 - Never expose stored logs, OpenAPI, detailed status, full config or backup files anonymously. Keep public Vhosts away from the administration listener except in a carefully reviewed explicit-risk topology.
 
+- **API tokens:** a read-only (`ro`) token gets the configuration without secrets: they are replaced with `[redacted]`. A read-write (`rw`) token sees them and can change what RustProxy publishes, so treat it like the administrator password.
+- **Login attempts** are limited to 10 per minute for each client address (IPv6: each /64), and 300 per minute in total. Behind a trusted proxy the client comes from `X-Forwarded-For`.
+- The log viewer opens only `.log` and `.jsonl` files and their rotated copies. A Web Service cannot publish a directory that holds the RustProxy keys or certificates, and logs cannot be written there.
+
 ## Origin and request trust
+
+- Header names with `_` that equal an identity or forwarding header, such as `Remote_User` or `X_Forwarded_For`, are removed from every request, because CGI, WSGI and PHP do not tell them from `Remote-User`. Other names with `_` pass. On a Vhost **without** authentication in RustProxy, a client can still send `Remote-User` itself.
+- One client cannot take all connections, but many addresses together still can. Use a firewall or an upstream service against distributed attacks.
 
 - Enforce IP/country/DDNS policies, rate limits, HTTP method rules and ordinary Vhost request **Content-Type** deny rules **before** connecting to backends. A Custom location cannot undo a Vhost-level denial. A Content-Type rule is based on the declared request header; a client can omit or mislabel it, so it does not substitute for application or PHP security patches.
 - Private and local backend addresses require deliberate exceptions. Routing to the local administration listener can expose secrets or create routing loops.

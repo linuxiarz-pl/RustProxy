@@ -1,3 +1,4 @@
+mod attempts;
 mod files;
 mod store;
 use crate::{db::Store, runtime::ApiError};
@@ -14,6 +15,7 @@ use http::{header::COOKIE, HeaderMap, StatusCode};
 use rand::{rngs::SysRng, TryRng};
 use sha2::{Digest, Sha256};
 use std::{
+    net::IpAddr,
     path::PathBuf,
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
@@ -25,6 +27,8 @@ use zeroize::Zeroizing;
 
 pub const COOKIE_NAME: &str = "rustproxy_session";
 pub const SESSION_SECONDS: i64 = 30 * 24 * 60 * 60;
+/// Attempts per minute from all addresses together. One address has its own, lower limit.
+const GLOBAL_ATTEMPTS: i64 = 300;
 pub const IDLE_SECONDS: i64 = SESSION_SECONDS;
 #[derive(Clone)]
 pub struct Session {
@@ -40,6 +44,7 @@ pub struct SessionToken {
 }
 pub struct Auth {
     pub store: Store,
+    attempts: attempts::Attempts,
     data_dir: PathBuf,
     setup_token: Option<String>,
     dummy_hash: String,
@@ -152,13 +157,17 @@ impl Auth {
         let dummy_hash = hash_password_offline(random_secret()).await?;
         Ok(Arc::new(Self {
             store,
+            attempts: Default::default(),
             data_dir,
             setup_token,
             dummy_hash,
             workers: Arc::new(Semaphore::new(2)),
         }))
     }
-    async fn attempt(&self) -> Result<(), ApiError> {
+    async fn attempt(&self, client: IpAddr) -> Result<(), ApiError> {
+        if !self.attempts.admit(client) {
+            return Err(failure(StatusCode::TOO_MANY_REQUESTS, "auth.rate_limited"));
+        }
         if !self
             .store
             .consume_auth_attempt(now())
@@ -205,11 +214,12 @@ impl Auth {
     }
     pub async fn setup(
         &self,
+        client: IpAddr,
         supplied_token: &str,
         name: &str,
         password: String,
     ) -> Result<(), ApiError> {
-        self.attempt().await?;
+        self.attempt(client).await?;
         if self.store.admin_record().await.map_err(internal)?.is_some() {
             return Err(failure(StatusCode::CONFLICT, "auth.already_initialized"));
         }
@@ -251,12 +261,13 @@ impl Auth {
     }
     pub async fn login(
         &self,
+        client: IpAddr,
         name: &str,
         password: String,
         previous: Option<&str>,
         session_seconds: i64,
     ) -> Result<SessionToken, ApiError> {
-        self.attempt().await?;
+        self.attempt(client).await?;
         let record = self.store.admin_record().await.map_err(internal)?;
         let candidate = username(name).unwrap_or_default();
         let matches = record.as_ref().is_some_and(|r| r.username == candidate);
@@ -278,6 +289,7 @@ impl Auth {
         }
         let record =
             record.ok_or_else(|| failure(StatusCode::UNAUTHORIZED, "auth.invalid_credentials"))?;
+        self.attempts.clear(client);
         self.store
             .create_browser_session(record.generation, previous, session_seconds)
             .await
@@ -286,11 +298,12 @@ impl Auth {
     }
     pub async fn change_password(
         &self,
+        client: IpAddr,
         session: &Session,
         current: String,
         replacement: String,
     ) -> Result<(), ApiError> {
-        self.attempt().await?;
+        self.attempt(client).await?;
         let record = self
             .store
             .admin_record()

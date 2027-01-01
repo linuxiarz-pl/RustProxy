@@ -88,7 +88,10 @@ static CLOUDFLARE_NETWORKS: LazyLock<Vec<IpNet>> = LazyLock::new(|| {
 });
 
 fn cloudflare_peer(peer: SocketAddr) -> bool {
-    let peer = canonical(peer.ip());
+    cloudflare_address(peer.ip())
+}
+pub(crate) fn cloudflare_address(address: IpAddr) -> bool {
+    let peer = canonical(address);
     CLOUDFLARE_NETWORKS
         .iter()
         .any(|network| network.contains(&peer))

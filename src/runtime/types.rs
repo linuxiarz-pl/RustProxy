@@ -30,6 +30,8 @@ pub struct App {
     pub active_administration_tls_policy: crate::tls::ProtocolPolicy,
     pub active_administration_certificate_files: Option<(String, String)>,
     pub max_inflight: usize,
+    /// Open TCP connections of the public listeners by client.
+    pub client_connections: Arc<crate::server::clients::ClientConnections>,
     pub config: ArcSwap<Snapshot>,
     pub store: Store,
     pub policy: ValidationPolicy,

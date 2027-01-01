@@ -361,6 +361,16 @@ impl Vhost {
         Ok(())
     }
 }
+/// What counts as one client: an IPv4 address or an IPv6 /64, which one customer usually owns.
+pub fn client_network(ip: IpAddr) -> IpAddr {
+    match canonical_ip(ip) {
+        IpAddr::V6(v6) => {
+            let bits = u128::from(v6) & !u128::from(u64::MAX);
+            IpAddr::V6(bits.into())
+        }
+        ip => ip,
+    }
+}
 pub fn canonical_ip(ip: IpAddr) -> IpAddr {
     match ip {
         IpAddr::V6(v6) => v6.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(ip),

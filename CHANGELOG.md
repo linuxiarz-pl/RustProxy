@@ -2,6 +2,21 @@
 
 Release history focused on **features, settings, default behavior, compatibility and fixes**. Changes to internal code structure and preliminary performance experiments are intentionally omitted. Historical descriptions reflect their respective releases; consult the current documentation for the settings available in the latest release.
 
+## 0.56.2 - Security fixes
+
+Update recommended for all installations, above all those with PHP or Forward Auth and those reachable from the Internet.
+
+- **Fix: one client could block all others.** 512 open connections from one address, for example idle HTTP/2, used up `--max-connections`. When less than a quarter is free, a client that holds more than an eighth now gets no new connections. HTTP/3 has the same rule. Loopback, trusted proxies, PROXY protocol senders and, for Vhosts with Cloudflare client IP, Cloudflare are exempt. Attacks from many addresses still need a firewall or an upstream service.
+- **Fix: a logged-in user could fake another identity.** `Remote_User` or `Remote_Groups` with an underscore passed next to the verified `Remote-User`; PHP, CGI and WSGI treat both as one name. Such twins of identity and `X-Forwarded-*` headers are now removed. Other names with `_` still pass.
+- **Fix: PHP received unverified addresses.** `X-Forwarded-*`, `Forwarded` and `X-Real-IP` came straight from the client. PHP now gets the verified values, as proxied backends do, and the identity from Forward Auth and OIDC. `REMOTE_ADDR` was always correct.
+- **Fix: the log viewer could show other files**, such as private keys, when a log path in the configuration pointed to them. Only `.log` and `.jsonl` files and their rotated copies are opened.
+- **Fix: failed logins of one client locked the administrator out.** The limit of 10 attempts per minute now counts for each address, with 300 per minute in total.
+- **Fix: Basic Auth answered `503` to many parallel requests.** A verified password is remembered in memory for 5 minutes as a keyed hash, and forgotten when the configuration is saved.
+- **Changed: read-only API tokens get `[redacted]` instead of secrets** from `/api/config`, its sections and its history. Use a read-write token or `rust-proxy config get` for a complete export.
+- **Changed: the Docker image and the example systemd unit keep administration on loopback**, as the documentation said. **If you open the panel of a container through a published port**, either enable Administration HTTPS with its own listen address first, or start the container with `-e RUST_PROXY_ADMIN_LISTEN=0.0.0.0:9090` and the command `serve --allow-remote-admin` in a trusted network. The installer and the RouterOS image are unchanged.
+- **Check before the update:** a Web Service whose directory contains the RustProxy data directory, or lies in its `secrets` or `certs`, is refused, and so are logs written to those places. The service does not start with such a configuration. Move the files first. Log files with other extensions are still written, but no longer shown in the panel.
+- No data format change; rollback needs no migration.
+
 ## 0.56.1 - Safer minification of JavaScript, HTML and CSS
 
 - **Fix: JavaScript minification no longer changes template literals.** Several spaces or a tab inside a text in backticks could be reduced to one space, in nested template literals and in multi-line ones that open after a `/` on the same line. This changed values in the running code. A JavaScript file that contains a backtick is now delivered without minification, byte for byte; compression and caching work as before. Other JavaScript files are minified as before, and scripts inside HTML were and are not minified.

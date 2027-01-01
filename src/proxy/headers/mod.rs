@@ -67,6 +67,50 @@ pub fn requests_upgrade(headers: &HeaderMap) -> bool {
         .flat_map(|v| v.split(','))
         .any(|v| v.trim().eq_ignore_ascii_case("upgrade"))
 }
+/// CGI, WSGI and PHP turn `-` and `_` into the same variable name. A client could therefore send
+/// `Remote_User` next to, or instead of, the `Remote-User` that the proxy sets or removes.
+pub(crate) fn ambiguous_name(name: &str) -> bool {
+    if !name.contains('_') {
+        return false;
+    }
+    let name = name.replace('_', "-");
+    ["remote-", "x-forwarded-", "x-original-", "x-auth-request-", "x-authentik-", "x-remote-"]
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
+        || matches!(
+            name.as_str(),
+            "x-real-ip" | "x-request-id" | "x-user" | "x-email" | "cf-connecting-ip" | "cf-ipcountry"
+        )
+}
+pub fn strip_ambiguous_names(headers: &mut HeaderMap) {
+    while let Some(name) = headers
+        .keys()
+        .find(|name| ambiguous_name(name.as_str()))
+        .cloned()
+    {
+        headers.remove(name);
+    }
+}
+/// Removes names with `_` for which the same name with `-` is an identity header.
+pub fn strip_identity_twins(headers: &mut HeaderMap, strip: impl Fn(&mut HeaderMap)) {
+    let twins: Vec<HeaderName> = headers
+        .keys()
+        .filter(|name| name.as_str().contains('_'))
+        .filter(|name| {
+            let Ok(twin) = name.as_str().replace('_', "-").parse::<HeaderName>() else {
+                return true;
+            };
+            let mut probe = HeaderMap::new();
+            probe.insert(twin, ::http::HeaderValue::from_static("1"));
+            strip(&mut probe);
+            probe.is_empty()
+        })
+        .cloned()
+        .collect();
+    for name in twins {
+        headers.remove(name);
+    }
+}
 #[cfg(test)]
 include!("tests.rs");
 

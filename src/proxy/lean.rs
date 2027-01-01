@@ -237,7 +237,7 @@ fn parse_request(buf: &mut BytesMut) -> Parsed {
             | http::header::EXPECT
             | http::header::TE
             | http::header::TRAILER => false,
-            _ => name.as_str() != "http2-settings",
+            _ => name.as_str() != "http2-settings" && !headers::ambiguous_name(name.as_str()),
         };
         if !simple {
             restore(buf, raw);
@@ -3093,7 +3093,7 @@ fn simple_stream(
                     | http::header::EXPECT
                     | http::header::TE
                     | http::header::TRAILER
-            )
+            ) && !headers::ambiguous_name(name.as_str())
         });
     request.uri().authority().filter(|_| simple)
 }

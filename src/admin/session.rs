@@ -286,6 +286,7 @@ async fn guard(State(state): State<Arc<App>>, mut request: Request, next: Next) 
     } else {
         None
     };
+    let mut redact_secrets = false;
     let general_api_session =
         if certificate_api_session.is_none() && headers.contains_key(AUTHORIZATION) {
             let bearer = single_header(headers, AUTHORIZATION.as_str())
@@ -317,6 +318,7 @@ async fn guard(State(state): State<Arc<App>>, mut request: Request, next: Next) 
                     "api_token.insufficient_permission",
                 ));
             }
+            redact_secrets = grant.permission != "rw";
             Some(Session {
                 token_hash: hash,
                 csrf: String::new(),
@@ -382,9 +384,15 @@ async fn guard(State(state): State<Arc<App>>, mut request: Request, next: Next) 
     let admin_origin = AdminOrigin {
         secure: scheme == "https",
     };
+    let login_client = LoginClient(login_client(&state, request.headers(), peer));
+    request.extensions_mut().insert(login_client);
     request.extensions_mut().insert(admin_origin);
     request.extensions_mut().insert(transport);
-    let mut response = secure(next.run(request).await);
+    let mut response = next.run(request).await;
+    if redact_secrets && (path == "/api/config" || path.starts_with("/api/config/")) {
+        response = redact_config_response(response).await;
+    }
+    let mut response = secure(response);
     // The running version is only disclosed to an authenticated session or API credential,
     // never on the login page or anonymous responses (the panel may be published on a Vhost).
     if session.is_some() {
@@ -450,12 +458,13 @@ struct PasswordChange {
 }
 async fn setup(
     State(state): State<Arc<App>>,
+    Extension(client): Extension<LoginClient>,
     input: Result<Json<Setup>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Json<Value>, ApiError> {
     let Json(input) = input.map_err(public::invalid_json)?;
     state
         .auth
-        .setup(&input.token, &input.username, input.password)
+        .setup(client.0, &input.token, &input.username, input.password)
         .await?;
     Ok(Json(json!({"initialized":true})))
 }
@@ -465,6 +474,7 @@ fn session_payload(session: &Session, session_seconds: i64) -> Value {
 }
 async fn login(
     State(state): State<Arc<App>>,
+    Extension(client): Extension<LoginClient>,
     Extension(origin): Extension<AdminOrigin>,
     headers: HeaderMap,
     input: Result<Json<Login>, axum::extract::rejection::JsonRejection>,
@@ -481,6 +491,7 @@ async fn login(
     let issued = state
         .auth
         .login(
+            client.0,
             &input.username,
             input.password,
             previous.as_deref(),
@@ -545,13 +556,14 @@ async fn logout_all(
 }
 async fn password(
     State(state): State<Arc<App>>,
+    Extension(client): Extension<LoginClient>,
     Extension(origin): Extension<AdminOrigin>,
     Extension(session): Extension<Session>,
     Json(input): Json<PasswordChange>,
 ) -> Result<Response, ApiError> {
     state
         .auth
-        .change_password(&session, input.current_password, input.new_password)
+        .change_password(client.0, &session, input.current_password, input.new_password)
         .await?;
     Ok(logged_out(origin.secure))
 }

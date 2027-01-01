@@ -20,6 +20,20 @@ pub fn compile_with_active(
     config.logging.validate().context("logging")?;
     config.error_log.validate().context("error_log")?;
     config.backend_log.validate().context("backend_log")?;
+    for (enabled, label, path) in [
+        (config.logging.file.enabled, "logging.file", if config.logging.file.per_vhost {
+            &config.logging.file.directory
+        } else {
+            &config.logging.file.path
+        }),
+        (config.error_log.enabled, "error_log", &config.error_log.path),
+        (config.backend_log.enabled, "backend_log", &config.backend_log.path),
+    ] {
+        ensure!(
+            !enabled || !protected::holds(policy, std::path::Path::new(path)),
+            "{label}: logs cannot be written to the RustProxy key, certificate or database files"
+        );
+    }
     let desired_admin = config.administration.resolved_listen(policy.admin_addr);
     ensure!(
         config.administration.listen.is_none()
@@ -126,6 +140,16 @@ pub fn compile_with_active(
                     ),
                 );
             }
+        }
+        for root in std::iter::once(&effective.document_root).chain(
+            effective.internal_locations.iter().filter_map(|item| item.alias.as_ref()),
+        ) {
+            ensure!(
+                !protected::exposes(policy, root),
+                "Web Service {}: directory {} would publish the RustProxy data directory with its keys",
+                service.id,
+                root.display()
+            );
         }
         let compiled = Arc::new(
             effective

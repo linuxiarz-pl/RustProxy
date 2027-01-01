@@ -79,6 +79,16 @@ fn file_modified_ms(metadata: &std::fs::Metadata) -> u64 {
         .map(|duration| duration.as_millis() as u64)
         .unwrap_or(0)
 }
+fn viewable_log(path: &std::path::Path) -> bool {
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    [".log", ".jsonl"].iter().any(|extension| {
+        name.rfind(extension).is_some_and(|at| {
+            at > 0 && rotation_suffix(&name[at + extension.len()..]).is_some()
+        })
+    })
+}
 fn source_from_path(
     id: String,
     label: String,
@@ -88,7 +98,11 @@ fn source_from_path(
     enabled: bool,
     format: &'static str,
 ) -> FileLogSource {
-    let metadata = std::fs::symlink_metadata(&path).ok();
+    // The path comes from the configuration. Only log files are shown, never other files that
+    // the service can read.
+    let metadata = viewable_log(&path)
+        .then(|| std::fs::symlink_metadata(&path).ok())
+        .flatten();
     let safe_regular = metadata
         .as_ref()
         .is_some_and(|meta| meta.file_type().is_file() && !meta.file_type().is_symlink());

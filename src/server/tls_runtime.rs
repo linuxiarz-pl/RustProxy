@@ -78,11 +78,34 @@ async fn accept_loop(
                     );
                     drop(stream); continue;
                 };
+                let public_state = match &tls {
+                    Some(TlsMode::Frontend(state, _)) => Some(state),
+                    Some(TlsMode::Fixed(..)) => None,
+                    None => frontend_state.as_ref(),
+                };
+                let client = match public_state {
+                    Some(state) => {
+                        let client = state.client_connections.open(peer.ip(), || {
+                            clients::shared_sender(&state.config.load(), peer.ip())
+                        });
+                        if client.is_none() {
+                            if let Some(m) = &metrics { m.rejected_connections.fetch_add(1, Ordering::Relaxed); }
+                            log_protocol_error(
+                                Some(state), "client_connection_limit_rejected",
+                                "too many connections from one client while few are free",
+                                peer, local, if tls.is_some() { "tls" } else { "tcp" }, "", 0, None,
+                            );
+                            continue;
+                        }
+                        client
+                    }
+                    None => None,
+                };
                 let _ = stream.set_nodelay(true);
                 if let Some(m) = &metrics {
                     m.connections.fetch_add(1, Ordering::Relaxed); m.active_connections.fetch_add(1, Ordering::Relaxed);
                 }
-                let lease = Arc::new(ConnectionLease { _permit: permit, metrics: metrics.clone(), early: Default::default() });
+                let lease = Arc::new(ConnectionLease { _permit: permit, _client: client, metrics: metrics.clone(), early: Default::default() });
                 let router = router.clone(); let stop = shutdown.clone(); let tls = tls.clone(); let metrics = metrics.clone();
                 let frontend_state = frontend_state.clone();
                 let serve = async move {

@@ -16,7 +16,11 @@ use std::{
 use tokio::sync::Semaphore;
 use zeroize::Zeroizing;
 
-const MAX_WAITING_VERIFICATIONS: usize = 64;
+const MAX_WAITING_VERIFICATIONS: usize = 256;
+/// How long a verified password is accepted without hashing it again. Saving the configuration
+/// forgets all of them.
+const VERIFIED_TTL: Duration = Duration::from_secs(300);
+const MAX_VERIFIED: usize = 1024;
 const WORKER_WAIT_TIMEOUT: Duration = Duration::from_secs(15);
 
 fn realm() -> String {
@@ -63,6 +67,50 @@ pub struct Compiled {
     settings: Settings,
     challenge: HeaderValue,
     waiting: Arc<Semaphore>,
+    verified: Arc<Verified>,
+}
+/// Passwords verified lately, as HMAC values with a random key that never leaves the process.
+struct Verified {
+    key: ring::hmac::Key,
+    entries: Mutex<HashMap<[u8; 32], Instant>>,
+}
+impl std::fmt::Debug for Verified {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Verified")
+    }
+}
+impl Verified {
+    fn new() -> Result<Self> {
+        Ok(Self {
+            key: ring::hmac::Key::generate(
+                ring::hmac::HMAC_SHA256,
+                &ring::rand::SystemRandom::new(),
+            )
+            .map_err(|_| anyhow::anyhow!("random source unavailable"))?,
+            entries: Mutex::default(),
+        })
+    }
+    /// User names cannot contain `:`.
+    fn tag(&self, name: &str, password: &str) -> [u8; 32] {
+        let text = Zeroizing::new(format!("{name}:{password}"));
+        let mut tag = [0; 32];
+        tag.copy_from_slice(ring::hmac::sign(&self.key, text.as_bytes()).as_ref());
+        tag
+    }
+    fn contains(&self, tag: &[u8; 32]) -> bool {
+        self.entries
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(tag)
+            .is_some_and(|time| time.elapsed() < VERIFIED_TTL)
+    }
+    fn remember(&self, tag: [u8; 32]) {
+        let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        entries.retain(|_, time| time.elapsed() < VERIFIED_TTL);
+        if entries.len() < MAX_VERIFIED {
+            entries.insert(tag, Instant::now());
+        }
+    }
 }
 impl Settings {
     pub fn compile(&self) -> Result<Option<Compiled>> {
@@ -103,6 +151,7 @@ impl Settings {
             settings: self.clone(),
             challenge: format!("Basic realm=\"{}\", charset=\"UTF-8\"", self.realm).parse()?,
             waiting: Arc::new(Semaphore::new(MAX_WAITING_VERIFICATIONS)),
+            verified: Arc::new(Verified::new()?),
         }))
     }
 }
@@ -226,6 +275,10 @@ impl Compiled {
         };
         let found = self.settings.users.iter().find(|u| u.username == name);
         let known = found.is_some();
+        let tag = self.verified.tag(&name, &password);
+        if known && self.verified.contains(&tag) {
+            return Ok(self.settings.forward_credentials.then_some(original));
+        }
         let encoded = found
             .unwrap_or(&self.settings.users[0])
             .password_hash
@@ -249,6 +302,10 @@ impl Compiled {
             }
         };
         drop(waiting);
+        // Another request may have verified the same password while this one waited.
+        if known && self.verified.contains(&tag) {
+            return Ok(self.settings.forward_credentials.then_some(original));
+        }
         let verified = tokio::task::spawn_blocking(move || {
             let _permit = permit;
             PasswordHash::new(&encoded).is_ok()
@@ -262,6 +319,7 @@ impl Compiled {
             limits.failed(ip);
             return Err(denied(StatusCode::UNAUTHORIZED, Some(&self.challenge)));
         }
+        self.verified.remember(tag);
         Ok(self.settings.forward_credentials.then_some(original))
     }
     pub fn apply_upstream(&self, headers: &mut HeaderMap, verified: Option<HeaderValue>) {

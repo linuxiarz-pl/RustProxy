@@ -76,6 +76,7 @@ impl Compiled {
     }
     pub fn strip_identity(&self, headers: &mut HeaderMap) {
         self.0.strip_identity(headers);
+        crate::proxy::headers::strip_identity_twins(headers, |probe| self.0.strip_identity(probe));
     }
     pub fn reserved_path(&self, path: &str) -> bool {
         self.0.reserved_path(path)

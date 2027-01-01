@@ -183,7 +183,7 @@ mod tests {
         let store = Store::open(&file, &crate::config::Config::default())
             .await
             .unwrap();
-        for _ in 0..10 {
+        for _ in 0..GLOBAL_ATTEMPTS {
             assert!(store.consume_auth_attempt(1000).await.unwrap());
         }
         assert!(!store.consume_auth_attempt(1001).await.unwrap());

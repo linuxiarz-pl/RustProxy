@@ -148,6 +148,15 @@
     if let Some(auth) = frontend.and_then(|f| f.basic_auth.as_ref()) {
         auth.apply_upstream(&mut origin_request_headers, basic_identity.clone());
     }
+    // PHP gets the same verified addresses and identity as a proxied backend.
+    context.apply_upstream(&mut origin_request_headers,
+        route.frontend.as_ref().is_none_or(|frontend| frontend.forward_client_ip));
+    if let Some(auth) = frontend.and_then(|f| f.auth_provider.as_ref()) {
+        auth.strip_identity(&mut origin_request_headers);
+    }
+    if let Some(identity) = &identity {
+        identity.apply(&mut origin_request_headers);
+    }
     let authenticated_user = basic_identity.as_ref()
         .and_then(crate::basic_auth::verified_username);
     let started = Instant::now();
